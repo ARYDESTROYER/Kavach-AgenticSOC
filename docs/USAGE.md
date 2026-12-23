@@ -2320,6 +2320,20 @@ notes. With sign-in off every caller shares the `default` preferences bucket, so
 shows once per installation. The notes live in `docs/releases/notes/<version>.json` and
 `scripts/build_release_notes.py` generates the Console, backend and Help Center copies.
 
+### Guided tours
+
+Seven short tours point out where things are: the Console, triaging a case, Chat, Logs,
+sources, runbooks and hunts. Start one from the Help Center's **Guided tours** panel, by
+searching for `tour`, from the help beside a page title, from Case Manager's view menu or
+empty pane, from the Chat prompt library filtered to **Learn the app**, or from a What's new
+highlight that names a tour (the notes' `tour` field). A step is a small non-modal panel: the
+page behind stays usable, and Alt+1 to Alt+6 and `]` still work on a case while a step shows.
+A new account is offered the Console tour once, on at most three page loads and never on
+Chat; **Offer guided tours** (Settings → Account → Appearance; `misc.tours_auto`) turns the
+offer off. Finishing a tour writes `misc.tours_seen` through `PUT /api/prefs/user`, audited as
+a preferences change; nothing else a tour does is stored. See
+[Guided tours](getting-started/tours.md).
+
 ---
 
 ## 24. Authentication — users, RBAC, custom roles, MFA, SSO

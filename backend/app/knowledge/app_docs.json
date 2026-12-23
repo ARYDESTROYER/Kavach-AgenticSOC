@@ -68,6 +68,17 @@
    "path": "getting-started/first-case/",
    "tier": "guide"
   },
+  "getting-started/tours.md": {
+   "title": "Guided tours",
+   "description": "Short tours of the Agentic SOC 0.2 Console, where to start them, and how the one offer to new accounts works.",
+   "nav": [
+    "Use the product",
+    "Get started",
+    "Guided tours"
+   ],
+   "path": "getting-started/tours/",
+   "tier": "guide"
+  },
   "analyst/overview.md": {
    "title": "Analyst overview",
    "description": "Start a shift from the Cyber Defence Center, read how each figure was calculated, and move from posture to action.",
@@ -904,7 +915,7 @@
    "page": "getting-started/index.md",
    "anchor": "choose-a-path",
    "heading": "Choose a path",
-   "text": "| Goal | Start here | What you need |\n| --- | --- | --- |\n| See the product without external services or model spend | Run the demo | Python 3.11, Node.js 22, and npm |\n| Evaluate the packaged stack | Install Agentic SOC | Docker Engine or Desktop and Docker Compose v2 |\n| Configure an already-running deployment | Complete first-run setup | Console access and administrator permission |\n| Prove data reaches the case workflow | Create your first case | One configured source and a synthetic test event |\n\nThe Quickstart combines the demo and evaluation-stack paths in\none page. Use the individual guides when you want the prerequisites, validation,\nand safety boundaries explained step by step.",
+   "text": "| Goal | Start here | What you need |\n| --- | --- | --- |\n| See the product without external services or model spend | Run the demo | Python 3.11, Node.js 22, and npm |\n| Evaluate the packaged stack | Install Agentic SOC | Docker Engine or Desktop and Docker Compose v2 |\n| Configure an already-running deployment | Complete first-run setup | Console access and administrator permission |\n| Prove data reaches the case workflow | Create your first case | One configured source and a synthetic test event |\n\nThe Quickstart combines the demo and evaluation-stack paths in\none page. Use the individual guides when you want the prerequisites, validation,\nand safety boundaries explained step by step.\n\nNew to the Console? The guided tours point out where things are in a minute\nor two: the Console itself, triaging a case, Chat, Logs, sources, runbooks and hunts.",
    "console": []
   },
   {
@@ -1412,6 +1423,78 @@
    "anchor": "expected-result",
    "heading": "Expected result",
    "text": "You can trace one synthetic source record through normalization, correlation, risk,\noptional investigation, deterministic decision, case history, cost, and audit. Only\nafter this trace is correct should you widen the source pattern or event rate.\n\nNote: Push evidence in 0.2\n\nThe push-source live-tail buffer is process-local and clears on restart. A case\nretains selected evidence references, but the original source or broker remains\nthe authoritative event store.",
+   "console": []
+  },
+  {
+   "id": "getting-started/tours#:0",
+   "page": "getting-started/tours.md",
+   "anchor": "",
+   "heading": "",
+   "text": "This guide applies to **Agentic SOC 0.2.2** and later in the 0.2 line. It is for anyone new to\nthe Console, and for administrators who want to know what a tour shows and what it records.\n\nA guided tour is a few short steps on the page you are using. Each step points at one part of\nthe page and says what it is for. A tour never changes a case, a setting or a source: it only\nshows where things are. You can leave a tour at any step and resume it later in the same\nbrowser tab.",
+   "console": []
+  },
+  {
+   "id": "getting-started/tours#the-tours:0",
+   "page": "getting-started/tours.md",
+   "anchor": "the-tours",
+   "heading": "The tours",
+   "text": "| Tour | What it covers | Who can take it |\n| --- | --- | --- |\n| **Get to know the Console** | How the Console is laid out, where your queue is, how to jump anywhere with search, and where help is | Everyone |\n| **Triage a case** | The queue, opening a case, what the agent found, the views of one case, acting on it, and its facts | People who can read cases |\n| **Ask the assistant** | How to ask a question, choosing what it reads, suggestions from your work, ready-made questions and your conversations | Everyone |\n| **Search logs** | The query bar, the sources a query runs on, the chart over time, the fields in the results and one record | People who can read sources |\n| **Connect and test a source** | Coverage at a glance, your sources, each source's page and last test, and adding a source with its connectors and vendor presets | People who can read sources |\n| **Work with runbooks** | The runbook figures, trials, the library and its states, rules with no runbook, and runs on cases | People who can read runbooks |\n| **Hunts and the daily review** | Whether the daily event review runs, its reports by day, what a report found and how to work a lead | People who can read hunts |",
+   "console": []
+  },
+  {
+   "id": "getting-started/tours#the-tours:1",
+   "page": "getting-started/tours.md",
+   "anchor": "the-tours",
+   "heading": "The tours",
+   "text": "A tour adapts to you. A step about an action you cannot take says so instead of showing the\naction, and in Demo mode a step says what the sample data shows. On a phone, steps that point\nat something only a wider screen shows are left out.\n\nThe triage tour needs a case to show you the case steps. If none is open when you reach the\nqueue step, **Next** opens the first case in your queue. If the queue is empty, the tour shows\nwhere cases will appear and ends there.",
+   "console": []
+  },
+  {
+   "id": "getting-started/tours#start-a-tour:0",
+   "page": "getting-started/tours.md",
+   "anchor": "start-a-tour",
+   "heading": "Start a tour",
+   "text": "- **Help Center.** The **Guided tours** panel lists every tour you can take, with its length\n  and whether you have taken it. Choose **Take the tour**, **Take it again** or **Resume**.\n- **Search.** Press Ctrl+K (Cmd+K on a Mac) and type `tour`, or a word from the tour, such as\n  `logs` or `preset`. The tours appear under **Guided tours**.\n- **Page help.** On Case Manager, Logs, Sources, Runbooks and Hunts, the help beside the page\n  title ends with **Take the tour of this page** (on Case Manager, **Take the triage tour**).\n- **Case Manager.** The view menu has **Take the triage tour** after **Keyboard shortcuts**,\n  and the empty pane offers it until you have taken it.\n- **Chat.** Open the prompt library filtered to **Learn the app** (or the App help chip) and\n  choose **Take the chat tour**.\n- **What's new.** A highlight about a feature with a tour has **Take the tour**, in the\n  welcome dialog and on the What's new page.\n\nStarting a tour closes the menu, dialog or help that started it. When the tour ends, focus\nreturns to the control you started it from.",
+   "console": []
+  },
+  {
+   "id": "getting-started/tours#the-one-offer-to-new-accounts:0",
+   "page": "getting-started/tours.md",
+   "anchor": "the-one-offer-to-new-accounts",
+   "heading": "The one offer to new accounts",
+   "text": "A new account is offered **Get to know the Console** once, as a small notice in the corner of\nthe page. The notice:\n\n- shows on at most three page loads, until you start the tour, choose **Not now** or choose\n  **Don't show again**;\n- never shows in a browser tab where What's new opened, and never on Chat;\n- after the setup wizard, waits for the next page load; and\n- can be reached from the keyboard with Alt+T.\n\n**Don't show again** turns the offer off at once, with no confirmation. The setting is\n**Offer guided tours** in **Settings**, **Account**, **Appearance** (the Help Center panel's\n**Tour offers in Settings** link goes there). Switching it back on does not bring back an\noffer that was already cleared, because the tours never go away: every tour stays in the Help\nCenter, search and page help whichever way the switch is set. Existing accounts are not\noffered a tour; they can start one from any of the places above.",
+   "console": []
+  },
+  {
+   "id": "getting-started/tours#keyboard-and-screen-readers:0",
+   "page": "getting-started/tours.md",
+   "anchor": "keyboard-and-screen-readers",
+   "heading": "Keyboard and screen readers",
+   "text": "Each step is a small, non-modal panel. Focus moves to the step's title when it appears, and the\npage behind stays usable.\n\n- **Next** and **Back** move between steps, as do the Right and Left arrow keys while focus\n  is in the step; Escape or **Close the tour** ends it.\n- On Case Manager, Alt+1 to Alt+6 still change the case view and `]` still shows or hides the\n  case facts while a step shows, with focus in the page or in the step. Any other key typed in\n  a step belongs to the step.\n- The progress line reads the tour's name and \"Step 2 of 6\", so a screen reader announces where\n  you are.\n- With **Reduce motion** on, nothing in a tour moves: the highlight and the step appear in\n  place.",
+   "console": []
+  },
+  {
+   "id": "getting-started/tours#phones:0",
+   "page": "getting-started/tours.md",
+   "anchor": "phones",
+   "heading": "Phones",
+   "text": "On a phone, a step is a sheet at the bottom of the screen and the part of the page it points at\nis scrolled into view above it. Steps whose target lives in the navigation menu point at the\nmenu button instead, or are left out.",
+   "console": []
+  },
+  {
+   "id": "getting-started/tours#try-the-tours-in-demo-mode:0",
+   "page": "getting-started/tours.md",
+   "anchor": "try-the-tours-in-demo-mode",
+   "heading": "Try the tours in Demo mode",
+   "text": "Demo mode fills the Console with sample cases, sources, runbooks and hunt reports, so every\nstep has something to point at. See Run the demo.",
+   "console": []
+  },
+  {
+   "id": "getting-started/tours#what-a-tour-records:0",
+   "page": "getting-started/tours.md",
+   "anchor": "what-a-tour-records",
+   "heading": "What a tour records",
+   "text": "Finishing a tour saves the tour's name and version to your account, so the Help Center can say\n**Taken** on any browser. That save is recorded as a change to your personal preferences in the\naudit log, like any other preference you change. Starting, pausing, closing early and the offer's\nshowings are not recorded; the step you paused on is kept only in that browser tab. Nothing a\ntour does calls a model or reads a log source.",
    "console": []
   },
   {

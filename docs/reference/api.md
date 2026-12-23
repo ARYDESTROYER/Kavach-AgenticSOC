@@ -659,7 +659,8 @@ answers `503 audit_unavailable`. This applies to `PUT /api/settings`, `PUT
 `PUT /api/account/me`, `PUT /api/me/avatar`, `POST /api/auth/change-password`, `POST
 /api/auth/mfa/confirm`, `/api/auth/mfa/enroll-confirm`, `/api/auth/mfa/disable`, `POST
 /api/auth/sso/providers/{id}/secret`, `PUT /api/prefs/user` when it changes
-`misc.dashboards_hidden` or `misc.dismissed_intros`, `POST /api/sources`, `DELETE
+`misc.dashboards_hidden`, `misc.dismissed_intros`, `misc.whats_new_seen` or `misc.tours_seen`,
+`POST /api/sources`, `DELETE
 /api/sources/{id}`, `POST /api/sources/{id}/secrets`, `POST /api/setup/secrets`, `POST
 /api/setup/complete`, `PUT /api/rbac`, every runbook and dashboard write, the Event activity
 suppression and allowlist actions, adding or

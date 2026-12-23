@@ -71,6 +71,19 @@ describe('catalog.json', () => {
   });
 });
 
+describe('the Help Center page (docs/getting-started/tours.md)', () => {
+  const page = readFileSync(path.resolve(__dirname, '..', '..', '..', '..', '..', 'docs', 'getting-started', 'tours.md'), 'utf8');
+
+  it('names every tour of the catalogue by its title', () => {
+    for (const t of TOUR_CATALOG) expect(page, t.title).toContain(`**${t.title}**`);
+  });
+
+  it('says where the offer switch is (W13)', () => {
+    expect(page).toContain('**Offer guided tours**');
+    expect(page).toContain('**Settings**, **Account**, **Appearance**');
+  });
+});
+
 describe('onListView', () => {
   it('reads the list view of runbooks, sources and hunts', () => {
     expect(onListView('runbooks', undefined)).toBe(true);

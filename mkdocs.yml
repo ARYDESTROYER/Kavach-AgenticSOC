@@ -141,6 +141,7 @@ nav:
           - First-run setup: getting-started/first-run.md
           - Demo Mode: getting-started/demo.md
           - Your first case: getting-started/first-case.md
+          - Guided tours: getting-started/tours.md
       - User and analyst guide:
           - Start a shift: analyst/overview.md
           - Dashboards: analyst/dashboards.md

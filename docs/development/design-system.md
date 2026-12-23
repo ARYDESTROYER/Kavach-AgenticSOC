@@ -20,6 +20,11 @@ or motion language.
 Read the [Console UI standard](ui-standard.md) for the visual and interaction
 contract. This page describes where shared implementation belongs.
 
+Some Console modules build on these layers without being part of them. The guided tour
+engine (`webui/src/soc/tours/`, Round 21) is one: it composes the primitives and tokens into
+its card, sheet and spotlight, but it is not exported from `@/design-system` and is not in
+`DESIGN_SYSTEM_CATALOG`. Its rules are in the UI standard's Guided tours section.
+
 ## Public design-system boundary
 
 Import cross-cutting contracts from `@/design-system`:
