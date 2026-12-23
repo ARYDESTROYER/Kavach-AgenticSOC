@@ -1048,10 +1048,19 @@ class TrialShadowService:
         selection_inputs = None
         if context.effective_method != "rules":
             try:
+                # The facts the live selection read (the pipeline's ``_selection_read``): the
+                # live case carries this run's extraction, or the stored facts when the
+                # cluster had no member events (review RBS-A8).
+                from ..models import CaseSelectionFacts
+
+                live_facts = getattr(snapshot.live_case, "selection_facts", None)
+                read_facts = (live_facts.model_copy(update={"ai_choice": None, "guidance": None}, deep=True)
+                              if isinstance(live_facts, CaseSelectionFacts) else None)
                 selection_inputs = selection_input_from_cluster(
                     snapshot.cluster, snapshot.prefs, severity=snapshot.severity,
                     source_types=dict(snapshot.source_types),
                     tags=list(snapshot.selection_tags) if snapshot.selection_tags is not None else None,
+                    selection_facts=read_facts,
                 )
             except Exception:  # noqa: BLE001 - facts alone, as Rules reads them
                 selection_inputs = None
