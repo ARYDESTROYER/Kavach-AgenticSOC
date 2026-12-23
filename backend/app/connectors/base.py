@@ -33,6 +33,7 @@ from ..config import Preferences
 from ..constants import IngestMode, SourceType
 from ..models import Cursor, RawEvent
 from ..ocsf import OCSFEvent, generic_to_ocsf
+from .presets import ConnectorPreset
 
 logger = logging.getLogger("tlsoc.connectors.base")
 
@@ -100,6 +101,10 @@ class ConnectorManifest(BaseModel):
     # registered but its reads fail (OpenSearch and the Wazuh indexer speak a different key
     # scheme). The Console says so on the connection form and in the catalogue.
     read_support: Literal["supported", "not_yet"] = "supported"
+    # Round 21 (SRC part 1): vendor presets over this connector, attached by the
+    # registry (``connectors/presets.py``; each manifest holds its own copies). Empty
+    # for a plugin connector and on a server older than 0.2.2.
+    presets: list[ConnectorPreset] = Field(default_factory=list)
 
 
 class ConnectionTest(BaseModel):

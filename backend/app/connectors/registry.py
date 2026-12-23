@@ -16,10 +16,13 @@ import logging
 
 from ..constants import SourceType
 from ..plugins.registry import EntryPointRegistry
-from .base import Connector, ConnectorManifest, PullConnector, PushReceiver
+from .base import AuthField, Connector, ConnectorManifest, PullConnector, PushReceiver
 from .elastic import ElasticConnector
 from .opensearch import OpenSearchConnector
+from .presets import presets_for
 from .receivers import BUILTIN_RECEIVERS
+from .receivers.common import PayloadReceiver
+from .receivers.syslog import SyslogReceiver
 from .wazuh import WazuhConnector
 
 logger = logging.getLogger("tlsoc.connectors.registry")
@@ -28,6 +31,24 @@ ENTRY_POINT_GROUP = "tlsoc.connectors"
 
 # Built-in PULL connectors (push receivers come from BUILTIN_RECEIVERS).
 _BUILTIN_PULL: list[type[Connector]] = [ElasticConnector, OpenSearchConnector, WazuhConnector]
+
+#: Round 21 (SRC-D7): the records list field every payload receiver except syslog
+#: offers, added here so no receiver manifest is edited for it.
+RECORDS_PATH_FIELD_KEY = "records_path"
+RECORDS_PATH_HELP = (
+    "Leave blank when each message is one record. When a message wraps its records in a "
+    "list, enter the list's field name: Records for AWS CloudTrail, records for Azure "
+    "diagnostic settings, Microsoft Entra ID and Microsoft Defender XDR."
+)
+
+
+def _records_path_field() -> AuthField:
+    return AuthField(key=RECORDS_PATH_FIELD_KEY, label="Records list field", type="string",
+                     default="", placeholder="Records", help=RECORDS_PATH_HELP, group="Format")
+
+
+def _is_builtin(cls: type[Connector]) -> bool:
+    return cls in _BUILTIN_PULL or cls in BUILTIN_RECEIVERS
 
 
 def _connector_key(cls: type[Connector]) -> SourceType | None:
@@ -84,6 +105,20 @@ class ConnectorRegistry:
                 m.setup_help = ConnectorRegistry._default_setup_help(m)
         except Exception:  # noqa: BLE001 — augmentation must never break listing
             pass
+        # Round 21 (SRC-D7): the records list field on every payload receiver but syslog,
+        # unless its manifest already declares the key.
+        try:
+            if (issubclass(cls, PayloadReceiver) and not issubclass(cls, SyslogReceiver)
+                    and all(f.key != RECORDS_PATH_FIELD_KEY for f in (*m.auth_fields, *m.config_fields))):
+                m.config_fields = [*m.config_fields, _records_path_field()]
+        except Exception:  # noqa: BLE001 (augmentation must never break listing)
+            pass
+        # Round 21 (SRC-D17): the vendor presets over a built-in connector, fresh deep
+        # copies per manifest. A plugin connector gets none.
+        try:
+            m.presets = presets_for(m.source_type) if _is_builtin(cls) else []
+        except Exception:  # noqa: BLE001 (augmentation must never break listing)
+            m.presets = []
         return m
 
     @staticmethod

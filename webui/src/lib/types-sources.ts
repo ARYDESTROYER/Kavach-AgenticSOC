@@ -152,7 +152,12 @@ export interface ReceiverParseRequest {
   config?: Record<string, unknown>;
   payload: string;
   content_type?: string | null;
+  /** Round 21 (SRC-D21): the draft's severity ladder maximum; send only to a server whose manifests carry `presets`. */
+  severity_scale_max?: number | null;
 }
+
+/** Round 21 (SRC SPEC 4.2): where a parsed event's time came from. */
+export type ParseTimeSource = 'record' | 'message' | 'transport' | 'received';
 
 export interface ReceiverParsedEvent {
   ocsf: {
@@ -167,6 +172,8 @@ export interface ReceiverParsedEvent {
   };
   filled: string[];
   unmapped_keys: string[];
+  /** Round 21: absent on an older server. */
+  time_source?: ParseTimeSource;
 }
 
 export interface ReceiverParseResult {

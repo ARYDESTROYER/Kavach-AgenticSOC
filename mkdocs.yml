@@ -184,6 +184,7 @@ nav:
           - Reset controls: administration/reset.md
       - Connect data sources:
           - Source overview: sources/index.md
+          - Vendor presets: sources/presets.md
           - Support matrix: sources/support-matrix.md
           - Where to find source keys: sources/keys.md
           - Pull connectors: sources/pull.md

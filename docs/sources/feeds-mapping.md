@@ -108,6 +108,26 @@ investigations) also matches that field on the feed's own indices; the source's 
 field is still matched on every index. Rows and rule breakdowns still use the rule the
 source's mapping gives.
 
+## Severity values
+
+A source's severity is read on its own ladder. Set the **severity ladder maximum** when the
+source rates severity on a numeric ladder other than 0 to 100: 10 for most CEF senders, 8 for
+FortiGate, 16 for Wazuh rule levels. On a push source the maximum is applied once, when the
+record is read; on a pull source, when the stored value is read.
+
+When a source sends words, or a ladder where a low number is the most severe, a push source
+can carry **severity values** (`config.severity_value_map`): a map from up to 32 values to
+numbers, read before the ladder maximum. Keys are matched without regard to case, and `*`
+maps any value not listed. Suricata's priority is an example: `{"1": 75, "2": 50, "3": 30,
+"*": 10}` reads priority 1 as High, 2 as Medium, 3 as Low and anything else as
+Informational. A preset sets either a ladder maximum or severity values, never both. The
+map never changes the stored record, so event ids do not move. A pull source refuses the
+key (`422 source_severity_map_invalid`).
+
+A pushed record whose own time cannot be read takes a time from the message, the queue's
+own time or the time it arrived; see
+[The time of a pushed record](presets.md#the-time-of-a-pushed-record).
+
 ## Use the sample analyzer
 
 **Field mapping** (on **Configuration** and in the Add flow) offers **Suggest from a
@@ -139,6 +159,7 @@ Operators own mapping approval and should retain reproducible test records.
 
 ## Related pages
 
+- [Vendor presets](presets.md)
 - [OCSF normalization](../concepts/ocsf.md)
 - [Pull sources](pull.md)
 - [Create your first case](../getting-started/first-case.md)

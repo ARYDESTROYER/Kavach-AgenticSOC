@@ -636,6 +636,45 @@ export interface ConnectorManifest {
    * the Wazuh indexer). Absent reads as `supported` (an older server).
    */
   read_support?: 'supported' | 'not_yet';
+  /** Round 21: vendor presets over this connector (absent on an older server). */
+  presets?: ConnectorPreset[];
+}
+
+/** Round 21 (SRC SPEC 3.5): a preset's product category, which picks its category mark. */
+export type PresetCategory = 'firewall' | 'endpoint' | 'identity' | 'cloud_audit' | 'threat_finding'
+  | 'ids' | 'network_monitor' | 'host_events' | 'structured_log' | 'log_pipeline';
+/** How much of each record a preset maps. */
+export type PresetCapability = 'fields_mapped' | 'partly_mapped' | 'message_only';
+/** A page a preset was checked against: an allowlisted https link or a `help:` article. */
+export interface PresetLink { label: string; href: string; publisher: string }
+/**
+ * Round 21 (SRC SPEC 3.1): a named starting point over a connector Agentic SOC already
+ * ships (mirrors `connectors/presets.py` `ConnectorPreset`). Trusted copy authored in
+ * code; `sample` is synthetic data, shown as text.
+ */
+export interface ConnectorPreset {
+  id: string;
+  name: string;
+  vendor: string;
+  category: PresetCategory;
+  base_type: string;
+  summary: string;
+  capability: PresetCapability;
+  unmapped_note: string;
+  keywords: string[];
+  config: Record<string, unknown>;
+  field_mapping: Partial<Record<MappingKeyName, string>>;
+  severity_scale_max: number | null;
+  role: 'alerts' | 'events';
+  data_view_pattern: string | null;
+  evidence_fields_extra: string[];
+  steps: string[];
+  warnings: string[];
+  sample: string;
+  sample_content_type: string | null;
+  links: PresetLink[];
+  verified_on: string;
+  verified_against: string;
 }
 
 export interface ConnectorsResponse {
@@ -740,6 +779,10 @@ export interface FieldMappingsExtra {
   severity_field?: string;
   rule_field?: string;
 }
+
+/** Round 21: the eight field mapping keys a preset may seed (`connectors/presets.py` `MAPPING_KEYS`). */
+export type MappingKeyName = 'time_field' | 'source_ip_field' | 'user_field' | 'host_field'
+  | 'rule_field' | 'rule_name_field' | 'severity_field' | 'message_field';
 
 /**
  * How a source derives the primary entity for a cluster. `auto` lets the backend

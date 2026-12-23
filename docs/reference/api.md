@@ -159,7 +159,7 @@ the exact request model and every operation under a prefix.
 | Users and roles | `/api/users*`, `/api/roles*` | User lifecycle, built-in/custom roles, permission preview, and simulation |
 | Role-based access | `GET /api/rbac`, `PUT /api/rbac` | Read whether role-based access is on and turn it on or off; see [Role-based access switch](#role-based-access-switch) |
 | Team activity | `GET /api/team/activity`, `GET /api/team/people`, `GET /api/team/people/{username}/events` | Per-person work counts from the audit log; see [Team activity](#team-activity) |
-| Connector catalog | `GET /api/connectors`, `GET /api/connectors/{source_type}`, `POST /api/connectors/test` (deprecated in OpenAPI) | Discover connector manifests; the legacy one-shot test keeps its shape (use `POST /api/sources/test`) |
+| Connector catalog | `GET /api/connectors`, `GET /api/connectors/{source_type}`, `POST /api/connectors/test` (deprecated in OpenAPI) | Discover connector manifests, each with its vendor `presets` (since 0.2.2); the legacy one-shot test keeps its shape (use `POST /api/sources/test`) |
 | Sources and ingest | `/api/sources*`, `POST /api/ingest/{source_id}`, `POST /api/poll`, `GET /api/logs`, `GET /api/logs/event` | Configure feeds, accept pushed records, poll pull sources, inspect health, browse logs (with exact `rule`, `severity`, `severity_gte` and entity filters), and read one raw event |
 | Test connection and source figures | `POST /api/sources/test`, `GET /api/sources/{source_id}/test`, `POST /api/sources/parse-preview`, `GET /api/sources/{source_id}/insights` | Run Test connection one group at a time, read a source's last report, preview how a push source parses a payload, and read a source page's figures; see [Sources: Test connection and insights](#sources-test-connection-and-insights) |
 | Logs explorer | `POST /api/logs/explore/parse`, `/search`, `/histogram`, `/fields`, `/values`; `GET /api/logs/explore/catalog`, `/context` | Search every source with one query language, page, chart, count fields and read the events around one; see [Logs explorer](#logs-explorer) |
@@ -1228,7 +1228,7 @@ Changes to other routes:
 | --- | --- |
 | `POST /api/sources/test` | `sources:manage`. One check group a request (`connection`, `identity`, `indices`, `data`, `preview`, or `receiver` for a push source) under one `run_id`, for a saved source or a draft, with `options` (window, sample size, sample view, scope filters, feed); `check` re-runs one check (C1 to C18, C21 to C24, R1 to R6). One `source.tested` audit row per request (the Add flow's Check pattern requests coalesce to one row per person, source, address and configuration every ten minutes). `409 source_demo_active` for a real source in Demo Mode, `413 source_test_too_large` for an oversized request, `429 source_test_busy` past two tests at once or 30 a minute per person, or four at once in the process (the parse preview shares the bound) |
 | `GET /api/sources/{source_id}/test` | `sources:read`. The stored last report of a saved source (secret-free, no samples or values; `404 source_test_none` when untested), kept in the `source_tests` key-value namespace |
-| `POST /api/sources/parse-preview` | `sources:manage`. How a push source would parse a payload (at most 20 events); nothing is ingested, stored or audited |
+| `POST /api/sources/parse-preview` | `sources:manage`. How a push source would parse a payload (at most 20 events); nothing is ingested, stored or audited. Since 0.2.2 it takes an optional `severity_scale_max` (a draft's ladder maximum, greater than 0), unwraps the draft config's `records_path`, applies its `severity_value_map`, and gives each event a `time_source`: `record`, `message`, `transport` or `received` |
 | `GET /api/sources/{source_id}/insights` | `sources:read`; its `cases` block also needs `cases:read`. Volume against its usual band, polls, cases (with `event_activity_open`), feeds (with each feed's held-back count and a read position ahead of now), the last test, the key posture and the receiver state; a part that is late reads `timeout` |
 
 `POST /api/sources` takes `secrets` and `expected_updated_at` and answers `key_check`. A save
@@ -1246,7 +1246,22 @@ key supplied through the environment is bound to its source id; see the
 delete answers, `GET` and `PUT /api/settings`, `GET /api/settings/sources`) leaves out the
 source key and every config field the connector marks secret. A secret field stored in a
 config is cleared only with `secrets: {"<field>": null}` on `POST /api/sources`; sending it
-empty or leaving it out keeps it. Source health rows add `findings`,
+empty or leaving it out keeps it.
+
+Since 0.2.2 each connector manifest lists its vendor `presets` (an empty list for a
+third-party connector); an API client applies one itself by copying its `config`, its
+`field_mapping` entries as config keys (such as `source_ip_field`), its `role` into
+`config.role` for a push source, and its `severity_scale_max`, then sets
+`config.preset_id` to the preset's `id`.
+`config.preset_id` is accepted only when a source is created (`422 source_preset_unknown`
+when it names no preset over the source's type); every later save keeps the stored value,
+and a type change that the preset no longer fits drops it. `config.records_path` (payload
+receivers other than syslog) and `config.severity_value_map` (sources that receive events)
+are checked on both write routes, with `422 source_records_path_invalid` and `422
+source_severity_map_invalid`; a value equal to the stored one is not checked again unless
+the source's type changes. See [Vendor presets](../sources/presets.md).
+
+Source health rows add `findings`,
 `poll_error_kind`, `status_reason`, `secret_lost`, `key_posture`, `last_test`, `config_hash`,
 `receiver`, `events_24h` and `volume_24h` (with `volume_unit` `held` for a Demo source,
 counted from the events it holds); coverage adds `events_24h` and
@@ -1347,6 +1362,9 @@ store `503`, never a zero.
 | `422 source_key_too_powerful` | A new or changed connection whose key has more access than Agentic SOC allows |
 | `422 source_key_required` | A saved source's address change without the key for the new address, also through a type change or `PUT /api/settings` |
 | `422 source_secret_in_settings` | A `PUT /api/settings` that carries a new or changed source key in a source's config |
+| `422 source_preset_unknown` | A new source whose `config.preset_id` names no preset over its type: "This preset does not exist for this connector." (since 0.2.2) |
+| `422 source_records_path_invalid` | A `config.records_path` on a pull or syslog source ("Records list field applies only to receivers that take JSON payloads."), or one that is not a single field name ("Records list field must be one field name: letters, digits and underscores, up to 64 characters.") (since 0.2.2) |
+| `422 source_severity_map_invalid` | A `config.severity_value_map` on a pull source ("Severity values apply only to sources that receive events."), or one outside its bounds ("Severity values must map up to 32 values to numbers from 0 to 1000.") (since 0.2.2) |
 | `422 deployment_key_required` | A `POST /api/setup/secrets` that moves `es_url` to another endpoint without naming the keys for it, or while a source uses the deployment's address with a key of its own |
 | `400 logs_query_invalid` and the other `logs_*` codes | The Logs explorer; see [Logs explorer](#logs-explorer) |
 | `409 event_activity_required`, `409 single_rule_required` | An Event activity action on a case that is not open Event activity, or whose events come from more than one rule |

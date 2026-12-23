@@ -32,6 +32,7 @@ from typing import Any, Callable
 
 from ..config import Preferences
 from ..connectors.base import ConnectionTest, QueryRendering, SearchResult, StructuredQuery
+from ..connectors.receivers.common import fallback_clock
 from ..connectors.receivers.syslog import SyslogReceiver
 from ..connectors.receivers.webhook import HECReceiver, WebhookReceiver
 from ..constants import IngestMode, SourceType
@@ -861,7 +862,8 @@ class NativeDemoSource:
         # Syslog is raw telemetry even during a coordinated incident; Agentic SOC's own
         # correlation/funnel raises the detection.  Never call it a vendor-native alert.
         is_native_alert = signal.native_alert and self.spec.key != "syslog"
-        events = self._parse(payload, prefs, native_alert=is_native_alert)
+        with fallback_clock(signal.timestamp_millis, "received"):
+            events = self._parse(payload, prefs, native_alert=is_native_alert)
         for event in events:
             # The production parser is authoritative.  A few source-native time fields
             # (notably QRadar epoch-string variants) may be legal for the vendor but not

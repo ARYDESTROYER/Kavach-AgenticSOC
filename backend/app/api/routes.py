@@ -1203,6 +1203,8 @@ async def upsert_source(
     # SEC-6: a source key sent in the config goes to the secret tier, never the
     # document; a secret field stored there before is kept, unseen.
     config = split_config_secrets(stored_source, st.value, dict(body.config or {}), secrets_in)
+    # Round 21 (SRC SPEC 4.8): the preset id, records list field and severity values.
+    config = _check_source_config_extras(st, stored_source, config)
     # S17 (#1): a saved key never follows its source to a new address.
     refuse_key_left_at_old_address(state, stored=stored_source, source_type=st.value,
                                    config=dict(config), secrets_in=secrets_in)
@@ -1233,6 +1235,11 @@ async def upsert_source(
             raise HTTPException(status_code=404, detail="Source not found")
         if existing is not None and not existed:
             raise HTTPException(status_code=409, detail=f"Source '{body.id}' already exists")
+        # Round 21 (SRC-D2, SRC-D16): against the freshest stored copy, so the audited
+        # changes show the kept preset id and the seeded evidence fields.
+        saved_config = _check_source_config_extras(st, existing, config)
+        if existing is None:
+            saved_config = _seed_preset_evidence_fields(p, saved_config)
         instance = SourceInstance(
             id=body.id,
             source_type=st,
@@ -1243,7 +1250,7 @@ async def upsert_source(
             # receiver marked primary would otherwise be rebuilt as an Elastic connector
             # and could query the unrelated global data view.
             is_primary=(body.is_primary and mode == IngestMode.PULL and not reg.is_receiver(st)),
-            config=dict(config),
+            config=dict(saved_config),
             configured_secrets=_secret_names_after(existing, secrets_in),
             # Same carry-forward hazard as `configured_secrets` above: the severity-ladder
             # ceiling is set from the source editor, but EVERY enable/disable/make-primary
@@ -1309,6 +1316,22 @@ async def upsert_source(
     await state.reconcile_receivers()
     return {"ok": True, "sources": [withhold_config_secrets(s.model_dump(mode="json")) for s in prefs.sources],
             "key_check": public_key_check(key_check)}
+
+
+def _check_source_config_extras(st: SourceType, stored: Any, config: dict[str, Any]) -> dict[str, Any]:
+    """Round 21 (SRC SPEC 4.8): ``preset_id`` only at create and of the source's type,
+    ``records_path`` and ``severity_value_map`` checked; the shared rule lives beside the
+    settings write's (``routes_source_test.source_config_extras``)."""
+    from .routes_source_test import source_config_extras
+
+    return source_config_extras(st, stored, config)
+
+
+def _seed_preset_evidence_fields(prefs: Preferences, config: dict[str, Any]) -> dict[str, Any]:
+    """Round 21 (SRC-D16): the Windows Security preset's evidence fields at create."""
+    from .routes_source_test import seed_preset_evidence_fields
+
+    return seed_preset_evidence_fields(prefs, config)
 
 
 def _secret_names_after(existing: Any, secrets_in: dict[str, Any]) -> list[str]:
@@ -2756,9 +2779,15 @@ async def put_settings(
         # Round 16 (B15): every single sign-on change needs a stored Super admin.
         _guard_sso_settings_change(current, validated, authority=sso_authority)
         # Round 19 (SRC S17, #1): a source's saved key never follows it to a new address.
-        from .routes_source_test import keep_config_secrets_in_settings, refuse_keys_left_in_settings
+        from .routes_source_test import (
+            check_source_config_extras_in_settings,
+            keep_config_secrets_in_settings,
+            refuse_keys_left_in_settings,
+        )
 
         refuse_keys_left_in_settings(state, current, validated)
+        # Round 21 (SRC SPEC 4.8): the preset id, records list field and severity values.
+        validated = check_source_config_extras_in_settings(current, validated)
         # SEC-6: settings never carry a source key, and keep a secret field stored before.
         return keep_config_secrets_in_settings(current, validated)
 
@@ -2809,6 +2838,13 @@ async def put_settings(
     kept_ids = {s.id for s in prefs.sources}
     for removed in {s.id for s in old_prefs.sources} - kept_ids:
         state.secrets.connector_secrets.pop(removed, None)
+    # Round 21 (SRC review R3): a write that changed the sources reaches the running
+    # receivers, as POST /api/sources does, so their config (records list field,
+    # severity values, ceiling) applies without a restart.
+    if [s.model_dump(mode="json") for s in old_prefs.sources] != [
+        s.model_dump(mode="json") for s in prefs.sources
+    ]:
+        await state.reconcile_receivers()
     # #10 / G6 R5: record an immutable version snapshot for every rule this save CHANGED
     # (detection / correlation / case-automation) so DetectionRulesHome edits populate the
     # ledger + rollback UI. Best-effort; a versioning glitch never fails the save.
