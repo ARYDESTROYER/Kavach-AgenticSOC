@@ -659,11 +659,12 @@ function ChannelEditor({
           onClear={configured ? () => void clearSecret() : undefined}
           configuredLabel="Configured"
         />
-        {/* Round 21 (KGD): the Teams Workflows guide, across the card's content width. */}
-        <KeyGuideTrigger surface="notification" id={channel.type} />
         <Button size="sm" variant="outline" disabled={savingSecret} onClick={() => void saveSecret()}>
           {savingSecret ? 'Saving…' : 'Save'}
         </Button>
+        {/* Round 21 (KGD): the Teams Workflows guide, across the card's content width, under
+            the field and its Save so an open guide never pushes Save away (review KX-4). */}
+        <KeyGuideTrigger surface="notification" id={channel.type} />
       </div>
 
       {/* Send test — disabled in demo mode (would deliver a real notification). */}

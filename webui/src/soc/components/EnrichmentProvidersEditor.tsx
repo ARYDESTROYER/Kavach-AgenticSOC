@@ -38,9 +38,9 @@
  *
  * Round 21 (KGD): a provider with a key guide opens its sheet at the wide size, chosen
  * before the sheet opens so its width never changes while it is open, and shows **Where do
- * I find this?** under each key field; its **How to set up** list is then hidden. Saving a
- * key one provider shares with others (the abuse.ch Auth-Key) marks every provider that
- * uses it. A lookup abuse.ch did not answer says so under its result.
+ * I find this?** under each key field and its Save; its **How to set up** list is then
+ * hidden. Saving a key one provider shares with others (the abuse.ch Auth-Key) marks every
+ * provider that uses it. A lookup abuse.ch did not answer says so under its result.
  *
  * Security: secrets are write-only (#10); every provider-returned string in a lookup
  * is FENCED UNTRUSTED by the backend and shown in a CodeBlock (#9); the lookup is
@@ -124,7 +124,10 @@ const ProviderSecretField: React.FC<{
   /** The settings lock is on: the field shows its state but cannot be changed. */
   disabled?: boolean;
   onConfigured: (key: string, configured: boolean, keyPresent: boolean) => void;
-  /** Shown directly under the field, before Save (the field's key guide, KGD). */
+  /**
+   * The field's key guide (KGD), under the field and its Save, so an open guide never puts
+   * Save out of reach of the field it saves (review KX-4).
+   */
   guide?: React.ReactNode;
 }> = ({ providerName, field, canManage, disabled = false, onConfigured, guide }) => {
   const [draft, setDraft] = React.useState('');
@@ -175,7 +178,6 @@ const ProviderSecretField: React.FC<{
         onClear={field.configured && !disabled ? () => void save(true) : undefined}
         configuredLabel="Configured"
       />
-      {guide}
       <Button size="sm" variant="outline" disabled={saving || disabled} onClick={() => void save(false)}>
         {saving ? (
           <>
@@ -186,6 +188,7 @@ const ProviderSecretField: React.FC<{
           'Save'
         )}
       </Button>
+      {guide}
     </div>
   );
 };

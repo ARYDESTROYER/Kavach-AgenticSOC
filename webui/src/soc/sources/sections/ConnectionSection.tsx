@@ -33,7 +33,7 @@ import { Label } from '@/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/ui/radio-group';
 
 import { connectionFields, manifestIsElasticFamily, type SourceDraft } from '../draft';
-import { FieldRow, fieldHasGuide } from './fields';
+import { FieldRow, fieldSpansGrid } from './fields';
 import { SectionShell } from './SectionShell';
 
 const DEPLOYMENT_ONLY_KEYS = new Set(['es_url', 'es_api_key', 'es_ca_cert', 'es_verify_certs']);
@@ -132,7 +132,7 @@ export function ConnectionSection({
       ) : null}
       <div className="grid gap-4 md:grid-cols-2">
         {fields.map((f) => (
-          <div key={f.key} className={f.type === 'textarea' || fieldHasGuide(manifest.source_type, f) ? 'md:col-span-2' : undefined}>
+          <div key={f.key} className={f.type === 'textarea' || fieldSpansGrid(manifest.source_type, f) ? 'md:col-span-2' : undefined}>
             <FieldRow
               field={f}
               idBase={`src-${manifest.source_type}${ids}`}

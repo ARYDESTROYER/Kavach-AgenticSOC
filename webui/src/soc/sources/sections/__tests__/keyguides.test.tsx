@@ -161,6 +161,66 @@ describe('Connection section key guides', () => {
     const how = screen.getByTestId('how-to-connect');
     expect(how).toHaveTextContent('How to connect');
     expect(within(how).getByText('OpenSearch URL').tagName).toBe('STRONG');
+    // Review KX-16: the callout says it once; How to connect leaves its own line out and
+    // starts its steps at 1.
+    expect(how).not.toHaveTextContent('This backend cannot read OpenSearch yet');
+    expect(within(how).getAllByRole('listitem')).toHaveLength(1);
+    expect(how.querySelector('ol')).not.toHaveAttribute('start');
+    expect(screen.getAllByText(/This backend cannot read OpenSearch yet/)).toHaveLength(1);
+  });
+
+  // Review KX-3: the example scrolls from the keyboard and its field spans the grid; KX-10:
+  // both disclosures turn the trigger's chevron and hide the browser marker.
+  it('shows an example in a focusable region, in a field that spans the grid', () => {
+    const { container } = render(<Harness manifest={OPENSEARCH} initial={draftFrom(OPENSEARCH, null)} />);
+    const example = screen.getByTestId('field-example');
+    const code = within(example).getByRole('region', { name: 'Example for Credential (read-only)', hidden: true });
+    expect(code.tagName).toBe('PRE');
+    expect(code).toHaveAttribute('tabindex', '0');
+    const cell = example.closest('.md\\:col-span-2');
+    expect(cell).not.toBeNull();
+    for (const details of [example, screen.getByTestId('how-to-connect')]) {
+      expect(details).toHaveClass('group');
+      const summary = details.querySelector('summary') as HTMLElement;
+      expect(summary).toHaveClass('list-none');
+      expect(summary.querySelector('svg.group-open\\:rotate-180')).not.toBeNull();
+    }
+    expect(container.querySelectorAll('.max-w-\\[46rem\\]').length).toBeGreaterThan(0);
+  });
+
+  // Review KX-10: How to connect keeps its own copy of the summary classes so neither chunk
+  // loads the other; this holds the two copies together.
+  it('draws both disclosure summaries with one class string', async () => {
+    const { DISCLOSURE_SUMMARY } = await import('../fields');
+    const { HOW_TO_CONNECT_SUMMARY } = await import('@/soc/key-guides/HowToConnect');
+    expect(HOW_TO_CONNECT_SUMMARY).toBe(DISCLOSURE_SUMMARY);
+  });
+
+  // Review KX-5: a guided field stops at one readable column; KX-13: Learn more and the guide
+  // trigger share a line.
+  it('caps a guided field at 46rem and puts Learn more on the trigger line', () => {
+    render(<Harness manifest={ES} initial={draftFrom(ES, null)} />);
+    const key = document.querySelector('[data-guide-field="es_api_key"]') as HTMLElement;
+    expect(key).toHaveClass('max-w-[46rem]');
+    const trigger = within(key).getByRole('button', { name: 'Where do I find this?' });
+    const learn = within(key).getByRole('link', { name: /Learn more/ });
+    expect(learn.parentElement).toBe(trigger.parentElement);
+  });
+
+  // Review KGD2-C6: a help_link that is not http(s) never becomes a link (a manifest can come
+  // from a connector plugin).
+  it('links Learn more only for an http(s) address', () => {
+    const plugin = (href: string) =>
+      ({
+        ...EVENT_HUB,
+        source_type: 'kafka',
+        auth_fields: [{ key: 'brokers', label: 'Brokers', type: 'string', help: 'Hosts.', help_link: href }],
+      }) as unknown as ConnectorManifest;
+    const { unmount } = render(<Harness manifest={plugin('javascript:alert(1)')} initial={draftFrom(plugin('x'), null)} />);
+    expect(screen.queryByRole('link', { name: /Learn more/ })).toBeNull();
+    unmount();
+    render(<Harness manifest={plugin('https://kafka.apache.org/documentation/')} initial={draftFrom(plugin('x'), null)} />);
+    expect(screen.getByRole('link', { name: /Learn more/ })).toHaveAttribute('href', 'https://kafka.apache.org/documentation/');
   });
 
   it('Event Hubs shows the guide under Connection string', () => {
@@ -177,6 +237,24 @@ describe('Connection section key guides', () => {
     expect(token.value).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(screen.getByText('Your new token')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Generate a secret' })).toBeInTheDocument();
+  });
+
+  // Review KX-9: the help line sits under its input, before Generate and the new token.
+  it('reads input, help, then Generate', () => {
+    const withHelp = {
+      ...HOOK,
+      auth_fields: HOOK.auth_fields?.map((f) => (f.key === 'token' ? { ...f, help: 'A secret you create.' } : f)),
+    } as unknown as ConnectorManifest;
+    render(<Harness manifest={withHelp} initial={draftFrom(withHelp, null)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Generate a token' }));
+    const input = screen.getByLabelText('Bearer token');
+    const help = screen.getByText('A secret you create.');
+    const generate = screen.getByRole('button', { name: /Generate a new token|Generate a token/ });
+    const box = screen.getByText('Your new token');
+    const after = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(after(input, help)).toBe(true);
+    expect(after(help, generate)).toBe(true);
+    expect(after(help, box)).toBe(true);
   });
 
   it('older server manifests: no generate, no read_support, Markdown setup text as text', () => {

@@ -10,10 +10,11 @@
  * example** disclosure with **Copy**, both under the help line, never beside a label or a
  * switch. A field with a ready guide shows **Where do I find this?** in the example's place
  * and carries `data-guide-field`. A receiver's token or shared secret offers **Generate a
- * token** (KGD-D11) unless the form is read-only.
+ * token** (KGD-D11) unless the form is read-only. A field with a guide or an example spans
+ * the Connection grid and stops at 46rem (review KX-3, KX-5).
  */
 import * as React from 'react';
-import { CheckCircle2, Copy, ExternalLink, FileUp } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Copy, ExternalLink, FileUp } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { copyText } from '@/lib/clipboard';
@@ -74,35 +75,54 @@ function CertFilePicker({ id, onText }: { id: string; onText: (text: string) => 
   );
 }
 
-/** The field's **Learn more** link, under its help line (KGD-D4). */
+/**
+ * The field's **Learn more** link (KGD-D4), or nothing for a `help_link` that is not http(s):
+ * a manifest can come from a connector plugin, so no other scheme becomes a link.
+ */
 function LearnMore({ href, label }: { href: string; label: string }) {
   if (!/^https?:\/\//i.test(href)) return null;
   return (
-    <p className="text-xs">
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        referrerPolicy="no-referrer"
-        className="inline-flex items-center gap-1 rounded-sm text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        Learn more<span className="sr-only"> about {label} (opens in a new tab)</span>
-        <ExternalLink className="size-3" aria-hidden />
-      </a>
-    </p>
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      referrerPolicy="no-referrer"
+      className="inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      Learn more<span className="sr-only"> about {label} (opens in a new tab)</span>
+      <ExternalLink className="size-3" aria-hidden />
+    </a>
+  );
+}
+
+/**
+ * A disclosure summary in the trigger's grammar (review KX-10): the label, then a chevron
+ * that turns when it opens, no native marker. Its `details` carries `group`.
+ */
+export const DISCLOSURE_SUMMARY =
+  'flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-foreground ' +
+  '[&::-webkit-details-marker]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+export function DisclosureChevron() {
+  return (
+    <ChevronDown
+      className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+      aria-hidden
+    />
   );
 }
 
 /** The field's example code in a closed **Show an example** disclosure, with **Copy**. */
-function FieldExample({ code, language }: { code: string; language?: string }) {
+function FieldExample({ code, language, label }: { code: string; language?: string; label: string }) {
   const copy = async () => {
     if (await copyText(code)) toast.success('Copied');
     else toast.error('The example could not be copied. Select it and copy it instead.');
   };
   return (
-    <details className="rounded-md border border-border bg-muted/30 px-3 py-1.5 text-xs" data-testid="field-example">
-      <summary className="cursor-pointer rounded-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <details className="group rounded-md border border-border bg-muted/30 px-3 py-1.5 text-xs" data-testid="field-example">
+      <summary className={DISCLOSURE_SUMMARY}>
         Show an example
+        <DisclosureChevron />
       </summary>
       <div className="mt-2 space-y-1.5 pb-1">
         <div className="flex items-center justify-between gap-2">
@@ -112,17 +132,26 @@ function FieldExample({ code, language }: { code: string; language?: string }) {
             Copy
           </Button>
         </div>
-        <pre className="overflow-x-auto whitespace-pre rounded bg-card p-2 font-mono text-xs leading-relaxed text-foreground">
+        {/* A named, focusable region, so a long example scrolls from the keyboard (review
+            KX-3, axe scrollable-region-focusable), as a key guide's code does. */}
+        {/* eslint-disable jsx-a11y/no-noninteractive-tabindex -- a scrollable region must take focus */}
+        <pre
+          role="region"
+          tabIndex={0}
+          aria-label={`Example for ${label}`}
+          className="overflow-x-auto whitespace-pre rounded bg-card p-2 font-mono text-xs leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           {code}
         </pre>
+        {/* eslint-enable jsx-a11y/no-noninteractive-tabindex */}
       </div>
     </details>
   );
 }
 
 /**
- * What follows a field's help line: **Learn more**, then the field's guide trigger or,
- * without a guide, its example (KGD-D4).
+ * What follows a field's help line: **Learn more** and the field's guide trigger on one line
+ * (review KX-13) or, without a guide, **Learn more** and then its example (KGD-D4).
  */
 function FieldAfterHelp({
   field: f,
@@ -133,19 +162,18 @@ function FieldAfterHelp({
   sourceType?: string;
   patterns?: GuidePatterns;
 }) {
-  const guide = sourceType ? findGuide('source', sourceType, f.key) : null;
-  const hasGuide = Boolean(guide && guide.field === f.key);
-  const link = f.help_link || '';
+  const hasGuide = fieldHasGuide(sourceType, f);
+  const link = f.help_link && /^https?:\/\//i.test(f.help_link) ? f.help_link : '';
   const code = f.help_code || '';
   if (!link && !hasGuide && !code) return null;
+  const learn = link ? <LearnMore href={link} label={f.label} /> : null;
+  if (hasGuide && sourceType) {
+    return <KeyGuideTrigger surface="source" id={sourceType} field={f.key} patterns={patterns} lead={learn} />;
+  }
   return (
     <div className="space-y-1.5">
-      {link ? <LearnMore href={link} label={f.label} /> : null}
-      {hasGuide && sourceType ? (
-        <KeyGuideTrigger surface="source" id={sourceType} field={f.key} patterns={patterns} />
-      ) : code ? (
-        <FieldExample code={code} language={f.help_code_language} />
-      ) : null}
+      {learn ? <p className="text-xs">{learn}</p> : null}
+      {code ? <FieldExample code={code} language={f.help_code_language} label={f.label} /> : null}
     </div>
   );
 }
@@ -156,6 +184,20 @@ export function fieldHasGuide(sourceType: string | undefined, f: AuthField): boo
   const guide = findGuide('source', sourceType, f.key);
   return Boolean(guide && guide.field === f.key);
 }
+
+/**
+ * Whether the field spans the Connection grid: a guide (KGD-D16) or an example (review KX-3)
+ * needs the room, so a long command is not cut to half the form.
+ */
+export function fieldSpansGrid(sourceType: string | undefined, f: AuthField): boolean {
+  return fieldHasGuide(sourceType, f) || Boolean(f.help_code);
+}
+
+/**
+ * A field that spans the grid keeps one readable column (review KX-5): its input, help and
+ * guide stop at the measure Settings rows keep (46rem holds the 38rem picture viewer).
+ */
+export const WIDE_FIELD_MAX = 'max-w-[46rem]';
 
 export interface FieldRowProps {
   field: AuthField;
@@ -191,6 +233,7 @@ export function FieldRow({
 }: FieldRowProps) {
   const id = `${idBase}-${f.key}`;
   const guided = fieldHasGuide(sourceType, f);
+  const wide = fieldSpansGrid(sourceType, f) ? WIDE_FIELD_MAX : undefined;
   const after = <FieldAfterHelp field={f} sourceType={sourceType} patterns={patterns} />;
   const helpId = `${id}-help`;
   const lost = Boolean(f.secret) && secretLost.includes(f.key);
@@ -216,7 +259,7 @@ export function FieldRow({
           ? Number(stored)
           : fallback ?? null;
     return (
-      <div className="space-y-1.5" data-guide-field={guided ? f.key : undefined}>
+      <div className={cn('space-y-1.5', wide)} data-guide-field={guided ? f.key : undefined}>
       <NumberField
         label={
           <>
@@ -243,7 +286,7 @@ export function FieldRow({
   if (f.type === 'bool') {
     const checked = config[f.key] === undefined ? Boolean(f.default) : Boolean(config[f.key]);
     return (
-      <div className="space-y-1.5" data-guide-field={guided ? f.key : undefined}>
+      <div className={cn('space-y-1.5', wide)} data-guide-field={guided ? f.key : undefined}>
         <div className="flex items-center gap-2">
           <Switch
             id={id}
@@ -370,8 +413,10 @@ export function FieldRow({
   // A receiver's token or shared secret the person makes in the browser (KGD-D11).
   const offersToken = f.generate === 'token' && !disabled && (f.type === 'password' || (f.type === 'textarea' && Boolean(f.secret)));
 
+  // The field reads top down (review KX-9): the input, its help, then Generate and the new
+  // token, the error, and last the field's guide.
   return (
-    <div className="space-y-1.5" data-guide-field={guided ? f.key : undefined}>
+    <div className={cn('space-y-1.5', wide)} data-guide-field={guided ? f.key : undefined}>
       <div className="flex flex-wrap items-center gap-1.5">
         <Label htmlFor={id}>
           {f.label}
@@ -386,6 +431,7 @@ export function FieldRow({
         ) : null}
       </div>
       {control}
+      {help}
       {offersToken ? (
         <GeneratedSecret
           fieldKey={f.key}
@@ -395,7 +441,6 @@ export function FieldRow({
           inputId={id}
         />
       ) : null}
-      {help}
       {invalid ? <p className="text-xs text-critical-text">{f.label} is required.</p> : null}
       {after}
     </div>

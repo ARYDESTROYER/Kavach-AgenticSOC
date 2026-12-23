@@ -383,7 +383,10 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {manifest ? (
-          <ol className="hidden w-56 shrink-0 space-y-1 border-r border-border p-4 lg:block" aria-label="Steps">
+          // Round 21 (KGD review KX-6): nested under a host's own steps (the setup wizard,
+          // heading level 3), the flow names its step in line and leaves its rail out, so its
+          // form keeps the width a key guide's picture viewer needs (KGD-D14).
+          <ol className={cn('hidden w-56 shrink-0 space-y-1 border-r border-border p-4', headingLevel === 2 && 'lg:block')} aria-label="Steps">
             {steps.map((s, i) => (
               <li
                 key={s.id}
@@ -403,7 +406,7 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
             {manifest ? (
               <p className="text-xs text-muted-foreground">
                 Step {index + 1} of {steps.length}
-                <span className="lg:hidden">: {stepName}</span>
+                <span className={headingLevel === 2 ? 'lg:hidden' : undefined}>: {stepName}</span>
               </p>
             ) : null}
             <Heading ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-foreground focus-visible:outline-none">

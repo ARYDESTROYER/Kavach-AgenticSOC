@@ -86,7 +86,7 @@ import { AuthProvider } from '../../auth';
 import { TooltipProvider } from '@/ui/tooltip';
 import { SettingsSection } from '@/soc/pages/settings/primitives';
 import { SETTINGS_ROW_CONTENT_MAX_WIDTH } from '../SettingsGrid';
-import { EnrichmentProvidersEditor, lookupEmptyCopy } from '../EnrichmentProvidersEditor';
+import { EnrichmentProvidersEditor, lookupEmptyCopy, lookupGotNoAnswer, sharedKeyUpdate } from '../EnrichmentProvidersEditor';
 
 const PROVIDERS = [
   {
@@ -841,7 +841,10 @@ describe('EnrichmentProvidersEditor key guides (Round 21, KGD SPEC 5.10)', () =>
     let sheet = await screen.findByRole('dialog');
     expect(sheet.className).toContain('max-w-[46rem]');
     const keys = within(sheet).getByTestId('enrichment-provider-keys');
-    expect(within(keys).getByRole('button', { name: 'Where do I find this?' })).toBeInTheDocument();
+    const trigger = within(keys).getByRole('button', { name: 'Where do I find this?' });
+    // Review KX-4: the guide follows the field's Save, which an open guide never pushes away.
+    const save = within(keys).getByRole('button', { name: 'Save' });
+    expect(save.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The guide takes the place of the How to set up list.
     expect(within(sheet).queryByRole('heading', { name: 'How to set up' })).toBeNull();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
@@ -877,6 +880,33 @@ describe('EnrichmentProvidersEditor key guides (Round 21, KGD SPEC 5.10)', () =>
       await waitFor(() => expect(within(screen.getByTestId(`enrichment-provider-${name}`)).getAllByText('Key set').length).toBeGreaterThan(0));
       expect(within(screen.getByTestId(`enrichment-provider-${name}`)).queryAllByText('Needs key')).toHaveLength(0);
     }
+  });
+
+  // Review KGD2-C7 (1): another provider takes the shared key's answer only when its other
+  // required keys are set; one still missing a key keeps its own state.
+  it('marks another provider Key set only when its other required keys are configured', () => {
+    const second = { key: 'other_key', label: 'Other key', required: true, help: '', help_link: null, configured: false };
+    const providers = [
+      ABUSECH[0],
+      { ...ABUSECH[1], secret_fields: [...ABUSECH[1].secret_fields, second] },
+      { ...ABUSECH[2], secret_fields: [...ABUSECH[2].secret_fields, { ...second, required: false }] },
+    ] as unknown as Parameters<typeof sharedKeyUpdate>[0];
+    const next = sharedKeyUpdate(providers, 'urlhaus', 'abusech_auth_key', true, true);
+    expect(next[0].key_present).toBe(true);
+    // ThreatFox still needs its other required key: its field is marked saved, its state kept.
+    expect(next[1].key_present).toBe(false);
+    expect(next[1].secret_fields.find((f) => f.key === 'abusech_auth_key')?.configured).toBe(true);
+    // MalwareBazaar's other key is optional, so the shared key is enough.
+    expect(next[2].key_present).toBe(true);
+  });
+
+  // Review KGD2-C7 (2): only the abuse.ch lookups say they got no answer.
+  it('reads no_answer only from an abuse.ch provider', () => {
+    const fenced = (value: string) => `<<<UNTRUSTED_LOG_DATA>>> source=enrichment tool=x\n${value}\n<<<END_UNTRUSTED_LOG_DATA>>>`;
+    expect(lookupGotNoAnswer({ provider: 'urlhaus', raw: { query_status: fenced('no_answer') } })).toBe(true);
+    expect(lookupGotNoAnswer({ provider: 'virustotal', raw: { query_status: fenced('no_answer') } })).toBe(false);
+    expect(lookupGotNoAnswer({ provider: 'threatfox', raw: { query_status: fenced('no_result') } })).toBe(false);
+    expect(lookupGotNoAnswer({ provider: 'malwarebazaar', raw: null })).toBe(false);
   });
 
   it('says when abuse.ch did not answer a lookup', async () => {

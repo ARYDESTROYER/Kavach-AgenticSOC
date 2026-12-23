@@ -217,6 +217,10 @@ describe('Teams channel (Round 21, KGD-D9)', () => {
     expect(screen.queryByText('Incoming Webhook URL')).toBeNull();
     const trigger = screen.getByRole('button', { name: 'Where do I find this?' });
     expect(trigger.closest('[data-key-guide]')).toHaveAttribute('data-key-guide', 'teams-workflow');
+    // Review KX-4: the guide sits under the field and its Save, so an open guide never puts
+    // Save out of reach.
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Message format' })).toHaveTextContent('Adaptive Card (Workflows)');
   });
 

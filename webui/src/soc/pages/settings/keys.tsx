@@ -7,10 +7,11 @@
  * dedicated secrets route through the Settings-wide Save/Discard bar (#10).
  *
  * Round 21 (KGD, F13): a key with a guide shows **Where do I find this?** under its field,
- * in the row's content box; the Elasticsearch key guide writes in the deployment's own
- * index patterns (`logPatterns`, KGD-D15).
+ * in the row's content box; the Elasticsearch key guide writes in every pattern the
+ * deployment's key reads: its own (`logPatterns`, KGD-D15) and those of the sources on its
+ * connection (review KGD2-C3).
  */
-import type { ConfiguredStatus } from '@/lib/types';
+import type { ConfiguredStatus, SourceInstance } from '@/lib/types';
 import { KeyGuideTrigger, splitPatterns, type GuidePatterns } from '@/soc/key-guides';
 
 import { SecretInput, SettingRow, SettingsGroup, SettingsSection } from './primitives';
@@ -29,9 +30,38 @@ export const SECRET_KEYS: Array<{ key: string; label: string; help: string; grou
 
 const SECRET_GROUPS: SecretGroup[] = ['Data access', 'AI runtime', 'Threat intelligence'];
 
-/** The deployment's index patterns, for the Elasticsearch key guide (KGD SPEC 5.9.4). */
-export function deploymentPatterns(logPatterns: string | null | undefined): GuidePatterns | undefined {
-  const values = splitPatterns(logPatterns).map((p) => p.trim()).filter(Boolean);
+/**
+ * Whether an Elasticsearch source reads through the deployment's own key: it has no address
+ * and no key of its own (it chose "This deployment's Elasticsearch connection",
+ * `es/source_connection.py` rule 2). A Demo row reads the Demo copy, never this key.
+ */
+export function readsWithDeploymentKey(source: SourceInstance): boolean {
+  if (source.demo || source.source_type !== 'elasticsearch') return false;
+  const url = source.config?.es_url;
+  if (typeof url === 'string' ? url.trim() : url) return false;
+  return !(source.configured_secrets ?? []).includes('es_api_key');
+}
+
+/** A saved source's read patterns: its read feeds, else its data view pattern. */
+function sourceReadPatterns(source: SourceInstance): string[] {
+  const feeds = Array.isArray(source.config?.index_patterns) ? source.config.index_patterns : [];
+  const read = feeds.filter((feed) => feed && feed.role !== 'ignore').map((feed) => String(feed.pattern ?? ''));
+  if (read.length) return read;
+  const view = source.config?.data_view_pattern;
+  return splitPatterns(typeof view === 'string' ? view : '');
+}
+
+/**
+ * Every index pattern the deployment's read key must cover, for the Elasticsearch key guide
+ * (KGD SPEC 5.9.4): the deployment's own data view pattern and the read patterns of each
+ * source on the deployment's connection (review KGD2-C3), de-duplicated in order.
+ */
+export function deploymentPatterns(
+  logPatterns: string | null | undefined,
+  sources: readonly SourceInstance[] = [],
+): GuidePatterns | undefined {
+  const all = [...splitPatterns(logPatterns), ...sources.filter(readsWithDeploymentKey).flatMap(sourceReadPatterns)];
+  const values = [...new Set(all.map((p) => p.trim()).filter(Boolean))];
   return values.length ? { values, of: 'deployment' } : undefined;
 }
 
@@ -42,6 +72,7 @@ export function KeysSection({
   saving,
   readOnly,
   logPatterns,
+  sources,
 }: {
   configured: ConfiguredStatus;
   draft: Record<string, string>;
@@ -50,9 +81,11 @@ export function KeysSection({
   readOnly: boolean;
   /** The deployment's `data_view_pattern`, written into the Elasticsearch key guide. */
   logPatterns?: string;
+  /** The saved sources: those on the deployment's connection add their patterns. */
+  sources?: readonly SourceInstance[];
 }) {
   const set = (k: string, v: string) => setDraft({ ...draft, [k]: v });
-  const patterns = deploymentPatterns(logPatterns);
+  const patterns = deploymentPatterns(logPatterns, sources);
   return (
     <SettingsSection title="Secret keys">
       {SECRET_GROUPS.map((group) => (

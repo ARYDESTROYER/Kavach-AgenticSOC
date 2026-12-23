@@ -33,8 +33,35 @@ export function setupHelpBlocks(text: string | null | undefined): Block[] {
   return blocks;
 }
 
-export function SetupHelpText({ text, className }: { text: string | null | undefined; className?: string }) {
-  const blocks = setupHelpBlocks(text);
+/**
+ * The blocks without the lines `omit` names (a list keeps its first number, so a list whose
+ * first line went still starts where the text started it), and without any block left empty.
+ */
+export function omitLines(blocks: Block[], omit?: (line: string) => boolean): Block[] {
+  if (!omit) return blocks;
+  const out: Block[] = [];
+  for (const block of blocks) {
+    if (block.kind === 'para') {
+      if (!omit(block.text)) out.push(block);
+      continue;
+    }
+    const items = block.items.filter((item) => !omit(item));
+    if (items.length) out.push({ ...block, items });
+  }
+  return out;
+}
+
+export function SetupHelpText({
+  text,
+  className,
+  omit,
+}: {
+  text: string | null | undefined;
+  className?: string;
+  /** Lines the host already says elsewhere, left out here. */
+  omit?: (line: string) => boolean;
+}) {
+  const blocks = omitLines(setupHelpBlocks(text), omit);
   if (!blocks.length) return null;
   return (
     <div className={cn('space-y-2 text-sm text-muted-foreground', className)} data-testid="setup-help-text">

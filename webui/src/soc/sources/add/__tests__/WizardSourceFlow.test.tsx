@@ -54,6 +54,11 @@ describe('WizardSourceFlow', () => {
     expect(screen.getByLabelText('Source ID')).toBeDisabled();
     expect(screen.getByRole('textbox', { name: 'Elasticsearch URL' })).toHaveValue('https://es:9200');
     expect(screen.getByText('Saved')).toBeInTheDocument();
+    // Round 21 (KGD review KX-6): under the wizard's own steps the flow keeps no rail at any
+    // width and names its step in line, so a key guide gets the form's full width.
+    const rail = screen.getByRole('list', { name: 'Steps', hidden: true });
+    expect(rail).not.toHaveClass('lg:block');
+    expect(screen.getByText(/^Step \d+ of \d+/).querySelector('span')).not.toHaveClass('lg:hidden');
   });
 
   it('says only what the server confirmed', () => {

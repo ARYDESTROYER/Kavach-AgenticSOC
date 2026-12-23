@@ -237,6 +237,7 @@ const SECTION_COMPONENTS: Record<string, SectionRenderer> = {
       saving: ctx.saving,
       readOnly: ctx.readOnly,
       logPatterns: ctx.prefs.data_view_pattern,
+      sources: ctx.prefs.sources,
     }),
   // Round 20 (HEALTH SPEC 6.1): a lazy wrapper; Health reads no preferences.
   health: () => h(HealthSettingsSection),
