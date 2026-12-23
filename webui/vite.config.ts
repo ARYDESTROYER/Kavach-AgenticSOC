@@ -258,6 +258,27 @@ function chunkListPlugin(): Plugin {
   };
 }
 
+/**
+ * Round 21 (UIG1): keeps the system-row vocabulary (`soc/components/system-states.ts`) in
+ * the provenance tag's chunk, which every page that shows a system state already loads,
+ * instead of a chunk of its own. `soc/components/ProvenanceTag.tsx` re-exports it,
+ * but Rollup drops a re-export edge to a module it can prove
+ * side-effect free, so the module would get its own chunk and its name would be added to
+ * the entry's preload map. Marking that one module as not tree-shaken keeps the edge: the
+ * entry gains no bytes, and the module's code (all of it used) is unchanged.
+ */
+function systemStatesChunkPlugin(): Plugin {
+  const target = path.resolve(__dirname, 'src/soc/components/system-states.ts');
+  return {
+    name: 'system-states-chunk',
+    apply: 'build',
+    transform(code, id) {
+      if (id !== target) return null;
+      return { code, map: null, moduleSideEffects: 'no-treeshake' };
+    },
+  };
+}
+
 function bundledDocumentationPlugin(): Plugin {
   return {
     name: 'tlsoc-bundled-documentation',
@@ -276,6 +297,7 @@ export default defineConfig({
     bundledDocumentationPlugin(),
     preloadClosurePlugin(),
     chunkListPlugin(),
+    systemStatesChunkPlugin(),
     react(),
   ],
   define: {

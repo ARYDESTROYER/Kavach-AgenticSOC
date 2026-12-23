@@ -200,16 +200,15 @@ import {
   QUEUE_EVENT_WAITING_SHORT,
   EVENT_ACTIVITY_BULK_REINVESTIGATE_MAX,
   queueEventState,
-  queueRail,
   queueSortOptions,
   scopeSort,
   windowPlacement,
   type QueueQueryInput,
-  type QueueRail,
   type QueueReview,
   type QueueScope,
   type QueueSort,
 } from './casedetail/queue';
+import { queueRail, type QueueRail } from './casedetail/queue-rail';
 import { shortcutBlocked } from './casedetail/keyboard';
 import {
   EVENT_ACTIVITY_BULK_LIMIT_TEXT,

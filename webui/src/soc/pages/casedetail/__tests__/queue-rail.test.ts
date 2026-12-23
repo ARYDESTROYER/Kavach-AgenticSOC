@@ -9,7 +9,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { Case } from '@/lib/types';
-import { queueRail } from '../queue';
+import { queueRail } from '../queue-rail';
 
 const CREATED = '2026-12-23T08:00:00Z';
 

@@ -939,3 +939,19 @@ export function AiVerdictChip({
     </Badge>
   );
 }
+
+// --------------------------------------------------------------------------- //
+// Round 21 (UIG1): the fact words ride in this module's chunk. Every page that draws them
+// already loads `badges` (fact-words imports it), so a chunk of their own would add its
+// name to the entry's preload map, and UIG1 adds no entry bytes. Import them from
+// `./fact-words`; this re-export exists for the bundler.
+export {
+  AiVerdictWord,
+  ConfidenceFigure,
+  DispositionWord,
+  OutcomeGlyph,
+  OutcomeWord,
+  RiskFigure,
+  UrgencyWord,
+  outcomeTone,
+} from './fact-words';
