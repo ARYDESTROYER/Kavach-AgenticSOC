@@ -36,7 +36,6 @@ import {
   Inbox as InboxIcon,
   AlertTriangle,
   ArrowRight,
-  LoaderCircle,
 } from 'lucide-react';
 import { Button } from '@/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
@@ -46,7 +45,7 @@ import { Progress } from '@/ui/progress';
 import { cn } from '@/lib/cn';
 import { humanizeToken } from '@/lib/format';
 import { ApiError } from '@/lib/api';
-import { LoadingState } from '@/design-system';
+import { LoadingGlyph, LoadingState } from '@/design-system/loading';
 import { retryingLoader } from '../lazy-retry';
 import { semanticIcon, type SeverityKey } from './palette';
 // TYPE-ONLY (elided at build): importing the VALUE side of health-diagnostics-state would
@@ -271,7 +270,7 @@ const InboxRow: React.FC<{ item: InboxItem }> = ({ item }) => {
           >
             <span className="flex items-center justify-between gap-2 text-2xs text-muted-foreground">
               <span className="inline-flex items-center gap-1">
-                {activeJob ? <LoaderCircle className="size-3 animate-spin" aria-hidden /> : null}
+                {activeJob ? <LoadingGlyph size="xs" className="size-3" data-live-marker="" /> : null}
                 {humanizeToken(item.job_status || 'completed')}
               </span>
               <span className="tabular-nums">{done.toLocaleString()} / {total.toLocaleString()}</span>

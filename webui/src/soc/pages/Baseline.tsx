@@ -23,7 +23,7 @@ import { Activity } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
-import { LoadingState, Panel } from '@/design-system';
+import { Panel } from '@/design-system';
 import { errorMessage } from '@/lib/errorMessage';
 import type { BaselineConfig } from '@/lib/types';
 import { humanizeToken } from '@/lib/format';
@@ -53,6 +53,8 @@ import { NumberField } from '@/soc/components/NumberField';
 import { StickySaveBar } from '@/soc/components/SettingsGrid';
 import { useConfigEditor } from '@/soc/components/rules';
 import { fetchBaselineStats, type BaselineStats } from '@/soc/Baseline.api';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
+import { LoadingBar } from '@/design-system/loading-bar';
 
 /** Backend defaults (mirror `config.BaselineConfig`: on by default since Round 10). */
 const DEFAULT_BASELINE_CONFIG: Required<BaselineConfig> = {
@@ -145,9 +147,8 @@ export function BaselineInner() {
 
       {/* ── Warm-up overview (read-only) ─────────────────────────────────── */}
       {initialLoading ? (
-        <LoadingState
+        <RegionLoadingState page="baseline" primary
           label="Loading anomaly baseline"
-          description="Preparing warm-up coverage and entity percentiles."
           layout="panel"
           shape="panel"
         />
@@ -168,7 +169,11 @@ export function BaselineInner() {
               onRetry={() => void load()}
             />
           ) : null}
-          <BaselineStatsOverview stats={stats} />
+          {/* A reload with the baseline on screen (Round 21, UIL 7.7): a slim bar on top. */}
+          <div className="relative">
+            <LoadingBar active={loading} size="sm" label="Loading the baseline" className="absolute inset-x-0 -top-1.5 z-10" />
+            <BaselineStatsOverview stats={stats} />
+          </div>
         </>
       ) : (
         <Panel as="div">
@@ -212,9 +217,8 @@ export function BaselineInner() {
               // Never show the default-valued form while the persisted policy loads;
               // that flashes a misleading "disabled" state, then snaps to the saved
               // values. Use the shared blocking-panel grammar until it resolves.
-              <LoadingState
+              <RegionLoadingState page="baseline"
                 label="Loading baseline policy"
-                description="Preparing the saved detector configuration."
                 layout="panel"
                 shape="panel"
               />

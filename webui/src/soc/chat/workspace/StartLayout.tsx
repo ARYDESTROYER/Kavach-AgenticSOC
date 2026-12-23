@@ -38,6 +38,7 @@ import { CategoryPills } from '../starters/CategoryPills';
 import { greetingLine } from '../starters/greeting';
 import { STARTER_CARD_FRAME, STARTER_TILE_HEIGHT, StarterCard } from '../starters/StarterCard';
 import { TWO_COLUMNS_FROM, skeletonQuestionLines, starterHideKey, type StartColumns, type StartStack } from '../starters/useStartStack';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 /** §5.2 second line when there is no catch-up line. */
 export const CAPABILITY_LINE = 'Ask about cases, logs, metrics or this console.';
@@ -191,23 +192,34 @@ export function StartBody({ stack, variant, className }: StartBodyProps) {
         </div>
       ) : loading ? (
         // The grid's box is reserved from the first frame (D8 (c)): unseen while the read
-        // usually lands, then skeletons at the tiles' height.
-        <div
-          ref={waiting ? undefined : stack.setSkeletonGrid}
-          aria-hidden="true"
-          data-testid={waiting ? 'starter-grid-reserve' : 'starter-skeletons'}
-          data-skeleton-height={fixed ? 'fixed' : skeletonHeights ? 'measured' : 'estimated'}
-          className={cn('mt-5', startGridClass(columns), waiting && 'invisible')}
-        >
-          {Array.from({ length: count }, (_, index) => (
-            <div
-              key={index}
-              className={cn(STARTER_CARD_FRAME, 'px-4 py-3', fixed && STARTER_TILE_HEIGHT, !waiting && 'motion-safe:animate-pulse')}
-              style={!fixed && skeletonHeights ? { height: skeletonHeights[index] } : undefined}
-            >
-              {fixed || skeletonHeights ? null : <SkeletonLines lines={skeletonQuestionLines(width, columns, index)} />}
-            </div>
-          ))}
+        // usually lands, then static frames at the tiles' height (Round 21, UIL L2) with a
+        // region of the chat wait over them, "Loading suggestions" while it holds the ring.
+        <div className="relative">
+          <div
+            ref={waiting ? undefined : stack.setSkeletonGrid}
+            aria-hidden="true"
+            data-testid={waiting ? 'starter-grid-reserve' : 'starter-skeletons'}
+            data-skeleton-height={fixed ? 'fixed' : skeletonHeights ? 'measured' : 'estimated'}
+            className={cn('mt-5', startGridClass(columns), waiting && 'invisible')}
+          >
+            {Array.from({ length: count }, (_, index) => (
+              <div
+                key={index}
+                className={cn(STARTER_CARD_FRAME, 'px-4 py-3', fixed && STARTER_TILE_HEIGHT)}
+                style={!fixed && skeletonHeights ? { height: skeletonHeights[index] } : undefined}
+              >
+                {fixed || skeletonHeights ? null : <SkeletonLines lines={skeletonQuestionLines(width, columns, index)} />}
+              </div>
+            ))}
+          </div>
+          {waiting ? null : (
+            <RegionLoadingState
+              page="chat"
+              layout="table"
+              label="Loading suggestions"
+              className="pointer-events-none absolute inset-x-0 bottom-0 top-5 min-h-0"
+            />
+          )}
         </div>
       ) : visible.length ? (
         <div className="mt-5" data-testid="starter-grid-floor">

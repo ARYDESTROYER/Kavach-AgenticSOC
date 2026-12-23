@@ -7,7 +7,8 @@
  * synthetic tenant. This control is hidden when the principal lacks that grant.
  */
 import * as React from 'react';
-import { FlaskConical, Loader2 } from 'lucide-react';
+import { FlaskConical } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
@@ -62,7 +63,7 @@ export function StartDemoButton({
       {...props}
     >
       {busy ? (
-        <Loader2 className="animate-spin" aria-hidden />
+        <LoadingGlyph size="xs" />
       ) : (
         <FlaskConical aria-hidden />
       )}

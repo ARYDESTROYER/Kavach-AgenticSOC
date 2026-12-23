@@ -104,7 +104,10 @@ describe('Inbox page (read-state)', () => {
     listMock.mockReturnValue(new Promise(() => {}));
     const { container } = renderInbox();
 
-    expect(await screen.findByRole('status', { name: 'Loading inbox' })).toBeInTheDocument();
+    // Round 21 (UIL 7.1): the Notifications panel with one region, never a page ring.
+    expect(await screen.findByRole('status', { name: 'Loading notifications' })).toBeInTheDocument();
+    expect(screen.getByTestId('inbox-panel')).toBeInTheDocument();
+    expect(container.querySelector('[data-loading-layout="page"]')).toBeNull();
     expect(screen.getAllByTestId('console-loading-glyph')).toHaveLength(1);
     expect(container.querySelector('.animate-pulse')).toBeNull();
   });

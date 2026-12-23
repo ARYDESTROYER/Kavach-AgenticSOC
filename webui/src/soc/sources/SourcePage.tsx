@@ -58,6 +58,7 @@ import {
 } from './status';
 import { TestPanel, useTestSession } from './test/TestPanel';
 import { takeTestRun } from './test-request';
+import { LoadingState } from '@/design-system/loading';
 
 export interface SourcePageProps {
   sourceId: string;
@@ -88,9 +89,13 @@ export default function SourcePage({ sourceId, tab, sources, connectors, health,
             <ArrowLeft className="size-4" aria-hidden />
             All sources
           </Button>
-          <p className="text-sm text-muted-foreground" role={loading ? undefined : 'alert'}>
-            {loading ? 'Loading source' : 'This source does not exist or was removed.'}
-          </p>
+          {loading ? (
+            <LoadingState layout="panel" label="Loading the source" />
+          ) : (
+            <p className="text-sm text-muted-foreground" role="alert">
+              This source does not exist or was removed.
+            </p>
+          )}
           {!loading ? (
             <Button type="button" variant="outline" onClick={() => navigate('sources')}>
               Back to sources

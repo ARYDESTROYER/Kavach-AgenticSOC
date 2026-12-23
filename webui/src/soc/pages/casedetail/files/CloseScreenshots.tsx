@@ -10,7 +10,8 @@
  * shown under the zone in plain words.
  */
 import * as React from 'react';
-import { CheckCircle2, LoaderCircle } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 
 import { cn } from '@/lib/cn';
 import type { CaseFileEntry } from '@/lib/types-case-files';
@@ -65,7 +66,7 @@ export function CloseScreenshots({ caseId, pasteScopeRef, onUploaded, uploadOpti
             {item.status === 'done' ? (
               <CheckCircle2 className="size-3.5 shrink-0 text-success-text" aria-hidden />
             ) : item.status === 'error' ? null : (
-              <LoaderCircle className="size-3.5 shrink-0 motion-safe:animate-spin" aria-hidden />
+              <LoadingGlyph size="xs" className="size-3.5" />
             )}
             <span className="truncate">
               {item.status === 'error'

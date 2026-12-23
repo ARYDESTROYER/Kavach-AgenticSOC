@@ -323,6 +323,12 @@ export interface UseStartStackOptions {
   active?: boolean;
   /** The hero (Round 20 D7): always two by two. */
   hero?: boolean;
+  /**
+   * The cards' read has not started yet (the conversation list is still unread): the stack
+   * stays laid out but unseen, with no skeleton timer running, until it does (Round 21,
+   * UIL 7.2: the page's one wait covers it, so a fresh chat reads as one wait).
+   */
+  readPending?: boolean;
 }
 
 export interface StartStack {
@@ -384,6 +390,7 @@ export function useStartStack({
   onShownKeysChange,
   active = true,
   hero = false,
+  readPending = false,
 }: UseStartStackOptions): StartStack {
   const headingId = React.useId();
   const reasonId = React.useId();
@@ -752,7 +759,7 @@ export function useStartStack({
     if (event.relatedTarget) retryHadFocus.current = false;
   };
   const showError = failed || retryBusy;
-  const waiting = loading && !skeletonDue && !showError;
+  const waiting = (loading && !skeletonDue && !showError) || (readPending && !!starters && !info && !showError);
   // A stack that waited unseen fades in when it shows, once.
   const waited = React.useRef(false);
   if (waiting) waited.current = true;

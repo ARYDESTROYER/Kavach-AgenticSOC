@@ -70,7 +70,6 @@ import {
   ExternalLink,
   FileText,
   Link2,
-  LoaderCircle,
   MessageSquare,
   MoreHorizontal,
   PanelRight,
@@ -82,6 +81,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 
 import { toast } from 'sonner';
 
@@ -252,6 +252,7 @@ import {
   requiresDisagreementNote,
   type GradingDraft,
 } from './casedetail/grading';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 // Re-export the co-located API types so existing importers keep working.
 export type { ThreadMessage };
@@ -2358,7 +2359,9 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                     <ChevronLeft className="h-4 w-4" aria-hidden />
                   </Button>
                 ) : null}
-                <div className="min-w-0 flex-1" data-testid="case-title-cell">
+                {/* The cell keeps the loaded title row's height while the case loads, so the
+                    header does not grow when the title lands (Round 21, UIL 7.1). */}
+                <div className="min-h-8 min-w-0 flex-1" data-testid="case-title-cell">
                   {/* UNTRUSTED title: a plain text node. The SAME heading element is rendered
                       while the case loads (visually hidden, "Loading case"), so the sheet can
                       focus it on open and keep that focus when the case arrives, never an icon
@@ -2831,11 +2834,13 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
 
                 {!c ? (
                   loading ? (
-                    <LoadingState
+                    // The detail pane is a region of Case Manager's wait (Round 21, UIL 7.1).
+                    <RegionLoadingState
+                      page="case_manager"
+                      primary
                       label="Loading case"
-                      description="Retrieving the case record and its evidence."
-                      layout="page"
-                      shape="page"
+                      layout="panel"
+                      shape="panel"
                       className="px-6"
                     />
                   ) : null
@@ -3293,7 +3298,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
               disabled={notifying || !notifyEnabled || notifyChannels.length === 0}
             >
               {notifying ? (
-                <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden />
+                <LoadingGlyph size="xs" />
               ) : (
                 <Send className="h-4 w-4" aria-hidden />
               )}

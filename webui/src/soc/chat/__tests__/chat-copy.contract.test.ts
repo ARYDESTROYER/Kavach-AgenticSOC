@@ -28,7 +28,6 @@ const FIXED: Array<[string, string]> = [
   ['workspace/StartLayout.tsx', "Couldn't load suggestions."],
   ['workspace/StartLayout.tsx', 'Answers can be wrong. Check the evidence.'],
   ['message/Transcript.tsx', 'Restoring conversation'],
-  ['message/Transcript.tsx', 'Loading the saved answers and their evidence.'],
   ['workspace/ChatWorkspace.tsx', 'Could not restore this conversation'],
   ['workspace/ChatWorkspace.tsx', 'Start new chat'],
   ['workspace/ChatWorkspace.tsx', 'Conversation not found'],

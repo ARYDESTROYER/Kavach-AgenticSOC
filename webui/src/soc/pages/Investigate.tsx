@@ -38,7 +38,7 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
-import { LoadingState, Panel, PANEL_GAP } from '@/design-system';
+import { Panel, PANEL_GAP } from '@/design-system';
 
 import { PageHeader } from '@/soc/components/PageHeader';
 import { EmptyState } from '@/soc/components/EmptyState';
@@ -58,6 +58,7 @@ import { TimeText } from '@/soc/components/TimeText';
 import { CaseDetail } from '@/soc/pages/CaseDetail';
 import { useOptionalAuth } from '@/soc/auth';
 import { useNavigateOptional, type Navigate } from '@/soc/router';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 /* ---------------------------------------------------------------- consts --- */
 
@@ -604,11 +605,10 @@ export default function Investigate({ onNavigate, embedded = false }: Investigat
 
       {/* Loading */}
       {loading ? (
-        <LoadingState
+        <RegionLoadingState page="investigate" primary
           layout="panel"
           shape="panel"
           label={`Investigating ${runningEntity?.value ?? selected.label}`}
-          description="Correlating events, enriching indicators, and assembling evidence."
         />
       ) : null}
 

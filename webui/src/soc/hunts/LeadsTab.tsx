@@ -91,6 +91,7 @@ import {
   weekdayDay,
 } from "./text";
 import type { HuntLeadFrame } from "./useHunts";
+import { LoadingGlyph, LoadingState } from '@/design-system/loading';
 
 /** The ranges the Leads tab offers (the server reads at most 31 days at once). */
 export const LEAD_RANGES: readonly TimeRange[] = [
@@ -495,8 +496,10 @@ export function LeadsTab({
           size="sm"
           onClick={() => void loadMore()}
           disabled={loadingMore}
+          aria-busy={loadingMore || undefined}
         >
-          {loadingMore ? "Loading" : "Load more"}
+          {loadingMore ? <LoadingGlyph size="xs" /> : null}
+          Load more
         </Button>
       ) : null}
       <Suppressions demo={demo} canManage={grants.suppress} />
@@ -1068,7 +1071,7 @@ function Suppressions({
       data-testid="hunt-suppressions"
     >
       {!items ? (
-        <p className="px-4 pb-4 text-sm text-muted-foreground">Loading</p>
+        <LoadingState layout="inline" label="Loading the suppressions" className="px-4 pb-4" />
       ) : !items.length ? (
         <p className="px-4 pb-4 text-sm text-muted-foreground">
           No lead is hidden. Mark benign on a lead hides it from later reports

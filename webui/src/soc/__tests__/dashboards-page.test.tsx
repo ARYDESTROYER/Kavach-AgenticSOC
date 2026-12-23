@@ -103,7 +103,9 @@ describe('Dashboards page', () => {
   it('uses the shared blocking state while a personal board waits for the list', async () => {
     apiMocks.dashboards.list.mockReturnValue(new Promise(() => {}));
     renderAt('#/dashboards?board=overview');
-    expect(await screen.findByRole('status', { name: 'Loading dashboard' })).toBeInTheDocument();
+    // Round 21 (UIL 7.1): the route outline for the board, with one ring.
+    expect(await screen.findByRole('status', { name: 'Loading the dashboard' })).toBeInTheDocument();
+    expect(screen.getByTestId('route-loading-fallback')).toHaveAttribute('data-route-fallback', 'dashboards');
     expect(screen.getAllByTestId('console-loading-glyph')).toHaveLength(1);
     expect(screen.queryByTestId('widget-grid-view')).toBeNull();
   });

@@ -537,6 +537,61 @@
     }
   }
 
+  /* Round 21 (UIL L3, L7, L9): the ring and its words wait 200ms, unseen and unannounced,
+     then fade in over 120ms; frames draw at once. --loading-elapsed (set by a loader that
+     continues an earlier wait) shortens the hold and keeps the ring's phase. */
+  @keyframes loading-reveal {
+    from {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+
+  @keyframes loading-hold {
+    from,
+    to {
+      visibility: hidden;
+    }
+  }
+
+  @keyframes loading-land {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes console-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .loading-reveal {
+    animation: loading-reveal 120ms var(--motion-ease-standard, ease-out)
+      calc(200ms - var(--loading-elapsed, 0ms)) backwards;
+  }
+
+  /* A status that continues no wait never inherits a parent's elapsed time. */
+  [data-loading-status]:not([data-loading-continued]) {
+    --loading-elapsed: 0ms;
+  }
+
+  /* A continued status keeps the ring in phase with the loader it replaced. */
+  [data-loading-continued] .console-progress-ring,
+  [data-loading-continued] .console-progress-ring__arc {
+    animation-delay: calc(-1 * var(--loading-elapsed, 0ms));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .loading-land {
+      animation: loading-land 120ms var(--motion-ease-standard, ease-out) both;
+    }
+
+    .console-spin {
+      animation: console-spin 1.35s linear infinite;
+    }
+  }
+
   /* Noise Reduction refresh feedback. Both effects are one-shot and keyed to a
      successfully committed payload; LIVE mode naturally replays them on its existing
      visibility-aware poll. Their resting state is invisible, and reduced-motion users
@@ -1474,6 +1529,144 @@
   }
 }
 
+/* Round 21 (UIL L2, UIL-D2): the route fallback draws today's page outline, chosen in CSS
+   by page id, so adding a page to an outline is a CSS edit and the entry pays for markup
+   only. Four outlines: list (title bar, main panel; the default), strip (title bar, KPI
+   strip frame, main panel), workspace (no title, one full-height region: Case Manager and
+   Chat) and settings (title bar, section rail from 1024px, content panel). The values
+   encode today's page anatomy (PageHeader, the KPI strip, the Settings rail): a change to
+   a page's header, strip or column geometry updates them in the same change. */
+@layer components {
+  .route-frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1rem;
+    width: 100%;
+    max-width: 1760px;
+    margin-inline: auto;
+  }
+  @media (min-width: 1280px) {
+    .route-frame {
+      row-gap: 1.25rem;
+    }
+  }
+  @media (min-width: 1536px) {
+    .route-frame {
+      max-width: 1920px;
+    }
+  }
+  @media (min-width: 1920px) {
+    .route-frame {
+      row-gap: 1.5rem;
+    }
+  }
+  .route-frame__title {
+    height: 2rem;
+    width: min(14rem, 60%);
+    margin-top: 0.5rem;
+    margin-bottom: 0.5rem;
+    border-radius: 6px;
+    background: hsl(var(--muted) / 0.75);
+  }
+  @media (min-width: 1280px) {
+    .route-frame__title {
+      margin-bottom: 0.25rem;
+    }
+  }
+  @media (min-width: 1920px) {
+    .route-frame__title {
+      margin-bottom: 0;
+    }
+  }
+  .route-frame__strip {
+    display: none;
+    height: 13.25rem;
+  }
+  @media (min-width: 768px) {
+    .route-frame__strip {
+      height: 8rem;
+    }
+  }
+  /* The Settings section rail's frame: quiet bars where the section names sit. Shown by the
+     settings outline from 1024px, and by the Settings page's own first-load grid. */
+  .route-frame__rail {
+    display: none;
+    align-self: start;
+    height: 20rem;
+    border-right: 1px solid hsl(var(--border));
+    background: repeating-linear-gradient(
+        to bottom,
+        hsl(var(--muted) / 0.75) 0 0.875rem,
+        transparent 0.875rem 2.25rem
+      )
+      no-repeat 0 1.25rem / calc(100% - 1.25rem) 15rem;
+  }
+  .route-frame__main {
+    min-height: clamp(18rem, calc(100dvh - var(--header-h) - 12rem), 48rem);
+  }
+  /* The strip outline: pages whose header is followed by a KPI strip. */
+  :is(
+      [data-route-fallback='overview'],
+      [data-route-fallback='standup'],
+      [data-route-fallback='cases'],
+      [data-route-fallback='knowledge'],
+      [data-route-fallback='runbooks'],
+      [data-route-fallback='memory'],
+      [data-route-fallback='metrics'],
+      [data-route-fallback='team'],
+      [data-route-fallback='cost'],
+      [data-route-fallback='models'],
+      [data-route-fallback='baseline'],
+      [data-route-fallback='sources'],
+      [data-route-fallback='tuning']
+    )
+    .route-frame__strip {
+    display: block;
+  }
+  /* The workspace outline: no page header, one full-height region. */
+  :is([data-route-fallback='case_manager'], [data-route-fallback='chat']) .route-frame__title {
+    display: none;
+  }
+  :is([data-route-fallback='case_manager'], [data-route-fallback='chat']) .route-frame__main {
+    min-height: calc(100dvh - var(--header-h) - 3rem);
+  }
+  [data-route-fallback='chat'] .route-frame__main {
+    background: transparent;
+  }
+  /* The settings outline: the Settings page's own first-load grid (a hairline above the
+     row, a section rail beside the content from 1024px, the content region unpanelled
+     with its ring where the page's region puts it), so the hand-over keeps the ring in
+     place. */
+  [data-route-fallback='settings'] .route-frame__main {
+    min-height: 19rem;
+    padding-block: 1.5rem;
+    border-top: 1px solid hsl(var(--border));
+    border-radius: 0;
+    background: transparent;
+  }
+  @media (min-width: 1024px) {
+    [data-route-fallback='settings'] {
+      grid-template-columns: 248px minmax(0, 1fr);
+      column-gap: 0;
+    }
+    [data-route-fallback='settings'] .route-frame__title {
+      grid-column: 1 / -1;
+    }
+    [data-route-fallback='settings'] .route-frame__rail {
+      display: block;
+      border-top: 1px solid hsl(var(--border));
+    }
+    [data-route-fallback='settings'] .route-frame__main {
+      padding-left: 1.5rem;
+    }
+  }
+  @media (forced-colors: active) {
+    .route-frame__title {
+      background: GrayText;
+    }
+  }
+}
+
 /* Respect reduced-motion globally. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1485,6 +1678,15 @@
     transition-duration: 0.001ms !important;
     transition-delay: 0ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Round 21 (UIL L10): under reduced motion the ring's 200ms hold stays (it is not motion)
+   and only its fade goes. One class, after the universal reset: both are !important and
+   unlayered, so the class wins on specificity. */
+@media (prefers-reduced-motion: reduce) {
+  .loading-reveal {
+    animation: loading-hold calc(200ms - var(--loading-elapsed, 0ms)) linear !important;
   }
 }
 

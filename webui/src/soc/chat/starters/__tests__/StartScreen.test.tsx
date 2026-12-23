@@ -838,7 +838,9 @@ describe('StartScreen', () => {
     const skeletons = screen.getByTestId('starter-skeletons');
     expect(skeletons).toHaveAttribute('aria-hidden', 'true');
     expect(skeletons.children).toHaveLength(3);
-    for (const el of Array.from(skeletons.children)) expect(el.className).toContain('motion-safe:animate-pulse');
+    // Round 21 (UIL L2): the starter frames are static; the region's ring says what loads.
+    for (const el of Array.from(skeletons.children)) expect(el.className).not.toContain('animate-pulse');
+    expect(screen.getByRole('status', { name: 'Loading suggestions' })).toBeInTheDocument();
     expect(screen.getByText(CAPABILITY_LINE)).toBeInTheDocument();
     unmount();
     stackWidth = 900;

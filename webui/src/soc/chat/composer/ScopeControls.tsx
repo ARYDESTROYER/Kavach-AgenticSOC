@@ -50,6 +50,7 @@ import {
   timeRangeShortHint,
   timeRangeShortLabel,
 } from './format';
+import { LoadingState } from '@/design-system/loading';
 
 export interface ScopeTarget {
   sourceId: string | null;
@@ -181,7 +182,7 @@ function ScopeEditor({
             {sources.map((source) => (
               <SourceOption key={source.id} value={source.id} label={sourceDisplayName(source)} />
             ))}
-            {sourcesState === 'loading' ? <p className="px-1 py-1 text-muted-foreground">Loading sources…</p> : null}
+            {sourcesState === 'loading' ? <LoadingState layout="inline" label="Loading sources" /> : null}
             {sourcesState === 'error' ? (
               <p className="px-1 py-1 text-muted-foreground">Sources could not be loaded.</p>
             ) : null}

@@ -25,9 +25,36 @@ import { Switch } from '@/ui/switch';
 
 import { explainDistinct, explainPresence, explainTopValue, percentText } from './explain';
 import { familyGlyph } from './QueryBar';
+import { LoadingState } from '@/design-system/loading';
+import { useLoadingTurn } from '@/soc/components/RegionLoadingState';
 
 /** Other fields are listed 40 at a time. */
 const OTHER_BATCH = 40;
+
+/**
+ * The field lists' first load (Round 21, UIL L1): a region of the Logs wait. While the
+ * results hold the ring it is a static bar one line tall; when it holds the turn it is the
+ * inline ring "Loading the fields".
+ */
+function FieldsLoading() {
+  const turn = useLoadingTurn('logs', true);
+  if (turn.presence === 'frame') {
+    return (
+      <span ref={turn.ref} aria-hidden className="flex h-7 items-center" data-testid="logs-fields-loading">
+        <span className="block h-3 w-32 rounded-sm bg-muted/75" />
+      </span>
+    );
+  }
+  return (
+    <LoadingState
+      ref={turn.ref as React.Ref<HTMLDivElement>}
+      layout="inline"
+      label="Loading the fields"
+      startedAt={turn.startedAt}
+      data-testid="logs-fields-loading"
+    />
+  );
+}
 
 export interface FieldSidebarProps {
   catalog: LogFieldCatalog | null;
@@ -318,9 +345,7 @@ export function FieldSidebar({
       {/* Until the field names land, the lists wait as one line: a list drawn empty and then
           filled would push Other fields far down in the same frame as the first answer. */}
       {!catalog && !catalogFailed ? (
-        <p className="text-xs text-muted-foreground" data-testid="logs-fields-loading">
-          Loading the fields
-        </p>
+        <FieldsLoading />
       ) : (
         <>
           <section aria-label="Common fields">

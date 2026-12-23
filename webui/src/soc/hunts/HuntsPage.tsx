@@ -27,7 +27,9 @@ import { toast } from 'sonner';
 import { disableHuntSchedule, getHuntLibrary, huntErrorCode, runHuntNow } from '@/lib/api-hunts';
 import type { HuntScheduleState } from '@/lib/types-hunts';
 import { Callout } from '@/design-system';
-import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
+import { LoadingState } from '@/design-system/loading';
+import { useLoadingTurn } from '@/soc/components/RegionLoadingState';
+import { rememberHuntsPageWait } from './page-wait';
 import { DemoNotice } from '@/soc/components/DemoNotice';
 import { LoadError } from '@/soc/components/LoadError';
 import { PageContainer } from '@/soc/components/PageContainer';
@@ -233,7 +235,7 @@ function HuntsView() {
   } else if (!schedule || !reports) {
     body = (
       <div className="min-h-[32rem]" data-testid="hunts-loading">
-        <DelayedLoadingState label="Loading the daily event review" layout="panel" shape="panel" />
+        <HuntsPageLoading />
       </div>
     );
   } else {
@@ -398,6 +400,22 @@ function Banners({ schedule, hasReports, demo }: { schedule: HuntScheduleState; 
     );
   }
   return null;
+}
+
+/** The page's first load: a region of the Hunts wait under the header and tabs (UIL 7.2). */
+function HuntsPageLoading() {
+  const turn = useLoadingTurn('hunts', true);
+  rememberHuntsPageWait(turn.startedAt);
+  return (
+    <LoadingState
+      ref={turn.ref as React.Ref<HTMLDivElement>}
+      presence={turn.presence}
+      startedAt={turn.startedAt}
+      label="Loading the daily event review"
+      layout="panel"
+      shape="panel"
+    />
+  );
 }
 
 export default function HuntsPage() {

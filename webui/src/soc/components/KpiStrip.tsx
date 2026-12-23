@@ -42,6 +42,12 @@ export interface KpiStripProps {
   className?: string;
   /** Classes for the tile grid inside the panel. */
   gridClassName?: string;
+  /**
+   * Round 21 (UIL L5, UIL-D9): the strip's first load. The group is busy and says "Loading
+   * figures" once to a screen reader, silent for its first 200ms like the ring, so a fast
+   * load says nothing. Pair it with `KpiTile loading` on each tile.
+   */
+  loading?: boolean;
   'data-testid'?: string;
 }
 
@@ -55,6 +61,7 @@ export function KpiStrip({
   children,
   className,
   gridClassName,
+  loading = false,
   'data-testid': testId,
 }: KpiStripProps) {
   const tiles = React.Children.toArray(children).filter(Boolean);
@@ -70,10 +77,16 @@ export function KpiStrip({
         padding="none"
         role="group"
         aria-label={label}
+        aria-busy={loading || undefined}
         data-kpi-strip={density}
         data-testid={testId}
         className={cn(className)}
       >
+        {loading ? (
+          <span className="sr-only loading-reveal" role="status" data-loading-status="">
+            Loading figures
+          </span>
+        ) : null}
         <KpiTileGrid count={tiles.length} surface="panel" className={gridClassName}>
           {tiles}
         </KpiTileGrid>

@@ -61,6 +61,7 @@ import {
 } from './prompt-library';
 import type { PromptDraft, SavedPromptsController } from './SavedPrompts';
 import { CHAT_FIELD_TEXT } from '../field-text';
+import { LoadingState } from '@/design-system/loading';
 
 export interface PromptLibraryDialogProps {
   open: boolean;
@@ -441,7 +442,7 @@ export function PromptLibraryDialog({
                 </span>
               ) : null}
             </div>
-            {controller.state === 'loading' ? <p className="text-sm text-muted-foreground">Loading your prompts…</p> : null}
+            {controller.state === 'loading' ? <LoadingState layout="inline" label="Loading your prompts" /> : null}
             {controller.state === 'ready' && controller.prompts.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 No saved prompts yet. Save the one in the composer, or save a copy of a starter prompt below.
@@ -552,12 +553,12 @@ export function PromptLibraryDialog({
               <h3 id={`${searchId}-starters`} className="text-xs font-medium text-muted-foreground">
                 Starter prompts
               </h3>
-              {starters.length === 0 ? (
+              {starters.length === 0 && context === null && !contextError ? (
+                <LoadingState layout="inline" label="Loading starter prompts" />
+              ) : starters.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   {context === null
-                    ? contextError
-                      ? 'Starter prompts could not be loaded.'
-                      : 'Loading starter prompts…'
+                    ? 'Starter prompts could not be loaded.'
                     : searching
                       ? 'No starter prompts match.'
                       : 'No starter prompts are available to you.'}

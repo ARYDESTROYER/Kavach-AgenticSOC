@@ -97,6 +97,7 @@ import {
   scheduleZone,
   weekdayDay,
 } from "./text";
+import { LoadingState } from '@/design-system/loading';
 
 const DAYS: readonly { key: string; label: string; name: string }[] = [
   { key: "mon", label: "Mon", name: "Monday" },
@@ -647,7 +648,7 @@ function WhatItReads({
             at most 8.
           </p>
           {sources === null ? (
-            <p className="text-sm text-muted-foreground">Loading the sources</p>
+            <LoadingState layout="inline" label="Loading the sources" />
           ) : !sources.length ? (
             <p className="text-sm text-muted-foreground">
               {can("sources", "read")
@@ -1080,7 +1081,7 @@ function Library({ names }: { names: Record<string, string> }) {
       data-testid="hunt-library"
     >
       {!items ? (
-        <p className="text-sm text-muted-foreground">Loading the library</p>
+        <LoadingState layout="inline" label="Loading the library" />
       ) : (
         <ul className="space-y-3">
           {items.map((h) => (

@@ -54,7 +54,7 @@ import { Badge } from '@/ui/badge';
 import { Checkbox } from '@/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import { TimeText } from '@/soc/components/TimeText';
-import { Callout, LoadingState, Panel, PANEL_PADDING_X } from '@/design-system';
+import { Callout, Panel, PANEL_PADDING_X } from '@/design-system';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip';
 
 import { PageContainer } from '@/soc/components/PageContainer';
@@ -71,6 +71,8 @@ import { useAuth } from '@/soc/auth';
 import { useDemo } from '@/soc/demo';
 import { requestNavCountsRefresh } from '@/soc/nav-counts/count';
 import type { LucideIcon } from 'lucide-react';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
+import { LoadingBar } from '@/design-system/loading-bar';
 
 /* ----------------------------------------------------------------- helpers -- */
 
@@ -977,12 +979,11 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
   let queueBody: React.ReactNode;
   if (loading && proposals.length === 0) {
     queueBody = (
-      <LoadingState
+      <RegionLoadingState page="approvals" primary
         layout="panel"
         shape="rows"
         shapeRows={3}
         label="Loading approvals"
-        description="Preparing pending proposals and decision controls."
       />
     );
   } else if (proposals.length === 0) {
@@ -1099,8 +1100,11 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
           count={loading && proposals.length === 0 ? undefined : proposals.length}
           padding="none"
           actions={queueControls}
+          className="relative"
           data-testid="approvals-queue"
         >
+          {/* A reload with proposals on screen (Round 21, UIL 7.7): a slim bar at the top edge. */}
+          <LoadingBar active={loading && proposals.length > 0} size="sm" label="Loading approvals" className="absolute inset-x-0 top-0 z-10 rounded-none" />
           {queueBody}
         </Panel>
       )}

@@ -285,6 +285,17 @@ export function navLabel(id: PageId): string {
   return id.charAt(0).toUpperCase() + id.slice(1).replace(/_/g, ' ');
 }
 
+/**
+ * Round 21 (UIL-D4): the page a route fallback names, as a reader reads it inside
+ * "Loading …": the current navigation label, else the page's label, kept as written when a
+ * later word starts with a capital (a product name, "Case Manager"), else lower-cased
+ * ("cases", "what's new").
+ */
+export function routeLoadingLabel(page: PageId): string {
+  const l = navCurrentLabel(page) ?? navLabel(page);
+  return /\s[A-Z]/.test(l) ? l : l.charAt(0).toLowerCase() + l.slice(1);
+}
+
 /** Type guard: is the given string a known page id? */
 export function isPageId(value: string): value is PageId {
   return (PAGE_IDS as string[]).includes(value);

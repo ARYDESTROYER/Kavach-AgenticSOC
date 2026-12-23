@@ -45,7 +45,6 @@ import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errorMessage';
 import type { DashboardLayout, DashboardWidget } from '@/lib/types';
 import type { BuiltinBoardId } from '@/lib/types-dashboards';
-import { LoadingState } from '@/design-system';
 import { Button } from '@/ui/button';
 
 import { PageContainer } from '@/soc/components/PageContainer';
@@ -71,6 +70,7 @@ import {
   type BuiltinBoard,
 } from '@/soc/dashboard/builtins';
 import { buildDefaultWidgets, type PermissionCheck } from '@/soc/dashboard/registry';
+import { PageSkeleton } from '@/soc/components/PageSkeleton';
 
 const BoardView = React.lazy(() => import('@/soc/dashboard/BoardView'));
 
@@ -342,8 +342,13 @@ function NewDashboardLink({ atLimit }: { atLimit: boolean }) {
   );
 }
 
-function BoardLoading() {
-  return <LoadingState label="Loading dashboard" layout="page" shape="page" />;
+/**
+ * A dashboards wait continues the route's (Round 21, UIL 7.1): the route fallback for the
+ * same page, whose outline and ring stay in place. A board is a new navigation and its wait
+ * reads "Loading the dashboard".
+ */
+function BoardLoading({ board = false }: { board?: boolean }) {
+  return <PageSkeleton page="dashboards" noun={board ? 'the dashboard' : undefined} />;
 }
 
 export function Dashboards() {
@@ -491,7 +496,7 @@ export function Dashboards() {
   if (resolution.status === 'board') {
     const { key, target } = resolution;
     return (
-      <React.Suspense fallback={<BoardLoading />}>
+      <React.Suspense fallback={<BoardLoading board />}>
         <BoardView
           key={key}
           target={target}
@@ -511,7 +516,7 @@ export function Dashboards() {
   if (resolution.status === 'loading') {
     return (
       <PageContainer variant="wide">
-        <BoardLoading />
+        <BoardLoading board={Boolean(boardParam)} />
       </PageContainer>
     );
   }

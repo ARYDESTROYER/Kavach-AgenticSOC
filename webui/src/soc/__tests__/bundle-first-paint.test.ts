@@ -301,11 +301,11 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
   });
 
   it('the Health page stays off first paint, in lazy chunks (Round 20, HEALTH SPEC A47)', () => {
-    // Its toolbar's action and its loading description are literals only the Health page
-    // (and the Settings wrapper that loads it) carry; the page is never preloaded.
+    // Its toolbar's action and its read failure title are literals only the Health page
+    // carries; the page is never preloaded.
     const entry = readEntry();
     const assets = fs.readdirSync(path.join(DIST, 'assets')).filter((f) => f.endsWith('.js'));
-    for (const marker of ['Copy diagnostics', "Reading this server's figures."]) {
+    for (const marker of ['Copy diagnostics', 'Could not read health']) {
       expect(entry, `entry contains ${marker}`).not.toContain(marker);
       const chunks = assets.filter((f) => fs.readFileSync(path.join(DIST, 'assets', f), 'utf8').includes(marker));
       expect(chunks.length, `${marker} is emitted in a lazy chunk`).toBeGreaterThan(0);
@@ -549,6 +549,29 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
       ...settingsChunks.map((f) => fs.statSync(path.join(DIST, 'assets', f)).size),
     );
     expect(biggest).toBeGreaterThan(50_000);
+  });
+
+  // Round 21 package cases, in merge order: RBT's first, then UIL's, then each later
+  // package's (SIGNOFF S18).
+  it('the route outline is CSS keyed by the page id (UIL)', () => {
+    // Round 21 (UIL-D2, UIL-D14): the entry pays for the outline's markup only; the per-page
+    // geometry is CSS, and the page turn machinery and the page body frame stay lazy.
+    const entry = readEntry();
+    expect(entry).toContain('data-route-fallback');
+    expect(entry).not.toContain('"data-loading-shape":"page"');
+    const css = readHtml().match(/href="\/assets\/(index-[^"]+\.css)"/);
+    expect(css, 'the entry stylesheet').not.toBeNull();
+    expect(fs.readFileSync(path.join(DIST, 'assets', css![1]), 'utf8')).toContain('[data-route-fallback=');
+    expect(entry, 'the page body frame').not.toContain('data-page-body-frame');
+    const assets = fs.readdirSync(path.join(DIST, 'assets')).filter((f) => f.endsWith('.js'));
+    const frame = assets.filter((f) => fs.readFileSync(path.join(DIST, 'assets', f), 'utf8').includes('data-page-body-frame'));
+    // The page body frame is emitted (Cost, Standup, Models, Auto-tuning and the report use
+    // it), in a chunk the entry never imports statically. The page turn machinery is a chunk
+    // of its own that many lazy pages share: the entry may name it in its preload map, but
+    // never imports it statically.
+    expect(frame.length, 'a chunk carries the page body frame').toBeGreaterThan(0);
+    const turns = assets.filter((f) => f.startsWith('RegionLoadingState-'));
+    expect(entryStaticImports().filter((name) => frame.includes(name) || turns.includes(name))).toEqual([]);
   });
 });
 

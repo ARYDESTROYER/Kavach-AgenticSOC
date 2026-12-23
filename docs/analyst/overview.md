@@ -140,7 +140,8 @@ of the same range, a Live tick or the
 refresh button, is not captioned, because the figures on screen are still a real
 measurement of that range. The green Live dot says the page refreshes itself, and the
 refresh button spins while a reload you pressed is in flight. A **first** load, with
-nothing yet to show, says so on the tiles. The superseded request
+nothing yet to show, draws a quiet bar where each figure will be, and a screen reader hears
+"Loading figures" once. The superseded request
 is cancelled, and a response is published only if its echoed `window_hours` still
 matches the active selector, so a slower earlier request can never repaint either
 tile beneath a newer range. The retained snapshot is always labelled as refreshing,

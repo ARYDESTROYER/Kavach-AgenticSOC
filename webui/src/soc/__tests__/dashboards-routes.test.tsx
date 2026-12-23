@@ -413,6 +413,25 @@ describe('Board page', () => {
     await waitFor(() => expect(fetchPostureMock.mock.calls.length).toBeGreaterThan(before));
   });
 
+  it('a reload of a board on screen shows the slim bar, a first load does not, and the refresh glyph turns only after a press (Round 21, UIL 7.7)', async () => {
+    renderAt('#/dashboards?board=builtin%3Aexecutive-summary');
+    await boardTitle('Executive summary');
+    await waitFor(() => expect(fetchPostureMock).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Loading the dashboard' })).toBeNull());
+    const refresh = screen.getByRole('button', { name: 'Refresh dashboard' });
+    expect(refresh).not.toHaveAttribute('data-refresh-spinning');
+    let release: () => void = () => {};
+    const impl = fetchPostureMock.getMockImplementation();
+    fetchPostureMock.mockImplementationOnce(
+      (...args: unknown[]) => new Promise((res) => { release = () => res(impl ? impl(...args) : undefined); }),
+    );
+    fireEvent.click(refresh);
+    expect(await screen.findByRole('progressbar', { name: 'Loading the dashboard' })).toBeInTheDocument();
+    await waitFor(() => expect(refresh).toHaveAttribute('data-refresh-spinning'));
+    release();
+    await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Loading the dashboard' })).toBeNull());
+  });
+
   it('a Demo switch reads the board again', async () => {
     const view = renderAt('#/dashboards?board=builtin%3Aexecutive-summary');
     await boardTitle('Executive summary');

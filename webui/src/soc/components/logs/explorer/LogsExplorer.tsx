@@ -26,7 +26,7 @@ import type { NavOpts } from '@/lib/types';
 import type { LogExploreRow, LogHistogramSplit, LogQueryEntity, LogQueryParse } from '@/lib/types-logs';
 import type { ConditionMode } from '@/lib/query-text';
 
-import { Callout, LoadingBar } from '@/design-system';
+import { Callout, LoadingBar, LoadingGlyph } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
 import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/ui/dialog';
@@ -81,6 +81,7 @@ import { QueryBar } from './QueryBar';
 import { SourceStrip } from './SourceStrip';
 import { useExplorer } from './useExplorer';
 import { VolumeChart } from './VolumeChart';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 /** The veil over results that a refinement is replacing. */
 export const STALE_VEIL = 'pointer-events-none absolute inset-0 z-[1] rounded-md bg-background/45 motion-safe:animate-in motion-safe:fade-in-0';
@@ -1032,10 +1033,19 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
               <div className="relative min-w-0">
                 {refining ? <div aria-hidden className={STALE_VEIL} data-testid="logs-stale-veil" /> : null}
                 {firstLoad ? (
-                  <div className="space-y-1.5" data-testid="logs-rows-skeleton" aria-label="Loading events">
+                  // Round 21 (UIL L1, L2): eight static rows at the table's row height under
+                  // the page's one ring, the primary region of the Logs wait.
+                  <div className="relative space-y-1.5" data-testid="logs-rows-skeleton">
                     {Array.from({ length: 8 }, (_, i) => (
-                      <div key={i} className="h-[2.375rem] animate-pulse rounded-sm bg-muted/60 motion-reduce:animate-none" />
+                      <div key={i} aria-hidden className="h-[2.375rem] rounded-sm bg-muted/60" />
                     ))}
+                    <RegionLoadingState
+                      page="logs"
+                      primary
+                      layout="table"
+                      label="Loading events"
+                      className="pointer-events-none absolute inset-0 min-h-0"
+                    />
                   </div>
                 ) : emptyBody ? (
                   emptyBody
@@ -1069,10 +1079,12 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
                       if (reads.more.phase !== 'loading') reads.loadMore();
                     }}
                     aria-disabled={reads.more.phase === 'loading' || undefined}
+                    aria-busy={reads.more.phase === 'loading' || undefined}
                     className={cn(reads.more.phase === 'loading' && 'cursor-progress opacity-70')}
                     data-testid="logs-load-more"
                   >
-                    {reads.more.phase === 'loading' ? 'Loading 200 more' : 'Load 200 more'}
+                    {reads.more.phase === 'loading' ? <LoadingGlyph size="xs" /> : null}
+                    Load 200 more
                   </Button>
                 ) : null}
                 {reads.more.phase === 'error' ? (

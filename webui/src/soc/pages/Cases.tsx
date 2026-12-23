@@ -31,9 +31,9 @@ import {
   Tag as TagIcon,
   SlidersHorizontal,
   CircleSlash,
-  LoaderCircle,
   Zap,
 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
@@ -94,7 +94,7 @@ import { CaseHoverCard } from '@/soc/components/CaseHoverCard';
 import { StartDemoButton } from '@/soc/components/StartDemoButton';
 import { useDemo } from '@/soc/demo';
 import { LoadingBar } from '@/soc/components/LoadingBar';
-import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { DemoNotice } from '@/soc/components/DemoNotice';
 import { SeverityWord } from '@/soc/components/SeverityWord';
 import { TimeText } from '@/soc/components/TimeText';
@@ -790,7 +790,7 @@ const CaseManagerHandoff: React.FC<{ target: CaseManagerHandoffTarget | null }> 
       >
         <div className="flex items-center gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-primary/35 bg-primary/10 text-primary">
-            <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden />
+            <LoadingGlyph size="xs" />
           </span>
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-foreground">
@@ -1690,8 +1690,7 @@ export default function Cases({
     : error && cases.length === 0
       ? 'failed'
       : 'ready';
-  const tileValue = (count: number) =>
-    stripState === 'loading' ? <LoadingNumeral /> : stripState === 'failed' ? DASH : count.toLocaleString();
+  const tileValue = (count: number) => (stripState === 'failed' ? DASH : count.toLocaleString());
 
   // The strip's context lines: a share of the loaded cases ("19% of 77"), or, for a
   // truncated list, what the loaded slice can show.
@@ -2066,6 +2065,7 @@ export default function Cases({
           label="Case summary"
           density={stripDensity}
           data-testid="cases-summary-strip"
+          loading={stripState === 'loading'}
         >
           {lifecycleTiles.map(({ id, label, tile, facet, context }) => (
             <div key={id} className="grid min-w-0" title={tile.title} data-testid={`cases-summary-${id}`}>
@@ -2075,7 +2075,7 @@ export default function Cases({
                 countTo={stripState === 'ready' ? tile.count : undefined}
                 format={(n) => n.toLocaleString()}
                 context={stripState === 'ready' ? context : undefined}
-                sub={stripState === 'loading' ? 'Loading' : undefined}
+                loading={stripState === 'loading'}
                 testId={`cases-summary-${id}`}
                 pressed={filters.status === facet}
                 onClick={() => setFilter('status', filters.status === facet ? ANY : facet)}
@@ -2090,7 +2090,7 @@ export default function Cases({
                 countTo={stripState === 'ready' ? count : undefined}
                 format={(n) => n.toLocaleString()}
                 context={stripState === 'ready' ? context : undefined}
-                sub={stripState === 'loading' ? 'Loading' : undefined}
+                loading={stripState === 'loading'}
                 accent={band === 'critical' ? 'critical' : undefined}
                 breakBefore={band === 'critical' && !isMobile}
                 testId={`cases-summary-${band}`}
@@ -2206,6 +2206,8 @@ export default function Cases({
               showRowAction={false}
               loading={loading}
               loadingRows={8}
+              loadingPage="cases"
+              loadingPrimary
               density="compact"
               empty={emptyNode}
             />
@@ -2323,6 +2325,45 @@ const PHONE_PAGE = 50;
  * title; the status and the owner), each one 44px or taller and one button that opens
  * the case. Every value is plain text (#9).
  */
+/** The title line's frame widths, one per row, so the frame does not read as a grid. */
+const PHONE_FRAME_TITLES = ['w-3/4', 'w-1/2', 'w-4/5', 'w-2/3'] as const;
+
+/**
+ * The phone list's first load (Round 21, UIL L1, L2, L6): static rows of the list's own three
+ * lines under the page's one ring, the primary region of the Cases wait. The slim bar is only
+ * for a reload with rows on screen.
+ */
+function CasePhoneFrame() {
+  return (
+    <div className="relative" data-testid="cases-phone-frame" aria-busy="true">
+      <ul aria-hidden="true" className="divide-y divide-border/70 border-t border-border/70">
+        {Array.from({ length: 6 }, (_, index) => (
+          <li key={index} data-loading-row="" className="flex flex-col gap-1 px-4 py-3">
+            <span className="flex h-4 items-center gap-2">
+              <span className="block h-3 w-16 rounded-sm bg-muted/75" />
+              <span className="ml-auto block h-3 w-12 rounded-sm bg-muted/75" />
+            </span>
+            <span className="flex h-5 items-center">
+              <span className={cn('block h-3.5 rounded-sm bg-muted/75', PHONE_FRAME_TITLES[index % 4])} />
+            </span>
+            <span className="flex h-4 items-center gap-2">
+              <span className="block h-3 w-20 rounded-sm bg-muted/75" />
+              <span className="block h-3 w-16 rounded-sm bg-muted/75" />
+            </span>
+          </li>
+        ))}
+      </ul>
+      <RegionLoadingState
+        page="cases"
+        primary
+        layout="table"
+        label="Loading cases"
+        className="pointer-events-none absolute inset-0 min-h-0 items-start pt-10 [&_[data-loading-status]]:rounded-md [&_[data-loading-status]]:bg-card/95"
+      />
+    </div>
+  );
+}
+
 function CasePhoneList({
   rows,
   loading,
@@ -2339,11 +2380,7 @@ function CasePhoneList({
   onOpen: (c: Case) => void;
 }) {
   if (rows.length === 0) {
-    return loading ? (
-      <LoadingBar size="sm" label="Loading cases" className="mx-4 mb-4" />
-    ) : (
-      <div className="px-4 pb-4">{empty}</div>
-    );
+    return loading ? <CasePhoneFrame /> : <div className="px-4 pb-4">{empty}</div>;
   }
   return (
     <div data-testid="cases-phone-list">
@@ -2604,11 +2641,7 @@ const BulkActionBar: React.FC<{
           data-testid="cases-bulk-count"
         >
           {busy ? (
-            <LoaderCircle
-              className="mr-1 inline size-3.5 motion-safe:animate-spin"
-              aria-hidden
-              data-testid="cases-bulk-busy"
-            />
+            <LoadingGlyph size="xs" className="mr-1 size-3.5 align-[-0.125em]" data-testid="cases-bulk-busy" />
           ) : null}
           {count} selected
         </span>

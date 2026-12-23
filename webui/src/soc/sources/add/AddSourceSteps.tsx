@@ -22,7 +22,7 @@ import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 import type { ConnectorManifest, SourceInstance } from '@/lib/types';
 import type { ReceiverParseResult } from '@/lib/types-sources';
-import { LoadingGlyph } from '@/design-system/loading';
+import { LoadingGlyph, LoadingState } from '@/design-system/loading';
 import { CodeBlock } from '@/soc/components/CodeBlock';
 import { Alert, AlertDescription, AlertTitle } from '@/ui/alert';
 import { Button } from '@/ui/button';
@@ -266,7 +266,7 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
   };
 
   if (!connectors.length) {
-    return <p className="text-sm text-muted-foreground">Loading the connector catalogue</p>;
+    return <LoadingState layout="panel" shape="rows" shapeRows={6} label="Loading the connector catalogue" />;
   }
 
   const stepName = steps[index]?.name ?? '';

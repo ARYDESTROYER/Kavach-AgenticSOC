@@ -15,7 +15,8 @@
  * sees a configured-boolean). Operator-entered values are trusted text.
  */
 import * as React from 'react';
-import { KeyRound, Plus, Trash2, Save, Loader2, Copy, Check } from 'lucide-react';
+import { KeyRound, Plus, Trash2, Save, Copy, Check } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
@@ -443,7 +444,7 @@ function ProviderEditor({
             disabled={savingSecret || !secretInput.trim()}
             onClick={() => void saveSecret()}
           >
-            {savingSecret ? <Loader2 className="animate-spin" aria-hidden /> : <KeyRound aria-hidden />}
+            {savingSecret ? <LoadingGlyph size="xs" /> : <KeyRound aria-hidden />}
             Save secret
           </Button>
         </div>
@@ -792,7 +793,7 @@ export function SecuritySsoInner({
           // In controlled (Settings) mode the parent owns the single Save button.
           !controlled && canEdit ? (
             <Button size="sm" onClick={saveSso} disabled={saving || !prefs}>
-              {saving ? <Loader2 className="animate-spin" aria-hidden /> : <Save aria-hidden />}
+              {saving ? <LoadingGlyph size="xs" /> : <Save aria-hidden />}
               Save SSO settings
             </Button>
           ) : null

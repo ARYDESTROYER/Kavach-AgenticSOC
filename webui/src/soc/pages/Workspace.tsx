@@ -20,6 +20,7 @@ import { useNavigateOptional, type Navigate } from '@/soc/router';
 import { Button } from '@/ui/button';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { PageContainer } from '@/soc/components/PageContainer';
+import { PageSkeleton } from '@/soc/components/PageSkeleton';
 
 const Chat = React.lazy(() => import('./Chat'));
 const Investigate = React.lazy(() => import('./Investigate'));
@@ -45,7 +46,8 @@ export default function Workspace({ onNavigate, tab, caseId, opts }: WorkspacePr
     // Chat owns its frame (rail, conversation, report panel); a PageContainer here would
     // add a second width authority and the shell's vertical inset it deliberately bleeds.
     return (
-      <React.Suspense fallback={<LoadingState layout="page" label="Loading chat" />}>
+      // The chat chunk's wait continues the route's (Round 21, UIL 7.1).
+      <React.Suspense fallback={<PageSkeleton page="chat" />}>
         <Chat caseId={caseId} opts={opts} />
       </React.Suspense>
     );

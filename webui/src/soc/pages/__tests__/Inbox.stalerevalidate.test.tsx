@@ -112,4 +112,33 @@ describe('Inbox stale-while-revalidate (findings #35/#36)', () => {
     expect(screen.getByText('Newest')).toBeInTheDocument();
     expect(screen.queryByText('Stale wins?')).not.toBeInTheDocument();
   });
+
+  it('a reload with content mounted shows the slim bar, a first load does not, and the refresh glyph turns only after a press (Round 21, UIL 7.7)', async () => {
+    let resolveFirst: (v: unknown) => void = () => {};
+    listMock.mockImplementationOnce(() => new Promise((res) => { resolveFirst = res; }));
+    renderInbox();
+    // The first load draws the region, never the bar.
+    expect(screen.queryByRole('progressbar', { name: 'Loading notifications' })).not.toBeInTheDocument();
+    resolveFirst({ items: [ITEM('n1', 'First note')], total: 1 });
+    await screen.findByText('First note');
+
+    let resolveSecond: (v: unknown) => void = () => {};
+    listMock.mockImplementationOnce(() => new Promise((res) => { resolveSecond = res; }));
+    // A reload the person did not press (a filter change) shows the bar, and the refresh
+    // glyph does not turn.
+    fireEvent.click(screen.getByRole('radio', { name: /^unread$/i }));
+    expect(await screen.findByRole('progressbar', { name: 'Loading notifications' })).toBeInTheDocument();
+    const refreshButton = screen.getByRole('button', { name: /^refresh inbox$/i });
+    expect(refreshButton).not.toHaveAttribute('data-refresh-spinning');
+    resolveSecond({ items: [ITEM('n1', 'First note')], total: 1 });
+    await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Loading notifications' })).not.toBeInTheDocument());
+
+    // A pressed refresh turns the glyph while it runs.
+    let resolveThird: (v: unknown) => void = () => {};
+    listMock.mockImplementationOnce(() => new Promise((res) => { resolveThird = res; }));
+    fireEvent.click(refreshButton);
+    await waitFor(() => expect(refreshButton).toHaveAttribute('data-refresh-spinning'));
+    resolveThird({ items: [ITEM('n1', 'First note')], total: 1 });
+    await waitFor(() => expect(refreshButton).not.toHaveAttribute('data-refresh-spinning'));
+  });
 });

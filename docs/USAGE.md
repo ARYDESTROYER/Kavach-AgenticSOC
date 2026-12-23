@@ -126,8 +126,8 @@ LIVE fan-out costs one store scan per refresh window.
 The AI-verdict FP rate, Resolved or closed and Auto-closed use the server posture rollup
 for the exact selected range. A range change keeps the last successful posture
 snapshot mounted while the superseded request is cancelled and the new window loads,
-so the dashboard never blanks; only a first load, with nothing yet to show, says
-`Loading …` on the tiles. Only a response whose echoed window still matches the
+so the dashboard never blanks; only a first load, with nothing yet to show, draws a
+quiet bar where each figure will be. Only a response whose echoed window still matches the
 selector is accepted; a slower earlier request cannot repaint those tiles beneath a new
 range.
 

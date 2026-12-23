@@ -74,7 +74,7 @@ export function FeedsTab({
       setPreview((p) => ({ ...p, [feedId]: { busy: false, check: null, error: e instanceof Error ? e.message : 'The preview failed.' } }));
     }
   };
-  if (!insights) return <p className="text-sm text-muted-foreground">Loading feeds</p>;
+  if (!insights) return <LoadingState layout="inline" label="Loading feeds" />;
   const unfed = feeds.length === 1 && feeds[0].feed_id === '';
   return (
     <ul className="space-y-4" data-testid="source-feeds">
@@ -434,7 +434,7 @@ function AuditList({ title, data, empty }: { title: string; data: ReturnType<typ
           </Button>
         </div>
       ) : data.rows == null ? (
-        <p className="px-4 py-3 text-sm text-muted-foreground">Loading</p>
+        <LoadingState layout="inline" label="Loading the history" className="px-4 py-3" />
       ) : data.rows.length === 0 ? (
         <p className="px-4 py-3 text-sm text-muted-foreground">{empty}</p>
       ) : (

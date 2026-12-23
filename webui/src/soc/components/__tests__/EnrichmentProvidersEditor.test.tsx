@@ -188,6 +188,22 @@ describe('EnrichmentProvidersEditor (Feature 7)', () => {
     });
   });
 
+  it('a reload with providers on screen shows the slim bar and keeps the list, a first load does not, and the refresh glyph turns only after a press (Round 21, UIL 7.7)', async () => {
+    renderEditor();
+    expect(screen.queryByRole('progressbar', { name: 'Loading providers' })).toBeNull();
+    await screen.findByText('AbuseIPDB');
+
+    let resolveSecond: (v: unknown) => void = () => {};
+    providersMock.mockImplementationOnce(() => new Promise((res) => { resolveSecond = res; }));
+    const refresh = screen.getByRole('button', { name: 'Refresh providers' });
+    fireEvent.click(refresh);
+    expect(await screen.findByRole('progressbar', { name: 'Loading providers' })).toBeInTheDocument();
+    expect(screen.getByText('AbuseIPDB')).toBeInTheDocument();
+    await waitFor(() => expect(refresh).toHaveAttribute('data-refresh-spinning'));
+    resolveSecond({ enrichment_enabled: true, fusion_enabled: false, providers: PROVIDERS });
+    await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Loading providers' })).toBeNull());
+  });
+
   it('renders providers with manifest text + indicator kinds (plain)', async () => {
     renderEditor();
     await waitFor(() => expect(providersMock).toHaveBeenCalled());

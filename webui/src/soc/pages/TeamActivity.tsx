@@ -31,7 +31,7 @@ import { getTeamActivity, teamErrorCode, teamErrorMessage } from '@/lib/api-team
 import type { PersonActivity, TeamActivity as TeamActivityData, TeamKind } from '@/lib/types-team';
 import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
-import { Callout, LoadingState, Panel } from '@/design-system';
+import { Callout, Panel } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
 import { useViewerZone } from '@/soc/appearance';
 import { useOptionalAuth } from '@/soc/auth';
@@ -80,6 +80,7 @@ import {
   windowHasWork,
   type TeamRange,
 } from './team/team-format';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 const PAGE_TITLE = 'Team activity';
 
@@ -419,7 +420,7 @@ function TeamView({ routeRange }: { routeRange?: string }) {
   const code = teamErrorCode(error);
   let body: React.ReactNode;
   if (loading && !data && !error) {
-    body = <LoadingState label="Loading team activity" description="Counting the window's audit rows." layout="panel" shape="panel" />;
+    body = <RegionLoadingState page="team" primary label="Loading team activity" layout="panel" shape="panel" />;
   } else if (code === 'team_activity_off') {
     body = (
       <Panel as="div">

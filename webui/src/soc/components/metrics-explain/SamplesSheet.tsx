@@ -100,7 +100,10 @@ export function SamplesSheet({ open, onOpenChange, title, data, onCloseAutoFocus
       <SheetContent side="right" size="xl" className="flex w-full flex-col" onCloseAutoFocus={onCloseAutoFocus}>
         <SheetHeader>
           <SheetTitle>{`${title}: the cases behind it`}</SheetTitle>
-          <SheetDescription>{data ? `${data.population} Window: ${data.window}.` : 'Loading the cases.'}</SheetDescription>
+          {/* While the cases load the description is for screen readers; the body holds the ring. */}
+          <SheetDescription className={data ? undefined : 'sr-only'}>
+            {data ? `${data.population} Window: ${data.window}.` : 'The cases behind this figure.'}
+          </SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-4" data-testid="metric-samples-sheet">
           {notes.length ? (

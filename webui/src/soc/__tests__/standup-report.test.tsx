@@ -175,7 +175,7 @@ describe('Standup shift handoff (Round 3 / F11)', () => {
     const { container } = render(<Standup onNavigate={vi.fn()} />);
 
     expect(
-      await screen.findByRole('status', { name: 'Loading shift handoff' }),
+      await screen.findByRole('status', { name: 'Loading the shift handoff' }),
     ).toBeInTheDocument();
     expect(screen.getAllByTestId('console-loading-glyph')).toHaveLength(1);
     expect(container.querySelector('.animate-pulse')).toBeNull();

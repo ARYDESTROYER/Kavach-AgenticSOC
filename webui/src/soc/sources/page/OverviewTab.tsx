@@ -41,6 +41,7 @@ import {
 } from '../explain';
 import { readLastTest, readSourceStatus, lastEventMillis } from '../status';
 import { Bars, type BarItem } from './Bars';
+import { LoadingState } from '@/design-system/loading';
 
 export interface OverviewTabProps {
   source: SourceInstance;
@@ -451,11 +452,8 @@ export function OverviewTab({ source, health, insights, insightsError, loading, 
         </Panel>
       ) : !insights ? (
         <Panel title="Insights">
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            Loading insights
-          </p>
           {/* About the height the volume, polls and cases panels take, so what follows does not move. */}
-          <div className="h-96 xl:h-72" aria-hidden />
+          <LoadingState layout="panel" label="Loading insights" className="h-96 xl:h-72" />
         </Panel>
       ) : (
         <div className="grid gap-5 xl:grid-cols-2" data-testid="source-insights">

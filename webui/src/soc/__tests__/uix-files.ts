@@ -73,7 +73,6 @@ export const UIX_FILES: readonly string[] = [
   'soc/components/DelayedLoadingState.tsx',
   'soc/components/strip-density.ts',
   'soc/components/ReleaseDetails.tsx',
-  'soc/hooks/useDelayedFlag.ts',
   'soc/hooks/useRowPad.ts',
   'lib/api-nav.ts',
   // New in Round 20 (HEALTH): the Health page, its Settings wrapper and its client.

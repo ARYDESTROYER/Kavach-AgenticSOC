@@ -63,7 +63,6 @@ import {
   HelpCircle,
   Inbox,
   Keyboard,
-  LoaderCircle,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
@@ -72,6 +71,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
@@ -118,11 +118,12 @@ import {
   SelectValue,
 } from '@/ui/select';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/tooltip';
-import { LoadingBar, LoadingState, StatusDot } from '@/design-system';
+import { LoadingBar, StatusDot } from '@/design-system';
 
 import { FilterBar, type FilterChip } from '@/soc/components/FilterBar';
 
 import { EmptyState } from '@/soc/components/EmptyState';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { HelpTip } from '@/soc/components/HelpTip';
 import { LoadError } from '@/soc/components/LoadError';
 import { PageContainer } from '@/soc/components/PageContainer';
@@ -607,7 +608,7 @@ const QueueRow: React.FC<{
 
   // The bulk job's state first, then the AI run mark, else the status glyph.
   const jobGlyph = job?.pending ? (
-    <LoaderCircle className="size-3 shrink-0 animate-spin text-primary" aria-hidden />
+    <LoadingGlyph size="xs" className="size-3" data-live-marker="" />
   ) : job?.failure ? (
     <AlertTriangle className="size-3 shrink-0 text-warning-text" aria-hidden />
   ) : null;
@@ -659,7 +660,7 @@ const QueueRow: React.FC<{
       data-outcome-source={outcome.source}
       className="inline-flex min-w-0 items-center gap-1"
     >
-      {job?.pending ? <LoaderCircle className="size-3 shrink-0 animate-spin text-primary" aria-hidden /> : null}
+      {job?.pending ? <LoadingGlyph size="xs" className="size-3" data-live-marker="" /> : null}
       {runMark}
       <OutcomeBadge outcome={outcome} compact className={cn('max-w-[10rem]', run && RUN_MARK_OUTCOME)} />
     </span>
@@ -842,10 +843,12 @@ const QueueRow: React.FC<{
   );
 };
 
+/** The queue's first load: the primary region of the page's one wait (Round 21, UIL L1). */
 const QueueSkeleton = () => (
-  <LoadingState
+  <RegionLoadingState
+    page="case_manager"
+    primary
     label="Loading cases"
-    description="Preparing the case queue."
     layout="panel"
     shape="rows"
     shapeRows={5}
@@ -3274,7 +3277,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                                   aria-label={`More bulk actions for ${selectedCount} selected case${selectedCount === 1 ? '' : 's'}`}
                                 >
                                   {bulkBusy ? (
-                                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                                    <LoadingGlyph size="xs" className="size-3.5" />
                                   ) : (
                                     <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
                                   )}
@@ -3560,7 +3563,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                           disabled={loadingMore}
                           onClick={() => void fetchPage(rows.length, 'append')}
                         >
-                          {loadingMore ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+                          {loadingMore ? <LoadingGlyph size="xs" className="size-3.5" /> : null}
                           Load more
                         </Button>
                       ) : null}

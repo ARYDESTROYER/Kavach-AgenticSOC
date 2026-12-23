@@ -10,7 +10,6 @@
 import * as React from 'react';
 import { Bug, ChevronDown, Crosshair, Globe, Key, Search, Tag, Users, Wrench, type LucideIcon } from 'lucide-react';
 
-import { LoadingState } from '@/design-system';
 import { Panel } from '@/design-system/panel';
 import { api } from '@/lib/api';
 import type { AgentPersona } from '@/lib/types';
@@ -19,6 +18,7 @@ import { LoadError } from '@/soc/components/LoadError';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { Badge } from '@/ui/badge';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 export const PAGE_TITLE = 'Agent personas';
 export const PAGE_HELP =
@@ -144,7 +144,7 @@ export default function Personas() {
     <PageContainer variant="wide" data-testid="personas-page">
       <PageHeader title={PAGE_TITLE} help={PAGE_HELP} />
       {state === 'loading' ? (
-        <LoadingState layout="panel" shape="panel" label="Loading agent personas" />
+        <RegionLoadingState page="personas" primary layout="panel" shape="panel" label="Loading agent personas" />
       ) : state === 'error' ? (
         <LoadError error={error} title="Could not load the personas" onRetry={() => void load()} />
       ) : !enabled ? (

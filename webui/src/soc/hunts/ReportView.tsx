@@ -26,7 +26,9 @@ import type { HuntLead, HuntReport, HuntSlotResult } from '@/lib/types-hunts';
 import { Callout } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
 import { useTimeFormat } from '@/soc/appearance';
-import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
+import { LoadingState } from '@/design-system/loading';
+import { useLoadingTurn } from '@/soc/components/RegionLoadingState';
+import { continuesHuntsPageWait } from './page-wait';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { TimeText } from '@/soc/components/TimeText';
 import { useNavigateOptional } from '@/soc/router';
@@ -94,6 +96,25 @@ export function patchLeads(leads: HuntLead[], patch: LeadPatch | HuntLeadFrame):
   );
 }
 
+/**
+ * The report's first load, a region of the Hunts wait (UIL 7.2). Joining the wait the page
+ * loader held, it keeps that loader's label, so the hand-over changes nothing on screen; a
+ * report opened later reads "Loading the report".
+ */
+function ReportLoading() {
+  const turn = useLoadingTurn('hunts', true);
+  return (
+    <LoadingState
+      ref={turn.ref as React.Ref<HTMLDivElement>}
+      presence={turn.presence}
+      startedAt={turn.startedAt}
+      label={continuesHuntsPageWait(turn.startedAt) ? 'Loading the daily event review' : 'Loading the report'}
+      layout="panel"
+      shape="panel"
+    />
+  );
+}
+
 export function ReportView({ runId, canReadSources, demo, phone, suppressionDays, library, leadFrame, refreshKey = 0, focusLeadKey }: ReportViewProps) {
   const [report, setReport] = React.useState<HuntReport | null>(null);
   const [error, setError] = React.useState<unknown>(null);
@@ -149,8 +170,8 @@ export function ReportView({ runId, canReadSources, demo, phone, suppressionDays
   }
   if (!report || report.run_id !== runId) {
     return (
-      <div className="min-h-[24rem]" data-testid="hunt-report-loading">
-        <DelayedLoadingState label="Loading the report" layout="panel" shape="panel" />
+      <div className="min-h-[32rem]" data-testid="hunt-report-loading">
+        <ReportLoading />
       </div>
     );
   }

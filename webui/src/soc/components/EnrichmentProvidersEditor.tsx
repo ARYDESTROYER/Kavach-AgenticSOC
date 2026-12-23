@@ -41,7 +41,8 @@
  * advisory and never feeds the deterministic decision (#3).
  */
 import * as React from 'react';
-import { AlertCircle, ExternalLink, Globe, Loader2, Search, ShieldAlert } from 'lucide-react';
+import { AlertCircle, ExternalLink, Globe, Search, ShieldAlert } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/cn';
@@ -82,6 +83,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/ui/select';
+import { LoadingBar } from '@/design-system/loading-bar';
 
 /* ---------------------------------------------------------------- helpers --- */
 
@@ -164,7 +166,14 @@ const ProviderSecretField: React.FC<{
         configuredLabel="Configured"
       />
       <Button size="sm" variant="outline" disabled={saving || disabled} onClick={() => void save(false)}>
-        {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : 'Save'}
+        {saving ? (
+          <>
+            <LoadingGlyph size="xs" />
+            Save
+          </>
+        ) : (
+          'Save'
+        )}
       </Button>
     </div>
   );
@@ -219,7 +228,7 @@ const ProviderRow: React.FC<{
       data-testid={`enrichment-provider-${provider.name}`}
       control={
         <span className="flex items-center gap-2">
-          {toggling ? <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden /> : null}
+          {toggling ? <LoadingGlyph size="xs" /> : null}
           <Switch
             checked={provider.enabled_by_config}
             disabled={!canManage || readOnly || toggling}
@@ -451,7 +460,7 @@ const LookupBox: React.FC = () => {
           </Select>
         </div>
         <Button onClick={() => void run()} disabled={!indicator.trim() || loading}>
-          {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Search className="size-4" aria-hidden />}
+          {loading ? <LoadingGlyph size="xs" /> : <Search className="size-4" aria-hidden />}
           Look up
         </Button>
       </div>
@@ -835,7 +844,14 @@ export function EnrichmentProvidersEditor({
               />
             }
           >
-            {loading ? (
+            {/* A reload with providers on screen (Round 21, UIL 7.7): a slim bar on top
+                while the list stays; only a first load draws the static rows. */}
+            {loading && providers.length > 0 ? (
+              <div className="relative">
+                <LoadingBar size="sm" label="Loading providers" className="absolute inset-x-0 -top-1.5 z-10" />
+              </div>
+            ) : null}
+            {loading && providers.length === 0 ? (
               <SettingRow variant="block">
                 <div className="space-y-3">
                   {[0, 1, 2, 3].map((i) => (
