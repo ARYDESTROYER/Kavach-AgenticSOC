@@ -702,3 +702,22 @@ superseded and is never tagged; part 2b above keeps its own 2026-12-21 history.
   prepared head's facts reused for the `main` walk), before a walk and when a receipt is written,
   and drops an earlier run's end time when a walk starts, so a stop at the identity check or a
   later `RECEIPT_ONLY` render cannot print it; the `30d5fdcd` receipt still renders byte for byte.
+
+## Part 2b, second re-date (2026-12-23)
+
+The re-dated records merged into `Testing` as `dfbcd6bf` (PR #162) and were promoted to `main` as
+`4ef76639` (PR #163) on 2026-12-22 with the same tree; the `main` push run passed, and the browser
+check of a Stable-stamped build of `4ef76639` with `RECEIPT_STAGE=main` passed (632 loads, 0
+unexplained errors, 44 of 44 checks, What's new reading "Released 22 Dec 2026") and was verified
+independently. No tag was pushed on 2026-12-22 either, so a second change through `Testing`
+(branch `claude/release-0.2.1-redate2` from `dfbcd6bf`) re-dates the records to 2026-12-23 and a
+fresh promotion follows. `4ef76639` is superseded and is never tagged; its receipt is kept outside
+the repository with the first promotion's.
+
+- **Re-dated.** The `[0.2.1]` heading, the notes `date` and the Round 20 update's date read
+  2026-12-23; the three earlier updates keep their dates and no id changed. The release page names
+  2026-12-23 and says both earlier dates passed without a tag; `AGENTS.md`, `docs/HANDOFF.md` and
+  `ROADMAP.md` name the new date, both superseded promotions and the check of the new `main` commit
+  (What's new reading "Released 23 Dec 2026"). The generated What's new outputs and the knowledge
+  corpus were regenerated, not edited.
+- **The browser walk.** `acceptance/release-walk.mjs` now expects "23 Dec 2026" by default.
