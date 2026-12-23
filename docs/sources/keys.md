@@ -7,7 +7,7 @@ description: Step by step, where to create or find each key, token and address a
 
 # Where to find source keys
 
-Each guide shows where to create or find a key, token or address, and where it goes in Agentic SOC. The numbered steps are complete on their own. The drawings show where things are on the vendor's screen; they are not screenshots. Vendor screens change, so each guide says when it was last checked.
+Each guide shows where to create or find a key, token or address, and where it goes in Agentic SOC. The numbered steps are complete on their own. The drawings show where things are on the vendor's screen; they are not screenshots. Where a guide ends in this Console, its last picture shows it. Vendor screens change, so each guide says when it was last checked.
 
 ## Create a read-only Elasticsearch API key {#elasticsearch-read-key}
 
@@ -71,6 +71,9 @@ Each guide shows where to create or find a key, token or address, and where it g
 
 6. Paste the value into the read-only key field: **API key (read-only)** on a source, or **Elasticsearch read-only API key** in **Settings**, **Secret keys**. On a source, select **Test connection**: its identity and privileges checks confirm that the key can read and nothing more.
 
+    ![The Connection section of a new Elasticsearch source in this Console: the Elasticsearch URL field and below it the API key (read-only) field, each with Where do I find this? under it.](../assets/guides/console/guide-elastic-connect-light.webp#only-light)
+    ![The Connection section of a new Elasticsearch source in this Console: the Elasticsearch URL field and below it the API key (read-only) field, each with Where do I find this? under it.](../assets/guides/console/guide-elastic-connect-dark.webp#only-dark)
+
 **Official documentation:** [Elasticsearch API keys](https://www.elastic.co/docs/deploy-manage/api-keys/elasticsearch-api-keys) (Elastic documentation), [Create an API key](https://www.elastic.co/docs/api/elasticsearch/operation/operation-security-create-api-key) (Elastic API reference)
 
 ## Find your Elastic Cloud endpoint {#elastic-cloud-endpoint}
@@ -86,6 +89,9 @@ Each guide shows where to create or find a key, token or address, and where it g
     ![A drawing of a deployment's Manage page in the Elastic Cloud console: under Application endpoints, the Elasticsearch endpoint with a Copy button (1).](../assets/guides/elastic-cloud-endpoint/endpoint-dark.svg#only-dark)
 
 2. Paste it into **Elasticsearch URL**. A hosted deployment uses a public certificate, so leave **CA certificate (PEM)** empty.
+
+    ![The Connection section of a new Elasticsearch source in this Console: the Elasticsearch URL field and below it the API key (read-only) field, each with Where do I find this? under it.](../assets/guides/console/guide-elastic-connect-light.webp#only-light)
+    ![The Connection section of a new Elasticsearch source in this Console: the Elasticsearch URL field and below it the API key (read-only) field, each with Where do I find this? under it.](../assets/guides/console/guide-elastic-connect-dark.webp#only-dark)
 
 3. Create the key in the deployment's Kibana with the guide Create a read-only Elasticsearch API key. Do not use the API key that **Connection details** offers: it gets your own privileges, and Agentic SOC refuses a key with more than read access.
 
@@ -107,6 +113,9 @@ Each guide shows where to create or find a key, token or address, and where it g
 2. Set **Authentication** to `bearer`, copy the token for the sender and save the source.
 
 3. Copy the **Address** the saved source shows. It is this Console's address followed by `/api/ingest/` and the source ID.
+
+    ![A saved Generic Webhook source's Connection section in this Console: the Address, ending in /api/ingest/edr-webhook, with its Copy button.](../assets/guides/console/guide-webhook-address-light.webp#only-light)
+    ![A saved Generic Webhook source's Connection section in this Console: the Address, ending in /api/ingest/edr-webhook, with its Copy button.](../assets/guides/console/guide-webhook-address-dark.webp#only-dark)
 
 4. Point the sender at that address with the header `Authorization: Bearer` followed by the token. For Fluent Bit, use its `http` output:
 
@@ -175,5 +184,8 @@ Each guide shows where to create or find a key, token or address, and where it g
     ![A drawing of the policy's keys: the Connection string-primary key field with a Copy button (1), its value ending in EntityPath=security-logs.](../assets/guides/event-hubs-connection/copy-dark.svg#only-dark)
 
 4. Paste it into **Connection string**, and the event hub's name into **Event Hub name**. Both name the same event hub.
+
+    ![The Configure step of Add a source for Azure Event Hubs in this Console: the Connection string field with Where do I find this? under it, then the Event Hub name field.](../assets/guides/console/guide-eventhub-connect-light.webp#only-light)
+    ![The Configure step of Add a source for Azure Event Hubs in this Console: the Connection string field with Where do I find this? under it, then the Event Hub name field.](../assets/guides/console/guide-eventhub-connect-dark.webp#only-dark)
 
 **Official documentation:** [Get an Event Hubs connection string](https://learn.microsoft.com/en-us/azure/event-hubs/event-hubs-get-connection-string) (Microsoft Learn)

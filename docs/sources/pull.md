@@ -27,9 +27,10 @@ create a read-only Elasticsearch API key and where to find an Elastic Cloud endp
 
 The source credential should have only read and index-metadata access on the exact
 patterns Agentic SOC needs. Never supply an Elastic superuser, `kibana_system`, an
-OpenSearch administrator, or a Wazuh administrator. **How to create a read-only key**,
-under the key field, shows the request that creates one named `agentic-soc-read` with
-`read` and `view_index_metadata` on the patterns you entered.
+OpenSearch administrator, or a Wazuh administrator. **Where do I find this?**, under the
+Elasticsearch key field, opens the guide with the request that creates one named
+`agentic-soc-read` with `read` and `view_index_metadata` on the patterns the source reads
+(the default `all-logs-*` until you choose others).
 
 Agentic SOC checks the key's identity and privileges and refuses to save a key with more
 access than it allows: an `elastic` or `kibana_system` credential, a superuser, or a key

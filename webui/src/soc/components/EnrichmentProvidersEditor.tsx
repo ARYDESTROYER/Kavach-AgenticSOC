@@ -36,6 +36,12 @@
  * example, setup steps, links and write-only keys, instead of 38 bordered cards. Only
  * an exception ("Needs key" on an enabled provider) gets a status; no text under 12px.
  *
+ * Round 21 (KGD): a provider with a key guide opens its sheet at the wide size, chosen
+ * before the sheet opens so its width never changes while it is open, and shows **Where do
+ * I find this?** under each key field and its Save; its **How to set up** list is then
+ * hidden. Saving a key one provider shares with others (the abuse.ch Auth-Key) marks every
+ * provider that uses it. A lookup abuse.ch did not answer says so under its result.
+ *
  * Security: secrets are write-only (#10); every provider-returned string in a lookup
  * is FENCED UNTRUSTED by the backend and shown in a CodeBlock (#9); the lookup is
  * advisory and never feeds the deterministic decision (#3).
@@ -67,6 +73,7 @@ import { ListRow, ListRows, StatusDot } from '@/design-system';
 import { Callout } from '@/design-system/callout';
 import { SettingRow, SettingsGroup } from '@/soc/pages/settings/primitives';
 import { useReturnFocus } from '@/soc/hooks/useReturnFocus';
+import { findGuide, KeyGuideTrigger } from '@/soc/key-guides';
 
 import { Button } from '@/ui/button';
 import { Badge, type BadgeProps } from '@/ui/badge';
@@ -117,7 +124,12 @@ const ProviderSecretField: React.FC<{
   /** The settings lock is on: the field shows its state but cannot be changed. */
   disabled?: boolean;
   onConfigured: (key: string, configured: boolean, keyPresent: boolean) => void;
-}> = ({ providerName, field, canManage, disabled = false, onConfigured }) => {
+  /**
+   * The field's key guide (KGD), under the field and its Save, so an open guide never puts
+   * Save out of reach of the field it saves (review KX-4).
+   */
+  guide?: React.ReactNode;
+}> = ({ providerName, field, canManage, disabled = false, onConfigured, guide }) => {
   const [draft, setDraft] = React.useState('');
   const [saving, setSaving] = React.useState(false);
 
@@ -147,6 +159,7 @@ const ProviderSecretField: React.FC<{
         <p className="text-xs text-muted-foreground">
           You do not have permission to edit provider keys.
         </p>
+        {guide}
       </div>
     );
   }
@@ -175,6 +188,7 @@ const ProviderSecretField: React.FC<{
           'Save'
         )}
       </Button>
+      {guide}
     </div>
   );
 };
@@ -199,6 +213,47 @@ function providerNeedsKey(provider: EnrichmentProviderManifest): boolean {
 function keyStateLabel(provider: EnrichmentProviderManifest): string {
   if (provider.keyless) return 'Free';
   return provider.key_present ? 'Key set' : 'Needs key';
+}
+
+/**
+ * Round 21 (KGD SPEC 5.10): a saved or cleared key updates every provider that uses it
+ * (the abuse.ch Auth-Key serves URLhaus, ThreatFox and MalwareBazaar). Each such provider's
+ * field takes the saved state; its `key_present` takes the server's answer only when its
+ * other required keys are configured, and the provider that saved keeps the answer as is.
+ */
+export function sharedKeyUpdate(
+  providers: EnrichmentProviderManifest[],
+  name: string,
+  key: string,
+  configured: boolean,
+  keyPresent: boolean,
+): EnrichmentProviderManifest[] {
+  return providers.map((p) => {
+    if (p.name !== name && !p.secret_fields.some((f) => f.key === key)) return p;
+    const secret_fields = p.secret_fields.map((f) => (f.key === key ? { ...f, configured } : f));
+    if (p.name === name) return { ...p, key_present: keyPresent, secret_fields };
+    const othersConfigured = secret_fields.every((f) => f.key === key || !f.required || f.configured);
+    return { ...p, secret_fields, key_present: othersConfigured ? keyPresent : p.key_present };
+  });
+}
+
+/** The abuse.ch lookups, whose unanswered calls are marked `no_answer` (KGD-D8). */
+const ABUSECH_PROVIDERS = new Set(['urlhaus', 'threatfox', 'malwarebazaar']);
+
+/**
+ * Whether a lookup result is an abuse.ch call that got no answer. The status arrives
+ * fenced (#9), so its last line of text is read, never parsed as markup.
+ */
+export function lookupGotNoAnswer(result: { provider?: unknown; raw?: unknown }): boolean {
+  if (typeof result.provider !== 'string' || !ABUSECH_PROVIDERS.has(result.provider)) return false;
+  const raw = result.raw;
+  if (!raw || typeof raw !== 'object') return false;
+  const status = (raw as Record<string, unknown>).query_status;
+  if (typeof status !== 'string') return false;
+  const lines = status.split('\n').map((line) => line.trim()).filter(Boolean);
+  // A fenced value is the open marker line, the value, then the close marker line.
+  const value = lines.length >= 3 ? lines[lines.length - 2] : lines[lines.length - 1];
+  return value === 'no_answer';
 }
 
 /**
@@ -262,9 +317,19 @@ const ProviderSheet: React.FC<{
   const setupSteps = (provider?.setup_steps ?? []).filter(
     (step): step is string => typeof step === 'string' && step.length > 0,
   );
+  // A key field shows its guide when the provider has one (KGD-D12); the How to set up
+  // list is hidden only when a rendered key field shows a trigger (an older server that
+  // sends no key field keeps its steps).
+  const guidedKeys = (provider?.secret_fields ?? []).filter((f) => findGuide('enrichment', provider?.name ?? '', f.key));
+  const hideSetupSteps = guidedKeys.length > 0;
+  // The size is chosen when a provider opens and kept while the sheet closes, so the
+  // width never changes on screen (KGD-D14).
+  const lastSize = React.useRef<'default' | 'wide'>('default');
+  if (provider) lastSize.current = findGuide('enrichment', provider.name) ? 'wide' : 'default';
+  const size = lastSize.current;
   return (
     <Sheet open={provider !== null} onOpenChange={(open) => (!open ? onClose() : undefined)}>
-      <SheetContent side="right" size="default" className="flex flex-col p-0" onCloseAutoFocus={onCloseAutoFocus}>
+      <SheetContent side="right" size={size} className="flex flex-col p-0" onCloseAutoFocus={onCloseAutoFocus}>
         {provider ? (
           <>
             <SheetHeader>
@@ -310,7 +375,7 @@ const ProviderSheet: React.FC<{
                 </p>
               ) : null}
 
-              {setupSteps.length > 0 ? (
+              {setupSteps.length > 0 && !hideSetupSteps ? (
                 <section aria-labelledby={`setup-${provider.name}`} className="space-y-2">
                   <h3 id={`setup-${provider.name}`} className="text-sm font-semibold text-foreground">
                     How to set up
@@ -336,7 +401,11 @@ const ProviderSheet: React.FC<{
               ) : null}
 
               {provider.secret_fields.length > 0 ? (
-                <section aria-labelledby={`keys-${provider.name}`} className="space-y-4">
+                <section
+                  aria-labelledby={`keys-${provider.name}`}
+                  className="space-y-4"
+                  data-testid="enrichment-provider-keys"
+                >
                   <h3 id={`keys-${provider.name}`} className="text-sm font-semibold text-foreground">
                     {provider.secret_fields.length === 1 ? 'Key' : 'Keys'}
                   </h3>
@@ -363,6 +432,7 @@ const ProviderSheet: React.FC<{
                       onConfigured={(key, configured, keyPresent) =>
                         onSecretConfigured(provider.name, key, configured, keyPresent)
                       }
+                      guide={<KeyGuideTrigger surface="enrichment" id={provider.name} field={f.key} />}
                     />
                   ))}
                 </section>
@@ -527,6 +597,11 @@ const LookupBox: React.FC = () => {
                       </Badge>
                     ) : null}
                   </div>
+                  {lookupGotNoAnswer(p) ? (
+                    <p className="text-sm text-muted-foreground" data-testid="lookup-no-answer">
+                      abuse.ch did not answer this lookup.
+                    </p>
+                  ) : null}
                   {/* Whole result object is UNTRUSTED: render fenced (#9). */}
                   <CodeBlock value={p} wrap maxHeightClassName="max-h-60" />
                 </div>
@@ -731,19 +806,7 @@ export function EnrichmentProvidersEditor({
 
   const onSecretConfigured = React.useCallback(
     (name: string, key: string, configured: boolean, keyPresent: boolean) => {
-      setProviders((prev) =>
-        prev.map((p) =>
-          p.name === name
-            ? {
-                ...p,
-                key_present: keyPresent,
-                secret_fields: p.secret_fields.map((f) =>
-                  f.key === key ? { ...f, configured } : f,
-                ),
-              }
-            : p,
-        ),
-      );
+      setProviders((prev) => sharedKeyUpdate(prev, name, key, configured, keyPresent));
     },
     [],
   );

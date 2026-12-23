@@ -104,7 +104,8 @@ def copy_tree(target: Path) -> None:
     for rel in (gen.GUIDE_DIR, gen.ASSET_DIR):
         if (ROOT / rel).is_dir():
             shutil.copytree(ROOT / rel, target / rel)
-    for rel in (*gen.PAGE_OUTPUTS.values(), gen.GUIDES_JSON, gen.INDEX_JSON):
+    # The screenshot manifest names the console pictures' pairs (KGD part 2).
+    for rel in (*gen.PAGE_OUTPUTS.values(), gen.GUIDES_JSON, gen.INDEX_JSON, gen.SCREENSHOT_MANIFEST):
         (target / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / rel, target / rel)
 
@@ -485,13 +486,19 @@ class FieldRuleTests(unittest.TestCase):
                 (root / out).write_bytes(webp(1216, 760))
             data = base_guide()
             data["guide"]["steps"][1]["figure"] = {"console": "guide-x", "alt": alt}
+            # Review KX-15: a Console picture is titled like a drawing, by its own step.
+            self.assertRefused(data, "title", manifest=manifest, root=root)
+            for wrong_title in ("In this Console", "Step 3: paste the key and select Save"):
+                data["guide"]["steps"][1]["figure"]["title"] = wrong_title
+                self.assertRefused(data, "must start 'Step 2: '", manifest=manifest, root=root)
+            data["guide"]["steps"][1]["figure"]["title"] = "Step 2: paste the key and select Save"
             guide = check(data, manifest=manifest, root=root)
             images = guide["steps"][1]["figure"]["images"]
             self.assertEqual((images["light"]["width"], images["light"]["height"]), (608, 380))
             self.assertEqual(images["dark"]["src"], "assets/guides/console/guide-x-dark.webp")
             figure = gen._figure_json(guide, guide["steps"][1])
             self.assertEqual(figure["kind"], "console")
-            self.assertEqual(figure["title"], "In this Console")
+            self.assertEqual(figure["title"], "Step 2: paste the key and select Save")
             self.assertNotIn("bytes", figure["light"])
             wrong = copy.deepcopy(manifest)
             wrong["guide-x-dark"]["crop"]["box"] = [736, 460]
@@ -508,6 +515,10 @@ class FieldRuleTests(unittest.TestCase):
             root = Path(raw)
             folder = root / gen.GUIDE_DIR
             folder.mkdir(parents=True)
+            # Both guides end in a console picture: its manifest pair and files come along.
+            (root / gen.SCREENSHOT_MANIFEST).parent.mkdir(parents=True)
+            shutil.copy2(ROOT / gen.SCREENSHOT_MANIFEST, root / gen.SCREENSHOT_MANIFEST)
+            shutil.copytree(ROOT / gen.CONSOLE_DIR, root / gen.CONSOLE_DIR)
             source = (ROOT / gen.GUIDE_DIR / "elastic-cloud-endpoint.toml").read_text(encoding="utf-8")
             (folder / "elastic-cloud-endpoint.toml").write_text(source, encoding="utf-8")
             with self.assertRaisesRegex(gen.GuideError, "is not another ready guide"):
@@ -723,12 +734,17 @@ class RenderTests(unittest.TestCase):
         guides = json.loads(outputs[gen.GUIDES_JSON.as_posix()])
         index = json.loads(outputs[gen.INDEX_JSON.as_posix()])
         self.assertEqual((guides["schema"], guides["generator"]), (1, "scripts/build_key_guides.py"))
-        self.assertEqual(set(index), {"schema", "generator", "entries"})
+        # Review KGD2-C1: each guide's title and path once, then one compact row per target.
+        self.assertEqual(set(index), {"schema", "generator", "guides", "targets"})
+        self.assertEqual((index["schema"], index["generator"]), (2, "scripts/build_key_guides.py"))
         ids = {g["id"] for g in guides["guides"]}
-        for entry in index["entries"]:
-            self.assertEqual(set(entry), {"surface", "id", "field", "guide", "title", "help"})
-            self.assertIn(entry["guide"], ids)
-            self.assertRegex(entry["help"], r"^(sources|administration)/keys/#[a-z0-9-]+$")
+        self.assertEqual(set(index["guides"]), ids)
+        for guide in guides["guides"]:
+            self.assertEqual(index["guides"][guide["id"]], {"title": guide["title"], "help": guide["help"]})
+            self.assertRegex(guide["help"], r"^(sources|administration)/keys/#[a-z0-9-]+$")
+        for target in index["targets"]:
+            self.assertEqual(len(target), 4)
+            self.assertIn(target[3], ids)
         for guide in guides["guides"]:
             self.assertEqual(set(guide), {"id", "title", "verified_on", "verified_against", "warnings",
                                           "steps", "links", "help", "see"})
@@ -736,8 +752,8 @@ class RenderTests(unittest.TestCase):
                 self.assertEqual(set(step), {"text", "code", "figure"})
                 if step["figure"]:
                     self.assertTrue(step["figure"]["light"]["src"].startswith("assets/guides/"))
-        abusech = [e for e in index["entries"] if e["guide"] == "abusech-auth-key"]
-        self.assertEqual([e["field"] for e in abusech], [None, None, None])
+        abusech = [t for t in index["targets"] if t[3] == "abusech-auth-key"]
+        self.assertEqual([t[2] for t in abusech], [None, None, None])
         self.assertTrue(outputs[gen.INDEX_JSON.as_posix()].endswith("}\n"))
 
     def test_intro_names_console_pictures_only_when_a_guide_has_one(self) -> None:

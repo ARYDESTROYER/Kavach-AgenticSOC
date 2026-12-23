@@ -1650,8 +1650,10 @@ breakdown, and the case facts link to it; the Cases list can filter to related-o
 **Per-source field-mapping overrides + connector help.** Beyond the wizard's field
 mapping, a source's config can carry `field_mappings_extra` overrides applied at
 ingest. Each connector field can also ship contextual setup help (`help_link` /
-`help_code`), rendered as a (?) `HelpTip` in a source's **Configuration** so you can see, e.g.,
-the exact read-only API-key grant for that connector inline.
+`help_code`), shown under the field in a source's **Configuration**: an inline **Learn more**
+link and a closed **Show an example** with **Copy**. A field with a key guide, such as the
+Elasticsearch key with the exact read-only grant, shows **Where do I find this?** instead
+([Where to find source keys](sources/keys.md)).
 
 ---
 

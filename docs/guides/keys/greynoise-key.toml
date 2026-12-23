@@ -26,6 +26,10 @@ frame = "apikey"
 
 [[guide.steps]]
 text = "Paste it into **GreyNoise API key** on the GreyNoise enrichment panel, select **Save** and turn the provider on. It stays off until you turn it on."
+[guide.steps.figure]
+console = "guide-enrichment-greynoise"
+title = "Step 2: paste the key and select Save"
+alt = "The GreyNoise Community enrichment panel in this Console: the Key section with the GreyNoise API key field and its Save button."
 
 [[guide.steps]]
 text = "Free accounts get a small weekly allowance of lookups; the GreyNoise page shows the current figure. Results are cached, which makes the allowance go further."

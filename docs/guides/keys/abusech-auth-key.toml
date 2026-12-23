@@ -45,6 +45,10 @@ frame = "profile"
 
 [[guide.steps]]
 text = "Paste it into **abuse.ch Auth-Key** on the URLhaus, ThreatFox or MalwareBazaar enrichment panel and select **Save**. One key serves all three."
+[guide.steps.figure]
+console = "guide-enrichment-urlhaus"
+title = "Step 3: paste the Auth-Key and select Save"
+alt = "The URLhaus enrichment panel in this Console: the Key section with the abuse.ch Auth-Key field and its Save button."
 
 [[guide.steps]]
 text = "To check the key, look up a domain you have not looked up recently in **Try a lookup** on the Enrichment page (results are cached). If the details under the URLhaus result show `no_answer` as its `query_status`, abuse.ch did not answer, most often because the key is wrong."

@@ -222,8 +222,9 @@ in one request.
    private CA, the **CA certificate** (paste the PEM text or give a path mounted into the
    backend container). When this deployment already has an Elasticsearch read key, **Where
    is the data?** also offers **This deployment's Elasticsearch connection**, which needs
-   no URL or key of its own. **How to create a read-only key** shows the request that
-   creates the key `agentic-soc-read`. Select **Test connection**.
+   no URL or key of its own. **Where do I find this?** under the URL and under the key opens
+   a step by step guide, with the request that creates the key `agentic-soc-read` for the
+   patterns this source reads. Select **Test connection**.
 3. **Test.** The test runs by itself, group by group: Connection, Identity and
    privileges, Indices and fields, Data and samples, and Poll preview. Each check shows
    its result in words, what it found and what to do. All passing shows **Continue**,

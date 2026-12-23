@@ -241,6 +241,45 @@ async function removeCallouts(page) {
   await page.evaluate(() => document.getElementById('__shots_callouts')?.remove());
 }
 
+/**
+ * A crop's `fit` (Round 21, KGD review KX-1): the column the selector names (the crop
+ * element's nearest ancestor that matches, or itself) is drawn narrower for the shot, so the
+ * crop element is the box's width less 16 px a side and a column wider than the box wraps
+ * inside the frame instead of being cut at its right edge. A column with padding of its own is
+ * widened by that padding, measured once. Returns whether it applied; `unfitCrop` puts the
+ * width back.
+ */
+async function fitCrop(page, crop) {
+  if (!crop || typeof crop.fit !== 'string' || !Array.isArray(crop.box)) return false;
+  const width = crop.box[0] - 32;
+  const element = page.locator(crop.selector).first();
+  const applied = await element.evaluate((el, { fit, width }) => {
+    const target = el.closest(fit) || document.querySelector(fit);
+    if (!target) return false;
+    target.setAttribute('data-shots-fit', target.style.maxWidth);
+    target.style.maxWidth = `${width}px`;
+    return true;
+  }, { fit: crop.fit, width });
+  if (!applied) throw new Error(`the crop's fit element ${crop.fit} was not found`);
+  await sleep(150);
+  await element.evaluate((el, { width }) => {
+    const target = document.querySelector('[data-shots-fit]');
+    const short = width - el.getBoundingClientRect().width;
+    if (target && short > 0.5) target.style.maxWidth = `${width + Math.round(short)}px`;
+  }, { width });
+  await sleep(300);
+  return true;
+}
+
+async function unfitCrop(page) {
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll('[data-shots-fit]')) {
+      el.style.maxWidth = el.getAttribute('data-shots-fit') || '';
+      el.removeAttribute('data-shots-fit');
+    }
+  });
+}
+
 /** The box of a crop: the element padded 16 px, or a 16:10 box of `box` CSS pixels around it. */
 async function cropClip(page, crop, viewport) {
   if (!crop) return null;
@@ -295,6 +334,7 @@ async function shoot(state, target, keys) {
   }
   await parkPointer(page, viewport);
   await settle(page);
+  const fitted = await fitCrop(page, target.crop);
   const snapshot = await page.evaluate(collectSnapshot);
   const clip = await cropClip(page, target.crop, viewport);
   const frame = clip ? [clip.width, clip.height] : [viewport.width, viewport.height];
@@ -340,6 +380,7 @@ async function shoot(state, target, keys) {
     caret: target.motion ? 'initial' : 'hide',
   });
   if (drawable.length) await removeCallouts(page);
+  if (fitted) await unfitCrop(page);
   result.targets[target.id] = {
     png,
     snapshot,
@@ -378,12 +419,112 @@ async function signOutByApi(page) {
 const wizardPane = (page) => page.locator('#setup-main');
 
 /** The first load of a cold Vite server can take minutes: load until `ready` shows, reloading. */
-async function firstLoad(page, route, ready) {
+async function firstLoad(page, route, ready, base = URL) {
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    await page.goto(`${URL}${route}`, { waitUntil: 'domcontentloaded', timeout: 120_000 }).catch(() => {});
+    await page.goto(`${base}${route}`, { waitUntil: 'domcontentloaded', timeout: 120_000 }).catch(() => {});
     if (await ready.waitFor({ timeout: 75_000 }).then(() => true, () => false)) return;
   }
   throw new Error(`the Console did not load ${route}`);
+}
+
+
+// --------------------------------------------------------------------------------------------- //
+// The key guides' Console crops (Round 21 KGD SPEC 12): fresh steps after fresh.hunts-enable
+// --------------------------------------------------------------------------------------------- //
+/** The documentation host a saved push source's address is shown under (never a loopback). */
+const SHOWN_CONSOLE_HOST = 'soc.example.com';
+
+const addSourceFlow = (page) => page.locator('[data-testid="add-source-flow"]').first();
+
+/**
+ * Sources, then Add source: the stepped flow open on its connector list. ``reload: false``
+ * moves within the page: a page under the documentation host keeps its sign-in only until
+ * it reloads (its cookies are not those of a secure origin).
+ */
+async function openAddSource(page, base = URL, { reload = true } = {}) {
+  if (reload) {
+    await page.goto(`${base}/#/sources`, { waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+  } else {
+    await page.evaluate(() => {
+      window.location.hash = '#/sources';
+    });
+  }
+  const add = page.getByRole('button', { name: /^Add source$/ }).first();
+  await add.waitFor({ timeout: WAIT });
+  await closeWhatsNew(page);
+  await add.click();
+  await addSourceFlow(page).getByRole('textbox', { name: 'Search connectors' }).waitFor({ timeout: WAIT });
+}
+
+/** Choose a connector in the open Add source flow by the start of its name. */
+async function chooseAddConnector(page, query, name) {
+  const flow = addSourceFlow(page);
+  await flow.getByRole('textbox', { name: 'Search connectors' }).fill(query);
+  await flow.getByRole('button', { name }).first().click();
+  await flow.locator('#add-name').waitFor({ timeout: WAIT });
+}
+
+/**
+ * A light and dark pair taken on one step (the key guides' crops): the dark figure switches
+ * the page's dark class and colour scheme, the switch the theme provider itself makes. The
+ * setup wizard has no theme control and reloading it would lose the step, and the fresh
+ * install's organisation default is dark, so following the system theme would make both
+ * figures dark. ``restore`` puts the page back as it was.
+ */
+async function pageTheme(page, theme) {
+  return page.evaluate((dark) => {
+    const root = document.documentElement;
+    const before = root.classList.contains('dark');
+    root.classList.toggle('dark', dark);
+    root.style.colorScheme = dark ? 'dark' : 'light';
+    return before;
+  }, theme === 'dark');
+}
+
+/** Sign in on a fresh page, once more if the page comes back to the first step. */
+async function signInAgain(page, username, password) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await signInForm(page, username, password);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    if (await page.locator('#login-username').waitFor({ state: 'detached', timeout: 20_000 }).then(() => true, () => false)) return;
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('#login-username').waitFor({ timeout: WAIT }).catch(() => {});
+  }
+  throw new Error('the sign-in did not leave the sign-in page');
+}
+
+/** Close an open Add source flow without saving (Discard when it asks). */
+async function closeAddSource(page) {
+  const flow = addSourceFlow(page);
+  if (!(await flow.isVisible().catch(() => false))) return;
+  await page.keyboard.press('Escape');
+  const discard = page.getByRole('button', { name: 'Discard', exact: true });
+  if (await discard.waitFor({ timeout: 3000 }).then(() => true, () => false)) await discard.click();
+  await flow.waitFor({ state: 'hidden', timeout: 10_000 });
+}
+
+/** Settings, Enrichment, one provider's panel open on its Key section. */
+async function openEnrichmentProvider(page, name, title) {
+  await closeAddSource(page);
+  const sheet = page.locator('[data-testid="enrichment-provider-sheet"]');
+  if (await sheet.isVisible().catch(() => false)) {
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'hidden', timeout: 10_000 });
+  }
+  if (!/[?&]s=enrichment\b/.test(page.url())) {
+    await page.goto(`${URL}/#/settings?s=enrichment`, { waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+  }
+  const row = page.locator(`[data-testid="enrichment-provider-${name}"]`).first();
+  await row.waitFor({ timeout: WAIT });
+  await closeWhatsNew(page);
+  await row.getByRole('button', { name: title }).first().click();
+  await page.locator('[data-testid="enrichment-provider-keys"]').first().waitFor({ timeout: WAIT });
+  await sleep(800);
+  // The panel puts the focus in its key field; the figure shows the field at rest.
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  return {};
 }
 
 const STEPS = {
@@ -664,6 +805,121 @@ const STEPS = {
     await dialog.waitFor({ timeout: WAIT });
     await sleep(2000);
     s.facts['fresh.hunts-enable'] = { sentence: await textOf(page.locator('[data-testid="hunt-enable-sentence"]').first()) };
+    return {};
+  },
+  async 'fresh.eventhub-connect'(s) {
+    const { page } = s;
+    // The Turn on dialog of the step before closes without turning anything on.
+    await page.keyboard.press('Escape').catch(() => {});
+    await openAddSource(page);
+    await chooseAddConnector(page, 'Event Hubs', /^Azure Event Hubs/);
+    await page.locator('[data-guide-field="connection_string"]').first().waitFor({ timeout: WAIT });
+    await page.getByRole('textbox', { name: 'Event Hub name', exact: true }).fill('sentinel-export');
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await sleep(500);
+    return {};
+  },
+  async 'fresh.enrichment-virustotal'(s) {
+    return openEnrichmentProvider(s.page, 'virustotal', /^VirusTotal/);
+  },
+  async 'fresh.enrichment-abuseipdb'(s) {
+    return openEnrichmentProvider(s.page, 'abuseipdb', /^AbuseIPDB/);
+  },
+  async 'fresh.enrichment-urlhaus'(s) {
+    return openEnrichmentProvider(s.page, 'urlhaus', /^URLhaus/);
+  },
+  async 'fresh.enrichment-greynoise'(s) {
+    return openEnrichmentProvider(s.page, 'greynoise', /^GreyNoise/);
+  },
+  async 'fresh.webhook-saved'(s) {
+    const main = s.page;
+    const sheet = main.locator('[data-testid="enrichment-provider-sheet"]');
+    if (await sheet.isVisible().catch(() => false)) await main.keyboard.press('Escape');
+    // A saved push source's Address is this Console's own address. A second browser opens
+    // the Console under an https documentation host whose every request the browser context
+    // answers from the scene's Console, so the Address reads
+    // https://soc.example.com/api/ingest/edr-webhook (the TLS a token needs, KGD review C4) and
+    // never a loopback address or a port. The page is a secure context, so a reload keeps its
+    // sign-in.
+    const base = `https://${SHOWN_CONSOLE_HOST}`;
+    const other = await chromium.launch();
+    s.restorePage = async () => {
+      s.page = main;
+      s.restorePage = null;
+      await other.close().catch(() => {});
+    };
+    const context = await other.newContext({
+      viewport: { width: 1440, height: 900 },
+      deviceScaleFactor: job.scale || 2,
+      locale: 'en-GB',
+      timezoneId: 'UTC',
+      colorScheme: 'light',
+      reducedMotion: 'reduce',
+    });
+    await context.route(`${base}/**`, async (route) => {
+      const asked = new globalThis.URL(route.request().url());
+      // The realtime stream never ends, so it cannot be answered whole: the Console polls.
+      if (asked.pathname === '/api/events') return route.abort();
+      try {
+        const response = await route.fetch({ url: `${URL}${asked.pathname}${asked.search}`, maxRedirects: 0 });
+        await route.fulfill({ response });
+      } catch {
+        await route.abort().catch(() => {});
+      }
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(30_000);
+    s.page = page;
+    const notes = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && notes.length < 20) notes.push(msg.text().slice(0, 200));
+    });
+    page.on('framenavigated', (frame) => {
+      if (frame === page.mainFrame() && notes.length < 20) notes.push(`navigated ${frame.url()}`);
+    });
+    s.facts['fresh.webhook-saved'] = { notes };
+    await firstLoad(page, '', page.locator('#login-username'), base);
+    await signInAgain(page, 'soc-admin', job.admin_password);
+    await openAddSource(page, base, { reload: false });
+    await chooseAddConnector(page, 'Generic Webhook', /^Generic Webhook/);
+    const flow = addSourceFlow(page);
+    await flow.locator('#add-name').fill('EDR webhook');
+    await flow.locator('#add-id').fill('edr-webhook');
+    await flow.getByRole('combobox', { name: 'Authentication' }).click();
+    await page.getByRole('option', { name: 'bearer', exact: true }).click();
+    await flow.getByRole('button', { name: 'Generate a token', exact: true }).click();
+    await flow.getByText('Your new token').first().waitFor({ timeout: WAIT });
+    for (let i = 0; i < 4; i += 1) {
+      const save = flow.getByRole('button', { name: /Save source/ });
+      if (await save.isVisible().catch(() => false)) break;
+      await flow.getByRole('button', { name: 'Continue', exact: true }).last().click();
+      await sleep(600);
+    }
+    await flow.getByRole('button', { name: /Save source/ }).click();
+    await flow.getByRole('button', { name: 'Done', exact: true }).waitFor({ timeout: WAIT });
+    await flow.getByRole('button', { name: 'Done', exact: true }).click();
+    // Done opens the saved source's page; its Configuration tab shows the address.
+    await page.getByRole('heading', { name: 'EDR webhook' }).first().waitFor({ timeout: WAIT });
+    await page.getByRole('tab', { name: 'Configuration', exact: true }).click();
+    const address = page.locator('[data-testid="ingest-address"]').first();
+    await address.waitFor({ timeout: WAIT });
+    await closeWhatsNew(page);
+    // The address sits low on the tab: bring it 200 px below the top, clear of the top bar,
+    // so the crop starts under the bar (the crop only scrolls an element that is off screen).
+    await address.evaluate((el) => {
+      let node = el.parentElement;
+      while (node && !(node.scrollHeight > node.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(node).overflowY))) {
+        node = node.parentElement;
+      }
+      const pane = node || document.scrollingElement;
+      pane.scrollTop += el.getBoundingClientRect().top - 200;
+    });
+    await sleep(300);
+    s.facts['fresh.webhook-saved'] = { address: await textOf(address.locator('code').first()) };
+    notes.length = 0;
+    if (!/^https:\/\/soc\.example\.com\/api\/ingest\/edr-webhook$/.test(s.facts['fresh.webhook-saved'].address)) {
+      throw new Error('the saved source does not show its address under the documentation host');
+    }
     return {};
   },
   async 'fresh.sign-in-code'(s) {
@@ -1282,21 +1538,32 @@ async function main() {
               await page.locator('input[autocomplete="one-time-code"]').first().focus();
               await page.keyboard.press('End');
             }
+            // A light and dark pair on a Console step (sign-in-code has its own buttons).
+            const paired = Boolean(target.pair) && step.name !== 'fresh.sign-in-code';
+            const before = paired ? await pageTheme(state.page, target.theme) : null;
             await shoot(state, target, keys);
+            if (paired) await pageTheme(state.page, before ? 'dark' : 'light');
           }
+          // A step that took its figures in a browser of its own gives the main page back.
+          if (state.restorePage) await state.restorePage();
         }
         result.steps[step.name] = { status: 'done', duration_s: Math.round((Date.now() - started) / 100) / 10 };
       } catch (error) {
         if (state.restoreNav) await expandNav(state).catch(() => {});
+        if (job.debug_dir) {
+          await state.page.screenshot({ path: path.join(job.debug_dir, `${step.name}.png`) }).catch(() => {});
+          fs.writeFileSync(path.join(job.debug_dir, `${step.name}.json`), JSON.stringify(state.facts[step.name] || {}, null, 2));
+        }
+        if (state.restorePage) await state.restorePage().catch(() => {});
         failed.add(step.name);
         const message = String((error && error.message) || error).split('\n')[0].slice(0, 300);
         result.steps[step.name] = { status: 'failed', reason: message };
         for (const t of targets) if (!result.targets[t.id]) result.targets[t.id] = { problems: [`The step failed: ${message}`] };
-        if (job.debug_dir) await page.screenshot({ path: path.join(job.debug_dir, `${step.name}.png`) }).catch(() => {});
       }
     }
   } finally {
     if (state.resumeAfter) await stubControl('resume').catch(() => {});
+    if (state.restorePage) await state.restorePage().catch(() => {});
     await browser.close();
     fs.writeFileSync(job.result, JSON.stringify(result));
   }

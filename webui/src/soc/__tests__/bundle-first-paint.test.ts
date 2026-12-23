@@ -590,6 +590,27 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     expect(readHtml()).not.toContain(browse[0]);
     expect(entryStaticImports()).not.toContain(browse[0]);
   });
+
+  it('the key guides stay off first paint (Round 21, KGD)', () => {
+    // Round 21 (KGD SPEC 10): the trigger's words and the panel's stamp are literals of the
+    // key guide modules only; the panel and the guide data are a lazy chunk of their own.
+    const entry = readEntry();
+    for (const marker of ['Where do I find this?', 'Checked on']) {
+      expect(entry, `entry contains ${marker}`).not.toContain(marker);
+    }
+    const assets = fs.readdirSync(path.join(DIST, 'assets'));
+    const panel = assets.find((f) => /^KeyGuidePanel-[^/]+\.js$/.test(f));
+    expect(panel, 'the guide panel is its own lazy chunk').toBeDefined();
+    expect(entryStaticImports()).not.toContain(panel);
+    expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${panel}`));
+    expect(fs.statSync(path.join(DIST, 'assets', panel as string)).size).toBeLessThan(60_000);
+    const { files } = firstPaintGraph();
+    const dir = path.join(WEBUI_ROOT, 'src', 'soc', 'key-guides');
+    const reached = [...files.keys()]
+      .filter((file) => file.startsWith(`${dir}${path.sep}`))
+      .map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
+    expect(reached, 'key guide modules on the first-paint graph').toEqual([]);
+  });
 });
 
 /*

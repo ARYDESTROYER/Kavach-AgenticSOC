@@ -1,14 +1,14 @@
 /**
- * Round 21 (KGD contract C1): the place on a Browse connectors connector card where the key
- * guides go. SRC part 2 creates the file and renders it inside
- * `<div data-slot="connector-guides">`; KGD part 2 owns its body from then on
- * (`return <ConnectorGuideList manifest={manifest} />`). Until then it draws nothing.
+ * Round 21 (SRC SPEC 4.9 and 6.4, KGD contract C1): the slot on the Browse connectors card
+ * where a connector's key guides and setup text go. SRC creates the file and renders it in
+ * `ConnectorDetail`; KGD owns its body: the connector's guides as labelled triggers, then
+ * **How to connect** with its setup text (KGD-D7). No line in SRC's card files changes.
  */
 import type { ConnectorManifest } from '@/lib/types';
+import { ConnectorGuideList } from '@/soc/key-guides';
 
 export function GuideSlot({ manifest }: { manifest: ConnectorManifest }) {
-  void manifest;
-  return null;
+  return <ConnectorGuideList manifest={manifest} />;
 }
 
 export default GuideSlot;

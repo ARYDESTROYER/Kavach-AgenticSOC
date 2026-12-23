@@ -36,6 +36,10 @@ frame = "endpoint"
 
 [[guide.steps]]
 text = "Paste it into **Elasticsearch URL**. A hosted deployment uses a public certificate, so leave **CA certificate (PEM)** empty."
+[guide.steps.figure]
+console = "guide-elastic-connect"
+title = "Step 2: paste the endpoint into Elasticsearch URL"
+alt = "The Connection section of a new Elasticsearch source in this Console: the Elasticsearch URL field and below it the API key (read-only) field, each with Where do I find this? under it."
 
 [[guide.steps]]
 text = "Create the key in the deployment's Kibana with the guide Create a read-only Elasticsearch API key. Do not use the API key that **Connection details** offers: it gets your own privileges, and Agentic SOC refuses a key with more than read access."

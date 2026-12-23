@@ -7,6 +7,9 @@
  * the HTTP cache once the browser is idle, so reaching either stage normally shows no
  * wait. All state stays in the wizard: these stages only render what it passes and report
  * key edits back.
+ *
+ * Round 21 (KGD, F13): the OpenAI and Anthropic key fields show **Where do I find this?**
+ * under them (the guides' lookup is small; the steps load when a guide opens).
  */
 import * as React from 'react';
 import {
@@ -31,6 +34,7 @@ import { Badge } from '@/ui/badge';
 
 import { LoadError } from '@/soc/components/LoadError';
 import { SecretField } from '@/soc/components/SecretField';
+import { KeyGuideTrigger } from '@/soc/key-guides';
 
 import { StepHeading } from './StepHeading';
 
@@ -139,9 +143,9 @@ export function KeysStep({
         </AlertDescription>
       </Alert>
 
-      <div className="divide-y divide-border border-y border-border">
+      <div className="divide-y divide-border border-y border-border" data-testid="wizard-ai-keys">
         {KEY_FIELDS.map((field) => (
-          <div key={field.key} className="py-5">
+          <div key={field.key} className="space-y-2 py-5">
             <SecretField
               label={field.label}
               description={`${field.description} Stored write-only; the Console reports only whether it is configured.`}
@@ -149,6 +153,7 @@ export function KeysStep({
               value={values[field.key] || ''}
               onChange={(value) => onChange(field.key, value)}
             />
+            <KeyGuideTrigger surface="secret" id={field.key} />
           </div>
         ))}
       </div>

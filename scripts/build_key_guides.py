@@ -12,9 +12,10 @@ date the steps were last checked. This stdlib-only script validates every file a
 ``docs/sources/keys.md`` and ``docs/administration/keys.md``
     The Help Center pages, Where to find source keys and Where to find other keys.
 ``webui/src/soc/key-guides/guides.gen.json`` and ``guide-index.gen.json``
-    The Console's data: the guides for the lazy panel and a small index of targets
-    (surface, id, field) for the triggers. They live under ``webui/src`` because the Web
-    image's build stage copies only ``webui/`` and cannot read ``docs/``.
+    The Console's data: the guides for the lazy panel and a small index for the triggers
+    (each guide's title and Help Center path once, then one ``[surface, id, field, guide]``
+    row per target). They live under ``webui/src`` because the Web image's build stage
+    copies only ``webui/`` and cannot read ``docs/``.
 
 Console pictures (``console`` figures) are crops of this Console from the screenshot
 pipeline's fresh scene (``scripts/screenshots/manifest.json``, outputs under
@@ -52,6 +53,9 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 GENERATOR = "scripts/build_key_guides.py"
 SCHEMA = 1
+#: The index's own shape (review KGD2-C1): each guide's title and Help Center path once, then
+#: one compact row per target, so the hosts' shared chunk carries no repeated text.
+INDEX_SCHEMA = 2
 
 GUIDE_DIR = Path("docs/guides/keys")
 ASSET_DIR = Path("docs/assets/guides")
@@ -98,7 +102,8 @@ WEBP_MAX_BYTES = 250_000
 WEBP_MAX_WIDTH = 2_880
 CONSOLE_BOX = [608, 380]
 CONSOLE_SCALE = 2
-CONSOLE_FIGURE_TITLE = "In this Console"
+#: A Console picture's title, like a drawing's: its step, then what it shows (review KX-15).
+CONSOLE_TITLE_RE = re.compile(r"^Step (\d+): \S")
 
 #: A credential-shaped code line (KGD SPEC 5.1): refused unless its value is a placeholder.
 CREDENTIAL_RE = re.compile(
@@ -528,7 +533,7 @@ def _check_guide(data: Any, stem: str, file: str, today: _dt.date, manifest: dic
         raise GuideError(f"{file}: guide.frames: frame ids must be unique")
     by_frame = {f["id"]: f for f in frames}
     steps = [_check_step(s, file=file, path=f"guide.steps[{i}]", frames=by_frame, manifest=manifest,
-                         root=root)
+                         root=root, number=i + 1)
              for i, s in enumerate(check_list(g["steps"], file=file, path="guide.steps", low=1, high=8))]
     used = [s["figure"]["frame"] for s in steps if s["figure"] and s["figure"].get("frame")]
     for frame_id in frame_ids:
@@ -572,7 +577,8 @@ def _check_link(value: Any, *, file: str, path: str) -> dict:
     }
 
 
-def _check_step(value: Any, *, file: str, path: str, frames: dict, manifest: dict, root: Path) -> dict:
+def _check_step(value: Any, *, file: str, path: str, frames: dict, manifest: dict, root: Path,
+                number: int) -> dict:
     s = check_keys(value, file=file, path=path, allowed={"text", "code", "figure"}, required={"text"})
     text = check_plain(s["text"], file=file, path=f"{path}.text", low=1, high=600, marks=True)
     code = None
@@ -607,15 +613,21 @@ def _check_step(value: Any, *, file: str, path: str, frames: dict, manifest: dic
                     f"{file}: {path}.text: names callouts {named} but frame {frame['id']!r} has {numbers}")
             figure = {"frame": frame["id"]}
         else:
-            check_keys(f, file=file, path=f"{path}.figure", allowed={"console", "alt"}, required={"console", "alt"})
+            check_keys(f, file=file, path=f"{path}.figure", allowed={"console", "title", "alt"},
+                       required={"console", "title", "alt"})
             shot = f["console"]
             if not isinstance(shot, str) or not SHOT_ID_RE.fullmatch(shot):
                 raise GuideError(f"{file}: {path}.figure.console: must be a screenshot pair id")
+            title = check_plain(f["title"], file=file, path=f"{path}.figure.title", low=8, high=80, prose=False)
+            match = CONSOLE_TITLE_RE.match(title)
+            if match is None or int(match.group(1)) != number:
+                raise GuideError(
+                    f"{file}: {path}.figure.title: must start 'Step {number}: ' and say what the picture shows")
             alt = check_alt(f["alt"], file=file, path=f"{path}.figure.alt")
             if named:
                 raise GuideError(f"{file}: {path}.text: names callouts {named}; a Console picture has none")
             images = _console_images(shot, manifest, root, where=f"{file}: {path}.figure.console")
-            figure = {"console": shot, "alt": alt, "images": images}
+            figure = {"console": shot, "title": title, "alt": alt, "images": images}
     elif named:
         raise GuideError(f"{file}: {path}.text: names callouts {named} but the step has no drawing")
     return {"text": text, "code": code, "figure": figure}
@@ -1096,8 +1108,11 @@ def render(guides: list[dict]) -> dict[str, str | bytes]:
         outputs[target.as_posix()] = render_page(page, [g for g in ready if g["page"] == page], by_id)
     outputs[GUIDES_JSON.as_posix()] = _json({"schema": SCHEMA, "generator": GENERATOR,
                                              "guides": [_guide_json(g, by_id) for g in ready]})
-    outputs[INDEX_JSON.as_posix()] = _json({"schema": SCHEMA, "generator": GENERATOR,
-                                            "entries": [entry for g in ready for entry in _index_entries(g)]})
+    outputs[INDEX_JSON.as_posix()] = _json({
+        "schema": INDEX_SCHEMA, "generator": GENERATOR,
+        "guides": {g["id"]: {"title": g["title"], "help": help_path(g)} for g in ready},
+        "targets": [target for g in ready for target in _index_targets(g)],
+    })
     return outputs
 
 
@@ -1119,7 +1134,7 @@ def _figure_json(guide: dict, step: dict) -> dict | None:
                for theme in ("light", "dark")},
         }
     return {
-        "kind": "console", "title": CONSOLE_FIGURE_TITLE, "alt": figure["alt"],
+        "kind": "console", "title": figure["title"], "alt": figure["alt"],
         **{theme: {k: figure["images"][theme][k] for k in ("src", "width", "height")}
            for theme in ("light", "dark")},
     }
@@ -1145,12 +1160,9 @@ def _guide_json(guide: dict, by_id: dict) -> dict:
     }
 
 
-def _index_entries(guide: dict) -> list[dict]:
-    return [
-        {"surface": t["surface"], "id": t["id"], "field": t["field"], "guide": guide["id"],
-         "title": guide["title"], "help": help_path(guide)}
-        for t in guide["applies_to"]
-    ]
+def _index_targets(guide: dict) -> list[list]:
+    """The guide's targets as ``[surface, id, field, guide id]`` rows, in its order."""
+    return [[t["surface"], t["id"], t["field"], guide["id"]] for t in guide["applies_to"]]
 
 
 def _see_link(page: str, other: dict) -> str:
