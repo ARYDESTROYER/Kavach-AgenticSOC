@@ -19,7 +19,8 @@
  *   --fixture <file>         first write the seeded Demo's open queue, reduced to the fields
  *                            `queueRail` reads, to this JSON file, then stop
  *   --no-acknowledge         do not acknowledge the five held cases first (SPEC 10.3)
- *   --only <ids>             a comma separated subset of the capture ids below
+ *   --only <ids>             a comma separated subset of the capture ids below, and
+ *                            `hover`, `dashboard-recent`, `forced` and `header`
  *   --themes light,dark      the themes to capture (default both)
  *
  * SPEC 10.3 "Otherwise" branch (SIGNOFF S12: the Demo seed change is not built): before the
@@ -378,11 +379,22 @@ async function setViewport(page, size) {
   await page.waitForTimeout(250);
 }
 
+/**
+ * Hover a case's number on Cases and capture its hover card. `number` names the case; null
+ * takes the first row on the page whose outcome is an automatic close (both the retired chip
+ * and the outcome words carry `data-outcome-source`), so the capture never depends on a
+ * case number the first page may not show.
+ */
 async function captureHover(page, env, out, label, theme, number) {
   await setViewport(page, '1440x900');
   await go(page, env, '#/cases');
-  const trigger = page.locator('main table tbody tr').filter({ hasText: number }).locator('[data-testid="case-id-cell"] button').first();
-  if (!(await trigger.count())) return { missing: number };
+  const rows = page.locator('main table tbody tr');
+  const row = number
+    ? rows.filter({ hasText: number })
+    : rows.filter({ has: page.locator('[data-outcome-source="agent_auto"]') });
+  const trigger = row.locator('[data-testid="case-id-cell"] button').first();
+  if (!(await trigger.count())) return { missing: number || 'an automatic close' };
+  if (!number) number = ((await row.first().locator('[data-testid="case-id-cell"]').textContent()) || 'auto').trim().split(/\s+/)[0];
   await trigger.hover();
   const card = page.locator('[data-radix-popper-content-wrapper]').first();
   await card.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {});
@@ -393,7 +405,50 @@ async function captureHover(page, env, out, label, theme, number) {
   if (box) await page.screenshot({ path: file, clip: { x: Math.max(0, box.x - 12), y: Math.max(0, box.y - 12), width: box.width + 24, height: box.height + 24 } });
   await page.mouse.move(5, 5);
   await page.waitForTimeout(300);
-  return { file, audit };
+  return { number, file, audit };
+}
+
+/**
+ * SPEC 10.1: the Recent cases widget on a personal board. The board is created on your own
+ * Demo for the capture (`POST /api/dashboards`, the request the board editor's Save sends)
+ * and deleted after it, so nothing stays behind.
+ */
+const RECENT_BOARD_ID = 'uig1-capture-recent-cases';
+
+async function boardRequest(page, method, path, body) {
+  return page.evaluate(
+    async ({ method, path, body }) => {
+      const csrf = (document.cookie.match(/(?:^|; )tlsoc_csrf=([^;]+)/) || [])[1];
+      const headers = { 'Content-Type': 'application/json' };
+      if (csrf) headers['X-CSRF-Token'] = decodeURIComponent(csrf);
+      const res = await fetch(path, { method, credentials: 'include', headers, body: body ? JSON.stringify(body) : undefined });
+      return res.status;
+    },
+    { method, path, body },
+  );
+}
+
+async function captureRecentCasesBoard(page, env, out, label, theme) {
+  const created = await boardRequest(page, 'POST', '/api/dashboards', {
+    id: RECENT_BOARD_ID,
+    name: 'Recent cases capture',
+    widgets: [{ i: 'recent', type: 'table.recent_cases', x: 0, y: 0, w: 12, h: 8 }],
+  });
+  const result = { created };
+  try {
+    if (created >= 300) return result;
+    await setViewport(page, '1440x900');
+    await page.goto(`${env.base}/#/dashboards?board=${encodeURIComponent(RECENT_BOARD_ID)}`, { waitUntil: 'domcontentloaded' });
+    await dismissWelcome(page);
+    await settle(page, 1500);
+    const audit = summarise(await page.evaluate(() => window.__uig1Audit('other')));
+    const file = join(out, `${label}-dashboard-recent-${theme}-1440.png`);
+    await page.screenshot({ path: file, fullPage: true });
+    Object.assign(result, { file, audit });
+  } finally {
+    result.deleted = await boardRequest(page, 'DELETE', `/api/dashboards/${encodeURIComponent(RECENT_BOARD_ID)}`);
+  }
+  return result;
 }
 
 /** SPEC 10.1: the header strip at fixed pane widths, with a rewritten case. */
@@ -538,8 +593,11 @@ async function main() {
       if (!args.only || args.only.includes('hover')) {
         report.captures[theme].hover = {
           analystClosed: await captureHover(page, env, env.out, args.label, theme, 'CASE-000042'),
-          autoClosed: await captureHover(page, env, env.out, args.label, theme, 'CASE-000003'),
+          autoClosed: await captureHover(page, env, env.out, args.label, theme, null),
         };
+      }
+      if (!args.only || args.only.includes('dashboard-recent')) {
+        report.captures[theme].dashboardRecent = await captureRecentCasesBoard(page, env, env.out, args.label, theme);
       }
       if (theme === 'light' && (!args.only || args.only.includes('forced'))) {
         const forced = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'light', forcedColors: 'active' });
