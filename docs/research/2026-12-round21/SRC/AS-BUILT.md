@@ -621,3 +621,66 @@ cannot be shown in Demo mode, which offers no Add source; Vitest covers it.
   * ROADMAP items: a severity values editor; equal row heights while checking, to take the stored
     report run's layout shift to 0; a same-route leave guard in the router or `PageHeader`;
     documentation screenshots of the Add flow from a non-Demo stack.
+
+## 14. Review and fixes (part 2)
+
+Two independent reviews read part 2 at `bd124d04`: one on the contract, correctness and the
+non-negotiables (C1 to C6, T1 to T3), one on the experience, copy, accessibility and loading (X1
+to X17, from a seeded Demo and a non-Demo pass). A first fixer started on the contract findings
+and stopped at a usage limit with its work uncommitted; the resumed fixer read that work, kept
+it (it matched the findings and passed its tests), finished what was missing (C5 in the wizard,
+a quiet refresh for X13, the Feeds tab half of C6, a stronger X6 test, a guard for an empty
+verified line, the Parquet format word) and committed it in six focused commits. Every finding
+was checked against `bd124d04` before its fix; each test below was checked to fail with the fix
+reverted: 46 mutations, 45 killed; the one survivor is equivalent (with the list loaded, the no
+match sentence cannot show without a query), and the X6 test was made to hold focus on the
+button after its first mutation survived.
+
+| Finding | Verdict | What changed |
+|---|---|---|
+| C1 (Turn on skips the port check) | Confirmed | `enableConflict` in `draft.ts`: the list's switch, its bulk Turn on (which counts the sources it has just turned on) and the source page's menu refuse with the reason and send no write. Tests in `draft.test.ts`, `Sources.test.tsx`, `SourcePage.test.tsx` |
+| C2 (catalogue with no manifests) | Confirmed | `notBuiltYet([])` is empty; the picker says the list is not available instead of no match; Browse shows the shared loading state while the list loads |
+| C3 (unknown preset category) | Confirmed | `hasCategoryMark`; a category this version cannot draw keeps the connector's mark (list row, card, detail) and its card is listed under Other products |
+| C4 (Choose in Configuration for every viewer) | Confirmed | Shown only to a viewer who manages sources outside Demo; others read "A SOC administrator can choose it." |
+| C5 (Events help ignores the routing mode in Add) | Confirmed | The Sources page passes `routingMode` to the flow; the wizard reads it on use (a dynamic import, so its chunk keeps its imports); tests for both |
+| C6 (At least 1 events) | Confirmed | One count chooses noun and verb on the About panel and the Feeds tab; tests for both |
+| T1 (older server test passes on broken code) | Confirmed | The test types a ladder maximum and runs for a server with and without `presets` |
+| T2 (no test on preset link hrefs or step markup) | Confirmed | `presetLinkHref` cases (javascript, http, user info, port, data, protocol relative, help) and a rendering test that steps and warnings stay text |
+| T3 (five behaviours untested) | Confirmed | Tests for the Configuration port error, Delivery starting from the sample with its content type only while unchanged, push role words, focus on the records path field after its 422, and no Severity values line on a pull source |
+| X1 (sender sheet body not inset) | Confirmed | Body inset `px-6 pb-6 pt-4`; the sheet opens on its title |
+| X2 (Demo Browse contradicts the list) | Confirmed | Not built yet marks a type the Demo's own sources use, "simulated in this Demo"; such a source's About reads "simulated in Demo mode" |
+| X3 (What it maps claims the default fields) | Confirmed | `mapsReading`: the preset's field; for a syslog CEF or LEEF preset what the parser reads from the message (from `receivers/formats.py`); the default fields only for a fully mapped preset; otherwise "Not set by this preset" with a footnote. The review's "Not in these records" is covered by the capability note above the list, so the rows do not repeat it |
+| X4 (port conflict not accessible) | Confirmed | `fieldErrors` on `ConnectionSection` and `FieldRow`: the sentence sits under Port with `role="alert"`, the input is `aria-invalid` and described by it; a blocked Continue focuses Port |
+| X5 (preview labels the rule name as rule) | Confirmed | The preview reads "rule name" and "Address", names the format in words and leaves out an empty message; one `ParsedEventItem` for both previews. Returning the rule id from the server is a part 1 follow-up |
+| X6 (focus lost after a control removes itself) | Confirmed | Focus moves to the step heading after Use the plain connector instead, and to the ladder field after Remove severity values, which is named and announced |
+| X7 (developer asides on cards) | Confirmed | `cardSentence`: the first sentence without asides or the clause after a semicolon, one plain sentence for Splunk HEC; the detail keeps the full description below; a file connector reads File tail |
+| X8 (links break when they wrap) | Confirmed | The link is inline with the icon after its last word |
+| X9 (vendor in the heading; capital in the stamp) | Confirmed | The steps are always headed "Set up the sender"; eleven `verified_against` texts start in lower case and the preset model refuses a capitalised sentence start |
+| X10 (one item menu) | Confirmed | When Open in Logs is the only other action it is a ghost button (UIG2 H3), as in Demo mode |
+| X11 (reason shown twice) | Confirmed | The header leaves the reason out while a detail is open; the footer keeps it, linked to Connect |
+| X12 (feed ids and a table of zeros in C24) | Confirmed | Feeds read by their names on the page; a pass shows its caption without the table |
+| X13 (list not reloaded after Add closes) | Confirmed (predates part 2) | Closing the flow refreshes the list in place, with no loading state or error banner, so an empty page never flickers |
+| X14 (Enter in an empty search; Not built yet unfiltered) | Confirmed | Enter chooses only for a search; Not built yet follows the search; the sentence points to "a product preset" |
+| X15 (copy consistency) | Confirmed | "Alerts and events"; the Cases caption says its days are in the SLA zone; the push Alerts help agrees with the warning; "Severity ladder maximum 8."; no "No message" line |
+| X16 (sample shown as one line; no way back) | Confirmed | A JSON sample is shown indented (the raw sample is still sent); "Use the sample" after "Use my own payload"; the empty result area says what will fill it |
+| X17 (two mark families look alike at 16 px) | Confirmed | Log pipeline is three nodes joined into a rounded pipe (id now `category.log_pipeline.merge-pipe`, SPEC 7.3 said `merge-arrow`); Splunk is three result bars on a baseline under its id. Checked by eye on the rebuilt mark sheet beside Kafka, Kinesis and Beats |
+
+Fixer gates, 23 December 2026: `tsc --noEmit` clean; eslint on every changed file 0 problems;
+`npm run gates` passes; `check:types` no drift; the package and guard Vitest files (50 files, 631
+tests) pass with no stderr; the stamped build (`TLSOC_VERSION=0.2.2`, testing, a 40 character SHA,
+an ISO date; 3,843 modules) gives an entry chunk of 310,091 bytes, unchanged from `e5109aaf`;
+bundle first paint with `REQUIRE_DIST_BUILD=1` 38 passed; `docs:check`, `check_docs.py` (102
+pages) and `build_app_knowledge.py --check` (1,536 chunks) pass; nine backend files (presets,
+parse preview, preset upsert, knowledge, key guides, shipped content, hidden characters, release
+records, Help Center) read 406 passed and 8 skipped with the proxy and AWS variables unset. In
+the seeded Demo, Browse marks Splunk, Microsoft Sentinel and QRadar as simulated, Enter in an
+empty search opens nothing, the CloudTrail detail reads "Not set by this preset" with its
+footnote, the FortiGate preview reads "rule name", the Splunk source's About reads "simulated in
+Demo mode" with Test now and Open in Logs as two buttons, and axe reports 0 violations on the
+detail and the page. The spine has an empty diff against `92ace0fe`, and no added line or commit
+message carries an en or em dash.
+
+Left for others: UIG2 keeps the one secondary action rule when it moves the menu into the
+`menu` slot; SRC part 1 may return the rule id beside the rule name in the parse preview (X5);
+REC adds the review fixes to the CHANGELOG part 2 lines (the port check on Turn on, Browse in
+Demo mode marking simulated types).
