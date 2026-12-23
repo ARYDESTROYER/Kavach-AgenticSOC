@@ -11138,6 +11138,4346 @@
    ],
    "missed": [],
    "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-001",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "b0eba6f3-1392-587d-9acd-6bea16be1db2"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-002",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "1:2066121:2"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-003",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "ioa:71442"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "corpus-crowdstrike"
+    ],
+    "source_types": [
+     "crowdstrike"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-004",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "73454fd4-b450-5f7f-a086-b6e180bfa15b"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-sentinel"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-005",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "mcas-upload-volume-17"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-defender"
+    ],
+    "source_types": [
+     "defender"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-006",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "4f8999e7-1560-578f-a358-90e1dbc2a88a"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-007",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "user-reported-phish-1"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-defender"
+    ],
+    "source_types": [
+     "defender"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-008",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "1:2024364:4"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-009",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "00d14d24-b9b8-5fdf-ba0f-2ff299f4a851"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-chronicle"
+    ],
+    "source_types": [
+     "chronicle"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-010",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "ccc37637-bc19-5c1a-8d7d-3b79859f1aad"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-sentinelone"
+    ],
+    "source_types": [
+     "sentinelone"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-011",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "Email messages containing malicious URL removed after delivery"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-defender"
+    ],
+    "source_types": [
+     "defender"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-012",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "65cdc72a-e70b-5c89-a905-a36c59b2ee76"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-sentinel"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-013",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "1277332c-d3d9-50f4-83be-aaa8def0bd80"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-sentinel"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-014",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "idp:mfa-fatigue"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-crowdstrike"
+    ],
+    "source_types": [
+     "crowdstrike"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-015",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "5f214678-e2aa-5fcf-a539-065899e57c6c"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-016",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "An active 'Wacatac' malware was blocked"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-defender"
+    ],
+    "source_types": [
+     "defender"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-017",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "pid:50331"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-crowdstrike"
+    ],
+    "source_types": [
+     "crowdstrike"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-018",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "s1:threat:9f31"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-sentinelone"
+    ],
+    "source_types": [
+     "sentinelone"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-019",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "7c70708d-4886-563d-98b5-69cabfffaede"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-020",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "Ransomware behavior detected in the file system"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "corpus-defender"
+    ],
+    "source_types": [
+     "defender"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-021",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "d1c3afcf-9c67-57df-95ef-815593a30ba6"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-sentinel"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-022",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "5763"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-023",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "ddbbd0b1-d103-5117-8a80-c76946bdf91e"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-sentinel"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-024",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "idp:rdp-fail-burst"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-crowdstrike"
+    ],
+    "source_types": [
+     "crowdstrike"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-025",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "aa12e80a-a7e7-5d8d-99f8-b27be346d7bf"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-026",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "42fda50c-a68f-558d-9fbb-a58d136aff76"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-sentinel"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-027",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "7d75e1cd-51e3-5f5d-bdd3-df083fdf3c00"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-chronicle"
+    ],
+    "source_types": [
+     "chronicle"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-028",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "cc74a936-1702-5b39-a7ee-9129dc86c7f0"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-029",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "Large number of files copied to a USB drive"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-defender"
+    ],
+    "source_types": [
+     "defender"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-030",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "ESCU-EXCESSIVE-TRANSFER-4"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-031",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "b2dc9561-b160-526c-927a-d84fcecf1aec"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "corpus-sentinel"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-032",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "31516"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-033",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "Suspicious file upload to an App Service web application"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-defender"
+    ],
+    "source_types": [
+     "defender"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-034",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "1:2019212:5"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-035",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "40601"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "corpus-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-036",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "9acc01b3-b50a-5f86-b50f-cae22070bd12"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "corpus-sentinel"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-037",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "112568bb-4cb9-5b9b-91a1-3b3df507ab90"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-038",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "1:2036001:1"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-039",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "550a7ac6-856c-5e98-acd6-c9ee308ee916"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-040",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "1:2522000:4"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-041",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "85f71f9b-f840-5a69-844c-e98d47d0358a"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-sentinel"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-042",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "cb810ebe-2f03-50f7-97b0-323a747ac9fd"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-043",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "Sensitive group membership changed: Domain Admins"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-defender"
+    ],
+    "source_types": [
+     "defender"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-044",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "mail_apache_access"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "phishing-suspicious-email",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "mail_apache_access"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "user"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-045",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "clamav"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "clamav"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-046",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "endpoint_ransomware"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "ransomware-destructive",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "endpoint_ransomware"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-047",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "sshd"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "sshd"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-048",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "winlogon"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "winlogon"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-049",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "identity_signin"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-sentinel"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "identity_signin"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-050",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "oauth_token_replay"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-sentinel"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "cloud-identity-keys",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "oauth_token_replay"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-051",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "cloud_storage_exfiltration"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "data-exfiltration",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "cloud_storage_exfiltration"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-052",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "dns_tunneling"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "data-exfiltration",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "dns_tunneling"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-053",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "web_app_dangerous_file_upload"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "web_app_dangerous_file_upload"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-054",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "openvas"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "openvas"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-055",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "enrichment"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "suspicious-outbound",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "enrichment"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-056",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "external_admin_panel_access"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "privileged-misuse-insider",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "external_admin_panel_access"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-057",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "mail_auth"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "mail_auth"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-058",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "suricata_mail"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "suspicious-outbound",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "suricata_mail"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-059",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "identity_signin"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-sentinel"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "identity_signin"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-060",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "suspicious_web_shell_execution"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "suspicious_web_shell_execution"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-061",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "roundcube_login"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "roundcube_login"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "user"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "corpus:holdout:RS-062",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "CORP-IDP-401"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-063",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "CORP-NDR-12"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-064",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "CORP-WAF-900"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-065",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "CORP-AUDIT-1"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-066",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "4624"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-067",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "5715"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-068",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "5707aa0c-94dd-557e-b4f6-e6ea13c68cef"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-069",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "dns-query-log"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-070",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "FW-ALLOW-443"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-071",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "proxy-200-business"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-072",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "av-sig-update"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-defender"
+    ],
+    "source_types": [
+     "defender"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-073",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "backup-ok"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-074",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "4723"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-075",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "vpn-session-start"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-076",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "mail-delivered"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-defender"
+    ],
+    "source_types": [
+     "defender"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-077",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "5140"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-078",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "httpd-200"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-079",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "cloudtrail-listbuckets"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-080",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "gpo-refresh"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-081",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "sensor-checkin"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-crowdstrike"
+    ],
+    "source_types": [
+     "crowdstrike"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-082",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "ntp-sync"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-083",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "console-admin-signin"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-sentinel"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-084",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "cert-renewed"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-085",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "lb-health-check"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-086",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "print-job"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-087",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "sccm-inventory"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-088",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "R-000731"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "corpus-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-089",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "0x4f2a"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-090",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "rule-9f3c1b2e"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-091",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "SEC-ALRT-55102"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-092",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "73cfb9ba-67dc-5f46-951d-401494bcb3a7"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-sentinel"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-093",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "60999"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "corpus-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-094",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "QR-OFF-2231"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-095",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "ALERT_7781"
+    ],
+    "entity_types": [],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-chronicle"
+    ],
+    "source_types": [
+     "chronicle"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-096",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "RDP-FAIL-SPIKE"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-097",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "NET-PROBE-3"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-098",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "ENC-BURST-9"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "corpus-crowdstrike"
+    ],
+    "source_types": [
+     "crowdstrike"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-099",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "AUTH-FAIL-77"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-100",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "PORTSCAN-12"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-101",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "SHARE-ENC-4"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-102",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "X-CTRL-1"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-103",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "VPN-AUTH-3"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-104",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "MAIL-CLK-2"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-105",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "HEARTBEAT-01"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "info",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-106",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "WAF-SQLI-LONG"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-107",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "TAC-CA-1"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-108",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "TAC-EX-1"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  },
+  {
+   "key": "corpus:holdout:RS-109",
+   "moment": "before_verdict",
+   "catalogue": "builtin",
+   "facts": {
+    "rule_values": [
+     "TAC-LM-1"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "corpus-elasticsearch"
+    ],
+    "source_types": [
+     "elasticsearch"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "generic-incident",
+   "version": 2,
+   "tier": 0,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "always",
+     "value": null
+    }
+   ],
+   "missed": [],
+   "guidance_status": "fallback"
+  }
+ ],
+ "rows_appended": [
+  {
+   "commit": "e5109aaf40bb96be8e0b99bd1e3986c82d489243",
+   "keys": [
+    "corpus:holdout:RS-001",
+    "corpus:holdout:RS-002",
+    "corpus:holdout:RS-003",
+    "corpus:holdout:RS-004",
+    "corpus:holdout:RS-005",
+    "corpus:holdout:RS-006",
+    "corpus:holdout:RS-007",
+    "corpus:holdout:RS-008",
+    "corpus:holdout:RS-009",
+    "corpus:holdout:RS-010",
+    "corpus:holdout:RS-011",
+    "corpus:holdout:RS-012",
+    "corpus:holdout:RS-013",
+    "corpus:holdout:RS-014",
+    "corpus:holdout:RS-015",
+    "corpus:holdout:RS-016",
+    "corpus:holdout:RS-017",
+    "corpus:holdout:RS-018",
+    "corpus:holdout:RS-019",
+    "corpus:holdout:RS-020",
+    "corpus:holdout:RS-021",
+    "corpus:holdout:RS-022",
+    "corpus:holdout:RS-023",
+    "corpus:holdout:RS-024",
+    "corpus:holdout:RS-025",
+    "corpus:holdout:RS-026",
+    "corpus:holdout:RS-027",
+    "corpus:holdout:RS-028",
+    "corpus:holdout:RS-029",
+    "corpus:holdout:RS-030",
+    "corpus:holdout:RS-031",
+    "corpus:holdout:RS-032",
+    "corpus:holdout:RS-033",
+    "corpus:holdout:RS-034",
+    "corpus:holdout:RS-035",
+    "corpus:holdout:RS-036",
+    "corpus:holdout:RS-037",
+    "corpus:holdout:RS-038",
+    "corpus:holdout:RS-039",
+    "corpus:holdout:RS-040",
+    "corpus:holdout:RS-041",
+    "corpus:holdout:RS-042",
+    "corpus:holdout:RS-043",
+    "corpus:holdout:RS-044",
+    "corpus:holdout:RS-045",
+    "corpus:holdout:RS-046",
+    "corpus:holdout:RS-047",
+    "corpus:holdout:RS-048",
+    "corpus:holdout:RS-049",
+    "corpus:holdout:RS-050",
+    "corpus:holdout:RS-051",
+    "corpus:holdout:RS-052",
+    "corpus:holdout:RS-053",
+    "corpus:holdout:RS-054",
+    "corpus:holdout:RS-055",
+    "corpus:holdout:RS-056",
+    "corpus:holdout:RS-057",
+    "corpus:holdout:RS-058",
+    "corpus:holdout:RS-059",
+    "corpus:holdout:RS-060",
+    "corpus:holdout:RS-061",
+    "corpus:holdout:RS-062",
+    "corpus:holdout:RS-063",
+    "corpus:holdout:RS-064",
+    "corpus:holdout:RS-065",
+    "corpus:holdout:RS-066",
+    "corpus:holdout:RS-067",
+    "corpus:holdout:RS-068",
+    "corpus:holdout:RS-069",
+    "corpus:holdout:RS-070",
+    "corpus:holdout:RS-071",
+    "corpus:holdout:RS-072",
+    "corpus:holdout:RS-073",
+    "corpus:holdout:RS-074",
+    "corpus:holdout:RS-075",
+    "corpus:holdout:RS-076",
+    "corpus:holdout:RS-077",
+    "corpus:holdout:RS-078",
+    "corpus:holdout:RS-079",
+    "corpus:holdout:RS-080",
+    "corpus:holdout:RS-081",
+    "corpus:holdout:RS-082",
+    "corpus:holdout:RS-083",
+    "corpus:holdout:RS-084",
+    "corpus:holdout:RS-085",
+    "corpus:holdout:RS-086",
+    "corpus:holdout:RS-087",
+    "corpus:holdout:RS-088",
+    "corpus:holdout:RS-089",
+    "corpus:holdout:RS-090",
+    "corpus:holdout:RS-091",
+    "corpus:holdout:RS-092",
+    "corpus:holdout:RS-093",
+    "corpus:holdout:RS-094",
+    "corpus:holdout:RS-095",
+    "corpus:holdout:RS-096",
+    "corpus:holdout:RS-097",
+    "corpus:holdout:RS-098",
+    "corpus:holdout:RS-099",
+    "corpus:holdout:RS-100",
+    "corpus:holdout:RS-101",
+    "corpus:holdout:RS-102",
+    "corpus:holdout:RS-103",
+    "corpus:holdout:RS-104",
+    "corpus:holdout:RS-105",
+    "corpus:holdout:RS-106",
+    "corpus:holdout:RS-107",
+    "corpus:holdout:RS-108",
+    "corpus:holdout:RS-109"
+   ]
   }
  ]
 }

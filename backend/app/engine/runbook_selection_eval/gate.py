@@ -54,7 +54,7 @@ G11_MIN_SCORES: tuple[float, ...] = tuple(round(0.20 + 0.05 * i, 2) for i in ran
 
 #: The SHA-256 of ``holdout.json`` once the holdout agent's commit lands (``None`` before it).
 #: A change to the holdout changes this pin and needs the orchestrator's sign-off.
-HOLDOUT_SHA256: str | None = None
+HOLDOUT_SHA256: str | None = "21bd5880d604aec464518604cd162f21d9b537a88eba359f567ea0c49eec4313"
 
 
 # --------------------------------------------------------------------------- #
