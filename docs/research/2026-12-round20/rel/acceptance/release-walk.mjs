@@ -17,7 +17,7 @@
 //   EXPECT_CHANNEL     stable
 //   EXPECT_SHA         the full build SHA both the Console and the backend were stamped with
 //   EXPECT_BUILD_DATE  the build date both were stamped with
-//   EXPECT_RELEASED    the release date as the Console formats it, e.g. "22 Dec 2026"
+//   EXPECT_RELEASED    the release date as the Console formats it, e.g. "23 Dec 2026"
 //   SHOTS_DIR          screenshots and results-<short sha>.json (outside the repository)
 //   AXE_PATH           optional; default webui/node_modules/axe-core/axe.min.js in this checkout
 //   BUILD_FACTS        optional JSON file with the build and Console gate results for the receipt;
@@ -59,7 +59,7 @@ const EXPECT = {
   channel: (env.EXPECT_CHANNEL || 'stable').toLowerCase(),
   sha: env.EXPECT_SHA || '',
   date: env.EXPECT_BUILD_DATE || '',
-  released: env.EXPECT_RELEASED || '22 Dec 2026',
+  released: env.EXPECT_RELEASED || '23 Dec 2026',
 };
 // Which build the receipt describes. "prepared" keeps the wording of the receipt the frozen preparation
 // was walked with, so that receipt regenerates from its saved results; "main" names the promoted commit.
