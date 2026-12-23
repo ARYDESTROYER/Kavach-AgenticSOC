@@ -165,7 +165,7 @@ export default ProvenanceTag;
 // Round 21 (UIG1): the system-row vocabulary rides in this module's chunk. Every page that
 // shows a system state (Jobs, Auto-tuning, Approvals, Inbox) already loads this chunk, so a
 // chunk of its own would add its name to the entry's preload map, and UIG1 adds no entry
-// bytes (`systemStatesChunkPlugin` in vite.config.ts keeps the edge). Import the states from
+// bytes (`lazyHomeEdgesPlugin` in vite.config.ts keeps the edge). Import the states from
 // `./system-states`; this re-export exists for the bundler.
 export {
   batchState,

@@ -587,6 +587,12 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
       .filter((file) => lazyOnly.includes(file))
       .map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
     expect(reached, 'lazy-only modules on the first-paint graph').toEqual([]);
+    // They ride in chunks their pages already load (the fact words and the severity word in
+    // `badges`, the system states in `ProvenanceTag`; `lazyHomeEdgesPlugin` in vite.config.ts),
+    // so no chunk of their own adds a name to the entry's preload map.
+    const assets = fs.readdirSync(path.join(DIST, 'assets')).filter((f) => f.endsWith('.js'));
+    const own = assets.filter((f) => /^(fact-words|system-states|SeverityWord)-[\w-]+\.js$/.test(f));
+    expect(own, 'a chunk of their own').toEqual([]);
   });
 });
 

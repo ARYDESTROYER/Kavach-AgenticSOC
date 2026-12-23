@@ -941,10 +941,12 @@ export function AiVerdictChip({
 }
 
 // --------------------------------------------------------------------------- //
-// Round 21 (UIG1): the fact words ride in this module's chunk. Every page that draws them
-// already loads `badges` (fact-words imports it), so a chunk of their own would add its
-// name to the entry's preload map, and UIG1 adds no entry bytes. Import them from
-// `./fact-words`; this re-export exists for the bundler.
+// Round 21 (UIG1): the fact words, the severity word among them, ride in this module's
+// chunk. Every page that draws them already loads `badges` (both modules import it), so a
+// chunk of their own would put their names in the entry's preload map, and UIG1 adds no
+// entry bytes (`lazyHomeEdgesPlugin` in vite.config.ts keeps the severity word's edge).
+// Import them from `./fact-words` and `./SeverityWord`; these re-exports exist for the
+// bundler.
 export {
   AiVerdictWord,
   ConfidenceFigure,
@@ -955,3 +957,4 @@ export {
   UrgencyWord,
   outcomeTone,
 } from './fact-words';
+export { SeverityWord } from './SeverityWord';
