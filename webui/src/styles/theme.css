@@ -1633,17 +1633,31 @@
   [data-route-fallback='chat'] .route-frame__main {
     background: transparent;
   }
-  /* The settings outline: a section rail beside the content from 1024px. */
+  /* The settings outline: the Settings page's own first-load grid (a hairline above the
+     row, a section rail beside the content from 1024px, the content region unpanelled
+     with its ring where the page's region puts it), so the hand-over keeps the ring in
+     place. */
+  [data-route-fallback='settings'] .route-frame__main {
+    min-height: 19rem;
+    padding-block: 1.5rem;
+    border-top: 1px solid hsl(var(--border));
+    border-radius: 0;
+    background: transparent;
+  }
   @media (min-width: 1024px) {
     [data-route-fallback='settings'] {
       grid-template-columns: 248px minmax(0, 1fr);
-      column-gap: 1.25rem;
+      column-gap: 0;
     }
     [data-route-fallback='settings'] .route-frame__title {
       grid-column: 1 / -1;
     }
     [data-route-fallback='settings'] .route-frame__rail {
       display: block;
+      border-top: 1px solid hsl(var(--border));
+    }
+    [data-route-fallback='settings'] .route-frame__main {
+      padding-left: 1.5rem;
     }
   }
   @media (forced-colors: active) {

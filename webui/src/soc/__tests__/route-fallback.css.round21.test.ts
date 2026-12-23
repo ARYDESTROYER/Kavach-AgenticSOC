@@ -60,6 +60,18 @@ describe('route outlines (UIL-D2)', () => {
     );
     expect(theme).toMatch(/\[data-route-fallback='settings'\] \.route-frame__rail \{\s*display: block;/);
   });
+
+  it('the settings outline is the Settings page grid: a hairline row, the content unpanelled, the ring where the page puts it', () => {
+    // Settings.tsx's first-load grid: `border-t`, the rail, then `py-6 lg:pl-6` around a
+    // 16rem panel region (min-h-64), so the outline's content is 19rem with 1.5rem padding.
+    expect(theme).toMatch(
+      /\[data-route-fallback='settings'\] \.route-frame__main \{\s*min-height: 19rem;\s*padding-block: 1\.5rem;\s*border-top: 1px solid hsl\(var\(--border\)\);\s*border-radius: 0;\s*background: transparent;/,
+    );
+    expect(theme).toMatch(/\[data-route-fallback='settings'\] \.route-frame__main \{\s*padding-left: 1\.5rem;/);
+    const settings = readFileSync(path.resolve(__dirname, '..', 'pages', 'Settings.tsx'), 'utf8');
+    expect(settings).toContain('className="grid border-t border-border lg:grid-cols-[248px_minmax(0,1fr)]" data-testid="settings-loading"');
+    expect(settings).toContain('<div className="min-w-0 py-6 lg:pl-6">');
+  });
 });
 
 describe('the reveal and the period (L3, L7, L10)', () => {
