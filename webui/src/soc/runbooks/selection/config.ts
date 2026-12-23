@@ -2,14 +2,29 @@
  * `Preferences.runbooks.selection` as the Settings editor shows it (Round 21, R21-RBS SPEC
  * 5.1): the stored values over the defaults, repaired the way the backend repairs them on load
  * (`config.RunbookSelectionConfig._repair`), so the editor shows what the server will store. A
- * method this release holds back (SIGNOFF S5) reads Rules, as the server reads it.
+ * method this release holds back (SIGNOFF S5) reads Rules, as the server reads it. With it, the
+ * group caption the Settings section shows for the stored method (SPEC 9.1).
  *
- * Type-light and render-free: the Settings section and the selection cards import it.
+ * Type-light and render-free: the Settings section imports it, so it imports nothing from the
+ * selection kit (`method-words.ts` stays in lazy chunks, zero entry bytes).
  */
 import type { Preferences } from '@/lib/types';
 import type { RunbookSelectionMethod } from '@/lib/types-runbooks';
 
-import { SELECTION_METHODS, SELECTION_METHODS_AVAILABLE_FALLBACK } from './method-words';
+/** The four methods, as the server accepts them (the kit's `SELECTION_METHODS` in order). */
+const SELECTION_MODES: readonly RunbookSelectionMethod[] = ['rules', 'scored', 'similar', 'ai_shortlist'];
+
+/** What a person may choose in this release when the server cannot say (SIGNOFF S5, D-19). */
+export const SELECTION_METHODS_AVAILABLE_FALLBACK: readonly RunbookSelectionMethod[] = ['rules', 'scored'];
+
+/** The Runbooks on cases group caption by the stored method (SPEC 9.1). */
+export const GROUP_CAPTION: Readonly<Record<RunbookSelectionMethod, string>> = Object.freeze({
+  rules: 'Runbooks are chosen by their Applies when conditions, the same way every time. Each case says why its runbook was chosen.',
+  scored: 'Runbooks are chosen by a weighted score, the same way every time. Each case says why its runbook was chosen.',
+  similar:
+    'Runbooks are chosen by how closely their description fits the detection, the same way every time. Each case says why its runbook was chosen.',
+  ai_shortlist: 'Code shortlists runbooks and, on close calls, the AI picks one. Each case says why its runbook was chosen.',
+});
 
 /** `Preferences.runbooks.selection`, mirrored from backend `RunbookSelectionConfig`. */
 export interface RunbookSelectionSettings {
@@ -64,7 +79,7 @@ export function runbookSelectionConfig(
   const stored = storedSelectionBlock(prefs);
   const out: RunbookSelectionSettings = { ...RUNBOOK_SELECTION_DEFAULTS };
   const mode = stored.mode;
-  if (typeof mode === 'string' && (SELECTION_METHODS as readonly string[]).includes(mode)) {
+  if (typeof mode === 'string' && (SELECTION_MODES as readonly string[]).includes(mode)) {
     out.mode = available.includes(mode as RunbookSelectionMethod) ? (mode as RunbookSelectionMethod) : 'rules';
   }
   for (const key of SWITCHES) {

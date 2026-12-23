@@ -27,6 +27,7 @@ import { DemoNotice } from '@/soc/components/DemoNotice';
 import { useDemo } from '@/soc/demo';
 import { RadioGroup, RadioGroupItem } from '@/ui/radio-group';
 
+import { SELECTION_METHODS_AVAILABLE_FALLBACK } from './config';
 import { ConfirmMethodChange, confirmNeeded } from './ConfirmMethodChange';
 import {
   CARD_CHIPS,
@@ -37,7 +38,6 @@ import {
   GUIDANCE_SENTENCE,
   METHOD_LABEL,
   SELECTION_METHODS,
-  SELECTION_METHODS_AVAILABLE_FALLBACK,
   SHARED_LINE,
   UNAVAILABLE_LABEL,
   UNAVAILABLE_REASON,

@@ -35,7 +35,8 @@ import {
 } from '@/soc/runbooks/shared';
 import type { RunbookEntityType, RunbookVerdict, SeverityLevel } from '@/lib/types-runbooks';
 
-import { GUIDANCE_SENTENCE, DETAILS_BUTTON, START_ANOTHER, WHY_TITLE, selectionOfReason } from '@/soc/runbooks/selection/method-words';
+import { selectionOfReason } from '@/soc/runbooks/selection/case-line';
+import { GUIDANCE_SENTENCE, DETAILS_BUTTON, START_ANOTHER, WHY_TITLE } from '@/soc/runbooks/selection/method-words';
 import { WhySelection } from '@/soc/runbooks/selection/WhySelection';
 
 import { actorName, attachNote, attachedLine, isMatchExplanation, utcTime, type NameOf } from './model';

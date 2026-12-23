@@ -1,10 +1,16 @@
 /**
- * Every sentence the Console says about how a runbook is chosen (Round 21, R21-RBS SPEC
+ * The sentences the Console says about how a runbook is chosen (Round 21, R21-RBS SPEC
  * section 9, with SIGNOFF W2 for the Demo copy and D-19 for the methods this release holds
- * back). One home, so the Settings cards, the confirm, the Compare sheet, Why this runbook,
- * the strip, the Summary chip, Start runbook, the editor and the trial view never disagree.
+ * back): the Settings cards, the confirm, the Compare sheet, Why this runbook, Start runbook,
+ * the editor, the trial view and Performance read them here.
  *
- * Plain functions over plain values: nothing renders, fetches or reaches the entry chunk.
+ * Two small homes sit beside it so this module is reached only from lazy chunks and the entry
+ * chunk's preload map never names it (zero entry bytes): `case-line.ts` holds the strip line,
+ * the Summary chip and the inputs row the case pages draw, and `config.ts` the Settings group
+ * caption and the editor's view of `runbooks.selection`. Neither imports this module, and this
+ * module imports neither; `__tests__/method-words.test.ts` pins the shared labels together.
+ *
+ * Plain functions over plain values: nothing renders or fetches.
  * Rule names, titles and the AI's reason are untrusted data: callers render the strings these
  * functions return as text nodes (#9). No sentence says choosing a runbook leaves the verdict
  * alone (RBS-D24): a runbook that guides the agent can change what it concludes, and code, not
@@ -23,9 +29,6 @@ import type {
 // --------------------------------------------------------------------------- //
 /** The four methods, in the order every list shows them. */
 export const SELECTION_METHODS: readonly RunbookSelectionMethod[] = ['rules', 'scored', 'similar', 'ai_shortlist'];
-
-/** What a person may choose in this release when the server cannot say (SIGNOFF S5, D-19). */
-export const SELECTION_METHODS_AVAILABLE_FALLBACK: readonly RunbookSelectionMethod[] = ['rules', 'scored'];
 
 /** The method's name (RBS-D1). */
 export const METHOD_LABEL: Readonly<Record<RunbookSelectionMethod, string>> = Object.freeze({
@@ -56,15 +59,6 @@ export function methodLabel(value: unknown): string {
 // --------------------------------------------------------------------------- //
 // 9.1 Settings
 // --------------------------------------------------------------------------- //
-/** The group caption by the stored method. */
-export const GROUP_CAPTION: Readonly<Record<RunbookSelectionMethod, string>> = Object.freeze({
-  rules: 'Runbooks are chosen by their Applies when conditions, the same way every time. Each case says why its runbook was chosen.',
-  scored: 'Runbooks are chosen by a weighted score, the same way every time. Each case says why its runbook was chosen.',
-  similar:
-    'Runbooks are chosen by how closely their description fits the detection, the same way every time. Each case says why its runbook was chosen.',
-  ai_shortlist: 'Code shortlists runbooks and, on close calls, the AI picks one. Each case says why its runbook was chosen.',
-});
-
 export const CONTROL_LABEL = 'How a runbook is chosen';
 
 export const CONTROL_HELP =
@@ -422,7 +416,8 @@ export const PATTERN_LABEL = 'Pattern';
 export const WARNINGS_HEADING = 'Worth checking';
 
 // --------------------------------------------------------------------------- //
-// 9.7 Trials, 9.8 strip, Summary, inputs
+// 9.7 Trials, 9.8 Start runbook and Performance (the strip, the Summary chip and the inputs
+// row are in case-line.ts)
 // --------------------------------------------------------------------------- //
 export function trialMethodLine(method: RunbookSelectionMethod): string {
   return `Cases are matched by ${METHOD_LABEL[method]}, the selection method when the trial started.`;
@@ -430,28 +425,6 @@ export function trialMethodLine(method: RunbookSelectionMethod): string {
 
 export function trialStartMethodLine(method: RunbookSelectionMethod): string {
   return `Cases are counted with the selection method in force, ${METHOD_LABEL[method]}.`;
-}
-
-export const PEOPLE_ONLY_CHIP = 'For people only';
-
-/** The strip's attachment words for an automatic run with a selection record (8.5). */
-export function stripLine(record: Pick<RunbookSelectionRecord, 'method' | 'posture' | 'decided_by'>): string {
-  if (record.posture === 'people_only') return 'Attached for people only';
-  const method = asMethod(record.method);
-  if (method === 'rules') return 'Matched automatically';
-  if (method === 'ai_shortlist') {
-    const decided = record.decided_by ? asMethod(record.decided_by) : 'ai_shortlist';
-    return decided === 'ai_shortlist' ? 'Chosen by the AI from a shortlist' : `Chosen by ${METHOD_LABEL[decided]}`;
-  }
-  return `Chosen by ${METHOD_LABEL[method]}`;
-}
-
-/** The Summary chip (RBS-D22): only for a method other than Rules, or a people-only pick. */
-export function summaryChip(record: Pick<RunbookSelectionRecord, 'method' | 'posture'> | null | undefined): string | null {
-  if (!record) return null;
-  if (record.posture === 'people_only') return PEOPLE_ONLY_CHIP;
-  const method = asMethod(record.method);
-  return method === 'rules' ? null : METHOD_CHIP[method];
 }
 
 /** Start runbook's Best match line (8.6): "Best match by Weighted score · score 0.505". */
@@ -468,21 +441,3 @@ export function peopleOnlyCount(n: number): string {
   return `${n.toLocaleString()} for people only`;
 }
 
-/** The investigation inputs row for a people-only pick (8.5). */
-export function peopleOnlyInputDetail(reason: string): string {
-  return `The latest run chose this runbook for people only; the investigator was not given it.${reason ? ` Chosen because: ${reason}` : ''}`;
-}
-
-/** Whether a stored record is shaped like one (an older run has none). */
-export function isSelectionRecord(value: unknown): value is RunbookSelectionRecord {
-  if (!value || typeof value !== 'object') return false;
-  const r = value as Record<string, unknown>;
-  return typeof r.method === 'string' && typeof r.posture === 'string';
-}
-
-/** The selection record an automatic run carries in `attached_reason.selection`, if any. */
-export function selectionOfReason(reason: unknown): RunbookSelectionRecord | null {
-  if (!reason || typeof reason !== 'object') return null;
-  const sel = (reason as Record<string, unknown>).selection;
-  return isSelectionRecord(sel) ? sel : null;
-}

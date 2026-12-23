@@ -36,7 +36,7 @@ import type {
   StepStatus,
 } from '@/lib/types-runbooks';
 import { PHASE_LABEL, PHASE_ORDER, type StepDisplayStatus } from '@/soc/runbooks/shared/labels';
-import { selectionOfReason, stripLine } from '@/soc/runbooks/selection/method-words';
+import { selectionOfReason, stripLine } from '@/soc/runbooks/selection/case-line';
 
 /** Statuses that finish a step (the run's required-open count leaves them out). */
 export const FINISHED_STATUSES: readonly StepStatus[] = ['done', 'not_applicable'];

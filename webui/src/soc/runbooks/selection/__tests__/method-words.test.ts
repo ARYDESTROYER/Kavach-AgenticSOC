@@ -5,6 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import * as caseLine from '../case-line';
+import * as config from '../config';
 import * as words from '../method-words';
 import { AI, PEOPLE_ONLY, SCORED, SIMILAR, record } from './fixtures';
 
@@ -16,7 +18,7 @@ function everySentence(): string[] {
     else if (Array.isArray(value)) value.forEach(add);
     else if (value && typeof value === 'object') Object.values(value).forEach(add);
   };
-  for (const value of Object.values(words)) add(value);
+  for (const value of [...Object.values(words), ...Object.values(caseLine), ...Object.values(config)]) add(value);
   for (const m of words.SELECTION_METHODS) {
     out.push(words.cardDescription(m, 3), words.methodLine(m), words.howItWorksHeading(m), words.trialMethodLine(m));
     out.push(words.trialStartMethodLine(m), words.confirmLead('rules', m), words.confirmCancel(m), words.decidedByCodeLine(m));
@@ -24,7 +26,7 @@ function everySentence(): string[] {
   }
   out.push(words.confirmHiddenLine(2, 1), words.confirmHiddenLine(1, 0), words.confirmHiddenLine(3, 0));
   out.push(words.guidanceLine(true, null), words.guidanceLine(false, 'x', 'Phishing'), words.guidanceLine(false, null), words.guidanceLine(null, null));
-  out.push(words.compareModelCalls(3, 0.5, true), words.compareModelCalls(3, null, false), words.peopleOnlyInputDetail('Rule r'));
+  out.push(words.compareModelCalls(3, 0.5, true), words.compareModelCalls(3, null, false), caseLine.peopleOnlyInputDetail('Rule r'));
   return out;
 }
 
@@ -37,7 +39,7 @@ describe('method words', () => {
       'Similar description',
       'AI picks from a shortlist',
     ]);
-    expect(words.SELECTION_METHODS_AVAILABLE_FALLBACK).toEqual(['rules', 'scored']);
+    expect(config.SELECTION_METHODS_AVAILABLE_FALLBACK).toEqual(['rules', 'scored']);
     expect(words.asMethod('nonsense')).toBe('rules');
     expect(words.methodLabel('scored')).toBe('Weighted score');
   });
@@ -49,10 +51,10 @@ describe('method words', () => {
   });
 
   it('says the Settings sentences of 9.1', () => {
-    expect(words.GROUP_CAPTION.rules).toBe(
+    expect(config.GROUP_CAPTION.rules).toBe(
       'Runbooks are chosen by their Applies when conditions, the same way every time. Each case says why its runbook was chosen.',
     );
-    expect(words.GROUP_CAPTION.ai_shortlist).toBe(
+    expect(config.GROUP_CAPTION.ai_shortlist).toBe(
       'Code shortlists runbooks and, on close calls, the AI picks one. Each case says why its runbook was chosen.',
     );
     expect(words.CONTROL_LABEL).toBe('How a runbook is chosen');
@@ -124,17 +126,17 @@ describe('method words', () => {
   });
 
   it('words the strip, the Summary chip, Start runbook and Performance (9.8)', () => {
-    expect(words.stripLine(record())).toBe('Matched automatically');
-    expect(words.stripLine(SCORED)).toBe('Chosen by Weighted score');
-    expect(words.stripLine(SIMILAR)).toBe('Chosen by Similar description');
-    expect(words.stripLine(AI)).toBe('Chosen by the AI from a shortlist');
-    expect(words.stripLine({ ...AI, decided_by: 'scored' })).toBe('Chosen by Weighted score');
-    expect(words.stripLine(PEOPLE_ONLY)).toBe('Attached for people only');
-    expect(words.summaryChip(record())).toBeNull();
-    expect(words.summaryChip(null)).toBeNull();
-    expect(words.summaryChip(SCORED)).toBe('Weighted score');
-    expect(words.summaryChip(AI)).toBe('AI picks');
-    expect(words.summaryChip(PEOPLE_ONLY)).toBe('For people only');
+    expect(caseLine.stripLine(record())).toBe('Matched automatically');
+    expect(caseLine.stripLine(SCORED)).toBe('Chosen by Weighted score');
+    expect(caseLine.stripLine(SIMILAR)).toBe('Chosen by Similar description');
+    expect(caseLine.stripLine(AI)).toBe('Chosen by the AI from a shortlist');
+    expect(caseLine.stripLine({ ...AI, decided_by: 'scored' })).toBe('Chosen by Weighted score');
+    expect(caseLine.stripLine(PEOPLE_ONLY)).toBe('Attached for people only');
+    expect(caseLine.summaryChip(record())).toBeNull();
+    expect(caseLine.summaryChip(null)).toBeNull();
+    expect(caseLine.summaryChip(SCORED)).toBe('Weighted score');
+    expect(caseLine.summaryChip(AI)).toBe('AI picks');
+    expect(caseLine.summaryChip(PEOPLE_ONLY)).toBe('For people only');
     expect(words.bestMatchLine(SCORED)).toBe('Best match by Weighted score · score 0.505');
     expect(words.bestMatchLine(PEOPLE_ONLY)).toBe('Best match by Weighted score · score 0.25, for people only');
     expect(words.bestMatchLine(SIMILAR)).toBe('Best match by Similar description');
@@ -163,11 +165,27 @@ describe('method words', () => {
     expect(words.trialStartMethodLine('scored')).toBe('Cases are counted with the selection method in force, Weighted score.');
   });
 
+  it('keeps the case words and the Settings view in step with the kit (zero entry bytes split them)', () => {
+    // case-line.ts and config.ts import nothing from the kit so the kit stays in lazy chunks;
+    // their copies of the method names and labels must match it.
+    expect(caseLine.CASE_METHOD_CHIP).toEqual({
+      scored: words.METHOD_CHIP.scored,
+      similar: words.METHOD_CHIP.similar,
+      ai_shortlist: words.METHOD_CHIP.ai_shortlist,
+    });
+    expect(caseLine.PEOPLE_ONLY_CHIP).toBe('For people only');
+    for (const m of words.SELECTION_METHODS) {
+      expect(config.GROUP_CAPTION[m]).toMatch(/Each case says why its runbook was chosen\.$/);
+      expect(config.runbookSelectionConfig({ runbooks: { selection: { mode: m } } } as never, words.SELECTION_METHODS).mode).toBe(m);
+    }
+    expect(caseLine.stripLine({ method: 'ai_shortlist', posture: 'guides_agent', decided_by: 'rules' })).toBe('Chosen by Rules');
+  });
+
   it('reads a selection record only when it is shaped like one', () => {
-    expect(words.selectionOfReason({ tier: 3, matched: [], missed: [], tie: false })).toBeNull();
-    expect(words.selectionOfReason(null)).toBeNull();
-    expect(words.selectionOfReason({ tier: 3, selection: { method: 'scored' } })).toBeNull();
-    expect(words.selectionOfReason({ tier: 3, selection: SCORED })).toBe(SCORED);
+    expect(caseLine.selectionOfReason({ tier: 3, matched: [], missed: [], tie: false })).toBeNull();
+    expect(caseLine.selectionOfReason(null)).toBeNull();
+    expect(caseLine.selectionOfReason({ tier: 3, selection: { method: 'scored' } })).toBeNull();
+    expect(caseLine.selectionOfReason({ tier: 3, selection: SCORED })).toBe(SCORED);
   });
 
   it('never says choosing a runbook leaves the verdict alone, and keeps the copy rules', () => {

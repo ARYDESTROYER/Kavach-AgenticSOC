@@ -25,7 +25,7 @@ import type { LucideIcon } from 'lucide-react';
 
 import type { CaseRationale, RationalePlatformTuning } from '@/lib/types';
 import { guidanceName, rationaleRunbook } from '@/soc/runbooks/run/provenance';
-import { PEOPLE_ONLY_CHIP, peopleOnlyInputDetail } from '@/soc/runbooks/selection/method-words';
+import { PEOPLE_ONLY_CHIP, peopleOnlyInputDetail } from '@/soc/runbooks/selection/case-line';
 import { cn } from '@/lib/cn';
 import { Button } from '@/ui/button';
 import { Skeleton } from '@/ui/skeleton';

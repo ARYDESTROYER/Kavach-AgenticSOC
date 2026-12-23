@@ -28,7 +28,7 @@ import { useElementWidth } from '@/soc/hooks/useElementWidth';
 
 import { nextStep, numberedSteps, phaseCounts, phaseTabName, runProgress, type NumberedStep } from '@/soc/runbooks/run/model';
 import { PHASE_LABEL } from '@/soc/runbooks/shared/labels';
-import { selectionOfReason, summaryChip } from '@/soc/runbooks/selection/method-words';
+import { selectionOfReason, summaryChip } from '@/soc/runbooks/selection/case-line';
 
 import { HATCH_MUTED, SrList, TRACK } from './parts';
 import { SummaryLink, SummaryModule } from './SummaryModule';
