@@ -278,7 +278,7 @@ function lazyHomeEdgesPlugin(): Plugin {
     path.resolve(__dirname, 'src/soc/components/SeverityWord.tsx'),
   ]);
   return {
-    name: 'tlsoc-lazy-home-edges',
+    name: 'lazy-home-edges',
     apply: 'build',
     transform(code, id) {
       if (!targets.has(id)) return null;

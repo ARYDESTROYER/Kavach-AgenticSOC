@@ -363,7 +363,7 @@ export const DESIGN_SYSTEM_CATALOG = {
       module: '@/design-system/status-dot',
       exportName: 'StatusDot',
       purpose:
-        'A status as a 6px dot and plain text; coloured only when it is not the healthy default. Every system row state (a worker, a job, an LLM Batch, a proposal, a tuning rule) takes its words and tone from soc/components/system-states.ts (Round 21, UIG1), where a state in progress is neutral too',
+        'A status as a 6px dot and plain text; coloured only when it is not the healthy default. Every system row state (a worker, a job, an LLM Batch, a proposal, a tuning rule) takes its words and tone from soc/components/system-states.ts (Round 21, UIG1), where a state in progress is neutral, except a running background job, which keeps the info tone (SIGNOFF S13)',
       variants: ['neutral (healthy default)', 'success', 'info', 'warning', 'critical', 'wrap (a long status wraps instead of truncating)'],
       accessibility: ['the text always states the status; the dot is decorative', 'readable in forced colours'],
     },

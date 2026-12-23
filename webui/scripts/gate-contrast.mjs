@@ -183,7 +183,6 @@ export const SUMMARY_FILL_AXES = [
   'panel-medium-text',
   'panel-warning-text',
 ];
-/** The panel's muted step against the panel (the canvas's own muted step is 1.07:1). */
 /**
  * Round 21 (UIG1, SPEC 4.8): the fact words (a severity, an outcome, a pending disposition, an
  * urgency or a risk band in its axis colour, with no chip behind it). Inside a panel each is
@@ -208,6 +207,7 @@ export const QUEUE_ROW_GROUNDS = {
   'selected hovered': { token: '--primary', light: 0.06, dark: 0.06 },
 };
 
+/** The panel's muted step against the panel (the canvas's own muted step is 1.07:1). */
 export const PANEL_MUTED_SEPARATION = 1.07;
 /** The in-panel hover (and the selected wash) against the panel. */
 export const PANEL_HOVER_SEPARATION = 1.1;
