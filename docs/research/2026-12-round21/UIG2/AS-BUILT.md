@@ -59,14 +59,17 @@ Commits, in order:
   list on a panel captioned with the zone, no Demo titles.
 * Logs (UIG2-D8, D15, D16, D21): the picker is `size="sm"` and the title sits at 89px; Refresh
   is one `RefreshButton` bound to the search phase; **Shortcuts** is a ghost button in the menu
-  slot from 640px; Fields, the entity band, the chart (**Events over time** with its bar width as
-  the explain caption) and the results are panels; the table sits flush in the results panel.
-  Source names are whole in the strip (no 12rem cap) and `shortSourceName` no longer cuts by
-  characters; the table's Source column fits the longest short name of the searched sources
-  between 132px and 224px within the room left (`logs/explorer/source-width.ts`, a cached canvas
-  measure with a per character estimate when there is no canvas). Queries sent has no border.
+  slot from 640px, set up as Audit's (it names the `?` key and the dialog, and focus returns to it
+  when the dialog closes); Fields, the entity band, the chart (**Events over time** with its bar
+  width as the explain caption) and the results are panels; the table and, on a phone, the event
+  list sit flush in the results panel. Source names are whole in the strip (no 12rem cap) and
+  `shortSourceName` no longer cuts by characters; the table's Source column fits the longest
+  short name of the searched sources between 132px and 224px when the room left holds that width,
+  else it stays at 132px (`logs/explorer/source-width.ts`, a cached canvas measure in a body
+  cell's own font with a per character estimate when there is no canvas). Queries sent has no
+  border.
 * Audit: Shortcuts is a labelled ghost button in the menu slot (not on a phone), `?` still opens
-  the dialog, and focus returns to the button; the scope line says "Times in UTC" at offset zero.
+  the dialog, and focus returns to the button; the scope line says "times in UTC" at offset zero.
 * Team activity: the picker is `size="sm"` (UIG2-D21).
 * `soc/__tests__/uig2-grammar.test.ts` holds the package's source checks (UIG2-D24).
 
@@ -82,8 +85,9 @@ Commits, in order:
   named **Export all as Markdown**.
 * Inbox (UIG2-D23): Preferences moves to the menu slot as a ghost button.
 * Dashboards (UIG2-D22): at the 24-board limit the disabled header button has no native title.
-* Baseline (UIG2-D17): the policy panel takes the page width; the switch row keeps the row cap
-  and the fields take three columns from 1280px.
+* Baseline (UIG2-D17): the policy panel takes the page width; the switch row's content box keeps
+  the row cap, one rule across the panel divides it from the fields, and the fields take three
+  columns from 1280px.
 * Entity investigation (UIG2-D18): the idle **How an investigation works** panel and
   `INVESTIGATE_STEPS` are gone. The case facts in UIG1's words (UIG2-D26) wait for UIG1 (below).
 * Personas (UIG2-D19): the bare mark in the muted ink on the title line, no icon chip, no icon in
@@ -96,8 +100,9 @@ Commits, in order:
 * Chat (UIG2-D4, 5.10): the catch-up line names the operator zone after a clock label ("Since
   09:12 (UTC): ..."), counts the suffix against the 160-character budget and drops clauses from
   the end, keeping one; `useStartStack` exposes the zone and the thread line passes it.
-* Hunts Leads tab: the Suppressions panel waits until the leads have loaded or failed (a 0.08
-  first-load shift on the seeded Demo, now 0; found by the measurements).
+* Hunts Leads tab: the Suppressions panel waits until the leads have first loaded or failed (a
+  0.08 first-load shift on the seeded Demo, now 0; found by the measurements), then stays through
+  later reads.
 
 ## Deviations
 
@@ -119,7 +124,8 @@ Commits, in order:
   axe's heading order. The report pane's panels are h3 under the report header's h2.
 * **The Logs entity band's panel is a `div`**: the band is itself a named section, so a second
   section would name it twice.
-* **Shortcuts on Logs** is left out below 640px by `useMediaQuery('(min-width: 640px)')`.
+* **Shortcuts on Logs** is left out below 640px by `useMediaQuery('(max-width: 639.98px)')`, the
+  query Audit uses (changed by the review fixes, below).
 * **Settings chrome tests**: besides `settings-chrome.round21.test.tsx`, the page-level checks
   (the save note and the view-only notice carry no cap) sit in `settings.render.test.tsx`, which
   already renders the page with live grants.
@@ -259,14 +265,77 @@ the settled page.
   `components/kpi-strip-phone.ts`; the Round 21 bullet's UIG2 clause.
 * **Known limitations (0.2.2)**: the chat catch-up label and the starter cards stay in the
   operator zone (named), not the viewer's; a source name longer than the room left still
-  truncates in the Logs table (its whole name is in the strip and the cell's title); a model row
+  truncates in the Logs table, where the Source column then stays at 132px so Message keeps the
+  room (its whole name is in the strip and the cell's title); a model row
   with cache or batch rates is taller than one without; the Help Center, a chat report's page and
   a dashboard board keep their header controls; Settings form sections keep the 44rem measure, so
   their panels end short of the column on wide screens (SPEC 15.1 not built, the operator's
-  Round 14 choice); on a 390px phone the version badge takes about a quarter of the top bar
-  (SIGNOFF S16 keeps the version visible).
+  Round 14 choice), and at 1920px Ask about this and the save bar end about 650px past the form
+  groups; on a 390px phone the version badge takes about a quarter of the top bar (SIGNOFF S16
+  keeps the version visible).
 * **ROADMAP (Round 21)**: move the Baseline policy into Settings; chat starter labels and cards
   in the viewer's zone (server and client); page-scoped actions in the command palette
   (Shortcuts there); move the board view's menu into the `menu` slot.
 * Console map and knowledge corpus: current (the contract test and `--check` pass); regenerate
   after the merge if the merged tree's checks ask for it.
+
+## Review fixes
+
+Two reviews of `43efcc2f`: review A (contract, correctness and the non-negotiables, R1 to R10)
+and review B (experience, copy, accessibility and the loading and grammar rules, UX-1 to UX-13).
+The fixer checked each finding on the branch. The confirmed ones are fixed in `b21db775` and `7ef0e481` (the cell font, R3), each
+with a test that fails on `43efcc2f` and passes after, except where the table says otherwise.
+The stopped agent before the fixer left nothing uncommitted.
+
+| Finding | Verdict | What was done |
+|---|---|---|
+| R1 | Confirmed | `Chat.starters.test.tsx` failed at line 368 on the branch (the line now reads "Since 09:12 (Europe/London): ..."); the pin expects the zone. |
+| R2 | Confirmed | A filter change empties `rows`, so the `rows \|\| error` gate unmounted Suppressions and read its list again. It now waits only for the first answer (`leadsSettled`). New case: change State with the next read pending; the panel stays and its list was read once. |
+| R3 | Confirmed, and wider | Besides the read during render, two more faults kept the cell font from ever being used: the selector list `'[data-testid="logs-table"] td, [data-testid="logs-table"]'` answers in document order, so it returned the table before any cell; and in Chromium the computed `font` shorthand reads empty for the time cell (its tabular figures are a longhand the shorthand cannot spell; seen in the seeded Demo, where the cells are 13px Inter, not the 12px sans-serif the fallback measured). A layout effect now reads a body cell (else the table) after a commit with a table in it, builds the canvas font from the longhands, and corrects the width before the table's first paint; before that the fallback is text-xs at the root font size in the page's font; the names are keyed on their text. New case: a 24px cell whose shorthand reads empty sizes the column on the first answer. |
+| R4 | Confirmed | The mutation survived. New case stubs the region width: the name's width plus one pixel fits, exactly the name's width stays at 132px, a region narrower than the other columns stays at 132px. |
+| R5, UX-12 | Confirmed | `scopeZoneWords`, `RunLineFormat` and `ranLine` moved above the comments they had displaced. |
+| R6 | Confirmed | Logs uses `useMediaQuery('(max-width: 639.98px)')` and its Shortcuts names `aria-keyshortcuts="?"` and `aria-haspopup="dialog"`, as Audit's does. |
+| R7 | Confirmed | The two doc examples read "Since 09:12 (UTC): ...". |
+| R8 | Confirmed | `const sidebar = <FieldSidebar {...sidebarProps} />`. |
+| R9 | Plausible, fixed | Not observed. The rounded region width can read half a pixel wide, so `available` keeps one pixel of slack; the R4 case pins it. |
+| R10 | Confirmed, hand-off | TOUR's `hunts.state` step anchors on `hunt-state-chip`, which Demo no longer draws (UIG2-D10), so its Demo variant cannot show. For TOUR part 2: anchor the Demo variant on the page's Demo notice or drop it. |
+| UX-1 | Confirmed | Radix's modal dialog sends focus on close to its trigger, and the keys dialog has none, so focus fell to the body. Logs now does what Audit does: Shortcuts, or the control focused when `?` was pressed, gets focus back. Two new cases. |
+| UX-2 | Confirmed | Forced colours drew every day row's transparent rule in CanvasText. Unselected rows carry `forced-colors:border-l-[Canvas]` and the selected row `forced-colors:border-l-[Highlight]`. |
+| UX-3 | Confirmed | `divide-y` on the fieldset ruled above the switch row (the sr-only legend is its first child) and the row cap shortened that rule. No `divide-y`; the cap is on the row's content box (`baseline-enable-content`); one `border-t` across the panel above the fields. |
+| UX-4 | Confirmed | `EventPhoneList` gains an optional `flush` (no edge, radius or fill, a hairline above the first row, rows on the panel inset); Logs passes it. The file is outside SPEC 4.1: the prop is additive, the other callers keep the default, and no other round branch touches the file. |
+| UX-5 | Confirmed | The pressed grade's muted fill read about 1.08:1 on the panel. It takes SegmentedControl's `aria-pressed:bg-accent/70`, which SPEC 6.1 copies ("SegmentedControl's look"). |
+| UX-6 | Confirmed, not changed | It is UIG2-D13 as approved; one width for the content is SPEC 15.1, which SIGNOFF S15 leaves to the user. The 1920px gap is added to the known limitations above. |
+| UX-7 | Confirmed | The column now grows only to a width the room holds whole, else stays at 132px, since a wider column that still cuts the name only takes room from Message. `source-width.ts` and its tests state the rule. This is a narrower reading of UIG2-D16's "within the room" (the 224px cap and whole names where they fit are unchanged). |
+| UX-8 | Confirmed | The phone Leads panel counts its rows as the desktop one does. |
+| UX-9 | Confirmed | In Demo the Schedule tab's bar is not sticky: its buttons stay (SPEC 6.1, UIG2-D27), all disabled, closing the page instead of covering its end. |
+| UX-10 | Confirmed, not changed | SPEC 6.1 keeps the footer's top rule ("the footer's top rule stays"); dropping it in the report's rows is a design call for the orchestrator. |
+| UX-11 | Confirmed, pre-existing | The Sample column is `w-24` (96px), so its badge sits inside the cell's padding. |
+| UX-13 | Confirmed | The record says "times in UTC", as the Console prints it mid-line. |
+
+**Gates after the fixes**: tsc clean; eslint clean on every changed file; the full
+`npm run test:strict` on `b21db775` (997 files, 12,192 passed, 1 skipped, no stderr; the R1 pin
+included), and the Logs suites again on `7ef0e481` (16 files, 149 tests); the design gates (37
+tokens, contrast on 290 axes, no new arbitrary text size or raw hex, CVD separable, 365 login
+accent composites); the console map contract; `docs:check`. The stamped build (version 0.2.2,
+channel testing, a 40-character SHA, an ISO date), on `b21db775` and again with `7ef0e481`'s
+change, gives an entry chunk of **310,115 B** both times, the figure before the fixes: they add
+nothing to the entry. `bundle-first-paint` with `REQUIRE_DIST_BUILD=1`: 36 of 36 both times. No em
+or en dash on any line added since `e5109aaf`; the spine diff against `92ace0fe` is empty.
+
+**Seeded Demo check** (a production preview of this branch at 1440 and 390, and forced colours at
+1440): Shortcuts on Logs names `?` and `dialog`, and focus returns to it after Escape from both
+the keyboard and the mouse; at 1440 with Fields shown the Source column is 132px and Message
+284px (the names do not fit the room), with no sideways scroll, and at 1920 Source is 224px; the
+Baseline panel has one 1px rule across it, between the switch row (no rule, content 664px) and
+the fields; in forced colours only the selected By day row keeps a start rule; on a phone the
+Logs event list has no edge, radius or fill of its own, a hairline above it and rows on the
+16px panel inset, and the page does not scroll sideways; the phone Leads panel reads 65; the
+Demo Schedule bar is not sticky. The screenshots are in the round's scratch folder, not the
+repository.
+
+**Left for the orchestrator and the merge step**: R10 (TOUR part 2); UX-6 with the user's SPEC
+15.1 answer; UX-10; the file outside SPEC 4.1 (UX-4); and, unchanged, the Investigate patch, the
+`RUNNING_TONE` swap and a rerun of `measure-uig2.mjs` on the merged tree, which also covers the
+Baseline panel, the Logs phone list and Source column and the Hunts forced colours after these
+fixes.
+
