@@ -49,12 +49,15 @@ describe('PageHeader helpFooter', () => {
     expect(screen.getByText('About 1 minute')).toBeVisible();
   });
 
-  it('closes the help tip, then starts the tour', () => {
+  it('closes the help tip, then starts the tour, returning focus to the help button (TX2-8)', () => {
     renderHeader(header());
-    fireEvent.click(screen.getByRole('button', { name: 'About Logs' }));
+    const help = screen.getByRole('button', { name: 'About Logs' });
+    fireEvent.click(help);
     const take = screen.getByRole('button', { name: 'Take the tour of this page' });
     fireEvent.click(take);
-    expect(startTourMock).toHaveBeenCalledWith('logs', { invoker: take, resume: false });
+    // The start button goes with the tip, so the invoker is the tip's trigger.
+    expect(startTourMock).toHaveBeenCalledWith('logs', { invoker: help, resume: false });
+    expect(help.isConnected).toBe(true);
     expect(screen.queryByText('Search every source with one query.')).toBeNull();
   });
 

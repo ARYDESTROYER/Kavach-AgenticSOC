@@ -130,7 +130,7 @@ import { EmptyState } from '@/soc/components/EmptyState';
 import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { HelpTip } from '@/soc/components/HelpTip';
 import { TOUR_COPY } from '@/soc/tours/copy';
-import { useTourState } from '@/soc/tours/entry';
+import { tourAvailable, useTourState } from '@/soc/tours/entry';
 import { TourStart } from '@/soc/tours/TourStart';
 import { LoadError } from '@/soc/components/LoadError';
 import { PageContainer } from '@/soc/components/PageContainer';
@@ -867,12 +867,10 @@ const QueueRow: React.FC<{
 
 /**
  * The empty pane's "Take the triage tour" (Round 21 TOUR SPEC 5.8 item 4): a link-style button
- * under the pane's shortcuts while the person has not taken the triage tour.
+ * under the pane's shortcuts while the person has not taken the triage tour (the workspace
+ * decides, so a pane with nothing to offer draws no action row).
  */
-function TriageTourLink(): React.ReactElement | null {
-  const { username } = useAuth();
-  const state = useTourState('case-manager', username);
-  if (state === 'taken') return null;
+function TriageTourLink(): React.ReactElement {
   return <TourStart tour="case-manager" variant="link" label={TOUR_COPY.takeTriage} />;
 }
 
@@ -2498,6 +2496,10 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
       // A modal dialog or palette owns the keyboard; the case's own side sheets (the
       // Summary's Decision record, the review, the facts sheet) do not (Round 17 review).
       if (blockingDialogOpen()) return;
+      // Round 21 (TOUR-D25): a key typed in a guided tour step belongs to the step, as in any
+      // dialog (only Alt+1 to Alt+6 and ], which the case handles, reach through). The
+      // attribute is `TOUR_STEP_ATTR`, written out so this chunk loads no tour chunk.
+      if (event.target instanceof Element && event.target.closest('[data-tour-step]')) return;
       // A key a control already handled (the strip's own arrows) is not a page shortcut.
       const handled = event.defaultPrevented;
       if (event.key === '/') {
@@ -2720,6 +2722,10 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
         review: offerReview && reviewSummary ? reviewSummary.pending : null,
       })
     : [];
+  // Round 21 (TOUR SPEC 5.8 item 4): the empty pane offers the triage tour until it is taken.
+  // With neither shortcuts nor the tour link the pane draws no action row at all.
+  const triageTour = useTourState('case-manager', currentUser);
+  const paneTourLink = triageTour !== 'taken' && tourAvailable('case-manager', hasPermission);
   const selectedRow = selectedCaseId ? rowsById.get(selectedCaseId) ?? null : null;
   const prefetched = selectedCaseId ? prefetchedRef.current.get(selectedCaseId) ?? null : null;
   const selectedCase =
@@ -3726,24 +3732,26 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                       title={NO_CASE_OPEN_TITLE}
                       description={NO_CASE_OPEN_DESCRIPTION}
                       action={
-                        <div className="flex flex-col items-center gap-3">
-                          {emptyPaneShortcuts.length ? (
-                            <div className="flex flex-wrap justify-center gap-2" data-testid="case-manager-pane-shortcuts">
-                              {emptyPaneShortcuts.map((shortcut) => (
-                                <Button
-                                  key={shortcut.kind}
-                                  variant="outline"
-                                  size="sm"
-                                  data-shortcut={shortcut.kind}
-                                  onClick={() => applyPaneShortcut(shortcut)}
-                                >
-                                  {paneShortcutLabel(shortcut.kind, shortcut.count)}
-                                </Button>
-                              ))}
-                            </div>
-                          ) : null}
-                          <TriageTourLink />
-                        </div>
+                        emptyPaneShortcuts.length || paneTourLink ? (
+                          <div className="flex flex-col items-center gap-3" data-testid="case-manager-pane-actions">
+                            {emptyPaneShortcuts.length ? (
+                              <div className="flex flex-wrap justify-center gap-2" data-testid="case-manager-pane-shortcuts">
+                                {emptyPaneShortcuts.map((shortcut) => (
+                                  <Button
+                                    key={shortcut.kind}
+                                    variant="outline"
+                                    size="sm"
+                                    data-shortcut={shortcut.kind}
+                                    onClick={() => applyPaneShortcut(shortcut)}
+                                  >
+                                    {paneShortcutLabel(shortcut.kind, shortcut.count)}
+                                  </Button>
+                                ))}
+                              </div>
+                            ) : null}
+                            {paneTourLink ? <TriageTourLink /> : null}
+                          </div>
+                        ) : undefined
                       }
                     />
                   </div>

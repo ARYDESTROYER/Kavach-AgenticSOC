@@ -121,10 +121,12 @@ describe('Case Manager and the triage tour', () => {
   it('the help tip ends with Take the triage tour', async () => {
     render(<CaseManager />);
     await screen.findByText(ROW.title as string);
-    fireEvent.click(screen.getByRole('button', { name: 'About Case Manager' }));
+    const help = screen.getByRole('button', { name: 'About Case Manager' });
+    fireEvent.click(help);
     const take = await screen.findByRole('button', { name: 'Take the triage tour' });
     fireEvent.click(take);
-    expect(mocks.startTour).toHaveBeenCalledWith('case-manager', { invoker: take, resume: false });
+    // Focus returns to the help button, which outlives the tip (TX2-8).
+    expect(mocks.startTour).toHaveBeenCalledWith('case-manager', { invoker: help, resume: false });
   });
 
   it('the view menu offers it after Keyboard shortcuts', async () => {
@@ -153,6 +155,44 @@ describe('Case Manager and the triage tour', () => {
     render(<CaseManager />);
     const again = await screen.findByTestId('case-manager-empty-pane');
     expect(within(again).queryByRole('button', { name: 'Take the triage tour' })).toBeNull();
+  });
+
+  it('draws no action row in the empty pane when there are no shortcuts and the tour is taken (TR2-C7)', async () => {
+    mocks.listCases.mockImplementation(async () => ({ cases: [], total: 0 }));
+    window.localStorage.setItem(seenMirrorKey('analyst.one'), JSON.stringify(['case-manager.1']));
+    render(<CaseManager />);
+    const empty = await screen.findByTestId('case-manager-empty-pane');
+    expect(within(empty).queryByTestId('case-manager-pane-actions')).toBeNull();
+    expect(within(empty).queryByRole('button')).toBeNull();
+    // The empty state draws its mark and its words, and no (blank) action row under them.
+    expect(empty.querySelector('[data-empty-state]')?.children).toHaveLength(2);
+  });
+
+  it('leaves the page keys to a guided tour step that has focus, and keeps them in the page (TR2-C4)', async () => {
+    render(<CaseManager />);
+    await screen.findByText(ROW.title as string);
+    const search = screen.getByRole('searchbox', { name: 'Search case queue' });
+    // A step as the tour draws it: a non-modal dialog marked as a tour step, outside the page.
+    const tourStep = document.createElement('div');
+    tourStep.setAttribute('role', 'dialog');
+    tourStep.setAttribute('data-tour-step', '');
+    const next = document.createElement('button');
+    next.textContent = 'Next';
+    tourStep.appendChild(next);
+    document.body.appendChild(tourStep);
+    try {
+      next.focus();
+      fireEvent.keyDown(next, { key: '/' });
+      expect(search).not.toHaveFocus();
+      expect(document.activeElement).toBe(next);
+      fireEvent.keyDown(next, { key: '?' });
+      expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).toBeNull();
+      // With focus in the page, the same key still reaches the queue search.
+      fireEvent.keyDown(document.body, { key: '/' });
+      expect(search).toHaveFocus();
+    } finally {
+      tourStep.remove();
+    }
   });
 
   it('offers nothing to a viewer who cannot read cases', async () => {

@@ -5,7 +5,9 @@
  * tour, or Resume the tour while one is paused in this tab) and passes its own element as
  * the request's invoker, so focus returns to it when the tour ends.
  *
- * In a help tip it is wrapped in `PopoverClose`, so the tip closes before the tour starts.
+ * In a help tip it is wrapped in `PopoverClose`, so the tip closes before the tour starts;
+ * the button goes with the tip, so the invoker is the tip's trigger (the help button that
+ * opened it, found by the popover's `aria-controls`), and focus returns there.
  */
 import { Compass } from 'lucide-react';
 
@@ -32,6 +34,14 @@ export interface TourStartProps {
   /** Called before the tour starts (a dialog that closes first). */
   onBeforeStart?: () => void;
   className?: string;
+}
+
+/** The trigger of the popover `el` sits in (its `aria-controls` names the popover), else null. */
+export function popoverTriggerOf(el: HTMLElement): HTMLElement | null {
+  const content = el.closest<HTMLElement>('[role="dialog"]');
+  if (!content?.id) return null;
+  const id = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(content.id) : content.id;
+  return document.querySelector<HTMLElement>(`[aria-controls="${id}"]`);
 }
 
 export function TourStart({ tour, variant, label, ariaLabel: fixedName, labelFor, onBeforeStart, className }: TourStartProps) {
@@ -71,7 +81,7 @@ export function TourStart({ tour, variant, label, ariaLabel: fixedName, labelFor
             className="h-auto px-0"
             aria-label={ariaLabel}
             data-tour-start={tour}
-            onClick={(event) => start(event.currentTarget)}
+            onClick={(event) => start(popoverTriggerOf(event.currentTarget) ?? event.currentTarget)}
           >
             {text}
           </Button>
