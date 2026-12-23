@@ -547,9 +547,9 @@ screenshots (`KGD/`).
    SPEC 10's estimate of at most 4,000 B for the host chunks; the index JSON is 2,683 B of it.
 5. **No `data-tour` anchors** (SIGNOFF S19): TOUR part 2 adds `data-tour="key-guide-trigger"`.
 6. **Help Center links open in a new tab**, like the official links, so the form keeps its place.
-7. **Viewer caption.** A drawing whose title already starts "Step n:" shows its title alone;
+7. **Viewer caption** (superseded by the review fix KX-15, section 15). A drawing whose title already starts "Step n:" shows its title alone;
    this Console's picture shows "Step n. In this Console" (the generator's figure title).
-8. **Placement.** On an enrichment panel the trigger sits between the key field and **Save**;
+8. **Placement** (superseded by the review fix KX-4, section 15). On an enrichment panel the trigger sits between the key field and **Save**;
    on the Teams card it sits under the secret field.
 9. **Single sign-on guides** (S1, S2, a stretch in KGD-D17) and the `guide-sso-callback` crop are
    not built. The notification guides are Teams only, as specified.
@@ -559,7 +559,7 @@ screenshots (`KGD/`).
     the capture sets the `dark` class and the colour scheme on the root, the switch the theme
     provider makes, and puts them back after the shot; the wizard's AI step captured both ways
     gave the same bytes. Light targets keep the fresh scene's pinned light theme.
-11. **The webhook address is shown under a documentation host.** A second browser in the
+11. **The webhook address is shown under a documentation host** (now https, review fix C4, section 15). A second browser in the
     `fresh.webhook-saved` step maps `soc.example.com` to the scene's Console, so the Address reads
     `http://soc.example.com/api/ingest/edr-webhook` and no loopback address or port reaches the
     picture or the privacy scan. The host is plain HTTP, and a page under it is not a secure
@@ -590,7 +590,8 @@ screenshots (`KGD/`).
 * `KeyGuidePanel` chunk: 34,816 B minified (limit 60,000 B), 9,871 B gzip with the guide data
   (limit 16 KB). Never imported or preloaded by the entry (bundle-first-paint, 37 of 37 with
   `REQUIRE_DIST_BUILD=1`).
-* Host chunk: SecretField 2,110 B to 8,760 B (deviation 4); `marks` 620 B, its own chunk, loaded
+* Host chunk: SecretField 2,110 B to 8,760 B (deviation 4; 8,580 B after the review fixes, and the
+  full table of every host chunk is in section 15); `marks` 620 B, its own chunk, loaded
   with the panel or the setup text.
 * Console data: `guides.gen.json` 37,706 B (10 Console figures added), `guide-index.gen.json`
   3,955 B.
@@ -684,6 +685,108 @@ screenshots (`KGD/`).
   `docs/development/design-system.md`, and the field help grammar of KGD-D4 for
   `docs/development/ui-standard.md`.
 
-## 15. Journal entry (part 2)
+## 15. Review and fixes (part 2)
+
+Two independent reviews of `929d7c4d` (A: contract, correctness and the non-negotiables, 9
+findings; B: experience, copy, accessibility and the loading and grammar rules, 17 findings)
+reported 26 findings. Each was checked against the tree before fixing: 26 confirmed, none
+refuted. A first fixer left the panel, trigger and host fixes uncommitted when it stopped; they
+were checked, kept (one test import completed, one promised parity test added) and committed
+with the rest:
+
+| Commit | What |
+|---|---|
+| `a279ff05` | The guide panel and its trigger (C2, C5, C7, C8, KX-2, KX-7, KX-11 to KX-14, KX-17) |
+| `b40810a4` | The hosts (C3, C6, KX-3 to KX-6, KX-9, KX-10, KX-13, KX-16) |
+| `85eeb065` | Guide copy, Console picture titles and a compact index (KX-8, KX-15, C1) |
+| `0ecd0c2d` | Console crops that wrap and an https address (KX-1, C4) |
+| this commit | This section |
+
+A test that fails before its fix and passes after holds each code finding. For the six that
+only add tests (C2, C6, C7 in three parts, C8), the test was run against the mutation the
+review named: each mutation now fails the suite.
+
+| Finding | Verdict | Resolution |
+|---|---|---|
+| KGD2-C1 host chunks grow past SPEC 10's 4,000 B; the note gave only the SecretField figure | Confirmed (both builds measured, below) | The index carries each guide's title and Help Center path once, then one `[surface, id, field, guide]` row per target (index schema 2), and `lookup.ts` reads it through named imports, so the bundle carries no `schema` or `generator`: the index part of the SecretField chunk is about 2,120 B (was 2,683 B). The overrun remains and needs an orchestrator ruling (below) |
+| KGD2-C2 Copy not pinned to the patterns written in | Confirmed (the review's mutation passed every test) | `copies the code with the patterns written in`: the clipboard holds the shown code with the source's patterns and never the placeholder request |
+| KGD2-C3 Secret keys writes in only the deployment's own pattern | Confirmed (`draftToConfig` drops `es_url` for the deployment connection; rule 2 of `es/source_connection.py`) | `deploymentPatterns` adds the read feeds (else the data view pattern) of every saved Elasticsearch source with no address and no key of its own, not a Demo row, de-duplicated in order; Settings passes `prefs.sources`; a composition test with such sources beside others that do not count |
+| KGD2-C4 the receiver token crop shows plain HTTP beside a TLS example | Confirmed (crop read `http://soc.example.com/...`) | `fresh.webhook-saved` opens `https://soc.example.com` and the browser context answers each request from the scene's Console (`route.fetch`; the never-ending event stream is refused, so the Console polls); the step checks the address reads https; the pair recaptured. The page is now a secure context |
+| KGD2-C5 a closed guide region carries the guide title as its name | Confirmed | `role` and `aria-label` only while shown; a closed region is unnamed, so an unanchored label query meets only the field. Tests check it closed and with the panel's chunk held pending; the check script finds the OpenAI guide by `data-key-guide`. Hand-off below |
+| KGD2-C6 the http(s) rule for Learn more is untested | Confirmed | A `javascript:` link renders no link, an `https:` link renders one; `FieldAfterHelp` also drops a non-http(s) link before deciding the layout |
+| KGD2-C7 shared key rule, `no_answer` provider gate, lightbox focus return untested | Confirmed (each mutation passed) | `sharedKeyUpdate` with a second required key unset keeps that provider's state; `lookupGotNoAnswer` is false for VirusTotal and for other statuses; Escape from the full-size picture returns focus to **See the picture** |
+| KGD2-C8 the trigger's Help Center address can drift from `docsArticleUrl` | Confirmed | Parity test over four versions and three paths (the test imports `lib/docs-url.ts`; product code does not) |
+| KGD2-C9 GuideSlot is created by both KGD and SRC part 2 | Confirmed (merge note, no code change) | Hand-off 14.1 stands: keep `<ConnectorGuideList manifest={manifest} />` and SRC's signature, one test file; run `check-guides.mjs` step 6 once SRC part 2 is merged |
+| KX-1 every Console crop is cut on the right | Confirmed (contact sheets of all 16) | A crop may name a `fit` column; the capture draws it so the crop's element is the box less 16 px a side, widened once by the column's own padding, and puts it back after the shot. `take.py` accepts `fit` only on a boxed crop and every key guide crop carries one (tested). All 16 recaptured: nothing is cut at the right. The SPEC 12 box stays 608 by 380 (16:10, the generator and REL-D32 require it), so the enrichment crops keep the panel's empty background below **Where do I find this?** |
+| KX-2 focus drops to the page at either end of the viewer | Confirmed | The end buttons are `aria-disabled` with a guarded press, never `disabled`; focus stays on the pressed button (test); the check script reads `aria-disabled` |
+| KX-3 the example's scrolling code cannot take focus | Confirmed (axe scrollable-region-focusable) | The `pre` is a named region with `tabIndex=0` and the focus ring; a field with an example spans the grid |
+| KX-4 Save moves below an open guide | Confirmed | Enrichment and Teams put the guide after the field's **Save** (tests check the order) |
+| KX-5 a guided field runs the full grid width | Confirmed | A field with a guide or an example stops at 46rem (`WIDE_FIELD_MAX`), its guide with it |
+| KX-6 the setup wizard's add flow is too narrow for the viewer | Confirmed | Under the wizard (heading level 3) the flow leaves out its own step rail (14rem) at every width and names its step in line; by layout arithmetic the guide's content box grows from the measured 566 px to about 790 px, past the viewer's 38rem (KGD-D14). Not measured in a browser after the fix |
+| KX-7 Enlarge does not enlarge; the phone view scales text down | Confirmed | The dialog is as wide as the picture (within 96vw) and shows it at its own width; narrower screens pan it in a named, focusable area; Enlarge shows only while the viewer draws the picture below its own width |
+| KX-8 VirusTotal and AbuseIPDB step 2 fits only the enrichment panel | Confirmed | Step 2 names both places: the enrichment panel with **Save**, or **Settings**, **Secret keys** with **Save changes**; pages and the knowledge corpus regenerated |
+| KX-9 a token field's help reads under the generated token | Confirmed | Input, help, then **Generate a token** and the new token, the error, the guide (test) |
+| KX-10 three disclosure grammars | Confirmed | **Show an example** and **How to connect** use the trigger's trailing chevron that turns, no native marker; one class string, held together by a test |
+| KX-11 a failed chunk is silent and plain | Confirmed | The failure box is a polite status with the warning glyph in the Callout's warning colours |
+| KX-12 missing pictures repeat the same line | Confirmed | One failed picture takes the viewer, its buttons and every **See the picture** away and says it once under the steps; a phone's full-size failure returns focus to that line |
+| KX-13 Learn more and the trigger on separate lines; footer links misaligned | Confirmed | One line for **Learn more** and the trigger (the trigger's `lead`); every footer link leads with the new tab glyph |
+| KX-14 the written-in patterns are compact JSON | Confirmed | Spaced like the rest of the descriptor: `["logs-a-*", "logs-b-*"]` |
+| KX-15 Console crops captioned "Step n. In this Console" | Confirmed | A Console figure now carries a title like a drawing's; the generator requires one that starts with its own step number ("Step 2: paste the key and select Save"); the viewer shows it as written |
+| KX-16 OpenSearch and Wazuh say "cannot read" three times, worded two ways | Confirmed | Where the callout says it, How to connect leaves out the setup text's own line and numbers the rest from 1. The Credential field's help keeps its own sentence, which says what the key reads today |
+| KX-17 the loading frame and the panel differ; no edge on a Settings row | Confirmed | One frame (`GUIDE_FRAME`: panel surface, hairline border) for the loading state and the panel |
+
+**C1, the host chunks, for a ruling.** Built with `vite build`, stamped the same way
+(`TLSOC_VERSION=0.2.2`, `testing`, a 40-character commit id, an ISO date), at `e5109aaf` and at
+`85eeb065` (the Console has not changed since), minified bytes:
+
+| Chunk | Base | After | Change |
+|---|---:|---:|---:|
+| Entry (`index`) | 310,091 | 310,091 | 0 |
+| `KeyGuidePanel` (lazy, never preloaded) | 0 | 36,559 (10,355 gzip) | +36,559 |
+| `TestPanel` (connection sections, `fields.tsx`, Generate a token, setup text) | 78,100 | 85,217 | +7,117 |
+| `SecretField` (trigger, lookups, index) | 2,110 | 8,580 | +6,470 |
+| `Settings` | 274,778 | 277,644 | +2,866 |
+| `marks` (new, with the panel or the setup text) | 0 | 620 | +620 |
+| `icons` | 107,533 | 107,980 | +447 |
+| `AddSourceSteps`, `Sources`, `WizardSourceFlow`, `AddSourceFlow`, `SampleViewer`, `RuntimeReviewSteps`, `SourcePage` | | | +655 together |
+| `HelpTip` | 1,834 | 1,598 | -236 |
+| **Outside the panel** | | | **+17,939** |
+
+SPEC 10 caps the growth from the trigger, lookup and index at 4,000 B across the host chunks.
+That part is the SecretField chunk's +6,470 B (the index about 2,120 B of it, the trigger and
+its error boundary most of the rest), 2,470 B over; the review fixes added about 380 B to the
+trigger (the failure status, the shared frame, `lead`) and the compact index saved about 560 B.
+The remaining +11,469 B outside the panel is host UI the SPEC asks for (field help lines,
+**Show an example**, **Generate a token**, How to connect, the not read yet callout, the Teams
+and enrichment changes), which SPEC 10 does not budget. The entry chunk is unchanged (W1). The
+orchestrator rules whether 6,470 B in the shared credential chunk stands.
+
+**Checks after the fixes.** The visibility check (`check-guides.mjs`) against a seeded Demo
+started from this worktree: 22 of 22 passed in both themes at 1440 and 390, axe 0 on the open
+panel; step 6 still waits for SRC part 2. The fresh scene recaptured the 16 crops (`take.py:
+16 written`, then 4 written and 12 unchanged after the padded fit; the Elasticsearch pair changes
+on every run because the stand-in's certificate does).
+
+**Gates after the fixes.** Console: `tsc --noEmit` clean; ESLint on the 48 Console files changed
+since `e5109aaf`, 0 problems; Vitest over `src/soc/__tests__` and `src/soc/components`, 385 files,
+4,406 passed and 1 skipped; the key guide, sources, settings, wizard, enrichment and
+notification suites with the grammar, spelling, loading language, popover, demo and
+relative-time guards, 68 files, 806 passed; `bundle-first-paint` 37 of 37 with
+`REQUIRE_DIST_BUILD=1` on the stamped build; `check:types` no drift; `docs:check` passes; no
+guard allow file changed. Backend, with the proxy and AWS variables unset: `test_key_guides`,
+`test_connector_presets`, `test_round20_rel_screenshots`, `test_app_knowledge` and
+`test_chat_tools_knowledge`, 445 passed. Scripts: `test_build_key_guides` 46 OK,
+`build_key_guides --check`, `take.py --check-only` (77 targets, 54 steps), `check_docs` (102
+pages), `build_app_knowledge --check` (1,530 chunks) and `check_version` pass; ruff fatal clean
+and no new finding in the changed Python files. Dash check on the lines added since `e5109aaf`
+and on the commit messages: none. Spine check against `92ace0fe`: empty.
+
+**Hand-off from the review.** Packages that merge after this one (SRC part 2, TOUR, UIG2): a
+closed key guide region has no role and no name, so `getByLabelText(/OpenAI API key/)` and
+Playwright `getByLabel` meet only the field; find a guide by its host's `data-key-guide`, or
+open it first. The Secret keys guide now reads `prefs.sources`, so a change to which sources use
+the deployment's connection (`es/source_connection.py` rule 2) changes the patterns it writes in.
+
+## 16. Journal entry (part 2)
 
 Returned in the package's final report for the orchestrator to append.
