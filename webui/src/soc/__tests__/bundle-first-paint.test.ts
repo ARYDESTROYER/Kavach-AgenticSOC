@@ -654,7 +654,9 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     const hostCode = fs.readFileSync(path.join(DIST, 'assets', host as string), 'utf8');
     const notes = readWhatsNewNotes();
     expect(hostCode, 'the tour chunk holds a release note').not.toContain(notes.releases[0].updates[0].highlights[0].summary);
-    expect(hostCode).toContain('Close the tour');
+    // The engine copy rides in the start module's chunk, which the host imports.
+    const hostsCode = fs.readFileSync(path.join(DIST, 'assets', hosts as string), 'utf8');
+    expect(`${hostCode}${hostsCode}`).toContain('Close the tour');
     const map = JSON.parse(fs.readFileSync(path.join(DIST, 'assets', `${host}.map`), 'utf8')) as { sources: string[] };
     expect(map.sources.filter((source) => /whats-new\/(WhatsNewHost|WhatsNewDialog|notes)\./.test(source))).toEqual([]);
   });
