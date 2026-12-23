@@ -177,6 +177,8 @@ describe('Cases fact columns (Round 21, UIG1)', () => {
     const row = rowFor('Alpha');
     const verdict = within(row).getByTestId('case-ai-verdict');
     expect(verdict.textContent).toBe('Needs human review');
+    // UIG1-D16: a cut verdict reads whole on hover.
+    expect(verdict).toHaveAttribute('title', 'Needs human review');
     expect(verdict.className).not.toMatch(/(^|\s)(bg-|border|rounded|px-)/);
     const risk = row.querySelector('[data-risk-band]') as HTMLElement;
     expect(risk.textContent).toBe('21 Low');

@@ -111,7 +111,7 @@ import {
   UrgencyWord,
 } from '@/soc/components/fact-words';
 import { severityProvenance } from '@/soc/components/ProvenanceTag';
-import { caseOutcome, pendingDispositionNote } from '@/soc/components/outcome';
+import { caseOutcome, pendingDispositionNote, verdictWords } from '@/soc/components/outcome';
 import { statusLabel as statusBadgeLabel } from '@/soc/components/semantic-labels';
 import {
   BulkCloseDialog,
@@ -1530,7 +1530,15 @@ export default function Cases({
       // The verdict is an AI (LLM) judgement: constant column provenance. The Confidence
       // column holds the confidence, so the words stand alone here.
       provenance: 'ai',
-      cell: (c) => <AiVerdictWord verdict={c.verdict} labelled={false} className="max-w-full" wordsClassName="min-w-0 truncate" />,
+      cell: (c) => (
+        <AiVerdictWord
+          verdict={c.verdict}
+          labelled={false}
+          className="max-w-full"
+          wordsClassName="min-w-0 truncate"
+          title={verdictWords(c.verdict)}
+        />
+      ),
     },
     {
       id: 'risk',
