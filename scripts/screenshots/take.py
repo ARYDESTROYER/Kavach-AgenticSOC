@@ -55,7 +55,10 @@ CAPTURE = HERE / "capture.mjs"
 SCHEMA = 1
 SCENES = ("fresh", "demo")
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
-OUT_PREFIXES = ("docs/assets/screenshots/", "docs/assets/releases/0.2.1/")
+#: The screenshot folders. ``docs/assets/guides/console/`` holds the key guides' Console crops
+#: (Round 21 KGD SPEC 12), which ``scripts/build_key_guides.py`` reads and the generated key
+#: pages show.
+OUT_PREFIXES = ("docs/assets/screenshots/", "docs/assets/releases/0.2.1/", "docs/assets/guides/console/")
 VIEWPORTS = {"desktop": (1440, 900), "phone": (390, 844)}
 SCALE = 2
 MIN_HEIGHT, MAX_HEIGHT = 900, 1600
@@ -146,7 +149,7 @@ def validate(manifest: dict[str, Any], steps: dict[str, Any], root: Path = ROOT,
         seen_ids.add(tid)
         out = str(target.get("out") or "")
         if not out.endswith(".webp") or not out.startswith(OUT_PREFIXES):
-            errors.append(f"Target {tid} writes {out!r}, outside the two screenshot folders or not WebP.")
+            errors.append(f"Target {tid} writes {out!r}, outside the screenshot folders or not WebP.")
         if out in seen_out:
             errors.append(f"Target {tid} writes {out}, which another target writes too.")
         seen_out.add(out)
@@ -224,7 +227,7 @@ def _crop_ok(crop: Any) -> bool:
 
 #: Where an image may be referenced from (REL acceptance 2): the two root guides, every
 #: Help Center page (the generated What's new page included) and the release notes.
-IMAGE_REF_RE = re.compile(r"assets/(?:screenshots|releases/0\.2\.1)/[A-Za-z0-9._-]+\.webp")
+IMAGE_REF_RE = re.compile(r"assets/(?:screenshots|releases/0\.2\.1|guides/console)/[A-Za-z0-9._-]+\.webp")
 MD_ALT_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s#]+)")
 HTML_IMG_RE = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
 ATTR_RE = re.compile(r'(\w[\w-]*)="([^"]*)"')
@@ -298,7 +301,7 @@ def alt_texts(root: Path = ROOT) -> dict[str, list[tuple[str, str, str]]]:
 
 def reference_problems(manifest: dict[str, Any], root: Path = ROOT) -> list[str]:
     """Acceptance 2: every referenced image is a target, every target is referenced by
-    exactly the files in its ``used_by``, and no image in the two folders is unreferenced."""
+    exactly the files in its ``used_by``, and no image in the screenshot folders is unreferenced."""
     problems: list[str] = []
     refs = scan_references(root)
     outs = {t["out"]: t for t in manifest.get("targets") or []}
@@ -862,6 +865,8 @@ def finish_target(target: dict[str, Any], record: dict[str, Any], png: Path, for
         result["status"] = "unchanged"
         return result
     staged = out.with_name(f".{out.name}.tmp")
+    # A new screenshot folder (the key guides' console/ folder on its first capture).
+    staged.parent.mkdir(parents=True, exist_ok=True)
     staged.write_bytes(data)
     os.replace(staged, out)
     result["status"] = "written"

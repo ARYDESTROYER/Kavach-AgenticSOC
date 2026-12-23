@@ -56,7 +56,7 @@ TARGETS = MANIFEST["targets"]
 # --------------------------------------------------------------------------- #
 def test_check_only_passes_the_manifest_and_step_table() -> None:
     assert take.validate(MANIFEST, STEPS, ROOT, outputs_exist=True) == []
-    assert len(TARGETS) == 61
+    assert len(TARGETS) == 77
 
 
 def test_capture_defines_exactly_the_steps_the_table_declares() -> None:
@@ -77,7 +77,7 @@ def test_the_validator_refuses_what_it_should() -> None:
     assert any("listed twice" in e for e in errors)
     assert any("fresh.no-such-step" in e for e in errors)
     assert any("not-declared" in e for e in errors)
-    assert any("outside the two screenshot folders" in e for e in errors)
+    assert any("outside the screenshot folders" in e for e in errors)
     steps = json.loads(json.dumps(STEPS))
     steps["steps"][1]["after"] = "demo.sign-in"
     assert any("another scene" in e for e in take.validate(MANIFEST, steps, ROOT, outputs_exist=False))
