@@ -109,6 +109,24 @@ reaches first paint) and each has a catalog entry:
   only while pages migrate.
 - `DemoNotice` (`soc/components/DemoNotice`, catalog id `feedback.demo-notice`): the one
   Demo mode line.
+- The fact words and figures (Round 21, `soc/components/fact-words.tsx`, lazy only):
+  `OutcomeWord` (the outcome of record as its actor glyph and words, with `OutcomeGlyph` and
+  `outcomeTone` shared with the case header's phone word; catalog id `feedback.outcome-word`),
+  `DispositionWord` (a disposition nobody has classified, in its axis colour;
+  `feedback.disposition-word`), `AiVerdictWord` (the Bot glyph, the "AI verdict" label and the
+  words, muted as the previous verdict while a run is under way; `feedback.ai-verdict-word`),
+  `RiskFigure` ("Risk 21 Low" by the one rounding rule; `feedback.risk-figure`),
+  `ConfidenceFigure` (a plain "55%", no colour; `feedback.confidence-figure`) and `UrgencyWord`
+  (`feedback.urgency-word`). None draws a border, fill or padding.
+- `soc/components/system-states.ts` (Round 21): one vocabulary for system rows, `jobState`,
+  `batchState`, `proposalState`, `tuningRuleState` and the worker states copied from the
+  Health page (`schedulerWorkerKey`, `schedulerWorkerState`, `SYSTEM_WORKER_WORDS`,
+  `SYSTEM_WORKER_TONES`), each a `{ words, tone }` for a `StatusDot`: neutral when healthy or
+  in progress, coloured only for an exception, a running job in the info tone.
+- Deprecated for one release (Round 21): `OutcomeBadge`, `AiVerdictChip`, `RiskBadge`,
+  `VerdictBadge`, `DispositionBadge`, `ConfidenceBadge`, `UrgencyPill`, `StatusBadge` and
+  `AutoClosedBadge` stay exported from `soc/components/badges`, and the fact grammar guard
+  holds their remaining uses to an exact ratchet.
 - In existing primitives: `Badge size="sm"`, a neutral disabled primary `Button`, a solid
   `BarList` fill (`BAR_FILL`), one numeral size per `KpiStrip` (a step store the strip
   owns), `TimeRangePicker` with one chrome and the opt-in `calendar` and `custom`

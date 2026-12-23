@@ -172,7 +172,10 @@ case number shows its sequence only ("000046"), so the status keeps its whole wo
 full number is in the row's hover title and on the case header. The shorter form is used
 only when every case number in the queue starts the same way ("CASE-"); when your case
 number template puts a date after the sequence, or the numbers in the queue start
-differently, each row keeps its whole number. A small severity mark leads the row. For a
+differently, each row keeps its whole number. A coloured bar at a row's left edge marks a
+Critical or High case nobody has responded to yet; point at the severity word to read it.
+The list footer counts those rows beside a swatch of the bar, "14 awaiting response".
+A small severity mark leads the row. For a
 role that may do bulk work it turns into the row's checkbox when you point at or focus
 the row, and it stays a checkbox while any case is selected, while a bulk job runs, and
 on a touch screen. The runbook's progress is on the case's Response tab, and its next
@@ -262,7 +265,7 @@ while it runs.
   - the time cap;
   - what happens if you act now;
   - a link to its steps in the audit log.
-- While the run works, the AI verdict chip is dimmed: it is the previous verdict, and
+- While the run works, the AI verdict is dimmed: it is the previous verdict, and
   the running investigation replaces it. **Reinvestigate** in **Take action** is
   unavailable, with the reason "An AI investigation is already running."
 - In the queue, the row shows the same ring with **AI working** or **AI queued** at
@@ -461,7 +464,7 @@ Every record a case keeps can be reached from the case:
   AI verdict it graded and whether it came from the auto-close review. On an indicator,
   **Providers** lists each provider's answer and how the scores were combined.
 
-Each fact has one home. The header keeps the case's current values as chips (severity,
+Each fact has one home. The header keeps the case's current values (severity,
 risk, the AI verdict and confidence, the status or outcome, the owner and the SLA), and
 the Summary's Situation band draws the instrument behind them rather than repeating them:
 the confidence against the auto-close bar, what the risk is made of, and the SLA clock.

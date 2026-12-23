@@ -41,7 +41,7 @@ and says so.
 The **Outcome** column shows each case's outcome of record:
 
 - the analyst's classification once a person has classified the case, for example
-  **False positive** with the person glyph in the badge; its tooltip reads "Closed as
+  **False positive** with the person glyph in the cell; its tooltip reads "Closed as
   false positive by an analyst";
 - **Not recorded** for a case an analyst closed without recording a classification; its
   tooltip reads "Closed by analyst: outcome not recorded" ("Resolved by analyst: ..."
@@ -52,13 +52,13 @@ The **Outcome** column shows each case's outcome of record:
   such as "Auto-closed as false positive", is its tooltip; and
 - otherwise the case's current disposition, which no analyst has classified yet. Its
   tooltip says where that value came from: "Mapped from the AI verdict", "Recorded on
-  the case", "No outcome recorded yet", or "Not yet assessed by the AI" (the badge then
+  the case", "No outcome recorded yet", or "Not yet assessed by the AI" (the cell then
   reads Undetermined), each followed by "no analyst has classified this case yet". There
   is one exception. When an analyst classified the case and a later AI investigation then
   set its status, for example a close that the run replaced, the tooltip reads
   "Classified by an analyst before a later AI investigation set the status".
 
-The cell uses the Status column's badge size, and a screen reader hears the tooltip's
+The cell is a glyph and words at the Status column's size, with no badge, and a screen reader hears the tooltip's
 words too. Once a person has classified, resolved or closed a case, or a rule policy or
 the automatic close policy closed it, the column reads as the case header in Case
 Manager does. Before that, Case Manager shows the AI's assessment (for example "AI:
@@ -173,7 +173,7 @@ While an AI investigation runs on a case, its header shows **AI working** and th
 row shows the same mark. The run's result decides the status when it finishes, even if a
 person closed the case meanwhile; people's notes, dispositions and files are kept. See
 [Case Manager](case-manager.md#when-the-ai-is-working-on-a-case). Point at the **AI
-verdict** chip to see how the code decided, with the thresholds recorded at the time; see
+verdict** to see how the code decided, with the thresholds recorded at the time; see
 [Explainable numbers](explainable-numbers.md#the-decision).
 
 ## Lifecycle actions and permissions

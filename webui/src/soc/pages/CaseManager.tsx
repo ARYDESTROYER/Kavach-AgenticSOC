@@ -20,6 +20,10 @@
  * The embedded `CaseDetail` is NOT remounted per case: it renders the queue row at once
  * and refreshes in the background, so switching cases never blanks the pane.
  *
+ * Round 21 (UIG1-D9): a row's left rail marks an open Critical or High case that nobody
+ * has responded to yet (`queueRail`), and the row's accessible name and severity title say
+ * so; it no longer repeats the severity of every row.
+ *
  * SECURITY (#9): case-derived strings are rendered only as plain React text nodes.
  * #3: every bulk and single mutation is the existing analyst verb or durable job; the
  * outcome shown on a row is presentation (`caseOutcome`), never a decision.
@@ -132,7 +136,7 @@ import { Can, ProtectedRoute } from '@/soc/components/Can';
 import { ConfirmDialog } from '@/soc/components/ConfirmDialog';
 import { OwnerMonogram } from '@/soc/components/OwnerMonogram';
 import { SegmentedControl } from '@/soc/components/SegmentedControl';
-import { OutcomeBadge } from '@/soc/components/badges';
+import { OutcomeWord } from '@/soc/components/fact-words';
 import { caseOutcome } from '@/soc/components/outcome';
 import { semanticIcon } from '@/soc/components/palette';
 import { useAnnouncer } from '@/soc/components/announcer';
@@ -204,6 +208,7 @@ import {
   type QueueScope,
   type QueueSort,
 } from './casedetail/queue';
+import { queueRail, type QueueRail } from './casedetail/queue-rail';
 import { shortcutBlocked } from './casedetail/keyboard';
 import {
   EVENT_ACTIVITY_BULK_LIMIT_TEXT,
@@ -275,18 +280,20 @@ const BULK_STATUSES = [
 ] as const;
 
 /**
- * The queue's left-edge severity rail. It REINFORCES the visible severity word (never
- * the only channel, WCAG 1.4.1): solid for the two bands that demand attention, a dashed
- * rail for medium, and no rail for low/info.
+ * The queue's left-edge rail (Round 21, UIG1-D9): it marks a Critical or High case that
+ * nobody has responded to yet (`queueRail`), so the bar is a call to act, not a second
+ * severity word. It is never the only channel (WCAG 1.4.1): the row's accessible name says
+ * "awaiting a first response" and the severity word's hover title says nobody has
+ * responded. A medium, low or informational case, an ended case, Event activity and a case
+ * a person has responded to draw no rail. In forced colours the bar is the text colour.
  */
-const SEVERITY_RAIL: Record<string, string> = {
-  critical: 'bg-critical',
-  high: 'bg-high',
-  medium:
-    'bg-[repeating-linear-gradient(to_bottom,hsl(var(--medium))_0_4px,transparent_4px_7px)]',
-  low: '',
-  info: '',
+const QUEUE_RAIL_CLASS: Readonly<Record<QueueRail, string>> = {
+  critical: 'bg-critical forced-colors:bg-[CanvasText]',
+  high: 'bg-high forced-colors:bg-[CanvasText]',
 };
+
+/** The severity word's second sentence on a row with the rail. */
+const RAIL_TITLE = 'Nobody has responded to this case yet.';
 
 /** Severity word tone on the row's meta line: tinted text only for critical/high. */
 const SEVERITY_WORD: Record<string, string> = {
@@ -531,6 +538,11 @@ const QueueRow: React.FC<{
   selectionDisabled: boolean;
   /** Every numbered row in the queue shares the number's prefix, so it may give way. */
   splitNumber?: boolean;
+  /**
+   * The row's left rail (`queueRail`), read once per change of the visible rows by the
+   * queue, which also counts the rails in its footer, so the count and the bars agree.
+   */
+  rail: QueueRail | null;
   job: RowJobState | null;
   registerButton: (id: string, el: HTMLButtonElement | null) => void;
   onOpen: () => void;
@@ -547,6 +559,7 @@ const QueueRow: React.FC<{
   revealCheckbox = false,
   selectionDisabled,
   splitNumber = false,
+  rail,
   job,
   registerButton,
   onOpen,
@@ -595,6 +608,7 @@ const QueueRow: React.FC<{
     displayId,
     fact,
     `${humanizeToken(severity)} severity${sourceAsserted ? ' (reported by the source)' : ''}`,
+    rail ? 'awaiting a first response' : null,
     risk !== null ? `risk ${risk}` : null,
     showOutcome ? `outcome ${outcome.shortLabel}` : statusName,
     owner ? `assigned to ${owner}` : 'unassigned',
@@ -662,7 +676,8 @@ const QueueRow: React.FC<{
     >
       {job?.pending ? <LoadingGlyph size="xs" className="size-3" data-live-marker="" /> : null}
       {runMark}
-      <OutcomeBadge outcome={outcome} compact className={cn('max-w-[10rem]', run && RUN_MARK_OUTCOME)} />
+      {/* Round 21 (UIG1, SPEC 4.4.5): the outcome's actor glyph and short words, no chip. */}
+      <OutcomeWord outcome={outcome} compact className={cn('max-w-[10rem]', run && RUN_MARK_OUTCOME)} />
     </span>
   );
   // Neutral, and the explainer's mouse-only row hover card (S11).
@@ -692,11 +707,14 @@ const QueueRow: React.FC<{
             : 'hover:bg-muted/70 active:bg-muted',
       )}
     >
-      <span
-        data-testid="case-queue-severity-rail"
-        className={cn('pointer-events-none absolute inset-y-0 left-0 w-[3px]', SEVERITY_RAIL[severity])}
-        aria-hidden
-      />
+      {rail ? (
+        <span
+          data-testid="case-queue-severity-rail"
+          data-rail={rail}
+          className={cn('pointer-events-none absolute inset-y-0 left-0 w-[3px]', QUEUE_RAIL_CLASS[rail])}
+          aria-hidden
+        />
+      ) : null}
       {active ? (
         <span
           data-testid="case-queue-open-rail"
@@ -799,7 +817,7 @@ const QueueRow: React.FC<{
               <span
                 data-testid="case-queue-severity"
                 className={cn('inline-flex shrink-0 items-center', SEVERITY_WORD[severity], run && RUN_MARK_OUTCOME)}
-                title={sourceAsserted ? 'Severity reported by the source' : 'Severity derived from the risk score'}
+                title={`${sourceAsserted ? 'Severity reported by the source' : 'Severity derived from the risk score'}${rail ? `. ${RAIL_TITLE}` : ''}`}
               >
                 {humanizeToken(severity)}
               </span>
@@ -949,7 +967,7 @@ function caseCloser(c: Case): QueueCloser | null {
 
 /** The page help (the header's "About Case Manager" tip). */
 export const CASE_MANAGER_HELP =
-  'Work the case queue and the open case side by side: the queue reads every case on the server and updates live. Open a case to act on it here, and press ? for the keyboard shortcuts.';
+  "Work the case queue and the open case side by side: the queue reads every case on the server and updates live. Open a case to act on it here, and press ? for the keyboard shortcuts. A coloured bar at a row's left edge marks a Critical or High case that nobody has responded to yet.";
 
 /* ---- The empty case pane (Round 16, WP02; [cmux] §5.9) ------------------------------- */
 
@@ -1485,6 +1503,18 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
   );
   const visibleRef = React.useRef(visibleCases);
   visibleRef.current = visibleCases;
+  // Round 21 (UIG1-D9): each visible row's left rail, an open Critical or High case nobody has
+  // responded to yet, read once per change of the rows (not on every row render). The footer
+  // counts them, so the count is the bar's legend and always agrees with the bars drawn.
+  const rails = React.useMemo(() => {
+    const out = new Map<string, QueueRail>();
+    for (const item of visibleCases) {
+      const rail = queueRail(item);
+      if (rail) out.set(item.case_id, rail);
+    }
+    return out;
+  }, [visibleCases]);
+  const railSwatch: QueueRail = [...rails.values()].includes('critical') ? 'critical' : 'high';
   // Read over every loaded row (not only the rows the search being typed leaves), so the
   // numbers do not change form with each keystroke.
   const splitNumbers = React.useMemo(
@@ -3504,6 +3534,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                                   revealCheckbox={revealCheckboxes}
                                   selectionDisabled={bulkBusy}
                                   splitNumber={splitNumbers}
+                                  rail={rails.get(item.case_id) ?? null}
                                   job={rowJob(item.case_id)}
                                   registerButton={registerButton}
                                   onOpen={() => selectCase(item.case_id)}
@@ -3543,6 +3574,24 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                         ) : (
                           summary
                         )}
+                        {rails.size > 0 ? (
+                          // Round 21 (review X3): the bar's legend, the count of the rows that
+                          // draw it beside a swatch of it, so its meaning is on the page. Short
+                          // words, so the footer keeps them at the queue's usual width; the
+                          // whole sentence is the title.
+                          <span
+                            data-testid="case-queue-rail-count"
+                            title={`${rails.size.toLocaleString()} open Critical or High ${rails.size === 1 ? 'case' : 'cases'} nobody has responded to yet, marked by the bar at the row's left edge`}
+                          >
+                            {' · '}
+                            <span
+                              aria-hidden
+                              data-testid="case-queue-rail-swatch"
+                              className={cn('mr-1 inline-block h-3 w-[3px] rounded-full align-[-2px]', QUEUE_RAIL_CLASS[railSwatch])}
+                            />
+                            {`${rails.size.toLocaleString()} awaiting response`}
+                          </span>
+                        ) : null}
                       </p>
                       {scope === 'review' ? (
                         <Button

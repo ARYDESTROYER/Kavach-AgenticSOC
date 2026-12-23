@@ -54,7 +54,8 @@ import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/ui/collapsible';
 
-import { SeverityBadge, isAutoClosedByAI, severityBand } from '@/soc/components/badges';
+import { isAutoClosedByAI, severityBand } from '@/soc/components/badges';
+import { SeverityWord } from '@/soc/components/SeverityWord';
 import { DemoBadge, isDemoCase } from '@/soc/components/DemoBadge';
 import {
   agreementWords,
@@ -521,7 +522,8 @@ export const FactsRail: React.FC<FactsRailProps> = ({
             {severity ? (
               <FactExplain explanation={explainSeverity(triage)}>
                 <span className="inline-flex items-center gap-1">
-                  <SeverityBadge severity={severity} />
+                  {/* Round 21 (UIG1, SPEC 4.4.7): the severity word, no chip. */}
+                  <SeverityWord severity={severity} size="md" />
                   <ProvenanceTag kind={severityProvenance(severitySource)} variant="icon" />
                 </span>
               </FactExplain>

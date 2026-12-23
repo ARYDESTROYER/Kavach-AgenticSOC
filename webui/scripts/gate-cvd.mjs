@@ -64,6 +64,16 @@ export const CATEGORICAL_SETS = {
   disposition: ['--critical', '--high', '--info', '--chart-5', '--chart-4', '--chart-7'],
 };
 
+/**
+ * Round 21 (UIG1-D11): sets with a floor of their own above the JND. `queue-rail` is the Case
+ * Manager queue's 3px left rail for an open Critical or High case nobody has responded to: a
+ * bar that thin needs more separation than a chart swatch does, so the two stay at least
+ * ΔE*ab 10 apart under every simulation.
+ */
+export const RAIL_SETS = {
+  'queue-rail': { tokens: ['--critical', '--high'], floor: 10 },
+};
+
 /** CIE just-noticeable-difference floor — no two series may collapse below this ΔE*ab. */
 const JND = 2.3;
 
@@ -134,12 +144,13 @@ function labFor(lin, simName) {
  * `includeGray`) under pure grayscale (ADVISORY-only). Pairs are only compared inside
  * the group, so an intentional cross-axis token reuse never registers as a collapse.
  */
-function checkGroup({ theme, group, map, tokens, includeGray }, out) {
+function checkGroup({ theme, group, map, tokens, includeGray, floor = JND }, out) {
   const lin = [];
   for (const t of tokens) {
     const rgb = resolveTokenRgb(t, map);
     if (!rgb) {
       out.problems.push({ theme, group, sim: 'structure', a: t, b: '—', de: null });
+      out.problems[out.problems.length - 1].floor = floor;
       lin.push(null);
       continue;
     }
@@ -152,8 +163,8 @@ function checkGroup({ theme, group, map, tokens, includeGray }, out) {
       for (let j = i + 1; j < labs.length; j++) {
         if (!labs[i] || !labs[j]) continue;
         const de = deltaE(labs[i], labs[j]);
-        if (de < JND) {
-          const rec = { theme, group, sim: simName, a: tokens[i], b: tokens[j], de: Math.round(de * 100) / 100 };
+        if (de < floor) {
+          const rec = { theme, group, sim: simName, a: tokens[i], b: tokens[j], de: Math.round(de * 100) / 100, floor };
           (simName === 'gray' ? out.advisories : out.problems).push(rec);
         }
       }
@@ -181,6 +192,10 @@ export function checkCvd() {
     for (const [group, tokens] of Object.entries(CATEGORICAL_SETS)) {
       checkGroup({ theme, group, map, tokens, includeGray: false }, out);
     }
+    // Round 21 (UIG1-D11): sets with their own floor (the queue rail), dichromacies HARD.
+    for (const [group, { tokens, floor }] of Object.entries(RAIL_SETS)) {
+      checkGroup({ theme, group, map, tokens, includeGray: false, floor }, out);
+    }
   }
   return { ok: out.problems.length === 0, problems: out.problems, advisories: out.advisories, resolved: out.resolved };
 }
@@ -202,7 +217,7 @@ function main() {
   console.error(`✗ CVD: ${problems.length} problem(s) across the palette ramps:`);
   for (const p of problems) {
     if (p.sim === 'structure') console.error(`   [${p.theme}/${p.group}] ${p.a} does not resolve to a color`);
-    else console.error(`   [${p.theme}/${p.group}] ${p.sim}: ${p.a} vs ${p.b} collapse (ΔE ${p.de} < ${JND})`);
+    else console.error(`   [${p.theme}/${p.group}] ${p.sim}: ${p.a} vs ${p.b} collapse (ΔE ${p.de} < ${p.floor ?? JND})`);
   }
   process.exit(1);
 }

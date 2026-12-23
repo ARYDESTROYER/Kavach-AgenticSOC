@@ -114,8 +114,10 @@ sections 4.4 and 4.6; the surfaces left alone, and why, are in 1.4.
   category or kind, a provenance tag, a count on a tab, and a live control (a button that looks like
   a chip). A state is never a chip.
 * A **system state** is a `StatusDot`: neutral for the healthy default, including a state in
-  progress (queued, running, polling, retrieving, applying), coloured only for an exception, words
-  always.
+  progress (queued, polling, retrieving, applying), coloured only for an exception, words
+  always. Amended by SIGNOFF S13: a running background job keeps the info tone the Jobs table
+  already gave it (the existing token); a scheduler worker's Running stays neutral, as Health
+  draws it.
 
 **UIG1-D3. The case axes stay distinct without chips.** Each axis differs from the others in glyph
 set and colour channel:
@@ -220,9 +222,9 @@ false (a worker's `running` is that flag and enabled and not gated, `state.py` 3
 Console cannot tell the two apart and always says **Stopped**, the more cautious word. A serving
 process starts its schedulers and the Health sampler together (`state.py` 3958 to 3971), so Health
 says Stopped there too; only a process started without background work reads "Not started" on
-Health and "Stopped" on Jobs and Auto-tuning (recorded in the as-built note). **Running** is neutral
-in every vocabulary (a worker, a job, a batch poll, an applying proposal), so one word never reads in
-two tones on one page. Job, LLM Batch, proposal and tuning rule states keep their words and move to
+Health and "Stopped" on Jobs and Auto-tuning (recorded in the as-built note). A worker's
+**Running**, a batch poll and an applying proposal are neutral; a running background job keeps the
+info tone the Jobs table already gave it (SIGNOFF S13 amends UIG1-D2 and this decision). Job, LLM Batch, proposal and tuning rule states keep their words and move to
 `StatusDot` with the tones in section 4.2.
 
 **UIG1-D13. The header strip keeps its contracts.** Every container-query threshold, shrink weight,
@@ -498,7 +500,7 @@ exception):
 | | `stopped` | Stopped | warning |
 | | `not_started` | Not started | neutral (never derived here, UIG1-D12; kept so the map equals Health's) |
 | `jobState` | `queued` | Queued | neutral |
-| | `running` | Running | neutral |
+| | `running` | Running | info (SIGNOFF S13: the existing token) |
 | | `succeeded` | Succeeded | neutral |
 | | `partial` | Partial | warning |
 | | `failed` | Failed | critical |

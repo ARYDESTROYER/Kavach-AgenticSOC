@@ -611,6 +611,27 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
       .map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
     expect(reached, 'key guide modules on the first-paint graph').toEqual([]);
   });
+
+  it('the fact words and the system states stay off the first-paint graph (Round 21 UIG1)', () => {
+    // Round 21 (UIG1, SPEC section 9): the case fact words and the system row vocabulary are
+    // imported by page chunks only, so the entry carries neither (0 B of the entry ledger).
+    expect(readEntry(), 'entry contains the fact words').not.toContain('Confidence not recorded');
+    const { files } = firstPaintGraph();
+    const lazyOnly = [
+      path.join(WEBUI_ROOT, 'src', 'soc', 'components', 'fact-words.tsx'),
+      path.join(WEBUI_ROOT, 'src', 'soc', 'components', 'system-states.ts'),
+    ];
+    const reached = [...files.keys()]
+      .filter((file) => lazyOnly.includes(file))
+      .map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
+    expect(reached, 'lazy-only modules on the first-paint graph').toEqual([]);
+    // They ride in chunks their pages already load (the fact words and the severity word in
+    // `badges`, the system states in `ProvenanceTag`; `lazyHomeEdgesPlugin` in vite.config.ts),
+    // so no chunk of their own adds a name to the entry's preload map.
+    const assets = fs.readdirSync(path.join(DIST, 'assets')).filter((f) => f.endsWith('.js'));
+    const own = assets.filter((f) => /^(fact-words|system-states|SeverityWord)-[\w-]+\.js$/.test(f));
+    expect(own, 'a chunk of their own').toEqual([]);
+  });
 });
 
 /*

@@ -1317,11 +1317,15 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
     expect(within(firstCase).getByText('c1')).toBeInTheDocument();
     expect(within(firstCase).getByText('Unauthorized S3 access')).toBeInTheDocument();
     expect(within(firstCase).getByText('Open')).toBeInTheDocument();
-    expect(within(latest).getByText('Escalated')).toBeInTheDocument();
+    // Round 21 (UIG1, SPEC 4.4.10): the status is CaseStatus, the queue's words, so a case
+    // awaiting an analyst no longer reads "Escalated".
+    expect(within(latest).getByText('Open · awaiting analyst')).toBeInTheDocument();
+    expect(within(latest).queryByText('Escalated')).toBeNull();
     expect(within(latest).queryByText('Triage')).toBeNull();
     expect(within(firstCase).queryByText('Elastic SIEM')).toBeNull();
     expect(within(firstCase).queryByText('88')).toBeNull();
-    expect(firstCase.querySelector('svg')).toBeNull();
+    // The only glyph on the row is the status word's own (no severity dot or chevron).
+    expect(Array.from(firstCase.querySelectorAll('svg')).every((svg) => svg.closest('[data-case-status]'))).toBe(true);
     expect(within(latest).queryByText('Review escalations')).toBeNull();
 
     // The page masthead keeps the title clean; SLA posture still exists in Metrics.

@@ -168,6 +168,11 @@ describe('FactsRail', () => {
     expect(within(profile).getByRole('progressbar', { name: 'Risk score: 7/100' })).toBeInTheDocument();
     const triage = within(signal).getByTestId('facts-triage');
     expect(within(triage).getByText('Severity')).toBeInTheDocument();
+    // Round 21 (UIG1, SPEC 4.4.7): the severity is its glyph and word, no chip.
+    const severityWord = triage.querySelector('[data-severity]') as HTMLElement;
+    expect(severityWord).not.toBeNull();
+    expect(severityWord).not.toHaveClass('border');
+    expect(severityWord).toHaveClass('text-sm');
     // One compact line of priority, impact and urgency.
     expect(within(signal).getByTestId('facts-priority-line')).toHaveTextContent('Priority P4 · Impact Low · Urgency Medium');
 

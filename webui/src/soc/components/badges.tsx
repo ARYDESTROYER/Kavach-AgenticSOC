@@ -222,6 +222,7 @@ function statusIconKey(status: string): string {
   return t;
 }
 
+/** @deprecated Round 21 (UIG1): a case status is `CaseStatus`, a system state `StatusDot`. */
 export interface StatusBadgeProps {
   status: string | null | undefined;
   className?: string;
@@ -229,6 +230,7 @@ export interface StatusBadgeProps {
   icon?: boolean;
 }
 
+/** @deprecated Round 21 (UIG1): use `CaseStatus` (a case) or `StatusDot` (a system state). */
 export function StatusBadge({ status, className, icon = true }: StatusBadgeProps) {
   if (!status) {
     return (
@@ -259,8 +261,9 @@ export interface CaseStatusProps {
  * CaseStatus: a case's lifecycle status as the Console draws it everywhere (Round 19 UIF,
  * sweep finding 3): the status glyph and its sentence-case words, no chip and no colour
  * (status is not a judgement; the colour axes belong to severity, the outcome and the
- * verdict). An ended case shows its outcome instead, as the filled disposition badge; the AI
- * verdict is an outline chip. Reopened reads with the investigating glyph; the legacy
+ * verdict). An ended case shows its outcome instead (`OutcomeWord`, the actor glyph and
+ * words); the AI verdict is `AiVerdictWord` (Round 21, UIG1). Reopened reads with the
+ * investigating glyph; the legacy
  * `needs_human` reads "Open · awaiting analyst". Empty reads as the dash. Replaces
  * `StatusBadge` (kept for compatibility while pages migrate).
  */
@@ -305,8 +308,9 @@ function dispositionVariant(disposition: string): Variant {
   return 'secondary';
 }
 
-/** Normalise a verdict/disposition string to a SEMANTIC_ICON key (§6.1). */
-function verdictIconKey(v: string): string {
+/** Normalise a verdict/disposition string to a SEMANTIC_ICON key (§6.1). Exported for the fact
+ *  words (Round 21, UIG1). */
+export function verdictIconKey(v: string): string {
   return v.trim().toLowerCase().replace(/[\s-]+/g, '_');
 }
 
@@ -317,6 +321,7 @@ export interface DispositionBadgeProps {
   icon?: boolean;
 }
 
+/** @deprecated Round 21 (UIG1): a pending disposition is `DispositionWord`, an outcome `OutcomeWord`. */
 export function DispositionBadge({ disposition, className, icon = true }: DispositionBadgeProps) {
   if (!disposition || disposition.trim().toLowerCase() === 'none') {
     return (
@@ -353,6 +358,7 @@ export interface VerdictBadgeProps {
   icon?: boolean;
 }
 
+/** @deprecated Round 21 (UIG1): use `AiVerdictWord` (`labelled={false}` in a column headed Verdict). */
 export function VerdictBadge({ verdict, className, icon = true }: VerdictBadgeProps) {
   if (!verdict || verdict.trim().toLowerCase() === 'none') {
     // Match DispositionBadge's "no outcome yet" grammar: muted + the undetermined
@@ -385,6 +391,7 @@ export interface ConfidenceBadgeProps {
   className?: string;
 }
 
+/** @deprecated Round 21 (UIG1): use `ConfidenceFigure` (a plain figure; confidence has no bands). */
 export function ConfidenceBadge({ confidence, threshold, note, className }: ConfidenceBadgeProps) {
   if (typeof confidence !== 'number' || Number.isNaN(confidence)) {
     return (
@@ -428,6 +435,7 @@ export interface RiskBadgeProps {
   icon?: boolean;
 }
 
+/** @deprecated Round 21 (UIG1): use `RiskFigure` ("Risk 21 Low", the one rounding rule). */
 export function RiskBadge({ score, className, label = 'Risk', icon = true }: RiskBadgeProps) {
   if (typeof score !== 'number' || Number.isNaN(score)) {
     return (
@@ -553,7 +561,7 @@ export function CategoryBadge({ category, className }: CategoryBadgeProps) {
 // UrgencyPill — a derived "how urgent is this open case" signal computed from its
 // age, risk score, and status. Closed cases are not urgent.
 // --------------------------------------------------------------------------- //
-type UrgencyBand = 'critical' | 'high' | 'medium' | 'low';
+export type UrgencyBand = 'critical' | 'high' | 'medium' | 'low';
 
 const CLOSED_STATUSES = new Set(['closed', 'resolved']);
 
@@ -635,14 +643,28 @@ export interface UrgencyPillProps {
   icon?: boolean;
 }
 
-export function UrgencyPill({ createdAt, riskScore, status, band, className, icon = true }: UrgencyPillProps) {
+/**
+ * The urgency of a case (Round 21, UIG1: shared by `UrgencyPill` and `UrgencyWord`): null for a
+ * closed or resolved case, the advisory band when the server sent a recognised one, else the
+ * client-derived urgency (age, risk and escalation).
+ */
+export function caseUrgency(input: {
+  createdAt?: string | null;
+  riskScore?: number | null;
+  status?: string | null;
+  band?: string | null;
+}): { band: UrgencyBand; label: string } | null {
+  const { createdAt, riskScore, status, band } = input;
   // A closed/resolved case is never urgent — mirror computeUrgency's guard so an
   // explicit advisory band can't resurrect an "Urgent" pill on a terminal case.
   const closed = status ? CLOSED_STATUSES.has(status.trim().toLowerCase()) : false;
   const advisory = closed ? null : asUrgencyBand(band);
-  const u = advisory
-    ? { band: advisory, label: URGENCY_LABEL[advisory] }
-    : computeUrgency(createdAt, riskScore, status);
+  return advisory ? { band: advisory, label: URGENCY_LABEL[advisory] } : computeUrgency(createdAt, riskScore, status);
+}
+
+/** @deprecated Round 21 (UIG1): use `UrgencyWord` (the band glyph and word, as severity reads). */
+export function UrgencyPill({ createdAt, riskScore, status, band, className, icon = true }: UrgencyPillProps) {
+  const u = caseUrgency({ createdAt, riskScore, status, band });
   if (!u) {
     return (
       <Badge variant="outline" className={cn('text-muted-foreground', className)}>
@@ -712,6 +734,7 @@ export interface AutoClosedBadgeProps {
  * is set and the objection window is still open, it appends "· reopen before {time}"
  * so an analyst knows how long they have to reverse the automated close.
  */
+/** @deprecated Round 21 (UIG1): an automatic close is an `OutcomeWord` ("Auto-closed as false positive"). */
 export function AutoClosedBadge({
   status,
   decisionBy,
@@ -736,9 +759,9 @@ export function AutoClosedBadge({
 // --------------------------------------------------------------------------- //
 // Case outcome (Round 12, SPEC D15) — the analyst's classification once a human
 // classifies, an attributed AI verdict otherwise. Three grammars, never mixed:
-// STATUS = glyph + text (StatusBadge), OUTCOME = filled disposition badge with an
-// `Analyst` provenance tag (OutcomeBadge), AI VERDICT = outline badge with the Bot
-// glyph (AiVerdictChip). All copy is controlled; `outcome.by` is never rendered here.
+// STATUS = glyph + text (CaseStatus), OUTCOME = the actor glyph and words (OutcomeWord,
+// Round 21), AI VERDICT = the Bot glyph and words (AiVerdictWord, Round 21). The chips
+// below are kept for one release. All copy is controlled; `outcome.by` is never rendered.
 // --------------------------------------------------------------------------- //
 
 export interface OutcomeBadgeProps {
@@ -797,6 +820,7 @@ function CompactOutcomeBadge({ outcome, className }: { outcome: CaseOutcome; cla
  * The outcome of record as a badge. Renders NOTHING while the outcome is pending —
  * an open case has no outcome yet, and the AI verdict has its own chip.
  */
+/** @deprecated Round 21 (UIG1): use `OutcomeWord` (`fact-words.tsx`). */
 export function OutcomeBadge({ outcome, className, showProvenance = true, compact = false }: OutcomeBadgeProps) {
   if (outcome.source === 'pending') return null;
   if (compact) return <CompactOutcomeBadge outcome={outcome} className={className} />;
@@ -879,6 +903,7 @@ export interface AiVerdictChipProps {
  * The AI verdict as an OUTLINE chip with the Bot glyph — visibly a machine
  * recommendation, never styled like the analyst's filled outcome badge.
  */
+/** @deprecated Round 21 (UIG1): use `AiVerdictWord` (`fact-words.tsx`). */
 export function AiVerdictChip({
   verdict,
   confidence,
@@ -914,3 +939,22 @@ export function AiVerdictChip({
     </Badge>
   );
 }
+
+// --------------------------------------------------------------------------- //
+// Round 21 (UIG1): the fact words, the severity word among them, ride in this module's
+// chunk. Every page that draws them already loads `badges` (both modules import it), so a
+// chunk of their own would put their names in the entry's preload map, and UIG1 adds no
+// entry bytes (`lazyHomeEdgesPlugin` in vite.config.ts keeps the severity word's edge).
+// Import them from `./fact-words` and `./SeverityWord`; these re-exports exist for the
+// bundler.
+export {
+  AiVerdictWord,
+  ConfidenceFigure,
+  DispositionWord,
+  OutcomeGlyph,
+  OutcomeWord,
+  RiskFigure,
+  UrgencyWord,
+  outcomeTone,
+} from './fact-words';
+export { SeverityWord } from './SeverityWord';

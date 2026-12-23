@@ -200,8 +200,9 @@ import { StartDemoButton } from '@/soc/components/StartDemoButton';
 import { usePosture, type PostureState } from '@/soc/hooks/usePosture';
 import { useMediaQuery } from '@/soc/hooks/useMediaQuery';
 import { caseOutcome } from '@/soc/components/outcome';
+import { CaseStatus } from '@/soc/components/badges';
+import { OutcomeWord } from '@/soc/components/fact-words';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/ui/collapsible';
-import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 
@@ -1077,30 +1078,6 @@ function TimingStat({
   );
 }
 
-type LatestCaseBadgeVariant = NonNullable<React.ComponentProps<typeof Badge>['variant']>;
-
-/**
- * Prototype status vocabulary: compact, operational, and semantically tokenised. Closed
- * and resolved are distinct lifecycle states, so each keeps its own word (Round 16 B67),
- * as the queue and the Cases list say them.
- */
-export function latestCaseStatus(status: string | null | undefined): {
-  label: string;
-  variant: LatestCaseBadgeVariant;
-} {
-  const key = (status || 'open').trim().toLowerCase();
-  if (key === 'open' || key === 'new') return { label: 'Open', variant: 'critical' };
-  if (key === 'needs_human' || key === 'escalated') {
-    return { label: 'Escalated', variant: 'high' };
-  }
-  if (key === 'investigating' || key === 'in_progress') {
-    return { label: 'Investigating', variant: 'low' };
-  }
-  if (key === 'closed') return { label: 'Closed', variant: 'success' };
-  if (key === 'resolved') return { label: 'Resolved', variant: 'success' };
-  return { label: humanizeToken(key), variant: 'secondary' };
-}
-
 /**
  * How many latest-case rows the queue shows: at least five (the count it always showed)
  * and at most eight. Between the two it FILLS the row's height: the snapshots and the
@@ -1264,12 +1241,10 @@ function TopCasesPanel({
               const displayTitle =
                 (k.title || k.cluster_signature || k.rule_ids?.[0] || '').trim() ||
                 'Untitled case';
-              const status = latestCaseStatus(k.status);
               // A TERMINAL row states the outcome of record (Round 12, D15): the analyst's
               // classification once a human made one, otherwise how it was closed. One
               // shared helper decides it, so this row cannot disagree with the case header.
               const outcome = caseOutcome(k);
-              const outcomeWord = outcome.terminal ? outcome.shortLabel : null;
               return (
                 <li key={k.case_id} className="min-w-0">
                   <CaseHoverCard
@@ -1319,19 +1294,24 @@ function TopCasesPanel({
                           <TimeText kind="relative" value={k.updated_at || k.created_at} className="shrink-0" />
                         </span>
                       </span>
-                      {/* Status badge over the terminal OUTCOME (Round 12 review): on the
+                      {/* The status over the terminal OUTCOME (Round 12 review): on the
                           metadata line the outcome word took the identifier's room, so the
-                          most common rows (auto-closed) showed the least of their id. */}
-                      <span className="flex shrink-0 flex-col items-end gap-0.5">
-                        <Badge variant={status.variant} size="sm" className="shrink-0 rounded-sm font-medium">
-                          {status.label}
-                        </Badge>
-                        {outcomeWord ? (
-                          <span
-                            className="whitespace-nowrap text-xs text-muted-foreground"
-                            data-testid="latest-case-outcome"
-                          >
-                            {outcomeWord}
+                          most common rows (auto-closed) showed the least of their id. Round 21
+                          (UIG1, SPEC 4.4.10): the status is CaseStatus, its glyph and words in
+                          the queue's vocabulary, and the outcome its actor glyph and words, in
+                          a column of at most 7.75rem (UIG1-D17). An ended case with no outcome
+                          of record keeps its plain short label. */}
+                      <span className="flex max-w-[7.75rem] shrink-0 flex-col items-end gap-0.5">
+                        <CaseStatus status={k.status} className="max-w-full" />
+                        {outcome.terminal ? (
+                          <span className="flex max-w-full justify-end" data-testid="latest-case-outcome">
+                            {outcome.source !== 'pending' ? (
+                              <OutcomeWord outcome={outcome} compact className="max-w-full" />
+                            ) : (
+                              <span className="whitespace-nowrap text-xs text-muted-foreground">
+                                {outcome.shortLabel}
+                              </span>
+                            )}
                           </span>
                         ) : null}
                       </span>

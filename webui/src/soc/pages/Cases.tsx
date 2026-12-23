@@ -101,20 +101,17 @@ import { TimeText } from '@/soc/components/TimeText';
 import { useStripDensity } from '@/soc/components/strip-density';
 import { isDemoCase } from '@/soc/components/DemoBadge';
 import { OwnerMonogram } from '@/soc/components/OwnerMonogram';
+import { CaseStatus, CategoryBadge, severityBand, SEVERITY_BAND_ORDER } from '@/soc/components/badges';
 import {
-  CaseStatus,
-  VerdictBadge,
-  DispositionBadge,
-  OutcomeBadge,
-  RiskBadge,
-  ConfidenceBadge,
-  CategoryBadge,
-  UrgencyPill,
-  severityBand,
-  SEVERITY_BAND_ORDER,
-} from '@/soc/components/badges';
+  AiVerdictWord,
+  ConfidenceFigure,
+  DispositionWord,
+  OutcomeWord,
+  RiskFigure,
+  UrgencyWord,
+} from '@/soc/components/fact-words';
 import { severityProvenance } from '@/soc/components/ProvenanceTag';
-import { caseOutcome, pendingDispositionNote } from '@/soc/components/outcome';
+import { caseOutcome, pendingDispositionNote, verdictWords } from '@/soc/components/outcome';
 import { statusLabel as statusBadgeLabel } from '@/soc/components/semantic-labels';
 import {
   BulkCloseDialog,
@@ -1414,7 +1411,8 @@ export default function Cases({
       id: 'severity',
       header: 'Severity',
       sortable: true,
-      width: '6.5rem',
+      // Round 21 (UIG1-D16): "Medium" with its glyph is 61.8px of the 68px content box.
+      width: '6.25rem',
       text: (c) => humanizeToken(caseSeverityBand(c) ?? '') || 'Not graded',
       cell: (c) => {
         const band = caseSeverityBand(c);
@@ -1437,9 +1435,11 @@ export default function Cases({
       header: 'Status',
       sortable: true,
       // Wide enough for the longest common label, "Open · awaiting analyst" (the F8 name
-      // of needs_human). With the widths below, every default column fits at 1440px beside
-      // a 280px title; narrower windows scroll the table with its edge fade.
-      width: '11.75rem',
+      // of needs_human, 145.8px with its glyph of a 152px content box). Round 21 (UIG1-D16):
+      // the default columns' sum is unchanged, so the defaults fit at 1440px beside a 280px
+      // title with the navigation collapsed, or for a person without bulk actions; with the
+      // navigation docked and both, the table scrolls 8px sideways with its edge fade.
+      width: '11.5rem',
       text: (c) => (c.status ? statusBadgeLabel(c.status) : 'Unknown'),
       // Round 19 (UIX SPEC 5.3): the one case status grammar, a glyph and the word.
       cell: (c) => <CaseStatus status={c.status} />,
@@ -1452,25 +1452,28 @@ export default function Cases({
       id: 'disposition',
       header: 'Outcome',
       sortable: true,
-      width: '9.25rem',
+      // Round 21 (UIG1-D16): "Review disagreed" with its glyph is 116.1px of 124px.
+      width: '9.75rem',
       // The cut text's tooltip is the whole outcome ("Auto-closed as false positive").
       text: (c) => caseOutcome(c).headline,
       cell: (c) => {
         const outcome = caseOutcome(c);
-        // Closing QA qa2-01: a settled outcome is the compact table badge, a short word
-        // ("Auto-closed", "Not recorded", "False positive") in the Status column's badge
-        // size, with the whole outcome in its tooltip and accessible name. Every label
-        // fits the 9.25rem column, so no badge is ever clipped.
-        if (outcome.source !== 'pending') return <OutcomeBadge outcome={outcome} compact />;
+        // Closing QA qa2-01, Round 21 (UIG1): a settled outcome is the compact outcome
+        // words, the actor glyph and a short word ("Auto-closed", "Not recorded", "False
+        // positive") in the Status column's word size, with the whole outcome in its tooltip
+        // and accessible name. Every label fits the 9.75rem column; a wider font cuts the
+        // end of a word, never the column.
+        if (outcome.source !== 'pending') return <OutcomeWord outcome={outcome} compact />;
         // Until an analyst classifies the case, the disposition shown is the one triage
-        // mapped from the AI verdict (D15), or "Undetermined" before there is one. It is
-        // the same table badge size as a settled outcome, so where it came from is in its
-        // read text as well as its tooltip (a title alone is mouse-only): it never reads
-        // like an analyst's call, and never claims a mapping that did not happen.
+        // mapped from the AI verdict (D15), or "Undetermined" before there is one. It keeps
+        // its own value glyph and axis colour (UIG1-D4), so a value glyph still means nobody
+        // has classified it; where it came from is in its read text as well as its tooltip
+        // (a title alone is mouse-only): it never reads like an analyst's call, and never
+        // claims a mapping that did not happen.
         const note = pendingDispositionNote(c);
         return (
-          <span className="inline-flex items-center gap-1" data-outcome-source="pending" title={note}>
-            <DispositionBadge disposition={c.disposition ?? null} className="px-1.5 text-2xs" />
+          <span className="inline-flex min-w-0 max-w-full items-center gap-1" data-outcome-source="pending" title={note}>
+            <DispositionWord disposition={c.disposition ?? null} />
             <span className="sr-only">{pendingOutcomeRead(note)}</span>
           </span>
         );
@@ -1516,23 +1519,35 @@ export default function Cases({
       // The confidence score is an AI (LLM) judgement: constant provenance for the whole
       // column, declared once at the header.
       provenance: 'ai',
-      cell: (c) => <ConfidenceBadge confidence={c.confidence} />,
+      // Round 21 (UIG1-D6): a plain figure; the product defines no confidence bands.
+      cell: (c) => <ConfidenceFigure confidence={c.confidence} className="text-xs" />,
     },
     {
       id: 'verdict',
       header: 'Verdict',
-      width: '8.5rem',
-      // The verdict is an AI (LLM) judgement: constant column provenance.
+      // Round 21 (UIG1-D16): "Needs human review" with its glyph is 135.1px of 144px.
+      width: '11rem',
+      // The verdict is an AI (LLM) judgement: constant column provenance. The Confidence
+      // column holds the confidence, so the words stand alone here.
       provenance: 'ai',
-      cell: (c) => <VerdictBadge verdict={c.verdict} />,
+      cell: (c) => (
+        <AiVerdictWord
+          verdict={c.verdict}
+          labelled={false}
+          className="max-w-full"
+          wordsClassName="min-w-0 truncate"
+          title={verdictWords(c.verdict)}
+        />
+      ),
     },
     {
       id: 'risk',
       header: 'Risk',
-      width: '6rem',
+      // Round 21 (UIG1-D5, D16): the figure and its band word, "100 Critical" 66.2px of 80px.
+      width: '7rem',
       // Risk is the DETERMINISTIC risk_score: constant column provenance.
       provenance: 'code',
-      cell: (c) => <RiskBadge score={c.risk_score} />,
+      cell: (c) => <RiskFigure score={c.risk_score} label={null} />,
     },
     {
       id: 'entity',
@@ -1569,7 +1584,7 @@ export default function Cases({
       header: 'Urgency',
       width: '6.5rem',
       cell: (c) => (
-        <UrgencyPill
+        <UrgencyWord
           createdAt={c.created_at}
           riskScore={c.risk_score}
           status={c.status}

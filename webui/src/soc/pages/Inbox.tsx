@@ -38,7 +38,7 @@ import { errorMessage } from '@/lib/errorMessage';
 import { api } from '@/lib/api';
 import { useEventStream } from '@/lib/useEventStream';
 import { cn } from '@/lib/cn';
-import { LoadingState, Panel } from '@/design-system';
+import { LoadingState, Panel, StatusDot } from '@/design-system';
 import {
   inboxApi,
   CATEGORY_META,
@@ -74,6 +74,9 @@ import {
   jobDestinationFromUrl,
 } from '@/soc/jobs/jobs';
 import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
+import { severityBand } from '@/soc/components/badges';
+import { SeverityWord } from '@/soc/components/SeverityWord';
+import { jobState } from '@/soc/components/system-states';
 import { LoadingBar } from '@/design-system/loading-bar';
 
 /* ---------------------------------------------------------------- constants - */
@@ -95,26 +98,6 @@ function categoryLabel(cat: string): string {
   return CATEGORY_META[cat]?.label ?? humanizeToken(cat);
 }
 
-/** A semantic badge variant for one severity (UNTRUSTED → mapped, never raw class). */
-function severityVariant(sev?: string | null): BadgeProps['variant'] {
-  switch ((sev || '').toLowerCase()) {
-    case 'critical':
-      return 'critical';
-    case 'high':
-      return 'high';
-    case 'medium':
-    case 'moderate':
-      return 'medium';
-    case 'low':
-      return 'low';
-    case 'info':
-    case 'informational':
-      return 'info';
-    default:
-      return 'secondary';
-  }
-}
-
 /** A category → badge variant (stable, calm; falls back to outline). */
 function categoryVariant(cat: string): BadgeProps['variant'] {
   switch (cat) {
@@ -132,19 +115,11 @@ function categoryVariant(cat: string): BadgeProps['variant'] {
   }
 }
 
-function jobStatusVariant(status?: string | null): BadgeProps['variant'] {
-  switch (status) {
-    case 'succeeded':
-      return 'success';
-    case 'partial':
-      return 'warning';
-    case 'failed':
-      return 'critical';
-    case 'cancelled':
-      return 'secondary';
-    default:
-      return 'info';
-  }
+/** An item's severity: the severity word when it names a band, else the value as muted text. */
+function InboxSeverity({ severity }: { severity: string }) {
+  const band = severityBand(severity);
+  if (band) return <SeverityWord severity={band} />;
+  return <span className="text-xs text-muted-foreground">{humanizeToken(severity)}</span>;
 }
 
 /* ------------------------------------------------------------- item row ----- */
@@ -192,16 +167,12 @@ const InboxRow: React.FC<{
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={categoryVariant(item.category)}>{categoryLabel(item.category)}</Badge>
-          {item.severity ? (
-            <Badge variant={severityVariant(item.severity)}>
-              {/* UNTRUSTED severity → humanised plain text */}
-              {humanizeToken(item.severity)}
-            </Badge>
-          ) : null}
+          {/* Round 21 (UIG1, SPEC 4.6.4): the severity is its word (an unknown value stays
+              as humanised plain text, never dropped) and a job's state a status dot. The
+              category stays a chip: it is a label. UNTRUSTED values render as plain text. */}
+          {item.severity ? <InboxSeverity severity={item.severity} /> : null}
           {item.job_id && item.job_status ? (
-            <Badge variant={jobStatusVariant(item.job_status)}>
-              {humanizeToken(item.job_status)}
-            </Badge>
+            <StatusDot tone={jobState(item.job_status).tone}>{jobState(item.job_status).words}</StatusDot>
           ) : null}
           {unread ? <span className="text-xs font-medium text-primary">New</span> : null}
           <TimeText kind="relative" value={item.created_at} detail className="ml-auto shrink-0 text-xs text-muted-foreground" />

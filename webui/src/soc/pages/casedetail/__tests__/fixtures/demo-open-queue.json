@@ -1,0 +1,524 @@
+{
+  "note": "The seeded Demo open queue, reduced to the fields queueRail reads (R21 UIG1, capture-facts.mjs --fixture).",
+  "cases": [
+    {
+      "case_id": "demo-00000539-0037",
+      "case_number": "CASE-000004",
+      "status": "on_hold",
+      "severity_band": "critical",
+      "risk_score": 13.84,
+      "origin_role": "alert",
+      "verdict": "NEEDS_HUMAN",
+      "decision_by": "system",
+      "assignee": "farhan.qureshi",
+      "awaiting_reason": "",
+      "routing": null,
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": [
+        {
+          "to_status": "on_hold",
+          "by": "system",
+          "at": "2026-12-10T05:05:01.719000+00:00"
+        }
+      ]
+    },
+    {
+      "case_id": "demo-00000539-0036",
+      "case_number": "CASE-000005",
+      "status": "escalated",
+      "severity_band": "critical",
+      "risk_score": 26.33,
+      "origin_role": "event",
+      "verdict": "NEEDS_HUMAN",
+      "decision_by": "system",
+      "assignee": "farhan.qureshi",
+      "awaiting_reason": "",
+      "routing": null,
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": [
+        {
+          "to_status": "escalated",
+          "by": "system",
+          "at": "2026-12-10T23:56:53.192000+00:00"
+        }
+      ]
+    },
+    {
+      "case_id": "demo-00000539-0028",
+      "case_number": "CASE-000014",
+      "status": "escalated",
+      "severity_band": "critical",
+      "risk_score": 16.81,
+      "origin_role": "event",
+      "verdict": "NEEDS_HUMAN",
+      "decision_by": "system",
+      "assignee": "meera.pillai",
+      "awaiting_reason": "",
+      "routing": null,
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": [
+        {
+          "to_status": "escalated",
+          "by": "system",
+          "at": "2026-12-13T17:13:38.251000+00:00"
+        }
+      ]
+    },
+    {
+      "case_id": "demo-00000539-0029",
+      "case_number": "CASE-000015",
+      "status": "on_hold",
+      "severity_band": "critical",
+      "risk_score": 13.74,
+      "origin_role": "alert",
+      "verdict": "NEEDS_HUMAN",
+      "decision_by": "system",
+      "assignee": "asha.iyer",
+      "awaiting_reason": "",
+      "routing": null,
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": [
+        {
+          "to_status": "on_hold",
+          "by": "system",
+          "at": "2026-12-13T17:29:35.924000+00:00"
+        }
+      ]
+    },
+    {
+      "case_id": "demo-00000539-0021",
+      "case_number": "CASE-000020",
+      "status": "on_hold",
+      "severity_band": "critical",
+      "risk_score": 20.25,
+      "origin_role": "event",
+      "verdict": "NEEDS_HUMAN",
+      "decision_by": "system",
+      "assignee": "meera.pillai",
+      "awaiting_reason": "",
+      "routing": null,
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": [
+        {
+          "to_status": "on_hold",
+          "by": "system",
+          "at": "2026-12-15T14:23:07.175000+00:00"
+        }
+      ]
+    },
+    {
+      "case_id": "demo-00000539-0020",
+      "case_number": "CASE-000023",
+      "status": "escalated",
+      "severity_band": "critical",
+      "risk_score": 15.18,
+      "origin_role": "alert",
+      "verdict": "NEEDS_HUMAN",
+      "decision_by": "system",
+      "assignee": "asha.iyer",
+      "awaiting_reason": "",
+      "routing": null,
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": [
+        {
+          "to_status": "escalated",
+          "by": "system",
+          "at": "2026-12-16T08:50:20.567000+00:00"
+        }
+      ]
+    },
+    {
+      "case_id": "demo-00000539-0012",
+      "case_number": "CASE-000028",
+      "status": "escalated",
+      "severity_band": "critical",
+      "risk_score": 17.65,
+      "origin_role": "alert",
+      "verdict": "NEEDS_HUMAN",
+      "decision_by": "system",
+      "assignee": "farhan.qureshi",
+      "awaiting_reason": "",
+      "routing": null,
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": [
+        {
+          "to_status": "escalated",
+          "by": "system",
+          "at": "2026-12-18T11:42:04.343000+00:00"
+        }
+      ]
+    },
+    {
+      "case_id": "demo-00000539-0013",
+      "case_number": "CASE-000030",
+      "status": "on_hold",
+      "severity_band": "critical",
+      "risk_score": 18.42,
+      "origin_role": "event",
+      "verdict": "NEEDS_HUMAN",
+      "decision_by": "system",
+      "assignee": "asha.iyer",
+      "awaiting_reason": "",
+      "routing": null,
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": [
+        {
+          "to_status": "on_hold",
+          "by": "system",
+          "at": "2026-12-18T18:30:23.927000+00:00"
+        }
+      ]
+    },
+    {
+      "case_id": "demo-00000539-0004",
+      "case_number": "CASE-000037",
+      "status": "escalated",
+      "severity_band": "critical",
+      "risk_score": 18.9,
+      "origin_role": "alert",
+      "verdict": "NEEDS_HUMAN",
+      "decision_by": "system",
+      "assignee": "auto-triage",
+      "awaiting_reason": "",
+      "routing": null,
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": [
+        {
+          "to_status": "escalated",
+          "by": "system",
+          "at": "2026-12-21T08:08:05.622000+00:00"
+        }
+      ]
+    },
+    {
+      "case_id": "demo-00000539-0005",
+      "case_number": "CASE-000039",
+      "status": "on_hold",
+      "severity_band": "critical",
+      "risk_score": 16.75,
+      "origin_role": "alert",
+      "verdict": "NEEDS_HUMAN",
+      "decision_by": "system",
+      "assignee": "meera.pillai",
+      "awaiting_reason": "",
+      "routing": null,
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": [
+        {
+          "to_status": "on_hold",
+          "by": "system",
+          "at": "2026-12-21T21:12:50.818000+00:00"
+        }
+      ]
+    },
+    {
+      "case_id": "demo-recent-00000539-0001",
+      "case_number": "CASE-000043",
+      "status": "investigating",
+      "severity_band": "critical",
+      "risk_score": 29.09,
+      "origin_role": "event",
+      "verdict": "NEEDS_HUMAN",
+      "decision_by": "system",
+      "assignee": "",
+      "awaiting_reason": "",
+      "routing": null,
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": [
+        {
+          "to_status": "investigating",
+          "by": "system",
+          "at": "2026-12-23T04:16:19.652000+00:00"
+        }
+      ]
+    },
+    {
+      "case_id": "demo-recent-00000539-0000",
+      "case_number": "CASE-000044",
+      "status": "escalated",
+      "severity_band": "critical",
+      "risk_score": 20.15,
+      "origin_role": "alert",
+      "verdict": "TRUE_POSITIVE",
+      "decision_by": "system",
+      "assignee": "auto-triage",
+      "awaiting_reason": "",
+      "routing": null,
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": [
+        {
+          "to_status": "escalated",
+          "by": "system",
+          "at": "2026-12-23T04:19:22.156000+00:00"
+        }
+      ]
+    },
+    {
+      "case_id": "demo-recent-00000539-0002",
+      "case_number": "CASE-000045",
+      "status": "new",
+      "severity_band": "high",
+      "risk_score": 29.1,
+      "origin_role": "alert",
+      "verdict": "FALSE_POSITIVE",
+      "decision_by": "system",
+      "assignee": "",
+      "awaiting_reason": "",
+      "routing": null,
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": [
+        {
+          "to_status": "new",
+          "by": "system",
+          "at": "2026-12-23T04:19:32.578000+00:00"
+        }
+      ]
+    },
+    {
+      "case_id": "demo-hitl-00000539-0000",
+      "case_number": "CASE-000046",
+      "status": "investigating",
+      "severity_band": "critical",
+      "risk_score": 20.81,
+      "origin_role": "alert",
+      "verdict": "NEEDS_HUMAN",
+      "decision_by": "system",
+      "assignee": "",
+      "awaiting_reason": "",
+      "routing": null,
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": [
+        {
+          "to_status": "investigating",
+          "by": "system",
+          "at": "2026-12-23T04:20:24.442000+00:00"
+        }
+      ]
+    },
+    {
+      "case_id": "demo-hitl-00000539-0001",
+      "case_number": "CASE-000047",
+      "status": "investigating",
+      "severity_band": "critical",
+      "risk_score": 20.81,
+      "origin_role": "event",
+      "verdict": "NEEDS_HUMAN",
+      "decision_by": "system",
+      "assignee": "",
+      "awaiting_reason": "",
+      "routing": null,
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": [
+        {
+          "to_status": "investigating",
+          "by": "system",
+          "at": "2026-12-23T04:20:24.442000+00:00"
+        }
+      ]
+    },
+    {
+      "case_id": "demo-evt-01ef5c255032bda06771",
+      "case_number": "CASE-000078",
+      "status": "open",
+      "severity_band": "low",
+      "risk_score": 24.82,
+      "origin_role": "event",
+      "verdict": null,
+      "decision_by": null,
+      "assignee": "",
+      "awaiting_reason": "no routing signal: event clusters go to an investigation on a signal, not on volume",
+      "routing": {
+        "mode": "signal",
+        "gate": "no_signal",
+        "forwarded_by": null,
+        "fired": [],
+        "rank": 0,
+        "role_declared": true,
+        "decided_at_ms": 1797999744442,
+        "signals": [
+          {
+            "signal": "allowlist",
+            "state": "not_fired",
+            "value": null,
+            "threshold": null
+          },
+          {
+            "signal": "rule",
+            "state": "not_fired",
+            "value": 0,
+            "threshold": 1
+          },
+          {
+            "signal": "severity",
+            "state": "not_fired",
+            "value": 1,
+            "threshold": null
+          },
+          {
+            "signal": "reputation",
+            "state": "not_applicable",
+            "value": null,
+            "threshold": null
+          },
+          {
+            "signal": "anomaly",
+            "state": "learning",
+            "value": 120,
+            "threshold": 504
+          },
+          {
+            "signal": "asset",
+            "state": "not_applicable",
+            "value": null,
+            "threshold": null
+          }
+        ],
+        "held": null
+      },
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": []
+    },
+    {
+      "case_id": "demo-evt-7008f306514a34d96981",
+      "case_number": "CASE-000079",
+      "status": "open",
+      "severity_band": "info",
+      "risk_score": 28.11,
+      "origin_role": "event",
+      "verdict": null,
+      "decision_by": null,
+      "assignee": "",
+      "awaiting_reason": "no routing signal: event clusters go to an investigation on a signal, not on volume",
+      "routing": {
+        "mode": "signal",
+        "gate": "no_signal",
+        "forwarded_by": null,
+        "fired": [],
+        "rank": 0,
+        "role_declared": true,
+        "decided_at_ms": 1797999744442,
+        "signals": [
+          {
+            "signal": "allowlist",
+            "state": "not_fired",
+            "value": null,
+            "threshold": null
+          },
+          {
+            "signal": "rule",
+            "state": "not_fired",
+            "value": 0,
+            "threshold": 1
+          },
+          {
+            "signal": "severity",
+            "state": "not_fired",
+            "value": 0,
+            "threshold": null
+          },
+          {
+            "signal": "reputation",
+            "state": "not_applicable",
+            "value": null,
+            "threshold": null
+          },
+          {
+            "signal": "anomaly",
+            "state": "learning",
+            "value": 120,
+            "threshold": 504
+          },
+          {
+            "signal": "asset",
+            "state": "not_applicable",
+            "value": null,
+            "threshold": null
+          }
+        ],
+        "held": null
+      },
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": []
+    },
+    {
+      "case_id": "demo-evt-f01970caa6885415eeb3",
+      "case_number": "CASE-000080",
+      "status": "open",
+      "severity_band": "info",
+      "risk_score": 25.47,
+      "origin_role": "event",
+      "verdict": null,
+      "decision_by": null,
+      "assignee": "",
+      "awaiting_reason": "no routing signal: event clusters go to an investigation on a signal, not on volume",
+      "routing": {
+        "mode": "signal",
+        "gate": "no_signal",
+        "forwarded_by": null,
+        "fired": [],
+        "rank": 0,
+        "role_declared": true,
+        "decided_at_ms": 1797999744442,
+        "signals": [
+          {
+            "signal": "allowlist",
+            "state": "not_fired",
+            "value": null,
+            "threshold": null
+          },
+          {
+            "signal": "rule",
+            "state": "not_fired",
+            "value": 0,
+            "threshold": 1
+          },
+          {
+            "signal": "severity",
+            "state": "not_fired",
+            "value": 0,
+            "threshold": null
+          },
+          {
+            "signal": "reputation",
+            "state": "not_applicable",
+            "value": null,
+            "threshold": null
+          },
+          {
+            "signal": "anomaly",
+            "state": "learning",
+            "value": 120,
+            "threshold": 504
+          },
+          {
+            "signal": "asset",
+            "state": "not_applicable",
+            "value": null,
+            "threshold": null
+          }
+        ],
+        "held": null
+      },
+      "acknowledged_at": null,
+      "first_response_at": null,
+      "status_history": []
+    }
+  ]
+}

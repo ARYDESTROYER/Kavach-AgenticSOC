@@ -167,8 +167,11 @@ describe('the header verdict while an AI investigation runs', () => {
     const verdict = document.querySelector('[data-meta-item="verdict"]') as HTMLElement;
     expect(verdict).toHaveAttribute('data-previous-verdict');
     const chip = within(verdict).getByTestId('case-ai-verdict');
-    expect(chip).toHaveClass('border-dashed', 'text-muted-foreground');
-    // The label word is dropped (the chip makes room for the run chip beside it).
+    // Round 21 (UIG1): the previous verdict's glyph and words are muted, no dashed chip.
+    expect(chip).toHaveAttribute('data-verdict-state', 'previous');
+    expect(chip).not.toHaveClass('border-dashed');
+    expect(within(chip).getByText('Needs human review')).toHaveClass('text-muted-foreground');
+    // The label word is dropped (the verdict makes room for the run chip beside it).
     expect(within(chip).getByText('AI verdict', { selector: '[aria-hidden="true"]' })).toHaveClass('hidden');
     expect(within(verdict).getByText('Previous verdict:')).toHaveClass('sr-only');
     // The hover line leads with the note.
@@ -186,7 +189,7 @@ describe('the header verdict while an AI investigation runs', () => {
     await renderLoaded();
     const verdict = document.querySelector('[data-meta-item="verdict"]') as HTMLElement;
     expect(verdict).not.toHaveAttribute('data-previous-verdict');
-    expect(within(verdict).getByTestId('case-ai-verdict')).not.toHaveClass('border-dashed');
+    expect(within(verdict).getByTestId('case-ai-verdict')).toHaveAttribute('data-verdict-state', 'current');
     expect(within(verdict).queryByText('Previous verdict:')).toBeNull();
   });
 
