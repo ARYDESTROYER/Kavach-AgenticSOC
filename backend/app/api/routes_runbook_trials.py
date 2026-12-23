@@ -1172,6 +1172,7 @@ async def get_trial_preview(
         trials_enabled=bool(config.enabled),
         scoped=bool(viewer.scoped),
         live_version=live_version, meanwhile_options=options,
+        selection_method=_selection_method(state),  # type: ignore[arg-type]
     )
     try:
         out.active_trials = len(await state.runbook_trials.runbook_trials_running())

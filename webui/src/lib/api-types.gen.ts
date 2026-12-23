@@ -20739,6 +20739,12 @@ export interface components {
              * @default false
              */
             scoped: boolean;
+            /**
+             * Selection Method
+             * @default rules
+             * @enum {string}
+             */
+            selection_method: "rules" | "scored" | "similar" | "ai_shortlist";
             settings?: components["schemas"]["RunbookTrialSettings"];
             /**
              * Trials Enabled

@@ -15,7 +15,14 @@
  */
 import type { AuditExportJobParams } from './types-audit';
 import type { HuntOutcome, HuntingConfig } from './types-hunts';
-import type { MatchExplanation, RunbookGuidanceStatus, RunbookTrialView } from './types-runbooks';
+import type {
+  CaseSelectionFacts,
+  MatchExplanation,
+  RunbookGuidanceStatus,
+  RunbookSelectionMethod,
+  RunbookSelectionPosture,
+  RunbookTrialView,
+} from './types-runbooks';
 
 // --------------------------------------------------------------------------- //
 // Auth (optional; the gate is a no-op when `enabled` is false).
@@ -2870,6 +2877,13 @@ export interface Case {
   precedent_signal?: PrecedentSignalRecord | null;
   /** The operator declaration that closed this case with no model call, when one did. */
   analyst_policy?: AnalystPolicyRecord | null;
+  /**
+   * Round 21 (R21-RBS): the selection facts recorded before the verdict (rule names, the
+   * techniques the source reported, the AI's recorded choice, the latest investigation's
+   * guidance). Untrusted and shown as text; absent on a case created before 0.2.2 ("not
+   * recorded"). Nothing reads it to decide the case (#3).
+   */
+  selection_facts?: CaseSelectionFacts | null;
   title?: string;
   summary?: string;
   /** The case's own AI spend; `null` for a viewer without `cost:view`. */
@@ -5977,6 +5991,12 @@ export interface RationaleRunbook {
   /** The match tier (3 rule, 2 technique, 1 other criteria, 0 the fallback), when one matched. */
   tier: MatchExplanation['tier'] | null;
   explanation: MatchExplanation | null;
+  /**
+   * Round 21 (R21-RBS 8.5): the method that chose the runbook and how sure it was. Absent
+   * on a run recorded before 0.2.2.
+   */
+  selection_method?: RunbookSelectionMethod;
+  posture?: RunbookSelectionPosture;
 }
 
 /** One procedure selected for the latest run, kept distinct from consultation. */

@@ -7899,6 +7899,10 @@ class RunbookTrialPreview(BaseModel):
     live_version: int | None = None
     open_runs_on_live: int | None = None
     meanwhile_options: list[RunbookReturnMeanwhileOption] = Field(default_factory=list)
+    #: Round 21 (R21-RBS part 4, SPEC 8.8): the runbook selection method in force, the one
+    #: ``matched`` was counted with and a started trial would record, so the Start trial
+    #: dialog can say which. ``rules`` when an older build left it out.
+    selection_method: SelectionMethod = "rules"
 
 
 class RunbookTrialRecordsPage(BaseModel):

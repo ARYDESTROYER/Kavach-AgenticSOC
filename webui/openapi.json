@@ -24653,6 +24653,17 @@
             "title": "Scoped",
             "type": "boolean"
           },
+          "selection_method": {
+            "default": "rules",
+            "enum": [
+              "rules",
+              "scored",
+              "similar",
+              "ai_shortlist"
+            ],
+            "title": "Selection Method",
+            "type": "string"
+          },
           "settings": {
             "$ref": "#/components/schemas/RunbookTrialSettings"
           },

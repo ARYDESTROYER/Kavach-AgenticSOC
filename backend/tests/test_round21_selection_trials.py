@@ -174,6 +174,15 @@ def test_picker_hides_trial_ended_by_method(box, monkeypatch: pytest.MonkeyPatch
     assert [t.ended.ended_because for t in chips if t.meta.runbook_id == "acme-new"] == ["selection_changed"]
 
 
+def test_trial_preview_names_the_method_in_force(box) -> None:
+    # R21-RBS part 4 (SPEC 8.8): the Start trial dialog says which method counted the cases.
+    client = box["client"]
+    _never_published_in_trial(client)
+    assert client.get("/api/runbooks/acme-new/trial/preview").json()["selection_method"] == "rules"
+    _set_mode(client, "scored")
+    assert client.get("/api/runbooks/acme-new/trial/preview").json()["selection_method"] == "scored"
+
+
 def test_trial_preview_off_event_loop_busy_429(box, monkeypatch: pytest.MonkeyPatch) -> None:
     from app.engine import runbook_select as RS
 

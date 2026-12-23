@@ -1,0 +1,182 @@
+/**
+ * The selection kit's words (Round 21, R21-RBS SPEC section 9, SIGNOFF W2): each sentence by
+ * key, the RBS-D24 guidance sentence word for word, and no sentence that says choosing a
+ * runbook leaves the verdict alone. No dash, no retired word, sentence case.
+ */
+import { describe, expect, it } from 'vitest';
+
+import * as words from '../method-words';
+import { AI, PEOPLE_ONLY, SCORED, SIMILAR, record } from './fixtures';
+
+/** Every string the module exports or builds, for the sweep checks. */
+function everySentence(): string[] {
+  const out: string[] = [];
+  const add = (value: unknown) => {
+    if (typeof value === 'string') out.push(value);
+    else if (Array.isArray(value)) value.forEach(add);
+    else if (value && typeof value === 'object') Object.values(value).forEach(add);
+  };
+  for (const value of Object.values(words)) add(value);
+  for (const m of words.SELECTION_METHODS) {
+    out.push(words.cardDescription(m, 3), words.methodLine(m), words.howItWorksHeading(m), words.trialMethodLine(m));
+    out.push(words.trialStartMethodLine(m), words.confirmLead('rules', m), words.confirmCancel(m), words.decidedByCodeLine(m));
+    out.push(words.aiFailureLine('timeout', m), words.aiFailureLine('mystery', m));
+  }
+  out.push(words.confirmHiddenLine(2, 1), words.confirmHiddenLine(1, 0), words.confirmHiddenLine(3, 0));
+  out.push(words.guidanceLine(true, null), words.guidanceLine(false, 'x', 'Phishing'), words.guidanceLine(false, null), words.guidanceLine(null, null));
+  out.push(words.compareModelCalls(3, 0.5, true), words.compareModelCalls(3, null, false), words.peopleOnlyInputDetail('Rule r'));
+  return out;
+}
+
+describe('method words', () => {
+  it('names the four methods, Rules first, and holds two back in this release', () => {
+    expect(words.SELECTION_METHODS).toEqual(['rules', 'scored', 'similar', 'ai_shortlist']);
+    expect(words.SELECTION_METHODS.map((m) => words.METHOD_LABEL[m])).toEqual([
+      'Rules',
+      'Weighted score',
+      'Similar description',
+      'AI picks from a shortlist',
+    ]);
+    expect(words.SELECTION_METHODS_AVAILABLE_FALLBACK).toEqual(['rules', 'scored']);
+    expect(words.asMethod('nonsense')).toBe('rules');
+    expect(words.methodLabel('scored')).toBe('Weighted score');
+  });
+
+  it('pins the guidance sentence word for word (RBS-D24)', () => {
+    expect(words.GUIDANCE_SENTENCE).toBe(
+      'A runbook that guides the agent can change what it concludes. A runbook never closes or escalates a case: code decides that against your auto-close policy.',
+    );
+  });
+
+  it('says the Settings sentences of 9.1', () => {
+    expect(words.GROUP_CAPTION.rules).toBe(
+      'Runbooks are chosen by their Applies when conditions, the same way every time. Each case says why its runbook was chosen.',
+    );
+    expect(words.GROUP_CAPTION.ai_shortlist).toBe(
+      'Code shortlists runbooks and, on close calls, the AI picks one. Each case says why its runbook was chosen.',
+    );
+    expect(words.CONTROL_LABEL).toBe('How a runbook is chosen');
+    expect(words.CONTROL_HELP).toBe(
+      'Applies to new investigations and new attachments. Runs already on a case keep the reason they were attached. Saving a different method ends running runbook trials.',
+    );
+    expect(words.SHARED_LINE).toBe(
+      'Every method chooses among Published runbooks only. A choice that is not confident is attached for people only and never guides the agent.',
+    );
+    expect(words.cardDescription('ai_shortlist', 4)).toMatch(/^Code shortlists up to 4 runbooks; on close calls the AI picks one or none\./);
+    expect(words.CARD_CHIPS.scored).toEqual(['No model call', 'Same answer every time', 'Shows each factor']);
+    expect(words.CARD_CHIPS.ai_shortlist).toEqual(['A model call on close calls', 'In the daily AI budget']);
+    expect(words.FIELD_MIN_SCORE.label).toBe('Least score to guide the agent');
+    expect(words.FIELD_SIMILAR_MARGIN.help).toBe('How far ahead of the next runbook the best one must be to guide the agent. Default 40%.');
+    expect(words.COMPARE_ROW.disabledHint).toBe('Comparing needs permission to read runbooks and cases.');
+  });
+
+  it('says the Demo choice lasts for the Demo session and changes nothing stored (SIGNOFF W2)', () => {
+    expect(words.DEMO_NOTICE).toMatch(/lasts for this Demo session and changes nothing stored/);
+    expect(words.DEMO_NOTICE).not.toMatch(/after you leave Demo mode/);
+  });
+
+  it('says the confirm sentences of 9.2', () => {
+    expect(words.CONFIRM_TITLE).toBe('Change how runbooks are chosen?');
+    expect(words.confirmLead('rules', 'scored')).toBe(
+      'From Rules to Weighted score. Running runbook trials end when you save, because a trial compares runbooks chosen one way. Each keeps its reading so far, and the person who started it is told:',
+    );
+    expect(words.confirmTrialLine('Phishing', 3)).toBe('Phishing, version 3');
+    expect(words.confirmHiddenLine(2, 1)).toBe('and 2 more you cannot open');
+    expect(words.CONFIRM_UNREADABLE).toBe('Running runbook trials, if there are any, end when you save.');
+    expect(words.confirmCancel('rules')).toBe('Keep Rules');
+    expect(words.CONFIRM_ACTION).toBe('Change method');
+  });
+
+  it('says the Why this runbook sentences of 9.3', () => {
+    expect(words.methodLine('scored')).toBe('Chosen by Weighted score.');
+    expect(words.methodLine('ai_shortlist')).toBe('Chosen by the AI from a shortlist.');
+    expect(words.decidedByCodeLine('scored')).toBe(
+      'Chosen by Weighted score. AI picks from a shortlist did not need the AI here: code was confident.',
+    );
+    expect(words.postureLine('guides_agent')).toBe('Attached automatically: a confident choice.');
+    expect(words.postureLine('people_only')).toBe(
+      'Attached for people only: the choice was not confident, so it is a checklist for people and never guidance for the agent.',
+    );
+    expect(words.postureLine('fallback')).toBeNull();
+    expect(words.guidanceLine(true, 'x')).toBe('The investigation was guided by this runbook.');
+    expect(words.guidanceLine(false, 'phishing', 'Phishing')).toBe('The investigation was guided by Phishing, not this runbook.');
+    expect(words.guidanceLine(false, 'phishing')).toBe('The investigation was guided by phishing, not this runbook.');
+    expect(words.guidanceLine(false, null)).toBe('The investigation was not given a runbook.');
+    expect(words.guidanceLine(null, null)).toBe('This case does not record which runbook guided its investigation.');
+    expect(words.scoredSummary(0.505, 0.4)).toBe('Score 0.505 against a bar of 0.40.');
+    expect(words.similarSummary(6.4, 2.1)).toBe('6.40 against 2.10 for the next runbook.');
+    expect(words.aiChoiceLine('Phishing', 'high')).toBe('AI choice: Phishing, high confidence.');
+    expect(words.aiFailureLine('budget', 'scored')).toBe('The AI could not answer (the AI budget for today is used up), so Weighted score chose.');
+    expect(words.aiFailureLine('parse', 'rules')).toBe('The AI could not answer (its answer could not be read), so Rules chose.');
+    expect(words.START_ANOTHER).toBe('Wrong runbook? Start another runbook.');
+  });
+
+  it('labels each factor (9.3)', () => {
+    expect(words.factorLabel({ name: 'rule', value: 'ssh_auth_failed', origin: null })).toBe('Rule ssh_auth_failed');
+    expect(words.factorLabel({ name: 'technique', value: 'T1110', origin: 'source' })).toBe('Technique T1110, reported by the source');
+    expect(words.factorLabel({ name: 'technique', value: 'T1110', origin: 'model' })).toBe('Technique T1110, from the investigation');
+    expect(words.factorLabel({ name: 'technique', value: 'T1110', origin: 'operator' })).toBe(
+      'Technique T1110, declared in Detection & Rules',
+    );
+    expect(words.factorLabel({ name: 'technique_family', value: 'T1110', origin: null })).toBe('Same technique family as T1110');
+    expect(words.factorLabel({ name: 'severity', value: 'high', origin: null })).toBe('Severity high or higher');
+    expect(words.factorLabel({ name: 'applies_when', value: null, origin: null })).toBe('Applies when matched');
+  });
+
+  it('words the strip, the Summary chip, Start runbook and Performance (9.8)', () => {
+    expect(words.stripLine(record())).toBe('Matched automatically');
+    expect(words.stripLine(SCORED)).toBe('Chosen by Weighted score');
+    expect(words.stripLine(SIMILAR)).toBe('Chosen by Similar description');
+    expect(words.stripLine(AI)).toBe('Chosen by the AI from a shortlist');
+    expect(words.stripLine({ ...AI, decided_by: 'scored' })).toBe('Chosen by Weighted score');
+    expect(words.stripLine(PEOPLE_ONLY)).toBe('Attached for people only');
+    expect(words.summaryChip(record())).toBeNull();
+    expect(words.summaryChip(null)).toBeNull();
+    expect(words.summaryChip(SCORED)).toBe('Weighted score');
+    expect(words.summaryChip(AI)).toBe('AI picks');
+    expect(words.summaryChip(PEOPLE_ONLY)).toBe('For people only');
+    expect(words.bestMatchLine(SCORED)).toBe('Best match by Weighted score · score 0.505');
+    expect(words.bestMatchLine(PEOPLE_ONLY)).toBe('Best match by Weighted score · score 0.25, for people only');
+    expect(words.bestMatchLine(SIMILAR)).toBe('Best match by Similar description');
+    expect(words.peopleOnlyCount(3)).toBe('3 for people only');
+  });
+
+  it('says the Compare, preview, editor and trial sentences (9.4 to 9.7)', () => {
+    expect(words.compareColumns('rules')).toEqual([
+      'Method',
+      'Guides the agent',
+      'For people only',
+      'Generic incident or none',
+      'Same as Rules',
+      'Model calls',
+    ]);
+    expect(words.compareModelCalls(18, 0.0123, false)).toBe('18 close calls would ask the AI, about $0.01');
+    expect(words.compareModelCalls(18, 0.0042, true)).toBe('18 close calls would ask the AI, about $0.0042 simulated');
+    expect(words.compareModelCalls(18, null, false)).toBe('18 close calls would ask the AI');
+    expect(words.compareCell({ title: 'Phishing', posture: 'people_only' })).toBe('Phishing, for people only');
+    expect(words.compareCell({ title: '', posture: 'none', needs_ai: true })).toBe('Close call');
+    expect(words.closeCallsLine(4)).toBe('Close calls: 4');
+    expect(words.AI_PREVIEW_NOTE).toBe('AI picks from a shortlist is previewed without the AI: close calls are counted, not decided.');
+    expect(words.WARNINGS_HEADING).toBe('Worth checking');
+    expect(words.RULES_PATTERN_HINT).toMatch(/^Start a value with pattern: to match rule names/);
+    expect(words.trialMethodLine('scored')).toBe('Cases are matched by Weighted score, the selection method when the trial started.');
+    expect(words.trialStartMethodLine('scored')).toBe('Cases are counted with the selection method in force, Weighted score.');
+  });
+
+  it('reads a selection record only when it is shaped like one', () => {
+    expect(words.selectionOfReason({ tier: 3, matched: [], missed: [], tie: false })).toBeNull();
+    expect(words.selectionOfReason(null)).toBeNull();
+    expect(words.selectionOfReason({ tier: 3, selection: { method: 'scored' } })).toBeNull();
+    expect(words.selectionOfReason({ tier: 3, selection: SCORED })).toBe(SCORED);
+  });
+
+  it('never says choosing a runbook leaves the verdict alone, and keeps the copy rules', () => {
+    const all = everySentence();
+    expect(all.length).toBeGreaterThan(100);
+    for (const text of all) {
+      expect(text, text).not.toMatch(/never changes the verdict|does not change the verdict|leaves the verdict/i);
+      expect(text, text).not.toMatch(/[\u2013\u2014]/);
+      expect(text, text).not.toMatch(/playbook/i);
+    }
+  });
+});
