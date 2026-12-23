@@ -546,17 +546,36 @@ new window). Only a safe href becomes a link (`safeRouteHref`: a hash route, a
 same-origin path or an http(s) URL); anything else renders the title as text, the row
 action disabled, or the Settings row without a link.
 
+**Fact grammar (Round 21).** A case or system fact is never a chip. A state is a glyph and
+words with no border, fill or padding (`CaseStatus`, `SeverityWord`, `OutcomeWord`,
+`AiVerdictWord`, `DispositionWord`, `UrgencyWord` in `soc/components/fact-words.tsx`). A number
+is a tabular figure: `RiskFigure` reads "Risk 21 Low", the label muted, the number in the
+foreground ink and the band word in the band's text colour, by the one rounding rule the risk
+explanation uses (`displayScore`, `displayBand`); `ConfidenceFigure` is a plain "55%" with no
+colour, since the product defines no confidence bands. A chip is kept for labels and tags only
+(a category, a kind, the Analyst provenance tag, a tag on a case). A system state is a
+`StatusDot` from `soc/components/system-states.ts`: neutral when healthy or in progress, coloured
+only for an exception; a running job keeps the info tone. An outcome always draws its actor
+glyph (a person, the AI or a question mark for an outcome not recorded), never a severity glyph,
+so a reader sees who decided before reading the words; a disposition nobody has classified keeps
+its own glyph and axis colour. The retired chips (`OutcomeBadge`, `AiVerdictChip`, `RiskBadge`,
+`VerdictBadge`, `DispositionBadge`, `ConfidenceBadge`, `UrgencyPill`, `StatusBadge`,
+`AutoClosedBadge`) stay exported for one release, and the fact grammar guard
+(`soc/__tests__/fact-grammar.guard.test.ts`) holds their remaining uses to an exact ratchet.
+
 **Case status.** A case's lifecycle status is `CaseStatus` everywhere it shows (Round 19):
 the status glyph and sentence-case words ("Investigating", "On hold", "Open · awaiting
 analyst"), no chip and no colour, `size="sm"` in a cell or row and `size="md"` in a record
-header. An ended case shows its outcome instead (the filled disposition badge); the AI
-verdict is an outline chip. `StatusBadge`, the tinted chip, has no page left (the chat
-tables and the case's WhyPanel moved at the Round 19 integration); it stays exported for one
-release.
+header. An ended case shows its outcome instead, its actor glyph and words (`OutcomeWord`);
+the AI verdict is the AI glyph and words (`AiVerdictWord`), labelled "AI verdict" where it
+could be mistaken for a person's outcome (Round 21). `StatusBadge`, the tinted chip, has no
+page left (the chat tables and the case's WhyPanel moved at the Round 19 integration); it
+stays exported for one release.
 
 **Severity in rows (Round 19, D43).** A row on Cases, Logs, case Evidence or a chat table
 shows severity as `SeverityWord`: the band's glyph and word in the band's text colour, no
-tinted chip. A log row's level is `LogLevelBadge` (`soc/components/logs/LogLevelBadge.tsx`),
+tinted chip. A record header's meta strip uses `SeverityWord` too ("Critical severity", Round
+21). A log row's level is `LogLevelBadge` (`soc/components/logs/LogLevelBadge.tsx`),
 which renders `SeverityWord` and keeps the source's own reading in its tooltip ("Severity 12
 on this source's 0 to 15 scale."), so a source's scale is never lost; the word, never the
 colour alone, carries the meaning.
@@ -572,7 +591,12 @@ one with the reason beside it.
 
 **Status and actions.** A status is a `StatusDot`: a 6px dot and words, coloured only
 when it is not the healthy default ("Needs key", "Unsupported"); "Ready" and "Active"
-are the default and are not badged. Row actions are `RowActions`: neutral ghost icons
+are the default and are not badged. The system vocabularies live in
+`soc/components/system-states.ts` (Round 21): a worker reads the Health page's words and
+tones (Running, Paused and Off neutral, Failing critical, Stopped warning); a job is neutral
+when queued, succeeded or cancelled, the info tone while it runs, warning when partial and
+critical when failed; a proposal's decided status is neutral and an expiry warning; a tuning
+rule's Needs attention is warning and its other states neutral. Row actions are `RowActions`: neutral ghost icons
 named by their label (also the tooltip), with destructive ones neutral at rest and red
 only on hover, keyboard focus and in their confirm dialog; the row menu is named for
 its row ("More actions for CASE-000048") and lists destructive actions last. Row action
@@ -720,8 +744,10 @@ loaded in the queue shares it (`sharedCaseNumberPrefix`, at least two rows), so 
 left on screen still tell any two rows apart; a template with a date after the sequence, a
 yearly reset across years or a changed prefix keeps every number whole. A status lozenge cut to "Investigat..." hides
 the one word the row exists to show. A secondary fact that adds to the title stays in the row's
-accessible name. The word carries severity; a left rail only reinforces it (solid for
-critical and high, dashed for medium, none below). Hover, keyboard focus, selected (checked box and a
+accessible name. The word carries severity. A left rail marks a Critical or High case
+nobody has responded to yet, by the SLA response rule (Round 21, `queueRail`); that fact is
+also in the row's accessible name ("awaiting a first response"), the severity word's title and
+the page help, so the rail is never the only place it is said. Hover, keyboard focus, selected (checked box and a
 light tint) and open (a stronger tint, a primary edge rail and `aria-current`) never
 look alike. Labels and titles are sentence case, never tracked capitals. Panels inside a
 resizable pane lay out against the pane width with container queries, not the viewport.
@@ -749,14 +775,15 @@ glyph; for a role that may do bulk work it becomes the row checkbox on hover and
 and stays the checkbox while anything is selected or a bulk job runs, and always on a
 touch screen (a role with no bulk action keeps the glyph). Line one is the title (one
 line, its full value accessible) and the age; line two the severity word, "Risk N", the
-case number, and either the status of an open case or the outcome badge of a case that
-ended, never both, with the owner monogram at the end. "Risk N" is neutral
-(`text-foreground/80`): the severity word and the rail carry the row's colour, and the
+case number, and either the status of an open case or the outcome (its actor glyph and
+words) of a case that ended, never both, with the owner monogram at the end. "Risk N" is neutral
+(`text-foreground/80`): the severity word (and, on an unanswered Critical or High case, the
+rail) carries the row's colour, and the
 risk keeps its band colour in the case header and in the inspector's Signal section. It
 wears the risk explainer's mouse-only row hover card, with no focusable content inside
 the row; the row's accessible name carries the number. While the AI investigates a case,
 its run mark takes the status glyph's place inside the status node (before the outcome
-badge on a case that ended), never the case chat glyph's slot before the age, so a row
+on a case that ended), never the case chat glyph's slot before the age, so a row
 can show both, and the row's accessible name says so. The runbook chip and the source
 fact are not on the row. A compact density is one line. The
 list is one tab stop with a roving focus (↑/↓ or J/K move and open, X or Space select,
@@ -800,8 +827,9 @@ are added on each case, never collected in bulk.
 
 **Case outcome.** Status answers "where is the work", the outcome answers "what was it"
 and the AI verdict answers "what did the model think"; the three never share a style
-(status is glyph and text, the outcome a filled disposition badge with an `Analyst`
-tag, the AI verdict an outline chip with the AI glyph). Once an analyst classifies a
+(status is its glyph and words, the outcome its actor glyph and words in the disposition's
+colour with an `Analyst` tag, the AI verdict the AI glyph and words; Round 21, the fact
+grammar). Once an analyst classifies a
 case (the classification history entry, exactly as the ground-truth authority reads
 it), the classification is the headline ("Closed as false positive") and the AI verdict
 stays as a labelled secondary line. On a case the AI agent closed, a recorded auto-close
@@ -824,11 +852,11 @@ options" menu (copy link, open in new tab), the inspector toggle (`]`) and Back.
 alone; Take action shows as an icon named for assistive technology; and the header has one
 overflow menu: More options hides and Take action holds the case link (Copy link, Open in
 new tab) as its last group. The meta strip never wraps: the case number with its copy control, severity,
-the status while the case is open or its outcome once it ended, the Risk chip (its
-explanation on hover or click), the AI verdict (explained the same way) with the live AI
+the status while the case is open or its outcome once it ended, the risk ("Risk 21 Low",
+its explanation on hover or click), the AI verdict (explained the same way) with the live AI
 run chip after it, the owner (its one editable home, opened with M), the SLA while open
 and the review chip while an auto-close review waits. As the pane narrows, items give way
-by container query, never the viewport: the Risk chip below 30rem, the long severity
+by container query, never the viewport: the risk below 30rem, the long severity
 label and the outcome's `Analyst` tag below 36rem (its word is still read aloud), the
 verdict below 40rem (below 48rem while the AI run chip shows: below those widths, beside
 the longest status words, it would sit at its floor), the owner's name and the review
@@ -836,7 +864,7 @@ chip below 44rem, the SLA below 52rem. The owner's
 monogram never hides, and the case number never hides. On a short line the owner's name
 gives way first, whole: a name that would show cut is hidden (the monogram stays, with the
 full name as the owner button's hover title) and comes back on a new owner or once the
-strip has grown by the name's width; then the verdict's words down to the chip's 5rem floor (its label and
+strip has grown by the name's width; then the verdict's words down to the verdict's 5rem floor (its label and
 confidence keep their width), then the start of a long case number, and the status words
 or the outcome give way last, only once the others are at their minimum: on a phone-width
 strip, where the owner's name and the verdict are already hidden, a long case number and
@@ -846,9 +874,9 @@ number longer than twelve characters ends in a middle ellipsis on a short line, 
 first five characters and its last six ("CASE-…000041"), and takes the room of 20
 characters at most; its whole value is its hover title and what assistive technology reads.
 The default template's numbers ("CASE-000046") never shrink. The
-outcome badge is never cut: when the outcome gives way, the `Analyst` tag drops whole first
+outcome is never cut: when the outcome gives way, the `Analyst` tag drops whole first
 at any pane width (a long case number leaves the line short on a wide pane too), then the
-badge's words end in an ellipsis inside its whole border, and the whole outcome is its hover
+outcome's words end in an ellipsis after its glyph, and the whole outcome is its hover
 title. A review
 sample has no band in the header: its sentence is the review chip's hover and the
 Summary's first block. Tags, the campaign, Ask AI about the case and the Sample mark live
@@ -1160,10 +1188,10 @@ a viewer who may manage users sees it.
   again every 3 s.
 - **Queue row mark.** The ring and "AI working" or "AI queued" in the row's status node
   (see the queue above). The words always show. In a queue narrower than 30rem the status
-  words give way to the run's words while it runs (the outcome badge of a case that ended
+  words give way to the run's words while it runs (the outcome of a case that ended
   does the same), and so does the severity word at the start of line two, so the words
   never run under the owner monogram; the row's accessible name keeps all three, the
-  leading glyph and the rail keep the severity, and the case header still shows the
+  leading glyph keeps the severity, and the case header still shows the
   status. It is decorative for assistive technology: the row's accessible
   name ends with "AI investigation running" or "AI investigation waiting". It carries no
   elapsed time: the row is drawn again only when its run changes, so a time in the name

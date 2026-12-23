@@ -719,8 +719,8 @@ kill-chain order), **Activity** (the detection window and the case clock on two 
 with their own scales; **How this case was built** opens the six-stage story with Risk
 Assigned and Decision in a sheet, see §11), **Scope** (the values the case's events name,
 with counts, read after first paint only with `sources:read`) and **Related cases** (the
-triage read's `related` cases and the campaign). The header keeps the current values as
-chips; the Summary draws the instrument behind them and never repeats them as values),
+triage read's `related` cases and the campaign). The header keeps the current values;
+the Summary draws the instrument behind them and never repeats them as values),
 **Evidence**
 (`evidence`: **What happened**, entities, Threat context, related cases and the
 signature baseline), **AI investigation** (`investigation`: the AI assessment, the

@@ -19,9 +19,9 @@ policy (see [Deterministic decisions](../concepts/deterministic-decisions.md)).
 
 On a case:
 
-- the **Risk** chip in the case header and the risk meter in the case facts' **Signal**
+- the **Risk** in the case header and the risk meter in the case facts' **Signal**
   section;
-- the **AI verdict** chip, which shows how the code decided;
+- the **AI verdict**, which shows how the code decided;
 - the **severity**, the **priority** and the **SLA** phrase;
 - the investigation cost in the case facts' **Record** section, which opens every AI
   call on the case with its own rates.
@@ -208,7 +208,7 @@ configuration.
 
 ## The decision
 
-The **AI verdict** chip explains what the code decided. The code compares the AI's
+The **AI verdict** explains what the code decided. The code compares the AI's
 verdict, its confidence and the risk score with the policy for that verdict:
 
 - the case closes only when the policy is on for the verdict, the confidence is at
