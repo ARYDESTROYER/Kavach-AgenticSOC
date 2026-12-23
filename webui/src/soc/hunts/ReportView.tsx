@@ -6,8 +6,8 @@
  * mark and one-line summary, then when it ran (`ranLine`, the zone once), reads used of the cap
  * (Explain), time, cost when the answer carries it, history days, partial flags and trimming
  * steps as sentences; the download menu (NDJSON, CSV). Then five panels (Round 21 UIG2-D14),
- * each an h3 under the report's h2: Sources reviewed (one row per source), Leads (rows divided
- * by hairlines, each lead an h4), Methods (method, outcome, ABLE hypothesis in a disclosure,
+ * each an h3 under the report's h2: Sources reviewed (one row per source), Leads (rows, each
+ * with one rule, its footer's, each lead an h4), Methods (method, outcome, ABLE hypothesis in a disclosure,
  * reads, the query per source with Copy and Open in Logs), Random review (strata, allocation
  * Explain, seeds) and Data problems; then the count of suppressed findings.
  *
@@ -287,8 +287,10 @@ function ReportBody({
 
       <Panel title="Leads" level={3} count={leads.length} padding="none" titleId="hunt-report-leads" data-testid="hunt-report-leads">
         {leads.length ? (
-          // Leads are rows divided by hairlines (UIG2-D14); each lead is an h4 under this h3.
-          <div className="divide-y divide-border/70 border-t border-border/70">
+          // Leads are rows (UIG2-D14), each an h4 under this h3. Each lead's footer keeps its top
+          // rule and the rows draw no divider of their own beside it, so one hairline separates a
+          // lead from its footer, never two stacked rules (SIGNOFF W8, review UX-10).
+          <div className="border-t border-border/70" data-testid="hunt-report-lead-list">
             {leads.map((lead) => (
               <LeadCard key={lead.lead_id} lead={lead} ctx={ctx} onChanged={onLead} headingLevel={4} />
             ))}
