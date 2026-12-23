@@ -12,22 +12,14 @@ import { progressKey, seenMirrorKey } from '../storage';
 import { TourStart } from '../TourStart';
 import { env, resetEnv, sonnerModule } from './harness';
 
-const gate = vi.hoisted(() => ({ fail: false }));
-
 vi.mock('../../prefs', async () => (await import('./harness')).prefsModule);
 vi.mock('../../auth', async () => (await import('./harness')).authModule);
 vi.mock('sonner', async () => (await import('./harness')).sonnerModule);
-vi.mock('../../whats-new/OnboardingHosts', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../whats-new/OnboardingHosts')>();
-  return {
-    ...real,
-    loadTourHost: () => (gate.fail ? Promise.reject(new Error('chunk')) : Promise.resolve({ default: () => null })),
-  };
-});
+// The host chunk: a stub (the failure case swaps in a load that fails, as a lost chunk does).
+vi.mock('../TourHost', () => ({ default: () => null }));
 
 beforeEach(() => {
   resetEnv();
-  gate.fail = false;
   window.sessionStorage.clear();
   window.localStorage.clear();
   sonnerModule.toast.error.mockReset();
@@ -50,12 +42,24 @@ describe('startTour', () => {
   });
 
   it('says so when the tour could not load', async () => {
-    gate.fail = true;
-    expect(await startTour('logs')).toBe(false);
-    expect(getTourRequest()).toBeNull();
-    expect(sonnerModule.toast.error).toHaveBeenCalledWith('The tour could not load', {
-      description: 'Check your connection and try again.',
+    // A fresh module graph whose host chunk fails to load (the stub above is cached).
+    vi.resetModules();
+    vi.doMock('../TourHost', () => {
+      throw new Error('chunk');
     });
+    try {
+      const fresh = await import('../entry');
+      const hosts = await import('../../whats-new/OnboardingHosts');
+      const { toast } = await import('sonner');
+      expect(await fresh.startTour('logs')).toBe(false);
+      expect(hosts.getTourRequest()).toBeNull();
+      expect(toast.error).toHaveBeenCalledWith('The tour could not load', {
+        description: 'Check your connection and try again.',
+      });
+    } finally {
+      vi.doUnmock('../TourHost');
+      vi.doMock('../TourHost', () => ({ default: () => null }));
+    }
   });
 });
 

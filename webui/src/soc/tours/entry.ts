@@ -3,15 +3,17 @@
  *
  * Lazy: imported by the entry points (the Help Center panel, search, page help, Case
  * Manager, the Chat prompt library, What's new) and by the host, never by the entry chunk.
- * It reads the catalogue, the request store and the host loader of the entry gate module,
- * the onboarding helpers and the tour's browser storage; never the host or the definitions,
- * so an entry point stays small.
+ * It reads the catalogue, the request store of the onboarding hosts module, the onboarding
+ * helpers and the tour's browser storage, and it holds the host loader; never the host or
+ * the definitions, so an entry point stays small. The hosts module imports the loader from
+ * here, so the two (and what they share) build as one small chunk: an entry point and the
+ * entry gate then name one chunk, not two, and first paint carries one name fewer.
  */
 import * as React from 'react';
 import { toast } from 'sonner';
 
 import { useOptionalPrefs } from '../prefs';
-import { getTourRequest, loadTourHost, setTourRequest, subscribeTour } from '../whats-new/OnboardingHosts';
+import { getTourRequest, setTourRequest, subscribeTour } from '../whats-new/OnboardingHosts';
 import { tourAvailable as catalogAvailable, tourEntry, type TourId } from './catalog';
 import { TOUR_COPY } from './copy';
 import type { HasPermission } from '../onboarding';
@@ -23,6 +25,9 @@ export { tourMinutesText } from './copy';
 export function tourAvailable(id: TourId, has: HasPermission): boolean {
   return catalogAvailable(id, has);
 }
+
+/** The tour host chunk (the engine and the tours); never the release notes. */
+export const loadTourHost = () => import('./TourHost');
 
 let lastSeq = 0;
 

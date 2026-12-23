@@ -217,7 +217,6 @@ import { CaseHeaderMeta } from './casedetail/CaseHeaderMeta';
 import { FactsRail } from './casedetail/FactsRail';
 import { shortcutBlocked } from './casedetail/keyboard';
 import { CASE_SHEET_ATTR, CASE_SHEET_PROPS, blockingDialogOpen, inCaseSheet } from './casedetail/caseSheet';
-import { TOUR_STEP_ATTR } from '../tours/attr';
 import { isAgentClosedCase, keepAdvisoryBands } from './casedetail/queue';
 import {
   REVIEW_MENU_LABEL,
@@ -2106,8 +2105,10 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
       const dialog = target?.closest('[role="dialog"]');
       // Round 21 (TOUR-D25): a guided tour step is non-modal and tells the person to press
       // Alt+1 to Alt+6 and ] while focus is on it, so those keys typed in a step act on the
-      // case; every other key typed in a step belongs to the step.
-      const tourKey = Boolean(dialog?.hasAttribute(TOUR_STEP_ATTR)) && (event.altKey || event.key === ']');
+      // case; every other key typed in a step belongs to the step. The attribute is
+      // `TOUR_STEP_ATTR` (tours/attr.ts), written out so the case chunks never load a tour
+      // chunk; a test holds the two equal.
+      const tourKey = Boolean(dialog?.hasAttribute('data-tour-step')) && (event.altKey || event.key === ']');
       if (dialog && !tourKey && !dialog.contains(titleRef.current) && !(event.altKey && dialog.hasAttribute(CASE_SHEET_ATTR))) return;
       // A different modal surface (a palette, another dialog) owns the keyboard; the case's
       // own side sheets do not.

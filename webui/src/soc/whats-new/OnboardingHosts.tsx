@@ -10,7 +10,8 @@
  * (focus returns there) and whether to resume from the step kept in `sessionStorage`. Setting
  * a request wakes the entry gate ({@link wakeTourHost}), so the hosts mount for an account
  * with nothing else pending. The store lives here, not in the entry module, so first paint
- * carries only the gate's flag (measured in `TOUR/AS-BUILT.md`).
+ * carries only the gate's flag; the tour host loader comes from `tours/entry.ts`, so this
+ * module and the start module build as one chunk (both measured in `TOUR/AS-BUILT.md`).
  *
  * The conditions are the gate's, split per host: the What's new host when the marker differs
  * from the newest update, the preferences were read and the personal switch is on; the tour
@@ -20,6 +21,7 @@
 import * as React from 'react';
 
 import { usePrefs } from '../prefs';
+import { loadTourHost } from '../tours/entry';
 import { loadWhatsNew, wakeTourHost, WHATS_NEW_LATEST } from './WhatsNewGate';
 
 export interface TourRequest {
@@ -50,9 +52,6 @@ export const setTourRequest = (next: TourRequest | null): void => {
   if (next) wakeTourHost();
   tourListeners.forEach((listener) => listener());
 };
-
-/** The tour host chunk (the engine and the tours); never the release notes. */
-export const loadTourHost = () => import('../tours/TourHost');
 
 // A failed load resolves to a component that renders nothing, so nothing throws.
 const WhatsNewHost = React.lazy<React.ComponentType>(() =>
