@@ -72,6 +72,7 @@ import type { AuditPage, AuditRecord } from '@/lib/types-audit';
 import { TooltipProvider } from '@/ui/tooltip';
 import { RouterProvider } from '@/soc/router';
 import Audit from '@/soc/pages/Audit';
+import { routeLoadingLabel } from '@/soc/nav';
 
 import { page, rec, rows } from './audit-fixtures';
 
@@ -327,7 +328,8 @@ describe('Audit log: states', () => {
   it('shows the shared loading state first', () => {
     h.list.mockReturnValue(new Promise(() => {}));
     renderAudit();
-    expect(screen.getByText('Loading the audit log')).toBeInTheDocument();
+    // The route fallback's words (routeLoadingLabel), so the hand-over reads as one wait.
+    expect(screen.getByRole('status', { name: `Loading ${routeLoadingLabel('audit')}` })).toBeInTheDocument();
   });
 
   it('offers a wider range when the view has no events, in the words of its scope', async () => {

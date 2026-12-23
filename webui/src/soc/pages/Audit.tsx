@@ -796,7 +796,8 @@ function AuditLog({ onNavigate }: AuditProps) {
 
   let body: React.ReactNode;
   if (firstLoad) {
-    body = <RegionLoadingState page="audit" primary label="Loading the audit log" layout="table" shape="rows" shapeRows={8} />;
+    // The route fallback's words, so the hand-over reads as one wait (UIL L3, L5).
+    body = <RegionLoadingState page="audit" primary label="Loading audit log" layout="table" shape="rows" shapeRows={8} />;
   } else if (error && !sameRead) {
     // The rows on screen belong to another view: never show them under this one.
     body = loadError;
