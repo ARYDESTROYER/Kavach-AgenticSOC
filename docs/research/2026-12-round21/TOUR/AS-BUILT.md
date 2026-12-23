@@ -246,3 +246,93 @@ Checked in the same run: the ring is on top of its anchor on every ringed step
 * **AGENTS.md:** layout lines for `webui/src/soc/tours/**` and `webui/src/soc/onboarding.ts`, the
   three `misc` keys and the stamps in the models line, `prefs_bucket_id` in the routes line, and
   `WhatsNewGate` becoming `OnboardingGate` once part 2 lands.
+
+## Review
+
+Two independent reviews of `6b112d1d` (contract, correctness and the non-negotiables; experience,
+copy, accessibility, loading and grammar on a seeded Demo with scratch wiring). Each finding was
+verified here, by reading the code and with a test that fails on `6b112d1d` where a test can hold
+it. The fixes are commits `c9711717` (backend and docs), `5cfe3911` (host and runner) and
+`d9ed56c3` (offer toast, step, sheet and switch).
+
+### Verdicts
+
+| Id | Verdict | Resolution |
+|---|---|---|
+| TOUR1-R1 | Confirmed | Measured here: 20,000 distinct items took 2.5 s and 100,000 took about 60 s. `_normalise_tours_seen` now walks the list from its end with a set and stops at the newest 30, the same result in linear time; `test_a_long_seen_list_is_normalised_in_linear_time` sends 100,000 items with a repeat and holds the order and a 0.5 s bound (it failed at 59.7 s before the fix). |
+| TOUR1-R2 | Confirmed | A request that cannot start (unknown, unavailable, or no steps for the viewer) now ends a running tour through the reducer (`CLOSE`), so focus returns, progress is cleared and nothing is left polling; test "ends a running tour cleanly when a request with no steps arrives". |
+| TOUR1-R3 | Confirmed | The focus holder is taken when the first step opens (the showing effect, once a run), not when the request arrives, as TOUR-D20 says; a holder inside a step is ignored. Test "returns focus to what held it when the first step opened". |
+| TOUR1-R4 | Confirmed | The offer toast closes itself on a `hashchange` to Chat and, checked every second, once `#socMain` is gone; without the shell its buttons only close it (no preference write, no request). The host's deferred unmount also dismisses the toast when the shell is gone, and keeps it when only the host unmounts. Three tests in `tour-offer.test.tsx`; in the browser the toast was gone after a move to Chat. |
+| TOUR1-R5 | Confirmed | A pause writes the paused tour's step whenever the stored progress belongs to another tour or version (the last shown step of the same tour is kept). Test "records the paused tour's step over another tour's progress". |
+| TOUR1-R6 | Confirmed | The two `configuration.md` rows name their formats in words with an example (`console.1`, `console:3`); the knowledge corpus is regenerated (1,530 chunks) and reads them whole. The older `builtin:<name>` row has the same stripping and predates TOUR; left as it is. |
+| TOUR1-R7 | Confirmed | New tests kill the surviving mutations: Next tour chains with the marker and the same invoker (M20), no offer without a definition (M27) or for an unavailable tour (M39), the sheet layout's ring has no dim (M35), plus R2 (M29) and R5 (M28). The race is fixed: the preparing effect clears a pending navigation that has already landed, so moving away within the first 100 ms pauses instead of blocking; test "pauses, not blocks". |
+| TX-1 | Confirmed | A step with no anchor and no fallback is centred by design: the runner shows it with `missing: false` and never removes it as optional (a null anchor with a fallback still reads as missing). Runner and host tests; in the browser the welcome step showed at once, focused, without the missing line. |
+| TX-2 | Confirmed | The opening line names a page only while a page or a case the tour opened is on its way (`Run.opening`, set by the view rule and the triage case opening, cleared when the next step resolves). A wait on the person's page keeps the buttons inert and shows no line. A step shown as missing looks once more after a modal closes without the four second wait. The pinned host test now covers the same page wait; new tests cover the case opening line and the dialog resume. |
+| TX-3 | Confirmed | While a step shows, the host reads the target's box once a frame and re-places the ring and card only when it changed. Test "moves the ring when its anchor moves without resizing"; in the browser, folding the navigation with Ctrl+B moved the ring to the 64 px rail. |
+| TX-4 | Confirmed | `showOfferToast` passes `!border-0 !bg-transparent !p-0 !shadow-none` for the toaster's own box, and the card keeps the surface's 10 px `rounded-lg` (no `rounded-xl`) and fills the toast on a phone. In the browser: the toast's box has no background, border or radius, and the card is the one 10 px frame at 1440 and 390, light and dark. |
+| TX-5 | Confirmed | The step's Back, Next, Done and Next tour carry the house busy style (`aria-disabled:cursor-not-allowed aria-disabled:opacity-50`, exported as `BUSY_INERT` from `TourCard.tsx`); test in `tour-card.test.tsx`. |
+| TX-6 | Confirmed | The `tours-auto` section has `scroll-mt-24`; in the browser at 390 px its top lands at 96 px, below the 56 px bar. Assertion in `customization.tours.test.tsx`. |
+| TX-7 | Confirmed | The sheet's content is `mx-auto w-full max-w-xl`; at 1280 by 450 the sheet is full width and its content 576 px, centred. Assertion in `tour-card.test.tsx`. |
+| TX-8 | Confirmed, no change | SPEC 5.6 says a first step shows nothing until it resolves; left for a ruling. With TX-1 a centred first step (the Console welcome) shows at once; part 2's anchor audit should make every first step resolve at once. |
+| TX-9 | Confirmed, no change | The switch help and the pause toast are SPEC 5.9 and 6.10 copy, which is final, and promise the Help Center panel and the search group of part 2. In part 1 nothing can start a tour, so the pause toast cannot show; the switch help is visible. Left for a ruling, and for part 2: the gate must not merge without the Help Center panel and the palette group. |
+| TX-10 | Confirmed, no change | The palette lists a section before its anchors by design (`allJumpTargets`), and SPEC 5.9 gives the section the tour keywords; dropping them deviates from the SPEC. Left for a ruling. |
+| TX-11 | Confirmed, no change | Don't show again writes the switch off without a confirmation; a confirmation toast needs new copy (SPEC 6.10 is final). Left for a ruling. |
+| TX-12 | Confirmed | The step heading takes `rounded-sm` with a 2 px offset ring on the popover colour; test in `tour-card.test.tsx`. |
+| TX-13 | Confirmed, no change | The ring grows 4 px as SPEC 5.6.2 says; on a phone it touches the page title in the top bar. Cosmetic; left as specified. |
+| TX-14 | Confirmed, before TOUR | The forced colours Switch thumb and primary Button edge are shared primitives; handed to UIG1 or UIG2 (the reviewer's fix: `forced-colors:bg-[ButtonText]` on the thumb, `forced-colors:data-[state=checked]:bg-[Highlight]` on the track, `forced-colors:border forced-colors:border-[ButtonText]` on the Button base). |
+
+### Deviations added by the fixes
+
+* **The opening line (TOUR-D10).** It shows only while a page or a case the tour opened is on its
+  way; a wait for an anchor on the person's page shows no line, and the inert buttons carry the
+  wait. "Opening Logs…" on Logs was not true.
+* **A centred step by design.** The runner gains a row: RESOLVED none on a step with no anchor and
+  no fallback shows it centred with no missing line, optional or not.
+* **Resume of a missing step.** After a modal dialog closes, a step already shown as missing looks
+  once more without the four second wait (SPEC 5.5 restarts the wait on every resume).
+* **A refused request ends the running tour.** SPEC 5.6 says the request is cleared and nothing
+  shows; the running tour now ends as closed instead of being dropped.
+
+### Measurements and gates after the fixes
+
+* Stamped `npm run build` (`TLSOC_VERSION=0.2.2`, `testing`, the 40 character id of `d9ed56c3`,
+  an ISO date): entry chunk **310,091 B**, 0 B added, as before. `bundle-first-paint` with
+  `REQUIRE_DIST_BUILD=1`: 36 of 36. The built CSS holds every new class.
+* Host modules: the five changed files minify from 17,387 B to 19,020 B (+1,633 B, esbuild, one
+  module at a time), so the host chunk measured at 26,571 B in part 1 lands near 28,200 B, under
+  the 34,000 B ceiling. Part 2 measures it on the integrated tree.
+* Backend: `test_round21_tour_prefs.py` (20), with `test_round16_whats_new`, `test_user_prefs`,
+  `test_round19_appearance_prefs`, `test_audit_record_fields`, `test_app_knowledge` and
+  `test_route_auth_coverage`: 502 passed, proxy and AWS variables unset. Ruff (the CI fatal set)
+  clean on the changed files.
+* Console: the 13 tour files 144 passed (`tour-offer` 27, `tour-host` 37, `runner` 15,
+  `tour-card` 9, the others unchanged), `customization.tours` 3; with the What's new suite and the
+  five `CustomizationSection` suites 237 passed in 26 files, zero stderr. The console grammar,
+  copy spelling, loading language, popover name and relative time guards pass. `tsc --noEmit`
+  and eslint on the changed files clean; `npm run gates` passed; `check:types` without drift.
+* Docs: `check_docs.py` (102 pages), `docs:check`, `build_app_knowledge.py --check` (1,530
+  chunks) and `check_version.py` pass.
+* No added line or commit message since `e5109aaf` carries an em or en dash; the spine diff
+  against `92ace0fe` is empty.
+
+### Browser check
+
+On a seeded Demo started from this worktree and a scratch copy of the Console outside the
+repository with temporary wiring (the host mounted beside the What's new gate, a four step
+fixture tour with two centred steps, and two shell aliases), light and dark, 1440 and 390,
+`deviceScaleFactor` 2, plus 1280 by 450: the offer toast is one 10 px frame; Take the tour
+dismisses it and the centred welcome step shows at once with focus on its heading and no
+missing line; the navigation step's ring follows the fold to the rail; the sheet's content stays
+576 px wide on the short window; the Settings anchor lands below the top bar on a phone; the
+offer goes on a move to Chat. The screenshots stay in the fixer's scratch area; they show
+fixture copy and are not for the release notes. The Demo, the scratch server and the temporary
+`backend/.venv` link were stopped and removed; the ignored link the contract review saw is gone.
+
+### Left for the orchestrator
+
+* The rulings above: TX-8 (a first step that waits shows nothing), TX-9 (the switch help and the
+  pause toast name part 2 entry points), TX-10 (the section keywords) and TX-11 (no confirmation
+  for Don't show again).
+* The entry allowance for part 2 is unchanged by the fixes: the best measured gate is +351 B
+  against 350 B (hand-off above).
+* TX-14 for UIG1 or UIG2.
