@@ -439,8 +439,8 @@ normalised when read (a bad value is removed, never rejected):
 | `misc.dismissed_intros` | Ids of the introductory notes the user dismissed (lower-case ids, at most 50) |
 | `misc.whats_new_seen` | The newest release-notes update id the user has seen in **What's new** (the same id grammar); absent means the account predates the feature, so the welcome shows once |
 | `misc.whats_new_auto` | `false` turns off the **What's new** welcome after updates (**Show What's new after updates**); absent means on |
-| `misc.tours_seen` | The guided tours the user finished, each as `<tour>.<version>` (at most 30, newest kept); a tour closed early is not listed |
-| `misc.tours_offer` | The one-time offer of a guided tour, `<tour>:<times left>` (1 to 3); absent means no offer is pending |
+| `misc.tours_seen` | The guided tours the user finished, each as the tour id and its version, such as `console.1` (at most 30, newest kept); a tour closed early is not listed |
+| `misc.tours_offer` | The one-time offer of a guided tour: the tour id and the showings left (1 to 3), such as `console:3`; absent means no offer is pending |
 | `misc.tours_auto` | `false` turns off the one-time tour offer (**Offer guided tours**); absent means on |
 
 A change to `dashboards_hidden`, `dismissed_intros`, `whats_new_seen` or `tours_seen` is

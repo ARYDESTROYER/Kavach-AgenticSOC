@@ -157,6 +157,33 @@ def test_tour_keys_are_normalised_on_load() -> None:
     assert UserPrefs().tours_auto is True and UserPrefs().tours_seen == [] and UserPrefs().tours_offer is None
 
 
+def test_a_long_seen_list_is_normalised_in_linear_time() -> None:
+    """Review TOUR1-R1: a long list of distinct valid items is cut to the newest 30 in
+    order without quadratic work (the old normaliser took seconds at 20,000 items)."""
+    import time
+
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    items = [f"t{letters[i // 26 // 999 % 26]}{letters[i // 999 % 26]}{letters[i % 26]}.{i % 999 + 1}"
+             for i in range(100_000)]
+    # A repeat near the end keeps only its last position.
+    repeated, last = items[-5], items[-1]
+    items += [repeated, last]
+    expected: list[str] = []
+    for item in reversed(items):
+        if item not in expected:
+            expected.append(item)
+        if len(expected) == MAX_TOURS_SEEN:
+            break
+    expected.reverse()
+    started = time.perf_counter()
+    kept = UserPrefs(misc={TOURS_SEEN_PREF_KEY: items}).tours_seen
+    elapsed = time.perf_counter() - started
+    assert kept == expected
+    assert len(kept) == MAX_TOURS_SEEN and kept[-2:] == [repeated, last]
+    assert len(set(kept)) == MAX_TOURS_SEEN
+    assert elapsed < 0.5, elapsed
+
+
 def test_a_null_offer_clears_the_key() -> None:
     client, api = _client()
     with client:

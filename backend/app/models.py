@@ -1279,17 +1279,24 @@ TOUR_OFFER_NEW_ACCOUNT = "console:3"
 def _normalise_tours_seen(value: Any) -> list[str] | None:
     """``misc.tours_seen``: ``<tour>.<version>`` strings; a repeated value keeps only its
     last position; the newest :data:`MAX_TOURS_SEEN` are kept. ``None`` for a non-list
-    (the key is then removed); invalid items are dropped."""
+    (the key is then removed); invalid items are dropped.
+
+    Linear and bounded: the list is read from its end with a set and the walk stops once
+    the newest :data:`MAX_TOURS_SEEN` are found, so a long list sent to the preferences route
+    cannot hold the event loop."""
     if not isinstance(value, (list, tuple)):
         return None
-    out: list[str] = []
-    for item in value:
-        if not isinstance(item, str) or not _TOUR_SEEN_RE.fullmatch(item):
+    seen: set[str] = set()
+    kept: list[str] = []
+    for item in reversed(value):
+        if not isinstance(item, str) or item in seen or not _TOUR_SEEN_RE.fullmatch(item):
             continue
-        if item in out:
-            out.remove(item)
-        out.append(item)
-    return out[-MAX_TOURS_SEEN:]
+        seen.add(item)
+        kept.append(item)
+        if len(kept) >= MAX_TOURS_SEEN:
+            break
+    kept.reverse()
+    return kept
 
 
 def _normalise_tours_offer(value: Any) -> str | None:
