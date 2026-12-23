@@ -540,3 +540,28 @@ async def test_demo_planner_no_real_spend(app_state, ai_available) -> None:
     result = await provider.complete("router", messages, "demo-model", 0.0, 300)
     assert json.loads(result.text)["choice"] == selection.shortlist[0].id
     assert json.loads(result.text)["reason"] == R.DEMO_SELECTION_REASON
+
+
+@pytest.mark.asyncio
+async def test_fact_sheet_honours_source_techniques_switch() -> None:
+    """With ``use_source_techniques`` off no source-reported technique reaches the model: the
+    switch bounds the source-technique steering risk on the fact sheet too (review RBS-A4)."""
+    inputs = SelectionInput(facts=CaseFacts(rule_values=("x_rule",)), basis="before_verdict",
+                            rule_names=("Kerberos golden ticket forged on domain controller",),
+                            operator_techniques=("T1649", "T1558"), source_techniques=("T1048",))
+    off = RunbookSelectionConfig(use_source_techniques=False)
+    sheet = RS.fact_sheet(inputs, config=off)
+    assert [t["origin"] for t in sheet["techniques"]] == ["operator", "operator"]
+    assert {t["origin"] for t in RS.fact_sheet(inputs)["techniques"]} == {"operator", "source"}
+    selection = RS.select(inputs, STRUCTURAL, _ai(off))
+    assert selection.needs_model, "the fixture must be a close call"
+    seen: list[list[dict[str, str]]] = []
+
+    async def call(messages: list[dict[str, str]]) -> AiAnswer:
+        seen.append(messages)
+        return AiAnswer(text=json.dumps({"choice": None, "confidence": "low"}), model="m", tokens=1)
+
+    await RS.ask_model(selection, inputs, call)
+    case_part = seen[0][1]["content"].split("## The case (untrusted data)")[1]
+    assert "T1048" not in case_part and '"origin": "source"' not in case_part
+    assert "T1649" in case_part

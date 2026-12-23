@@ -173,3 +173,42 @@ async def test_preview_does_not_hold_the_event_loop(app_state) -> None:
     assert seconds < 10.0
     best = min(gap for _p, _s, gap in runs)
     assert best < 0.1, f"largest loop gap {best * 1000:.0f} ms"
+
+
+@pytest.mark.asyncio
+async def test_cancelled_request_keeps_its_slot_until_the_thread_returns() -> None:
+    """RBS-D21 bounds the folds that run at once, cancelled or not: cancelling the request that
+    holds a slot does not free it while its worker thread still runs (review RBS-A5)."""
+    import threading
+
+    assert RS._WORK_SLOTS["busy"] == 0  # noqa: SLF001
+    release = threading.Event()
+    started = threading.Event()
+
+    def fold() -> str:
+        started.set()
+        release.wait(5)
+        return "done"
+
+    async def request() -> str:
+        async with RS.selection_work_slot() as slot:
+            return await slot.run(fold)
+
+    task = asyncio.create_task(request())
+    while not started.is_set():
+        await asyncio.sleep(0.005)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert RS._WORK_SLOTS["busy"] == 1  # noqa: SLF001
+    release.set()
+    for _ in range(200):
+        if RS._WORK_SLOTS["busy"] == 0:  # noqa: SLF001
+            break
+        await asyncio.sleep(0.01)
+    assert RS._WORK_SLOTS["busy"] == 0  # noqa: SLF001
+    # A slot whose fold returns normally is released when the block ends.
+    async with RS.selection_work_slot() as slot:
+        assert await slot.run(lambda: 7) == 7
+        assert RS._WORK_SLOTS["busy"] == 1  # noqa: SLF001
+    assert RS._WORK_SLOTS["busy"] == 0  # noqa: SLF001

@@ -1204,13 +1204,11 @@ async def get_trial_preview(
     else:
         # Round 21 (RBS-D21): a method other than Rules runs over the cases off the event loop,
         # under the process limiter shared with Settings Compare and the match preview.
-        import asyncio
-
         from ..engine.runbook_select import SelectionBusy, selection_work_slot
 
         try:
-            async with selection_work_slot():
-                preview = await asyncio.to_thread(run_preview)
+            async with selection_work_slot() as slot:
+                preview = await slot.run(run_preview)
         except SelectionBusy as exc:
             raise _http(429, "runbook_preview_busy", "The trial preview is busy. Try again in a moment.") from exc
     out.considered, out.matched = preview.considered, preview.matched

@@ -48632,8 +48632,27 @@
     },
     "/api/runbook-selection/trials-affected": {
       "get": {
-        "description": "The running runbook trials a change of selection method would end (the confirm lists\nthem). Read only, not audited.",
+        "description": "The running runbook trials a change of selection method would end (the confirm lists\nthem). ``to`` is the method chosen: a trial recorded under it keeps running, as the save\nends only the trials recorded under another method (review RBS-A7). Read only, not\naudited.",
         "operationId": "trials_affected_api_runbook_selection_trials_affected_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -48644,6 +48663,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Trials Affected"

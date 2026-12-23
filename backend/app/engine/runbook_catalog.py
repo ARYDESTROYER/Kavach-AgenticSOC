@@ -59,7 +59,7 @@ import re
 import statistics
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Collection, Iterable, Literal, Mapping, Sequence
+from typing import Any, Awaitable, Callable, Collection, Iterable, Literal, Mapping, Sequence
 
 from fastapi.responses import JSONResponse
 
@@ -1734,6 +1734,7 @@ async def match_preview(
     fallback: bool,
     builtin_overlay: BuiltinOverlay | None = None,
     method: str | None = None,
+    run: Callable[..., Awaitable[Any]] | None = None,
 ) -> MatchPreview:
     """Which of the last 500 cases of 30 days ``definition`` would get if it were
     Published now (SPEC §4.10.12): "Gets it" (it would win), "Another wins" (it
@@ -1748,7 +1749,9 @@ async def match_preview(
     Round 21 (R21-RBS 5.3): ``method`` is the selection method to preview with (the method
     in force when ``None``). Under a method other than Rules the cases are chosen on their
     code path in a worker thread (RBS-D21: the caller holds a selection work slot); AI picks'
-    close calls are counted in ``close_calls``, never decided (no model call)."""
+    close calls are counted in ``close_calls``, never decided (no model call). ``run`` runs that
+    thread (the caller's :meth:`runbook_select.SelectionSlot.run`, so the slot is held until the
+    thread returns); :func:`asyncio.to_thread` when ``None``."""
     overlay = MatchableRunbook(id=definition.id, version=1, definition=definition,
                                origin=origin, published_at=iso_now())
     if origin == "builtin":
@@ -1763,8 +1766,9 @@ async def match_preview(
     chosen_method = context.effective_method
     if chosen_method == "rules":
         return _match_preview_cases(cases, catalog, definition, prefs=prefs, fallback=fallback, context=None)
-    return await asyncio.to_thread(_match_preview_cases, cases, catalog, definition, prefs=prefs,
-                                   fallback=fallback, context=context)
+    runner = run if run is not None else asyncio.to_thread
+    return await runner(_match_preview_cases, cases, catalog, definition, prefs=prefs,
+                        fallback=fallback, context=context)
 
 
 def _match_preview_cases(

@@ -6732,7 +6732,9 @@ export interface paths {
         /**
          * Trials Affected
          * @description The running runbook trials a change of selection method would end (the confirm lists
-         *     them). Read only, not audited.
+         *     them). ``to`` is the method chosen: a trial recorded under it keeps running, as the save
+         *     ends only the trials recorded under another method (review RBS-A7). Read only, not
+         *     audited.
          */
         get: operations["trials_affected_api_runbook_selection_trials_affected_get"];
         put?: never;
@@ -34311,7 +34313,9 @@ export interface operations {
     };
     trials_affected_api_runbook_selection_trials_affected_get: {
         parameters: {
-            query?: never;
+            query?: {
+                to?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -34325,6 +34329,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SelectionTrialsAffected"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

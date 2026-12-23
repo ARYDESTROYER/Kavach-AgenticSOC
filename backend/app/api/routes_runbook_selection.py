@@ -23,12 +23,11 @@ Three read routes, none of which calls a model, writes anything or is audited:
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import time
 from typing import Any
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 
 from ..config import RUNBOOK_SELECTION_AVAILABLE_MODES, Preferences
 from ..constants import Role
@@ -300,8 +299,8 @@ async def compare_methods(
         raise runs_engine.map_store_error(exc) from exc
     entries = _demo_catalogue(loaded) if demo else loaded.matchable
     try:
-        async with selection_work_slot():
-            out, close_rules = await asyncio.to_thread(compare_cases, cases, entries, prefs)
+        async with selection_work_slot() as slot:
+            out, close_rules = await slot.run(compare_cases, cases, entries, prefs)
     except SelectionBusy as exc:
         raise _http(429, "runbook_compare_busy", "Comparing methods is busy. Try again in a moment.") from exc
     ai = next(m for m in out.methods if m.method == "ai_shortlist")
@@ -324,17 +323,25 @@ async def trials_affected(
     request: Request,
     state: AppState = Depends(get_state),
     _=Depends(require_permission("settings", "read")),
+    to: str | None = Query(default=None, max_length=32),
 ) -> SelectionTrialsAffected:
     """The running runbook trials a change of selection method would end (the confirm lists
-    them). Read only, not audited."""
+    them). ``to`` is the method chosen: a trial recorded under it keeps running, as the save
+    ends only the trials recorded under another method (review RBS-A7). Read only, not
+    audited."""
     available = list(RUNBOOK_SELECTION_AVAILABLE_MODES)
+    if to is not None and to not in available:
+        raise _http(422, "runbook_selection_method_unavailable",
+                    "Choose one of the methods available in this release: "
+                    + " or ".join(METHOD_LABELS.get(m, m) for m in available) + ".")
     if bool(getattr(state, "demo_active", False)):
         return SelectionTrialsAffected(demo=True, available_methods=available)  # type: ignore[arg-type]
     try:
         running = await state.real_runbook_trials.runbook_trials_running()
     except Exception as exc:  # noqa: BLE001
         raise _http(503, "runbook_store_unavailable", "Running runbook trials could not be read.") from exc
-    metas = [m for m in running if m.subject == "runbook" and m.phase != "ended"]
+    metas = [m for m in running if m.subject == "runbook" and m.phase != "ended"
+             and (to is None or m.selection_method != to)]
     granted = await resolve_grants(request, [("runbooks", "read"), ("runbooks", "manage"), ("runbooks", "publish")])
     readable = ("runbooks", "read") in granted
     unpublished = ("runbooks", "manage") in granted or ("runbooks", "publish") in granted

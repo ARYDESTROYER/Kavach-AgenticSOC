@@ -1016,12 +1016,12 @@ async def match_preview_route(
     slot = selection_work_slot() if method != "rules" else None
     try:
         if slot is not None:
-            async with slot:
+            async with slot as held:
                 return await catalog.match_preview(
                     library_store=state.runbook_library, cases_store=state.cases, prefs=prefs,
                     definition=definition, origin=origin, replaces=replaces,
                     fallback=bool(getattr(getattr(prefs, "runbooks", None), "fallback", True)),
-                    builtin_overlay=catalog.builtin_overlay_of(state), method=method,
+                    builtin_overlay=catalog.builtin_overlay_of(state), method=method, run=held.run,
                 )
         return await catalog.match_preview(
             library_store=state.runbook_library, cases_store=state.cases, prefs=prefs,

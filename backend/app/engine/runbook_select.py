@@ -32,6 +32,8 @@ status, disposition or decision, and ``engine/case_manager.py`` is never importe
 from __future__ import annotations
 
 import asyncio
+import contextvars
+import functools
 import logging
 import re
 import unicodedata
@@ -39,7 +41,7 @@ import weakref
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
-from typing import Any, AsyncIterator, Awaitable, Callable, Iterable, Mapping, NamedTuple, Sequence
+from typing import Any, AsyncIterator, Awaitable, Callable, Iterable, Mapping, NamedTuple, Sequence, TypeVar
 
 from ..models import (
     CaseSelectionFacts,
@@ -1503,12 +1505,16 @@ def ai_max_tokens(configured: Any) -> int:
     return min(max(value, AI_MAX_TOKENS_FLOOR), AI_MAX_TOKENS_CEILING)
 
 
-def fact_sheet(inputs: SelectionInput) -> dict[str, Any]:
+def fact_sheet(inputs: SelectionInput, *, config: Any = None) -> dict[str, Any]:
     """The case as the AI reads it (SPEC 4.6.1): names and counts only, never a raw event or
-    message text (#7). Every value is untrusted case data; the caller fences it (#9)."""
+    message text (#7). Every value is untrusted case data; the caller fences it (#9). ``config``
+    is the selection's own ``runbooks.selection`` block: with ``use_source_techniques`` off no
+    source-reported technique reaches the model (SPEC 5.1, the #9 bound); ``None`` reads every
+    origin."""
     facts = inputs.facts
     techniques: list[dict[str, Any]] = []
-    for technique, origin in _case_techniques(inputs, RunbookSelectionConfigView()):
+    view = config if config is not None else RunbookSelectionConfigView()
+    for technique, origin in _case_techniques(inputs, view):
         if len(techniques) >= FACT_SHEET_TECHNIQUES_MAX:
             break
         techniques.append({"id": technique, "name": _technique_words(technique), "origin": origin})
@@ -1524,7 +1530,7 @@ def fact_sheet(inputs: SelectionInput) -> dict[str, Any]:
 
 
 class RunbookSelectionConfigView:
-    """Every technique origin counts on the fact sheet (the AI reads what the case names; the
+    """Every technique origin counts on a fact sheet built without the selection's config (the
     multipliers are the scorer's)."""
 
     use_source_techniques = True
@@ -1583,7 +1589,9 @@ async def ask_model(selection: Selection, inputs: SelectionInput,
 
     if not selection.needs_model:
         return selection
-    messages = build_runbook_select_messages(shortlist=shortlist_rows(selection), fact_sheet=fact_sheet(inputs))
+    prep = selection_prepared(selection)
+    sheet = fact_sheet(inputs, config=prep.config if prep is not None else None)
+    messages = build_runbook_select_messages(shortlist=shortlist_rows(selection), fact_sheet=sheet)
     model: str | None = None
     tokens: int | None = None
     try:
@@ -1726,18 +1734,59 @@ class SelectionBusy(Exception):
     """Every selection work slot is taken; the route answers 429."""
 
 
+_T = TypeVar("_T")
+
+
+class SelectionSlot:
+    """A held selection work slot. :meth:`run` runs the fold in a worker thread; the slot is
+    released once the ``async with`` block has ended and every thread it started has returned,
+    so a cancelled request never frees its slot while its fold still runs (RBS-D21: at most
+    :data:`SELECTION_WORK_SLOTS` folds at a time, cancelled or not)."""
+
+    def __init__(self) -> None:
+        self._threads = 0
+        self._closed = False
+        self._released = False
+
+    async def run(self, fn: Callable[..., _T], /, *args: Any, **kwargs: Any) -> _T:
+        """``fn(*args, **kwargs)`` in a worker thread (as :func:`asyncio.to_thread`, context
+        variables copied). Cancelling the caller does not cancel the thread; the slot stays
+        taken until it returns."""
+        loop = asyncio.get_running_loop()
+        context = contextvars.copy_context()
+        future = loop.run_in_executor(None, functools.partial(context.run, fn, *args, **kwargs))
+        self._threads += 1
+        future.add_done_callback(self._thread_done)
+        return await asyncio.shield(future)
+
+    def _thread_done(self, _future: Any) -> None:
+        self._threads -= 1
+        self._release_if_idle()
+
+    def _close(self) -> None:
+        self._closed = True
+        self._release_if_idle()
+
+    def _release_if_idle(self) -> None:
+        if self._closed and self._threads == 0 and not self._released:
+            self._released = True
+            _WORK_SLOTS["busy"] -= 1
+
+
 @asynccontextmanager
-async def selection_work_slot() -> AsyncIterator[None]:
+async def selection_work_slot() -> AsyncIterator[SelectionSlot]:
     """One of :data:`SELECTION_WORK_SLOTS` process slots for selection over many cases
     (Settings Compare, a match preview or a trial preview under a method other than Rules),
-    tried without waiting: :class:`SelectionBusy` when none is free."""
+    tried without waiting: :class:`SelectionBusy` when none is free. Run the fold with the
+    slot's :meth:`SelectionSlot.run`, so the slot is held until the thread returns."""
     if _WORK_SLOTS["busy"] >= SELECTION_WORK_SLOTS:
         raise SelectionBusy()
     _WORK_SLOTS["busy"] += 1
+    slot = SelectionSlot()
     try:
-        yield
+        yield slot
     finally:
-        _WORK_SLOTS["busy"] -= 1
+        slot._close()  # noqa: SLF001
 
 
 # --------------------------------------------------------------------------- #
@@ -1833,6 +1882,7 @@ __all__ = [
     "select_all",
     "selection_input_from_case",
     "selection_prepared",
+    "SelectionSlot",
     "selection_work_slot",
     "selection_input_from_cluster",
     "source_types_of",

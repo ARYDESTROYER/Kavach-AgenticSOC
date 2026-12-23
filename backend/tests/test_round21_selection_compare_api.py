@@ -344,6 +344,21 @@ def test_trials_affected_lists_running_trials(box) -> None:
         client.portal.call(state.disable_demo)
 
 
+def test_trials_affected_to_leaves_out_trials_of_that_method(box) -> None:
+    """The save ends only the trials recorded under another method, so the confirm's list and
+    total leave out a trial recorded under the method chosen (review RBS-A7)."""
+    client = box["client"]
+    _never_published_in_trial(client)
+    url = "/api/runbook-selection/trials-affected"
+    assert client.get(url).json()["total"] == 1
+    assert client.get(url, params={"to": "scored"}).json()["total"] == 1
+    same = client.get(url, params={"to": "rules"}).json()
+    assert same["total"] == 0 and same["trials"] == [] and same["hidden"] == 0
+    refused = client.get(url, params={"to": "similar"})
+    assert refused.status_code == 422
+    assert refused.json()["detail"]["code"] == "runbook_selection_method_unavailable"
+
+
 def test_trials_affected_counts_hidden(rbac_box) -> None:
     """An auditor reads runbooks but cannot open a runbook with no published version in
     trial: counted in ``hidden``, never listed."""
