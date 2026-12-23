@@ -11,6 +11,7 @@ const ps = (id: string, extra: Partial<PlannedStep> = {}): PlannedStep => ({
   optional: false,
   opensCase: false,
   needsCase: false,
+  needsAnchorOf: null,
   copy: { title: id, body: id },
   copyFrom: 'default',
   fallbackCopy: null,
@@ -108,6 +109,39 @@ describe('tourReducer', () => {
     expect(none).toMatchObject({ status: 'preparing', index: 1 });
     const opened = tourReducer(s, { type: 'NEXT', caseOpen: true });
     expect(ids(opened)).toEqual(['open', 'meta', 'end']);
+  });
+
+  it('drops the steps that need a step\u2019s anchor when that step resolved through a fallback (TR2-C2)', () => {
+    const sources = [
+      ps('figures', { fallbacks: ['fx.first-run'] }),
+      ps('list', { optional: true, needsAnchorOf: 'figures' }),
+      ps('page', { optional: true, needsAnchorOf: 'figures' }),
+      ps('add', { optional: true }),
+    ];
+    const first = run([{ type: 'START', plan: sources }, { type: 'RESOLVED', via: 'fallback' }]);
+    expect(ids(first)).toEqual(['figures', 'add']);
+    expect(progressOf(first)).toEqual({ n: 1, total: 2 });
+    const usual = run([{ type: 'START', plan: sources }, { type: 'RESOLVED', via: 'anchor' }]);
+    expect(ids(usual)).toEqual(['figures', 'list', 'page', 'add']);
+  });
+
+  it('places a missing step once its anchor appears, without moving focus (TX2-2)', () => {
+    const missing = run([{ type: 'START', plan }, { type: 'RESOLVED', via: 'none' }]);
+    expect(missing).toMatchObject({ status: 'showing', missing: true, centred: true });
+    expect(tourReducer(missing, { type: 'RECOVERED', via: 'anchor' })).toMatchObject({
+      status: 'showing',
+      index: 0,
+      via: 'anchor',
+      centred: false,
+      missing: false,
+      travel: 'recover',
+    });
+    const placed = run([{ type: 'START', plan }, { type: 'RESOLVED', via: 'anchor' }]);
+    expect(tourReducer(placed, { type: 'RECOVERED', via: 'anchor' })).toBe(placed);
+    // A queue step that recovers through its fallback still drops the case steps.
+    const triage = [ps('open', { opensCase: true, fallbacks: ['fx.empty'] }), ps('meta', { needsCase: true })];
+    const lost = run([{ type: 'START', plan: triage }, { type: 'RESOLVED', via: 'none' }]);
+    expect(ids(tourReducer(lost, { type: 'RECOVERED', via: 'fallback' }))).toEqual(['open']);
   });
 
   it('advances quietly when the person opens a case on the queue step', () => {

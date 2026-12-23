@@ -6,8 +6,13 @@
  * tour for this viewer ({@link planTour}) and walks it with the pure runner
  * ({@link tourReducer}): for each step it applies the view rule (TOUR-D21, through the
  * router, so an unsaved-changes guard still asks), waits for the anchor (at most four
- * seconds), reveals it, draws the ring and the step, and moves focus to the step's heading
- * on a start, Next and Back (TOUR-D20). The step hides while a modal dialog is open
+ * seconds, counted once the routed page has drawn; an optional step gives up after one and a
+ * half seconds once nothing on the page is loading), reveals it, draws the ring and the step,
+ * and moves focus to the step's heading on a start, Next and Back (TOUR-D20). A required step
+ * shown as missing keeps looking, and is placed by its anchor as soon as one appears. A step
+ * reached without a focus move (the person opened a case, a modal closed) is announced in a
+ * polite live region. On a phone the sheet docks under the top bar when its target sits where
+ * the sheet would. The step hides while a modal dialog is open
  * (TOUR-D22), pauses when the person leaves the tour's view (TOUR-D12) and, when finished,
  * records the tour in the person's preferences (TOUR-D4).
  *
@@ -28,16 +33,16 @@ import { usePrefs } from '../prefs';
 import { useRoute } from '../router';
 import { WHATS_NEW_LATEST } from '../whats-new/WhatsNewGate';
 import { getTourRequest, setTourRequest, subscribeTour, type TourRequest } from '../whats-new/OnboardingHosts';
-import { findVisible, isVisible, resolve, reveal } from './anchors';
+import { findVisible, isVisible, laidOut, pageBusy, resolve, reveal, routeLoading, target } from './anchors';
 import { onListView, tourAvailable, tourEntry, type TourCatalogEntry, type TourId } from './catalog';
-import { openingLine, TOUR_COPY } from './copy';
+import { openingLine, progressLine, TOUR_COPY } from './copy';
 import { TOUR_DEFS } from './defs';
 import { requestTour } from './entry';
 import { writeMarker } from './marker';
 import { modalDialogOpen } from './layers';
 import { OFFER_TOAST_ID, showOfferToast } from './OfferToast';
-import { placeCard, spotlightBox, visiblePart, type Box } from './place';
-import { copyFor, planTour, type PlannedStep } from './plan';
+import { cardMinTop, placeCard, sheetDock, spotlightBox, visiblePart, type Box } from './place';
+import { copyFor, planFromOpenCase, planTour, type PlannedStep } from './plan';
 import { IDLE, progressOf, tourReducer, type RunState } from './runner';
 import { TOUR_STEP_ATTR } from './attr';
 import { Spotlight } from './Spotlight';
@@ -56,6 +61,10 @@ const BLOCKED_AFTER_MS = 1_000;
 const OFFER_POLL_MS = 1_000;
 /** What's new pending this long after the host mounted: the offer waits for the next page load. */
 const WHATS_NEW_GIVE_UP_MS = 10_000;
+/** An optional step gives up this soon once no region of the page is loading. */
+const OPTIONAL_SETTLED_MS = 1_500;
+/** How often a step shown as missing looks for its anchor again. */
+const RECOVER_POLL_MS = 500;
 
 /*
  * A real unmount (sign-out, a 401 back to sign-in) clears the request so the next person
@@ -120,10 +129,17 @@ export default function TourHost(): React.ReactElement | null {
   const shownRef = React.useRef<Shown | null>(null);
   shownRef.current = shown;
   const [slow, setSlow] = React.useState(false);
-  const [geometry, setGeometry] = React.useState<{ spot: Box | null; card: { top: number; left: number } | null }>({
+  const [geometry, setGeometry] = React.useState<{
+    spot: Box | null;
+    card: { top: number; left: number } | null;
+    dock: 'bottom' | 'top';
+  }>({
     spot: null,
     card: null,
+    dock: 'bottom',
   });
+  /** What the live region says: a step reached without a focus move, else nothing. */
+  const [announcement, setAnnouncement] = React.useState('');
   const [tick, setTick] = React.useState(0);
 
   const runRef = React.useRef<Run | null>(null);
@@ -205,8 +221,14 @@ export default function TourHost(): React.ReactElement | null {
     };
     const entry = tourEntry(request.id);
     if (!entry || !tourAvailable(entry, has)) return refuse();
-    const plan = planTour(TOUR_DEFS[entry.id], entry, { has, demo: inDemo, phone: onPhone });
+    let plan = planTour(TOUR_DEFS[entry.id], entry, { has, demo: inDemo, phone: onPhone });
     if (plan.length === 0) return refuse();
+    // Started on its page with a case already open: when the queue is not on screen beside
+    // the case (below the side-by-side width, or folded), the tour starts at the case.
+    const openCase = (routeRef.current.opts as { caseId?: unknown } | undefined)?.caseId;
+    if (entry.page && onTourView(entry) && typeof openCase === 'string' && isSafeCaseId(openCase)) {
+      plan = planFromOpenCase(plan, (id) => laidOut(id, onPhone));
+    }
     let at = 0;
     if (request.resume) {
       const progress = readProgress(user);
@@ -229,10 +251,11 @@ export default function TourHost(): React.ReactElement | null {
     // A tour that starts makes a pending offer moot: its toast goes (the stamp is unchanged).
     toast.dismiss(OFFER_TOAST_ID);
     setShown(null);
-    setGeometry({ spot: null, card: null });
+    setGeometry({ spot: null, card: null, dock: 'bottom' });
+    setAnnouncement('');
     applyViewRule(runRef.current);
     dispatch({ type: 'START', plan, at });
-  }, [request, applyViewRule]);
+  }, [request, applyViewRule, onTourView]);
 
   // ---- Preparing: wait for the view, then the anchor --------------------------------
   React.useEffect(() => {
@@ -253,11 +276,16 @@ export default function TourHost(): React.ReactElement | null {
     const before = shownRef.current;
     const quick = state.travel === 'resume' && before !== null && before.step === step && before.missing;
     const startResolve = () => {
+      // The wait starts once the routed page has drawn; an optional step stops waiting soon
+      // after the page has settled, so a part the page will not draw holds nothing up.
+      const base = { signal: controller.signal, phone: ctxRef.current.phone, hold: routeLoading };
       void resolve(
         { anchor: step.anchor, fallbacks: step.fallbacks },
         quick
-          ? { signal: controller.signal, phone: ctxRef.current.phone, timeoutMs: 0, fallbackDelayMs: 0 }
-          : { signal: controller.signal, phone: ctxRef.current.phone },
+          ? { ...base, timeoutMs: 0, fallbackDelayMs: 0 }
+          : step.optional
+            ? { ...base, settledTimeoutMs: OPTIONAL_SETTLED_MS, busy: pageBusy }
+            : base,
       ).then(
         (result) => {
           if (cancelled || ('aborted' in result && result.aborted)) return;
@@ -265,9 +293,10 @@ export default function TourHost(): React.ReactElement | null {
           if (result.via === 'none') {
             resolvedEl.current = { el: null, via: 'none' };
           } else {
-            // In the sheet layout the target is revealed above the sheet (WCAG 2.4.11).
+            // In the sheet layout the target is revealed above the sheet (WCAG 2.4.11). The
+            // region revealed is the anchor's (a panel with its body), not only its title row.
             const sheetHeight = ctxRef.current.sheet ? Math.round(window.innerHeight * 0.45) : 0;
-            reveal(result.el, { sheetHeight });
+            reveal(result.region, { sheetHeight });
             resolvedEl.current = { el: result.el, via: result.via };
           }
           dispatch({ type: 'RESOLVED', via: result.via });
@@ -325,17 +354,58 @@ export default function TourHost(): React.ReactElement | null {
       run.focusHolder =
         active instanceof HTMLElement && active !== document.body && !active.closest(`[${TOUR_STEP_ATTR}]`) ? active : null;
     }
+    const copy = copyFor(step, via);
     setShown({
       index: state.index,
       step,
-      copy: copyFor(step, via),
+      copy,
       el: state.centred ? null : el,
       centred: state.centred,
       missing: state.missing,
     });
     writeProgress(ctxRef.current.username, { id: run.entry.id, version: run.entry.version, step: step.id });
     pendingFocus.current = state.travel === 'forward' || state.travel === 'back';
+    // No focus move tells a screen reader the tour moved on: the live region does.
+    if (state.travel === 'quiet' || state.travel === 'resume') {
+      setAnnouncement(`${progressLine(run.entry.title, state.index + 1, state.plan.length)}. ${copy.title}`);
+    } else if (state.travel !== 'recover') {
+      setAnnouncement('');
+    }
   }, [state]);
+
+  // ---- A step shown as missing keeps looking for its anchor ------------------------------
+  // A slow page can draw it after the wait ended: the step is then placed by it (the card
+  // moves with a transform, so this is no layout shift, and focus stays where it was).
+  const missingStep = shown?.missing ? shown.step : null;
+  React.useEffect(() => {
+    if (state.status !== 'showing' || !missingStep || (!missingStep.anchor && missingStep.fallbacks.length === 0)) return undefined;
+    const step = missingStep;
+    const timer = window.setInterval(() => {
+      const onPhone = ctxRef.current.phone;
+      let found = step.anchor ? findVisible(step.anchor, onPhone) : null;
+      let via: 'anchor' | 'fallback' = 'anchor';
+      for (const id of found ? [] : step.fallbacks) {
+        found = findVisible(id, onPhone);
+        if (found) {
+          via = 'fallback';
+          break;
+        }
+      }
+      if (!found) return;
+      window.clearInterval(timer);
+      const sheetHeight = ctxRef.current.sheet ? Math.round(window.innerHeight * 0.45) : 0;
+      reveal(found, { sheetHeight });
+      const el = target(found);
+      if (stateRef.current.status === 'showing' && stateRef.current.missing) {
+        resolvedEl.current = { el, via };
+        dispatch({ type: 'RECOVERED', via });
+      } else {
+        // An anchor lost while its step showed: the run is not missing, only the step's place.
+        setShown((prev) => (prev && prev.step === step ? { ...prev, el, centred: false, missing: false, copy: copyFor(step, via) } : prev));
+      }
+    }, RECOVER_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [state.status, missingStep]);
 
   // ---- Hide under a modal dialog, show again when it closes (TOUR-D22) ---------------
   React.useEffect(() => {
@@ -388,7 +458,8 @@ export default function TourHost(): React.ReactElement | null {
     if (!run) return;
     const { username: user, loaded: wasLoaded, prefs: current, patchMisc: patch } = ctxRef.current;
     setShown(null);
-    setGeometry({ spot: null, card: null });
+    setGeometry({ spot: null, card: null, dock: 'bottom' });
+    setAnnouncement('');
     if (state.status === 'paused') {
       const step = state.plan[state.index];
       const kept = readProgress(user);
@@ -503,15 +574,22 @@ export default function TourHost(): React.ReactElement | null {
     const raw = shown.el ? visiblePart(rectBox(shown.el), view) : null;
     const spot = raw && shown.el ? spotlightBox(rectBox(shown.el), view) : null;
     let card: { top: number; left: number } | null = null;
+    let dock: 'bottom' | 'top' = 'bottom';
     if (!sheet && cardRef.current) {
       const size = { width: cardRef.current.offsetWidth, height: cardRef.current.offsetHeight };
       const main = document.getElementById('socMain');
       const centre = main ? visiblePart(rectBox(main), view) : null;
-      const placed = placeCard(raw, size, view, shown.step.side, centre);
+      // Clear of the top bar for a target below it (WCAG 2.4.11).
+      const placed = placeCard(raw, size, view, shown.step.side, centre, cardMinTop(raw));
       card = { top: Math.round(placed.top), left: Math.round(placed.left) };
+    } else if (sheet && cardRef.current) {
+      // The sheet never covers what it points at: under the top bar when the target is low.
+      dock = sheetDock(raw, cardRef.current.offsetHeight, view);
     }
     setGeometry((prev) =>
-      sameBox(prev.spot, spot) && prev.card?.top === card?.top && prev.card?.left === card?.left ? prev : { spot, card },
+      sameBox(prev.spot, spot) && prev.card?.top === card?.top && prev.card?.left === card?.left && prev.dock === dock
+        ? prev
+        : { spot, card, dock },
     );
   }, [visible, shown, tick, sheet]);
 
@@ -557,7 +635,13 @@ export default function TourHost(): React.ReactElement | null {
   }, [request, loaded, prefs, route.page, route.opts]);
 
   // ---- Render -----------------------------------------------------------------------
-  if (!visible || !shown || !runRef.current) return null;
+  // The live region stays mounted while the host is, so what it says is announced.
+  const live = (
+    <div role="status" aria-live="polite" className="sr-only" data-tour-announce="">
+      {announcement}
+    </div>
+  );
+  if (!visible || !shown || !runRef.current) return live;
   const run = runRef.current;
   const progress = progressOf(state);
   const busy = state.status === 'preparing';
@@ -609,11 +693,12 @@ export default function TourHost(): React.ReactElement | null {
   };
   return (
     <>
+      {live}
       {geometry.spot && !shown.centred ? <Spotlight box={geometry.spot} dim={!sheet} /> : null}
       {/* One element per step (keyed by its id): a step whose anchor took a while swaps in as a
           new element, never as the old one resized or moved, so it causes no layout shift. */}
       {sheet ? (
-        <TourSheet key={shown.step.id} {...common} sheetRef={cardRef} />
+        <TourSheet key={shown.step.id} {...common} sheetRef={cardRef} dock={geometry.dock} />
       ) : (
         <TourCard key={shown.step.id} {...common} cardRef={cardRef} position={geometry.card} />
       )}

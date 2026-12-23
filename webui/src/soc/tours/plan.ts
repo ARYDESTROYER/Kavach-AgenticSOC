@@ -34,6 +34,8 @@ export interface PlannedStep {
   optional: boolean;
   opensCase: boolean;
   needsCase: boolean;
+  /** Dropped when the step with this id resolves through a fallback; null when none. */
+  needsAnchorOf: string | null;
   copy: StepCopy;
   copyFrom: CopySource;
   /** The step's fallback copy, when it has one. */
@@ -71,6 +73,7 @@ export function planTour(def: TourDef | undefined, entry: TourCatalogEntry, ctx:
       optional: Boolean(step.optional),
       opensCase: Boolean(step.opensCase),
       needsCase: Boolean(step.needsCase),
+      needsAnchorOf: step.needsAnchorOf ?? null,
       copy,
       copyFrom: from,
       fallbackCopy: step.variants?.fallback ?? null,
@@ -85,4 +88,19 @@ export function copyFor(step: PlannedStep, via: 'anchor' | 'fallback' | 'none'):
     return step.fallbackCopy;
   }
   return step.copy;
+}
+
+/**
+ * The plan for a tour that opens a case when it starts with a case already open (TOUR-D8):
+ * when none of the steps before the first `needsCase` step can be on screen (`laidOut` says no
+ * element for any of their anchors or fallbacks has a box, as when the case replaces the queue
+ * below the side-by-side width or the queue is folded), those steps are dropped and the tour
+ * starts at the case. Otherwise, or for a tour without an `opensCase` step, the plan is kept.
+ */
+export function planFromOpenCase(plan: readonly PlannedStep[], laidOut: (id: AnchorId) => boolean): PlannedStep[] {
+  const first = plan.findIndex((step) => step.needsCase);
+  if (first <= 0 || !plan.slice(0, first).some((step) => step.opensCase)) return [...plan];
+  const before = plan.slice(0, first);
+  const shown = before.some((step) => [step.anchor, ...step.fallbacks].some((id) => typeof id === 'string' && laidOut(id)));
+  return shown ? [...plan] : plan.slice(first);
 }

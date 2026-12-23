@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { isFixed, isVisible, resolve, reveal, selectorsFor, target, type AliasSelectors } from '../anchors';
+import { isFixed, isVisible, laidOut, resolve, reveal, selectorsFor, target, type AliasSelectors } from '../anchors';
 import { addAnchor, placeAt } from './fixtures';
 
 const ALIASES: Record<string, AliasSelectors> = {
@@ -137,12 +137,63 @@ describe('resolve', () => {
     expect(await done).toEqual({ via: 'none', aborted: true });
   });
 
-  it('points at a panel title row', async () => {
+  it('points at a panel title row, and names the panel as the region to reveal (TX2-4)', async () => {
     const panel = addAnchor('fx.panel', undefined, { 'data-panel': '' });
     const row = document.createElement('div');
     row.setAttribute('data-panel-title-row', '');
     panel.appendChild(row);
-    expect(await resolve({ anchor: 'fx.panel' })).toMatchObject({ el: row });
+    expect(await resolve({ anchor: 'fx.panel' })).toMatchObject({ el: row, region: panel });
+  });
+
+  it('runs no clock while the page is still loading, for at most the hold limit', async () => {
+    let loading = true;
+    let settled: unknown = null;
+    void resolve({ anchor: 'fx.never' }, { hold: () => loading }).then((r) => {
+      settled = r;
+    });
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(settled).toBeNull();
+    loading = false;
+    await vi.advanceTimersByTimeAsync(3900);
+    expect(settled).toBeNull();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(settled).toEqual({ via: 'none' });
+    // A page that never finishes loading holds the clock for the limit only.
+    let capped: unknown = null;
+    void resolve({ anchor: 'fx.never' }, { hold: () => true, holdMaxMs: 1000 }).then((r) => {
+      capped = r;
+    });
+    await vi.advanceTimersByTimeAsync(4900);
+    expect(capped).toBeNull();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(capped).toEqual({ via: 'none' });
+  });
+
+  it('gives up at the settled wait once the page holds no loading region (TR2-C2)', async () => {
+    let busy = true;
+    let settled: unknown = null;
+    void resolve({ anchor: 'fx.never' }, { settledTimeoutMs: 1500, busy: () => busy }).then((r) => {
+      settled = r;
+    });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(settled).toBeNull();
+    busy = false;
+    await vi.advanceTimersByTimeAsync(50);
+    expect(settled).toEqual({ via: 'none' });
+  });
+});
+
+describe('laidOut', () => {
+  it('is true for an element with a box, even inside an aria-hidden subtree, and false without one', () => {
+    expect(laidOut('fx.absent', false)).toBe(false);
+    addAnchor('fx.none', { top: 0, left: 0, width: 0, height: 0 });
+    expect(laidOut('fx.none', false)).toBe(false);
+    const hidden = document.createElement('div');
+    hidden.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(hidden);
+    addAnchor('fx.covered', undefined, {}, hidden);
+    expect(laidOut('fx.covered', false)).toBe(true);
+    expect(isVisible(document.querySelector('[data-tour="fx.covered"]'))).toBe(false);
   });
 });
 

@@ -41,6 +41,13 @@ export interface TourStepDef {
   opensCase?: boolean;
   /** Triage tour: dropped when no case is open after the `opensCase` step. */
   needsCase?: boolean;
+  /**
+   * The id of an earlier step of the same tour. When that step resolves through one of its
+   * fallbacks (what it points at is not on the page, such as the Sources list before any
+   * source exists), this step is dropped, so the tour never waits for an anchor that cannot
+   * appear.
+   */
+  needsAnchorOf?: string;
   copy: StepCopy;
   variants?: {
     /** Shown when a fallback anchor was used (beats grant, phone and default). */

@@ -8,6 +8,10 @@
  * and shifted to stay 16px inside. When no side fits, the step's side is used and both axes
  * are clamped. A centred step (no target) sits at the horizontal centre of the main
  * region's visible box, 96px below its top.
+ *
+ * `minTop` is the highest the card may sit: 16px by default, and for a target below the top
+ * bar (every page anchor) the bar's height plus 16px, so the card never covers the bar's
+ * controls (WCAG 2.4.11); only a step on the bar itself may rise over it.
  */
 import type { Side } from './types';
 
@@ -71,9 +75,9 @@ function position(target: Box, card: Size, side: Side): { top: number; left: num
   }
 }
 
-function fits(pos: { top: number; left: number }, card: Size, view: Size, side: Side): boolean {
+function fits(pos: { top: number; left: number }, card: Size, view: Size, side: Side, minTop: number): boolean {
   const minX = VIEW_MARGIN;
-  const minY = VIEW_MARGIN;
+  const minY = minTop;
   const maxX = view.width - VIEW_MARGIN;
   const maxY = view.height - VIEW_MARGIN;
   if (side === 'top' || side === 'bottom') {
@@ -82,11 +86,11 @@ function fits(pos: { top: number; left: number }, card: Size, view: Size, side: 
   return pos.left >= minX && pos.left + card.width <= maxX && card.height <= maxY - minY;
 }
 
-function shiftCross(pos: { top: number; left: number }, card: Size, view: Size, side: Side) {
+function shiftCross(pos: { top: number; left: number }, card: Size, view: Size, side: Side, minTop: number) {
   if (side === 'top' || side === 'bottom') {
     return { top: pos.top, left: clamp(pos.left, VIEW_MARGIN, view.width - VIEW_MARGIN - card.width) };
   }
-  return { left: pos.left, top: clamp(pos.top, VIEW_MARGIN, view.height - VIEW_MARGIN - card.height) };
+  return { left: pos.left, top: clamp(pos.top, minTop, view.height - VIEW_MARGIN - card.height) };
 }
 
 /**
@@ -94,20 +98,27 @@ function shiftCross(pos: { top: number; left: number }, card: Size, view: Size, 
  * centred step, which then centres on `centre` (the main region's visible box; the viewport
  * when absent).
  */
-export function placeCard(target: Box | null, card: Size, view: Size, side: Side, centre?: Box | null): Placement {
+export function placeCard(
+  target: Box | null,
+  card: Size,
+  view: Size,
+  side: Side,
+  centre?: Box | null,
+  minTop: number = VIEW_MARGIN,
+): Placement {
   if (!target) {
     const box = centre ?? { top: 0, left: 0, width: view.width, height: view.height };
     const left = clamp(box.left + (box.width - card.width) / 2, VIEW_MARGIN, view.width - VIEW_MARGIN - card.width);
-    const top = clamp(box.top + CENTRED_OFFSET, VIEW_MARGIN, view.height - VIEW_MARGIN - card.height);
+    const top = clamp(box.top + CENTRED_OFFSET, minTop, view.height - VIEW_MARGIN - card.height);
     return { top, left, side };
   }
   for (const candidate of sideOrder(side)) {
     const pos = position(target, card, candidate);
-    if (fits(pos, card, view, candidate)) return { ...shiftCross(pos, card, view, candidate), side: candidate };
+    if (fits(pos, card, view, candidate, minTop)) return { ...shiftCross(pos, card, view, candidate, minTop), side: candidate };
   }
   const pos = position(target, card, side);
   return {
-    top: clamp(pos.top, VIEW_MARGIN, view.height - VIEW_MARGIN - card.height),
+    top: clamp(pos.top, minTop, view.height - VIEW_MARGIN - card.height),
     left: clamp(pos.left, VIEW_MARGIN, view.width - VIEW_MARGIN - card.width),
     side,
   };
@@ -122,4 +133,30 @@ export function spotlightBox(target: Box, view: Size): Box | null {
   const bottom = Math.min(view.height - 2, grown.top + grown.height);
   if (right <= left || bottom <= top) return null;
   return { top, left, width: right - left, height: bottom - top };
+}
+
+/** The top bar's height: a card for a target below it stays clear of it. */
+export const TOP_BAR_HEIGHT = 56;
+
+/** The highest a card may sit for a target whose visible box is `target` (null: centred). */
+export function cardMinTop(target: Box | null): number {
+  return target && target.top < TOP_BAR_HEIGHT ? VIEW_MARGIN : TOP_BAR_HEIGHT + VIEW_MARGIN;
+}
+
+/** How many pixels of `target` lie between `top` and `bottom` (a band of the viewport). */
+export function verticalOverlap(target: Box, top: number, bottom: number): number {
+  return Math.max(0, Math.min(target.top + target.height, bottom) - Math.max(target.top, top));
+}
+
+/**
+ * Where the phone sheet docks: at the bottom unless that covers more of the target than a
+ * sheet docked under the top bar would (a docked composer or a control at the foot of the
+ * page, which no scroll can lift above the sheet).
+ */
+export function sheetDock(target: Box | null, sheetHeight: number, view: Size): 'bottom' | 'top' {
+  if (!target || sheetHeight <= 0) return 'bottom';
+  const below = verticalOverlap(target, view.height - sheetHeight, view.height);
+  if (below === 0) return 'bottom';
+  const above = verticalOverlap(target, TOP_BAR_HEIGHT, TOP_BAR_HEIGHT + sheetHeight);
+  return above < below ? 'top' : 'bottom';
 }

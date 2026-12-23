@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { copyFor, planTour, tourAvailable } from '../plan';
+import { copyFor, planFromOpenCase, planTour, tourAvailable, type PlannedStep } from '../plan';
 import type { TourCatalogEntry } from '../catalog';
 import type { TourDef } from '../types';
 import { consoleEntry, step } from './fixtures';
@@ -111,5 +111,35 @@ describe('planTour', () => {
       fallbacks: ['fx.y'],
     });
     expect(planTour({ id: 'console', steps: [step('console.y')] }, consoleEntry, ctx())[0].side).toBe('bottom');
+    expect(planTour({ id: 'console', steps: [step('console.y', { needsAnchorOf: 'console.x' })] }, consoleEntry, ctx())[0].needsAnchorOf).toBe(
+      'console.x',
+    );
+  });
+});
+
+describe('planFromOpenCase (TR2-C3)', () => {
+  const triage: TourDef = {
+    id: 'console',
+    steps: [
+      step('console.scopes', { anchor: 'fx.scopes' }),
+      step('console.open', { anchor: 'fx.row', fallbacks: ['fx.empty'], opensCase: true }),
+      step('console.meta', { anchor: 'fx.meta', needsCase: true }),
+      step('console.tabs', { anchor: 'fx.tabs', needsCase: true }),
+    ],
+  };
+  const planned = (): PlannedStep[] => planTour(triage, consoleEntry, ctx());
+
+  it('starts at the case when no queue step can be on screen', () => {
+    expect(planFromOpenCase(planned(), () => false).map((s) => s.id)).toEqual(['console.meta', 'console.tabs']);
+  });
+
+  it('keeps the queue steps when one of their anchors or fallbacks is laid out', () => {
+    expect(planFromOpenCase(planned(), (id) => id === 'fx.scopes')).toHaveLength(4);
+    expect(planFromOpenCase(planned(), (id) => id === 'fx.empty')).toHaveLength(4);
+  });
+
+  it('leaves a tour without a case step as it is', () => {
+    const plain = planTour(def, consoleEntry, ctx());
+    expect(planFromOpenCase(plain, () => false)).toEqual(plain);
   });
 });
