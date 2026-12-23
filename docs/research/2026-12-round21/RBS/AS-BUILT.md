@@ -612,3 +612,149 @@ can illustrate the Suggest a runbook line of the CHANGELOG.
   in `config.py`, `selection_work_slot` in `runbook_select.py`, the `runbook_selection` usage
   surface and `runbook_selector` PROMPT rows, `runbook_selection_model` and
   `runbook_selection_pin` on `InvestigationPipeline`.
+
+# RBS part 4, as built
+
+Part 4 (the Console) of R21-RBS, on branch `r21/rbs` after parts 2 and 3. The build stopped once
+on a usage limit; the resumed builder kept the work in progress it found (types, readers, the
+method words, the explain builder, the cards, the confirm, Compare, Why this runbook and the
+details sheet, all uncommitted), finished it and committed it in the order below. Nothing was
+discarded. Where this note and the SPEC differ, this note says what was built and why (section
+18). `STEP-4.md` points here.
+
+## 17. What shipped, by commit
+
+| Commit | What |
+|---|---|
+| `3d203b2e` | Types and readers: the selection types in `lib/types-runbooks.ts` (the record, posture, factors, the AI block, a method's pick, the case reading, Compare and the trials-affected read), `Case.selection_facts` and the rationale's `selection_method` and `posture` in `lib/types.ts`; `getCaseRunbookSelection`, `compareRunbookSelection`, `getRunbookSelectionTrialsAffected` and `previewRunbookMatch(body)` with `method`; `RunbookTrialPreview.selection_method` (backend model and the trial preview route, with `test_trial_preview_names_the_method_in_force`), the regenerated `openapi.json` and `api-types.gen.ts`; `soc/runbooks/selection/method-words.ts` (the words of SPEC 9.1 to 9.7); `lib/explain/selection.ts` (round4 half up, the score as round4 of the sum of the rounded weights, provenance `recorded`) with its contract test against the explain contract's `selection` entry. |
+| `754e0af0` | Settings, How a runbook is chosen: four radio cards (Radix `RadioGroup`, two columns from 640px), an unavailable card disabled with "Not available in this release." and its reason, the fields of the chosen method on `NumPref` and `SettingRow`, the Compare row, the anchor `runbooks-selection` in the Settings search; the confirm dialog listing the running trials a change ends, with the hidden count, from `GET /api/runbook-selection/trials-affected`; the Demo notice (W2); the Compare methods sheet (`SideSheet` `task`, its own chunk: the table and the phone list, Where they differ, "Comparing methods" on the one ring, Try again on `429 runbook_compare_busy`). |
+| `5ac40ed1` | A case: Why this runbook per method (the method line, the summary sentence, the exact-match line, the posture worded as an attachment, the guidance line, Details, "Wrong runbook? Start another runbook."), the details sheet (its own chunk: Weighted score's factor bars with the Explain kit on the score, Similar description's shared words and closeness, AI picks' shortlist and "Reason (AI text):" with the AI chip, How it works, Other methods on this case with "Show factors" and "Show words"), the Response strip line, the Summary module's method chip, the people-only line in Investigation inputs and the Performance view's people-only count. An older run without a record reads as before. |
+| `b16d7552` | Start runbook's Best match line by the method in force ("Best match by Weighted score · score 1.0375", ", for people only"); the editor's match preview "Preview with" (the four methods, a 2 by 2 segmented control; AI picks shows its close calls and the note that the preview never asks the AI; Try again on `429 runbook_preview_busy`), "Worth checking" for validation warnings, the `pattern:` rule hint and chip, the technique hint under Covers techniques when the method in force is not Rules; the trial view's and the Start trial preview's method line; the first-paint case "runbook selection stays off first paint". |
+| `a48efa12` | Help Center: `docs/intelligence/runbooks.md` "Selection methods", `docs/reference/configuration.md` the `runbooks.selection` table, `docs/analyst/case-manager.md` Why this runbook; the console map and the knowledge corpus regenerated (1,534 chunks). |
+| `527cda18` | The entry chunk back to its base size (section 19): the case words in `selection/case-line.ts`, the Settings view in `selection/config.ts`, the selection rows on Settings lazy (`pages/settings/runbooks-selection.tsx`) behind a frame that holds their height. |
+| `ac0582d8` | Fixes from the Demo check (section 20): the details sheet says the score sentence once; the frame's heights measured at four widths; Compare's table keeps whole words and its phone list gives the labels room beside a long Model calls value. |
+| (this note's commit) | This note and `STEP-4.md`. |
+
+## 18. Deviations from the SPEC (part 4)
+
+* **D-30 The Demo (SIGNOFF W2 over SPEC 8.1 and 9.1).** The cards stay live in Demo Mode: the
+  method is held in the Demo session and changes nothing stored. The Demo notice reads "The method
+  you choose here lasts for this Demo session and changes nothing stored. New Demo cases follow
+  it; the seeded Demo history keeps the runbooks Rules chose." The confirm never shows in the Demo,
+  since the trials-affected read answers `demo: true` and a Demo change ends no trial.
+* **D-31 Unavailable methods (S5, D-19).** Similar description and AI picks are cards a person
+  can read but not choose: the radio is disabled and the card says "Not available in this
+  release." with the reason (the quality check on the test cases). Compare, the case's Other
+  methods and the editor's preview still show what they would choose, marked the same way.
+* **D-32 Rules with a record.** Under Rules, a run with a selection record shows the method line
+  and then the posture and guidance lines, as SPEC 8.4 "Every record" asks, ahead of today's
+  criteria; 12.4's wording expected only the method line before today's content.
+* **D-33 The details sheet's opening lines.** The sheet opens with the popover's lines but not its
+  summary sentence, which the method section states once beside the Explain trigger (the Demo
+  check found it said twice).
+* **D-34 The editor's method in force.** The editor learns the method in force from the match
+  preview's answer (a preview sent without a method returns the method it used), so it needs no
+  settings read. A viewer without `cases:read` gets no preview and so no technique hint.
+* **D-35 Zero entry bytes.** The words live in three homes: `method-words.ts` (lazy, shared by the
+  selection chunks), `case-line.ts` (the strip line, the Summary chip, the people-only input line
+  and the record readers, small enough to ride the chunks that already import them) and
+  `config.ts` (the Settings view, captions and defaults). SPEC 8.1 named one words module; a
+  shared chunk named in the entry's preload map cost 47 B (section 19).
+* **D-36 The Compare button's gate.** The button reads the grants through `useOptionalAuth`
+  rather than a `Can` wrapper, so the disabled button keeps its hint ("Comparing needs permission
+  to read runbooks and cases."); it is also disabled while runbooks are off.
+* **D-37 The Help Center section's name.** "Selection methods" rather than "How a runbook is
+  chosen", and without a Settings breadcrumb: with either, the knowledge corpus answered Case
+  Manager and "Where are runbooks?" questions from the new section (`test_app_knowledge.py`). The
+  breadcrumb is in `configuration.md`.
+* **D-38 The frame's heights.** The frame holds the heights measured in the Demo at 390, 700, 1,024
+  and 1,440 pixels without the Demo notice (36 to 72 px more in the Demo); between the
+  breakpoints it is close, not exact.
+* **Left to REC** (unchanged from section 16): `docs/reference/api.md`,
+  `docs/intelligence/runbook-trials.md`, CHANGELOG and What's new.
+
+## 19. The entry chunk and the lazy chunks
+
+Measured with `npx vite build` stamped as the task asks (`TLSOC_VERSION=0.2.2`,
+`TLSOC_RELEASE_CHANNEL=testing`, the 40-character commit SHA, an ISO date) and
+`bundle-first-paint.test.ts` with `REQUIRE_DIST_BUILD=1` (37 of 37):
+
+* **Entry: 310,091 B, the base's size** (`768b6bab` built the same way read 310,091 B). The first
+  part 4 build read 310,138 B, 47 B over: the only difference was a new shared chunk,
+  `method-words`, in the entry's preload map, because the Settings, Case Manager and case chunks
+  that the entry imports lazily all imported it. Commit `527cda18` moved the words those chunks
+  need into `case-line.ts` and `config.ts` and made the selection rows on Settings lazy; modulo
+  hashes, the entry then differs from the base only in one export alias letter.
+* **Lazy chunks** (raw, gzip): `runbooks-selection` (the cards, fields and Compare row) 10,066 B,
+  4,214 B; `method-words` (shared by the selection chunks) 12,195 B, 4,644 B; `CompareMethodsSheet`
+  7,125 B, 2,567 B; `SelectionDetailsSheet` 14,420 B, 5,341 B. Against SPEC 11: the cards under
+  8 kB gzipped (4.2 kB, 8.9 kB with the shared words on a first Settings visit), Compare under
+  10 kB, the details sheet under 8 kB. The Why popover body added 137 B gzipped to the runbook run
+  chunk (`RunbookPanel`, 29.97 kB gzipped now) before the restructure, under the 3 kB target.
+
+## 20. The Demo check, screenshots and measurements
+
+The seeded Demo ran from this worktree with Weighted score held in the Demo session. CASE-000078
+was reopened, so the held method attached its runbook ("Web application attack", score 1.04
+against a bar of 0.40, guides the agent); CASE-000045 (status New) shows a Best match under
+Weighted score in Start runbook.
+
+Captures, both themes at 1,440 and 390 pixels wide, device scale 2, kept outside the repository
+in the round's shots under `RBS-p4` (40 files, `{light,dark}-{1440,390}-NN-name.png`):
+
+* `01-settings-scored`: How a runbook is chosen with the Demo notice, Weighted score chosen and
+  its fields; `02-settings-rules`: the same with Rules chosen (unsaved).
+* `03-compare`: Compare methods on the last 77 cases (the table at 1,440, the list on a phone).
+* `04-response`, `05-why`, `06-details`, `07-explain`: CASE-000078's Response tab, the Why this
+  runbook popover, the details sheet with the factor bars, and the Explain panel on the score.
+* `08-summary`: the Summary's Response module with the "Weighted score" chip.
+* `09-start-runbook`: Start runbook on CASE-000045, "Best match by Weighted score · score 1.0375".
+* `10-editor-preview`: the editor's match preview with "Preview with" on Weighted score.
+
+What's new should use `light-1440-01-settings-scored.png` (SPEC 15); `light-1440-05-why.png` and
+`light-1440-06-details.png` illustrate Why this runbook.
+
+The check found three things, fixed in `ac0582d8`: the details sheet said the score sentence
+twice; Compare's phone list squeezed its labels to a word per line beside a long Model calls
+value; and the frame's first heights were a guess well short of the cards.
+
+* **axe** (axe-core in the browser, WCAG 2.0 to 2.2 A and AA, both themes): 0 violations on the
+  cards, the Compare sheet, the Why popover, the details sheet, Start runbook and the match
+  preview.
+* **Layout shift** on Settings Runbooks loaded directly (three loads each at 1,440 and 390): 0.
+* The Settings rows measured, cards to the end of the Compare row, without the Demo notice: Rules
+  775, 1,165, 841 and 1,359 px and Weighted score 955, 1,455, 1,021 and 1,637 px at 1,440,
+  1,024, 700 and 390 px.
+
+## 21. Gates run (part 4)
+
+* `tsc --noEmit`: clean. `npm run lint` (the whole Console): 0 errors, 0 warnings.
+* `npm run gates`: all design gates pass (37 tokens, contrast on 290 axes, the grep gates,
+  colour-vision separable ramps, 365 login accent composites).
+* `check:types` with `TLSOC_REQUIRE_TYPEGEN=1` after the model change: no drift.
+* Vitest: the selection suites (7 files, 64 tests), and the runbook, Settings, case Summary,
+  Investigation inputs and explain suites (86 files, 1,460 tests), all passing with no stderr.
+  An earlier wider run (`soc/__tests__`, `soc/runbooks`, `pages/settings`, `pages/casedetail`,
+  `lib/explain`, `pages/__tests__`: 5,306 passed, 25 skipped) had two failures outside this
+  package under a load average near 15 (`Settings.health` and `Reports`), which pass alone.
+* `bundle-first-paint.test.ts` with `REQUIRE_DIST_BUILD=1` on the stamped build: 37 of 37.
+* Backend: `test_round21_selection_trials.py`, `_compare_api.py`, `_contract.py`,
+  `test_runbook_trial_api.py`, `test_round19_trial_cost_withheld.py`, `test_round19_demo_trials.py`,
+  `test_runbook_trial_demo.py`, `test_explain_contract.py` and `test_app_knowledge.py`: passing.
+* `scripts/check_docs.py` (102 pages) and `build_app_knowledge.py --check` (1,534 chunks): pass.
+* Not run in the package: the full `npm run build` with the Help Center, `docs:check` and the full
+  `test:strict` (left to the merge step), and a separate reduced-motion pass (the new surfaces add
+  no motion of their own; they use the existing `SideSheet`, popover and dialog primitives).
+* The spine diff against `92ace0fe` for `case_manager.py`, `risk.py` and `signatures.py`: empty.
+  The dash check over every line added since `e5109aaf`: none.
+
+## 22. Hand-offs (part 4)
+
+* **Merge step**: the full `npm run build`, `docs:check` and `test:strict`; the smoothness script
+  on Settings Runbooks and a case Response tab on an idle machine; the earlier hand-offs of
+  section 15 (the rollback lane step, the selection timings, the full backend suite).
+* **REC**: the items of section 16, with these captures; `docs/reference/api.md` and
+  `docs/intelligence/runbook-trials.md` are still to write; the known limitation that the
+  editor's technique hint needs `cases:read` (D-34).
+* **TOUR**: the Settings anchor `runbooks-selection` is in the search catalogue and can carry a
+  tour step.
