@@ -26,7 +26,9 @@
  *           4px (a `data-tour` element, a Panel's title row, or a shell alias);
  *   edges   with `pointer-events: auto` forced on the spotlight for the check only,
  *           `document.elementFromPoint` at the midpoint of each ring edge returns the spotlight
- *           (no shell layer covers it, the navigation included);
+ *           (no shell layer covers it, the navigation included, and neither does the step);
+ *   cover   the step's box never intersects the ring's (the step covers nothing it points
+ *           at), and on desktop a card for a target below the top bar stays below the bar;
  *   shift   layout shifts whose sources are tour elements: 0;
  *   focus   the step's title holds focus;
  *   shot    a screenshot.
@@ -246,7 +248,8 @@ async function readStep(page) {
       ];
       const edges = mids.map(([x, y]) => {
         const hit = document.elementFromPoint(Math.min(vw - 1, Math.max(0, x)), Math.min(vh - 1, Math.max(0, y)));
-        return hit === spot || (hit && (hit.closest('[data-tour-step]') !== null));
+        // The step itself covering the ring counts: it would hide what it points at.
+        return hit === spot;
       });
       spot.style.pointerEvents = prior;
       ring = { present: true, matched: best, edges, box: { left: s.left, top: s.top, width: s.width, height: s.height } };
@@ -255,7 +258,18 @@ async function readStep(page) {
     const anim = { transition: cs.transitionDuration, animation: cs.animationName };
     const box = step.getBoundingClientRect();
     const inView = box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth + 0.5 && box.bottom <= window.innerHeight + 0.5;
-    return { title, progress, focus, ring, anim, inView };
+    // The step over its own target: the overlap of the two boxes, in square pixels.
+    let cover = 0;
+    let overBar = false;
+    if (ring.present && ring.box) {
+      const r = ring.box;
+      const w = Math.min(box.right, r.left + r.width) - Math.max(box.left, r.left);
+      const h = Math.min(box.bottom, r.top + r.height) - Math.max(box.top, r.top);
+      cover = w > 0 && h > 0 ? Math.round(w * h) : 0;
+      // The desktop card (not the sheet, which docks under the bar) for a target below the bar.
+      overBar = step.getAttribute('data-tour-dock') === null && r.top >= 56 && box.top < 56;
+    }
+    return { title, progress, focus, ring, anim, inView, cover, overBar, dock: step.getAttribute('data-tour-dock') };
   });
 }
 
@@ -352,6 +366,8 @@ function failuresOf(run) {
     if (s.tourShifts) out.push(`${run.label} ${run.tour} step ${s.n}: ${s.tourShifts} layout shifts from the tour`);
     if (!s.focus) out.push(`${run.label} ${run.tour} step ${s.n}: focus is not on the step title`);
     if (!s.inView) out.push(`${run.label} ${run.tour} step ${s.n}: the step is not inside the viewport`);
+    if (s.cover) out.push(`${run.label} ${run.tour} step ${s.n}: the step covers ${s.cover} px\u00b2 of its target`);
+    if (s.overBar) out.push(`${run.label} ${run.tour} step ${s.n}: the card covers the top bar`);
   }
   if (!run.ended) out.push(`${run.label} ${run.tour}: the tour did not end on Done`);
   return out;

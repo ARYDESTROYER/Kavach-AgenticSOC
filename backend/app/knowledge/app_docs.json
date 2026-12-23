@@ -1454,7 +1454,7 @@
    "page": "getting-started/tours.md",
    "anchor": "start-a-tour",
    "heading": "Start a tour",
-   "text": "- **Help Center.** The **Guided tours** panel lists every tour you can take, with its length\n  and whether you have taken it. Choose **Take the tour**, **Take it again** or **Resume**.\n- **Search.** Press Ctrl+K (Cmd+K on a Mac) and type `tour`, or a word from the tour, such as\n  `logs` or `preset`. The tours appear under **Guided tours**.\n- **Page help.** On Case Manager, Logs, Sources, Runbooks and Hunts, the help beside the page\n  title ends with **Take the tour of this page** (on Case Manager, **Take the triage tour**).\n- **Case Manager.** The view menu has **Take the triage tour** after **Keyboard shortcuts**,\n  and the empty pane offers it until you have taken it.\n- **Chat.** Open the prompt library filtered to **Learn the app** (or the App help chip) and\n  choose **Take the chat tour**.\n- **What's new.** A highlight about a feature with a tour has **Take the tour**, in the\n  welcome dialog and on the What's new page.\n\nStarting a tour closes the menu, dialog or help that started it. When the tour ends, focus\nreturns to the control you started it from.",
+   "text": "- **Help Center.** The **Guided tours** panel lists every tour you can take, with its length\n  and whether you have taken it. Choose **Take the tour**, **Take it again** or **Resume**.\n- **Search.** Press Ctrl+K (Cmd+K on a Mac) and type `tour`, or a word from the tour, such as\n  `logs` or `preset`. The tours appear under **Guided tours**.\n- **Page help.** On Logs, Sources, Runbooks and Hunts, the help beside the page title ends with\n  **Take the tour of this page**.\n- **Case Manager.** The view menu has **Take the triage tour** after **Keyboard shortcuts**.\n  The help in the queue's band (or **About Case Manager** in the view menu, when the band is\n  narrow) offers it too, and so does the empty pane until you have taken it.\n- **Chat.** On a new chat, choose **Learn the app**, or open the prompt library and choose\n  the **App help** filter, then choose **Take the chat tour**.\n- **What's new.** A highlight about a feature with a tour has **Take the tour**, in the\n  welcome dialog and on the What's new page.\n\nStarting a tour closes the menu, dialog or help that started it. When the tour ends, focus\nreturns to the control you started it from.",
    "console": []
   },
   {
@@ -1462,7 +1462,7 @@
    "page": "getting-started/tours.md",
    "anchor": "the-one-offer-to-new-accounts",
    "heading": "The one offer to new accounts",
-   "text": "A new account is offered **Get to know the Console** once, as a small notice in the corner of\nthe page. The notice:\n\n- shows on at most three page loads, until you start the tour, choose **Not now** or choose\n  **Don't show again**;\n- never shows in a browser tab where What's new opened, and never on Chat;\n- after the setup wizard, waits for the next page load; and\n- can be reached from the keyboard with Alt+T.\n\n**Don't show again** turns the offer off at once, with no confirmation. The setting is\n**Offer guided tours** in **Settings**, **Account**, **Appearance** (the Help Center panel's\n**Tour offers in Settings** link goes there). Switching it back on does not bring back an\noffer that was already cleared, because the tours never go away: every tour stays in the Help\nCenter, search and page help whichever way the switch is set. Existing accounts are not\noffered a tour; they can start one from any of the places above.",
+   "text": "A new account is offered **Get to know the Console** once, as a small notice in the corner of\nthe page. The notice:\n\n- shows at most three times, once per browser tab, until you start the tour or choose\n  **Don't show again** (**Not now** hides it in that tab only);\n- never shows in a browser tab where What's new opened, and never on Chat;\n- after the setup wizard, waits for the next page load; and\n- can be reached from the keyboard with Alt+T.\n\n**Don't show again** turns the offer off at once, with no confirmation. The setting is\n**Offer guided tours** in **Settings**, **Account**, **Appearance** (the Help Center panel's\n**Tour offers in Settings** link goes there). Switching it back on does not bring back an\noffer that was already cleared, because the tours never go away: every tour stays in the Help\nCenter, search and page help whichever way the switch is set. Existing accounts are not\noffered a tour; they can start one from any of the places above.",
    "console": []
   },
   {
@@ -1478,7 +1478,7 @@
    "page": "getting-started/tours.md",
    "anchor": "phones",
    "heading": "Phones",
-   "text": "On a phone, a step is a sheet at the bottom of the screen and the part of the page it points at\nis scrolled into view above it. Steps whose target lives in the navigation menu point at the\nmenu button instead, or are left out.",
+   "text": "On a phone, a step is a sheet at the bottom of the screen and the part of the page it points at\nis scrolled into view above it. When that part sits at the foot of the screen, such as the chat\ncomposer, the sheet moves to the top, under the bar, so it never covers what it points at. Steps\nwhose target lives in the navigation menu point at the menu button instead, or are left out.",
    "console": []
   },
   {

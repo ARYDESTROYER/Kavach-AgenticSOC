@@ -39,12 +39,13 @@ where cases will appear and ends there.
   and whether you have taken it. Choose **Take the tour**, **Take it again** or **Resume**.
 - **Search.** Press Ctrl+K (Cmd+K on a Mac) and type `tour`, or a word from the tour, such as
   `logs` or `preset`. The tours appear under **Guided tours**.
-- **Page help.** On Case Manager, Logs, Sources, Runbooks and Hunts, the help beside the page
-  title ends with **Take the tour of this page** (on Case Manager, **Take the triage tour**).
-- **Case Manager.** The view menu has **Take the triage tour** after **Keyboard shortcuts**,
-  and the empty pane offers it until you have taken it.
-- **Chat.** Open the prompt library filtered to **Learn the app** (or the App help chip) and
-  choose **Take the chat tour**.
+- **Page help.** On Logs, Sources, Runbooks and Hunts, the help beside the page title ends with
+  **Take the tour of this page**.
+- **Case Manager.** The view menu has **Take the triage tour** after **Keyboard shortcuts**.
+  The help in the queue's band (or **About Case Manager** in the view menu, when the band is
+  narrow) offers it too, and so does the empty pane until you have taken it.
+- **Chat.** On a new chat, choose **Learn the app**, or open the prompt library and choose
+  the **App help** filter, then choose **Take the chat tour**.
 - **What's new.** A highlight about a feature with a tour has **Take the tour**, in the
   welcome dialog and on the What's new page.
 
@@ -56,8 +57,8 @@ returns to the control you started it from.
 A new account is offered **Get to know the Console** once, as a small notice in the corner of
 the page. The notice:
 
-- shows on at most three page loads, until you start the tour, choose **Not now** or choose
-  **Don't show again**;
+- shows at most three times, once per browser tab, until you start the tour or choose
+  **Don't show again** (**Not now** hides it in that tab only);
 - never shows in a browser tab where What's new opened, and never on Chat;
 - after the setup wizard, waits for the next page load; and
 - can be reached from the keyboard with Alt+T.
@@ -87,8 +88,9 @@ page behind stays usable.
 ## Phones
 
 On a phone, a step is a sheet at the bottom of the screen and the part of the page it points at
-is scrolled into view above it. Steps whose target lives in the navigation menu point at the
-menu button instead, or are left out.
+is scrolled into view above it. When that part sits at the foot of the screen, such as the chat
+composer, the sheet moves to the top, under the bar, so it never covers what it points at. Steps
+whose target lives in the navigation menu point at the menu button instead, or are left out.
 
 ## Try the tours in Demo mode
 
