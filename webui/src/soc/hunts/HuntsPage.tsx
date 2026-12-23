@@ -79,11 +79,11 @@ type ChipTone = 'success' | 'info' | 'warning' | 'neutral';
 
 /**
  * The tone of a running review: the tone the Jobs page gives a running job (UIG1's
- * `jobState('running')`, neutral: a state in progress is not an exception). MERGE FOLLOW-UP
- * (UIG2-D28): once UIG1's `soc/components/system-states.ts` is on the tree, read it from
- * `jobState('running').tone` instead of this constant.
+ * `jobState('running')`, info: SIGNOFF S13 keeps a running job on the info tone). MERGE
+ * FOLLOW-UP (UIG2-D28): once UIG1's `soc/components/system-states.ts` is on the tree, read it
+ * from `jobState('running').tone` instead of this constant.
  */
-export const RUNNING_TONE: ChipTone = 'neutral';
+export const RUNNING_TONE: ChipTone = 'info';
 
 /** The state and the primary action of the title row (6.2). */
 export function headerState(schedule: HuntScheduleState | null, demo: boolean): {

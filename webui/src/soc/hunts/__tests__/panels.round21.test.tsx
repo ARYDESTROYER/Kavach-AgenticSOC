@@ -214,7 +214,8 @@ describe('state tones (UIG2-D28)', () => {
   it('On neutral, Running as a running job, Paused warning', () => {
     const s = scheduleSample();
     expect(headerState(s, false).tone).toBe('neutral');
-    expect(RUNNING_TONE).toBe('neutral');
+    // A running review reads as a running job (SIGNOFF S13: the info tone).
+    expect(RUNNING_TONE).toBe('info');
     const running = { ...s, active_run: { run_id: 'hunt-0123456789ab', kind: 'scheduled' as const, reviewed_date: '2026-12-15', slot: 3, of: 7 } };
     expect(headerState(running, false).tone).toBe(RUNNING_TONE);
     expect(headerState({ ...s, state: 'paused' }, false).tone).toBe('warning');
