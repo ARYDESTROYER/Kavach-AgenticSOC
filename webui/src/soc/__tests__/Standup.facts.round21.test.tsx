@@ -5,7 +5,7 @@
  * figures with muted nouns and no colour. Harness copied from standup-report.test.tsx.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 
 const { fetchReportMock } = vi.hoisted(() => ({ fetchReportMock: vi.fn() }));
 
@@ -134,6 +134,21 @@ const REPORT: StandupReport = {
 
 const NO_CHIP = /(^|\s)(bg-|border|rounded|px-)/;
 
+/**
+ * Let the KPI tiles' lazily loaded numeral (KpiTile's `AnimatedNumber`) resolve inside act,
+ * so the suspended module never lands after an assertion (a stderr warning under the
+ * strict runner when the machine is busy).
+ */
+async function renderLoaded() {
+  render(<Standup onNavigate={vi.fn()} />);
+  const title = await screen.findByText('Suspicious PowerShell on host-12');
+  await act(async () => {
+    await import('../components/motion/AnimatedNumber');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  return title;
+}
+
 describe('Standup facts (Round 21, UIG1)', () => {
   beforeEach(() => {
     fetchReportMock.mockReset().mockResolvedValue(REPORT);
@@ -145,8 +160,7 @@ describe('Standup facts (Round 21, UIG1)', () => {
   });
 
   it("the attention row's risk reads as a figure with its band", async () => {
-    render(<Standup onNavigate={vi.fn()} />);
-    const title = await screen.findByText('Suspicious PowerShell on host-12');
+    const title = await renderLoaded();
     const row = title.closest('li') as HTMLElement;
     const risk = row.querySelector('[data-risk-band]') as HTMLElement;
     expect(risk).toHaveTextContent('Risk 88 Critical');
@@ -159,8 +173,7 @@ describe('Standup facts (Round 21, UIG1)', () => {
   it('Limited data, Breached and the action item status are status dots', async () => {
     fetchReportMock.mockReset().mockResolvedValue({ ...REPORT, degraded: true });
     authState.canWrite = false;
-    render(<Standup onNavigate={vi.fn()} />);
-    await screen.findByText('Suspicious PowerShell on host-12');
+    await renderLoaded();
     const limited = screen.getByText('Limited data').closest('[data-status-tone]');
     expect(limited).toHaveAttribute('data-status-tone', 'warning');
     const breaches = screen.getByRole('list', { name: 'Cases past their response target' });
@@ -173,8 +186,7 @@ describe('Standup facts (Round 21, UIG1)', () => {
   });
 
   it('the workload counts are foreground figures with muted nouns and no colour', async () => {
-    render(<Standup onNavigate={vi.fn()} />);
-    await screen.findByText('Suspicious PowerShell on host-12');
+    await renderLoaded();
     const counts = screen.getByTestId('standup-workload-counts');
     expect(counts).toHaveTextContent('1 escalated·1 awaiting');
     const figures = counts.querySelectorAll('.tabular-nums');
