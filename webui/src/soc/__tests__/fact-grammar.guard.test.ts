@@ -43,7 +43,6 @@ const DEFINING_FILE = 'soc/components/badges.tsx';
  * (SIGNOFF S14: UIG2 converts it and deletes its entry).
  */
 const ALLOWANCE: Readonly<Record<string, Partial<Record<Retired, number>>>> = {
-  'soc/pages/Standup.tsx': { RiskBadge: 1 },
   'soc/pages/casedetail/CaseHeaderMeta.tsx': { OutcomeBadge: 1, AiVerdictChip: 1 },
   'soc/pages/CaseManager.tsx': { OutcomeBadge: 1 },
   'soc/pages/casedetail/WhyPanel.tsx': { VerdictBadge: 1, ConfidenceBadge: 1 },

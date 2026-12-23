@@ -369,8 +369,9 @@ describe('Standup shift handoff (Round 3 / F11)', () => {
     expect(nhTile).toHaveTextContent('+3');
     // "Needs human" names exactly one tile; the status count never carries that label.
     expect(screen.getAllByText('Needs human')).toHaveLength(1);
-    // The workload badge counts the same status as the Awaiting analyst tile.
-    expect(screen.getByText('1 awaiting')).toBeInTheDocument();
+    // The workload counts the same status as the Awaiting analyst tile (Round 21: a figure
+    // with its noun, no chip).
+    expect(screen.getByTestId('standup-workload-counts')).toHaveTextContent('1 escalated·1 awaiting');
     expect(screen.queryByText(/\bNH\b/)).not.toBeInTheDocument();
   });
 

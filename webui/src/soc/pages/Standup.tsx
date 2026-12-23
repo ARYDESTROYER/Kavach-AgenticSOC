@@ -50,14 +50,15 @@ import { useStripDensity } from '@/soc/components/strip-density';
 import { RefreshButton } from '@/soc/components/RefreshButton';
 import { TimeRangePicker, type TimeRange } from '@/soc/components/TimeRangePicker';
 import { followLink } from '@/soc/components/nav-shared';
-import { CaseStatus, RiskBadge } from '@/soc/components/badges';
+import { CaseStatus } from '@/soc/components/badges';
+import { RiskFigure } from '@/soc/components/fact-words';
+import { StatusDot } from '@/design-system/status-dot';
 import { SeverityWord } from '@/soc/components/SeverityWord';
 import { ProvenanceTag, severityProvenance } from '@/soc/components/ProvenanceTag';
 import { Can } from '@/soc/components/Can';
 import { isSafeCaseId } from '@/soc/case-result-route';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
-import { Badge } from '@/ui/badge';
 import {
   Select,
   SelectContent,
@@ -680,7 +681,7 @@ function AttentionQueuePanel({
       title="Attention queue"
       count={evidenceComplete ? attention.length : undefined}
       caption="ranked by urgency"
-      aside={evidenceComplete ? undefined : <Badge variant="warning">Limited data</Badge>}
+      aside={evidenceComplete ? undefined : <StatusDot tone="warning">Limited data</StatusDot>}
       actions={
         attention.length > QUEUE_PREVIEW ? (
           <ShowAllButton expanded={showAll} controls={listId} total={attention.length} onToggle={() => setShowAll((v) => !v)} />
@@ -772,10 +773,11 @@ function AttentionRowItem({
         ) : null}
         {/* Round 19 (UIX SPEC 5.4): the one case status grammar, a glyph and the word. */}
         <CaseStatus status={row.status} />
-        {/* The risk chip opens the case's own risk calculation (the recorded inputs when
-            the server sends the breakdown, else today's reconstruction on first open). */}
+        {/* The risk opens the case's own risk calculation (the recorded inputs when the
+            server sends the breakdown, else today's reconstruction on first open). Round 21
+            (UIG1-D5): a figure with its band word, "Risk 26 Medium". */}
         <RiskExplain caseId={row.case_id} score={row.risk_score} breakdown={row.risk_breakdown ?? null}>
-          <RiskBadge score={row.risk_score} />
+          <RiskFigure score={row.risk_score} />
         </RiskExplain>
         {age ? <ExplainTrigger explanation={age}>{ageText}</ExplainTrigger> : ageText}
       </div>
@@ -862,7 +864,9 @@ function SlaPanel({
                   );
                   return (
                     <li key={b.case_id} className="flex min-h-10 items-center gap-2 py-2 text-sm">
-                      <Badge variant="critical">Breached</Badge>
+                      <StatusDot tone="critical" className="shrink-0">
+                        Breached
+                      </StatusDot>
                       <CaseLink caseId={b.case_id} label={caseLabel(b)} navigate={navigate} />
                       {b.priority_level ? (
                         <span className="truncate text-muted-foreground">{b.priority_level}</span>
@@ -919,8 +923,9 @@ function WorkloadPanel({ workload }: { workload: StandupReport['workload'] }) {
                       as the Console word for it. */}
                   <span className="truncate text-sm font-medium text-foreground">{workloadName(w.analyst)}</span>
                   <span className="flex shrink-0 items-center gap-2">
-                    {w.escalated > 0 ? <Badge variant="high">{fmtNumber(w.escalated)} escalated</Badge> : null}
-                    {w.needs_human > 0 ? <Badge variant="warning">{fmtNumber(w.needs_human)} awaiting</Badge> : null}
+                    {/* Round 21 (UIG1-D2): a count beside a noun is a foreground figure with the
+                        noun muted, never a coloured chip. */}
+                    <WorkloadCounts escalated={w.escalated} awaiting={w.needs_human} />
                     <ExplainTrigger explanation={explainWorkload(w)}>
                       <span className="text-sm font-semibold tabular-nums text-foreground">
                         {fmtNumber(w.open)}
@@ -940,6 +945,35 @@ function WorkloadPanel({ workload }: { workload: StandupReport['workload'] }) {
         </ul>
       )}
     </Panel>
+  );
+}
+
+/**
+ * The escalated and awaiting counts of one analyst's workload row (Round 21, UIG1-D2): each a
+ * foreground tabular figure with its noun muted, "6 escalated · 4 awaiting"; a zero count is
+ * left out, as before.
+ */
+function WorkloadCounts({ escalated, awaiting }: { escalated: number; awaiting: number }) {
+  const parts: Array<[number, string]> = [];
+  if (escalated > 0) parts.push([escalated, 'escalated']);
+  if (awaiting > 0) parts.push([awaiting, 'awaiting']);
+  if (!parts.length) return null;
+  return (
+    <span data-testid="standup-workload-counts" className="inline-flex items-baseline gap-1 text-sm">
+      {parts.map(([count, noun], index) => (
+        <React.Fragment key={noun}>
+          {index > 0 ? (
+            <span aria-hidden className="text-muted-foreground">
+              ·
+            </span>
+          ) : null}
+          <span className="whitespace-nowrap">
+            <span className="font-medium tabular-nums text-foreground">{fmtNumber(count)}</span>{' '}
+            <span className="text-muted-foreground">{noun}</span>
+          </span>
+        </React.Fragment>
+      ))}
+    </span>
   );
 }
 
@@ -1057,7 +1091,9 @@ function ActionItemsPanel({ items, onChanged }: { items: ActionItem[]; onChanged
                   resource="cases"
                   action="write"
                   fallback={
-                    <Badge variant={item.status === 'done' ? 'success' : 'outline'}>{humanizeToken(item.status)}</Badge>
+                    <StatusDot tone="neutral">
+                      {AI_STATUS.find((s) => s.value === item.status)?.label ?? humanizeToken(item.status)}
+                    </StatusDot>
                   }
                 >
                   <Select value={item.status} onValueChange={(v) => void setStatus(item, v)}>
