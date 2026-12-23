@@ -21,7 +21,7 @@ const { state, FIXTURE } = vi.hoisted(() => {
           {
             id: '0.3.0.2027-02-01', date: '2027-02-01', title: 'February', highlights: [
               { id: 'tabs', kind: 'improved', area: 'cases', title: 'Case tabs', summary: 'Alt+6 opens Chat.', details: [],
-                featured: true, requires: null, open: null, help: null, screenshot: null },
+                featured: true, requires: null, open: null, tour: null, help: null, screenshot: null },
             ],
           },
         ],
