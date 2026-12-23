@@ -984,7 +984,6 @@ export default function Approvals({ onNavigate }: ApprovalsProps) {
         shape="rows"
         shapeRows={3}
         label="Loading approvals"
-        description="Preparing pending proposals and decision controls."
       />
     );
   } else if (proposals.length === 0) {

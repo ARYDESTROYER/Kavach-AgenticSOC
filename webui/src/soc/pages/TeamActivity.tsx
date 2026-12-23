@@ -420,7 +420,7 @@ function TeamView({ routeRange }: { routeRange?: string }) {
   const code = teamErrorCode(error);
   let body: React.ReactNode;
   if (loading && !data && !error) {
-    body = <RegionLoadingState page="team" primary label="Loading team activity" description="Counting the window's audit rows." layout="panel" shape="panel" />;
+    body = <RegionLoadingState page="team" primary label="Loading team activity" layout="panel" shape="panel" />;
   } else if (code === 'team_activity_off') {
     body = (
       <Panel as="div">

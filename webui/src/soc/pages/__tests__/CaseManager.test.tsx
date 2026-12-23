@@ -457,7 +457,8 @@ describe('CaseManager', () => {
     const box = loading.closest('[data-loading-layout]');
     expect(box).toHaveAttribute('data-loading-layout', 'panel');
     expect(box).toHaveClass('items-center', 'justify-center');
-    expect(within(loading).getByText('Preparing the case queue.')).toBeInTheDocument();
+    // A first load names its wait and carries no description line (UIL L5, UIL-D8).
+    expect(loading.querySelectorAll('p')).toHaveLength(1);
     expect(within(loading).getByTestId('console-loading-glyph')).toBeInTheDocument();
   });
 

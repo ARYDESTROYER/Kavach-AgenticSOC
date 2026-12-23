@@ -1823,7 +1823,6 @@ export default function Knowledge({ embedded = false }: KnowledgeProps = {}) {
           layout="panel"
           shape="panel"
           label="Loading knowledge corpus"
-          description="Preparing corpus health, sources, and indexed documents."
         />
       ) : hardLoadFail ? null : (
         <>

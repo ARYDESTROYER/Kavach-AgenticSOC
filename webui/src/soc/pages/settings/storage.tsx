@@ -305,7 +305,6 @@ export function StorageLifecycleSection({
             <RegionLoadingState
               page="settings"
               label="Loading storage lifecycle"
-              description="Checking the state backend and its native tiering capability."
               layout="panel"
               shape="rows"
             />

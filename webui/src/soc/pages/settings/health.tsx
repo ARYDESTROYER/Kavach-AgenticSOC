@@ -36,7 +36,6 @@ function HealthFallback() {
         <RegionLoadingState
           page="settings"
           label="Checking health"
-          description="Reading this server's figures."
           layout="panel"
           shape="panel"
         />

@@ -849,7 +849,6 @@ const QueueSkeleton = () => (
     page="case_manager"
     primary
     label="Loading cases"
-    description="Preparing the case queue."
     layout="panel"
     shape="rows"
     shapeRows={5}

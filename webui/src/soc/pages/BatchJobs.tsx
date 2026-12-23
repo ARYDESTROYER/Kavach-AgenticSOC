@@ -483,7 +483,6 @@ export function BatchJobsInner() {
       {initialLoading ? (
         <RegionLoadingState page="batchjobs" primary
           label="Loading jobs"
-          description="Preparing durable work, related model batches, and worker health."
           layout="panel"
           shape="rows"
           shapeRows={6}

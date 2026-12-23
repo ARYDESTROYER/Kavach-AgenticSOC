@@ -609,7 +609,6 @@ export default function Investigate({ onNavigate, embedded = false }: Investigat
           layout="panel"
           shape="panel"
           label={`Investigating ${runningEntity?.value ?? selected.label}`}
-          description="Correlating events, enriching indicators, and assembling evidence."
         />
       ) : null}
 

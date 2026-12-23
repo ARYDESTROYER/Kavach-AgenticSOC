@@ -835,7 +835,6 @@ export default function Memory({ embedded = false }: MemoryPageProps = {}) {
           layout="panel"
           shape="panel"
           label="Loading memory"
-          description="Preparing durable facts and operator context."
         />
       ) : null}
 

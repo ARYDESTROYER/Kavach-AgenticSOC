@@ -103,7 +103,6 @@ export function HealthLoadingBox() {
       <RegionLoadingState
         page="settings"
         label={HEALTH_COPY.checking}
-        description={HEALTH_COPY.checkingDescription}
         layout="panel"
         shape="panel"
       />

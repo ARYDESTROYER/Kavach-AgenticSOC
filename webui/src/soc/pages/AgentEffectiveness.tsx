@@ -350,7 +350,6 @@ export function AgentEffectivenessSummary({
         <RegionLoadingState
           page="effectiveness"
           label="Loading observed outcome evidence"
-          description="Comparing complete UTC cohorts and safety guardrails."
           layout="panel"
           shape="panel"
         />
@@ -599,7 +598,6 @@ function EvidenceReport({ data, loading, error, load }: EvidenceState) {
       <RegionLoadingState
         page="effectiveness"
         label="Loading agent effectiveness evidence"
-        description="Comparing complete UTC cohorts and safety guardrails."
         layout="panel"
         shape="panel"
       />

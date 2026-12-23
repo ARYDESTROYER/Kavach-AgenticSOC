@@ -301,11 +301,11 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
   });
 
   it('the Health page stays off first paint, in lazy chunks (Round 20, HEALTH SPEC A47)', () => {
-    // Its toolbar's action and its loading description are literals only the Health page
-    // (and the Settings wrapper that loads it) carry; the page is never preloaded.
+    // Its toolbar's action and its read failure title are literals only the Health page
+    // carries; the page is never preloaded.
     const entry = readEntry();
     const assets = fs.readdirSync(path.join(DIST, 'assets')).filter((f) => f.endsWith('.js'));
-    for (const marker of ['Copy diagnostics', "Reading this server's figures."]) {
+    for (const marker of ['Copy diagnostics', 'Could not read health']) {
       expect(entry, `entry contains ${marker}`).not.toContain(marker);
       const chunks = assets.filter((f) => fs.readFileSync(path.join(DIST, 'assets', f), 'utf8').includes(marker));
       expect(chunks.length, `${marker} is emitted in a lazy chunk`).toBeGreaterThan(0);

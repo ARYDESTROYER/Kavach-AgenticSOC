@@ -149,7 +149,6 @@ export function BaselineInner() {
       {initialLoading ? (
         <RegionLoadingState page="baseline" primary
           label="Loading anomaly baseline"
-          description="Preparing warm-up coverage and entity percentiles."
           layout="panel"
           shape="panel"
         />
@@ -220,7 +219,6 @@ export function BaselineInner() {
               // values. Use the shared blocking-panel grammar until it resolves.
               <RegionLoadingState page="baseline"
                 label="Loading baseline policy"
-                description="Preparing the saved detector configuration."
                 layout="panel"
                 shape="panel"
               />

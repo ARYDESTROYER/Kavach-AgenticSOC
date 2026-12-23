@@ -39,7 +39,6 @@ import { formatBytes, formatDuration, formatMs, formatPercent } from './format';
 
 export const HEALTH_COPY = {
   checking: 'Checking health',
-  checkingDescription: "Reading this server's figures.",
   readFailedTitle: 'Could not read health',
   readFailedNetwork:
     "The backend did not answer. If this lasts, check the top bar's status and the backend's logs.",
