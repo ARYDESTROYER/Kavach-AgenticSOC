@@ -59,7 +59,7 @@ const tourListeners = new Set<() => void>();
 /** The tour request in force, or `null`. */
 export const getTourRequest = (): TourRequest | null => tourRequest;
 
-/** Subscribe to request changes (the gate's only subscription); returns the unsubscribe. */
+/** Subscribe to request changes (the gate, the host and `useTourState`); returns the unsubscribe. */
 export const subscribeTour = (listener: () => void): (() => void) => (
   tourListeners.add(listener), () => tourListeners.delete(listener)
 );
