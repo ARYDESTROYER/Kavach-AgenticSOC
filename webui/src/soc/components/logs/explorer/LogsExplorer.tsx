@@ -366,7 +366,10 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
     if (!cell) return;
     const style = window.getComputedStyle(cell);
     const size = Number.parseFloat(style.fontSize);
-    if (style.font) setCellFont({ font: style.font, size: Number.isFinite(size) && size > 0 ? size : 12 });
+    if (!style.fontFamily || !Number.isFinite(size) || size <= 0) return;
+    // Built from the longhands: the computed `font` shorthand reads empty when a longhand it
+    // cannot spell is set, as the time cell's tabular figures are.
+    setCellFont({ font: `${style.fontStyle || 'normal'} ${style.fontWeight || '400'} ${size}px ${style.fontFamily}`, size });
     // Each answer and each layout may be the first commit with a table in it.
   }, [cellFont, search.data, isPhone]);
   const widthCache = React.useRef(new Map<string, number>());

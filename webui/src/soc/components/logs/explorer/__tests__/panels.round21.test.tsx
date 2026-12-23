@@ -296,8 +296,12 @@ describe('LogsExplorer on panels (UIG2)', () => {
       if (!(el instanceof HTMLTableCellElement) || !el.closest('[data-testid="logs-table"]')) return style;
       return new Proxy(style, {
         get: (target, prop) => {
-          if (prop === 'font') return '400 24px TestSans';
+          // The shorthand reads empty, as Chromium's does for a cell with tabular figures.
+          if (prop === 'font') return '';
           if (prop === 'fontSize') return '24px';
+          if (prop === 'fontFamily') return 'TestSans';
+          if (prop === 'fontStyle') return 'normal';
+          if (prop === 'fontWeight') return '400';
           const value = Reflect.get(target, prop) as unknown;
           return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
         },
