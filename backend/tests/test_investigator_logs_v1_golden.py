@@ -37,6 +37,9 @@ GOLDEN = Path(__file__).parent / "fixtures" / "investigator_logs" / "v1_golden.j
 NEW_CAPS = ("max_log_reads_per_investigation", "max_log_reads_per_minute_per_source")
 #: Round 21 (R21-RBS SPEC 5.4, RBS-D18): the selection record keys on the ``runbook.selected`` row.
 SELECTION_KEYS = ("selection_method", "selection")
+#: Round 21 (R21-RBS SPEC 5.4, part 2): the method, posture and guidance keys on the
+#: ``run.attached`` row (``ActionType.RUNBOOK`` by ``runbook_selector``).
+ATTACHED_SELECTION_KEYS = ("selection_method", "posture", "guided_investigation", "guided_by")
 _KIND_KEY = re.compile(r', "record_kind": "(?:alert|event|undeclared)"')
 _KIND_LINES = re.compile(r"^- origin: [^\n]*\n- record_kinds: [^\n]*\n", re.MULTILINE)
 
@@ -59,6 +62,8 @@ def _without_additions(snap: dict[str, Any]) -> dict[str, Any]:
             row["tool_input_keys"] = [k for k in keys if k != "log_reads"]
         if row.get("actor") == "runbook_selector" and row["action_type"] == "decision":
             row["tool_input_keys"] = [k for k in row["tool_input_keys"] or [] if k not in SELECTION_KEYS]
+        if row.get("actor") == "runbook_selector" and row["action_type"] == "runbook":
+            row["tool_input_keys"] = [k for k in row["tool_input_keys"] or [] if k not in ATTACHED_SELECTION_KEYS]
         rows.append(row)
     out["audit"] = rows
     return out
