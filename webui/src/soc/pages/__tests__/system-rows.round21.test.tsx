@@ -6,14 +6,16 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
-import type { BackgroundJob, BackgroundJobsResponse } from '@/lib/types';
+import type { BackgroundJob, BackgroundJobsResponse, Proposal } from '@/lib/types';
 
 const mocks = vi.hoisted(() => ({
   listJobs: vi.fn(),
   genericGet: vi.fn(),
   permissions: new Set<string>(),
   allGrants: false,
+  listProposals: vi.fn(),
   tuning: {
     recommendations: vi.fn(),
     getConfig: vi.fn(),
@@ -34,6 +36,10 @@ vi.mock('@/lib/api', async (importOriginal) => {
       get: mocks.genericGet,
       jobs: { ...actual.api.jobs, list: mocks.listJobs, cancel: vi.fn(), artifact: vi.fn() },
       batch: { getConfig: vi.fn(), putConfig: vi.fn() },
+      listProposals: mocks.listProposals,
+      approveProposal: vi.fn(),
+      rejectProposal: vi.fn(),
+      getCase: vi.fn(async () => ({ case_id: 'case-1', case_number: 'CASE-000001' })),
     },
   };
 });
@@ -66,6 +72,7 @@ import { SYSTEM_WORKER_TONES, SYSTEM_WORKER_WORDS } from '@/soc/components/syste
 import BatchJobs from '../BatchJobs';
 import Tuning from '../Tuning';
 import type { TuningRecommendationsResponse } from '../Tuning.api';
+import Approvals from '../Approvals';
 
 function job(overrides: Partial<BackgroundJob> = {}): BackgroundJob {
   return {
@@ -300,5 +307,109 @@ describe('Auto-tuning (UIG1 4.6.2)', () => {
     const count = await screen.findByText('2 affected cases');
     expect(count).toHaveClass('text-xs', 'tabular-nums', 'text-muted-foreground');
     expect(count).not.toHaveClass('border');
+  });
+});
+
+const FUTURE = new Date(Date.now() + 30 * 86_400_000).toISOString();
+
+function proposal(over: Partial<Proposal>): Proposal {
+  return {
+    id: 'p-1',
+    kind: 'suppression',
+    status: 'pending',
+    payload: { field: 'event.module', value: 'modsec_sqli' },
+    rationale: 'Noise from a scanner.',
+    confidence: 0.82,
+    source_case_ids: ['case-1'],
+    created_by: 'agent',
+    created_at: '2026-11-20T10:00:00Z',
+    expires_at: FUTURE,
+    ...over,
+  } as Proposal;
+}
+
+describe('Approvals (UIG1 4.6.3)', () => {
+  beforeEach(() => {
+    mocks.allGrants = true;
+    mocks.listProposals.mockReset();
+  });
+
+  function renderApprovals() {
+    return render(
+      <TooltipProvider>
+        <Approvals onNavigate={vi.fn()} />
+      </TooltipProvider>,
+    );
+  }
+
+  it('Approvals: confidence is a figure, the expiry a line, the decided status a dot', async () => {
+    const errors = vi.spyOn(console, 'error');
+    mocks.listProposals.mockResolvedValue({
+      proposals: [
+        proposal({ id: 'open' }),
+        proposal({
+          id: 'gone',
+          kind: 'automation_ack',
+          created_by: 'automation',
+          status: 'rejected',
+          decision_intent: 'reject',
+          payload: { rule_id: 'lead-review' },
+          decided_by: 'zoe',
+          decided_at: new Date(Date.now() - 60_000).toISOString(),
+        }),
+        proposal({
+          id: 'ack',
+          kind: 'automation_ack',
+          created_by: 'automation',
+          status: 'approved',
+          decision_intent: 'approve',
+          payload: { rule_id: 'lead-review' },
+          decided_by: 'farhan.qureshi',
+          decided_at: new Date(Date.now() - 3 * 60_000).toISOString(),
+        }),
+      ],
+    });
+    renderApprovals();
+    fireEvent.click(await screen.findByRole('radio', { name: 'All' }));
+    const open = (await screen.findAllByRole('article', { name: 'Suppression proposal' }))[0];
+
+    // The confidence: a plain figure with no colour and no glyph.
+    const confidence = open.querySelector('[data-confidence="82"]') as HTMLElement;
+    expect(confidence).toHaveTextContent('82% confidence');
+    expect(confidence).not.toHaveClass('border');
+    expect(confidence.querySelector('svg')).toBeNull();
+    expect(within(confidence).getByText('82%')).toHaveClass('tabular-nums', 'text-foreground');
+
+    // The expiry: a muted line with its clock, no chip.
+    const expiry = within(open).getByText(/^Expires/);
+    expect(expiry).toHaveClass('text-muted-foreground', 'inline-flex');
+    expect(expiry).not.toHaveClass('border');
+    expect(expiry.querySelector('svg')).not.toBeNull();
+
+    // The decided statuses: neutral dots (a decision is not an exception; only an expiry,
+    // which this page lists as open, would take the warning tone in proposalState).
+    const cards = screen.getAllByRole('article', { name: 'Automation review proposal' });
+    const words = cards.map((c) => c.querySelector('[data-status-tone]') as HTMLElement | null);
+    const acknowledged = words.find((w) => w?.textContent === 'Acknowledged') as HTMLElement;
+    const rejected = words.find((w) => w?.textContent === 'Rejected') as HTMLElement;
+    expect(acknowledged).toHaveAttribute('data-status-tone', 'neutral');
+    expect(rejected).toHaveAttribute('data-status-tone', 'neutral');
+    for (const el of [acknowledged, rejected]) expect(el).not.toHaveClass('border');
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it.each([
+    ['the confidence', (card: HTMLElement) => card.querySelector('[data-confidence="82"]') as HTMLElement, /The agent's confidence in this recommendation/],
+    ['the expiry', (card: HTMLElement) => within(card).getByText(/^Expires/), /^Expires/],
+  ])('Approvals: the tooltip of %s opens on hover with no console error', async (_name, pick, text) => {
+    const errors = vi.spyOn(console, 'error');
+    mocks.listProposals.mockResolvedValue({ proposals: [proposal({ id: 'open' })] });
+    renderApprovals();
+    const open = (await screen.findAllByRole('article', { name: 'Suppression proposal' }))[0];
+    await userEvent.hover(pick(open));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(text);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 });

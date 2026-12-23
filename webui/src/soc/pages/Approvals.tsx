@@ -23,7 +23,6 @@ import {
   Clock,
   Flag,
   FolderClosed,
-  Gauge,
   MemoryStick,
   ShieldOff,
   SlidersHorizontal,
@@ -41,7 +40,6 @@ import type {
 import {
   caseLabel,
   fmtNumber,
-  fmtPercent,
   humanizeUntil,
   humanizeToken,
 } from '@/lib/format';
@@ -54,7 +52,7 @@ import { Badge } from '@/ui/badge';
 import { Checkbox } from '@/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import { TimeText } from '@/soc/components/TimeText';
-import { Callout, Panel, PANEL_PADDING_X } from '@/design-system';
+import { Callout, Panel, PANEL_PADDING_X, StatusDot } from '@/design-system';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip';
 
 import { PageContainer } from '@/soc/components/PageContainer';
@@ -72,6 +70,8 @@ import { useDemo } from '@/soc/demo';
 import { requestNavCountsRefresh } from '@/soc/nav-counts/count';
 import type { LucideIcon } from 'lucide-react';
 import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
+import { ConfidenceFigure } from '@/soc/components/fact-words';
+import { proposalState } from '@/soc/components/system-states';
 import { LoadingBar } from '@/design-system/loading-bar';
 
 /* ----------------------------------------------------------------- helpers -- */
@@ -376,21 +376,27 @@ function useCaseLabels(
 
 /* ------------------------------------------------------------ small badges -- */
 
-function ConfidencePill({ confidence }: { confidence?: number }) {
+/**
+ * The agent's confidence as a plain figure, "55% confidence" (Round 21, UIG1-D6): no colour,
+ * since the product defines no confidence bands. `ConfidenceFigure` forwards its ref, so it is
+ * the trigger itself.
+ */
+function ConfidenceLine({ confidence }: { confidence?: number }) {
   if (typeof confidence !== 'number' || Number.isNaN(confidence)) return null;
-  const pct = confidence <= 1 ? confidence * 100 : confidence;
-  const variant: 'success' | 'warning' | 'low' = pct >= 80 ? 'success' : pct >= 50 ? 'warning' : 'low';
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Badge variant={variant}>
-          <Gauge className="h-3 w-3" aria-hidden />
-          {fmtPercent(confidence)} confidence
-        </Badge>
+        <ConfidenceFigure confidence={confidence} suffix=" confidence" className="text-sm" />
       </TooltipTrigger>
       <TooltipContent>The agent&apos;s confidence in this recommendation</TooltipContent>
     </Tooltip>
   );
+}
+
+/** A decided proposal's status as a status dot (`proposalState`). */
+function DecidedStatus({ status, acknowledgement }: { status?: string; acknowledgement: boolean }) {
+  const s = proposalState(status, { acknowledgement });
+  return <StatusDot tone={s.tone}>{s.words}</StatusDot>;
 }
 
 function KindBadge({ kind }: { kind?: string }) {
@@ -479,12 +485,11 @@ function ProposalRow({
           <KindBadge kind={proposal.kind} />
           {/* Only an agent scores its proposal (B36): an automation checkpoint or a
               tuning review item carries no model confidence, so none is shown. */}
-          {proposal.created_by === 'agent' ? <ConfidencePill confidence={proposal.confidence} /> : null}
+          {proposal.created_by === 'agent' ? <ConfidenceLine confidence={proposal.confidence} /> : null}
           {decided || applying ? (
-            <Badge variant={status === 'approved' ? 'success' : 'secondary'}>
-              {/* An acknowledged checkpoint reads as the footer says (B37). */}
-              {status === 'approved' && band === 'automation_ack' ? 'Acknowledged' : humanizeToken(proposal.status)}
-            </Badge>
+            // An acknowledged checkpoint reads as the footer says (B37). Round 21 (UIG1-D2):
+            // a status dot, neutral, expired in the warning tone.
+            <DecidedStatus status={proposal.status} acknowledgement={band === 'automation_ack'} />
           ) : null}
           <span className="text-sm text-muted-foreground">
             Drafted <TimeText kind="relative" value={proposal.created_at} detail />
@@ -493,10 +498,11 @@ function ProposalRow({
           {proposal.expires_at && !decided ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Badge variant="outline">
-                  <Clock className="h-3 w-3" aria-hidden />
+                {/* Round 21 (UIG1, SPEC 4.6.3): a muted line with its clock, no chip. */}
+                <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+                  <Clock className="size-3.5" aria-hidden />
                   Expires {humanizeUntil(proposal.expires_at)}
-                </Badge>
+                </span>
               </TooltipTrigger>
               <TooltipContent>
                 Expires <TimeText kind="dayTime" value={proposal.expires_at} />
