@@ -113,7 +113,8 @@ describe('the title row (6.2)', () => {
     expect(headerState({ ...s, state: 'paused' }, false)).toMatchObject({ chip: 'Paused', action: 'turn_on_again' });
     const running = { ...s, active_run: { run_id: 'hunt-0123456789ab', kind: 'scheduled' as const, reviewed_date: '2026-12-15', slot: 3, of: 7 } };
     expect(headerState(running, false)).toMatchObject({ chip: 'Running · Rare values, 3 of 7', action: 'run_now', running: true });
-    expect(headerState(s, true)).toMatchObject({ chip: 'Demo', action: null });
+    // Round 21 UIG2-D10: no Demo chip; the page's Demo notice says it.
+    expect(headerState(s, true)).toMatchObject({ chip: null, action: null });
   });
 
   it('Run now stays focusable while a review runs, with its reason', async () => {
@@ -209,11 +210,11 @@ describe('every state with its copy (6.5)', () => {
     expect(await screen.findByTestId('hunts-store-down')).toHaveTextContent(STORE_DOWN);
   });
 
-  it('Demo: the notice, the Demo chip and no primary action', async () => {
+  it('Demo: the notice, no state chip and no primary action (UIG2-D10)', async () => {
     demo.active = true;
     renderPage();
     expect(await screen.findByTestId('hunts-demo-note')).toHaveTextContent(DEMO_SENTENCE);
-    expect(screen.getByTestId('hunt-state-chip')).toHaveTextContent('Demo');
+    expect(screen.queryByTestId('hunt-state-chip')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull();
   });
 
@@ -294,11 +295,12 @@ describe('the role floors while role-based access is off (HUNT-D23, C3R-1)', () 
 });
 
 describe('the never-enabled state on the Schedule tab (X3X-2)', () => {
-  it('the title row offers Turn on, which opens the enable dialog', async () => {
+  it('the save bar offers Turn on, which opens the enable dialog; the title row holds no action (UIG2-D27)', async () => {
     api.getHuntSchedule.mockResolvedValue(neverOnSchedule());
     renderPage('#/hunts?tab=schedule');
-    const turnOn = await screen.findByTestId('hunt-header-turn-on');
+    const turnOn = await screen.findByTestId('hunt-schedule-turn-on');
     expect(turnOn).toHaveTextContent('Turn on');
+    expect(screen.queryByTestId('hunt-header-turn-on')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Set up the review' })).toBeNull();
     fireEvent.click(turnOn);
     expect(await screen.findByTestId('hunt-enable-dialog')).toBeInTheDocument();

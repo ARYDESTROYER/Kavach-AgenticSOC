@@ -588,7 +588,7 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
   }, [items]);
 
   // The list's own view controls sit in its panel's title row (Round 14, C7); the page
-  // header keeps the count, Refresh and the one page action (Preferences).
+  // header keeps the count, Refresh and, in its menu slot, Preferences.
   const groupLabelId = React.useId();
   const viewControls = (
     <div role="group" aria-label="Inbox controls" className="flex flex-wrap items-center gap-2">
@@ -678,8 +678,10 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
             <RefreshButton display="icon" label="Refresh inbox" onClick={() => void load()} refreshing={loading} />
           </>
         }
-        actions={
-          <Button variant="outline" size="sm" onClick={() => setPrefsOpen(true)}>
+        // Rule H3 (Round 21 UIG2-D23): Preferences is a secondary action, a ghost button at the
+        // header's end; it opens settings, never the page's primary action.
+        menu={
+          <Button variant="ghost" size="sm" onClick={() => setPrefsOpen(true)}>
             <Settings2 className="size-4" aria-hidden />
             Preferences
           </Button>

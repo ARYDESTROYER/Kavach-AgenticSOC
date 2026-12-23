@@ -1,0 +1,164 @@
+diff --git a/webui/src/soc/__tests__/fact-grammar.guard.test.ts b/webui/src/soc/__tests__/fact-grammar.guard.test.ts
+index 7182c94f..95eef3fa 100644
+--- a/webui/src/soc/__tests__/fact-grammar.guard.test.ts
++++ b/webui/src/soc/__tests__/fact-grammar.guard.test.ts
+@@ -39,15 +39,14 @@ const DEFINING_FILE = 'soc/components/badges.tsx';
+ 
+ /**
+  * Today's remaining uses, per file and name (an exact ratchet; SPEC 4.7). Chat's answer blocks
+- * keep their own block grammar (CHATUI, SPEC 1.4); Entity investigation is UIG2's file this round
+- * (SIGNOFF S14: UIG2 converts it and deletes its entry).
++ * keep their own block grammar (CHATUI, SPEC 1.4). Entity investigation's entry is gone: UIG2
++ * converted its facts to the fact words (SIGNOFF S14, UIG2-D26).
+  */
+ const ALLOWANCE: Readonly<Record<string, Partial<Record<Retired, number>>>> = {
+   'soc/dashboard/widgets/shift.tsx': { RiskBadge: 2 },
+   'soc/dashboard/widgets/tables.tsx': { VerdictBadge: 1 },
+   'soc/chat/blocks/renderers/TableView.tsx': { VerdictBadge: 1 },
+   'soc/chat/blocks/renderers/EntityView.tsx': { VerdictBadge: 1 },
+-  'soc/pages/Investigate.tsx': { VerdictBadge: 2, RiskBadge: 2, ConfidenceBadge: 1 },
+ };
+ 
+ // ---------------------------------------------------------------------------------------
+diff --git a/webui/src/soc/pages/Investigate.tsx b/webui/src/soc/pages/Investigate.tsx
+index 3faffe47..913a8a76 100644
+--- a/webui/src/soc/pages/Investigate.tsx
++++ b/webui/src/soc/pages/Investigate.tsx
+@@ -44,12 +44,8 @@ import { LoadError } from '@/soc/components/LoadError';
+ import { SegmentedControl } from '@/soc/components/SegmentedControl';
+ import { BarList, type BarListItem } from '@/soc/components/BarList';
+ import { CodeBlock, InlineCode } from '@/soc/components/CodeBlock';
+-import {
+-  VerdictBadge,
+-  RiskBadge,
+-  ConfidenceBadge,
+-  CaseStatus,
+-} from '@/soc/components/badges';
++import { CaseStatus } from '@/soc/components/badges';
++import { AiVerdictWord, ConfidenceFigure, RiskFigure } from '@/soc/components/fact-words';
+ import { TimeRangePicker, type TimeRange } from '@/soc/components/TimeRangePicker';
+ import { TimeText } from '@/soc/components/TimeText';
+ 
+@@ -204,11 +200,11 @@ const ResultCard: React.FC<{ c: Case; onOpen?: (caseId: string) => void }> = ({
+       </div>
+ 
+       <div className="mt-5 space-y-6">
+-        {/* Badge row */}
+-        <div className="flex flex-wrap items-center gap-2">
+-          <VerdictBadge verdict={c.verdict} />
+-          <RiskBadge score={c.risk_score} />
+-          <ConfidenceBadge confidence={c.confidence} />
++        {/* The case facts in words (Round 21 UIG2-D26): no badge for a case fact. */}
++        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1" data-testid="investigate-facts">
++          <AiVerdictWord verdict={c.verdict} labelled={false} />
++          <RiskFigure score={c.risk_score} />
++          <ConfidenceFigure confidence={c.confidence} suffix=" confidence" />
+           <CaseStatus status={c.status} />
+         </div>
+ 
+@@ -647,8 +643,8 @@ export default function Investigate({ onNavigate, embedded = false }: Investigat
+                       </p>
+                     </div>
+                   </button>
+-                  <VerdictBadge verdict={r.case.verdict} />
+-                  <RiskBadge score={r.case.risk_score} />
++                  <AiVerdictWord verdict={r.case.verdict} labelled={false} />
++                  <RiskFigure score={r.case.risk_score} />
+                   {r.case.case_id ? (
+                     <Button
+                       variant="ghost"
+diff --git a/webui/src/soc/pages/__tests__/Investigate.facts.round21.test.tsx b/webui/src/soc/pages/__tests__/Investigate.facts.round21.test.tsx
+new file mode 100644
+index 00000000..6a6c2876
+--- /dev/null
++++ b/webui/src/soc/pages/__tests__/Investigate.facts.round21.test.tsx
+@@ -0,0 +1,89 @@
++/**
++ * Round 21 (UIG2-D26, SIGNOFF S14): Entity investigation states its case facts in UIG1's words.
++ * The result card reads the AI verdict, the risk figure and the confidence figure with the case
++ * status; a recent row reads the verdict and the risk figure. No badge remains for a case fact,
++ * and the page shows no idle steps panel before a run.
++ */
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { fireEvent, render, screen, within } from '@testing-library/react';
++
++const { getSettingsMock, investigateMock } = vi.hoisted(() => ({
++  getSettingsMock: vi.fn(),
++  investigateMock: vi.fn(),
++}));
++
++vi.mock('@/lib/api', async (importOriginal) => {
++  const actual = await importOriginal<typeof import('@/lib/api')>();
++  return { ...actual, api: { ...actual.api, getSettings: getSettingsMock, investigate: investigateMock } };
++});
++
++vi.mock('@/soc/pages/CaseDetail', () => ({ CaseDetail: () => null }));
++
++import { TooltipProvider } from '@/ui/tooltip';
++import Investigate from '../Investigate';
++
++const RECENT_KEY = 'tlsoc.investigate.recent';
++
++const CASE = {
++  case_id: 'case-7',
++  case_number: 'case-0007',
++  title: 'Password spray from 10.0.0.5',
++  verdict: 'true_positive',
++  risk_score: 81,
++  confidence: 0.55,
++  status: 'open',
++  summary: 'Many failed sign-ins then one success.',
++};
++
++function renderPage() {
++  return render(
++    <TooltipProvider>
++      <Investigate onNavigate={vi.fn()} />
++    </TooltipProvider>,
++  );
++}
++
++describe('Investigate case facts (UIG2-D26)', () => {
++  beforeEach(() => {
++    getSettingsMock.mockReset().mockResolvedValue({ prefs: {} });
++    investigateMock.mockReset().mockResolvedValue(CASE);
++    sessionStorage.clear();
++  });
++  afterEach(() => sessionStorage.clear());
++
++  it('the result shows the AI verdict, risk and confidence as words, not chips', async () => {
++    renderPage();
++    fireEvent.change(screen.getByPlaceholderText('e.g. 10.0.0.5'), { target: { value: '10.0.0.5' } });
++    fireEvent.click(screen.getByRole('button', { name: /run investigation/i }));
++    const facts = await screen.findByTestId('investigate-facts');
++    expect(facts).toHaveClass('items-baseline');
++    const verdict = within(facts).getByTestId('case-ai-verdict');
++    // labelled={false}: no "AI verdict" label word in the row.
++    expect(verdict).not.toHaveTextContent(/AI verdict/);
++    expect(within(facts).getByText('81')).toBeInTheDocument();
++    expect(facts.querySelector('[data-risk-band]')).not.toBeNull();
++    expect(facts.querySelector('[data-confidence="55"]')).toHaveTextContent('55% confidence');
++    // No badge recipe (`ui/badge`: a bordered, rounded-sm, leading-tight chip) for a case fact.
++    expect(facts.querySelector('.rounded-sm.border.leading-tight')).toBeNull();
++    expect(facts.querySelector('[data-case-status]')).not.toBeNull();
++  });
++
++  it('a recent row shows the verdict and the risk figure', () => {
++    sessionStorage.setItem(
++      RECENT_KEY,
++      JSON.stringify([{ id: 'r1', entity: { type: 'ip', value: '10.0.0.5' }, lookback: 'now-24h', case: CASE }]),
++    );
++    renderPage();
++    const recent = screen.getByTestId('investigate-recent');
++    expect(within(recent).getByTestId('case-ai-verdict')).toBeInTheDocument();
++    expect(within(recent).getByText('Risk')).toBeInTheDocument();
++    expect(within(recent).getByText('81')).toBeInTheDocument();
++    expect(recent.querySelector('.rounded-sm.border.leading-tight')).toBeNull();
++  });
++
++  it('no idle steps panel before a run', () => {
++    renderPage();
++    expect(screen.queryByText('How an investigation works')).toBeNull();
++    expect(screen.queryByTestId('investigate-facts')).toBeNull();
++  });
++});

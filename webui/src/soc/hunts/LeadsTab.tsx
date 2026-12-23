@@ -35,7 +35,7 @@ import type {
   HuntReport,
   HuntSuppression,
 } from "@/lib/types-hunts";
-import { Panel } from "@/design-system";
+import { PANEL_PADDING_X, Panel } from "@/design-system";
 import { useTableDensity, useTimeFormat } from "@/soc/appearance";
 import { DelayedLoadingState } from "@/soc/components/DelayedLoadingState";
 import { EmptyState } from "@/soc/components/EmptyState";
@@ -48,6 +48,7 @@ import { usePermission } from "@/soc/pages/PageAccess";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import {
   Select,
   SelectContent,
@@ -209,6 +210,10 @@ export function LeadsTab({
   const [error, setError] = React.useState<unknown>(null);
   const [nonce, setNonce] = React.useState(0);
   const [loadingMore, setLoadingMore] = React.useState(false);
+  // The Suppressions panel waits for the first leads answer (Round 21, UIG2 11.3), then stays
+  // through every later read: a filter change empties `rows` while it reads again.
+  const [leadsSettled, setLeadsSettled] = React.useState(false);
+  if (!leadsSettled && (rows || error)) setLeadsSettled(true);
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -401,13 +406,16 @@ export function LeadsTab({
     );
   } else if (phone) {
     body = (
-      <div className="space-y-1.5">
-        {/* The rows' dates are reviewed dates in the review's zone, named once (CX-12). */}
-        <p className="text-xs text-muted-foreground" data-testid="hunt-leads-zone">
-          {`Reviewed dates in ${zone}`}
-        </p>
+      // A panel (Round 21 UIG2-D14); the rows' dates are reviewed dates in the review's zone,
+      // named once in its caption (CX-12).
+      <Panel
+        title="Leads"
+        count={shown.length}
+        padding="none"
+        caption={<span data-testid="hunt-leads-zone">{`reviewed dates in ${zone}`}</span>}
+      >
         <ul
-          className="divide-y divide-border/70 rounded-md border border-border bg-card"
+          className="divide-y divide-border/70 border-t border-border/70"
           aria-label="Leads"
           data-testid="hunt-leads-phone"
         >
@@ -415,7 +423,10 @@ export function LeadsTab({
             <li key={row.lead_id}>
               <button
                 type="button"
-                className="flex w-full min-w-0 flex-col gap-1 px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                className={cn(
+                  "flex w-full min-w-0 flex-col gap-1 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  PANEL_PADDING_X,
+                )}
                 onClick={() => setOpenId(row.lead_id)}
                 aria-label={`Open the lead on ${entityWords(row.entity, row.pair)}`}
               >
@@ -439,7 +450,7 @@ export function LeadsTab({
             </li>
           ))}
         </ul>
-      </div>
+      </Panel>
     );
   } else {
     body = (
@@ -502,7 +513,10 @@ export function LeadsTab({
           Load more
         </Button>
       ) : null}
-      <Suppressions demo={demo} canManage={grants.suppress} />
+      {/* Below the leads once they have first settled (Round 21, UIG2 11.3): drawn under the
+          loading frame, the panel was pushed down when the taller table arrived, a 0.08
+          first-load shift. */}
+      {leadsSettled ? <Suppressions demo={demo} canManage={grants.suppress} /> : null}
       <LeadSheet
         row={openRow}
         cache={reportCache.current}
@@ -690,55 +704,52 @@ export function LeadsTable({
   const allSelected =
     rows.length > 0 && rows.every((r) => selected.has(r.lead_id));
   const rowHeight = density === "compact" ? "h-9" : "h-11";
-  return (
-    <div className="space-y-2">
-      <div
-        className="flex min-h-9 flex-wrap items-center justify-between gap-2"
-        data-testid="hunt-leads-selection"
-      >
-        {selected.size ? (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="font-medium">{`${selected.size} selected`}</span>
-            {canGrade
-              ? (Object.keys(GRADE_WORDS) as HuntGrade[]).map((g) => (
-                  <Button
-                    key={g}
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={!gradingOn || busy}
-                    title={demo ? DEMO_DISABLED_REASON : undefined}
-                    onClick={() =>
-                      void grade(
-                        g,
-                        rows.filter((r) => selected.has(r.lead_id)),
-                      )
-                    }
-                  >
-                    {GRADE_WORDS[g]}
-                  </Button>
-                ))
-              : null}
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setSelected(new Set())}
-            >
-              Clear
-            </Button>
-          </div>
-        ) : (
-          <span className="text-sm text-muted-foreground">
-            {plural(rows.length, "lead")}
-          </span>
-        )}
-        <details className="text-xs text-muted-foreground">
-          <summary className="flex cursor-pointer items-center gap-1 hover:text-foreground">
-            <Keyboard className="size-3.5" aria-hidden />
-            Keyboard
-          </summary>
-          <ul className="mt-1 space-y-0.5" data-testid="hunt-leads-keys">
+  // The title row of the Leads panel (Round 21 UIG2-D14): the selection controls only while
+  // something is selected, then Shortcuts. Every control is 32px tall, so selecting a lead
+  // shifts nothing below it; the panel counts the rows, so no "{n} leads" repeats it.
+  const titleActions = (
+    <>
+      {selected.size ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="hunt-leads-selection">
+          <span className="font-medium">{`${selected.size} selected`}</span>
+          {canGrade
+            ? (Object.keys(GRADE_WORDS) as HuntGrade[]).map((g) => (
+                <Button
+                  key={g}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!gradingOn || busy}
+                  onClick={() =>
+                    void grade(
+                      g,
+                      rows.filter((r) => selected.has(r.lead_id)),
+                    )
+                  }
+                >
+                  {GRADE_WORDS[g]}
+                </Button>
+              ))
+            : null}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => setSelected(new Set())}
+          >
+            Clear
+          </Button>
+        </div>
+      ) : null}
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button type="button" size="sm" variant="ghost" className="gap-1.5" data-testid="hunt-leads-shortcuts">
+            <Keyboard aria-hidden />
+            Shortcuts
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-72 text-sm" aria-label="Shortcuts">
+          <ul className="space-y-1" data-testid="hunt-leads-keys">
             <li>Up and Down, or j and k: move between leads</li>
             <li>Space: select a lead</li>
             <li>Enter: open the lead</li>
@@ -749,9 +760,13 @@ export function LeadsTable({
               </li>
             ) : null}
           </ul>
-        </details>
-      </div>
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
+        </PopoverContent>
+      </Popover>
+    </>
+  );
+  return (
+    <div className="space-y-2">
+      <Panel title="Leads" count={rows.length} padding="none" actions={titleActions} data-testid="hunt-leads-panel">
         <Table
           className="table-fixed text-sm"
           aria-label="Leads"
@@ -766,7 +781,8 @@ export function LeadsTable({
             <col className="w-16" />
             <col className="w-[7.5rem]" />
             <col className="w-[13rem]" />
-            <col className="w-20" />
+            {/* Wide enough for the Sample badge inside the cell's padding (Round 21 UIG2). */}
+            <col className="w-24" data-col="sample" />
           </colgroup>
           <TableHeader>
             <TableRow>
@@ -862,7 +878,7 @@ export function LeadsTable({
             })}
           </TableBody>
         </Table>
-      </div>
+      </Panel>
       <p className="sr-only" aria-live="polite" data-testid="hunt-leads-live">
         {announce}
       </p>
@@ -1098,7 +1114,6 @@ function Suppressions({
                   size="sm"
                   variant="outline"
                   disabled={demo || busy !== null}
-                  title={demo ? DEMO_DISABLED_REASON : undefined}
                   onClick={() => void remove(s.id)}
                 >
                   Remove

@@ -133,7 +133,7 @@ describe('local zone', () => {
   const label = offsetLabel(-d.getTimezoneOffset());
 
   it('prints offsets east and west of UTC, with half hours', () => {
-    expect(offsetLabel(0)).toBe('UTC+0');
+    expect(offsetLabel(0)).toBe('UTC');
     expect(offsetLabel(60)).toBe('UTC+1');
     expect(offsetLabel(330)).toBe('UTC+5:30');
     expect(offsetLabel(-240)).toBe('UTC-4');

@@ -104,11 +104,14 @@ export interface EventColumnDef {
   mono?: boolean;
 }
 
-/** The short name of a source (`demo-` prefixes and long tails cut). */
+/**
+ * The short name of a source: the part before a space then "(" or ":" (a description tail),
+ * kept whole otherwise. Round 21 UIG2-D16: no cut by characters; a cell too narrow for the
+ * name truncates it by width, with the whole name in its title.
+ */
 export function shortSourceName(name: string): string {
   const clean = name.trim();
-  const cut = clean.split(/\s[(:]/)[0] || clean;
-  return cut.length > 32 ? `${cut.slice(0, 31)}…` : cut;
+  return clean.split(/\s[(:]/)[0] || clean;
 }
 
 function sourceLabel(row: LogExploreRow, ctx?: EventCellContext): string {

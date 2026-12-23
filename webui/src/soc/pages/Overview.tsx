@@ -159,6 +159,12 @@ import {
 } from '@/soc/components/KpiTile';
 import { kpiTopic } from '@/soc/components/ask-topics';
 import {
+  PHONE_STRIP_HIDE,
+  PHONE_STRIP_TILES,
+  SHOW_ALL_FIGURES,
+  SHOW_FEWER_FIGURES,
+} from '@/soc/components/kpi-strip-phone';
+import {
   MetricHoverTrend,
   type MetricTrendPoint,
   type MetricTrendSeries,
@@ -247,7 +253,6 @@ const KPI_CELL = cn(
   'xl:border-b-0 xl:[&:nth-child(3n):not(:nth-child(6n))]:border-r',
   'xl:[border-image:var(--panel-inset-rule)_0_1_0_0]',
 );
-const PHONE_KPI_COUNT = 4;
 
 interface OverviewProps {
   /**
@@ -4563,8 +4568,8 @@ export default function Overview({ onNavigate }: OverviewProps) {
                   // figures" (Round 19 UIX 5.2): the rest are hidden, and the second row is
                   // the last, so it draws no rule under it.
                   !phoneKpisOpen &&
-                    kpis.length > PHONE_KPI_COUNT &&
-                    'max-sm:[&>*:nth-child(n+5)]:hidden max-sm:[&>*:nth-child(n+3)]:border-b-0',
+                    kpis.length > PHONE_STRIP_TILES &&
+                    cn(PHONE_STRIP_HIDE, 'max-sm:[&>*:nth-child(n+3)]:border-b-0'),
                 )}
               >
                 {/*
@@ -4695,7 +4700,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
                 })}
               </div>
 
-              {kpis.length > PHONE_KPI_COUNT ? (
+              {kpis.length > PHONE_STRIP_TILES ? (
                 // Below 640px only: the strip's first four tiles, then this button (a normal
                 // tab stop after the strip; not remembered).
                 <Button
@@ -4706,9 +4711,10 @@ export default function Overview({ onNavigate }: OverviewProps) {
                   aria-expanded={phoneKpisOpen}
                   aria-controls={KPI_STRIP_ID}
                   data-testid="kpi-strip-more"
+                  data-kpi-strip-more=""
                   onClick={() => setPhoneKpisOpen((open) => !open)}
                 >
-                  {phoneKpisOpen ? 'Show fewer figures' : `Show all figures (${kpis.length})`}
+                  {phoneKpisOpen ? SHOW_FEWER_FIGURES : SHOW_ALL_FIGURES(kpis.length)}
                 </Button>
               ) : null}
 

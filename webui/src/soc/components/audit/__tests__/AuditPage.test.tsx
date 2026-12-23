@@ -648,7 +648,8 @@ describe('Audit log: the grid and the inspector', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).toBeNull());
     await waitFor(() => expect(rowOf('Settings changed 2')).toHaveFocus());
-    const button = screen.getByRole('button', { name: 'Keyboard shortcuts' });
+    // Round 21 UIG2-D8: a ghost button with a visible word in the header's menu slot.
+    const button = screen.getByRole('button', { name: 'Shortcuts' });
     await user.click(button);
     expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument();
     await user.keyboard('{Escape}');

@@ -45,7 +45,7 @@ function CheckedLine({
     // phone the whole line takes the two lines the Checked line keeps for it.
     return (
       <StatusDot tone="warning" wrap>
-        {HEALTH_COPY.refreshFailed} <TimeText value={checkedAt} kind="event" />{' '}
+        {HEALTH_COPY.refreshFailed} <TimeText value={checkedAt} kind="stamp" />{' '}
         <button
           type="button"
           onClick={() => {
@@ -62,7 +62,7 @@ function CheckedLine({
   if (!checkedAt) return <span aria-hidden="true">&nbsp;</span>;
   return (
     <span>
-      {HEALTH_COPY.checked} <TimeText value={checkedAt} kind="event" />
+      {HEALTH_COPY.checked} <TimeText value={checkedAt} kind="stamp" />
     </span>
   );
 }

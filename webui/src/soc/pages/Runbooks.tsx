@@ -997,55 +997,53 @@ function RunbookLibraryView({
       : []),
   ];
 
-  const headerActions = (
-    <div className="flex items-center gap-2">
-      {canWrite ? (
-        <>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button ref={moreTriggerRef} type="button" variant="outline" size="icon" aria-label="More actions">
-                <MoreHorizontal aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem onSelect={() => setImportOpen(true)}>
-                <FileUp aria-hidden />
-                Import Markdown
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={exporting || !runbooks.length} onSelect={() => void runExportAll()}>
-                <Download aria-hidden />
-                Export all as Markdown
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button type="button" onClick={() => onCreate()}>
-            <Plus aria-hidden />
-            New runbook
-          </Button>
-        </>
-      ) : (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="outline" size="icon" aria-label="More actions">
-              <MoreHorizontal aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuItem disabled={exporting || !runbooks.length} onSelect={() => void runExportAll()}>
-              <Download aria-hidden />
-              Export all as Markdown
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-    </div>
+  // Rules H2 and H3 (Round 21 UIG2-D29): New runbook is the one primary action; the secondary
+  // actions are one More actions menu with two items, or, with only one (Demo, a reader), one
+  // ghost Export all button: a menu holds two or more.
+  const headerActions = canWrite ? (
+    <Button type="button" onClick={() => onCreate()}>
+      <Plus aria-hidden />
+      New runbook
+    </Button>
+  ) : undefined;
+  const headerMenu = canWrite ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button ref={moreTriggerRef} type="button" variant="outline" size="icon" aria-label="More actions">
+          <MoreHorizontal aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuItem onSelect={() => setImportOpen(true)}>
+          <FileUp aria-hidden />
+          Import Markdown
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={exporting || !runbooks.length} onSelect={() => void runExportAll()}>
+          <Download aria-hidden />
+          Export all as Markdown
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="gap-1.5"
+      aria-label="Export all as Markdown"
+      disabled={exporting || !runbooks.length}
+      onClick={() => void runExportAll()}
+    >
+      <Download aria-hidden />
+      Export all
+    </Button>
   );
 
   const migration = library?.migration ? migrationText(library.migration) : null;
 
   return (
     <PageContainer variant="wide" data-testid="runbooks-library">
-      <PageHeader title={PAGE_TITLE} help={PAGE_HELP} actions={headerActions} />
+      <PageHeader title={PAGE_TITLE} help={PAGE_HELP} actions={headerActions} menu={headerMenu} />
 
       {demo ? <DemoNotice>{`${DEMO_RUNBOOKS_TEXT} The cases show Demo runs.`}</DemoNotice> : null}
 

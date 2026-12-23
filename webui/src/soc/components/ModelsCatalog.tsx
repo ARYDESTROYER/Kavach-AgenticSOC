@@ -89,38 +89,61 @@ export function capabilityChips(row: ModelCatalogRow): { key: string; label: str
   });
 }
 
-/** The capabilities cell: two chips, then "+N" with the whole list in a tooltip. */
+/**
+ * A token window in the summary's words (Round 21 UIG2-D19): millions with at most one decimal
+ * from 999,500 up ("1M", "1.5M"), whole thousands from 1,000 ("128K", "999K"), else the number.
+ */
+export function fmtWindow(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return String(n);
+  if (n >= 999_500) {
+    const m = Math.round(n / 100_000) / 10;
+    return `${Number.isInteger(m) ? m.toFixed(0) : m.toFixed(1)}M`;
+  }
+  if (n >= 1_000) return `${Math.min(999, Math.round(n / 1_000))}K`;
+  return String(Math.round(n));
+}
+
+/**
+ * The capability labels as the cell reads them: context and output in words ("1M context",
+ * "128K out"), then the rest as `capabilityChips` names them.
+ */
+export function capabilitySummary(row: ModelCatalogRow): { key: string; label: string }[] {
+  return capabilityChips(row).map((c) => {
+    if (c.key === 'ctx') return { key: c.key, label: `${fmtWindow(row.context_window)} context` };
+    if (c.key === 'out') return { key: c.key, label: `${fmtWindow(row.max_output)} out` };
+    return c;
+  });
+}
+
+/**
+ * The capabilities cell (Round 21 UIG2-D19): one line, the first two labels in words, then a
+ * "+N" text button whose name and tooltip list the rest in the same words. No chips.
+ */
 function CapabilityChips({ row }: { row: ModelCatalogRow }) {
-  const chips = capabilityChips(row);
-  if (!chips.length) {
+  const labels = capabilitySummary(row);
+  if (!labels.length) {
     return <span className="text-sm text-muted-foreground">{DASH}</span>;
   }
-  const visible = chips.slice(0, VISIBLE_CAPABILITY_CHIPS);
-  const hidden = chips.slice(VISIBLE_CAPABILITY_CHIPS);
+  const visible = labels.slice(0, VISIBLE_CAPABILITY_CHIPS);
+  const hidden = labels.slice(VISIBLE_CAPABILITY_CHIPS);
   return (
-    <div className="flex flex-wrap items-center gap-1">
-      {visible.map((c) => (
-        <Badge key={c.key} variant="secondary" className="whitespace-nowrap text-xs">
-          {c.label}
-        </Badge>
-      ))}
+    <div className="flex items-center gap-1.5 whitespace-nowrap text-sm" data-testid="capability-summary">
+      <span className="text-foreground">{visible.map((c) => c.label).join(', ')}</span>
       {hidden.length ? (
         <Tooltip>
           <TooltipTrigger asChild>
             <button
               type="button"
-              className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-6 items-center rounded-sm px-0.5 text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               // Starts with the visible "+N" so speech input can name it (WCAG 2.5.3).
               aria-label={`+${hidden.length} more capabilities: ${hidden.map((c) => c.label).join(', ')}`}
               data-testid="capability-more"
             >
-              <Badge variant="secondary" className="cursor-default whitespace-nowrap text-xs">
-                +{hidden.length}
-              </Badge>
+              +{hidden.length}
             </button>
           </TooltipTrigger>
           <TooltipContent>
-            <span>{chips.map((c) => c.label).join(', ')}</span>
+            <span>{labels.map((c) => c.label).join(', ')}</span>
           </TooltipContent>
         </Tooltip>
       ) : null}

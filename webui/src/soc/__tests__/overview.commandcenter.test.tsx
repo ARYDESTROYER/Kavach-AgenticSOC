@@ -139,7 +139,7 @@ describe('Overview — Cyber Defence Center', () => {
 
     expect(screen.getByRole('button', { name: 'Last 24h, time range' })).toBeInTheDocument();
     // Sentence case since Round 14 (SPEC §3.1): the cadence reads "Live", never "LIVE".
-    const live = screen.getByRole('combobox', { name: 'Auto-refresh interval: Live' });
+    const live = screen.getByRole('combobox', { name: 'Live, auto-refresh' });
     expect(live).toBeInTheDocument();
     expect(live.querySelectorAll('.animate-pulse.bg-success')).toHaveLength(1);
     expect(live.querySelector('.lucide-refresh-cw')).toBeNull();

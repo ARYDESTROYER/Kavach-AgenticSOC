@@ -1,5 +1,5 @@
 /**
- * A lead (Round 20, HUNT SPEC 6.3): the card in a report and the body of the lead sheet.
+ * A lead (Round 20, HUNT SPEC 6.3): a row in a report and the body of the lead sheet.
  *
  * Entity (and pair) in plain monospace text, method badges, "New today" or "Seen in {n} earlier
  * reports since {date}", the score with its Explain (the components table), labels, the lead's
@@ -22,6 +22,7 @@ import type { NavOpts } from '@/lib/types';
 import type { LogExploreRow } from '@/lib/types-logs';
 import type { HuntEntity, HuntEventRef, HuntLead, HuntReportRow, HuntWindow } from '@/lib/types-hunts';
 import { andText, conditionText } from '@/lib/query-text';
+import { PANEL_PADDING_X } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
 import { useTimeFormat } from '@/soc/appearance';
 import { EventPhoneList } from '@/soc/components/logs/EventPhoneList';
@@ -216,9 +217,10 @@ function fmtMore(n: number): string {
 }
 
 /** The AI note lead triage wrote (fenced plain text), or why the lead was not triaged. */
-function AiNote({ lead, ctx }: { lead: HuntLead; ctx: LeadContext }) {
+function AiNote({ lead, ctx, headingLevel }: { lead: HuntLead; ctx: LeadContext; headingLevel: 4 | 5 }) {
   const note = lead.ai_note;
   const [open, setOpen] = React.useState<LogEventRef | null>(null);
+  const Heading = headingLevel === 4 ? 'h4' : 'h5';
   if (!note) return null;
   if (note.status === 'not_triaged') {
     return (
@@ -228,14 +230,15 @@ function AiNote({ lead, ctx }: { lead: HuntLead; ctx: LeadContext }) {
     );
   }
   return (
-    <section aria-label="AI note" className="space-y-1.5 rounded-md border border-border bg-muted/40 p-3" data-testid="lead-ai-note">
-      <h4 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+    // A start rule, not a box (Round 21 UIG2): the note reads as a quote of the lead.
+    <section aria-label="AI note" className="space-y-1.5 border-l-2 border-border pl-3" data-testid="lead-ai-note">
+      <Heading className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <FileText className="size-3.5" aria-hidden />
         AI note
         <Badge variant="outline" size="sm" className="font-normal">
           AI
         </Badge>
-      </h4>
+      </Heading>
       <p className="whitespace-pre-wrap break-words text-sm text-foreground">{note.text ?? ''}</p>
       {note.text_truncated ? <p className="text-xs text-muted-foreground">The full note is in the audit log.</p> : null}
       {(note.event_refs ?? []).length ? (
@@ -311,7 +314,7 @@ export function LeadBody({ lead, ctx, onChanged, headingLevel = 3 }: { lead: Hun
           Open in Logs
         </Button>
       ) : null}
-      <AiNote lead={lead} ctx={ctx} />
+      <AiNote lead={lead} ctx={ctx} headingLevel={headingLevel === 3 ? 4 : 5} />
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
         <Mark tone={leadStateTone(lead.state, lead.grade)} data-testid="lead-state">
           {leadStateText(lead, day)}
@@ -329,17 +332,31 @@ export function LeadBody({ lead, ctx, onChanged, headingLevel = 3 }: { lead: Hun
   );
 }
 
-/** A lead card in a report (reading order: the card, then its actions). */
-export function LeadCard({ lead, ctx, onChanged }: { lead: HuntLead; ctx: LeadContext; onChanged?: (patch: LeadPatch) => void }) {
+/**
+ * A lead in a report (reading order: the lead, then its actions): a row on the report's Leads
+ * panel (Round 21 UIG2-D14), on the panel inset with no border, radius or fill; the list draws
+ * the hairlines between rows. `headingLevel` is the lead's heading (4 under the panel's h3).
+ */
+export function LeadCard({
+  lead,
+  ctx,
+  onChanged,
+  headingLevel = 3,
+}: {
+  lead: HuntLead;
+  ctx: LeadContext;
+  onChanged?: (patch: LeadPatch) => void;
+  headingLevel?: 3 | 4;
+}) {
   return (
     <article
       tabIndex={-1}
-      className="rounded-lg border border-border bg-card p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn('py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', PANEL_PADDING_X)}
       aria-label={`Lead on ${entityWords(lead.entity, lead.pair)}`}
       data-testid="lead-card"
       data-lead-key={lead.lead_key}
     >
-      <LeadBody lead={lead} ctx={ctx} onChanged={onChanged} />
+      <LeadBody lead={lead} ctx={ctx} onChanged={onChanged} headingLevel={headingLevel} />
     </article>
   );
 }

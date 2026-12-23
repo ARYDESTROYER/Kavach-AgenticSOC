@@ -116,8 +116,11 @@ export function zoneName(zone: ViewerZone): string {
 
 /**
  * The printed zone at an instant: "UTC" for the UTC preference, else the device offset at
- * that instant ("UTC+1", "UTC+5:30", "UTC-8", "UTC+0"), so a local reading is never
- * mistaken for UTC and daylight saving shows.
+ * that instant ("UTC+1", "UTC+5:30", "UTC-8"), so daylight saving shows. An offset of zero
+ * prints "UTC" for every viewer (Round 21 UIG2-D2, reversing the Round 19 "UTC+0" rule): at
+ * that instant a local reading is UTC, and one offset has one spelling. The viewer's choice
+ * stays named where it is chosen (Appearance) and where the zone is spelt out ("Times in
+ * Europe/London (UTC)", "In local time (Europe/London): ...").
  */
 export function zoneLabel(zone: ViewerZone, at: TimeInput = Date.now()): string {
   if (zone === 'utc') return 'UTC';
@@ -125,10 +128,12 @@ export function zoneLabel(zone: ViewerZone, at: TimeInput = Date.now()): string 
   return offsetLabel(-new Date(ms).getTimezoneOffset());
 }
 
-/** An offset east of UTC in minutes as the Console prints it: "UTC+0", "UTC+5:30", "UTC-4". */
+/** An offset east of UTC in minutes as the Console prints it: "UTC", "UTC+5:30", "UTC-4". */
 export function offsetLabel(minutesEast: number): string {
-  const sign = minutesEast < 0 ? '-' : '+';
-  const abs = Math.abs(Math.round(minutesEast));
+  const rounded = Math.round(minutesEast);
+  if (rounded === 0) return 'UTC';
+  const sign = rounded < 0 ? '-' : '+';
+  const abs = Math.abs(rounded);
   const minutes = abs % 60;
   return `UTC${sign}${Math.floor(abs / 60)}${minutes ? `:${pad2(minutes)}` : ''}`;
 }
@@ -194,6 +199,33 @@ export function formatDayTime(value: TimeInput, opts: ZoneOption = {}): string {
 }
 
 /**
+ * When a reading was taken (Round 21 UIG2-D3, the stamp density): the time of day and the
+ * zone when the instant falls on today in the zone ("18:50:13 UTC", or "18:50 UTC" with
+ * `seconds: false`), else the record form, "21 Dec 2026, 18:50 UTC". `now` is injectable for
+ * tests. Missing input is the shared dash.
+ */
+export function formatStamp(value: TimeInput, opts: ZoneOption & { now?: number; seconds?: boolean } = {}): string {
+  const at = toMs(value);
+  if (at === null) return DASH;
+  const zone = opts.zone ?? DEFAULT_VIEWER_ZONE;
+  if (!stampIsClock(at, opts)) return formatDayTime(at, { zone });
+  return `${formatClock(at, { zone, seconds: opts.seconds !== false })} ${zoneLabel(zone, at)}`;
+}
+
+/**
+ * Whether {@link formatStamp} prints the time-of-day form for this instant: it falls on the
+ * calendar day of `now` in the zone. False for missing input.
+ */
+export function stampIsClock(value: TimeInput, opts: ZoneOption & { now?: number } = {}): boolean {
+  const at = toMs(value);
+  if (at === null) return false;
+  const zone = opts.zone ?? DEFAULT_VIEWER_ZONE;
+  const p = parts(at, zone);
+  const n = parts(opts.now ?? Date.now(), zone);
+  return p.year === n.year && p.month === n.month && p.day === n.day;
+}
+
+/**
  * The Console's compact relative grammar, both ways: "just now", "5m ago", "3h ago",
  * "2d ago", "4mo ago", "1y ago"; "in <1m", "in 5m", "in 3h". Zone free.
  */
@@ -253,7 +285,8 @@ export function formatRange(from: TimeInput, to: TimeInput, opts: ZoneOption & {
 
 /**
  * The same instant in the other zone, for a tooltip: "In UTC: 2026-12-12 21:26:31 UTC" or
- * "In local time (Europe/London): 2026-12-12 21:26:31 UTC+0".
+ * "In local time (Europe/London): 2026-12-12 21:26:31 UTC". It always names the other zone,
+ * so a tooltip that carries it is never empty, even where both zones print the same offset.
  */
 export function otherZoneText(value: TimeInput, zone: ViewerZone): string {
   const at = toMs(value);

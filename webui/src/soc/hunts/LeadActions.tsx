@@ -3,8 +3,10 @@
  * (a case investigated now, shown only with `cases:reinvestigate`), the three grades and Mark
  * benign (a suppression per method family, at the manage floor). Each write is one request;
  * each dialog is a `ConfirmDialog`. In Demo mode every write is disabled with the Demo reason
- * (the server refuses them too, `409 hunt_demo_readonly`). On a phone the actions sit in one
- * overflow menu (`compact`).
+ * (the server refuses them too, `409 hunt_demo_readonly`), with no native title: the page's
+ * one Demo notice explains (Round 21 UIG2-D10). On a desktop the actions are the Grade rail,
+ * Promote and one More actions menu (Investigate, Mark benign; UIG2-D14); on a phone they sit
+ * in one overflow menu (`compact`).
  *
  * A promoted lead keeps its case: Promote and Investigate are gone and the state says "Promoted
  * to case {n}" (the number is the operator's template, text). Mark benign stays for a lead that
@@ -21,6 +23,7 @@ import {
   promoteHuntLead,
 } from "@/lib/api-hunts";
 import { cn } from "@/lib/cn";
+import { focusRing } from "@/lib/ui-recipes";
 import type {
   HuntEntity,
   HuntGrade,
@@ -136,21 +139,13 @@ export function LeadActions({
   const [dialog, setDialog] = React.useState<
     "promote" | "investigate" | "benign" | null
   >(null);
-  // Focus returns to the control that opened a dialog: the phone menu's trigger, else the
-  // dialog's own button (Promote, Investigate or Mark benign).
+  // Focus returns to the control that opened a dialog: the menu's trigger (the phone's
+  // Actions menu, or the desktop's More actions for Investigate and Mark benign), else Promote.
   const menuRef = React.useRef<HTMLButtonElement>(null);
   const promoteRef = React.useRef<HTMLButtonElement>(null);
-  const investigateRef = React.useRef<HTMLButtonElement>(null);
-  const benignRef = React.useRef<HTMLButtonElement>(null);
-  const actionRefs: Record<string, React.RefObject<HTMLButtonElement>> = {
-    promote: promoteRef,
-    investigate: investigateRef,
-    benign: benignRef,
-  };
-  const returnTo = (key: string) => (compact ? menuRef : actionRefs[key]);
+  const returnTo = (key: string) => (compact || key !== "promote" ? menuRef : promoteRef);
   const promoted = lead.state === "promoted";
   const subject = entityWords(lead.entity, lead.pair);
-  const disabledReason = demo ? DEMO_DISABLED_REASON : undefined;
 
   const grade = async (g: HuntGrade) => {
     setBusy(`grade:${g}`);
@@ -332,49 +327,86 @@ export function LeadActions({
     );
   }
 
+  // Desktop (Round 21 UIG2-D14): the Grade rail, Promote (outline: a list of many leads never
+  // shows many filled buttons) and one More actions menu for the rarer Investigate and Mark
+  // benign. In Demo every control is disabled, the menu trigger too; the page's Demo notice
+  // explains, so no native title repeats it.
+  const promote = items.find((i) => i.key === "promote" && i.show);
+  const more = items.filter((i) => i.key !== "promote" && i.show);
   return (
     <div
       className={cn("flex flex-wrap items-center gap-2", className)}
       data-testid="lead-actions"
     >
-      {items
-        .filter((i) => i.show)
-        .map((i) => (
-          <Button
-            key={i.key}
-            ref={actionRefs[i.key]}
-            type="button"
-            size="sm"
-            variant={i.key === "promote" ? "default" : "outline"}
-            disabled={demo || busy !== null}
-            title={disabledReason}
-            onClick={i.run}
-          >
-            {i.label}
-          </Button>
-        ))}
       {grants.grade ? (
-        <div
-          role="group"
-          aria-label="Grade this lead"
-          className="inline-flex flex-wrap items-center gap-1"
-        >
-          <span className="mr-1 text-xs text-muted-foreground">Grade</span>
-          {(Object.keys(GRADE_WORDS) as HuntGrade[]).map((g) => (
-            <Button
-              key={g}
-              type="button"
-              size="sm"
-              variant={lead.grade === g ? "secondary" : "ghost"}
-              aria-pressed={lead.grade === g}
-              disabled={demo || busy !== null}
-              title={disabledReason}
-              onClick={() => void grade(g)}
-            >
-              {GRADE_WORDS[g]}
-            </Button>
-          ))}
+        <div className="inline-flex items-center gap-2">
+          <span className="text-xs text-muted-foreground" aria-hidden="true">
+            Grade
+          </span>
+          <div
+            role="group"
+            aria-label="Grade this lead"
+            className="inline-flex h-8 items-center gap-0.5 rounded-md border border-input p-0.5"
+            data-testid="lead-grade-rail"
+          >
+            {(Object.keys(GRADE_WORDS) as HuntGrade[]).map((g) => (
+              // Each segment is still a button: a grade is a write, not a value choice.
+              <button
+                key={g}
+                type="button"
+                aria-pressed={lead.grade === g}
+                disabled={demo || busy !== null}
+                className={cn(
+                  "inline-flex h-7 items-center whitespace-nowrap rounded-sm px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
+                  "aria-pressed:bg-accent/70 aria-pressed:text-foreground",
+                  "forced-colors:aria-pressed:outline forced-colors:aria-pressed:outline-1 forced-colors:aria-pressed:-outline-offset-1",
+                  "disabled:pointer-events-none disabled:opacity-50",
+                  focusRing,
+                )}
+                onClick={() => void grade(g)}
+              >
+                {GRADE_WORDS[g]}
+              </button>
+            ))}
+          </div>
         </div>
+      ) : null}
+      {promote ? (
+        <Button
+          ref={promoteRef}
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={demo || busy !== null}
+          onClick={promote.run}
+        >
+          {promote.label}
+        </Button>
+      ) : null}
+      {more.length ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              ref={menuRef}
+              type="button"
+              variant="outline"
+              size="icon"
+              className="size-8"
+              aria-label={`More actions for the lead on ${subject}`}
+              disabled={demo || busy !== null}
+              data-testid="lead-more-actions"
+            >
+              <MoreHorizontal className="size-4" aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            {more.map((i) => (
+              <DropdownMenuItem key={i.key} disabled={demo || busy !== null} onSelect={i.run}>
+                {i.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       ) : null}
       {demo && demoReason ? (
         <p

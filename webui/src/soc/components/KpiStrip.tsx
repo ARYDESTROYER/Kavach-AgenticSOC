@@ -26,7 +26,9 @@ import * as React from 'react';
 
 import { Panel } from '@/design-system/panel';
 import { cn } from '@/lib/cn';
+import { Button } from '@/ui/button';
 
+import { PHONE_STRIP_HIDE, PHONE_STRIP_TILES, SHOW_ALL_FIGURES, SHOW_FEWER_FIGURES } from './kpi-strip-phone';
 import { createKpiStepStore, KpiStripContext, KpiTileGrid, type KpiStripContextValue } from './KpiTile';
 
 export type KpiStripDensity = KpiStripContextValue['density'];
@@ -48,6 +50,12 @@ export interface KpiStripProps {
    * load says nothing. Pair it with `KpiTile loading` on each tile.
    */
   loading?: boolean;
+  /**
+   * Round 21 (UIG2-D11): below 640px a strip of more than four tiles shows its first four and
+   * a "Show all figures (n)" button; pressing a hidden tile (a filter toggle) opens the strip.
+   * Default true. A status strip that must never hide a failing part passes `false`.
+   */
+  phoneCollapse?: boolean;
   'data-testid'?: string;
 }
 
@@ -62,15 +70,36 @@ export function KpiStrip({
   className,
   gridClassName,
   loading = false,
+  phoneCollapse = true,
   'data-testid': testId,
 }: KpiStripProps) {
   const tiles = React.Children.toArray(children).filter(Boolean);
+  const collapsible = phoneCollapse && tiles.length > PHONE_STRIP_TILES;
+  const [open, setOpen] = React.useState(false);
+  const gridId = React.useId();
+  const gridRef = React.useRef<HTMLDivElement | null>(null);
+  // A pressed tile the collapse would hide (a filter the viewer chose) opens the strip
+  // before paint, so the active filter is never out of sight and nothing shifts.
+  const pressedHidden = React.useRef(false);
+  React.useLayoutEffect(() => {
+    if (!collapsible) return;
+    const grid = gridRef.current;
+    if (!grid) return;
+    const hiddenPressed = Array.from(grid.children)
+      .slice(PHONE_STRIP_TILES)
+      .some((child) => child.matches('[aria-pressed="true"]') || child.querySelector('[aria-pressed="true"]'));
+    // Only a change to "a hidden tile is pressed" opens it, so Show fewer figures still closes
+    // the strip until the next press.
+    if (hiddenPressed && !pressedHidden.current) setOpen(true);
+    pressedHidden.current = hiddenPressed;
+    // A tile's pressed state changes only when the page renders new children.
+  }, [collapsible, children]);
   // Round 19 (UIF): one numeral size per strip. Each tile reports the step it needs to a
   // store the strip owns; a tile shows the largest step (the smallest size) reported for its
   // scale, so the headline never reads smaller than its neighbours.
   const [steps] = React.useState(createKpiStepStore);
   const context = React.useMemo<KpiStripContextValue>(() => ({ density, steps }), [density, steps]);
-  return (
+  const strip = (
     <KpiStripContext.Provider value={context}>
       <Panel
         as="div"
@@ -87,11 +116,39 @@ export function KpiStrip({
             Loading figures
           </span>
         ) : null}
-        <KpiTileGrid count={tiles.length} surface="panel" className={gridClassName}>
+        <KpiTileGrid
+          ref={gridRef}
+          id={collapsible ? gridId : undefined}
+          count={tiles.length}
+          surface="panel"
+          className={cn(collapsible && !open && PHONE_STRIP_HIDE, gridClassName)}
+        >
           {tiles}
         </KpiTileGrid>
       </Panel>
     </KpiStripContext.Provider>
+  );
+  if (!collapsible) return strip;
+  // The panel grid draws only the rule above and before each cell and hangs the first row's
+  // and first column's outside its clip, so the hidden cells leave no stray rule and the four
+  // shown form two closed rows.
+  return (
+    <div data-kpi-strip-wrap="">
+      {strip}
+      {/* Below 640px only: a normal tab stop after the strip; not remembered. */}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="mt-2 w-full sm:hidden"
+        aria-expanded={open}
+        aria-controls={gridId}
+        data-kpi-strip-more=""
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? SHOW_FEWER_FIGURES : SHOW_ALL_FIGURES(tiles.length)}
+      </Button>
+    </div>
   );
 }
 

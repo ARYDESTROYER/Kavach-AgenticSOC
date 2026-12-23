@@ -25,8 +25,6 @@ import {
   Megaphone,
   GitBranch,
   Telescope,
-  Database,
-  ShieldCheck,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -148,25 +146,6 @@ function riskFactors(c: Case): BarListItem[] {
 /** The page's explanation, in its help tip (Round 14, C8: never a line under the title). */
 export const INVESTIGATE_HELP =
   'Check one IP, user or host across the selected log window. Matching evidence is correlated, investigated and saved as a case.';
-
-/** How an investigation works, shown before the first run. */
-const INVESTIGATE_STEPS: ReadonlyArray<{ icon: LucideIcon; title: string; body: string }> = [
-  {
-    icon: Database,
-    title: '1. Scope telemetry',
-    body: 'Search configured sources for one IP, user, or host in the selected lookback.',
-  },
-  {
-    icon: ShieldCheck,
-    title: '2. Analyse evidence',
-    body: 'Correlate matching events, enrich context, score risk, and explain the assessment.',
-  },
-  {
-    icon: Save,
-    title: '3. Create a case',
-    body: 'Persist the result in the shared case queue for review, assignment, and action.',
-  },
-];
 
 /* ------------------------------------------------------------ result view -- */
 
@@ -636,27 +615,8 @@ export default function Investigate({ onNavigate, embedded = false }: Investigat
         <ResultCard c={result} onOpen={setOpenCaseId} />
       ) : null}
 
-      {/* Idle: how an investigation works (Round 14, EI2: shown only before the first
-          run, never above the form on every visit). */}
-      {!loading && !result && !error && !noEvents ? (
-        <Panel
-          title="How an investigation works"
-          caption={`This is an explicit analyst action over ${lookbackLabelFor(lookback).toLowerCase()}, and the result is saved to Cases.`}
-          aria-label="Entity investigation workflow"
-        >
-          <ol className="grid gap-4 md:grid-cols-3">
-            {INVESTIGATE_STEPS.map(({ icon: Icon, title, body }) => (
-              <li key={title} className="flex min-w-0 gap-3">
-                <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-                <div className="min-w-0">
-                  <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </Panel>
-      ) : null}
+      {/* No idle explainer panel (Round 21 UIG2-D18): the page renders under Workspace's
+          header, whose help tip holds the same explanation. */}
 
       {/* Recent (this session) */}
       {recent.length ? (
