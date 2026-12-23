@@ -63,3 +63,25 @@ gate green (`WAVE1.md`). Rulings on what the packages left open:
 | W2 | RBS D-14 (S6) stands: the Demo holds a selection method in the Demo state, never in the stored preferences. RBS part 2 reads it from the Demo state on Demo paths, `GET /api/settings` overlays it while Demo is on, and RBS part 4 replaces the SPEC 9.1 refusal sentence with Demo copy that says the choice lasts for this Demo session and changes nothing stored. |
 | W3 | RBT-X5 (the rule editor names both ways out of a trial skip) is accepted. |
 | W4 | Journal headings carry the real UTC time of the work. |
+
+## Wave 2 rulings (2026-12-23)
+
+Wave 2 (SRC part 2, KGD part 2, UIG1, UIG2, RBS parts 2 to 4, TOUR part 1) merged into
+`claude/round21` at `6ab6f00a` with every gate green (`WAVE2.md`). Rulings on what it left open:
+
+| Id | Ruling |
+|---|---|
+| W5 | KGD C1 is accepted. The entry is unchanged; the SecretField chunk's 6,470 B (against SPEC 10's 4,000 B) and the 11,469 B of host UI are lazy and load only where a credential field shows. `ENTRY-LEDGER.md` records both figures; no known limitation. |
+| W6 | RBS-A3: Weighted score stays built and choosable for now; Rules stays the default. Wave 3 commissions a second holdout from `RBS/HOLDOUT-BRIEF.md` alone, written by an agent that has no file tools and no checkout, and runs G1 to G11 on it. The second holdout decides: a method other than Rules is choosable only if it passes there, and the first holdout becomes a development split. Similar description and AI picks may be retuned on the tune corpus and the first holdout only, frozen and hashed before the second holdout enters the tree; Weighted score's weights stay frozen. |
+| W7 | UIG2 UX-4 is approved: the optional `flush` prop of `components/logs/EventPhoneList.tsx` is UIG2's (a PLAN 5.3 row). |
+| W8 | UIG2 UX-10: one rule. The report's lead footer keeps its top rule and the last lead row draws no rule of its own beside it, so one hairline separates the rows from the footer. |
+| W9 | UIG2 UX-6 waits for the user (S15); the gap at 1920px stays in the known limitations. |
+| W10 | TOUR TX-8: SPEC 5.6 stands (a first step shows nothing until its anchor resolves), and part 2 makes every tour's first step resolve at once, centred or on an element present at its page's first paint, held by the anchor contract test. |
+| W11 | TOUR TX-9: part 2 ships the Help Center tours panel and the palette's tour group with the gate; the gate does not merge without them. |
+| W12 | TOUR TX-10: the section keywords stay (SPEC 5.9). |
+| W13 | TOUR TX-11: Don't show again stays one press with no confirmation. It writes the switch Settings shows, and the Help Center's tours page says where to turn tours back on. |
+| W14 | TOUR TX-14 (forced colours: the Switch thumb and the primary Button edge) is fixed in wave 3's leftovers with the reviewer's classes, and the design gates run again. |
+| W15 | TOUR part 2 may add at most 400 B to the entry (W1's 350 B plus 50 B from the reserve, which keeps at least 100 B); 350 B is the aim. |
+| W16 | Wave 3 leftovers, each with a test: RBS's rollback lane step for `Case.selection_facts` and a `pattern:` rule (D-27); the chosen selection card in forced colours (X8); KGD's `check-guides.mjs` step 6 opening Browse connectors from Sources; UIG1 L1-5 (`_scheduler_failure` stamps `last_attempt_at`); the Cases search matching the case number its placeholder promises; the Jobs and Inbox progress bar names and the Jobs table's focusable scroll region where they reproduce. SRC H3 and X5, UIG1 X8 and the idle-machine timings go to ROADMAP or the known limitations through REC. |
+| W17 | PLAN 5.9 item 1 reads: Settings shows the four methods, each case explains the method that chose its runbook, and Compare methods shows all four (three at $0); a method that misses its gate shows why and cannot be chosen. |
+| W18 | The Journal entries the agents returned are appended by REC with their real UTC times (taken from the commits they describe where a returned heading is wrong) and without dashes. |
