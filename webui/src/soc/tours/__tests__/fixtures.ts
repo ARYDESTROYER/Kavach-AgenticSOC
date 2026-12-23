@@ -65,6 +65,12 @@ export const chatDef: TourDef = {
   steps: [step('chat.ask', { anchor: 'fx.ask' }), step('chat.scope', { anchor: 'fx.scope' })],
 };
 
+/** A list tour that opens on a step centred by design (no anchor), like the Console welcome. */
+export const sourcesDef: TourDef = {
+  id: 'sources',
+  steps: [step('sources.welcome', { anchor: null }), step('sources.list', { anchor: 'fx.list' })],
+};
+
 /** Give an element a box on screen (jsdom has no layout). */
 export function placeAt(el: Element, box: { top: number; left: number; width: number; height: number }): void {
   const rect = {

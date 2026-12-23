@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setTourRequest, getTourRequest } from '../../whats-new/WhatsNewGate';
 import { progressKey, seenMirrorKey } from '../storage';
-import { addAnchor } from './fixtures';
+import { SHEET_QUERY } from '../TourSheet';
+import { addAnchor, placeAt } from './fixtures';
 import { advance, env, FAKE_TIMERS, personNavigates, resetEnv, setRoute, sonnerModule } from './harness';
 
 vi.mock('../../prefs', async () => (await import('./harness')).prefsModule);
@@ -21,7 +22,14 @@ vi.mock('sonner', async () => (await import('./harness')).sonnerModule);
 vi.mock('../defs', async () => {
   const f = await import('./fixtures');
   return {
-    TOUR_DEFS: { console: f.consoleDef, 'case-manager': f.triageDef, runbooks: f.runbooksDef, hunts: f.huntsDef, chat: f.chatDef },
+    TOUR_DEFS: {
+      console: f.consoleDef,
+      'case-manager': f.triageDef,
+      runbooks: f.runbooksDef,
+      hunts: f.huntsDef,
+      chat: f.chatDef,
+      sources: f.sourcesDef,
+    },
   };
 });
 
@@ -93,7 +101,7 @@ describe('a started tour', () => {
     expect(document.activeElement).toBe(heading());
   });
 
-  it('keeps the card and marks its buttons busy while the next step is pending, then names the page', async () => {
+  it('keeps the card and marks its buttons busy while the next step is pending, naming no page on this page', async () => {
     addAnchor('fx.one');
     render(<TourHost />);
     ask('console');
@@ -103,9 +111,32 @@ describe('a started tour', () => {
     expect(heading()).toHaveTextContent('Title console.one');
     expect(button('Next')).toHaveAttribute('aria-disabled', 'true');
     expect(step()).not.toHaveAttribute('aria-busy');
+    // Review TX-2: a wait on the page the person is on opens nothing, so no opening line.
+    await advance(400);
+    expect(button('Next')).toHaveAttribute('aria-disabled', 'true');
+    expect(step()).not.toHaveAttribute('aria-busy');
+    expect(step()?.querySelector('[data-tour-opening]')).toBeNull();
+  });
+
+  it('names the page while a case the tour opened is on its way', async () => {
+    addAnchor('fx.queue');
+    addAnchor('cm.queue-row', { top: 300, left: 0, width: 400, height: 40 }, { 'data-case-id': 'case-0007' });
+    env.route.set({ page: 'case_manager' });
+    render(<TourHost />);
+    ask('case-manager');
+    await advance(50);
+    fireEvent.click(button('Next'));
+    await advance(50);
+    fireEvent.click(button('Next'));
+    await advance(100);
+    expect(step()).not.toHaveAttribute('aria-busy');
     await advance(150);
     expect(step()).toHaveAttribute('aria-busy', 'true');
     expect(step()?.querySelector('[data-tour-opening]')?.textContent).toMatch(/^Opening .+\u2026$/);
+    addAnchor('fx.meta');
+    await advance(50);
+    expect(heading()).toHaveTextContent('Title case-manager.meta');
+    expect(step()?.querySelector('[data-tour-opening]')).toBeNull();
   });
 
   it('shows a required step with no anchor centred, with the missing line', async () => {
@@ -517,5 +548,179 @@ describe('mounting', () => {
     await advance(10);
     expect(getTourRequest()).toBeNull();
     expect(step()).toBeNull();
+  });
+});
+
+describe('review fixes', () => {
+  it('shows a step with no anchor at once, centred, without the missing line (TX-1)', async () => {
+    env.route.set({ page: 'sources' });
+    render(<TourHost />);
+    ask('sources');
+    await advance(50);
+    expect(heading()).toHaveTextContent('Title sources.welcome');
+    expect(step()).not.toHaveTextContent('This part is not on screen right now.');
+    expect(document.querySelector('[data-tour-spotlight]')).toBeNull();
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it('re-shows a missing step after a modal dialog without holding its buttons again (TX-2)', async () => {
+    addAnchor('fx.one');
+    addAnchor('fx.two');
+    render(<TourHost />);
+    ask('console');
+    await advance(50);
+    fireEvent.click(button('Next'));
+    await advance(50);
+    fireEvent.click(button('Next'));
+    await advance(4200);
+    expect(step()).toHaveTextContent('This part is not on screen right now.');
+    const modal = document.createElement('div');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('data-state', 'open');
+    document.body.appendChild(modal);
+    await advance(600);
+    expect(step()).toBeNull();
+    modal.remove();
+    await advance(600);
+    expect(heading()).toHaveTextContent('Title console.three');
+    expect(button('Done')).not.toHaveAttribute('aria-disabled');
+    expect(step()?.querySelector('[data-tour-opening]')).toBeNull();
+  });
+
+  it('moves the ring when its anchor moves without resizing (TX-3)', async () => {
+    const el = addAnchor('fx.one', { top: 200, left: 300, width: 120, height: 40 });
+    render(<TourHost />);
+    ask('console');
+    await advance(50);
+    const ring = () => document.querySelector<HTMLElement>('[data-tour-spotlight]');
+    expect(ring()?.style.left).toBe('296px');
+    placeAt(el, { top: 200, left: 60, width: 120, height: 40 });
+    await advance(50);
+    expect(ring()?.style.left).toBe('56px');
+  });
+
+  it('ends a running tour cleanly when a request with no steps arrives (R2)', async () => {
+    addAnchor('fx.one');
+    const invoker = document.createElement('button');
+    document.body.appendChild(invoker);
+    render(<TourHost />);
+    ask('console', { invoker });
+    await advance(50);
+    expect(document.activeElement).toBe(heading());
+    // Search logs is available but has no steps for this viewer.
+    ask('logs');
+    await advance(50);
+    expect(step()).toBeNull();
+    expect(document.activeElement).toBe(invoker);
+    expect(window.sessionStorage.getItem(progressKey('ana'))).toBeNull();
+    expect(getTourRequest()).toBeNull();
+    // Nothing is left behind: a dialog opening and closing starts nothing.
+    const modal = document.createElement('div');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('data-state', 'open');
+    document.body.appendChild(modal);
+    await advance(600);
+    modal.remove();
+    await advance(600);
+    expect(step()).toBeNull();
+  });
+
+  it('returns focus to what held it when the first step opened, not when it was asked (R3)', async () => {
+    const asked = document.createElement('button');
+    const settled = document.createElement('button');
+    document.body.append(asked, settled);
+    render(<TourHost />);
+    asked.focus();
+    ask('console');
+    await advance(50);
+    // The control that asked was in a closing layer; focus went back to its trigger.
+    asked.remove();
+    settled.focus();
+    addAnchor('fx.one');
+    await advance(50);
+    expect(document.activeElement).toBe(heading());
+    fireEvent.click(button('Close the tour'));
+    await advance(10);
+    expect(document.activeElement).toBe(settled);
+  });
+
+  it("records the paused tour's step over another tour's progress (R5)", async () => {
+    window.sessionStorage.setItem(progressKey('ana'), JSON.stringify({ id: 'console', version: 1, step: 'console.two' }));
+    env.route.set({ page: 'runbooks' });
+    render(<TourHost />);
+    ask('runbooks');
+    await advance(50);
+    // The first anchor has not appeared yet when the person leaves.
+    expect(step()).toBeNull();
+    personNavigates('logs');
+    await advance(10);
+    expect(sonnerModule.toast.message).toHaveBeenCalledWith('Tour paused', expect.anything());
+    expect(JSON.parse(window.sessionStorage.getItem(progressKey('ana')) ?? 'null')).toEqual({
+      id: 'runbooks',
+      version: 1,
+      step: 'runbooks.figures',
+    });
+  });
+
+  it('pauses, not blocks, when the person moves soon after the tour opened its list (R7)', async () => {
+    env.route.set({ page: 'runbooks', opts: { id: 'phishing' } });
+    render(<TourHost />);
+    ask('runbooks');
+    await advance(30);
+    personNavigates('overview');
+    await advance(1600);
+    expect(sonnerModule.toast.message).toHaveBeenCalledWith('Tour paused', expect.anything());
+    expect(sonnerModule.toast.message).not.toHaveBeenCalledWith('The tour did not start', expect.anything());
+  });
+
+  it('chains to the next tour on Next tour, writing the marker and keeping the invoker (R7)', async () => {
+    addAnchor('fx.one');
+    addAnchor('fx.two');
+    addAnchor('fx.three');
+    addAnchor('fx.queue');
+    const invoker = document.createElement('button');
+    document.body.appendChild(invoker);
+    render(<TourHost />);
+    ask('console', { invoker });
+    await advance(50);
+    fireEvent.click(button('Next'));
+    await advance(50);
+    fireEvent.click(button('Next'));
+    await advance(50);
+    fireEvent.click(button('Next tour: Triage a case'));
+    await advance(50);
+    expect(env.patchMisc).toHaveBeenCalledWith({ tours_seen: ['console.1'] });
+    expect(getTourRequest()).toMatchObject({ id: 'case-manager', invoker });
+    await advance(300);
+    expect(env.navigate).toHaveBeenCalledWith('case_manager', undefined);
+    expect(heading()).toHaveTextContent('Title case-manager.queue');
+  });
+
+  it('draws the ring without the dim in the sheet layout (R7)', async () => {
+    const spy = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query === SHEET_QUERY,
+          media: query,
+          onchange: null,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+          addListener: () => undefined,
+          removeListener: () => undefined,
+          dispatchEvent: () => false,
+        }) as MediaQueryList,
+    );
+    try {
+      addAnchor('fx.one');
+      render(<TourHost />);
+      ask('console');
+      await advance(50);
+      const ring = document.querySelector('[data-tour-spotlight]');
+      expect(ring).not.toBeNull();
+      expect(ring?.className).not.toContain('shadow-');
+      expect(step()?.className).toContain('bottom-0');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

@@ -43,6 +43,29 @@ describe('tourReducer', () => {
     });
   });
 
+  it('shows a step with no anchor centred by design, without the missing line (review TX-1)', () => {
+    const welcome = [ps('welcome', { anchor: null }), ps('b')];
+    expect(run([{ type: 'START', plan: welcome }, { type: 'RESOLVED', via: 'none' }])).toMatchObject({
+      status: 'showing',
+      index: 0,
+      centred: true,
+      missing: false,
+    });
+    // Optional or not, a centred step is never removed for want of an anchor.
+    const optional = [ps('welcome', { anchor: null, optional: true }), ps('b')];
+    expect(run([{ type: 'START', plan: optional }, { type: 'RESOLVED', via: 'none' }])).toMatchObject({
+      status: 'showing',
+      index: 0,
+      missing: false,
+    });
+    // A null anchor with a fallback still had something to find.
+    const withFallback = [ps('welcome', { anchor: null, fallbacks: ['fx.x'] })];
+    expect(run([{ type: 'START', plan: withFallback }, { type: 'RESOLVED', via: 'none' }])).toMatchObject({
+      status: 'showing',
+      missing: true,
+    });
+  });
+
   it('removes a missing optional step going forward and going back', () => {
     const atB = run([{ type: 'START', plan }, { type: 'RESOLVED', via: 'anchor' }, { type: 'NEXT' }]);
     expect(atB).toMatchObject({ status: 'preparing', index: 1 });

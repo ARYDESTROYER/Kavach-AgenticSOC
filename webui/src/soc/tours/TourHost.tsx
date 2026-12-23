@@ -44,6 +44,7 @@ import { OFFER_TOAST_ID, showOfferToast } from './OfferToast';
 import { placeCard, spotlightBox, visiblePart, type Box } from './place';
 import { copyFor, planTour, type PlannedStep } from './plan';
 import { IDLE, progressOf, tourReducer, type RunState } from './runner';
+import { TOUR_STEP_ATTR } from './attr';
 import { Spotlight } from './Spotlight';
 import { clearProgress, readProgress, writeProgress } from './storage';
 import { TourCard } from './TourCard';
@@ -70,10 +71,14 @@ let pendingClear: ReturnType<typeof setTimeout> | null = null;
 interface Run {
   request: TourRequest;
   entry: TourCatalogEntry;
-  /** The element that held focus when the run started. */
+  /** The element that held focus when the first step opened (TOUR-D20). */
   focusHolder: HTMLElement | null;
+  /** The first step has shown, so the focus holder is settled. */
+  focusTaken: boolean;
   /** A navigation the tour asked for, not yet reached; with the time it was asked. */
   navPending: number | null;
+  /** The tour opened a page or a case and the next step has not resolved yet: the card may say so. */
+  opening: boolean;
   /** The tour opened a case itself (so the route change is not the person's). */
   ownCaseOpen: boolean;
   /** "Next tour" was chosen on the last step. */
@@ -117,6 +122,8 @@ export default function TourHost(): React.ReactElement | null {
   const sheet = useMediaQuery(SHEET_QUERY);
   const [state, dispatch] = React.useReducer(tourReducer, IDLE);
   const [shown, setShown] = React.useState<Shown | null>(null);
+  const shownRef = React.useRef<Shown | null>(null);
+  shownRef.current = shown;
   const [slow, setSlow] = React.useState(false);
   const [geometry, setGeometry] = React.useState<{ spot: Box | null; card: { top: number; left: number } | null }>({
     spot: null,
@@ -152,6 +159,8 @@ export default function TourHost(): React.ReactElement | null {
       pendingClear = setTimeout(() => {
         pendingClear = null;
         setTourRequest(null);
+        // Signed out (the shell is gone): an offer left on screen goes with it.
+        if (!document.getElementById('socMain')) toast.dismiss(OFFER_TOAST_ID);
       }, 0);
     };
   }, []);
@@ -169,6 +178,7 @@ export default function TourHost(): React.ReactElement | null {
       const { entry } = run;
       if (!entry.page || onTourView(entry)) return;
       run.navPending = Date.now();
+      run.opening = true;
       routeRef.current.navigate(entry.page);
     },
     [onTourView],
@@ -187,18 +197,21 @@ export default function TourHost(): React.ReactElement | null {
     if (request === lastRequest.current) return;
     lastRequest.current = request;
     const { hasPermission: has, demo: inDemo, phone: onPhone, username: user } = ctxRef.current;
+    // A request that cannot start (an unknown or unavailable tour, or no steps for this
+    // viewer) ends a running tour as closed, so its focus returns and its progress goes.
+    const refuse = () => {
+      const s = stateRef.current;
+      if (runRef.current && (s.status === 'preparing' || s.status === 'showing' || s.status === 'hidden')) {
+        dispatch({ type: 'CLOSE' });
+      } else {
+        runRef.current = null;
+      }
+      setTourRequest(null);
+    };
     const entry = tourEntry(request.id);
-    if (!entry || !tourAvailable(entry, has)) {
-      runRef.current = null;
-      setTourRequest(null);
-      return;
-    }
+    if (!entry || !tourAvailable(entry, has)) return refuse();
     const plan = planTour(TOUR_DEFS[entry.id], entry, { has, demo: inDemo, phone: onPhone });
-    if (plan.length === 0) {
-      runRef.current = null;
-      setTourRequest(null);
-      return;
-    }
+    if (plan.length === 0) return refuse();
     let at = 0;
     if (request.resume) {
       const progress = readProgress(user);
@@ -207,12 +220,13 @@ export default function TourHost(): React.ReactElement | null {
         if (index >= 0) at = index;
       }
     }
-    const active = document.activeElement;
     runRef.current = {
       request,
       entry,
-      focusHolder: active instanceof HTMLElement && active !== document.body ? active : null,
+      focusHolder: null,
+      focusTaken: false,
       navPending: null,
+      opening: false,
       ownCaseOpen: false,
       chain: false,
     };
@@ -239,10 +253,20 @@ export default function TourHost(): React.ReactElement | null {
     let cancelled = false;
     let poll: number | null = null;
 
+    // A step shown as missing before a modal dialog opened looks once more, without the
+    // four second wait, so its buttons are not held again after every dialog.
+    const before = shownRef.current;
+    const quick = state.travel === 'resume' && before !== null && before.step === step && before.missing;
     const startResolve = () => {
-      void resolve({ anchor: step.anchor, fallbacks: step.fallbacks }, { signal: controller.signal, phone: ctxRef.current.phone }).then(
+      void resolve(
+        { anchor: step.anchor, fallbacks: step.fallbacks },
+        quick
+          ? { signal: controller.signal, phone: ctxRef.current.phone, timeoutMs: 0, fallbackDelayMs: 0 }
+          : { signal: controller.signal, phone: ctxRef.current.phone },
+      ).then(
         (result) => {
           if (cancelled || ('aborted' in result && result.aborted)) return;
+          run.opening = false;
           if (result.via === 'none') {
             resolvedEl.current = { el: null, via: 'none' };
           } else {
@@ -259,6 +283,10 @@ export default function TourHost(): React.ReactElement | null {
     if (step && run.entry.page && !onTourView(run.entry)) {
       // The step's page is not on screen: apply the view rule (again, after a resume).
       if (run.navPending === null) applyViewRule(run);
+    } else if (run.navPending !== null) {
+      // The navigation landed before this run began preparing (the router committed it
+      // first): it is no longer pending, so a later page change reads as the person's.
+      run.navPending = null;
     }
     if (run.navPending !== null) {
       poll = window.setInterval(() => {
@@ -294,6 +322,14 @@ export default function TourHost(): React.ReactElement | null {
     if (!run) return;
     const step = state.plan[state.index];
     const { el, via } = resolvedEl.current;
+    if (!run.focusTaken) {
+      // TOUR-D20: the element that held focus when the first step opened (a help tip or a
+      // menu has handed focus back to its trigger by now).
+      run.focusTaken = true;
+      const active = document.activeElement;
+      run.focusHolder =
+        active instanceof HTMLElement && active !== document.body && !active.closest(`[${TOUR_STEP_ATTR}]`) ? active : null;
+    }
     setShown({
       index: state.index,
       step,
@@ -360,7 +396,10 @@ export default function TourHost(): React.ReactElement | null {
     setGeometry({ spot: null, card: null });
     if (state.status === 'paused') {
       const step = state.plan[state.index];
-      if (step && !readProgress(user)) {
+      const kept = readProgress(user);
+      // Keep the last step this tour showed; replace another tour's (or no) progress, so
+      // Resume is offered for the tour that paused.
+      if (step && (!kept || kept.id !== run.entry.id || kept.version !== run.entry.version)) {
         writeProgress(user, { id: run.entry.id, version: run.entry.version, step: step.id });
       }
       runRef.current = null;
@@ -419,11 +458,26 @@ export default function TourHost(): React.ReactElement | null {
       if (targetEl) observer.observe(targetEl);
       if (cardRef.current) observer.observe(cardRef.current);
     }
+    // A target can move without resizing (the navigation folding with a transform, content
+    // loading above it): one rect read a frame, a re-place only when the box changed.
+    let watch: number | null = null;
+    let last: Box | null = targetEl ? rectBox(targetEl) : null;
+    const follow = () => {
+      watch = window.requestAnimationFrame(follow);
+      if (!targetEl) return;
+      const box = rectBox(targetEl);
+      if (!sameBox(last, box)) {
+        last = box;
+        schedule();
+      }
+    };
+    if (targetEl) watch = window.requestAnimationFrame(follow);
     return () => {
       window.removeEventListener('resize', schedule);
       window.removeEventListener('scroll', schedule, { capture: true });
       observer?.disconnect();
       if (frame !== null) window.cancelAnimationFrame(frame);
+      if (watch !== null) window.cancelAnimationFrame(watch);
     };
   }, [visible, targetEl]);
 
@@ -528,6 +582,7 @@ export default function TourHost(): React.ReactElement | null {
         const id = row?.getAttribute('data-case-id') ?? '';
         if (id && isSafeCaseId(id)) {
           run.ownCaseOpen = true;
+          run.opening = true;
           routeRef.current.navigate('case_manager', { caseId: id });
           return dispatch({ type: 'NEXT', caseOpen: true });
         }
@@ -543,7 +598,9 @@ export default function TourHost(): React.ReactElement | null {
     total,
     copy: shown.copy,
     missing: shown.missing,
-    opening: busy && slow ? openingLine(navCurrentLabel(page) ?? navLabel(page)) : null,
+    // Only while a page or a case the tour opened is on its way; a wait on this page shows
+    // no line (nothing is opening), its buttons stay aria-disabled.
+    opening: busy && slow && run.opening ? openingLine(navCurrentLabel(page) ?? navLabel(page)) : null,
     busy,
     nextTour: nextTitle,
     headingRef,

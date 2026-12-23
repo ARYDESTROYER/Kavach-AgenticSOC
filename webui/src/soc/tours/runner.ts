@@ -11,6 +11,7 @@
  * | preparing | RESOLVED anchor or fallback | showing; a fallback on an `opensCase` step removes the `needsCase` steps |
  * | preparing | RESOLVED none, optional | the step is removed; preparing at the same index (index minus one going back); closed when nothing is left |
  * | preparing | RESOLVED none, required | showing centred with the missing line |
+ * | preparing | RESOLVED none, no anchor by design | showing centred, no missing line |
  * | showing | NEXT on the last step | ended done |
  * | showing | NEXT | preparing at index plus one, forward; with no case open after an `opensCase` step, its `needsCase` steps go first |
  * | showing | CASE_OPENED on an `opensCase` step | preparing at index plus one, quiet |
@@ -82,6 +83,11 @@ export function tourReducer(state: RunState, event: RunEvent): RunState {
       if (event.via === 'anchor' || event.via === 'fallback') {
         const plan = event.via === 'fallback' && step?.opensCase ? withoutNeedsCase(state.plan, state.index) : state.plan;
         return { status: 'showing', plan, index: state.index, travel: state.travel, via: event.via, centred: false, missing: false };
+      }
+      // A step with no anchor and no fallback is centred by design: it is never missing,
+      // never removed as optional, and draws no missing line.
+      if (step && step.anchor === null && step.fallbacks.length === 0) {
+        return { status: 'showing', plan: state.plan, index: state.index, travel: state.travel, via: 'none', centred: true, missing: false };
       }
       if (step?.optional) {
         const plan = state.plan.filter((_, i) => i !== state.index);
