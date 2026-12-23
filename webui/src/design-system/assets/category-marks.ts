@@ -140,19 +140,19 @@ export const CATEGORY_MARK_CATALOG: readonly CategoryMarkDefinition[] = [
     ],
   },
   {
-    id: 'category.log_pipeline.merge-arrow',
+    id: 'category.log_pipeline.merge-pipe',
     key: 'log_pipeline',
     label: 'Log pipeline',
-    // Three short lines on the left enter a funnel that leads into one arrow on the right.
-    // Straight lines and a funnel, so it never reads as the Kinesis mark's curves, and the
-    // lines stop short of the funnel, so no letterform appears.
-    lines: [
-      { x1: 2.5, y1: 7, x2: 5.5, y2: 7 },
-      { x1: 2.5, y1: 12, x2: 5.5, y2: 12 },
-      { x1: 2.5, y1: 17, x2: 5.5, y2: 17 },
-      { x1: 13, y1: 12, x2: 20.5, y2: 12 },
+    // SRC2 review X17: three source nodes joined into one pipe, a closed rounded body on the
+    // right. Nodes and a pipe, never lines into an arrow, so it reads apart from the Kafka
+    // lanes and the Kinesis curves.
+    circles: [
+      { cx: 4, cy: 5.5, r: 1.8 },
+      { cx: 4, cy: 12, r: 1.8 },
+      { cx: 4, cy: 18.5, r: 1.8 },
     ],
-    paths: [{ d: 'M7.5 4.5 13 9.5v5l-5.5 5z' }, { d: 'm17.5 9 3 3-3 3' }],
+    paths: [{ d: 'M5.6 6.6 11 12M5.8 12H11M5.6 17.4 11 12' }],
+    rects: [{ x: 11, y: 9, width: 10.5, height: 6, rx: 3 }],
   },
 ] as const;
 

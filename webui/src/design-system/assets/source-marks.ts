@@ -129,14 +129,14 @@ export const SOURCE_MARK_CATALOG: readonly SourceMarkDefinition[] = [
     sourceType: 'splunk',
     label: 'Splunk source',
     category: 'siem',
-    // Round 21 (SRC 7.2): three log lines of different lengths with a rising pulse across
-    // them, and no page outline.
-    lines: [
-      { x1: 3.5, y1: 6, x2: 20.5, y2: 6 },
-      { x1: 3.5, y1: 12, x2: 15, y2: 12 },
-      { x1: 3.5, y1: 18, x2: 11, y2: 18 },
+    // Round 21 (SRC 7.2, SRC2 review X17): three result bars rising from a baseline, a search
+    // over the stored logs. Bars, not lines, so it never reads as the Beats mark's lines and pulse.
+    rects: [
+      { x: 4.5, y: 13.5, width: 3.5, height: 6, rx: 0.8 },
+      { x: 10.25, y: 9, width: 3.5, height: 10.5, rx: 0.8 },
+      { x: 16, y: 4.5, width: 3.5, height: 15, rx: 0.8 },
     ],
-    paths: [{ d: 'M4 20.5 9 15l3 2.5 4.5-6.5 4.5-6' }],
+    lines: [{ x1: 3, y1: 20.5, x2: 21, y2: 20.5 }],
   },
   {
     id: 'source.sentinel.window-shield',
