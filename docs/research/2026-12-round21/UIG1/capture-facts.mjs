@@ -324,6 +324,11 @@ const AUDIT = `(() => {
         header,
       };
     }
+    if (kind === 'tuning') {
+      // Auto-tuning's rule rows are not a table: each row holds its absolutely placed inspect button.
+      const rows = [...document.querySelectorAll('[data-rule-inspect]')].map((b) => b.parentElement).filter((el) => el && visible(el));
+      return { rows: rows.length, perRow: rows.slice(0, 30).map(row) };
+    }
     if (kind === 'standup') {
       const groups = [...document.querySelectorAll('main li, main [role="listitem"]')].filter(visible);
       return { rows: groups.length, perRow: groups.slice(0, 30).map(row) };
@@ -388,7 +393,7 @@ function captures(ctx) {
     { id: 'overview', hash: '#/overview', widths: ['1440x900', '1280x800'], audit: () => 'other', fullPage: true },
     { id: 'dashboard-ops', hash: '#/dashboards?board=builtin%3Asoc-operations', widths: ['1440x900'], audit: () => 'other', fullPage: true },
     { id: 'jobs', hash: '#/batchjobs', widths: ['1440x900', '390x844'], audit: () => 'other', fullPage: true },
-    { id: 'tuning', hash: '#/tuning', widths: ['1440x900', '390x844'], audit: () => 'other', fullPage: true },
+    { id: 'tuning', hash: '#/tuning', widths: ['1440x900', '390x844'], audit: () => 'tuning', fullPage: true },
     { id: 'approvals', hash: '#/approvals', widths: ['1440x900', '390x844'], audit: () => 'other', fullPage: true },
     { id: 'inbox', hash: '#/inbox', widths: ['1440x900', '390x844'], audit: () => 'other', fullPage: true },
   ];
