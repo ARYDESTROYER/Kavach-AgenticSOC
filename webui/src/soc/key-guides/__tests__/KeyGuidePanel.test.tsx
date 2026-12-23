@@ -97,20 +97,29 @@ describe('KeyGuidePanel', () => {
     observeWidth(608);
     render(<KeyGuidePanel guideId="elasticsearch-read-key" />);
     const viewer = screen.getByTestId('key-guide-viewer');
-    expect(within(viewer).getByText('Picture 1 of 3')).toBeInTheDocument();
+    // Three drawings, then this Console's picture on step 6.
+    expect(within(viewer).getByText('Picture 1 of 4')).toBeInTheDocument();
     expect(screen.getByTestId('key-guide-caption')).toHaveTextContent('Step 2: open API keys');
     expect(within(viewer).getByText('A drawing of where things are, not a screenshot.')).toBeInTheDocument();
     const previous = within(viewer).getByRole('button', { name: 'Previous picture' });
     const next = within(viewer).getByRole('button', { name: 'Next picture' });
     expect(previous).toBeDisabled();
     fireEvent.click(next);
-    expect(screen.getByTestId('key-guide-live')).toHaveTextContent('Picture 2 of 3: step 3');
-    expect(within(viewer).getByText('Picture 2 of 3')).toBeInTheDocument();
+    expect(screen.getByTestId('key-guide-live')).toHaveTextContent('Picture 2 of 4: step 3');
+    expect(within(viewer).getByText('Picture 2 of 4')).toBeInTheDocument();
     const see = screen.getByRole('button', { name: 'See the picture for step 4' });
     see.focus();
     fireEvent.click(see);
     expect(document.activeElement).toBe(see);
-    expect(screen.getByTestId('key-guide-live')).toHaveTextContent('Picture 3 of 3: step 4');
+    expect(screen.getByTestId('key-guide-live')).toHaveTextContent('Picture 3 of 4: step 4');
+    fireEvent.click(within(viewer).getByRole('button', { name: 'Next picture' }));
+    expect(screen.getByTestId('key-guide-live')).toHaveTextContent('Picture 4 of 4: step 6');
+    expect(screen.getByTestId('key-guide-caption')).toHaveTextContent('Step 6. In this Console');
+    expect(within(viewer).getByText('From this Console.')).toBeInTheDocument();
+    expect(within(viewer).getByTestId('key-guide-picture')).toHaveAttribute(
+      'src',
+      '/docs/0.2/assets/guides/console/guide-elastic-connect-light.webp',
+    );
     expect(within(viewer).getByRole('button', { name: 'Next picture' })).toBeDisabled();
   });
 
