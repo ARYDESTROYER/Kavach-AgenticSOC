@@ -4,8 +4,9 @@ right.
 The work that depends only on a runbook (its compiled Applies when, its rule ids, techniques,
 priority factor and document) is built once per definition object in a bounded cache keyed by
 the object, re-built when a value it read changes (a field assigned, or a list edited in place:
-the cache compares by value), and dropped with its definition. Rules decides each runbook from
-the compiled form and evaluates in full only the runbooks that match.
+the cache compares by value), shared with a later definition that holds the same values (a
+catalogue decoded again), and dropped with its definition. Rules decides each runbook from the
+compiled form and evaluates in full only the runbooks that match.
 ``tests/test_round21_selection_identity.py`` holds every output to the code at ``08248fa4``;
 these tests hold the mechanisms.
 """
@@ -20,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import BaseModel
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -71,6 +73,7 @@ def test_rules_evaluates_in_full_only_the_runbooks_that_match(
 
 def test_compiled_criteria_built_once_per_definition() -> None:
     definition = _definition(rule_ids=["acme_vpn_fail"], entity_types=["ip"])
+    RM._CRITERIA_CACHE.clear()  # noqa: SLF001 - from cold, so the one build is this definition's
     before = RM._CRITERIA_CACHE.builds  # noqa: SLF001
     first = RM.compiled_criteria(definition)
     facts = CaseFacts(rule_values=("acme_vpn_fail",), entity_types=frozenset({"ip"}))
@@ -160,6 +163,112 @@ def test_a_list_edited_in_place_is_read_again(name: str, applies: dict[str, Any]
     fresh = _outputs(engine, definition.model_copy(deep=True))
     assert fresh != before, f"the edit to {name} must change an output"
     assert _outputs(engine, definition) == fresh
+
+
+def _reloaded(entries: Any) -> tuple[MatchableRunbook, ...]:
+    """``entries`` decoded again: new definition objects with the same content."""
+    return tuple(MatchableRunbook(id=e.id, version=e.version,
+                                  definition=e.definition.model_copy(deep=True),
+                                  origin=e.origin, published_at=e.published_at) for e in entries)
+
+
+def test_a_reloaded_catalogue_is_not_compiled_again() -> None:
+    """PERF-V1. A catalogue decoded again (new definition objects with the same content: the
+    first read after a library write, the Demo overlay's copies of the built-ins, a replay cell)
+    is served the compiled forms its content already has, as the content-keyed document cache
+    served the documents before I13: nothing is compiled again and every output is the same. A
+    runbook whose content changed is compiled again, and only the part that reads the change."""
+    engine = digest.current_engine()
+    entries = perf._catalogue()  # noqa: SLF001
+    items = perf._inputs(6)  # noqa: SLF001
+    context = RS.SelectionContext(config=RunbookSelectionConfig())
+
+    def run(catalogue: Any) -> list[Any]:
+        return [{m: digest._selection(engine, s)  # noqa: SLF001
+                 for m, s in RS.select_all(item, catalogue, context).items()} for item in items]
+
+    first = run(entries)
+    builds = (RM._CRITERIA_CACHE.builds, RS._SELECTION_CACHE.builds)  # noqa: SLF001
+    assert run(_reloaded(entries)) == first
+    assert (RM._CRITERIA_CACHE.builds, RS._SELECTION_CACHE.builds) == builds  # noqa: SLF001
+    edited = list(_reloaded(entries))
+    edited[20].definition.title = "Acme mailbox forwarding rule"
+    run(edited)
+    assert RM._CRITERIA_CACHE.builds == builds[0]  # noqa: SLF001 - Applies when is unchanged
+    assert RS._SELECTION_CACHE.builds == builds[1] + 1  # noqa: SLF001
+
+
+class _Reads:
+    """A definition, or a model inside it, that records the path of every attribute read through
+    it (``applies_when.rule_ids``)."""
+
+    def __init__(self, target: Any, reads: set[str], prefix: str = "") -> None:
+        self._target, self._reads, self._prefix = target, reads, prefix
+
+    def __getattr__(self, name: str) -> Any:
+        value = getattr(self._target, name)
+        path = self._prefix + name
+        self._reads.add(path)
+        if isinstance(value, BaseModel):
+            return _Reads(value, self._reads, path + ".")
+        return value
+
+
+@pytest.mark.parametrize("snapshot, build", [
+    (RM._criteria_snapshot, RM._compile_criteria),  # noqa: SLF001
+    (RS._selection_snapshot, RS._compile_selection),  # noqa: SLF001
+], ids=["criteria", "selection"])
+def test_a_compiled_form_reads_only_what_its_snapshot_names(snapshot: Any, build: Any) -> None:
+    """A guard for the content layer (PERF-V1): two definitions whose snapshots are equal share
+    one compiled form, which is right only while the build reads nothing the snapshot leaves
+    out. Over the CI catalogue, every attribute a build reads is one its snapshot reads."""
+    for entry in perf._catalogue():  # noqa: SLF001
+        named: set[str] = set()
+        snapshot(_Reads(entry.definition, named))
+        read: set[str] = set()
+        build(_Reads(entry.definition, read))
+        assert read and read <= named, (entry.id, read - named)
+
+
+def _same(one: Any, two: Any) -> bool:
+    """Two compiled forms hold equal values in every field (their classes compare by identity)."""
+    import dataclasses
+
+    if dataclasses.is_dataclass(one):
+        return type(one) is type(two) and all(
+            _same(getattr(one, f.name), getattr(two, f.name)) for f in dataclasses.fields(one))
+    return bool(type(one) is type(two) and one == two)
+
+
+def test_a_shared_compiled_form_is_the_one_its_content_builds() -> None:
+    """Whatever the content layer serves a definition equals what building it alone gives, for
+    every runbook of the CI catalogue and for a copy of each that differs in one field the
+    compiled forms read."""
+    edits = (
+        lambda d: d.applies_when.rule_ids.append("acme_extra_rule"),
+        lambda d: d.applies_when.mitre.append("T1078"),
+        lambda d: d.applies_when.entity_types.append("url"),
+        lambda d: d.applies_when.sources.append("type:wazuh"),
+        lambda d: d.applies_when.statuses.append("closed"),
+        lambda d: d.applies_when.any_tags.append("extra"),
+        lambda d: setattr(d.applies_when, "severity_at_least", "critical"),
+        lambda d: setattr(d.applies_when, "min_event_count", 7),
+        lambda d: d.mitre.append("T1566"),
+        lambda d: setattr(d, "priority", 3),
+        lambda d: setattr(d, "title", "Another title"),
+        lambda d: setattr(d, "summary", "Another summary"),
+        lambda d: setattr(d, "use_when", "Another use"),
+        lambda d: d.retrieval_queries.append("another query"),
+    )
+    for index, entry in enumerate(perf._catalogue()[::7]):  # noqa: SLF001
+        copy = entry.definition.model_copy(deep=True)
+        changed = entry.definition.model_copy(deep=True)
+        edits[index % len(edits)](changed)
+        for definition in (copy, changed):
+            assert _same(RM.compiled_criteria(definition),
+                         RM._compile_criteria(definition))  # noqa: SLF001
+            assert _same(RS._selection_runbook(definition),  # noqa: SLF001
+                         RS._compile_selection(definition))  # noqa: SLF001
 
 
 def test_two_definitions_never_share_a_compiled_form() -> None:

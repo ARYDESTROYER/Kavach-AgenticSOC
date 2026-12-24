@@ -7,6 +7,11 @@ CPU time and in wall time:
 
 * per case, over 120 inputs: every method's code path together (``select_all``, which is also the
   case Compare), and each method alone through ``select``, p50 and p95 per round;
+* per case, the same two ways with the catalogue decoded again for every case (new definition
+  objects with the same content, as after a library write, under the Demo overlay or in a replay
+  cell) and with every runbook new to the process for every case (its content never seen, as on
+  the first case after a restart or after every runbook changed); the copies are made before the
+  clock starts;
 * Settings Compare over 500 stored cases with all four methods (``compare_cases``);
 * a match preview over 500 cases under Weighted score (``_match_preview_cases``), and the largest
   gap a 10 ms ``asyncio`` probe sees while that preview runs in a worker thread, beside the
@@ -21,7 +26,7 @@ machine as you can get:
 
 It prints the load average before and after, then one row per measure with every round and its
 target. Nothing is written, no network is used and no model is called. The figures are recorded
-in ``docs/research/2026-12-round21/RBS/AS-BUILT.md`` (section 40, I13 performance).
+in ``docs/research/2026-12-round21/RBS/AS-BUILT.md`` (sections 41 and 43, I13 performance).
 """
 
 from __future__ import annotations
@@ -163,6 +168,48 @@ def per_case(fn: Callable[[Any], Any], items: Sequence[Any], rounds: int) -> lis
     return out
 
 
+def per_case_on(fn: Callable[[Any, Any], Any], items: Sequence[Any], rounds: int,
+                make: Callable[[int], Any]) -> list[dict[str, float]]:
+    """:func:`per_case` with a catalogue ``make(n)`` built for each case before its clock starts
+    (``n`` counts every case of every round). The cyclic garbage collector is paused for each
+    timed call: making a catalogue of new objects for every case leaves enough garbage that a
+    full collection (about 100 ms on this heap, as the loop gap row shows) would otherwise land
+    in a few of the timed calls whatever the code under test does."""
+    out = []
+    made = 0
+    for _round in range(rounds):
+        cpu, wall = [], []
+        for item in items:
+            catalogue = make(made)
+            made += 1
+            gc.disable()  # the copies' garbage must not put a full collection in the timed call
+            try:
+                c0, w0 = time.process_time(), time.perf_counter()
+                fn(item, catalogue)
+                cpu.append((time.process_time() - c0) * 1000.0)
+                wall.append((time.perf_counter() - w0) * 1000.0)
+            finally:
+                gc.enable()
+        out.append({"cpu_p50": statistics.median(cpu), "cpu_p95": _pct(cpu, 0.95),
+                    "wall_p50": statistics.median(wall), "wall_p95": _pct(wall, 0.95)})
+    return out
+
+
+def decoded_again(entries: Sequence[Any], marker: str | None = None) -> tuple[Any, ...]:
+    """``entries`` with new definition objects: the same content, or with ``marker`` added to
+    every summary so that no runbook's content has been seen before."""
+    from app.engine.runbook_match import MatchableRunbook
+
+    out = []
+    for e in entries:
+        definition = e.definition.model_copy(deep=True)
+        if marker is not None:
+            definition.summary = f"{definition.summary} {marker}"
+        out.append(MatchableRunbook(id=e.id, version=e.version, definition=definition,
+                                    origin=e.origin, published_at=e.published_at))
+    return tuple(out)
+
+
 def per_fold(fn: Callable[[], Any], rounds: int) -> list[dict[str, float]]:
     out = []
     for _round in range(rounds):
@@ -228,6 +275,13 @@ def measure(rounds: int) -> dict[str, Any]:
         chosen = RS.SelectionContext(config=RunbookSelectionConfig(), method=method)
         figures[f"select_{method}"] = per_case(lambda i, c=chosen: RS.select(i, entries, c), items,
                                                rounds)
+    rules = RS.SelectionContext(config=RunbookSelectionConfig(), method="rules")
+    for label, make in (("decoded", lambda _n: decoded_again(entries)),
+                        ("new", lambda n: decoded_again(entries, f"unseen{n}"))):
+        figures[f"select_all_{label}"] = per_case_on(
+            lambda i, c: RS.select_all(i, c, context), items, rounds, make)
+        figures[f"select_rules_{label}"] = per_case_on(
+            lambda i, c: RS.select(i, c, rules), items, rounds, make)
     stored = cases()
     prefs = Preferences()
     figures["compare_500"] = per_fold(lambda: S.compare_cases(stored, entries, prefs), rounds)
@@ -283,13 +337,19 @@ def table(figures: dict[str, Any], load_before: tuple[float, ...], load_after: t
          TARGET_CASE_P95_MS),
         ("AI picks alone (its code path)", "select_ai_shortlist", f"{TARGET_CASE_P95_MS:g} ms p95",
          TARGET_CASE_P95_MS),
+        ("Every method's code path, catalogue decoded again each case", "select_all_decoded",
+         "", None),
+        ("Rules alone, catalogue decoded again each case", "select_rules_decoded", "", None),
+        ("Every method's code path, every runbook new each case", "select_all_new", "", None),
+        ("Rules alone, every runbook new each case", "select_rules_new", "", None),
     ]
     for label, key, target, bound in case_rows:
         rows = figures[key]
         worst = [row["cpu_p95"] for row in rows] + [row["wall_p95"] for row in rows]
+        verdict = _met(worst, bound) if bound is not None else "no target"
         lines.append(f"| {label} | {_rounds(rows, 'cpu_p50')} | {_rounds(rows, 'cpu_p95')} | "
                      f"{_rounds(rows, 'wall_p50')} | {_rounds(rows, 'wall_p95')} | {target} | "
-                     f"{_met(worst, bound)} |")
+                     f"{verdict} |")
     lines += [
         "",
         "| Measure | CPU (s) | Wall (s) | Target | |",

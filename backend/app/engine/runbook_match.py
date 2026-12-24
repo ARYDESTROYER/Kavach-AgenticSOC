@@ -565,12 +565,22 @@ _V = TypeVar("_V")
 #: How many definitions a :class:`DefinitionCache` holds; it is emptied when full, so it stays
 #: bounded whatever passes through it (the live catalogue is far smaller).
 DEFINITION_CACHE_MAX = 4096
+#: How many distinct contents a :class:`DefinitionCache` built ``by_content`` remembers; it is
+#: emptied when full (the built-in and operator catalogues, a trial's as-if-published copy and
+#: the Demo overlay fit many times over).
+DEFINITION_CONTENT_MAX = 1024
+_ABSENT = object()
 
 
 def _kept(snapshot: tuple[Any, ...]) -> tuple[Any, ...]:
     """``snapshot`` as an entry keeps it: every list copied, so a later edit made in place to the
     definition's own list is seen when the two are compared by value."""
     return tuple([list(v) if isinstance(v, list) else v for v in snapshot])
+
+
+def _content_key(snapshot: tuple[Any, ...]) -> tuple[Any, ...]:
+    """``snapshot`` as a dictionary key: every list as a tuple."""
+    return tuple([tuple(v) if isinstance(v, list) else v for v in snapshot])
 
 
 class DefinitionCache(Generic[_K, _V]):
@@ -582,21 +592,38 @@ class DefinitionCache(Generic[_K, _V]):
     its definition is collected). Each entry also keeps the values the build read (``snapshot``,
     every list copied), compared with the definition's on every read, by value: a definition
     whose field is assigned a new value, or whose list is edited in place (appended to, an item
-    replaced, emptied), is built again. Nothing is shared between two definitions, so one
-    stack's runbooks never answer for another's. Bounded by :data:`DEFINITION_CACHE_MAX`.
+    replaced, emptied), is built again.
 
-    Safe to use from the event loop and the selection worker threads at once without a lock:
-    every dict operation is atomic, values are immutable, and a race only builds a value twice
-    or drops an entry, which is a miss, never a wrong answer."""
+    ``by_content``: a definition seen for the first time whose snapshot equals, by value, one
+    already built (a catalogue decoded again after a library write, the Demo overlay's copies,
+    a replay cell's catalogue) is given that value instead of building it again. This is right
+    only while the build reads nothing its snapshot leaves out; the two production caches name
+    every field they read (``tests/test_round21_selection_cache.py`` holds the build's reads to
+    the snapshot's), and a cache whose snapshot is partial leaves ``by_content`` off. The values
+    are immutable and computed from the content alone, so a value shared between two definitions
+    tells neither anything it does not already hold. Bounded by :data:`DEFINITION_CACHE_MAX`
+    definitions and :data:`DEFINITION_CONTENT_MAX` contents, each table emptied when full.
 
-    __slots__ = ("_build", "_snapshot", "_entries", "_max", "builds")
+    Safe to use from the event loop and the selection worker threads at once: every read and
+    write is one dictionary operation, which is atomic, the values are immutable, and a race
+    only builds a value twice or drops an entry, which is a miss, never a wrong answer. A value
+    goes into the content table only when the definition still holds, after the build, what it
+    held before, so a definition edited while it is built never files its value under the
+    content it no longer has."""
+
+    __slots__ = ("_build", "_snapshot", "_entries", "_max", "_by_content", "_content",
+                 "_content_max", "builds")
 
     def __init__(self, build: Callable[[_K], _V], snapshot: Callable[[_K], tuple[Any, ...]],
-                 max_entries: int = DEFINITION_CACHE_MAX) -> None:
+                 max_entries: int = DEFINITION_CACHE_MAX, *, by_content: bool = False,
+                 content_max: int = DEFINITION_CONTENT_MAX) -> None:
         self._build = build
         self._snapshot = snapshot
         self._entries: dict[int, tuple[Any, tuple[Any, ...], _V]] = {}
         self._max = max_entries
+        self._by_content = by_content
+        self._content: dict[tuple[Any, ...], _V] = {}
+        self._content_max = content_max
         #: How many values were built (a test counts them).
         self.builds = 0
 
@@ -607,8 +634,22 @@ class DefinitionCache(Generic[_K, _V]):
         if entry is not None and entry[0]() is definition and entry[1] == snapshot:
             return entry[2]
         kept = _kept(snapshot)
-        value = self._build(definition)
-        self.builds += 1
+        content_key: tuple[Any, ...] | None = None
+        value: Any = _ABSENT
+        if self._by_content:
+            content_key = _content_key(snapshot)
+            try:
+                value = self._content.get(content_key, _ABSENT)
+            except TypeError:  # a value that cannot be hashed: this definition skips the layer
+                content_key = None
+        if value is _ABSENT:
+            value = self._build(definition)
+            self.builds += 1
+            if content_key is not None and self._snapshot(definition) == kept:
+                content = self._content
+                if len(content) >= self._content_max:
+                    content.clear()
+                content[content_key] = value
         entries = self._entries
         if len(entries) >= self._max:
             entries.clear()
@@ -626,6 +667,7 @@ class DefinitionCache(Generic[_K, _V]):
 
     def clear(self) -> None:
         self._entries.clear()
+        self._content.clear()
 
 
 def _criteria_snapshot(definition: Any) -> tuple[Any, ...]:
@@ -691,11 +733,12 @@ def _compile_criteria(definition: Any) -> CompiledCriteria:
 
 
 _CRITERIA_CACHE: DefinitionCache[Any, CompiledCriteria] = DefinitionCache(
-    _compile_criteria, _criteria_snapshot)
+    _compile_criteria, _criteria_snapshot, by_content=True)
 
 
 def compiled_criteria(definition: RunbookDefinition) -> CompiledCriteria:
-    """``definition``'s :class:`CompiledCriteria`, built once per definition object."""
+    """``definition``'s :class:`CompiledCriteria`, built once per definition object (or shared
+    with an earlier definition whose Applies when holds the same values)."""
     return _CRITERIA_CACHE.get(definition)
 
 

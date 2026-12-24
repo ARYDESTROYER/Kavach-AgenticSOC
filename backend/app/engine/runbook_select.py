@@ -825,7 +825,8 @@ _W_SEVERITY = round4(WEIGHT_SEVERITY)
 @dataclass(frozen=True, eq=False)
 class _SelectionRunbook:
     """A runbook as Weighted score, Similar description and AI picks read it, built once per
-    definition object (:func:`_selection_runbook`) instead of once per case: its compiled Applies
+    definition object, or shared with one that holds the same values (:func:`_selection_runbook`),
+    instead of once per case: its compiled Applies
     when (``criteria``, which Rules reads too), the gate criteria it states in
     :data:`runbook_match.CRITERIA_ORDER`, its rule ids as :func:`_rule_split` gives them, its
     techniques with their base ids and tactics (so a runbook that shares nothing with a case is
@@ -857,6 +858,7 @@ def _selection_snapshot(definition: Any) -> tuple[Any, ...]:
 
 def _compile_selection(definition: Any) -> _SelectionRunbook:
     from collections import Counter
+    from types import MappingProxyType
 
     aw = definition.applies_when
     criteria = compiled_criteria(definition)
@@ -877,19 +879,20 @@ def _compile_selection(definition: Any) -> _SelectionRunbook:
         technique_tactics=frozenset(tactic for t in techniques for tactic in _tactics_of(t)),
         tactics_by_technique=tuple(_tactics_of(t) for t in techniques),
         priority_factor=_Factor("priority", round4(priority / PRIORITY_DIVISOR), str(priority)),
-        doc_tf=tf,
+        doc_tf=MappingProxyType(tf),  # read only: one value may serve several definitions
         doc_length=len(toks),
         doc_terms=frozenset(tf),
     )
 
 
 _SELECTION_CACHE: DefinitionCache[Any, _SelectionRunbook] = DefinitionCache(
-    _compile_selection, _selection_snapshot)
+    _compile_selection, _selection_snapshot, by_content=True)
 
 
 def _selection_runbook(definition: Any) -> _SelectionRunbook:
     """``definition`` as B, C and D read it (:class:`_SelectionRunbook`), built once per
-    definition object (``runbook_match.DefinitionCache``)."""
+    definition object, or shared with an earlier definition that holds the same values
+    (``runbook_match.DefinitionCache``)."""
     return _SELECTION_CACHE.get(definition)
 
 
