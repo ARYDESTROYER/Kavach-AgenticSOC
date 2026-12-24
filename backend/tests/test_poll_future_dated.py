@@ -184,6 +184,26 @@ async def test_the_bound_is_the_same_on_every_page_of_one_read(app_state, monkey
     assert len(bounds) >= 4 and set(bounds) == {now}
 
 
+async def test_the_real_bound_is_this_servers_present(app_state) -> None:
+    """Integration finding TST-1 (ruling I8): the one poll test that leaves ``_poll_until_ms``
+    unfrozen, so a bound moved later than this server's present (drift slack, say) fails here:
+    an event an hour ahead stays unread, and the bound sent is the clock at the read's start."""
+    now = to_millis(now_utc())
+    es = _Spy()
+    es.add_log("all-logs-a", _ev(now - MIN), doc_id="past")
+    es.add_log("all-logs-a", _ev(now + HOUR), doc_id="ahead")
+    conn = ElasticConnector(es, connector_id="s1")
+    before = to_millis(now_utc())
+    scan = await conn.poll_scan(_prefs(app_state), Cursor(timestamp_millis=now - 2 * MIN), now - HOUR)
+    after = to_millis(now_utc())
+    assert [e.id for e in scan.events] == ["past"]
+    assert scan.scan_max_ts <= after
+    bounds = es.frontier_bounds()
+    assert bounds and all(before <= b <= after for b in bounds), (before, bounds, after)
+    start = to_millis(now_utc())
+    assert start <= elastic._poll_until_ms() <= to_millis(now_utc())
+
+
 async def test_a_cold_start_read_is_bounded_too(app_state, freeze_poll_until) -> None:
     now = freeze_poll_until(to_millis(now_utc()))
     es = _Spy()
