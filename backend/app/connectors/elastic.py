@@ -1672,9 +1672,16 @@ class ElasticConnector(PullConnector):
         self, prefs: Preferences, body: dict[str, Any], feed: IndexPattern | None, until: int,
     ) -> None:
         """The held-back count itself (fail-open): one ``size: 0`` read on the read-only log
-        client (#1), a polling read and not an agent read, so no pre-send audit row; only the
-        indices the feed owns are summed, so one event is never counted under two feeds and a
-        muted carve-out never reads as held back."""
+        client (#1), a polling read and not an agent read, so no pre-send audit row.
+
+        Only the indices the feed owns under the poll's own rule are summed
+        (:meth:`_counts_index`, on the concrete ``_index`` name, as :meth:`poll_feed_scan`
+        keeps its hits), so the count is what this feed's poll reads once the time arrives.
+        On plain indices one event is never counted under two feeds and an IGNORE carve-out
+        never reads as held back. A data stream's backing index matches no feed pattern by
+        that name, so there, as in the poll (Round 20 LOGS-D26 kept the poll path on the
+        concrete name), each feed counts every backing index its pattern reads, a carve-out's
+        included (integration finding SEAM-1, refuted: the count follows the poll)."""
         feed_id = feed.id if feed is not None else ""
         try:
             resp = await asyncio.wait_for(
