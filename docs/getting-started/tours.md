@@ -101,9 +101,17 @@ step has something to point at. See [Run the demo](demo.md).
 
 Finishing a tour saves the tour's name and version to your account, so the Help Center can say
 **Taken** on any browser. That save is recorded as a change to your personal preferences in the
-audit log, like any other preference you change. Starting, pausing, closing early and the offer's
-showings are not recorded; the step you paused on is kept only in that browser tab. Nothing a
-tour does calls a model or reads a log source.
+audit log, like any other preference you change. The offer to new accounts is saved to your
+account too, without an audit row: each showing lowers the number of showings left, and **Take
+the tour** from the offer, **Don't show again** and the **Offer guided tours** switch change it.
+Starting, pausing and closing early are not saved; the step you paused on is kept only in that
+browser tab.
+
+A tour calls no model and sends no query of its own. A tour that opens a page loads it as
+opening it yourself does, with the same reads and audit rows. On the triage tour, **Next** can
+open the first case in your queue, and the case then reads its own events from its source,
+recorded in the audit log as a view of the case's events; the Logs tour opens **Logs**, which
+runs its opening search on the sources you can read.
 
 ## Next steps
 

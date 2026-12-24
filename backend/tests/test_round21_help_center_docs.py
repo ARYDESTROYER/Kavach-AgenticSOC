@@ -11,6 +11,11 @@ falls behind the code fails here rather than in front of an operator:
   Rules alone, ``intelligence/runbooks.md`` and ``reference/configuration.md`` say the
   trial-ending save, the Demo session sentence and the method fields apply only once another
   method can be chosen, and name the fields by the labels the Console gives them.
+* SEC-1, REC-5: ``getting-started/tours.md`` and ``USAGE.md`` say what a tour saves (the
+  finished tours, audited; the offer's showings and its switch, saved without an audit row, as
+  ``api/routes_prefs._AUDITED_MISC_KEYS`` and the Console's tour host decide) and that a page a
+  tour opens reads what it always reads (the triage tour opens a case, the Logs tour opens
+  Logs), never that a tour reads no log source.
 """
 
 from __future__ import annotations
@@ -18,6 +23,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from app.api.routes_case_events import EVENTS_VIEW_ACTION
+from app.api.routes_prefs import _AUDITED_MISC_KEYS
 from app.config import RUNBOOK_SELECTION_AVAILABLE_MODES
 from app.engine.runbook_catalog import (
     SHARED_RULE_WARNINGS_MAX,
@@ -33,6 +40,7 @@ from app.engine.runbook_model import (
     RULE_PATTERNS_MAX,
     rule_pattern_valid,
 )
+from app.models import TOURS_AUTO_PREF_KEY, TOURS_OFFER_PREF_KEY, TOURS_SEEN_PREF_KEY
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
@@ -194,3 +202,68 @@ def test_the_configuration_page_qualifies_every_change_of_method() -> None:
     flat = " ".join(paragraphs)
     assert "no write changes `mode`, so none ends a trial" in flat
     assert "it shows a key's field only under a method that uses it" in flat
+
+
+# --------------------------------------------------------------------------- #
+# SEC-1, REC-5: what a tour saves and what the pages it opens read
+# --------------------------------------------------------------------------- #
+TOURS = "getting-started/tours.md"
+USAGE = ROOT / "docs" / "USAGE.md"
+TOURS_SRC = ROOT / "webui" / "src" / "soc" / "tours"
+TOUR_KEYS = (TOURS_SEEN_PREF_KEY, TOURS_OFFER_PREF_KEY, TOURS_AUTO_PREF_KEY)
+
+
+def _usage_tours() -> str:
+    return _flat(_section(USAGE.read_text(encoding="utf-8"), "### Guided tours"))
+
+
+def test_the_console_saves_the_offer_and_the_backend_does_not_audit_it() -> None:
+    """The behaviour the two pages describe: the tour host counts the offer down on each
+    showing, the offer's buttons clear it, and only finishing a tour is audited."""
+    host = (TOURS_SRC / "TourHost.tsx").read_text(encoding="utf-8")
+    toast = (TOURS_SRC / "OfferToast.tsx").read_text(encoding="utf-8")
+    assert f"patch({{ {TOURS_OFFER_PREF_KEY}:" in host
+    assert f"patchMisc({{ {TOURS_OFFER_PREF_KEY}: null, {TOURS_AUTO_PREF_KEY}: false }})" in toast
+    assert TOURS_SEEN_PREF_KEY in _AUDITED_MISC_KEYS
+    assert TOURS_OFFER_PREF_KEY not in _AUDITED_MISC_KEYS
+    assert TOURS_AUTO_PREF_KEY not in _AUDITED_MISC_KEYS
+
+
+def test_the_tours_page_says_the_offer_is_saved_without_an_audit_row() -> None:
+    section = _flat(_section(_page(TOURS), "## What a tour records"))
+    assert "showings are not recorded" not in section
+    assert "The offer to new accounts is saved to your account too, without an audit row" in section
+    assert "Starting, pausing and closing early are not saved" in section
+
+
+def test_the_usage_guide_names_every_tour_key_and_whether_it_is_audited() -> None:
+    usage = _usage_tours()
+    for key in TOUR_KEYS:
+        assert f"`misc.{key}`" in usage, key
+    audited = [k for k in TOUR_KEYS if k in _AUDITED_MISC_KEYS]
+    unaudited = [k for k in TOUR_KEYS if k not in _AUDITED_MISC_KEYS]
+    assert audited == [TOURS_SEEN_PREF_KEY]
+    assert f"writes `misc.{TOURS_SEEN_PREF_KEY}` through `PUT /api/prefs/user`, audited" in usage
+    named = " and its switch ".join(f"(`misc.{k}`)" for k in unaudited)
+    assert f"{named} are saved the same way without an audit row" in usage
+
+
+def test_no_page_says_a_tour_reads_no_log_source() -> None:
+    for text in (_flat(_page(TOURS)), _usage_tours()):
+        assert "reads a log source" not in text
+        assert "A tour calls no model and sends no query of its own" in text
+
+
+def test_the_pages_say_what_the_pages_a_tour_opens_read() -> None:
+    """The triage tour's queue step opens a case (``opensCase``) and the Logs tour's page is
+    Logs; both pages load as they always do, so the Help Center says what they read."""
+    triage = (TOURS_SRC / "defs" / "case-manager.ts").read_text(encoding="utf-8")
+    catalog = (TOURS_SRC / "catalog.json").read_text(encoding="utf-8")
+    assert "opensCase: true" in triage
+    assert '"page": "logs"' in catalog
+    section = _flat(_section(_page(TOURS), "## What a tour records"))
+    assert "the case then reads its own events from its source" in section
+    assert "the Logs tour opens **Logs**, which runs its opening search" in section
+    usage = _usage_tours()
+    assert f"reads its own events from its source (a coalesced `{EVENTS_VIEW_ACTION}` audit row)" in usage
+    assert "the Logs tour opens Logs, which runs its opening search" in usage
