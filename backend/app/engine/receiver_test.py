@@ -397,7 +397,9 @@ def parse_preview(prefs: Any, source_type: SourceType, saved: Any, body: Any) ->
     normalises them through the receiver itself (the severity value map and the time
     chain apply), and says where each event's time came from (``time_source``). When the
     body carries ``severity_scale_max`` (a draft has no stored source), the preview
-    projects severity with it through a transient source of the receiver's id.
+    projects severity with it through a transient source of the receiver's id; otherwise a
+    saved source is read with the draft's config, so whether it reads by severity values
+    (ruling I12) follows the draft (verifier finding NEW-SEV-1).
 
     Integration ruling I1: each event also carries ``level``, the band Logs and Case Manager
     show for it, read from the score the event is stored at on the one product ladder, so
@@ -442,6 +444,15 @@ def parse_preview(prefs: Any, source_type: SourceType, saved: Any, body: Any) ->
         kept = [s for s in (getattr(prefs, "sources", None) or []) if getattr(s, "id", None) != connector_id]
         preview_prefs = prefs.model_copy(update={"sources": [*kept, transient]})
         reading = transient
+    elif saved is not None:
+        # The saved source is read with the draft's config (verifier finding NEW-SEV-1):
+        # whether its ladder maximum is ignored (ruling I12) follows the severity values the
+        # draft holds, which the receiver built above applies, so the preview reads what a
+        # save of the draft would read.
+        reading = saved.model_copy(update={"config": dict(config)})
+        preview_prefs = prefs.model_copy(update={"sources": [
+            reading if getattr(s, "id", None) == connector_id else s
+            for s in (getattr(prefs, "sources", None) or [])]})
     # The one resolver: a push source's stored score is read with the identity, as every
     # reader of it does (SRC-D23); a draft with no source resolves to the same.
     stored_scale = scale_max_for_source(reading)
