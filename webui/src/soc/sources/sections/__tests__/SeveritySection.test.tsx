@@ -27,7 +27,7 @@ import { saveSourceAtomic, type SourceSaveRequest } from '@/lib/api-sources';
 
 import { draftFrom, draftKey, type SourceDraft } from '../../draft';
 import { ConfigurationTab } from '../../page/ConfigurationTab';
-import { SeveritySection } from '../OtherSections';
+import { SeveritySection, severityValueMap } from '../OtherSections';
 
 const HOOK = {
   source_type: 'webhook',
@@ -167,6 +167,41 @@ describe('SeveritySection beside severity values (ruling I1)', () => {
     expect(screen.queryByRole('button', { name: 'Clear ladder maximum' })).toBeNull();
   });
 
+  /** A stored map with no usable entry: the server applies no values and reads the ladder (I18). */
+  const UNUSABLE = { 'bad key!': 50 };
+
+  it('reads a map with no usable entry as the server does: no values, the ladder applied (I18)', () => {
+    const stored = source({ severity_value_map: UNUSABLE }, 10);
+    render(<Harness initial={draftFrom(HOOK, stored)} saved={stored} suggested={8} />);
+    const field = screen.getByLabelText('Severity ladder maximum');
+    expect(field).toBeEnabled();
+    expect(field).toHaveValue('10');
+    for (const sentence of [WHY, IGNORED, REFUSED, CLEARED]) expect(screen.queryByText(sentence)).toBeNull();
+    expect(describedBy(field)).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Clear ladder maximum' })).toBeNull();
+    // No severity values are listed, so there are none to remove, and the last test's
+    // suggestion is offered as for any source that takes a ladder.
+    expect(screen.queryByTestId('severity-values')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove severity values' })).toBeNull();
+    expect(screen.getByText(/The last test suggests 8\./)).toBeInTheDocument();
+    // A value typed beside it is not refused either.
+    fireEvent.change(field, { target: { value: '8' } });
+    expect(screen.queryByText(REFUSED)).toBeNull();
+  });
+
+  it('keeps the field enabled for a map with no usable entry and no ladder (I1, I18)', () => {
+    render(<Harness initial={draft({ severity_value_map: UNUSABLE })} />);
+    const field = screen.getByLabelText('Severity ladder maximum');
+    expect(field).toBeEnabled();
+    expect(screen.queryByText(WHY)).toBeNull();
+    // Only the usable entries are values: beside one usable entry the field is held.
+    const { unmount } = render(<Harness initial={draft({ severity_value_map: { ...UNUSABLE, '1': 50 } })} />);
+    expect(screen.getAllByLabelText('Severity ladder maximum')[1]).toBeDisabled();
+    expect(screen.getByText(WHY)).toBeInTheDocument();
+    expect(screen.getByText('Severity values: 1 reads as 50.')).toBeInTheDocument();
+    unmount();
+  });
+
   it('keeps the field for a push source without values and for a pull source', () => {
     const { unmount } = render(<Harness initial={draft({})} suggested={10} />);
     expect(screen.getByLabelText('Severity ladder maximum')).toBeEnabled();
@@ -233,7 +268,9 @@ function serverSave(initial: SourceInstance) {
   vi.mocked(saveSourceAtomic).mockImplementation(async (body) => {
     bodies.push(body);
     const map = (body.config as Record<string, unknown>).severity_value_map;
-    const usable = Boolean(map && typeof map === 'object' && Object.keys(map).length);
+    // The server's usable-map rule (`clean_severity_value_map`), which the golden table
+    // `severity-values.contract.json` holds `severityValueMap` to (ruling I18).
+    const usable = severityValueMap(body.config as Record<string, unknown>).length > 0;
     const ladder = body.severity_scale_max ?? null;
     const unchanged =
       JSON.stringify(map ?? null) === JSON.stringify(stored.config.severity_value_map ?? null) &&
@@ -345,5 +382,26 @@ describe('the Configuration tab on a source saved with both (I11, I12)', () => {
     await waitFor(() => expect(server.bodies).toHaveLength(1));
     await act(async () => list.fail());
     expectNoLadder();
+  });
+
+  it('saves a new ladder beside a stored map with no usable entry, which the server accepts (I18)', async () => {
+    const stored = source({ severity_value_map: { 'bad key!': 50 } }, 10);
+    const server = serverSave(stored);
+    render(<PageHarness initial={stored} />);
+    const field = screen.getByLabelText('Severity ladder maximum');
+    expect(field).toBeEnabled();
+    for (const sentence of [WHY, IGNORED, REFUSED, CLEARED]) expect(section().queryByText(sentence)).toBeNull();
+    fireEvent.change(field, { target: { value: '8' } });
+    expect(section().queryByText(REFUSED)).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toHaveProperty('severity_scale_max', 8);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(server.current().severity_scale_max).toBe(8);
+    expect(screen.getByLabelText('Severity ladder maximum')).toBeEnabled();
+    expect(screen.getByLabelText('Severity ladder maximum')).toHaveValue('8');
+    for (const sentence of [WHY, IGNORED, REFUSED, CLEARED]) expect(section().queryByText(sentence)).toBeNull();
   });
 });
