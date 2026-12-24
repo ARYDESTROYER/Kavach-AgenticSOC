@@ -159,7 +159,10 @@ export function useSavedSource(listed: SourceInstance): { source: SourceInstance
     }
     const before = active && reading ? reading.older : { objects: [], revisions: [] };
     const revisions = [listed.updated_at, source.updated_at].filter((r): r is string => typeof r === 'string' && r !== '');
-    setReading({ updated, older: { objects: [...before.objects, listed, source], revisions: [...before.revisions, ...revisions] } });
+    // A save answers without the `can_browse` the list's read computes from the source's type,
+    // which a save never changes: the list's value is kept, so Open in Logs stays.
+    const read = updated.can_browse === undefined && listed.can_browse !== undefined ? { ...updated, can_browse: listed.can_browse } : updated;
+    setReading({ updated: read, older: { objects: [...before.objects, listed, source], revisions: [...before.revisions, ...revisions] } });
   };
   return { source, saved };
 }

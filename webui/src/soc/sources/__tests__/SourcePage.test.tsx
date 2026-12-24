@@ -555,13 +555,18 @@ describe('SourcePage, straight after a save (I19)', () => {
   /**
    * The Configuration tab saves through `saveSourceAtomic` (`bodies`), the header's Turn on,
    * Turn off and Make primary through `api.upsertSource` (`headerBodies`, which sends no
-   * revision). Both store the source and give it a new revision; `change` is someone else's save.
+   * revision). Both store the source and give it a new revision, and answer as
+   * `POST /api/sources` does, without the server-computed `can_browse` that `GET /api/sources`
+   * adds; `current()` is the source as the list reads it, and `change` is someone else's save.
    */
   function revisionServer(initial: SourceInstance) {
-    let stored = initial;
+    const { can_browse: browse, ...first } = initial;
+    let stored: SourceInstance = first;
     let n = 0;
     const bodies: Record<string, unknown>[] = [];
     const headerBodies: Record<string, unknown>[] = [];
+    const answers: SourceInstance[] = [];
+    const listed = (): SourceInstance => (browse === undefined ? { ...stored } : { ...stored, can_browse: browse });
     const store = (body: Record<string, unknown>) => {
       n += 1;
       stored = {
@@ -572,7 +577,8 @@ describe('SourcePage, straight after a save (I19)', () => {
         config: body.config as Record<string, unknown>,
         updated_at: `2026-12-24T10:00:0${n}.000001+00:00`,
       };
-      return { ok: true, sources: [stored] };
+      answers.push({ ...stored });
+      return { ok: true, sources: [{ ...stored }] };
     };
     saveMock.mockImplementation(async (body: Record<string, unknown>) => {
       bodies.push(body);
@@ -587,9 +593,9 @@ describe('SourcePage, straight after a save (I19)', () => {
     });
     const change = (patch: Partial<SourceInstance>) => {
       stored = { ...stored, ...patch, updated_at: '2026-12-24T11:00:00.000001+00:00' };
-      return stored;
+      return listed();
     };
-    return { bodies, headerBodies, change, current: () => stored };
+    return { bodies, headerBodies, answers, change, current: listed };
   }
 
   /** Renames the source on the Configuration tab and saves; the list reload never lands. */
@@ -698,6 +704,20 @@ describe('SourcePage, straight after a save (I19)', () => {
     expect(server.bodies[0]).toMatchObject({ expected_updated_at: '2026-12-24T10:00:01.000001+00:00', enabled: false, display_name: 'Prod ES renamed' });
     expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
     expect(server.current()).toMatchObject({ display_name: 'Prod ES renamed', enabled: false });
+  });
+
+  it('keeps Open in Logs straight after a save: the save answer has no can_browse, the list does', async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn(() => new Promise<void>(() => undefined));
+    await renderPage({ tab: 'configuration', reload });
+    await rename('Prod ES renamed');
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    // POST /api/sources answers without the list's server-computed can_browse.
+    expect(server.answers[0]).not.toHaveProperty('can_browse');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'More actions for Prod ES renamed' }));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent?.trim())).toEqual(['Open in Logs', 'Make primary', 'Turn off', 'Remove source']);
   });
 
   it('keeps an edited draft through Make primary and takes the primary it saved (VSRC1-1)', async () => {
