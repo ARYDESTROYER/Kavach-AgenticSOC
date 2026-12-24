@@ -4,7 +4,9 @@
  * pull source, Primary. Correlation: how a cluster's primary entity is chosen and whether
  * clusters go to an investigation on their own. Severity: the declared top of the source's
  * native severity ladder (blank is "not declared", the 0 to 100 identity) and, for a push
- * source, the severity values a preset seeded (Round 21, SRC-D8), with Remove.
+ * source, the severity values a preset seeded (Round 21, SRC-D8), with Remove. A source never
+ * holds both (integration ruling I1): beside severity values the ladder field is disabled with one
+ * sentence saying why, and Remove enables it.
  */
 import * as React from 'react';
 
@@ -150,6 +152,10 @@ export function severityValuesSentence(entries: [string, number][]): string {
   return `Severity values: ${parts.join(', ')}.`;
 }
 
+/** Why the ladder field is disabled beside severity values (ruling I1; the server answers `422 source_severity_map_invalid`). */
+const LADDER_HELD_SENTENCE =
+  'Severity values already read on the 0 to 100 scale, so this source takes no ladder maximum. Remove them to set one.';
+
 export function SeveritySection({
   draft,
   onChange,
@@ -166,6 +172,8 @@ export function SeveritySection({
 }) {
   const ids = React.useId();
   const values = push ? severityValueMap(draft.config) : [];
+  // Ruling I1: severity values and a ladder maximum are never both on a source.
+  const held = values.length > 0;
   const scaleRef = React.useRef<HTMLInputElement>(null);
   const [removed, setRemoved] = React.useState(false);
   return (
@@ -182,13 +190,18 @@ export function SeveritySection({
           value={draft.severityScaleMax}
           onChange={(e) => onChange({ ...draft, severityScaleMax: e.target.value })}
           className="w-32 tabular-nums"
-          aria-describedby={`${ids}-scale-help`}
-          disabled={readOnly}
+          aria-describedby={held ? `${ids}-scale-held ${ids}-scale-help` : `${ids}-scale-help`}
+          disabled={readOnly || held}
         />
+        {held ? (
+          <p id={`${ids}-scale-held`} className="text-xs leading-relaxed text-foreground">
+            {LADDER_HELD_SENTENCE}
+          </p>
+        ) : null}
         <p id={`${ids}-scale-help`} className="text-xs leading-relaxed text-muted-foreground">
           The highest value this source puts in its severity field. Leave it blank for a 0 to 100 scale. Each severity is projected as
           min(100, max(0, raw / maximum x 100)), so a 0 to 10 ladder left blank reads ten times too low.
-          {suggested ? ` The last test suggests ${suggested}.` : ''}
+          {suggested && !held ? ` The last test suggests ${suggested}.` : ''}
         </p>
       </div>
       {push && (values.length || mapError) ? (

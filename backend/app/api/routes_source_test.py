@@ -465,6 +465,12 @@ async def parse_preview(
         raise _error(422, "source_not_receiver", "Parse preview applies to push sources only.")
     if len(json.dumps(body.config, default=str)) > MAX_CONFIG_BYTES:
         raise _error(413, "source_test_too_large", "This test request is too large.")
+    # Ruling I1: the preview reads the draft's config over the saved one, with the draft's
+    # ladder maximum or else the saved source's, and never both beside severity values.
+    refuse_severity_map_with_ladder(
+        source_type, {**(dict(saved.config or {}) if saved is not None else {}), **(body.config or {})},
+        body.severity_scale_max if body.severity_scale_max is not None
+        else (saved.severity_scale_max if saved is not None else None))
     actor = current_username(request) or "anonymous"
     LIMITER.acquire(actor)
     try:
@@ -682,6 +688,9 @@ RECORDS_PATH_SHAPE_MESSAGE = ("Records list field must be one field name: letter
 RECORDS_PATH_KIND_MESSAGE = "Records list field applies only to receivers that take JSON payloads."
 SEVERITY_MAP_SHAPE_MESSAGE = "Severity values must map up to 32 values to numbers from 0 to 1000."
 SEVERITY_MAP_KIND_MESSAGE = "Severity values apply only to sources that receive events."
+SEVERITY_MAP_WITH_LADDER_MESSAGE = (
+    "Severity values already read on the 0 to 100 scale, so this source cannot also have a severity "
+    "ladder maximum. Remove the severity values or clear the ladder maximum.")
 
 
 def _type_value(value: Any) -> str:
@@ -762,16 +771,39 @@ def source_config_extras(source_type: Any, stored: Any, config: dict[str, Any], 
     return out
 
 
+def refuse_severity_map_with_ladder(source_type: Any, config: dict[str, Any] | None, ceiling: Any, *,
+                                    source_id: str | None = None) -> None:
+    """Integration ruling I1 (SAFE-1): a source that receives events never holds both
+    severity values and a severity ladder maximum. The values are written on the 0 to 100
+    scale (every preset's are), so a ceiling applied after them read every event as
+    Critical. ``ceiling`` is the ladder maximum the source would hold after the write
+    (``None`` for none); a map with no usable entry is not applied, so it passes. Create,
+    update, ``PUT /api/settings`` and the parse preview answer ``422
+    source_severity_map_invalid``. A pull source refuses the map itself."""
+    from ..connectors.receivers.formats import clean_severity_value_map
+
+    if ceiling is None:
+        return
+    try:
+        receiver = get_registry().is_receiver(SourceType(_type_value(source_type)))
+    except ValueError:
+        receiver = False
+    if receiver and clean_severity_value_map((config or {}).get("severity_value_map")):
+        extra = {"source_id": source_id} if source_id else {}
+        raise _error(422, "source_severity_map_invalid", SEVERITY_MAP_WITH_LADDER_MESSAGE, **extra)
+
+
 def check_source_config_extras_in_settings(current: Any, validated: Any) -> Any:
     """The same three rules for every source of a ``PUT /api/settings`` body: a source
-    new to the list is a create, any other an update against its stored copy. Errors
-    carry ``source_id``."""
+    new to the list is a create, any other an update against its stored copy, and never
+    severity values beside a ladder maximum (ruling I1). Errors carry ``source_id``."""
     before = {s.id: s for s in getattr(current, "sources", []) or []}
     rebuilt = []
     changed = False
     for src in getattr(validated, "sources", []) or []:
         cfg = dict(src.config or {})
         new_cfg = source_config_extras(src.source_type, before.get(src.id), cfg, source_id=src.id)
+        refuse_severity_map_with_ladder(src.source_type, new_cfg, src.severity_scale_max, source_id=src.id)
         if new_cfg != cfg:
             changed = True
             src = src.model_copy(update={"config": new_cfg})

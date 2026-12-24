@@ -1211,6 +1211,8 @@ async def upsert_source(
     config = split_config_secrets(stored_source, st.value, dict(body.config or {}), secrets_in)
     # Round 21 (SRC SPEC 4.8): the preset id, records list field and severity values.
     config = _check_source_config_extras(st, stored_source, config)
+    # Ruling I1 (SAFE-1): never severity values beside a ladder maximum (omitted keeps the stored one).
+    _refuse_severity_map_with_ladder(st, config, _ceiling_after(body, stored_source))
     # S17 (#1): a saved key never follows its source to a new address.
     refuse_key_left_at_old_address(state, stored=stored_source, source_type=st.value,
                                    config=dict(config), secrets_in=secrets_in)
@@ -1244,6 +1246,7 @@ async def upsert_source(
         # Round 21 (SRC-D2, SRC-D16): against the freshest stored copy, so the audited
         # changes show the kept preset id and the seeded evidence fields.
         saved_config = _check_source_config_extras(st, existing, config)
+        _refuse_severity_map_with_ladder(st, saved_config, _ceiling_after(body, existing))
         if existing is None:
             saved_config = _seed_preset_evidence_fields(p, saved_config)
         instance = SourceInstance(
@@ -1264,11 +1267,7 @@ async def upsert_source(
             # declaration (re-banding every one of that source's cases). `model_fields_set`
             # is what tells an OMITTED key from an explicit `null`, so omission preserves
             # the stored ceiling while an explicit null still CLEARS it on purpose.
-            severity_scale_max=(
-                body.severity_scale_max
-                if "severity_scale_max" in body.model_fields_set
-                else (existing.severity_scale_max if existing else None)
-            ),
+            severity_scale_max=_ceiling_after(body, existing),
             **({"created_at": existing.created_at} if existing else {}),
         )
         # Wave 6: keep ``config['data_view_pattern']`` synced to the comma-join of the
@@ -1331,6 +1330,23 @@ def _check_source_config_extras(st: SourceType, stored: Any, config: dict[str, A
     from .routes_source_test import source_config_extras
 
     return source_config_extras(st, stored, config)
+
+
+def _ceiling_after(body: SourceUpsert, existing: Any) -> float | None:
+    """The severity ladder maximum a source holds after this save: the body's when it sends
+    the key (an explicit ``null`` clears it), else the stored one (``model_fields_set`` tells
+    an omitted key from ``null``)."""
+    if "severity_scale_max" in body.model_fields_set:
+        return body.severity_scale_max
+    return existing.severity_scale_max if existing is not None else None
+
+
+def _refuse_severity_map_with_ladder(st: SourceType, config: dict[str, Any], ceiling: float | None) -> None:
+    """Integration ruling I1 (SAFE-1): the shared rule lives beside the settings write's
+    (``routes_source_test.refuse_severity_map_with_ladder``)."""
+    from .routes_source_test import refuse_severity_map_with_ladder
+
+    refuse_severity_map_with_ladder(st, config, ceiling)
 
 
 def _seed_preset_evidence_fields(prefs: Preferences, config: dict[str, Any]) -> dict[str, Any]:
