@@ -214,7 +214,7 @@ const InboxRow: React.FC<{
                 {done.toLocaleString()} / {total.toLocaleString()} {item.progress.unit}
               </span>
             </div>
-            <Progress value={percent} className="h-1.5" />
+            <Progress value={percent} className="h-1.5" aria-label={`Progress of ${item.title || 'the background job'}`} />
           </div>
         ) : null}
 

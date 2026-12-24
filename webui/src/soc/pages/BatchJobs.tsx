@@ -293,7 +293,7 @@ export function BatchJobsInner() {
                 <span>{job.progress.unit}</span>
                 <span className="tabular-nums">{done.toLocaleString()} / {total.toLocaleString()}</span>
               </span>
-              <Progress value={value} className="h-1.5" />
+              <Progress value={value} className="h-1.5" aria-label={`Progress of ${jobKindLabel(job.kind)} ${job.job_id}`} />
             </span>
           );
         },
@@ -491,6 +491,7 @@ export function BatchJobsInner() {
             <Panel title="Your jobs" padding="none" data-testid="jobs-application">
               <DataTable
                 ariaLabel="Application jobs"
+                scrollLabel="Application jobs, scrolls sideways"
                 surface="panel"
                 columns={applicationColumns}
                 rows={applicationJobs}
@@ -577,6 +578,7 @@ export function BatchJobsInner() {
                 </KpiStripContext.Provider>
                 <DataTable
                   ariaLabel="Related LLM Batch jobs"
+                  scrollLabel="Related LLM Batch jobs, scrolls sideways"
                   surface="panel"
                   columns={columns}
                   rows={rows}

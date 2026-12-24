@@ -550,8 +550,10 @@ function applyFilters(cases: Case[], f: CaseFilters): Case[] {
     }
 
     if (q) {
+      // The ID column shows the case number, which the search placeholder promises (W16).
       const hay = [
         c.title,
+        c.case_number,
         c.case_id,
         c.summary,
         c.entity?.value,

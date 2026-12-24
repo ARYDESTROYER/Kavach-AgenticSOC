@@ -188,6 +188,21 @@ describe('the Reports tab on panels', () => {
     expect(lead).toHaveClass('focus-visible:ring-inset');
   });
 
+  it('a report lead shows one rule: its footer keeps its top rule and the rows draw no divider (W8)', async () => {
+    renderPage();
+    const leads = await screen.findAllByTestId('lead-card');
+    expect(leads.length).toBeGreaterThan(1);
+    const list = screen.getByTestId('hunt-report-lead-list');
+    // The list's own top edge is the panel title's rule; it draws nothing between the rows.
+    expect(list).toHaveClass('border-t');
+    expect(list.className).not.toMatch(/\bdivide-/);
+    for (const lead of leads) {
+      expect(lead.parentElement).toBe(list);
+      expect(lead.className).not.toMatch(/\bborder-[tb]\b|\bborder\b/);
+      expect(within(lead).getByTestId('lead-footer')).toHaveClass('border-t');
+    }
+  });
+
   it('desktop lead actions are the grade rail, Promote and one menu', async () => {
     renderPage();
     const [lead] = await screen.findAllByTestId('lead-card');

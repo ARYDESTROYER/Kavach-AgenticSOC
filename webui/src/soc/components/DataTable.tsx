@@ -274,6 +274,13 @@ export interface DataTableProps<T> {
   className?: string;
   /** Caption / aria-label for the table (a11y). */
   ariaLabel?: string;
+  /**
+   * Name the sideways scroll region and let it take keyboard focus while the table is
+   * wider than its column, as `Table scrollLabel` does: a table whose rows hold no control
+   * (a finished bulk job) is otherwise out of reach of a keyboard on a phone (axe
+   * scrollable-region-focusable). A table that fits takes no tab stop. Wave 3 (W16).
+   */
+  scrollLabel?: string;
 
   /**
    * Pin the header row while the body scrolls (Round-7 #8). OFF by default
@@ -632,6 +639,7 @@ export function DataTable<T>({
   stickyFirstColumn = false,
   className,
   ariaLabel,
+  scrollLabel,
   sticky = false,
   columnState,
   rowAccent,
@@ -797,6 +805,23 @@ export function DataTable<T>({
     !loading && rows.length === 0 && emptyState != null && effTotal === 0 && curPage <= 1;
 
   const fadeRight = useOverflowRight(scrollEl, [rows, displayColumns, showEmptyState]);
+  // Whether the table scrolls sideways at all (not only "more to the right"), so the region
+  // keeps its tab stop at either end of the scroll.
+  const [scrollsSideways, setScrollsSideways] = React.useState(false);
+  React.useLayoutEffect(() => {
+    if (!scrollLabel || !scrollEl) {
+      setScrollsSideways(false);
+      return undefined;
+    }
+    const measure = () => setScrollsSideways(scrollEl.scrollWidth - scrollEl.clientWidth > 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(scrollEl);
+    if (scrollEl.firstElementChild) observer.observe(scrollEl.firstElementChild);
+    return () => observer.disconnect();
+  }, [scrollLabel, scrollEl, rows, displayColumns]);
+  const scrollRegion = scrollLabel && scrollsSideways ? scrollLabel : null;
 
   // A pinned leading column would cover the control keyboard focus scrolls into view (WCAG
   // 2.2 SC 2.4.11, technique C43; the band rule PageHeader follows vertically). Pad the
@@ -862,7 +887,19 @@ export function DataTable<T>({
         className="absolute inset-x-0 top-0 z-20 rounded-none bg-transparent"
       />
       <div className="relative">
-        <div ref={setScrollEl} className="relative w-full overflow-auto" data-table-scroll="">
+        <div
+          ref={setScrollEl}
+          className={cn(
+            'relative w-full overflow-auto',
+            scrollRegion &&
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          )}
+          data-table-scroll=""
+          role={scrollRegion ? 'region' : undefined}
+          aria-label={scrollRegion ?? undefined}
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must take focus (axe scrollable-region-focusable)
+          tabIndex={scrollRegion ? 0 : undefined}
+        >
           <Table
             unwrapped
             aria-label={ariaLabel}

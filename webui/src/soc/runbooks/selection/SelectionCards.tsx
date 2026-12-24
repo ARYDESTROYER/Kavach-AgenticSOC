@@ -211,8 +211,11 @@ export function SelectionCards({
               data-unavailable={usable ? undefined : 'true'}
               className={cn(
                 'flex min-h-11 items-start gap-3 rounded-lg border bg-card p-3 transition-colors',
-                // Forced colours drop the ring (a box shadow), so the chosen edge is 2px there too.
-                chosen ? 'border-primary ring-1 ring-inset ring-primary forced-colors:border-2' : 'border-border',
+                // Forced colours drop the ring (a box shadow) and paint every edge one colour, so
+                // there the chosen card's edge is 2px and Highlight, the system's selected colour (X8).
+                chosen
+                  ? 'border-primary ring-1 ring-inset ring-primary forced-colors:border-2 forced-colors:border-[Highlight]'
+                  : 'border-border',
                 usable && !disabled ? 'cursor-pointer' : 'cursor-not-allowed bg-muted/40',
                 usable && !disabled && !chosen && 'hover:border-border-strong',
               )}

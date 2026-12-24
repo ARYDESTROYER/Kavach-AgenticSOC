@@ -247,6 +247,14 @@ describe('Inbox page (read-state)', () => {
     await screen.findByText('Export is running');
     expect(screen.getByRole('status', { name: '2 of 6 scopes complete' })).toBeInTheDocument();
     expect(screen.getByRole('status', { name: '4 of 10 requests complete' })).toBeInTheDocument();
+    // Every job bar has a name, a running one and a finished one alike (W16, axe
+    // aria-progressbar-name): the item it belongs to.
+    expect(screen.getAllByRole('progressbar').map((bar) => bar.getAttribute('aria-label'))).toEqual([
+      'Progress of Export is running',
+      'Progress of Case work complete',
+      'Progress of Export complete',
+      'Progress of LLM batch job',
+    ]);
     expect(screen.getByText('Related LLM Batch running')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Download' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);

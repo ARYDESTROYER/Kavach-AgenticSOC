@@ -2179,3 +2179,21 @@ select:-webkit-autofill:focus {
     background-image: repeating-linear-gradient(135deg, CanvasText 0 3px, transparent 3px 6px) !important;
   }
 }
+
+/* ---- Round 21 (W14, TOUR review TX-14): the primary Button's edge in forced colours -----
+   Forced colours (Windows High Contrast) paint the primary fill as Canvas and the button
+   has no border of its own, so Next, Done, Save and every other primary action read as
+   plain text there. It keeps a 1px ButtonText edge (GrayText while disabled), what the
+   reviewer's `forced-colors:border forced-colors:border-[ButtonText]` on the Button would
+   draw. The Button is in the entry chunk, where a byte fails review (ENTRY-LEDGER), so the
+   edge hangs off a class only the primary variant carries (`active:bg-primary/85`, pinned
+   by `ui/__tests__/forced-colours.round21.test.tsx`) instead of utilities in the entry's
+   variant string. Outside a layer, so it is never purged and wins over preflight. */
+@media (forced-colors: active) {
+  .active\:bg-primary\/85 {
+    border: 1px solid ButtonText;
+  }
+  .active\:bg-primary\/85:disabled {
+    border-color: GrayText;
+  }
+}

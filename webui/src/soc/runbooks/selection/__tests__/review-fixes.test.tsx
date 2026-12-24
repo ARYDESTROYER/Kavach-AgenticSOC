@@ -80,6 +80,11 @@ describe('the method cards', () => {
     const chosen = container.querySelector('[data-method-card="rules"]') as HTMLElement;
     expect(chosen.className).toContain('forced-colors:border-2');
     const other = container.querySelector('[data-method-card="scored"]') as HTMLElement;
+    // Wave 3 (W16, X8): a width alone barely tells the cards apart; the chosen edge is the
+    // system's selected colour too, and no other card carries either.
+    expect(chosen.className.split(/\s+/)).toContain('forced-colors:border-[Highlight]');
+    expect(other.className).not.toContain('forced-colors:border-2');
+    expect(other.className).not.toContain('forced-colors:border-[Highlight]');
     expect(other.className).not.toContain('hover:bg-hover');
     expect(other.className).toContain('hover:border-border-strong');
   });

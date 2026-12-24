@@ -1247,5 +1247,298 @@ class Round21KgdPlantTests(unittest.TestCase):
         self.assertNotIn("forward_contract", phase_n + previous + back)
 
 
+# --------------------------------------------------------------------------- #
+# Round 21 (RBS D-27): selection facts and a pattern rule
+# --------------------------------------------------------------------------- #
+_SELECTION_NOW = "2026-12-23T08:00:00+00:00"
+_SELECTION_BASE = {
+    "id": lane.PATTERN_RUNBOOK_BASE,
+    "title": "Scanning and reconnaissance",
+    "applies_when": {"rule_ids": ["portscan"], "mitre": ["T1046"], "entity_types": ["ip"]},
+    "steps": [{"id": "s1", "phase": "triage", "kind": "check", "title": "Read the scan"}],
+}
+
+
+def _selection_case(*, kept: bool = True, comment: bool = False) -> dict:
+    """The selection case as a build serves it: planted (``kept``) or after a save by a
+    release that does not define the selection facts."""
+    case = lane.selection_case_doc(_SELECTION_NOW)
+    if not kept:
+        case.pop("selection_facts")
+    case["comments"] = [{"author": "rollback-lane", "body": lane.SELECTION_COMMENT}] if comment else []
+    return case
+
+
+def _selection_read(*, recorded: bool) -> dict:
+    return {
+        "case_id": lane.SELECTION_CASE_ID, "facts_recorded": recorded,
+        "note": None if recorded else "This case was created before selection facts were recorded.",
+    }
+
+
+def _pattern_detail() -> dict:
+    return {"live": {"version": 1, "content_hash": "sha256:pattern",
+                     "definition": lane.pattern_runbook_definition(_SELECTION_BASE)}}
+
+
+def _preview(*, matched: bool) -> dict:
+    gets = [{"case_id": lane.SELECTION_CASE_ID}] if matched else []
+    return {"considered": 4, "gets_it": gets, "counts": {"gets_it": len(gets)}}
+
+
+def _round21_responses(*, kept: bool, matched: bool, block_kept: bool, comment: bool) -> dict:
+    base = f"/api/cases/{lane.SELECTION_CASE_ID}"
+    min_score = lane.SELECTION_MIN_SCORE if block_kept else lane.SELECTION_MIN_SCORE_DEFAULT
+    return {
+        ("GET", base): (200, _selection_case(kept=kept, comment=comment)),
+        ("GET", f"{base}/runbooks/selection"): (200, _selection_read(recorded=kept)),
+        ("POST", f"{base}/comment"): (200, {"ok": True}),
+        ("GET", f"/api/runbooks/{lane.PATTERN_RUNBOOK_ID}"): (200, _pattern_detail()),
+        ("POST", "/api/runbooks/match-preview"): (200, _preview(matched=matched)),
+        ("GET", "/api/settings"): (200, {"prefs": {"runbooks": {"selection": {"mode": "rules", "min_score": min_score}}}}),
+        ("PUT", "/api/settings"): (200, {"ok": True}),
+    }
+
+
+def _round21_lane(previous: Path | None = None) -> "lane.Lane":
+    instance = _bare_lane()
+    instance.round21 = {
+        "facts": lane.selection_fields(lane.selection_case_doc(_SELECTION_NOW)),
+        "version": 1, "content_hash": "sha256:pattern",
+    }
+    instance.previous_backend = previous or lane.BACKEND
+    return instance
+
+
+class Round21RbsPlantTests(unittest.TestCase):
+    """RBS D-27: N writes a case's selection facts, publishes a runbook with a ``pattern:``
+    rule and changes ``runbooks.selection``; N-1 saves the case, reads the runbook and compares
+    the pattern as a literal; N reads what each left."""
+
+    def test_the_selection_case_carries_facts_the_model_keeps(self) -> None:
+        try:
+            with _Backend():
+                from app.models import Case
+        except ImportError:  # pragma: no cover
+            self.skipTest("the backend's dependencies are not installed")
+        case = Case.model_validate(lane.selection_case_doc(_SELECTION_NOW))
+        self.assertIsNotNone(case.selection_facts)
+        self.assertEqual(case.selection_facts.rule_names, [lane.SELECTION_RULE_NAME])  # type: ignore[union-attr]
+        self.assertEqual(case.selection_facts.source_techniques, [lane.SELECTION_TECHNIQUE])  # type: ignore[union-attr]
+        self.assertTrue(case.selection_facts.recorded_at)  # type: ignore[union-attr]
+        self.assertEqual(
+            lane.selection_fields(case.model_dump(mode="json")),
+            lane.selection_fields(lane.selection_case_doc(_SELECTION_NOW)),
+        )
+        # What a release that does not define the facts leaves: none ("not recorded").
+        older = {k: v for k, v in lane.selection_case_doc(_SELECTION_NOW).items() if k != "selection_facts"}
+        self.assertIsNone(Case.model_validate(older).selection_facts)
+        self.assertIsNone(lane.selection_fields(older))
+
+    def test_the_pattern_matches_the_case_rule_and_no_other_planted_rule(self) -> None:
+        try:
+            with _Backend():
+                from app.engine.runbook_match import glob_match
+        except ImportError:  # pragma: no cover
+            self.skipTest("the backend's dependencies are not installed")
+        glob = lane.PATTERN_RULE.split(":", 1)[1]
+        self.assertTrue(lane.PATTERN_RULE.startswith("pattern:"))
+        self.assertTrue(glob_match(glob, lane.SELECTION_RULE))
+        # A literal comparison (a build without the matcher) never equals the case's rule.
+        self.assertNotEqual(lane.PATTERN_RULE, lane.SELECTION_RULE)
+        others = ["rollback-lane-rule", *lane.RISK_RULES, "rollback-lane-event-rule"]
+        self.assertFalse([rule for rule in others if glob_match(glob, rule)])
+
+    def test_the_pattern_runbook_is_valid_on_n_and_within_0_2_0_limits(self) -> None:
+        try:
+            with _Backend():
+                from app.engine import runbook_catalog as catalog
+                from app.engine.runbook_model import builtin_runbook, validate_runbook
+                from app.models import RunbookDefinition
+
+                base = builtin_runbook(lane.PATTERN_RUNBOOK_BASE)
+                self.assertIsNotNone(base)
+                raw = lane.pattern_runbook_definition(base.definition.model_dump(mode="json"))  # type: ignore[union-attr]
+                definition = RunbookDefinition.model_validate(raw)
+                self.assertEqual(catalog.draft_blocking_issues(definition, origin="operator"), [])
+                self.assertEqual(validate_runbook(definition, origin="operator", version=1), [])
+        except ImportError:  # pragma: no cover
+            self.skipTest("the backend's dependencies are not installed")
+        self.assertEqual(definition.id, lane.PATTERN_RUNBOOK_ID)
+        self.assertEqual(definition.applies_when.rule_ids, [lane.PATTERN_RULE])
+        self.assertFalse(definition.applies_when.always)
+        self.assertEqual(definition.applies_when.mitre, [])
+        # 0.2.0 took a rule id of 1 to 256 characters.
+        self.assertTrue(1 <= len(lane.PATTERN_RULE) <= 256)
+        # The base is copied, never changed.
+        self.assertEqual(base.definition.id, lane.PATTERN_RUNBOOK_BASE)  # type: ignore[union-attr]
+
+    def test_the_selection_choice_is_one_the_settings_route_accepts(self) -> None:
+        try:
+            with _Backend():
+                from app.api.runbook_selection_settings import reject_out_of_range_runbook_selection
+                from app.config import RunbookSelectionConfig
+        except ImportError:  # pragma: no cover
+            self.skipTest("the backend's dependencies are not installed")
+        reject_out_of_range_runbook_selection({"min_score": lane.SELECTION_MIN_SCORE})
+        self.assertEqual(RunbookSelectionConfig().min_score, lane.SELECTION_MIN_SCORE_DEFAULT)
+        self.assertEqual(RunbookSelectionConfig().mode, "rules")
+        self.assertNotEqual(lane.SELECTION_MIN_SCORE, lane.SELECTION_MIN_SCORE_DEFAULT)
+
+    def test_release_n_serves_every_plant_back(self) -> None:
+        good = _round21_responses(kept=True, matched=True, block_kept=True, comment=False)
+        instance = _round21_lane()
+        boot = _FakeBoot("release-n", good)
+        instance.assert_selection_case(boot, kept=True)  # type: ignore[arg-type]
+        instance.assert_pattern_runbook(boot, matches=True)  # type: ignore[arg-type]
+        instance.assert_selection_block(boot, kept=True)  # type: ignore[arg-type]
+        self.assertIn(("POST", "/api/runbooks/match-preview", {"id": lane.PATTERN_RUNBOOK_ID}), boot.calls)
+        base = f"/api/cases/{lane.SELECTION_CASE_ID}"
+        wrong_rule = dict(_pattern_detail())
+        wrong_rule["live"] = dict(wrong_rule["live"], definition=dict(
+            wrong_rule["live"]["definition"], applies_when={"rule_ids": [lane.SELECTION_RULE]}))
+        breaks = {
+            "the facts are gone": (("GET", base), (200, _selection_case(kept=False))),
+            "the read says not recorded": (("GET", f"{base}/runbooks/selection"), (200, _selection_read(recorded=False))),
+            "the pattern was rewritten": (("GET", f"/api/runbooks/{lane.PATTERN_RUNBOOK_ID}"), (200, wrong_rule)),
+            "the pattern did not match": (("POST", "/api/runbooks/match-preview"), (200, _preview(matched=False))),
+            "the selection choice is gone": (
+                ("GET", "/api/settings"),
+                (200, {"prefs": {"runbooks": {"selection": {"mode": "rules", "min_score": lane.SELECTION_MIN_SCORE_DEFAULT}}}})),
+        }
+        for reason, (key, value) in breaks.items():
+            broken = dict(good)
+            broken[key] = value
+            with self.assertRaises(lane.LaneFailure, msg=reason):
+                probe = _FakeBoot("release-n", broken)
+                instance.assert_selection_case(probe, kept=True)  # type: ignore[arg-type]
+                instance.assert_pattern_runbook(probe, matches=True)  # type: ignore[arg-type]
+                instance.assert_selection_block(probe, kept=True)  # type: ignore[arg-type]
+
+    def test_the_plant_writes_through_n_and_records_the_live_version(self) -> None:
+        responses = _round21_responses(kept=True, matched=True, block_kept=True, comment=False)
+        responses[("GET", f"/api/runbooks/{lane.PATTERN_RUNBOOK_BASE}")] = (200, {"live": {"definition": _SELECTION_BASE}})
+        responses[("POST", "/api/runbooks")] = (201, {"revision": 3, "draft": {"version": 1, "content_hash": "sha256:pattern"}})
+        responses[("POST", f"/api/runbooks/{lane.PATTERN_RUNBOOK_ID}/publish")] = (
+            200, {"live": {"version": 1, "content_hash": "sha256:pattern"}})
+        instance = _round21_lane()
+
+        async def plant() -> dict:
+            return {"facts": lane.selection_fields(lane.selection_case_doc(_SELECTION_NOW))}
+
+        instance._plant_round21_rbs = plant  # type: ignore[method-assign]
+        boot = _FakeBoot("release-n", responses)
+        instance.plant_round21_rbs(boot)  # type: ignore[arg-type]
+        writes = [call for call in boot.calls if call[0] in ("POST", "PUT") and call[1] != "/api/runbooks/match-preview"]
+        self.assertEqual(writes[0], ("PUT", "/api/settings", {"runbooks": {"selection": {"min_score": lane.SELECTION_MIN_SCORE}}}))
+        self.assertEqual(writes[1][:2], ("POST", "/api/runbooks"))
+        self.assertEqual(writes[1][2]["definition"]["applies_when"], {"rule_ids": [lane.PATTERN_RULE]})
+        self.assertEqual(writes[2], ("POST", f"/api/runbooks/{lane.PATTERN_RUNBOOK_ID}/publish",
+                                     {"version": 1, "expected_revision": 3, "content_hash": "sha256:pattern"}))
+        self.assertEqual((instance.round21["version"], instance.round21["content_hash"]), (1, "sha256:pattern"))
+        refused = dict(responses)
+        refused[("POST", "/api/runbooks")] = (422, {"detail": "invalid"})
+        with self.assertRaises(lane.LaneFailure, msg="a refused create fails the lane"):
+            instance.plant_round21_rbs(_FakeBoot("release-n", refused))  # type: ignore[arg-type]
+
+    def test_release_n_minus_1_saves_the_case_and_compares_the_pattern_as_a_literal(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            v020 = _previous_files(tmp, {"models.py": "class Case(BaseModel):\n",
+                                         "engine/runbook_match.py": "def match(facts, catalog):\n"})
+            responses = _round21_responses(kept=True, matched=False, block_kept=True, comment=False)
+            boot = _FakeBoot("release-n-1", responses)
+            _round21_lane(v020).round21_rbs_on_previous(boot)  # type: ignore[arg-type]
+            writes = [call for call in boot.calls if call[0] in ("POST", "PUT") and call[1] != "/api/runbooks/match-preview"]
+            self.assertEqual([call[:2] for call in writes], [("POST", f"/api/cases/{lane.SELECTION_CASE_ID}/comment")])
+            self.assertEqual(writes[0][2]["body"], lane.SELECTION_COMMENT)
+            # The selection read is N's route: N-1 is never asked for it.
+            self.assertNotIn(("GET", f"/api/cases/{lane.SELECTION_CASE_ID}/runbooks/selection"), boot.calls)
+            matched = dict(responses)
+            matched[("POST", "/api/runbooks/match-preview")] = (200, _preview(matched=True))
+            with self.assertRaises(lane.LaneFailure, msg="a build without the matcher must not give the case the runbook"):
+                _round21_lane(v020).round21_rbs_on_previous(_FakeBoot("release-n-1", matched))  # type: ignore[arg-type]
+        # This checkout as N-1 (the self-forward scenario) has the matcher: the case gets it.
+        forward = _round21_responses(kept=True, matched=True, block_kept=True, comment=False)
+        _round21_lane().round21_rbs_on_previous(_FakeBoot("release-n-1", forward))  # type: ignore[arg-type]
+        with self.assertRaises(lane.LaneFailure):
+            literal = _round21_responses(kept=True, matched=False, block_kept=True, comment=False)
+            _round21_lane().round21_rbs_on_previous(_FakeBoot("release-n-1", literal))  # type: ignore[arg-type]
+
+    def test_release_n_again_after_an_n_minus_1_that_does_not_define_the_facts(self) -> None:
+        """v0.2.0 (the pin): the facts are dropped and the selection read says not recorded;
+        the pattern matches again on N; the block survives (0.2.0 keeps unknown keys)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            v020 = _previous_files(tmp, {"models.py": "class Case(BaseModel):\n", "config.py": "",
+                                         "preferences_roundtrip.py": "",
+                                         "engine/runbook_match.py": "def match(facts, catalog):\n"})
+            good = _round21_responses(kept=False, matched=True, block_kept=True, comment=True)
+            lines = _round21_lane(v020).assert_round21_rbs_return(_FakeBoot("release-n-again", good))  # type: ignore[arg-type]
+            self.assertIn("dropped the case's selection facts", lines[0])
+            self.assertIn("compared it as a literal", lines[1])
+            self.assertIn("kept the operator's min_score", lines[2])
+            base = f"/api/cases/{lane.SELECTION_CASE_ID}"
+            breaks = {
+                "the facts survived a save that drops them": (("GET", base), (200, _selection_case(kept=True, comment=True))),
+                "N-1's save is missing": (("GET", base), (200, _selection_case(kept=False))),
+                "the read still says recorded": (("GET", f"{base}/runbooks/selection"), (200, _selection_read(recorded=True))),
+                "N no longer matches the pattern": (("POST", "/api/runbooks/match-preview"), (200, _preview(matched=False))),
+            }
+            for reason, (key, value) in breaks.items():
+                broken = dict(good)
+                broken[key] = value
+                with self.assertRaises(lane.LaneFailure, msg=reason):
+                    _round21_lane(v020).assert_round21_rbs_return(_FakeBoot("release-n-again", broken))  # type: ignore[arg-type]
+            older = _previous_files(tmp + "/older", {"models.py": "", "config.py": ""})
+            reset = _round21_responses(kept=False, matched=True, block_kept=False, comment=True)
+            lines = _round21_lane(older).assert_round21_rbs_return(_FakeBoot("release-n-again", reset))  # type: ignore[arg-type]
+            self.assertIn("reset runbooks.selection", lines[2])
+
+    def test_release_n_again_requires_a_defining_n_minus_1_to_keep_the_facts(self) -> None:
+        """The self-forward scenario (this checkout as N-1): nothing may be lost."""
+        kept = _round21_responses(kept=True, matched=True, block_kept=True, comment=True)
+        lines = _round21_lane().assert_round21_rbs_return(_FakeBoot("release-n-again", kept))  # type: ignore[arg-type]
+        self.assertIn("kept its recorded facts", lines[0])
+        self.assertNotIn("literal", lines[1])
+        dropped = _round21_responses(kept=False, matched=True, block_kept=True, comment=True)
+        with self.assertRaises(lane.LaneFailure):
+            _round21_lane().assert_round21_rbs_return(_FakeBoot("release-n-again", dropped))  # type: ignore[arg-type]
+
+    def test_this_checkout_defines_the_round21_fields_and_the_pin_does_not(self) -> None:
+        import subprocess
+
+        self.assertTrue(lane.previous_defines(lane.BACKEND, lane.DEFINES_SELECTION_FACTS))
+        self.assertTrue(lane.previous_defines(lane.BACKEND, lane.DEFINES_RUNBOOK_SELECTION, module="config.py"))
+        self.assertTrue(lane.previous_matches_patterns(lane.BACKEND))
+        with tempfile.TemporaryDirectory() as tmp:
+            # A release before Round 14's runbooks has no matcher module at all: a literal.
+            self.assertFalse(lane.previous_matches_patterns(_previous_files(tmp, {"models.py": ""})))
+        pin = lane.load_pin()
+        for module, token in (("models.py", lane.DEFINES_SELECTION_FACTS),
+                              (lane.PATTERN_MATCHER_MODULE, lane.DEFINES_PATTERN_RULES)):
+            shown = subprocess.run(
+                ["git", "-C", str(ROOT), "show", f"{pin.previous_release}:backend/app/{module}"],
+                capture_output=True, text=True,
+            )
+            if shown.returncode != 0:  # pragma: no cover - a shallow clone without the pin
+                self.skipTest("the pinned release is not in this clone")
+            self.assertNotIn(token, shown.stdout, module)
+
+    def test_each_phase_carries_the_round21_rbs_step_unconditionally(self) -> None:
+        import inspect
+
+        phase_n = inspect.getsource(lane.Lane.phase_n)
+        self.assertLess(phase_n.index("self.plant_round21_kgd(boot)"), phase_n.index("self.plant_round21_rbs(boot)"))
+        self.assertLess(phase_n.index("self.plant_round21_rbs(boot)"), phase_n.index("self.stop(boot)"))
+        previous = inspect.getsource(lane.Lane.phase_previous)
+        self.assertLess(previous.index("self.round21_rbs_on_previous(boot)"), previous.index("self.stop(boot)"))
+        back = inspect.getsource(lane.Lane.phase_return)
+        self.assertLess(back.index("self.assert_round21_rbs_return(boot)"), back.index("self.stop(boot)"))
+        self.assertIn("self.results.extend(round21)", back)
+        self.assertNotIn("forward_contract", phase_n + previous + back)
+        plant = inspect.getsource(lane.Lane._plant_round21_rbs)
+        self.assertIn("SqlCaseRepository(engine)", plant)
+        self.assertIn("repository.publishes_case_events = False", plant)
+
+
 if __name__ == "__main__":
     unittest.main()

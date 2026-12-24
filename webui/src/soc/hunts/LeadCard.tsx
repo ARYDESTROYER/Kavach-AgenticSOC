@@ -315,7 +315,7 @@ export function LeadBody({ lead, ctx, onChanged, headingLevel = 3 }: { lead: Hun
         </Button>
       ) : null}
       <AiNote lead={lead} ctx={ctx} headingLevel={headingLevel === 3 ? 4 : 5} />
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3" data-testid="lead-footer">
         <Mark tone={leadStateTone(lead.state, lead.grade)} data-testid="lead-state">
           {leadStateText(lead, day)}
         </Mark>
@@ -334,8 +334,9 @@ export function LeadBody({ lead, ctx, onChanged, headingLevel = 3 }: { lead: Hun
 
 /**
  * A lead in a report (reading order: the lead, then its actions): a row on the report's Leads
- * panel (Round 21 UIG2-D14), on the panel inset with no border, radius or fill; the list draws
- * the hairlines between rows. `headingLevel` is the lead's heading (4 under the panel's h3).
+ * panel (Round 21 UIG2-D14), on the panel inset with no border, radius or fill. Its footer's top
+ * rule is the one hairline a row shows; the list draws no divider beside it (SIGNOFF W8).
+ * `headingLevel` is the lead's heading (4 under the panel's h3).
  */
 export function LeadCard({
   lead,
