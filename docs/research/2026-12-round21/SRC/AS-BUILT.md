@@ -849,3 +849,78 @@ Severity section.
   reopened, and when the reload fails (both cases fail before the fix). The source page's own
   "Unsaved changes" line and leave guard read the same stale list in that window; they predate I11
   and are left as they are.
+
+## I17 to I20 (2026-12-24)
+
+The sign-off's rulings on what the I11 to I13 tracks left open (`SIGNOFF.md`, I17 to I20) were
+built on `r21/p3-src`, one commit each (`849d6e89`, `db03e329`, `ac4d21a0`, `d951d4ad`). They
+supersede two readings above: the NEW-SEV-2 bullet's `storedNow` hand-over in the Configuration
+tab, and its closing sentence that the source page's "Unsaved changes" line and leave guard read
+the stale list.
+
+* **I17, the Severity tests' scope** (VSEV2-1, `SeveritySection.test.tsx`). The Configuration tab
+  cases' `section()` helper reads `screen.getByRole('region', { name: 'Severity' })`, the
+  section's own element (`source-section-severity`), with no fallback: a missing section fails the
+  query. A new case proves the scope bites: a decoy paragraph with the refused sentence appended to
+  the page outside the section satisfies a page query and not a section query. With the old helper
+  (`#severity`, falling back to `document.body`) put back in place, that case fails ("expected
+  `<p></p>` to be null").
+* **I18, one usable-map rule** (VSEV2-2, `sections/OtherSections.tsx`). `severityValueMap` is now
+  the server's `clean_severity_value_map`: each key stripped as Python's `str.strip()` strips it
+  (the information separators and next line are whitespace to the server, a byte order mark is
+  not, so the Console strips by Python's set, not `trim()`) and lower-cased must match
+  `^(\*|[a-z0-9_.-]{1,32})$`; each value is a number from 0 to 1000, never a boolean or a numeral in
+  text; a later key that reads alike replaces the value in its place; at most 32 entries are kept;
+  nothing usable is no severity values. The I1 disabling, the held sentence and `savedBoth` all
+  read it, and so does the "Severity values:" sentence (the cleaned keys). The golden table
+  `sections/severity-values.contract.json` holds 40 cases (key and value or a whole map, usable or
+  not, the cleaned map), read by `backend/tests/test_severity_value_map_contract.py` against
+  `clean_severity_value_map` and `reads_by_severity_values` (81 pass) and by
+  `sections/__tests__/severityValueMap.contract.test.ts` against the Console rule (41 pass; 22 of
+  them fail on the earlier rule). `SeveritySection.test.tsx` adds `{"bad key!": 50}` with a ladder
+  of 10: the field enabled with its value, no held, refused or cleared sentence, no values row, the
+  last test's suggestion offered, a map with one usable entry beside it still held, and through the
+  Configuration tab a new ladder of 8 saved with no refusal (3 cases fail on the earlier rule). The
+  mock server's usable check is the shared rule. One limit: a JavaScript object lists keys that read
+  as integers first, so for a stored map of more than 32 entries, or with two keys that read alike
+  once stripped, the Console may keep other entries than the server; a save refuses both, so only an
+  earlier build or a direct config write stores such a map, and the table holds no case where a
+  key's place changes the answer.
+* **I19, the reload window after a save** (Round 19 code; `SourcePage.tsx`, `ConfigurationTab.tsx`).
+  `SourcePage` holds the source a save returned (`useSavedSource`) and reads it while the list
+  still shows a source the save replaced: the same list object, or a replaced revision
+  (`updated_at`), so a failed reload, or a slower read that started before the save and lands after
+  it, keeps the saved reading, a second save in the window builds on the first, and once the list
+  shows the saved source or any newer change it is read again. The header, every tab, the draft
+  seed, "Unsaved changes", the leave guard and the next save's `expected_updated_at` read it. The
+  Configuration tab's `storedNow` and `listedAsBefore` are removed: it hands the Severity section
+  the source the page gives it. The Severity tests' page harness holds its source through the same
+  hook, and the NEW-SEV-2 cases pass with their assertions unchanged. Tests (`SourcePage.test.tsx`, against a mock server
+  that keeps the revision check): a second save before the list reload lands carries the first
+  save's revision and is not refused, with "No unsaved changes" and the saved name in the header
+  straight after the first save; All sources leaves without asking straight after a save; a failed
+  reload and a stale earlier read keep the saved reading and a newer list is read. All three fail
+  on the base page; the second save there sent the stale revision and got the conflict. In the
+  browser on the seeded Demo's backend (Demo mode off, one webhook source, the list reload held 15
+  seconds): on the base page the line read "Unsaved changes" after a successful save and the second
+  save, 4 seconds later, sent the stale `updated_at` and showed "Someone changed this source after
+  you opened it."; on this build both saves landed inside the held window (7.8 and 8.2 seconds), the
+  second carried the first save's revision, no conflict, and the line read "No unsaved changes"
+  before and after the reload.
+* **Seen on the way, not changed** (Round 19 code, outside I19). `SourcePage`'s re-seed effect
+  compares the draft with the new seed, so a newer list from someone else (not a save on this
+  page) never re-seeds an unedited draft: the header reads the new source while the Configuration
+  fields keep the old values and the line reads "Unsaved changes", and a save from there would
+  write those old values over the other change with the new revision. Confirmed on the base tree
+  with a scratch test. The fix is to compare the draft with the previous seed (`lastSeed`) before
+  re-seeding; it is for a ruling.
+* **I20, the preview of a type change** (`engine/receiver_test.py`, `parse_preview` only). A preview
+  by source id whose draft changes the type now reads a copy of the saved source with the draft's
+  config, its type and the first ingest mode that type takes, as a transient source is read; a
+  draft that keeps the type reads as before. A saved pull source (OpenSearch, ladder 10) previewed
+  as a webhook read a raw 5, stored at 50 on that ladder, on the ladder again: Critical, where a
+  transient webhook and the same draft once saved read High. `test_source_upsert_presets.py`
+  previews that draft, a transient with the same ladder and the saved draft, and expects all three
+  `("high", 3)` (it read `("critical", 3)` before). The fix stays inside `parse_preview`, so this is
+  not an API-only note; `reference/api.md` says nothing about type changes in a preview and is
+  unchanged.
