@@ -182,8 +182,8 @@ def test_link_rule_matches_key_guides() -> None:
     for href, expected in _LINK_TABLE:
         assert check_link(href) is expected, href
     generator = REPO / "scripts" / "build_key_guides.py"
-    if not generator.exists():
-        pytest.skip("the key guides generator is not in this tree yet (KGD part 1)")
+    # KGD part 1 has shipped: a moved generator fails here rather than skipping (TST-4).
+    assert generator.exists(), "the key guides generator moved; update this path"
     spec = importlib.util.spec_from_file_location("_kgd_generator", generator)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
