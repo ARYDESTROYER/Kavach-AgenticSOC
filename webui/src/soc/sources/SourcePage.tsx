@@ -233,15 +233,20 @@ function SourcePageBody({
   const seed = React.useMemo(() => (manifest ? draftFrom(manifest, source) : null), [manifest, source]);
   const [draft, setDraft] = React.useState<SourceDraft | null>(seed);
   const seedKey = draftKey(seed);
+  // The seed the draft was last reset from: a draft that still reads it is unedited.
   const lastSeed = React.useRef(seedKey);
   const dirty = Boolean(draft && seed) && draftKey(draft) !== seedKey;
-  React.useEffect(() => {
-    // A fresh read of the source re-seeds the draft unless someone is editing it.
-    if (seedKey !== lastSeed.current) {
-      lastSeed.current = seedKey;
-      if (!dirty) setDraft(seed);
-    }
-  }, [seedKey, seed, dirty]);
+  // A fresh read of the source re-seeds the draft unless someone has edited it since the last
+  // seed (VSRC1-2). The draft is compared with that previous seed, not the new one, so an
+  // unedited draft follows the list: after a header save, someone else's change, or a
+  // conflict's Reload, the fields read the source the header reads and a later save never
+  // writes the old values back. A layout effect, so "Unsaved changes" never flashes in between.
+  React.useLayoutEffect(() => {
+    if (seedKey === lastSeed.current) return;
+    const previous = lastSeed.current;
+    lastSeed.current = seedKey;
+    setDraft((current) => (draftKey(current) === previous ? seed : current));
+  }, [seedKey, seed]);
   useUnsavedChanges(dirty && canManage && !demo);
   useNavigationBlocker(dirty && canManage && !demo, LEAVE);
   // The page header's back link stays on this route (`#/sources`), which the router's guard
