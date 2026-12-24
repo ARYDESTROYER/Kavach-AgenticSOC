@@ -245,6 +245,56 @@ def test_an_index_created_after_the_list_was_read_is_scoped() -> None:
     assert "rolled-over" in _ids(second)
 
 
+def _one_millisecond(monkeypatch: pytest.MonkeyPatch) -> int:
+    """Hold the index list's wall clock and every read's window end on one millisecond, as
+    a fast in-memory read can: returns that millisecond."""
+    import time as real_time
+    from datetime import datetime, timezone
+
+    import app.utils
+
+    held = datetime.now(timezone.utc)
+    monkeypatch.setattr(log_explore, "time", SimpleNamespace(time=held.timestamp,
+                                                             monotonic=real_time.monotonic))
+    monkeypatch.setattr(app.utils, "now_utc", lambda: held)
+    return int(held.timestamp() * 1000)
+
+
+def test_an_index_created_in_the_same_millisecond_as_the_list_read_is_scoped(monkeypatch) -> None:
+    """Round 21 (I24): the deterministic twin of the case above. The second read's window
+    ends in the millisecond the cached list was fetched in, so the cache cannot tell which
+    came first: the list is read again rather than missing the new index."""
+    _one_millisecond(monkeypatch)
+    es = _es()
+    conn = _conn(es)
+    first = _run(conn.search(_prefs(), LogFilterQuery(rule_any=RULE, time_from="now-1h")))
+    assert _ids(first) == {"raw-match", "ecs-match"}
+    es.add_log("raw-win-2", _doc(action=RULE), doc_id="rolled-over")
+    second = _run(conn.search(_prefs(), LogFilterQuery(rule_any=RULE, time_from="now-1h")))
+    assert "rolled-over" in _ids(second)
+    assert es.list_reads() == 2
+
+
+def test_a_list_read_in_the_window_ends_millisecond_is_read_once_and_then_again(monkeypatch) -> None:
+    """Round 21 (I24): a list the call has just read answers at once, even in the window end's
+    millisecond (the caller took the end, capped at now, before the call); a cached list
+    answers only when it was fetched in a later millisecond than the window's end."""
+    end_ms = _one_millisecond(monkeypatch)
+    es = _es()
+    conn = _conn(es)
+    prefs = conn._effective_prefs(_prefs())
+    listed, fetched = _run(log_explore.index_list_with_time(conn, prefs, "s1", fresh_after_ms=end_ms))
+    assert fetched == end_ms and sorted(listed) == ["logs-ecs-1", "raw-win-1"]
+    assert es.list_reads() == 1
+    es.add_log("raw-win-2", _doc(action=RULE), doc_id="rolled-over")
+    listed, _fetched = _run(log_explore.index_list_with_time(conn, prefs, "s1", fresh_after_ms=end_ms))
+    assert "raw-win-2" in listed and es.list_reads() == 2
+    listed, _fetched = _run(log_explore.index_list_with_time(conn, prefs, "s1", fresh_after_ms=end_ms - 1))
+    assert "raw-win-2" in listed and es.list_reads() == 2
+    listed, _fetched = _run(log_explore.index_list_with_time(conn, prefs, "s1"))
+    assert es.list_reads() == 2
+
+
 def test_an_unreadable_index_list_keeps_todays_clauses_and_counts_a_skipped_step() -> None:
     es = _es()
     es.field_caps_error = RuntimeError("cluster_block_exception")

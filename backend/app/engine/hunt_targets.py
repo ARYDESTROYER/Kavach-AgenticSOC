@@ -276,7 +276,8 @@ async def prepare_native(source: HuntSource, base_prefs: Any, *, window_end_ms: 
     except Exception:  # noqa: BLE001
         source.carve_outs = []
     # Round 21 (FIX-D10): no read without a feed overriding the source's rule fields; with
-    # one, the index list ``source_kind_indices`` has just read answers from the cache.
+    # one, the index list ``source_kind_indices`` has just read answers from the cache, unless
+    # it was fetched in the window end's millisecond (I24: then it is read again).
     try:
         scopes_of = getattr(conn, "feed_rule_scopes", None)
         source.rule_scopes = tuple(await scopes_of(base_prefs, fresh_after_ms=window_end_ms) or ()) \
