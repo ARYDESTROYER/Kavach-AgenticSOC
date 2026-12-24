@@ -847,7 +847,9 @@ class _SelectionRunbook:
 
 
 def _selection_snapshot(definition: Any) -> tuple[Any, ...]:
-    """The attribute objects :class:`_SelectionRunbook` is built from."""
+    """Every value :class:`_SelectionRunbook` is built from (compared by value, so equal values
+    give an equal build): Applies when's fields and the header's techniques, priority, title,
+    summary, Use when and retrieval queries."""
     return (*_criteria_snapshot(definition), definition.mitre, definition.priority,
             definition.title, definition.summary, definition.use_when,
             definition.retrieval_queries)

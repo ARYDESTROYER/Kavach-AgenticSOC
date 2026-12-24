@@ -3,8 +3,9 @@ right.
 
 The work that depends only on a runbook (its compiled Applies when, its rule ids, techniques,
 priority factor and document) is built once per definition object in a bounded cache keyed by
-the object, re-built when a field it read is assigned, and dropped with its definition. Rules
-decides each runbook from the compiled form and evaluates in full only the runbooks that match.
+the object, re-built when a value it read changes (a field assigned, or a list edited in place:
+the cache compares by value), and dropped with its definition. Rules decides each runbook from
+the compiled form and evaluates in full only the runbooks that match.
 ``tests/test_round21_selection_identity.py`` holds every output to the code at ``08248fa4``;
 these tests hold the mechanisms.
 """
@@ -97,6 +98,68 @@ def test_a_reassigned_field_is_read_again() -> None:
     after = RS.select(inputs, [_item(definition)], context).record.score
     fresh = RS.select(inputs, [_item(definition.model_copy(deep=True))], context).record.score
     assert after == fresh and after != before
+
+
+#: The case the in-place edits are read against: each edit below turns a miss into a match, or
+#: moves a score, on it.
+_EDIT_INPUT = RS.SelectionInput(
+    facts=CaseFacts(rule_values=("acme_vpn_lock",), entity_types=frozenset({"ip", "user"}),
+                    severity="high", source_ids=("src-a",), source_types=("splunk",),
+                    verdict="FALSE_POSITIVE", status="needs_human", tags=("VPN",),
+                    event_count=10, mitre=("T1110.003",)),
+    source_techniques=("T1110.003",), operator_descriptions=("password spray lockout",))
+
+#: ``(name, Applies when of the runbook, the edit made in place)`` (PERF-V2).
+_IN_PLACE_EDITS: tuple[tuple[str, dict[str, Any], Any], ...] = (
+    ("rule ids, appended", {"rule_ids": ["acme_vpn_fail"]},
+     lambda d: d.applies_when.rule_ids.append("acme_vpn_lock")),
+    ("rule ids, one item replaced", {"rule_ids": ["acme_vpn_fail"]},
+     lambda d: d.applies_when.rule_ids.__setitem__(0, "acme_vpn_lock")),
+    ("rule ids, emptied", {"rule_ids": ["acme_vpn_lock"], "entity_types": ["ip"]},
+     lambda d: d.applies_when.rule_ids.clear()),
+    ("techniques", {"mitre": ["T1059"]}, lambda d: d.applies_when.mitre.append("T1110")),
+    ("entity types", {"entity_types": ["host"]},
+     lambda d: d.applies_when.entity_types.append("user")),
+    ("sources", {"entity_types": ["ip"], "sources": ["src-b"]},
+     lambda d: d.applies_when.sources.append("type:splunk")),
+    ("verdicts", {"entity_types": ["ip"], "verdicts": ["TRUE_POSITIVE"]},
+     lambda d: d.applies_when.verdicts.append("FALSE_POSITIVE")),
+    ("statuses", {"entity_types": ["ip"], "statuses": ["closed"]},
+     lambda d: d.applies_when.statuses.append("needs_human")),
+    ("tags", {"entity_types": ["ip"], "any_tags": ["noise"]},
+     lambda d: d.applies_when.any_tags.append("vpn")),
+    ("header techniques", {"entity_types": ["ip"]}, lambda d: d.mitre.append("T1110.003")),
+    ("retrieval queries", {"entity_types": ["ip"]},
+     lambda d: d.retrieval_queries.append("password spray lockout")),
+)
+
+
+def _outputs(engine: Any, definition: RunbookDefinition) -> Any:
+    """Every output of Rules' match and of every method on ``_EDIT_INPUT`` over a catalogue of
+    ``definition`` and one other runbook, encoded as the pinned digest encodes them."""
+    other = _definition("acme-y", rule_ids=["acme_other"], entity_types=["ip"])
+    catalogue = [_item(definition), _item(other)]
+    context = RS.SelectionContext(config=RunbookSelectionConfig())
+    return (digest._match_result(RM.match(_EDIT_INPUT.facts, catalogue)),  # noqa: SLF001
+            {method: digest._selection(engine, selection)  # noqa: SLF001
+             for method, selection in RS.select_all(_EDIT_INPUT, catalogue, context).items()})
+
+
+@pytest.mark.parametrize("name, applies, edit", _IN_PLACE_EDITS,
+                         ids=[name for name, _a, _e in _IN_PLACE_EDITS])
+def test_a_list_edited_in_place_is_read_again(name: str, applies: dict[str, Any],
+                                             edit: Any) -> None:
+    """PERF-V2. A list a compiled form was read from, edited in place after it was compiled
+    (appended to, an item replaced, emptied), is read again: the match and every method read the
+    edited definition exactly as a fresh copy of it, as they did before I13. The cache keeps a
+    copy of every list it read and compares the live list with it by value, not by identity."""
+    engine = digest.current_engine()
+    definition = _definition(**applies)
+    before = _outputs(engine, definition)  # compiles and caches the definition as it stands
+    edit(definition)
+    fresh = _outputs(engine, definition.model_copy(deep=True))
+    assert fresh != before, f"the edit to {name} must change an output"
+    assert _outputs(engine, definition) == fresh
 
 
 def test_two_definitions_never_share_a_compiled_form() -> None:

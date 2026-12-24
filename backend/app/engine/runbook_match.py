@@ -567,19 +567,23 @@ _V = TypeVar("_V")
 DEFINITION_CACHE_MAX = 4096
 
 
+def _kept(snapshot: tuple[Any, ...]) -> tuple[Any, ...]:
+    """``snapshot`` as an entry keeps it: every list copied, so a later edit made in place to the
+    definition's own list is seen when the two are compared by value."""
+    return tuple([list(v) if isinstance(v, list) else v for v in snapshot])
+
+
 class DefinitionCache(Generic[_K, _V]):
     """Values derived from one runbook definition object, built once and reused while that
     object lives and still holds what the value was built from.
 
     The key is the object itself (its ``id``, checked through a weak reference, so a new object
     that later takes the same address is never served a dead one's value, and an entry goes when
-    its definition is collected). Each entry also keeps the attribute objects the value was read
-    from (``snapshot``), compared on every read: a definition whose field is assigned a new value
-    is built again. A definition is treated as immutable once it reaches a catalogue (the library
-    decodes a new object for every version, the built-ins are loaded once and shared, the Demo
-    overlay copies), so a list edited in place is not watched. Nothing is shared between two
-    definitions, so one stack's runbooks never answer for another's. Bounded by
-    :data:`DEFINITION_CACHE_MAX`.
+    its definition is collected). Each entry also keeps the values the build read (``snapshot``,
+    every list copied), compared with the definition's on every read, by value: a definition
+    whose field is assigned a new value, or whose list is edited in place (appended to, an item
+    replaced, emptied), is built again. Nothing is shared between two definitions, so one
+    stack's runbooks never answer for another's. Bounded by :data:`DEFINITION_CACHE_MAX`.
 
     Safe to use from the event loop and the selection worker threads at once without a lock:
     every dict operation is atomic, values are immutable, and a race only builds a value twice
@@ -602,6 +606,7 @@ class DefinitionCache(Generic[_K, _V]):
         entry = self._entries.get(key)
         if entry is not None and entry[0]() is definition and entry[1] == snapshot:
             return entry[2]
+        kept = _kept(snapshot)
         value = self._build(definition)
         self.builds += 1
         entries = self._entries
@@ -613,7 +618,7 @@ class DefinitionCache(Generic[_K, _V]):
             if current is not None and current[0] is ref:
                 entries.pop(key, None)
 
-        entries[key] = (weakref.ref(definition, _gone), snapshot, value)
+        entries[key] = (weakref.ref(definition, _gone), kept, value)
         return value
 
     def __len__(self) -> int:
@@ -624,10 +629,10 @@ class DefinitionCache(Generic[_K, _V]):
 
 
 def _criteria_snapshot(definition: Any) -> tuple[Any, ...]:
-    """The attribute objects :class:`CompiledCriteria` is built from (compared by identity first,
-    then by value)."""
+    """Every value :class:`CompiledCriteria` is built from: each field of ``applies_when``
+    (compared by value, so equal values give an equal build)."""
     aw = definition.applies_when
-    return (aw, aw.rule_ids, aw.mitre, aw.entity_types, aw.severity_at_least, aw.sources,
+    return (aw.rule_ids, aw.mitre, aw.entity_types, aw.severity_at_least, aw.sources,
             aw.verdicts, aw.statuses, aw.any_tags, aw.min_event_count, aw.always)
 
 
