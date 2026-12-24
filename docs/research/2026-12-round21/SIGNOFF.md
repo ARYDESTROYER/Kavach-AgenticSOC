@@ -85,3 +85,18 @@ Wave 2 (SRC part 2, KGD part 2, UIG1, UIG2, RBS parts 2 to 4, TOUR part 1) merge
 | W16 | Wave 3 leftovers, each with a test: RBS's rollback lane step for `Case.selection_facts` and a `pattern:` rule (D-27); the chosen selection card in forced colours (X8); KGD's `check-guides.mjs` step 6 opening Browse connectors from Sources; UIG1 L1-5 (`_scheduler_failure` stamps `last_attempt_at`); the Cases search matching the case number its placeholder promises; the Jobs and Inbox progress bar names and the Jobs table's focusable scroll region where they reproduce. SRC H3 and X5, UIG1 X8 and the idle-machine timings go to ROADMAP or the known limitations through REC. |
 | W17 | PLAN 5.9 item 1 reads: Settings shows the four methods, each case explains the method that chose its runbook, and Compare methods shows all four (three at $0); a method that misses its gate shows why and cannot be chosen. |
 | W18 | The Journal entries the agents returned are appended by REC with their real UTC times (taken from the commits they describe where a returned heading is wrong) and without dashes. |
+
+## Wave 3 rulings (2026-12-24)
+
+Wave 3 (the second runbook selection holdout and its gate, the wave 2 leftovers, TOUR part 2)
+merged into `claude/round21` at `c7c09af2` with every gate green (`WAVE3.md`). Rulings on what it
+left open:
+
+| Id | Ruling |
+|---|---|
+| W19 | RBS RS-057 and G1. Asked of the user on 2026-12-23: whether G1 should leave out a must-not pick that Rules makes too under the exact-match rule (RBS-D3, held by G11). Until the user answers, W6 stands as the gate step applied it: Rules is the only method that can be chosen, and INT reviews that state. If the user answers yes, a follow-up adds the exemption to G1, runs G1 to G11 again on both holdouts, makes Weighted score and AI picks choosable, keeps Similar description held back (G10), and the records say the rule was set after the second holdout was read. Dropping `suricata` from the built-in Scanning and reconnaissance runbook changes what Rules picks, so it goes to ROADMAP and is not done this round. |
+| W20 | The second holdout stands as written. Its two recorded breaches (7 opaque scenarios against the brief's least of 8; RS-030's rule value `impossible_travel`) favour no method, nothing was edited or excluded, and `HOLDOUT2_RECORDED_BREACHES` pins them. REC states both in the RBS records. |
+| W21 | TOUR's host chunk at 40,626 B is accepted and recorded as a known limitation with that figure. It is lazy and loads only when a tour starts; per-tour chunks would put a second load before the first step, which W10 rules out. TR2-C5 is accepted: a hosts chunk that fails to load renders nothing and throws nothing, as a failed lazy chunk did before. |
+| W22 | The top bar Notifications popover's axe findings (aria-progressbar-name on its job bars, one heading-order) are fixed in INT. The fix may add at most 96 B to the entry, measured stamped and recorded in `ENTRY-LEDGER.md`; the bell test's pinned name changes only if the new name is at least as true. |
+| W23 | INT's closing gates also run what wave 3 did not: the PostgreSQL acceptance lane against a local PostgreSQL 16, the rollback lane's two scenarios on the merged tree, and the idle-machine timings (the smoothness script's timing half and RBS D-20). The image builds need the registries this sandbox cannot reach; CI runs them on the pull request. |
+| W24 | INT reviews the merged tree with all seven lenses of PLAN 5.8 plus its seams. It does not report what a ruling settles, a known limitation an AS-BUILT note already states (unless the real behaviour is worse), or Round 21 records that REC writes next; Help Center pages that describe behaviour wrongly are in scope. |
