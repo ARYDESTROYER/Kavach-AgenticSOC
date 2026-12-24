@@ -100,3 +100,21 @@ left open:
 | W22 | The top bar Notifications popover's axe findings (aria-progressbar-name on its job bars, one heading-order) are fixed in INT. The fix may add at most 96 B to the entry, measured stamped and recorded in `ENTRY-LEDGER.md`; the bell test's pinned name changes only if the new name is at least as true. |
 | W23 | INT's closing gates also run what wave 3 did not: the PostgreSQL acceptance lane against a local PostgreSQL 16, the rollback lane's two scenarios on the merged tree, and the idle-machine timings (the smoothness script's timing half and RBS D-20). The image builds need the registries this sandbox cannot reach; CI runs them on the pull request. |
 | W24 | INT reviews the merged tree with all seven lenses of PLAN 5.8 plus its seams. It does not report what a ruling settles, a known limitation an AS-BUILT note already states (unless the real behaviour is worse), or Round 21 records that REC writes next; Help Center pages that describe behaviour wrongly are in scope. |
+
+## Integration rulings (2026-12-24)
+
+The integration review of `30560754` (eight lenses, each with an adversarial verifier) confirmed 20
+findings and refuted 2 (SEAM-1, REC-3). Rulings for the fix tracks:
+
+| Id | Ruling |
+|---|---|
+| I1 | Severity values (CON-1, SAFE-1, REC-1). The four preset severity value maps are re-based so each vendor level lands in the band Logs, Case Manager, the severity rail and event routing show for it (a vendor Medium reads Medium and does not fire the default severity signal). The parse preview shows that same band, from the score the event is stored at. A source cannot hold both severity values and a ladder maximum: create, update, `PUT /api/settings` and the parse preview answer `422 source_severity_map_invalid`, and the Configuration tab disables the ladder field beside severity values with one sentence saying why. The pages say what is read, including that a mapped value never reads Informational in this release. Storing a push event's projected magnitude (S20) stays in ROADMAP. |
+| I2 | PERF-1. Normalisation turns each record into its event in one pass (a private generator); the public `normalise_ocsf` still returns a list. A deterministic test holds that at most two OCSF events are alive at once. |
+| I3 | SEAM-2. C24 counts what polling holds back: in-scope events of the indices each feed owns under the poll's ownership rule, carve-outs left out, summed over distinct indices, and its sentences claim only that. SEAM-1 is refuted; the `_count_future` docstring is corrected to the poll's rule. |
+| I4 | CON-4, EXP-3, REC-2. Settings shows the trial-ending sentence and the Demo notice only while a method other than the current one can be chosen. With Rules alone it says that Rules is the only method in this release and that Compare methods shows what the others would choose. The Help Center qualifies the same sentences. Both strings join the RBS AS-BUILT section 39 list of copy to change when a method ships. |
+| I5 | TST-3. The chat tour's first step resolves while the chat layout is still pending (its anchor is drawn visible then), and a rendered test on each first-step page holds W10. |
+| I6 | EXP-4 predates Round 21 and is fixed anyway: the open-row marker in the Case Manager queue reads in forced colours. EXP-1 and EXP-2 are fixed as their verifiers describe. W22's Notifications popover fix goes in the same track. |
+| I7 | The Help Center findings (CON-2, CON-3, REC-4 with a version guard test, SEC-1, REC-5) are fixed in one docs track. |
+| I8 | TST-1, TST-2 and TST-4 are fixed as their verifiers describe. |
+| I9 | Only the merge step regenerates the knowledge corpus, the Console map and the generated types; the tracks do not commit them. |
+| I10 | REC-3 is refuted as a release defect; REC indexes the research folder's README (SIGNOFF, WAVE2, WAVE3, W3FIX, INT and the package folders). |
