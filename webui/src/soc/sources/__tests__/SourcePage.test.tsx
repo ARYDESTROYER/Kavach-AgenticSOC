@@ -682,6 +682,45 @@ describe('SourcePage, straight after a save (I19)', () => {
 
   const toggle = (name: string) => screen.getByRole('switch', { name });
 
+  it('reads a header save straight away: after Turn off, a Configuration save carries its revision and stays off (VSRC1-1)', async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn(() => new Promise<void>(() => undefined));
+    await renderPage({ tab: 'configuration', reload });
+    await headerAction('Turn off');
+    await waitFor(() => expect(server.headerBodies).toHaveLength(1));
+    expect(server.headerBodies[0]).toHaveProperty('enabled', false);
+    // The list reload has not landed: the page reads the source Turn off returned.
+    await waitFor(() => expect(screen.getByTestId('source-page-status')).toHaveTextContent('Disabled'));
+    expect(toggle('Turned on')).not.toBeChecked();
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    await rename('Prod ES renamed');
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toMatchObject({ expected_updated_at: '2026-12-24T10:00:01.000001+00:00', enabled: false, display_name: 'Prod ES renamed' });
+    expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
+    expect(server.current()).toMatchObject({ display_name: 'Prod ES renamed', enabled: false });
+  });
+
+  it('keeps an edited draft through Make primary and takes the primary it saved (VSRC1-1)', async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn(() => new Promise<void>(() => undefined));
+    await renderPage({ tab: 'configuration', reload });
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Prod ES renamed' } });
+    await headerAction('Make primary');
+    await waitFor(() => expect(server.headerBodies).toHaveLength(1));
+    expect(server.headerBodies[0]).toMatchObject({ is_primary: true, display_name: 'Prod ES' });
+    // The rename is still unsaved; the Primary switch reads what Make primary saved.
+    await waitFor(() => expect(toggle('Primary source')).toBeChecked());
+    expect(screen.getByLabelText('Display name')).toHaveValue('Prod ES renamed');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toMatchObject({ expected_updated_at: '2026-12-24T10:00:01.000001+00:00', is_primary: true, display_name: 'Prod ES renamed' });
+    expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+  });
+
   it('follows the list after Turn off once its reload lands, and a later save never turns the source back on (VSRC1-2)', async () => {
     const server = revisionServer(PULL);
     const reload = vi.fn().mockResolvedValue(undefined);

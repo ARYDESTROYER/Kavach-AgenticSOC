@@ -310,6 +310,20 @@ function SourcePageBody({
       });
       if (patch.is_primary && !primaryConfirmed(saved, source.id)) toast.warning(PRIMARY_PULL_ONLY);
       else toast.success(ok);
+      // Ruling I19 for the header's saves too (VSRC1-1): the page reads the source this save
+      // returned until the list reload lands, so the next Configuration save carries its
+      // revision. An unedited draft takes the saved source; an edited one keeps its edits and
+      // takes what this action saved (Turned on, Primary source), so a later save never undoes it.
+      const updated = saved.sources?.find((s) => s.id === source.id) ?? null;
+      rememberSaved(updated);
+      if (updated && manifest) {
+        const fresh = draftFrom(manifest, updated);
+        const base = lastSeed.current;
+        lastSeed.current = draftKey(fresh);
+        setDraft((current) =>
+          !current || draftKey(current) === base ? fresh : { ...current, enabled: fresh.enabled, isPrimary: fresh.isPrimary },
+        );
+      }
       await reload();
     } catch {
       toast.error('Could not change the source');
