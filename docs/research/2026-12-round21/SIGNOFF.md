@@ -133,3 +133,26 @@ Rulings:
 | I14 | The Explain hover line's axe `region` reading goes to ROADMAP. It is a best-practice rule, not a WCAG criterion, no budgeted check opens a hover line, and the Explain kit predates Round 21. It is not a known limitation. |
 | I15 | The Cases route header reading (104 ms against 100 in one run, then 90, 84 and 83 ms) stays in `INT.md` only. Three repeats are inside the budget, so it is not a known limitation. |
 | I16 | REC follows the I11 to I13 track. Besides PLAN 5.11 and `INT.md` section 8, it reconciles `INT.md` section 6 with the five breadcrumb warnings the knowledge check prints, copies the second verifiers' verdicts from the workflow record, marks `UIL/AS-BUILT.md`'s Chat at phone width note as superseded by `INT.md` section 10.4, and rewords the D-20 limitation with the figures I13 leaves. |
+
+## Rulings on what the I11 to I13 tracks left open (2026-12-24)
+
+The two tracks merged at `0a87e300` with every gate green and every SPEC 11 selection target met,
+the selection outputs byte-identical to `08248fa4` (pinned digest `8623d544`), and G1 to G11
+reading exactly as `RBS/AS-BUILT.md` section 33 records. The browser recheck on `c586b5f4` found no
+defect (`INT.md` sections 11 and 12). Rulings on what stayed open:
+
+| Id | Ruling |
+|---|---|
+| I17 | VSEV2-1. The Severity section tests scope to the section's real element (`source-section-severity`, or the region named Severity) with no fallback to the whole document. |
+| I18 | VSEV2-2. The Console decides that a source holds severity values by the same usable-map rule the server reads (`clean_severity_value_map`: the key pattern after lower-casing, a number from 0 to 1000, never a boolean). One golden table of keys and values with the expected answer is read by a backend test against the server rule and by a Console test against the Console rule, so the two cannot drift. |
+| I19 | The reload window after a source save (Round 19 code, found by the I11 work). Straight after a save the source page reads the source the save returned, so "Unsaved changes", the leave guard and the next save's expected revision read it too, and a second save before the list reload lands is not refused as a conflict. A test makes a second save in that window. The I11 `storedNow` work stays only if it is still needed after this. |
+| I20 | A parse preview by source id whose draft changes the source's type reads the draft's type. Fix it in the parse preview with a test if the change stays inside it; otherwise it is recorded in the SRC notes as API only, and it is not a known limitation. |
+| I21 | PERF2-V1. The reloaded catalogue test empties the shared caches first, as its sibling tests do. |
+| I22 | PERF2-V2. The measuring script's "every runbook new" rows change Applies when too and are timed with the collector running (the paused reading may be shown beside it), and `RBS/AS-BUILT.md` section 43 is corrected. The caches keep fewer objects the collector tracks per entry (snapshots as tuples, one shared callback, compiled forms the collector can leave alone where Python allows it) with the outputs unchanged: the pinned digest, the differentials and G1 to G11 as before. Aim: under definition churn with the collector running, every method is no slower than at `08248fa4`. If that cannot be met without changing an output, record the figures in section 43 and in the known limitations. `gc.freeze()` after start-up goes to ROADMAP and is not done in this round. |
+| I23 | PERF-V3. D-52 (the matcher's purity guard admits `weakref`) is ratified. D-56 (the definition caches take no lock) is ratified for the CPython the backend ships, where each table operation is one dictionary call; section 43's steps for adding the lock stay as the hand-off for a free-threaded build. The red intermediate commit `3a4f3f3c` stays in history; its merge parents and the merged head are green, and history is not rewritten. |
+| I24 | The `test_rule_filter_feed_fields` flake (Round 21 code) gets a root cause and a fix before release. No retry, skip or loosened assertion. The file passes 50 runs of 50, alone and in the full suite's order of its neighbours. |
+| I25 | The `InvestigationReads` act warning (a Round 20 test, the second time the `89b8aeba` mechanism has been seen) is fixed at its root. A sweep finds the other tests where lazy rows resolve after the test ends and fixes them the same way. `npm run test:strict` then reads 0 bytes of stderr in three runs in a row. |
+| I26 | The idle stretch in the merge step's first full run is explained. Find the test that waited (rerun that stretch with `faulthandler_timeout` set so a stack is printed). A wait that has no bound gets one. If the machine paused instead, record the evidence in `INT.md`. |
+| I27 | The `heading-order` reading on an open save-failure alert (`AlertTitle` is an `h5`) goes to ROADMAP, as I14 did. It is a best-practice rule, not a WCAG criterion, and the component predates Round 21. |
+| I28 | The Knowledge route header reading (104 and 112 ms against 100, where the section 10 build reads the same in that hour) stays in `INT.md` only, as I15 did. |
+| I29 | REC takes the Severity screenshots from the browser recheck only if they show no address, port or path, and it records the I11 to I28 outcomes. Rules stays the only method until the G1 question is answered. |
