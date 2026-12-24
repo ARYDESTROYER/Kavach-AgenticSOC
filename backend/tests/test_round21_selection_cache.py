@@ -165,6 +165,28 @@ def test_a_list_edited_in_place_is_read_again(name: str, applies: dict[str, Any]
     assert _outputs(engine, definition) == fresh
 
 
+@pytest.mark.parametrize("name, applies, edit", _IN_PLACE_EDITS,
+                         ids=[name for name, _a, _e in _IN_PLACE_EDITS])
+def test_rules_alone_reads_an_edit_made_after_selection_compiled(name: str, applies: dict[str, Any],
+                                                                 edit: Any) -> None:
+    """SIGNOFF I22. The selection cache takes a runbook's compiled Applies when by its content,
+    with no entry of its own for the definition, so Rules alone, asked only after an edit made
+    in place, reads the edit as a fresh copy of the definition does (every list of Applies when,
+    the header techniques and the retrieval queries)."""
+    definition = _definition(**applies)
+    other = _definition("acme-y", rule_ids=["acme_other"], entity_types=["ip"])
+    catalogue = [_item(definition), _item(other)]
+    RS.select_all(_EDIT_INPUT, catalogue, RS.SelectionContext(config=RunbookSelectionConfig()))
+    edit(definition)
+    copy = [_item(definition.model_copy(deep=True)), _item(other)]
+    rules = RS.SelectionContext(config=RunbookSelectionConfig(), method="rules")
+    engine = digest.current_engine()
+    assert digest._match_result(RM.match(_EDIT_INPUT.facts, catalogue)) == \
+        digest._match_result(RM.match(_EDIT_INPUT.facts, copy))  # noqa: SLF001
+    assert digest._selection(engine, RS.select(_EDIT_INPUT, catalogue, rules)) == \
+        digest._selection(engine, RS.select(_EDIT_INPUT, copy, rules))  # noqa: SLF001
+
+
 def _reloaded(entries: Any) -> tuple[MatchableRunbook, ...]:
     """``entries`` decoded again: new definition objects with the same content."""
     return tuple(MatchableRunbook(id=e.id, version=e.version,
