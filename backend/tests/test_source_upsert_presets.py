@@ -487,9 +487,10 @@ def test_settings_write_changing_a_held_both_source_is_refused_by_name(client) -
 
 
 def test_parse_preview_reads_a_held_both_source_as_it_stands(client) -> None:
-    """The preview refuses what a save would refuse: the saved source as it stands is read
-    (its ladder applied after the values reads Critical), and a draft that changes either is
-    refused."""
+    """The preview refuses what a save would refuse: the saved source as it stands is read,
+    and a draft that changes either is refused. Ruling I12: while the source holds usable
+    severity values its ladder maximum is ignored, so the sample's High reads High, not the
+    Critical the ladder applied after the values used to give."""
     from app.api import routes_source_test
     from app.connectors.presets import find_preset
 
@@ -498,7 +499,8 @@ def test_parse_preview_reads_a_held_both_source_as_it_stands(client) -> None:
     sample = find_preset(CHECKPOINT).sample
     r = client.post("/api/sources/parse-preview", json={"source_id": "cp", "payload": sample, "config": stored})
     assert r.status_code == 200, r.text
-    assert r.json()["events"][0]["level"] == "critical"
+    assert r.json()["events"][0]["level"] == "high"
+    assert client.app.state.tlsoc.prefs.source_by_id("cp").severity_scale_max == 10.0
     _refused_both(client.post("/api/sources/parse-preview", json={
         "source_id": "cp", "payload": sample, "config": stored, "severity_scale_max": 8}))
     routes_source_test.LIMITER.reset()
