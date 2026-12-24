@@ -220,16 +220,20 @@ choice, with the suggested role pre-selected and its reason.
   / RabbitMQ / NATS / MQTT / Redis Streams / S3 / GCS / Azure Blob / file): supply
   the transport's auth + config (e.g. a webhook `auth_mode` + `token`, or a
   syslog `bind_host` / `port` / `protocol`).
-- **The severity ladder** (any source, the **Severity** section's *Severity ladder maximum*:
+- **The severity ladder** (any source without severity values, the **Severity** section's
+  *Severity ladder maximum*:
   the Add flow's Map fields step or the source's Configuration tab):
   `severity_scale_max` is the highest value this source can put in its `severity_field`.
   Every severity is then projected onto the canonical 0–100 scale as
   `min(100, max(0, raw / severity_scale_max × 100))` before it is banded — one number
   describes any native ladder, so no read path ever asks what product a source is.
-  **Declare it whenever the source does not rate severity on 0–100** (e.g. `10` for a
+  **Declare it whenever such a source does not rate severity on 0 to 100** (e.g. `10` for a
   0–10 ladder, `16` for a 0–16 rule level). Leave it blank and the number is read as-is
   on 0–100; a narrow ladder left undeclared reads roughly ten times too low on the case
   severity, in the Noise-Reduction funnel and against a feed's `severity_floor`.
+  A push source with severity values (`config.severity_value_map`) already reads on 0 to 100,
+  so it takes no ladder maximum: a request that would give a source both answers
+  `422 source_severity_map_invalid` (see [Severity values](sources/feeds-mapping.md#severity-values)).
   One connector ships a seeded default, applied only where you have declared nothing —
   your own declaration always wins. On a pull source, a raw severity **above** the
   declared ceiling is proof the declaration is wrong: the band clamps at 100, the case's
