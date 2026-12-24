@@ -35,6 +35,7 @@ import { useTimeFormat } from '@/soc/appearance';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { TourStart } from '@/soc/tours/TourStart';
 import { PageContainer } from '@/soc/components/PageContainer';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { FilterBar, type FilterChip } from '@/soc/components/FilterBar';
 import { KpiStrip } from '@/soc/components/KpiStrip';
 import { KpiTile } from '@/soc/components/KpiTile';
@@ -192,13 +193,30 @@ function useSourcesData() {
   return { loading, error, connectors, sources, setSources, health, coverage, undeclared, routingMode, load };
 }
 
+/**
+ * While a source page's chunk loads: the page's own outline (the All sources row's height, then
+ * one panel) with the ring that continues the route's wait, so the route outline, this frame
+ * and the page's own "Loading the source" read as one wait with one ring (integration review
+ * EXP-2; UIL L1, L3). It never draws an empty area.
+ */
+function SourcePageFallback() {
+  return (
+    <PageContainer variant="wide">
+      <div className="space-y-4 py-10" data-source-page-fallback="">
+        <div className="h-8" aria-hidden="true" />
+        <RegionLoadingState page="sources" layout="panel" label="Loading the source" />
+      </div>
+    </PageContainer>
+  );
+}
+
 function SourcesRoute(props: SourcesProps) {
   const route = useRouteOptional();
   const data = useSourcesData();
   const sourceId = route?.page === 'sources' ? route.opts?.sourceId : undefined;
   if (sourceId) {
     return (
-      <React.Suspense fallback={<div className="h-96" aria-busy="true" />}>
+      <React.Suspense fallback={<SourcePageFallback />}>
         <SourcePage
           sourceId={sourceId}
           tab={route?.opts?.tab}
