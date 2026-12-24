@@ -222,6 +222,8 @@ const InboxRow: React.FC<{ item: InboxItem }> = ({ item }) => {
   const done = Math.max(0, Number(item.progress?.done || 0));
   const total = Math.max(0, Number(item.progress?.total || 0));
   const progress = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+  // One name for the job's status and its bar (W22): a progress bar needs a name of its own.
+  const progressName = `${done} of ${total} ${item.progress?.unit} complete`;
   // Severity: not color-only (WCAG 1.4.1). For a known severity we render the shared
   // SEMANTIC_ICON glyph (shape = colorblind-safe redundancy) tinted by the AA `-text`
   // token, plus an sr-only label so AT announces it; unknown severities keep the dot.
@@ -266,7 +268,7 @@ const InboxRow: React.FC<{ item: InboxItem }> = ({ item }) => {
           <span
             className="mt-1.5 block space-y-1"
             role={activeJob ? 'status' : undefined}
-            aria-label={`${done} of ${total} ${item.progress.unit} complete`}
+            aria-label={progressName}
           >
             <span className="flex items-center justify-between gap-2 text-2xs text-muted-foreground">
               <span className="inline-flex items-center gap-1">
@@ -275,7 +277,7 @@ const InboxRow: React.FC<{ item: InboxItem }> = ({ item }) => {
               </span>
               <span className="tabular-nums">{done.toLocaleString()} / {total.toLocaleString()}</span>
             </span>
-            <Progress value={progress} className="h-1" />
+            <Progress value={progress} className="h-1" aria-label={progressName} />
           </span>
         ) : null}
       </span>
@@ -464,10 +466,12 @@ export function NotificationBell({
       </PopoverTrigger>
       <PopoverContent align="end" aria-label="Notifications" className="w-80 p-0" sideOffset={8}>
         <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+          {/* The popover's heading, so the Agent health section's h3 under it never skips a
+              level after whatever page sits behind the popover (W22). */}
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
             <Bell className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
             Notifications
-          </p>
+          </h2>
           <button
             type="button"
             onClick={onMarkAll}
