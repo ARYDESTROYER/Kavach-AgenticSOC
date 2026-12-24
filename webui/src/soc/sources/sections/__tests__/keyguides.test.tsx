@@ -13,6 +13,7 @@ vi.mock('@/soc/theme', () => ({ useTheme: () => ({ isDark: false }) }));
 
 import { draftFrom, emptyFeed, type SourceDraft } from '../../draft';
 import { ConnectionSection, draftPatterns } from '../ConnectionSection';
+import { SectionLevelContext } from '../SectionShell';
 
 const REQUEST = 'POST /_security/api_key\n{\n  "names": ["all-logs-*"]\n}';
 
@@ -221,6 +222,23 @@ describe('Connection section key guides', () => {
     unmount();
     render(<Harness manifest={plugin('https://kafka.apache.org/documentation/')} initial={draftFrom(plugin('x'), null)} />);
     expect(screen.getByRole('link', { name: /Learn more/ })).toHaveAttribute('href', 'https://kafka.apache.org/documentation/');
+  });
+
+  // Integration review EXP-1: the guide's title sits one level under the section that holds
+  // the field, so the outline never skips a level (h2 then h4 on the source page did).
+  it.each([
+    ['the source page', undefined, 2, 3],
+    ['the Add a source flow', 3, 3, 4],
+    ['the setup wizard step', 4, 4, 5],
+  ] as const)('a guide opened in %s is titled one level under its section', async (_where, provided, section, guide) => {
+    const harness = <Harness manifest={ES} initial={draftFrom(ES, null)} />;
+    render(provided ? <SectionLevelContext.Provider value={provided}>{harness}</SectionLevelContext.Provider> : harness);
+    expect(screen.getByRole('heading', { level: section, name: 'Connection' })).toBeInTheDocument();
+    const panel = await openGuide('es_api_key');
+    expect(within(panel).getByRole('heading', { level: guide, name: 'Create a read-only Elasticsearch API key' })).toBeInTheDocument();
+    // The outline, in document order, never goes down more than one level at a time.
+    const levels = Array.from(document.querySelectorAll('h1, h2, h3, h4, h5, h6')).map((h) => Number(h.tagName.slice(1)));
+    for (let i = 1; i < levels.length; i += 1) expect(levels[i] - levels[i - 1], levels.join(' ')).toBeLessThanOrEqual(1);
   });
 
   it('Event Hubs shows the guide under Connection string', () => {

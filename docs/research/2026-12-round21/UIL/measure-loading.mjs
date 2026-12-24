@@ -80,6 +80,9 @@ const PAGES = [
   ['inbox', '#/inbox'],
   ['whats_new', '#/whats_new'],
   ['sources', '#/sources'],
+  // A source page opened by its address (integration review EXP-2): its route outline is the
+  // Sources route's, so the chain check takes `sources` as this page's own route fallback.
+  ['source_page', '#/sources?sourceId=demo-elastic&tab=overview', 'sources'],
   ['audit', '#/audit'],
   ['tuning', '#/tuning'],
   ['settings', '#/settings'],
@@ -307,11 +310,11 @@ async function measurePage(page, state, args, id, hash) {
   return out;
 }
 
-function failuresOf(id, res) {
+function failuresOf(id, res, route = id) {
   const out = [];
   if (res.marks > BUDGETS.marks) out.push(`${id}: ${res.marks} moving marks in one frame`);
   if (res.words > BUDGETS.words) out.push(`${id}: ${res.words} Loading words in one frame`);
-  const foreign = res.chain.filter((c) => c !== id && c !== 'route');
+  const foreign = res.chain.filter((c) => c !== route && c !== 'route');
   if (foreign.length) out.push(`${id}: page loaders ${res.chain.join(' then ')}`);
   if (res.cls > BUDGETS.cls) out.push(`${id}: CLS ${res.cls.toFixed(3)}`);
   return out;
@@ -378,10 +381,10 @@ async function main() {
         throw new Error(`the Console did not render the ${theme} theme; no ${theme} reading was taken`);
       }
       report.results[theme] = {};
-      for (const [id, hash] of pages) {
+      for (const [id, hash, route] of pages) {
         const res = await measurePage(page, state, args, id, hash);
         report.results[theme][id] = res;
-        for (const f of failuresOf(id, res)) report.failures.push(`${theme} ${f}`);
+        for (const f of failuresOf(id, res, route)) report.failures.push(`${theme} ${f}`);
         process.stderr.write(
           `  ${theme} ${id}: marks ${res.marks} words ${res.words} chain ${res.chain.join('>') || '-'} cls ${res.cls.toFixed(3)}${res.words > BUDGETS.words ? ` (${res.wordTexts.join(' | ')})` : ''}\n`,
         );

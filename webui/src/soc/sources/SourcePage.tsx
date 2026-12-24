@@ -60,7 +60,7 @@ import {
 } from './status';
 import { TestPanel, useTestSession } from './test/TestPanel';
 import { takeTestRun } from './test-request';
-import { LoadingState } from '@/design-system/loading';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 export interface SourcePageProps {
   sourceId: string;
@@ -92,7 +92,9 @@ export default function SourcePage({ sourceId, tab, sources, connectors, health,
             All sources
           </Button>
           {loading ? (
-            <LoadingState layout="panel" label="Loading the source" />
+            // Continues the route's wait (and the Sources route's fallback before it), so the
+            // ring keeps its phase instead of starting a new 200 ms hold (EXP-2).
+            <RegionLoadingState page="sources" layout="panel" label="Loading the source" />
           ) : (
             <p className="text-sm text-muted-foreground" role="alert">
               This source does not exist or was removed.

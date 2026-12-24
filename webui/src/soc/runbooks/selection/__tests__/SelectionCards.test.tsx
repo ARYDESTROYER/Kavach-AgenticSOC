@@ -2,8 +2,9 @@
  * Settings, How a runbook is chosen (Round 21, R21-RBS SPEC 8.1, 10 and 12.4): four cards in
  * one radio group, Rules the default; the arrows move; a method this release holds back says
  * why and cannot be chosen; the fields follow the method; the Demo notice says the choice lasts
- * for the Demo session (SIGNOFF W2); Compare needs runbooks and cases read; no axe violation in
- * either theme. An older server without the selection block renders the defaults.
+ * for the Demo session (SIGNOFF W2) and, with the trial-ending sentence, shows only while another
+ * method can be chosen (I4); Compare needs runbooks and cases read; no axe violation in either
+ * theme. An older server without the selection block renders the defaults.
  */
 import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -182,6 +183,49 @@ describe('SelectionCards', () => {
     expect(screen.getByRole('radio', { name: /^Weighted score/ })).toBeEnabled();
   });
 
+  // SIGNOFF I4 (CON-4, EXP-3, REC-2): with Rules the only method (W19) nothing can be chosen,
+  // so no save ends a trial and the Demo holds no choice: one line says so instead, and the
+  // radio group's description reads it.
+  it.each([true, false])('with Rules alone says it is the only method, never a trial-ending save or a Demo choice (Demo %s)', (demoOn) => {
+    h.demo = demoOn;
+    const { container } = renderCards({ available: SELECTION_METHODS_AVAILABLE_FALLBACK });
+    expect(screen.queryByTestId('selection-demo-notice')).toBeNull();
+    expect(container).not.toHaveTextContent(/lasts for this Demo session/);
+    expect(container).not.toHaveTextContent(/Saving a different method/);
+    expect(container).toHaveTextContent(
+      'Rules is the only method in this release, and Compare methods shows what the others would choose.',
+    );
+    const group = screen.getByRole('radiogroup', { name: 'How a runbook is chosen' });
+    expect(group).toHaveAccessibleDescription(
+      'Applies to new investigations and new attachments. Runs already on a case keep the reason they were attached. Rules is the only method in this release, and Compare methods shows what the others would choose.',
+    );
+  });
+
+  it.each([true, false])('with a second method says a save ends trials, and the Demo notice in the Demo (Demo %s)', (demoOn) => {
+    h.demo = demoOn;
+    const { container } = renderCards();
+    expect(container).toHaveTextContent(
+      'Applies to new investigations and new attachments. Runs already on a case keep the reason they were attached. Saving a different method ends running runbook trials.',
+    );
+    expect(container).not.toHaveTextContent(/is the only method in this release/);
+    const group = screen.getByRole('radiogroup', { name: 'How a runbook is chosen' });
+    expect(group).toHaveAccessibleDescription(/Saving a different method ends running runbook trials\./);
+    if (demoOn) {
+      expect(screen.getByTestId('selection-demo-notice')).toHaveTextContent(/lasts for this Demo session/);
+      expect(group).toHaveAccessibleDescription(/lasts for this Demo session/);
+    } else {
+      expect(screen.queryByTestId('selection-demo-notice')).toBeNull();
+      expect(group).not.toHaveAccessibleDescription(/lasts for this Demo session/);
+    }
+  });
+
+  it('a saved second method left for Rules keeps the trial-ending sentence: Rules can still be chosen back', () => {
+    renderCards({ value: 'scored', saved: 'scored', available: OFFERED_WITH_WEIGHTED_SCORE });
+    expect(screen.getByRole('radiogroup', { name: 'How a runbook is chosen' })).toHaveAccessibleDescription(
+      /Saving a different method ends running runbook trials\./,
+    );
+  });
+
   it('disables every card with the section when runbooks are off, and shows a refused save', () => {
     renderCards({ disabled: true, error: 'runbooks.selection.mode similar is not available in this release' });
     for (const radio of screen.getAllByRole('radio')) expect(radio).toBeDisabled();
@@ -192,6 +236,13 @@ describe('SelectionCards', () => {
     if (theme === 'dark') document.documentElement.classList.add('dark');
     h.demo = true;
     const { container } = renderCards();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it.each(['light', 'dark'])('has no accessibility violations with Rules alone in the Demo (%s)', async (theme) => {
+    if (theme === 'dark') document.documentElement.classList.add('dark');
+    h.demo = true;
+    const { container } = renderCards({ available: SELECTION_METHODS_AVAILABLE_FALLBACK });
     expect(await axe(container)).toHaveNoViolations();
   });
 });

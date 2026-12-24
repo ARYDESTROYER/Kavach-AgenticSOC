@@ -29,6 +29,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/ui/switch';
 import { Textarea } from '@/ui/textarea';
 
+import { SectionLevelContext } from './SectionShell';
+
 const CERT_ACCEPT = '.pem,.crt,.cer,.txt';
 
 export const RequiredMark = () => (
@@ -151,7 +153,9 @@ function FieldExample({ code, language, label }: { code: string; language?: stri
 
 /**
  * What follows a field's help line: **Learn more** and the field's guide trigger on one line
- * (review KX-13) or, without a guide, **Learn more** and then its example (KGD-D4).
+ * (review KX-13) or, without a guide, **Learn more** and then its example (KGD-D4). The guide's
+ * title is one level under the section that holds the field (integration review EXP-1): h3 on
+ * the source page, h4 in the Add a source flow, h5 in the setup wizard's step.
  */
 function FieldAfterHelp({
   field: f,
@@ -162,13 +166,23 @@ function FieldAfterHelp({
   sourceType?: string;
   patterns?: GuidePatterns;
 }) {
+  const level = React.useContext(SectionLevelContext);
   const hasGuide = fieldHasGuide(sourceType, f);
   const link = f.help_link && /^https?:\/\//i.test(f.help_link) ? f.help_link : '';
   const code = f.help_code || '';
   if (!link && !hasGuide && !code) return null;
   const learn = link ? <LearnMore href={link} label={f.label} /> : null;
   if (hasGuide && sourceType) {
-    return <KeyGuideTrigger surface="source" id={sourceType} field={f.key} patterns={patterns} lead={learn} />;
+    return (
+      <KeyGuideTrigger
+        surface="source"
+        id={sourceType}
+        field={f.key}
+        patterns={patterns}
+        lead={learn}
+        headingLevel={(level + 1) as 3 | 4 | 5}
+      />
+    );
   }
   return (
     <div className="space-y-1.5">

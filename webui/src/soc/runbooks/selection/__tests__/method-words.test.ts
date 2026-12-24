@@ -61,7 +61,13 @@ describe('method words', () => {
     );
     expect(words.CONTROL_LABEL).toBe('How a runbook is chosen');
     expect(words.CONTROL_HELP).toBe(
-      'Applies to new investigations and new attachments. Runs already on a case keep the reason they were attached. Saving a different method ends running runbook trials.',
+      'Applies to new investigations and new attachments. Runs already on a case keep the reason they were attached.',
+    );
+    // SIGNOFF I4: the trial-ending sentence follows only while another method can be chosen;
+    // with Rules alone (W19) the one line replaces it and the Demo notice.
+    expect(words.CONTROL_HELP_TRIALS).toBe('Saving a different method ends running runbook trials.');
+    expect(words.ONLY_METHOD_LINE).toBe(
+      'Rules is the only method in this release, and Compare methods shows what the others would choose.',
     );
     expect(words.SHARED_LINE).toBe(
       'Every method chooses among Published runbooks only. A choice that is not confident is attached for people only and never guides the agent.',
