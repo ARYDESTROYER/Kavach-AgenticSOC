@@ -1613,7 +1613,7 @@ catalogue and heap, stays inside 100 ms. Taking the long-lived objects out of fu
 * `3a4f3f3c` I13: compile each runbook once and decide Rules without building explanations.
 * `d555ffb3` I13: test the compiled runbook caches and commit the D-20 measuring script.
 * `ba014fd9` I13: let the matcher's purity guard admit weakref.
-* The commit that adds this section.
+* `be0c8691` I13: record the selection performance work in the RBS as-built note.
 
 **Deviations.**
 
@@ -1630,6 +1630,23 @@ catalogue and heap, stays inside 100 ms. Taking the long-lived objects out of fu
 * **D-55** The measuring script carries its own copy of the CI performance test's catalogue,
   inputs and cases (it runs without the test suite, from the standard library and the app); a
   test holds the copy to the test's.
+
+**Gates run (I13)**, the proxy and AWS variables unset:
+
+* `test_runbook_selection_gate.py`, the 12 `test_round21_selection_*.py` files (the identity
+  and cache tests among them), `test_runbook_match.py`, `test_runbook_match_preview.py` and
+  `test_runbook_selection_verdict_pressure.py`: **795 passed** in 71 s.
+* Every test file that names the selector, the matcher, the catalogue, the corpus or the
+  selection routes (66 files) and the route auth coverage: **3,241 passed, 3 skipped** (the two
+  Elasticsearch point-in-time tests and one PostgreSQL test, as section 38), 0 failed. Before
+  D-52 the matcher's purity guard failed there on `weakref`, and only there.
+* The other runbook, pipeline, trial, replay, investigation and Demo test files (52 more):
+  **1,333 passed**.
+* Ruff with the CI's fatal rules over `backend/app`, `backend/tests`,
+  `updater/agentic_soc_updater` and `scripts`: clean. No added line is over 100 characters.
+* Spine and dashes: the diff of `case_manager.py`, `risk.py` and `signatures.py` against
+  `08248fa4` is empty; no em or en dash in the added lines or the commit messages. The full
+  backend suite was not run here (the merge step runs it); no Console file changed.
 
 ## 42. Hand-offs (I13)
 
