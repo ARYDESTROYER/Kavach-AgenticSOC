@@ -111,7 +111,7 @@ describe('C24 and C16 in the words of each check (FIX-X1, FIX-X2)', () => {
         })}
       />,
     );
-    const table = screen.getByRole('table', { name: 'Events dated more than a minute ahead, per feed' });
+    const table = screen.getByRole('table', { name: 'Events polling holds back until their time, per feed' });
     expect(table).toBeInTheDocument();
     expect(screen.getByText('fw')).toBeInTheDocument();
     expect(screen.getByText('All data')).toBeInTheDocument();
@@ -119,7 +119,44 @@ describe('C24 and C16 in the words of each check (FIX-X1, FIX-X2)', () => {
     expect(screen.queryByText('2026-12-24T03:00:00Z')).toBeNull();
     expect(screen.queryByText(/Slack seconds/i)).toBeNull();
     expect(screen.queryByText(/Future total/i)).toBeNull();
-    expect(screen.getByText(/Events dated in the future/)).toBeInTheDocument();
+    expect(screen.getByTestId('c24-evidence')).toHaveTextContent('Events held back until their time: 7');
+    expect(screen.queryByText(/at least/)).toBeNull();
+  });
+
+  it('says at least when the server could not count every index (integration ruling I3)', () => {
+    render(
+      <CheckEvidence
+        check={data('C24', {
+          future_total: 100,
+          at_least: true,
+          slack_seconds: 60,
+          feeds: [{ feed_id: 'fw', future: 100, latest: null, at_least: true }],
+        })}
+      />,
+    );
+    expect(screen.getByTestId('c24-evidence')).toHaveTextContent('Events held back until their time: at least 100');
+    const table = screen.getByRole('table', { name: 'Events polling holds back until their time, per feed' });
+    expect(table).toHaveTextContent('at least 100');
+  });
+
+  it('never says 0 when the server counted none but could not count every index (V-INGEST-1)', () => {
+    render(
+      <CheckEvidence
+        check={data('C24', {
+          future_total: 0,
+          at_least: true,
+          slack_seconds: 60,
+          feeds: [{ feed_id: 'fw', future: 0, latest: null, at_least: true }],
+        })}
+      />,
+    );
+    const line = screen.getByTestId('c24-evidence');
+    expect(line).toHaveTextContent('Events held back until their time: none counted, some may be held');
+    expect(line).not.toHaveTextContent(/time: 0/);
+    const table = screen.getByRole('table', { name: 'Events polling holds back until their time, per feed' });
+    expect(table).toHaveTextContent('fw');
+    expect(table).toHaveTextContent('none counted');
+    expect(table).not.toHaveTextContent('at least 0');
   });
 
   it('draws nothing for a stored check, which keeps no evidence', () => {
@@ -139,7 +176,7 @@ describe('C24 and C16 in the words of each check (FIX-X1, FIX-X2)', () => {
     expect(screen.getByText('gone')).toBeInTheDocument();
     unmount();
     render(<CheckEvidence check={data('C24', { future_total: 0, slack_seconds: 60, feeds: [{ feed_id: 'ecs-alerts', future: 0, latest: null }] })} />);
-    expect(screen.getByTestId('c24-evidence')).toHaveTextContent('Events dated in the future: 0');
+    expect(screen.getByTestId('c24-evidence')).toHaveTextContent('Events held back until their time: 0');
     expect(screen.queryByRole('table')).toBeNull();
   });
 

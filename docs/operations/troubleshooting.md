@@ -58,12 +58,15 @@ Do not reset a source as a first diagnostic step; preserve cursor and mapping ev
 
 A poll reads up to the moment it starts by this server's clock. An event dated later, often
 from a sender whose clock runs ahead or that writes local time labelled UTC, waits until its
-time and is then read. Test connection's **Future-dated events** check counts them for each
-feed, with how far ahead the latest is. Fix the sender's clock or time zone. If most recent
-events read as future dated, check this server's clock too: a server clock running behind
-delays every event by as much. If **Poll preview** says a feed's read position is in the
-future, polling resumes when the time passes it, and events indexed late with earlier times
-stay searchable in **Logs**.
+time and is then read. Test connection's **Future-dated events** check counts the ones
+polling holds back for each feed, with how far ahead the latest is; an event polling does not
+read, such as one the scope filters leave out or one in an index an ignored feed carves out,
+is not counted. On a data stream polling reads an ignored feed's carve-out too, so the check
+counts those events (see [Polling and cursors](../sources/pull.md#polling-and-cursors)). Fix
+the sender's clock or time zone. If most recent events read as future dated, check this
+server's clock too: a server clock running behind delays every event by as much. If
+**Poll preview** says a feed's read position is in the future, polling resumes when the time
+passes it, and events indexed late with earlier times stay searchable in **Logs**.
 
 ## Investigation does not call a model
 

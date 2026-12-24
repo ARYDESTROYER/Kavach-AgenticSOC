@@ -2023,6 +2023,12 @@ def _profile_body(feed: FeedUnderTest, *, now: int, window: str, host_path: str 
         win_aggs["scope"] = {"filters": {"filters": {"pass": scope}}}
     aggs: dict[str, Any] = {}
     if dated:
+        from ..es.querybuilder import future_dated_query
+
+        # Integration ruling I3 (SEAM-2): C24 reads what polling holds back, so its filter
+        # and its per-index buckets are the poll's own held-back count (FIX-D6): in-scope
+        # events dated more than a minute after the test's time, per index.
+        held = future_dated_query(feed.prefs, now + FUTURE_SLACK_MS)
         d7_aggs: dict[str, Any] = {"hourly": {"date_histogram": {"field": tf, "fixed_interval": "1h",
                                                                  "min_doc_count": 0}}}
         if host_path:
@@ -2031,11 +2037,10 @@ def _profile_body(feed: FeedUnderTest, *, now: int, window: str, host_path: str 
         aggs = {
             "newest": {"max": {"field": tf}}, "oldest": {"min": {"field": tf}},
             # Round 21 (FIX-D8): freshness from the newest event at or before the test's time,
-            # and the events dated more than a minute after it (filter counts are exact).
+            # and the events polling holds back (each index bucket's count is exact).
             "present": {"filter": {"range": {tf: {"lte": now, "format": "epoch_millis"}}},
                         "aggs": {"newest": {"max": {"field": tf}}}},
-            "future": {"filter": {"range": {tf: {"gt": now + FUTURE_SLACK_MS, "format": "epoch_millis"}}},
-                       "aggs": {"latest": {"max": {"field": tf}}}},
+            "future": {"filter": held["query"], "aggs": held["aggs"]},
             "d7": {"filters": {"filters": {"d7": _window_clause(tf, now - 7 * DAY_MS, now)}}, "aggs": d7_aggs},
             "win": {"filters": {"filters": {"win": _window_clause(tf, win_from, now)}}, "aggs": win_aggs},
         }
@@ -2273,7 +2278,10 @@ def _c8(ctx: _DataContext) -> SourceTestCheck:
         if overall is None:
             findings.append(("warn", f"{p} holds no events yet.", f"Check that the shipper writes to {p}."))
         elif newest is None:
-            findings.append(("info", f"Every event in {p} is dated in the future. See Future-dated events.", None))
+            # Integration verifier V-INGEST-2: C8 reads the whole pattern and C24 only what
+            # polling reads, so the pointer says what C24 counts rather than that it lists these.
+            findings.append(("info", f"Every event in {p} is dated in the future. Future-dated events counts "
+                                     "the ones polling holds back.", None))
         elif age is not None and age <= max(2 * f.interval_s, 300):
             findings.append(("pass", f"Newest event {plural(max(0, age), 'second')} ago in {p}.", None))
         elif age is not None and age <= 3600:
@@ -2288,43 +2296,75 @@ def _c8(ctx: _DataContext) -> SourceTestCheck:
 
 
 def _c24(ctx: _DataContext) -> SourceTestCheck:
-    """Round 21 (FIX-D8): the events each feed's pattern holds dated more than a minute after
-    the test's time, from one filter aggregation in the profile request (an exact count). A
-    poll reads such an event once its time arrives (FIX-D3)."""
+    """Round 21 (FIX-D8; integration ruling I3, SEAM-2): the events polling holds back for each
+    feed. The profile request's ``future`` aggregation is the poll's own held-back count
+    (:func:`~app.es.querybuilder.future_dated_query`: in-scope events dated more than a minute
+    after the test's time, per index), and a feed keeps only the indices it owns under the
+    poll's rule (``ElasticConnector._counts_index``), so an IGNORE carve-out and an index a
+    narrower feed owns are left out. The total counts each index once. A poll reads such an
+    event once its time arrives (FIX-D3); more than 100 indices make the count a lower bound."""
     early = _profile_failure("C24", ctx)
     if early is not None:
         return early
+    counts_index = getattr(ctx.target.connector, "_counts_index", None)
     feeds_ev: list[dict[str, Any]] = []
     findings: list[tuple[str, str, str | None]] = []
-    total = 0
+    by_index: dict[str, int] = {}
+    any_at_least = False
     for row in ctx.rows:
         if row.profile is None:
             continue
         f = row.feed
-        node = _bucket(row.profile, "future")
+        node = _bucket(row.profile, "future", "by_index")
+        future = 0
+        latest: int | None = None
+        at_least = False
         try:
-            future = int((node or {}).get("doc_count") or 0)
+            for b in (node or {}).get("buckets") or []:
+                index = str(b.get("key") or "")
+                if not index or (counts_index is not None and not counts_index(f.feed, index)):
+                    continue
+                count = int(b.get("doc_count") or 0)
+                future += count
+                by_index[index] = max(by_index.get(index, 0), count)
+                value = (b.get("latest") or {}).get("value")
+                if count and value is not None:
+                    latest = max(latest or 0, int(float(value)))
+            at_least = int((node or {}).get("sum_other_doc_count") or 0) > 0
         except (TypeError, ValueError, AttributeError):
-            future = 0
-        latest = _agg_value(_bucket(row.profile, "future", "latest")) if future else None
-        total += future
-        feeds_ev.append({"feed_id": f.feed_id, "future": future, "latest": _iso(latest)})
+            future, latest, at_least = 0, None, False
+        any_at_least = any_at_least or at_least
+        feeds_ev.append({"feed_id": f.feed_id, "future": future, "latest": _iso(latest) if future else None,
+                         "at_least": at_least})
         p = quote(f.pattern)
+        if future <= 0 and not at_least:
+            findings.append(("pass", f"No event polling reads from {p} is dated more than a minute in the future.",
+                             None))
+            continue
         if future <= 0:
-            findings.append(("pass", f"No event in {p} is dated more than a minute in the future.", None))
+            # Every one of the 100 indices counted belongs to another feed or a carve-out, and
+            # more indices hold such events (integration verifier V-INGEST-1).
+            findings.append(("info", f"More than 100 indices of {p} hold events dated in the future. The 100 "
+                                     "counted all belong to another feed or to an ignored one, so polling may "
+                                     f"hold back events from {p} that are not counted here.",
+                             FUTURE_REMEDIATION))
             continue
         ahead = ahead_text(((latest or ctx.now) - ctx.now) / 1000.0)
-        if future == 1:
-            sentence = (f"1 event in {p} is dated {ahead} in the future. "
-                        "Polling reads it once that time arrives.")
+        if at_least:
+            sentence = (f"At least {fmt_n(future)} events polling reads from {p} are dated in the future; the "
+                        f"latest counted is {ahead} ahead. Each is held until its time and read then.")
+        elif future == 1:
+            sentence = (f"1 event polling reads from {p} is dated {ahead} in the future. "
+                        "It is held until that time and read then.")
         else:
-            sentence = (f"{fmt_n(future)} events in {p} are dated in the future; the latest is {ahead} "
-                        "ahead. Polling reads each one once its time arrives.")
+            sentence = (f"{fmt_n(future)} events polling reads from {p} are dated in the future; the latest is "
+                        f"{ahead} ahead. Each is held until its time and read then.")
         findings.append(("warn", sentence, FUTURE_REMEDIATION))
-    evidence = {"future_total": total, "slack_seconds": FUTURE_SLACK_MS // 1000, "feeds": feeds_ev}
+    evidence = {"future_total": sum(by_index.values()), "at_least": any_at_least,
+                "slack_seconds": FUTURE_SLACK_MS // 1000, "feeds": feeds_ev}
     worst = max(findings, key=lambda x: _rank(x[0]))
     if worst[0] == "pass" and len(findings) > 1:
-        worst = ("pass", "No event in any feed is dated more than a minute in the future.", None)
+        worst = ("pass", "No event polling reads is dated more than a minute in the future.", None)
     return _check("C24", "data", worst[0], worst[1], remediation=worst[2], evidence=evidence,
                   calls=_calls(ctx))
 

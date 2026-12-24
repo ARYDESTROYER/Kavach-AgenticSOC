@@ -829,7 +829,7 @@ async def test_c24_passes_with_nothing_in_the_future(es) -> None:
     r = await _run(_target(es, _saved()), "data")
     c24 = _c(r, "C24")
     assert c24.status == "pass"
-    assert c24.summary == "No event in 'logs-app-*' is dated more than a minute in the future."
+    assert c24.summary == "No event polling reads from 'logs-app-*' is dated more than a minute in the future."
     assert c24.evidence["future_total"] == 0 and c24.evidence["slack_seconds"] == 60
     # Less than a minute ahead is ordinary clock drift: not counted.
     drift = _client(_doc(-0.5), _doc(1))
@@ -842,16 +842,193 @@ async def test_c24_warns_with_the_count_and_how_far_ahead(es) -> None:
     r = await _run(_target(one, _saved({"data_view_pattern": "f-*"})), "data", check="C24")
     c24 = _c(r, "C24")
     assert c24.status == "warn"
-    assert c24.summary == ("1 event in 'f-*' is dated 1 hour in the future. "
-                           "Polling reads it once that time arrives.")
+    assert c24.summary == ("1 event polling reads from 'f-*' is dated 1 hour in the future. "
+                           "It is held until that time and read then.")
     assert c24.remediation == st.FUTURE_REMEDIATION
     assert c24.evidence["future_total"] == 1
     assert c24.evidence["feeds"][0]["future"] == 1 and c24.evidence["feeds"][0]["latest"]
     many = _client(_doc(-30), _doc(-3 * 60), _doc(-10), _doc(2))
     r2 = await _run(_target(many, _saved({"data_view_pattern": "f-*"})), "data", check="C24")
-    assert _c(r2, "C24").summary == ("3 events in 'f-*' are dated in the future; the latest is 2 hours "
-                                     "ahead. Polling reads each one once its time arrives.")
+    assert _c(r2, "C24").summary == ("3 events polling reads from 'f-*' are dated in the future; the latest "
+                                     "is 2 hours ahead. Each is held until its time and read then.")
     assert "at least" not in _c(r2, "C24").summary
+
+
+_THREE_FEEDS = [
+    {"pattern": "logs-*", "role": "events"},
+    {"pattern": "logs-alerts*", "role": "alerts"},
+    {"pattern": "logs-noisy*", "role": "ignore"},
+]
+
+
+def _three_feed_client() -> InMemoryESClient:
+    """Future-dated events: 2 in the broad feed's own index, 3 in the alerts feed's and 4 in
+    the IGNORE carve-out's, beside a present event in each."""
+    c = InMemoryESClient()
+    c.log_date_fields = {"@timestamp"}
+    for index, ahead in (("logs-events-1", 2), ("logs-alerts-1", 3), ("logs-noisy-1", 4)):
+        c.add_log(index, _doc(5), doc_id=f"{index}-now")
+        for i in range(ahead):
+            c.add_log(index, _doc(-60 - i), doc_id=f"{index}-ahead-{i}")
+    return c
+
+
+async def _poll_held_back(client: InMemoryESClient, prefs: Preferences) -> dict[str, int]:
+    """What the poll's own background count records for each feed (FIX-D6), read through
+    the connector's count on the same client."""
+    from app.connectors import future_dated
+    from app.connectors.elastic import ElasticConnector
+    from app.es.querybuilder import future_dated_query
+
+    conn = ElasticConnector(client, config={"index_patterns": _THREE_FEEDS}, connector_id="held")
+    until = to_millis(now_utc())
+    out: dict[str, int] = {}
+    for feed in conn.feeds():
+        fp = conn._feed_prefs(prefs, feed)
+        body = future_dated_query(fp, until + future_dated.FUTURE_SLACK_MS)
+        conn._apply_feed_query(body, feed)
+        await conn._count_future(fp, body, feed, until)
+        out[feed.id] = future_dated.reading("held", feed.id).count
+    return out
+
+
+async def test_c24_counts_what_polling_holds_back_on_overlapping_feeds() -> None:
+    """Integration finding SEAM-2 (ruling I3): C24 counts the in-scope events of the indices
+    each feed owns under the poll's rule, leaves the IGNORE carve-out out, counts each index
+    once, and so reads the same numbers as the poll's held-back count."""
+    client = _three_feed_client()
+    r = await _run(_target(client, _saved({"index_patterns": _THREE_FEEDS})), "data", check="C24")
+    c24 = _c(r, "C24")
+    per_feed = {row["feed_id"]: row["future"] for row in c24.evidence["feeds"]}
+    assert per_feed == {"logs": 2, "logs-alerts": 3}
+    assert c24.evidence["future_total"] == 5 and c24.evidence["at_least"] is False
+    assert per_feed == await _poll_held_back(client, Preferences())
+    assert c24.status == "warn"
+    assert c24.summary == ("2 events polling reads from 'logs-*' are dated in the future; the latest "
+                           "is 1 hour ahead. Each is held until its time and read then.")
+
+
+async def test_c24_leaves_out_events_the_scope_filters_exclude() -> None:
+    """A future-dated event below the severity threshold is never read, so C24 does not count
+    it, as the poll's count does not."""
+    client = _client(_doc(-90, severity=80), _doc(-90, severity=10), _doc(-120, severity=10))
+    prefs = Preferences().model_copy(update={"severity_threshold": 50.0})
+    r = await _run(_target(client, _saved({"data_view_pattern": "f-*"}), prefs=prefs), "data", check="C24")
+    c24 = _c(r, "C24")
+    assert c24.evidence["future_total"] == 1 and c24.evidence["feeds"][0]["future"] == 1
+    assert c24.summary == ("1 event polling reads from 'f-*' is dated 1 hour in the future. "
+                           "It is held until that time and read then.")
+    # Nothing in scope ahead: the pass sentence claims only what polling reads.
+    quiet = _client(_doc(-60, severity=10))
+    r2 = await _run(_target(quiet, _saved({"data_view_pattern": "f-*"}), prefs=prefs), "data", check="C24")
+    assert _c(r2, "C24").status == "pass"
+    assert _c(r2, "C24").summary == "No event polling reads from 'f-*' is dated more than a minute in the future."
+
+
+async def test_c24_counts_an_index_once_and_says_at_least_when_buckets_overflow(es) -> None:
+    """Two patterns of one feed (a draft's pattern list) that both match an index count it once
+    in the total; more than 100 indices leave a remainder, so the count reads "at least"."""
+    client = _client(_doc(-60), _doc(-61), index="f-1")
+    r = await _run(_target(client, _saved({"data_view_pattern": "f-*"})), "data",
+                   SourceTestOptions(patterns=["f-*", "f-1"]), check="C24")
+    c24 = _c(r, "C24")
+    assert [row["future"] for row in c24.evidence["feeds"]] == [2, 2]
+    assert c24.evidence["future_total"] == 2
+    wide = InMemoryESClient()
+    wide.log_date_fields = {"@timestamp"}
+    for i in range(101):
+        wide.add_log(f"f-{i:03d}", _doc(-90), doc_id=f"w{i}")
+    original = wide.search_logs
+
+    async def strict(pattern: str, body: dict[str, Any]) -> dict[str, Any]:
+        resp = await original(pattern, body)
+        node = ((resp or {}).get("aggregations") or {}).get("future", {}).get("by_index")
+        if isinstance(node, dict):
+            node["sum_other_doc_count"] = max(0, 101 - len(node.get("buckets") or []))
+        return resp
+
+    wide.search_logs = strict  # type: ignore[method-assign]
+    r2 = await _run(_target(wide, _saved({"data_view_pattern": "f-*"})), "data", check="C24")
+    c = _c(r2, "C24")
+    assert c.evidence["at_least"] is True and c.evidence["feeds"][0]["at_least"] is True
+    assert c.evidence["future_total"] == 100
+    assert c.summary.startswith("At least 100 events polling reads from 'f-*' are dated in the future; "
+                                "the latest counted is 1 hour ahead.")
+
+
+async def test_c24_says_what_it_could_not_count_when_every_counted_index_belongs_elsewhere() -> None:
+    """Integration verifier V-INGEST-1: the 100 index buckets C24 reads all belong to the
+    IGNORE carve-out, and one more index, which the broad feed owns, holds a future-dated
+    event the buckets leave out. C24 counts none and says polling may hold back events it
+    could not count; its evidence is a lower bound ("at least"), never a flat 0."""
+    client = InMemoryESClient()
+    client.log_date_fields = {"@timestamp"}
+    for i in range(100):
+        for j in range(2):
+            client.add_log(f"logs-noisy-{i:03d}", _doc(-60 - j), doc_id=f"n{i}-{j}")
+    client.add_log("logs-events-1", _doc(-90), doc_id="e1")
+    original = client.search_logs
+
+    async def overflowing(pattern: str, body: dict[str, Any]) -> dict[str, Any]:
+        resp = await original(pattern, body)
+        node = ((resp or {}).get("aggregations") or {}).get("future", {}).get("by_index")
+        if isinstance(node, dict):
+            node["sum_other_doc_count"] = 201 - sum(int(b["doc_count"]) for b in node.get("buckets") or [])
+        return resp
+
+    client.search_logs = overflowing  # type: ignore[method-assign]
+    feeds = [{"pattern": "logs-*", "role": "events"}, {"pattern": "logs-noisy*", "role": "ignore"}]
+    r = await _run(_target(client, _saved({"index_patterns": feeds})), "data", check="C24")
+    c24 = _c(r, "C24")
+    assert c24.status == "info"
+    assert c24.summary == ("More than 100 indices of 'logs-*' hold events dated in the future. The 100 "
+                           "counted all belong to another feed or to an ignored one, so polling may hold "
+                           "back events from 'logs-*' that are not counted here.")
+    assert c24.remediation == st.FUTURE_REMEDIATION
+    assert c24.evidence["future_total"] == 0 and c24.evidence["at_least"] is True
+    assert c24.evidence["feeds"] == [{"feed_id": "logs", "future": 0, "latest": None, "at_least": True}]
+
+
+async def test_c8_points_to_c24_for_the_events_polling_holds_back() -> None:
+    """Integration verifier V-INGEST-2: C8 reads the whole pattern, C24 only what polling
+    reads. Every event here is dated in the future and below the severity threshold, so C24
+    passes; C8's pointer says C24 counts the ones polling holds back, which stays true."""
+    client = _client(_doc(-90, severity=10), _doc(-120, severity=10))
+    prefs = Preferences().model_copy(update={"severity_threshold": 50.0})
+    r = await _run(_target(client, _saved({"data_view_pattern": "f-*"}), prefs=prefs), "data")
+    c8, c24 = _c(r, "C8"), _c(r, "C24")
+    assert c8.status == "info"
+    assert c8.summary == ("Every event in 'f-*' is dated in the future. Future-dated events counts the "
+                          "ones polling holds back.")
+    assert c24.status == "pass" and c24.evidence["future_total"] == 0
+    assert c24.summary == "No event polling reads from 'f-*' is dated more than a minute in the future."
+    # The same pair on an IGNORE carve-out: every event the pattern holds sits in the
+    # carve-out and is dated ahead, and polling holds back none of them.
+    carve = InMemoryESClient()
+    carve.log_date_fields = {"@timestamp"}
+    carve.add_log("logs-noisy-1", _doc(-60), doc_id="n1")
+    carve.add_log("logs-noisy-1", _doc(-61), doc_id="n2")
+    feeds = [{"pattern": "logs-noisy*", "role": "events"}, {"pattern": "logs-noisy-1", "role": "ignore"}]
+    r2 = await _run(_target(carve, _saved({"index_patterns": feeds})), "data")
+    assert _c(r2, "C8").summary == ("Every event in 'logs-noisy*' is dated in the future. Future-dated "
+                                     "events counts the ones polling holds back.")
+    assert _c(r2, "C24").status == "pass" and _c(r2, "C24").evidence["future_total"] == 0
+
+
+def test_the_help_center_qualifies_the_carve_out_on_data_streams() -> None:
+    """Integration verifier V-INGEST-3: where a Help Center page says an event in an ignored
+    feed's carve-out is not counted, the same paragraph says that on a data stream polling
+    reads such a carve-out too, so the check counts it (the ``_count_future`` docstring and
+    the poll's concrete-name rule, Round 20 LOGS-D26)."""
+    from pathlib import Path
+
+    root = Path(st.__file__).resolve().parents[3]
+    for rel in ("docs/sources/pull.md", "docs/operations/troubleshooting.md"):
+        paragraphs = [" ".join(block.split()) for block in (root / rel).read_text(encoding="utf-8").split("\n\n")]
+        held = [para for para in paragraphs if "an ignored feed carves out" in para]
+        assert held, rel
+        for para in held:
+            assert "On a data stream" in para and "carve-out" in para, (rel, para)
 
 
 async def test_c24_reruns_alone(es) -> None:
@@ -906,7 +1083,8 @@ async def test_c8_every_event_in_the_future_is_info() -> None:
     r = await _run(_target(ahead, _saved({"data_view_pattern": "f-*"})), "data")
     c8 = _c(r, "C8")
     assert c8.status == "info" and c8.remediation is None
-    assert c8.summary == "Every event in 'f-*' is dated in the future. See Future-dated events."
+    assert c8.summary == ("Every event in 'f-*' is dated in the future. Future-dated events counts the "
+                          "ones polling holds back.")
     assert _c(r, "C24").status == "warn"
 
 

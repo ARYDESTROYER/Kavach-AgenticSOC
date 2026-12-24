@@ -430,10 +430,14 @@ function C16View({ ev }: { ev: Ev }) {
 }
 
 /**
- * Round 21 (FIX-X1): C24 Future-dated events, one row per feed: how many of its events are
- * dated more than a minute ahead of the test's time, and the latest. A feed reads by its name
- * on the page when the host passes the feeds, else by its id (plain text). A stored check (no
- * evidence) draws nothing; a pass (none ahead) draws its caption only.
+ * Round 21 (FIX-X1): C24 Future-dated events, one row per feed: how many of the events polling
+ * reads from it are dated more than a minute ahead of the test's time, so held until their
+ * time, and the latest (integration ruling I3: the server counts what polling holds back, each
+ * index once, with "at least" when more than 100 indices hold such events). A feed reads by its
+ * name on the page when the host passes the feeds, else by its id (plain text). A stored check
+ * (no evidence) draws nothing; a pass (none ahead) draws its caption only. When the server
+ * counted none but could not count every index, the count reads "none counted, some may be
+ * held", never a flat 0 (integration verifier V-INGEST-1).
  */
 function C24View({ ev, feeds = [] }: { ev: Ev; feeds?: readonly { id: string; label: string }[] }) {
   const t = useTimeFormat();
@@ -441,27 +445,33 @@ function C24View({ ev, feeds = [] }: { ev: Ev; feeds?: readonly { id: string; la
   if (ev.future_total == null && !Array.isArray(ev.feeds)) return null;
   // Feeds by the names the page shows them under, else their id (SRC2 X12).
   const feedName = (id: string) => feeds.find((f) => f.id === id)?.label || id;
+  // A count the server could not finish is a lower bound; none counted is not none held.
+  const held = (count: unknown, atLeast: unknown) => {
+    if (!atLeast) return n(count);
+    return Number(count) ? `at least ${n(count)}` : 'none counted, some may be held';
+  };
   // Nothing ahead: the caption says so, without a table of zeros.
-  if (!Number(ev.future_total)) {
+  if (!Number(ev.future_total) && !ev.at_least) {
     return (
       <p className="text-xs text-muted-foreground" data-testid="c24-evidence">
-        Events dated in the future: <span className="tabular-nums text-foreground">0</span>
+        Events held back until their time: <span className="tabular-nums text-foreground">0</span>
       </p>
     );
   }
   const rows = arr(ev.feeds).map((f) => [
     feedName(text(f.feed_id)) || 'All data',
     <span key="n" className="tabular-nums">
-      {n(f.future)}
+      {held(f.future, f.at_least)}
     </span>,
     f.latest ? t.dayTime(text(f.latest)) : 'none',
   ]);
   return (
     <div className="space-y-1.5" data-testid="c24-evidence">
       <p className="text-xs text-muted-foreground">
-        Events dated in the future: <span className="tabular-nums text-foreground">{n(ev.future_total)}</span>
+        Events held back until their time:{' '}
+        <span className="tabular-nums text-foreground">{held(ev.future_total, ev.at_least)}</span>
       </p>
-      <EvidenceTable caption="Events dated more than a minute ahead, per feed" head={['Feed', 'Events', 'Latest']} rows={rows} />
+      <EvidenceTable caption="Events polling holds back until their time, per feed" head={['Feed', 'Events', 'Latest']} rows={rows} />
     </div>
   );
 }
@@ -506,7 +516,7 @@ const EVIDENCE_LABELS: Record<string, string> = {
   events_24h: 'Events in 24 hours',
   auth_failures: 'Refused requests',
   path: 'Address',
-  future_total: 'Events dated in the future',
+  future_total: 'Events held back until their time',
 };
 const EVIDENCE_FLAGS: Record<string, string> = {
   port_defaulted: 'No port was given, so the default port is used.',

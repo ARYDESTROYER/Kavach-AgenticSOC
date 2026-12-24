@@ -373,3 +373,39 @@ def test_pull_connector_unaffected() -> None:
     with fallback_clock(T0, "transport"):
         assert ecs_to_ocsf(hit, PREFS).time == 0
         assert RawEvent.from_hit(hit, PREFS).timestamp_millis == 0
+
+
+def test_normalising_a_large_payload_keeps_at_most_two_ocsf_events_alive(monkeypatch) -> None:
+    """Integration finding PERF-1 (ruling I2): each record becomes its event in one pass,
+    so an OCSF event is freed once its RawEvent is built. Holding every OCSF event of the
+    payload until the last record let the cyclic collector rescan a growing heap and
+    roughly doubled the time a large batch held the event loop."""
+    import gc
+    import weakref
+
+    from app.connectors.receivers import common
+
+    live = {"now": 0, "peak": 0}
+
+    def _dead() -> None:
+        live["now"] -= 1
+
+    real = common.generic_to_ocsf
+
+    def _counting(*args, **kwargs):
+        ev = real(*args, **kwargs)
+        live["now"] += 1
+        live["peak"] = max(live["peak"], live["now"])
+        weakref.finalize(ev, _dead)
+        return ev
+
+    monkeypatch.setattr(common, "generic_to_ocsf", _counting)
+    records = [{"@timestamp": "2026-12-22T10:00:00Z", "message": f"m{i}", "source": {"ip": "198.51.100.7"}}
+               for i in range(500)]
+    events = WebhookReceiver(config={}, connector_id="probe")._normalise_records(records, PREFS)
+    gc.collect()
+    assert len(events) == 500
+    assert live["peak"] <= 2, live["peak"]
+    # The public seam still hands back a list a caller can read twice.
+    pairs = WebhookReceiver(config={}, connector_id="probe").normalise_ocsf(records[:3], PREFS)
+    assert isinstance(pairs, list) and len(pairs) == 3 and len(pairs) == len(list(pairs))

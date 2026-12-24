@@ -123,8 +123,15 @@ read position never moves into the future. An event dated in the future, from a 
 clock runs ahead or that writes local time labelled UTC, waits until its time arrives and is
 then read; it is never skipped. Keep this server's clock synchronised: a server clock that
 runs behind delays every event by as much. Test connection's **Future-dated events** check
-counts, for each feed, the events dated more than a minute ahead of this server's clock. A
-read position in the future, which an earlier version could leave or this server's clock
+counts, for each feed, the events polling holds back: those polling reads from the indices
+the feed owns, inside the scope filters, dated more than a minute ahead of this server's
+clock. It counts each index once and the same events as the source page's held-back count.
+An event polling does not read, such as one the scope filters leave out or one in an index an
+ignored feed carves out, is not counted. On a data stream, polling matches feeds against the
+backing index's own name, which a pattern written for the stream does not match, so it reads an
+ignored feed's carve-out there too and the check counts those events (see
+[Known limitations](../releases/known-limitations.md#a-rows-role-comes-from-its-feeds-index-pattern)).
+A read position in the future, which an earlier version could leave or this server's clock
 moving back can cause, reads as a warning in **Poll preview**: polling resumes when the time
 passes it, and events indexed late with earlier times stay searchable in Logs.
 

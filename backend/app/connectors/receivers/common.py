@@ -177,10 +177,19 @@ class PayloadReceiver(PushReceiver):
         """Normalise records that went through :meth:`prepare_records`, with where each
         event's time came from. The ordinal of a record is its index in ``prepared``, so
         a retried payload gives the same event ids."""
+        return list(self._iter_normalised(prepared, prefs))
+
+    def _iter_normalised(
+        self, prepared: list[Any], prefs: Preferences
+    ) -> Iterator[tuple[OCSFEvent, TimeSource]]:
+        """Yield each record's event as it is built (integration finding PERF-1), so a
+        caller that keeps only the :class:`RawEvent` lets each OCSF event go at once
+        instead of holding every one of a large payload. The prefs, the fallback clock
+        and the severity map are read at the first ``next()``, which a caller makes
+        inside any :func:`fallback_clock` block it opened."""
         effective = self._effective_prefs(prefs)
         clock_ms, clock_source = _fallback_time()
         severity_map = self._severity_map()
-        out: list[tuple[OCSFEvent, TimeSource]] = []
         for ordinal, record in enumerate(prepared):
             if not isinstance(record, dict):
                 record = {"message": str(record)}
@@ -203,14 +212,14 @@ class PayloadReceiver(PushReceiver):
                 severity_map=severity_map,
                 fallback_time_ms=fallback,
             )
-            out.append((ev, source))  # type: ignore[arg-type]
-        return out
+            yield ev, source  # type: ignore[misc]
 
     def _normalise_records(
         self, records: list[dict[str, Any]], prefs: Preferences
     ) -> list[RawEvent]:
-        """Normalise decoded records with source mapping + deterministic ids."""
-        return [RawEvent.from_ocsf(ev) for ev, _ in self.normalise_ocsf(self.prepare_records(records), prefs)]
+        """Normalise decoded records with source mapping + deterministic ids, one record
+        at a time: each OCSF event is dropped once its RawEvent exists."""
+        return [RawEvent.from_ocsf(ev) for ev, _ in self._iter_normalised(self.prepare_records(records), prefs)]
 
     def parse(self, payload: bytes | str | dict[str, Any], prefs: Preferences) -> list[RawEvent]:
         """Normalise one pushed payload into a list of :class:`RawEvent`.
