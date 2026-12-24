@@ -791,8 +791,8 @@ export function useStartStack({
   const markHidden = laneHeight > 0 && laneHeight < MARK_MIN_LANE_HEIGHT;
   // While the cards load in one column (a phone), the capability line keeps the room of
   // the two lines a catch-up line usually takes there, so the greeting does not move up
-  // when it arrives.
-  const reserveCatchUp = loading && !showError && columns === 1;
+  // when it arrives (also while the read waits for the conversation list, `waiting`).
+  const reserveCatchUp = (loading || waiting) && !showError && columns === 1;
 
   const cardRef = React.useCallback(
     (index: number) => (el: HTMLButtonElement | null) => {

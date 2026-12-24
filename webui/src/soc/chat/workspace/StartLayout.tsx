@@ -190,10 +190,12 @@ export function StartBody({ stack, variant, className }: StartBodyProps) {
             Retry
           </Button>
         </div>
-      ) : loading ? (
+      ) : loading || waiting ? (
         // The grid's box is reserved from the first frame (D8 (c)): unseen while the read
         // usually lands, then static frames at the tiles' height (Round 21, UIL L2) with a
         // region of the chat wait over them, "Loading suggestions" while it holds the ring.
+        // `waiting` covers the read that has not started (the conversation list unread):
+        // the box is laid out then too, so the docked start does not move when it starts.
         <div className="relative">
           <div
             ref={waiting ? undefined : stack.setSkeletonGrid}
