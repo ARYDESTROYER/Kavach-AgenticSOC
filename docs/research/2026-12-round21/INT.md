@@ -337,3 +337,88 @@ from Vite with a stamp of the same length. The row is in
   not on the merged head). CI runs the same zero stderr rule.
 * Not run in INT: the PostgreSQL lane, the rollback scenarios, the image builds and browser checks
   on the merged head.
+
+## 9. Lanes
+
+SIGNOFF W23 asks INT to run what wave 3 did not. These lanes ran on 2026-12-24 between 06:00 and
+06:13 UTC on the merged tree at `4fca531d`, which differs from the gated head `89b8aeba` only in
+this note and the ledger row. They used the backend interpreter (Python 3.11.18, `pip check`
+clean; it holds `requirements-dev.txt`, a superset of the production set the boot step installs)
+with the proxy and AWS variables unset. No lane exposed a defect, so this section changes no code.
+For the PostgreSQL lane and the rollback scenarios it replaces the "not run" notes in sections 6
+and 8; the image builds, the browser checks on the merged tree and the idle-machine timings are
+still not run here.
+
+### PostgreSQL and Redis acceptance (`postgres-redis`)
+
+* **Server.** PostgreSQL 16.15 (the Ubuntu `16.15-0ubuntu0.24.04.1` binaries in
+  `/usr/lib/postgresql/16/bin`): a scratch cluster made with `initdb` in the round's scratch
+  folder, started with `pg_ctl` on `127.0.0.1:55432`, with the job's role `tlsoc` (superuser, the
+  job's password, SCRAM) and database `tlsoc`, and stopped with `pg_ctl stop -m fast` afterwards.
+  The sandbox runs as root and PostgreSQL refuses root, so the server ran as a mapped unprivileged
+  user (`unshare --user --map-user=1000`); nothing outside the scratch folder changed.
+* **pgvector** is absent and cannot be built here: there is no `vector.control` and there are no
+  server headers (`/usr/include/postgresql/16/server`), so `CREATE EXTENSION vector` answers
+  `extension "vector" is not available`. CI's `pgvector/pgvector:pg16` service image has it.
+* **Redis** 7.0.15 (`/usr/bin/redis-server`) on `127.0.0.1:56379` with no persistence, stopped
+  afterwards.
+
+| Step | Result |
+|---|---|
+| Boot and verify (`STATE_BACKEND=postgres`, `REDIS_URL` set, auth off, Elasticsearch store off) | `/api/health/ready` answered exactly the job's document, `{"status": "ready", "ready": true, "version": "0.2.2", "store_type": "PostgresStateStore", "checks": {"state_store": true}}`. The readiness sentinel count is 1 and Redis answers `PING`. The step's last assertion, a pgvector extension count of 1, reads 0 here and fails for that reason alone; the backend logged it as one warning ("RAG uses JSON cosine") and served |
+| The job's five modules with `POSTGRES_TEST_DB_URL`, `-q -rs` and `--junit-xml` | 31 tests: 29 passed, 2 failed, 0 skipped, 0 errors, in 16 s. By module: `test_postgres_state_acceptance` 7 of 9, `test_postgres_json_nul` 14, `test_postgres_rollback_compat` 3, `test_postgres_runbook_fallback` 1 and `test_postgres_case_json_casts` 4 (FIX A1) |
+| The job's report check | every module executed and nothing skipped; the check fails on the two failures. With those two deselected the same check passes: 29 tests, 0 skipped, 0 failures |
+
+Both failures assert that the extension is installed:
+`test_pgvector_ranking_matches_the_matrix_and_python_paths` (`pgvector_probed(pg_engine) is True`
+reads False) and `test_without_numpy_postgresql_ranks_in_the_database` (`store._pg_native is True`
+reads False). Two more vector tests pass here without reaching the database ranking query, so on
+this server they prove less than they claim: `test_a_float_near_tie_never_hides_the_best_chunk_on_any_path`
+(with no extension its database arm ranks with the in-process matrix) and
+`test_pgvector_ranking_still_refuses_another_embedding_space` (each refusal comes from the dimension
+read before the `<=>` query). Those four need pgvector, and CI is the evidence for them.
+`test_a_store_without_pgvector_on_postgresql_ranks_in_process` is meant to run without it and
+passed.
+
+### Verdict stability gate (`verdict-stability`)
+
+The job's command, `python -m pytest -q -rs tests/test_verdict_stability_gate.py` from `backend`:
+7 passed, 0 skipped, in 8 s.
+
+### Rollback lane (`rollback-lane`)
+
+* **Unit tests**, `python -m unittest scripts.test_rollback_lane -v` from the root: 64 ran, OK,
+  none skipped.
+* **Both scenarios**, the job's command (`scripts/rollback_lane.py --database-url ... --work-dir
+  ...`, no rehearsal flag) against the cluster above: passed in 42 s with 74 ok lines, 37 for each
+  scenario. `backend/requirements.txt` is the same at the pin and at this head, so the previous
+  release ran on the same interpreter, as it does in CI. The lane dropped its scratch databases.
+* **Pinned v0.2.0** (`57eab676`): 0.2.0 booted healthy on 0.2.2's data, with the corpus served
+  and the settings intact, and tolerated and kept the synthetic future data. Its saves dropped the
+  Round 19 case fields (`member_count` reads the retained 5, origin role and routing read not
+  recorded) and the Round 21 selection facts (the selection read says not recorded). The
+  `pattern:` rule, which 0.2.0 compares as a literal, reads back as written and gives the case the
+  runbook again. `runbooks.selection.min_score`, the `events_routing` choices, the
+  9,000-character guidance limit, the Teams channel's `adaptive_card` format, the daily event
+  review's report, its `hunt_run` job row and its 21-day plan history all survived, and the
+  source test report reads back unchanged. These are the readings W3FIX recorded on its branch.
+* **Self-forward** (this checkout as the previous release, on synthetic future data): passed,
+  with every field kept, the selection facts and the Round 19 case fields among them.
+
+### Other offline lanes that Round 21 touched
+
+| Lane | What ran | Result |
+|---|---|---|
+| Hunt evaluation gate | the job's script with `HUNT_CANARY_SEEDS=50` and `HUNT_REQUIRE_LOGS_LANE=1`: the four hunt modules and `test_investigator_logs_corpus.py` | 159 passed, 0 skipped (tool gate 28, planner gate 49, canaries 57, scenario contract 9, investigator logs corpus 16), in 3 min 34 s |
+| Deploy and updater contracts | the invalid `DEMO_MODE` start; `docker compose config` on the standalone file (quiet, JSON with the `jq` check, the service list); `python -m unittest discover -s updater/tests -v` with pydantic 2.6.4 and httpx 0.27.0; `py_compile` of the updater, `build_upgrade_plan.py` and `compose_lifecycle_guard.py` | exit 2 with the expected message; the file is valid, the backend does not depend on the updater and the five services match; 109 tests OK, none skipped; compiles clean |
+| Workflow and shell contracts | `check_ci_contract.py` and its unit tests with the pinned PyYAML 6.0.2; ShellCheck 0.10.0 (the job's checksum verified) under actionlint v1.7.7, built with Go 1.24.7 where the job pins 1.23.6; `bash -n` on every tracked `*.sh` | policy passed for 3 workflows and 3 shipping Dockerfiles, 84 tests OK; actionlint reports nothing; 4 scripts, 0 failed |
+| Python static correctness | ruff 0.12.5, the job's pin, `--select E9,F63,F7,F82` over `backend/app`, `backend/tests`, `updater/agentic_soc_updater` and `scripts` | all checks passed; its 12 warnings name an `E704` code in `noqa` comments of `backend/tests/test_round15_wp4_es_mapping.py`, which Round 21 does not touch |
+| Repository and version contracts | `check_version.py` with `TLSOC_RELEASE_CHANNEL=testing` | consistent, app 0.2.2, docs 0.2 |
+| Help Center and docs | with the pinned MkDocs toolchain: `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `build_key_guides.py --check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,562 chunks, with five breadcrumb warnings that `89b8aeba` prints too (section 6 names one of them); 4 releases, newest update `0.2.2.2026-12`; 18 use cases; 12 ready guides, 2 held, 30 drawings; the bundle built at `/docs/0.2/` and is consistent (app 0.2.2, docs 0.2) |
+| Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1) on a `git archive` of `HEAD`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers |
+| Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable on port 1, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
+
+Not run here: Bootstrap portability needs macOS Bash 3.2, which this sandbox lacks, and Round 21
+does not touch `scripts/bootstrap-updater.sh` or its test; the release image builds need the
+container registries. The backend suite, Vitest, lint, the design gates, the type drift check and
+the Web UI build ran on `89b8aeba` (section 6), and `4fca531d` changes no code.
