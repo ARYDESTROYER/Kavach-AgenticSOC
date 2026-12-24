@@ -687,3 +687,32 @@ def test_measuring_script_makes_every_runbook_new_and_times_it_with_the_collecto
     assert seen == [True, True, True, False, False] and gc.isenabled()
     assert running[0]["full"] == 3 and set(running[0]) >= {"cpu_p50", "cpu_p95", "wall_p95"}
     assert paused[0]["full"] == 2  # an explicit collection still runs while paused
+
+
+def test_measuring_script_releases_each_catalogue_with_its_case() -> None:
+    """SIGNOFF I22 (PERF3-V1). Where the full collections land depends on whether a case's
+    catalogue is still alive while the next one is built; the script releases each right after
+    its call, as a request drops the catalogue it loaded, so no copy outlives its case."""
+    import weakref
+
+    script = _measuring_script()
+
+    class _Catalogue:
+        pass
+
+    refs: list[Any] = []
+    alive_when_made: list[list[bool]] = []
+
+    def make(_n: int) -> _Catalogue:
+        alive_when_made.append([ref() is not None for ref in refs])
+        made = _Catalogue()
+        refs.append(weakref.ref(made))
+        return made
+
+    for collector in (True, False):
+        refs.clear()
+        alive_when_made.clear()
+        script.per_case_on(lambda _item, _catalogue: None, [1, 2, 3], 1, make,
+                           collector=collector)
+        assert alive_when_made == [[], [False], [False, False]]
+        assert all(ref() is None for ref in refs)

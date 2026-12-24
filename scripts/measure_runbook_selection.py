@@ -13,9 +13,10 @@ CPU time and in wall time:
   the first case after a restart or after every runbook changed: a marker added to every summary
   and a rule id that names no case added to every runbook's Applies when, so neither the
   compiled Applies when nor the rest is shared with an earlier copy); the copies are made before
-  the clock starts, and each of these rows is timed with the cyclic garbage collector running,
-  as in service, with the reading paused for each timed call beside it (the full collections
-  that landed in the timed calls are counted);
+  the clock starts and each is released right after its case, as a request drops the catalogue
+  it loaded, and each of these rows is timed with the cyclic garbage collector running, as in
+  service, with the reading paused for each timed call beside it (the full collections that
+  landed in the timed calls are counted);
 * Settings Compare over 500 stored cases with all four methods (``compare_cases``);
 * a match preview over 500 cases under Weighted score (``_match_preview_cases``), and the largest
   gap a 10 ms ``asyncio`` probe sees while that preview runs in a worker thread, beside the
@@ -176,10 +177,13 @@ def per_case(fn: Callable[[Any], Any], items: Sequence[Any], rounds: int) -> lis
 def per_case_on(fn: Callable[[Any, Any], Any], items: Sequence[Any], rounds: int,
                 make: Callable[[int], Any], *, collector: bool = True) -> list[dict[str, float]]:
     """:func:`per_case` with a catalogue ``make(n)`` built for each case before its clock starts
-    (``n`` counts every case of every round). ``collector``: the cyclic garbage collector runs as
-    it does in service, so the full collections that the cache entries' objects bring about land
-    in the timed calls (each round counts them, ``full``); ``False`` pauses it for each timed call,
-    which leaves out every collection, the copies' garbage included."""
+    (``n`` counts every case of every round) and released right after its call, before the next
+    one is built, as a request drops the catalogue it loaded (SIGNOFF I22, PERF3-V1: whether the
+    old catalogue is still alive while the next is built moves where the collections land).
+    ``collector``: the cyclic garbage collector runs as it does in service, so the full
+    collections that the cache entries' objects bring about land in the timed calls (each round
+    counts them, ``full``); ``False`` pauses it for each timed call, which leaves out every
+    collection, the copies' garbage included."""
     out = []
     made = 0
     timing = [False]
@@ -209,6 +213,7 @@ def per_case_on(fn: Callable[[Any, Any], Any], items: Sequence[Any], rounds: int
                     timing[0] = False
                     if not collector:
                         gc.enable()
+                catalogue = None  # released with its case
             out.append({"cpu_p50": statistics.median(cpu), "cpu_p95": _pct(cpu, 0.95),
                         "wall_p50": statistics.median(wall), "wall_p95": _pct(wall, 0.95),
                         "full": full[0]})
