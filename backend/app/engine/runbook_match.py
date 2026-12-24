@@ -52,7 +52,8 @@ import re
 import weakref
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Callable, Generic, Iterable, Literal, Mapping, Sequence, TypeVar
+from typing import (Any, Callable, Collection, Generic, Iterable, Literal, Mapping, Sequence,
+                    TypeVar)
 
 from ..models import (
     SEVERITY_LEVELS,
@@ -570,32 +571,49 @@ DEFINITION_CACHE_MAX = 4096
 #: the Demo overlay fit many times over).
 DEFINITION_CONTENT_MAX = 1024
 _ABSENT = object()
-#: The small sets compiled forms compare with ``isdisjoint`` (a runbook's entity types, its
-#: techniques' base ids and tactics), one object per distinct value (:func:`_shared_set`).
-_SHARED_SETS: dict[frozenset[Any], frozenset[Any]] = {}
-_SHARED_SETS_MAX = 4096
+#: The small immutable values compiled forms hold, one object per distinct value
+#: (:func:`_shared`).
+_SHARED: dict[Any, Any] = {}
+_SHARED_MAX = 4096
+_T = TypeVar("_T")
+
+
+def _shared(value: _T) -> _T:
+    """``value`` (a frozenset, or a tuple of text), the same object for every compiled form that
+    holds an equal one: both are immutable, so sharing one changes nothing a reader sees. Few
+    runbooks differ in these small values (the criteria they state, their entity types, verdicts
+    and statuses, their techniques' base ids and tactics), so a catalogue holds a handful of each
+    rather than one per runbook, for the collector to track and for the next collection to count
+    towards (SIGNOFF I22). Bounded by :data:`_SHARED_MAX`, emptied when full."""
+    try:
+        found = _SHARED.get(value)
+    except TypeError:  # a value that cannot be hashed is kept as it is
+        return value
+    if found is not None and type(found) is type(value):
+        return found  # type: ignore[no-any-return]
+    if len(_SHARED) >= _SHARED_MAX:
+        _SHARED.clear()
+    _SHARED[value] = value
+    return value
 
 
 def _shared_set(values: Iterable[Any]) -> frozenset[Any]:
-    """``frozenset(values)``, the same object for every compiled form whose set holds the same
-    values (a frozenset is immutable, so sharing it changes nothing a reader sees). Few runbooks
-    differ in these sets, so a catalogue holds a handful of them for the collector to track
-    rather than one per runbook. Bounded by :data:`_SHARED_SETS_MAX`, emptied when full."""
-    found = frozenset(values)
-    shared = _SHARED_SETS.get(found)
-    if shared is not None:
-        return shared
-    if len(_SHARED_SETS) >= _SHARED_SETS_MAX:
-        _SHARED_SETS.clear()
-    return _SHARED_SETS.setdefault(found, found)
+    """``frozenset(values)``, shared with every compiled form whose set holds the same values
+    (:func:`_shared`)."""
+    return _shared(frozenset(values))
 
 
-def _keys(values: Iterable[Any]) -> dict[Any, None]:
+#: What a compiled form holds for no values: one empty frozenset that every form shares (it is
+#: immutable, and ``value in`` reads it as it reads a dictionary of keys).
+_NO_KEYS: frozenset[Any] = frozenset()
+
+
+def _keys(values: Iterable[Any]) -> Collection[Any]:
     """``values`` as a dictionary of keys, for a compiled form that only asks whether a value is
     one of them (``value in keys``, as fast as a frozenset's): a dictionary of text keys is one
-    the cyclic collector never tracks, where a frozenset is always tracked (SIGNOFF I22). Never
-    written to after it is built."""
-    return dict.fromkeys(values)
+    the cyclic collector never tracks, where a frozenset is always tracked (SIGNOFF I22). No
+    values: the one shared empty set, :data:`_NO_KEYS`. Never written to after it is built."""
+    return dict.fromkeys(values) or _NO_KEYS
 
 
 class _Entry(weakref.ref):
@@ -645,12 +663,15 @@ class DefinitionCache(Generic[_K, _V]):
     it is built never files its value under the content it no longer has."""
 
     __slots__ = ("_build", "_snapshot", "_entries", "_max", "_by_content", "_content",
-                 "_content_max", "_gone", "builds")
+                 "_content_max", "_gone", "_with_snapshot", "builds")
 
-    def __init__(self, build: Callable[[_K], _V], snapshot: Callable[[_K], tuple[Any, ...]],
+    def __init__(self, build: Callable[..., _V], snapshot: Callable[[_K], tuple[Any, ...]],
                  max_entries: int = DEFINITION_CACHE_MAX, *, by_content: bool = False,
-                 content_max: int = DEFINITION_CONTENT_MAX) -> None:
+                 content_max: int = DEFINITION_CONTENT_MAX, with_snapshot: bool = False) -> None:
         self._build = build
+        #: ``build(definition, snapshot)`` rather than ``build(definition)``: a build that hands
+        #: part of its snapshot on (the selection cache gives the compiled Applies when its own).
+        self._with_snapshot = with_snapshot
         self._snapshot = snapshot
         entries: dict[int, _Entry] = {}
         self._entries = entries
@@ -683,7 +704,8 @@ class DefinitionCache(Generic[_K, _V]):
             except TypeError:  # a value that cannot be hashed: this definition skips the layer
                 shared = False
         if value is _ABSENT:
-            value = self._build(definition)
+            value = (self._build(definition, snapshot) if self._with_snapshot
+                     else self._build(definition))
             self.builds += 1
             if shared and self._snapshot(definition) == snapshot:
                 content = self._content
@@ -698,6 +720,29 @@ class DefinitionCache(Generic[_K, _V]):
         entry.kept = snapshot
         entry.value = value
         entries[key] = entry
+        return value
+
+    def by_content(self, definition: _K, snapshot: tuple[Any, ...]) -> _V:
+        """The value for ``definition`` whose snapshot is ``snapshot`` (equal to what
+        ``snapshot(definition)`` gives), from the content table, or built and filed there,
+        without an entry of its own: for a caller that keeps the value inside its own (the
+        selection cache's compiled form holds the compiled Applies when), so the definition
+        costs that caller one entry, not two. A later :meth:`get` for the definition finds the
+        value by its content. ``by_content`` caches only."""
+        try:
+            value = self._content.get(snapshot, _ABSENT)
+            hashable = True
+        except TypeError:  # a value that cannot be hashed: build it, as :meth:`get` would
+            value, hashable = _ABSENT, False
+        if value is _ABSENT:
+            value = (self._build(definition, snapshot) if self._with_snapshot
+                     else self._build(definition))
+            self.builds += 1
+            if hashable and self._snapshot(definition) == snapshot:
+                content = self._content
+                if len(content) >= self._content_max:
+                    content.clear()
+                content[snapshot] = value
         return value
 
     def __len__(self) -> int:
@@ -730,18 +775,17 @@ class CompiledCriteria:
 
     names: tuple[str, ...]
     always: bool
-    rule_literals: Mapping[str, None]
+    rule_literals: Collection[str]
     rule_literal_list: tuple[str, ...]
     rule_patterns: tuple[str, ...]
-    mitre_ids: Mapping[str, None]
-    mitre_parents: Mapping[str, None]
+    mitre_ids: Collection[str]
     entity_types: frozenset[str]
     severity_rank: int
-    source_ids: Mapping[str, None]
-    source_types: Mapping[str, None]
+    source_ids: Collection[str]
+    source_types: Collection[str]
     verdicts: tuple[str, ...]
     statuses: tuple[str, ...]
-    tags: Mapping[str, None]
+    tags: Collection[str]
     min_event_count: int
     has_rule_ids: bool
 
@@ -754,20 +798,19 @@ def _compile_criteria(definition: Any) -> CompiledCriteria:
     mitre_ids = _keys(t for t in (technique_id(w) for w in mitre_wanted) if t is not None)
     sources = [s.strip() for s in aw.sources]
     return CompiledCriteria(
-        names=tuple(present_criteria(aw)),
+        names=_shared(tuple(present_criteria(aw))),
         always=bool(aw.always),
         rule_literals=_keys(v for v in literals if isinstance(v, str)),
         rule_literal_list=tuple(literals),
         rule_patterns=tuple(patterns),
         mitre_ids=mitre_ids,
-        mitre_parents=_keys(t for t in mitre_ids if "." not in t),
         entity_types=_shared_set(aw.entity_types),
         severity_rank=(_SEVERITY_RANK[aw.severity_at_least or "info"]
                        if aw.severity_at_least is not None else 0),
         source_ids=_keys(s for s in sources if s and not s.startswith("type:")),
         source_types=_keys(s[5:] for s in sources if s.startswith("type:")),
-        verdicts=tuple(aw.verdicts),
-        statuses=tuple(s.strip() for s in aw.statuses),
+        verdicts=_shared(tuple(aw.verdicts)),
+        statuses=_shared(tuple(s.strip() for s in aw.statuses)),
         tags=_keys(t.strip().casefold() for t in aw.any_tags if t.strip()),
         min_event_count=int(aw.min_event_count or 0),
         has_rule_ids=bool(aw.rule_ids),
@@ -821,7 +864,9 @@ def _state(name: str, criteria: CompiledCriteria, probe: _CaseProbe) -> int:
         if have is None:
             return _PENDING
         for t in have:
-            if t in criteria.mitre_ids or ("." in t and t.split(".")[0] in criteria.mitre_parents):
+            # A parent the runbook names covers its sub-techniques; the base id holds no dot, so
+            # it is one of the runbook's ids exactly when it is one of its parents.
+            if t in criteria.mitre_ids or ("." in t and t.split(".")[0] in criteria.mitre_ids):
                 return _MATCHED
         return _MISSED
     if name == "entity_types":

@@ -44,7 +44,8 @@ import weakref
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
-from typing import Any, AsyncIterator, Awaitable, Callable, Iterable, Mapping, NamedTuple, Sequence, TypeVar
+from typing import (Any, AsyncIterator, Awaitable, Callable, Collection, Iterable, Mapping,
+                    NamedTuple, Sequence, TypeVar)
 
 from ..models import (
     CaseSelectionFacts,
@@ -71,7 +72,9 @@ from .runbook_match import (
     MatchResult,
     _CaseProbe,
     _check,
+    _CRITERIA_CACHE,
     _keys,
+    _shared,
     _shared_set,
     case_facts_from_case,
     case_facts_from_cluster,
@@ -799,16 +802,14 @@ def _technique_factor(case_techniques: Sequence[tuple[str, str]], runbook_techni
     return best
 
 
-def _rule_split(rule_ids: Iterable[str]) -> tuple[Mapping[str, None], tuple[str, ...]]:
+def _rule_split(rule_ids: Iterable[str]) -> tuple[Collection[str], tuple[str, ...]]:
     """A runbook's rule ids as the rule factor compares them (:func:`_scored_member`): the
     literals under :func:`norm_rule` (a dictionary of keys, which the cyclic collector never
     tracks, SIGNOFF I22) and the ``pattern:`` entries. A case rule value is a rule hit when its
     :func:`norm_rule` form is one of the literals or a pattern matches it. Called once per
     compiled runbook (:func:`_compile_selection`), so it keeps no cache of its own."""
     literals, patterns = split_rule_entries(rule_ids)
-    wanted = _keys(norm_rule(r) for r in literals)
-    wanted.pop("", None)
-    return wanted, tuple(patterns)
+    return _keys(normed for normed in (norm_rule(r) for r in literals) if normed), tuple(patterns)
 
 
 #: The priority factor of each priority, one object per value (a factor is immutable): a
@@ -858,7 +859,7 @@ class _SelectionRunbook:
 
     criteria: CompiledCriteria
     gate_names: tuple[str, ...]
-    rule_wanted: Mapping[str, None]
+    rule_wanted: Collection[str]
     rule_patterns: tuple[str, ...]
     techniques: tuple[str, ...]
     technique_bases: frozenset[str]
@@ -868,6 +869,11 @@ class _SelectionRunbook:
     doc_tf: Mapping[str, int]
     doc_length: int
     doc_terms: frozenset[str]
+
+
+#: How many leading values of :func:`_selection_snapshot` are Applies when's, in the order of
+#: :func:`runbook_match._criteria_snapshot` (a test holds the two together).
+_CRITERIA_FIELDS = 10
 
 
 def _selection_snapshot(definition: Any) -> tuple[Any, ...]:
@@ -885,12 +891,18 @@ def _selection_snapshot(definition: Any) -> tuple[Any, ...]:
             tuple(definition.retrieval_queries or ()))
 
 
-def _compile_selection(definition: Any) -> _SelectionRunbook:
+def _compile_selection(definition: Any,
+                       snapshot: tuple[Any, ...] | None = None) -> _SelectionRunbook:
+    """``snapshot``: ``definition``'s :func:`_selection_snapshot`, as the cache took it; its first
+    ten values are the compiled Applies when's snapshot (:func:`runbook_match._criteria_snapshot`),
+    so the compiled Applies when is taken from that cache's content table under them, without an
+    entry of its own (this form holds it), and its key shares their tuples (SIGNOFF I22)."""
     from collections import Counter
-    from types import MappingProxyType
 
     aw = definition.applies_when
-    criteria = compiled_criteria(definition)
+    if snapshot is None:
+        snapshot = _selection_snapshot(definition)
+    criteria = _CRITERIA_CACHE.by_content(definition, snapshot[:_CRITERIA_FIELDS])
     wanted, patterns = _rule_split(aw.rule_ids)
     techniques = _runbook_techniques(definition)
     priority = int(definition.priority)
@@ -898,26 +910,28 @@ def _compile_selection(definition: Any) -> _SelectionRunbook:
                            tuple(definition.retrieval_queries or ()), tuple(aw.rule_ids or ()),
                            techniques)
     # Built from the counter's items, not copied from the counter itself, so the counts are a
-    # dictionary the collector never tracks (the same keys, in the same order).
+    # dictionary the collector never tracks (the same keys, in the same order). It is never
+    # written to after this, like every other value here (I22: a read-only proxy around it was
+    # one more object per runbook for the collector).
     tf = dict(Counter(toks).items())
     return _SelectionRunbook(
         criteria=criteria,
-        gate_names=tuple(name for name in criteria.names if name in _GATE_CRITERIA),
+        gate_names=_shared(tuple(name for name in criteria.names if name in _GATE_CRITERIA)),
         rule_wanted=wanted,
         rule_patterns=patterns,
         techniques=techniques,
         technique_bases=_shared_set(t.split(".")[0] for t in techniques),
         technique_tactics=_shared_set(tactic for t in techniques for tactic in _tactics_of(t)),
-        tactics_by_technique=tuple(_tactics_of(t) for t in techniques),
+        tactics_by_technique=_shared(tuple(_tactics_of(t) for t in techniques)),
         priority_factor=_priority_factor(priority),
-        doc_tf=MappingProxyType(tf),  # read only: one value may serve several definitions
+        doc_tf=tf,
         doc_length=len(toks),
         doc_terms=frozenset(tf),
     )
 
 
 _SELECTION_CACHE: DefinitionCache[Any, _SelectionRunbook] = DefinitionCache(
-    _compile_selection, _selection_snapshot, by_content=True)
+    _compile_selection, _selection_snapshot, by_content=True, with_snapshot=True)
 
 
 def _selection_runbook(definition: Any) -> _SelectionRunbook:
@@ -1136,10 +1150,19 @@ def _document_words(title: str, summary: str, use_when: str, queries: Sequence[s
                         *(_technique_words(t) for t in techniques), *_rule_id_words(rule_ids)]
     out: list[str] = []
     for part in parts:
-        out.extend(tokens(part))
+        out.extend(_text_tokens(part) if type(part) is str else tokens(part))
         if len(out) >= DOC_MAX_TOKENS:
             break
     return tuple(out[:DOC_MAX_TOKENS])
+
+
+@lru_cache(maxsize=4096)
+def _text_tokens(text: str) -> tuple[str, ...]:
+    """:func:`tokens` of one text, kept by text (SIGNOFF I22): a runbook whose summary or rules
+    changed tokenizes only what changed again, its title, Use when, queries and technique names
+    being texts it held before. Thread safe: ``lru_cache`` guards its own structure, and the value
+    is an immutable tuple."""
+    return tuple(tokens(text))
 
 
 @lru_cache(maxsize=1024)

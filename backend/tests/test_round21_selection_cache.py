@@ -220,11 +220,13 @@ def test_a_compiled_runbook_leaves_few_objects_for_the_collector() -> None:
     """SIGNOFF I22 (PERF2-V2). Under definition churn every compiled runbook stays alive in the
     caches, so every object it holds that the cyclic collector tracks is one more for each full
     collection to visit and one more towards the next. Compiling a runbook new to the process
-    through both caches leaves at most eight such objects per runbook (the two entries, the two
-    compiled forms, the read-only document counts and the document's term set; the I13 caches
-    left 44: each entry's copied lists, its tuple, its own callback closure and cell, and the
-    compiled forms' frozensets): a snapshot is a tuple of atomic values, the entries of a cache
-    share one callback, and a compiled form holds dictionaries of keys and shared sets."""
+    for selection leaves at most six such objects per runbook (now about four: its entry,
+    the two compiled forms and the document's term set; the I13 caches left 44: each entry's
+    copied lists, its tuple, its own callback closure and cell, a second entry for the compiled
+    Applies when, the compiled forms' frozensets and a read-only proxy): a snapshot is a tuple of
+    atomic values, the entries of a cache share one callback, the compiled Applies when inside a
+    selection form needs no entry of its own, and a compiled form holds dictionaries of keys and
+    shared small values."""
     entries = perf._catalogue()  # noqa: SLF001
     for item in _new_content(entries, "warm"):  # the shared sets and factors exist already
         RS._selection_runbook(item.definition)  # noqa: SLF001
@@ -240,7 +242,7 @@ def test_a_compiled_runbook_leaves_few_objects_for_the_collector() -> None:
     gc.collect()
     added = len(gc.get_objects()) - before
     assert RS._SELECTION_CACHE.builds and len(RS._SELECTION_CACHE) == len(fresh)  # noqa: SLF001
-    assert added <= 8 * len(fresh), f"{added / len(fresh):.2f} tracked objects per runbook"
+    assert added <= 6 * len(fresh), f"{added / len(fresh):.2f} tracked objects per runbook"
 
 
 class _Reads:
@@ -273,6 +275,24 @@ def test_a_compiled_form_reads_only_what_its_snapshot_names(snapshot: Any, build
         read: set[str] = set()
         build(_Reads(entry.definition, read))
         assert read and read <= named, (entry.id, read - named)
+
+
+def test_the_selection_snapshot_begins_with_the_criteria_snapshot() -> None:
+    """The selection cache files the compiled Applies when under the first values of its own
+    snapshot (SIGNOFF I22), so those must be the criteria snapshot, value for value, for every
+    runbook of the CI catalogue and for a copy of each with every Applies when list edited."""
+    for entry in perf._catalogue():  # noqa: SLF001
+        edited = entry.definition.model_copy(deep=True)
+        aw = edited.applies_when
+        for values in (aw.rule_ids, aw.mitre, aw.entity_types, aw.sources, aw.verdicts,
+                       aw.statuses, aw.any_tags):
+            values.append("x")
+        aw.min_event_count, aw.severity_at_least, aw.always = 3, "high", not aw.always
+        for definition in (entry.definition, edited):
+            selection = RS._selection_snapshot(definition)  # noqa: SLF001
+            criteria = RM._criteria_snapshot(definition)  # noqa: SLF001
+            assert selection[:RS._CRITERIA_FIELDS] == criteria  # noqa: SLF001
+            assert len(criteria) == RS._CRITERIA_FIELDS  # noqa: SLF001
 
 
 def _same(one: Any, two: Any) -> bool:
