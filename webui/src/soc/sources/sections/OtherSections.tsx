@@ -6,7 +6,9 @@
  * native severity ladder (blank is "not declared", the 0 to 100 identity) and, for a push
  * source, the severity values a preset seeded (Round 21, SRC-D8), with Remove. A source never
  * holds both (integration ruling I1): beside severity values the ladder field is disabled with one
- * sentence saying why, and Remove enables it.
+ * sentence saying why, and Remove enables it. A source an earlier version saved with both reads by
+ * its severity values and ignores the ladder maximum (ruling I12); the section says so beside that
+ * stored value, with Clear, and says a save of any other value beside the values is refused (I11).
  */
 import * as React from 'react';
 
@@ -17,7 +19,9 @@ import { Label } from '@/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import { Switch } from '@/ui/switch';
 
-import type { SourceDraft } from '../draft';
+import type { SourceInstance } from '@/lib/types';
+
+import { draftCeiling, type SourceDraft } from '../draft';
 import { SectionShell } from './SectionShell';
 
 const ENTITY_OPTIONS: { value: string; text: string }[] = [
@@ -157,12 +161,20 @@ const LADDER_HELD_SENTENCE =
   'Severity values already read on the 0 to 100 scale, so this source takes no ladder maximum. Remove them to set one.';
 
 /**
- * NP-1: a source an earlier version saved with a ladder maximum beside its severity values (the
- * server leaves it as it is until a save changes either). The field stays enabled so it can be
- * cleared, which the server's refusal of any other change asks for.
+ * Ruling I12 (NP-1): the ladder maximum an earlier version saved beside the severity values, while
+ * the field still holds it. The server leaves the pair as it is until a save changes either, and
+ * reads the source by its values, so the maximum is ignored; Clear sends an explicit null.
  */
-const LADDER_HELD_BOTH_SENTENCE =
-  "An earlier version saved this ladder maximum beside the severity values. It is applied after them, so this source's events read at the wrong severity. Clear it, or remove the severity values.";
+const LADDER_IGNORED_SENTENCE =
+  'An earlier version saved this ladder maximum beside the severity values. It is ignored while severity values are set.';
+
+/** Ruling I11: any other ladder maximum beside severity values, which a save refuses. */
+const LADDER_REFUSED_SENTENCE =
+  'A source with severity values takes no ladder maximum, so saving this value is refused. Clear it, or remove the severity values.';
+
+/** Ruling I11: the field cleared beside severity values while the saved source still holds a ladder maximum. */
+const LADDER_CLEARED_SENTENCE =
+  'Severity values already read on the 0 to 100 scale, so this field stays empty. Save to clear the ladder maximum saved before.';
 
 export function SeveritySection({
   draft,
@@ -171,24 +183,47 @@ export function SeveritySection({
   suggested,
   push,
   mapError,
+  saved,
 }: Props & {
   suggested?: number | null;
   /** A push source: its severity values are shown (never for a pull source, which refuses them). */
   push?: boolean;
   /** The server's refusal of the severity values (`422 source_severity_map_invalid`). */
   mapError?: string | null;
+  /**
+   * The stored source this draft edits (absent in the Add flow). Its ladder maximum and severity
+   * values are read on every render, not latched at mount, so a save that changes them is read
+   * here without a remount (ruling I11).
+   */
+  saved?: Pick<SourceInstance, 'config' | 'severity_scale_max'> | null;
 }) {
   const ids = React.useId();
   const values = push ? severityValueMap(draft.config) : [];
   // Ruling I1: severity values and a ladder maximum are never both on a source.
   const held = values.length > 0;
-  // NP-1: a ladder an earlier version saved beside the values. Once seen, the field stays enabled
-  // for this section's life, so clearing it never disables the field under the caret.
-  const bothNow = held && draft.severityScaleMax.trim() !== '';
-  const [heldBoth, setHeldBoth] = React.useState(bothNow);
-  if (bothNow && !heldBoth) setHeldBoth(true);
+  // Ruling I12 (NP-1): the stored source holds both, as an earlier version could save it.
+  const savedLadder = saved?.severity_scale_max ?? null;
+  const savedBoth = Boolean(push && saved && savedLadder != null && severityValueMap(saved.config ?? {}).length > 0);
+  const typed = draft.severityScaleMax.trim();
+  // The held sentence only while the field still holds the stored value (ruling I11).
+  const ignored = held && savedBoth && typed !== '' && draftCeiling(draft) === savedLadder;
+  let heldSentence: string | null = null;
+  if (held) {
+    if (ignored) heldSentence = LADDER_IGNORED_SENTENCE;
+    else if (typed !== '') heldSentence = LADDER_REFUSED_SENTENCE;
+    else heldSentence = savedBoth ? LADDER_CLEARED_SENTENCE : LADDER_HELD_SENTENCE;
+  }
+  // Beside the values the field is disabled, unless it holds a value to clear or the stored
+  // source still holds a ladder maximum (the field then stays enabled while it is cleared, so
+  // focus never drops under the caret).
+  const enabled = !held || savedBoth || typed !== '';
   const scaleRef = React.useRef<HTMLInputElement>(null);
   const [removed, setRemoved] = React.useState(false);
+  const [cleared, setCleared] = React.useState(false);
+  let status = '';
+  if (removed && !values.length) status = 'Severity values removed. Save to keep the change.';
+  // Said only while the stored source still holds the ladder maximum, so a save ends it.
+  else if (cleared && savedBoth && held && typed === '') status = 'Ladder maximum cleared. Save to keep the change.';
   return (
     <SectionShell id="severity" title="Severity">
       <div className="space-y-1.5">
@@ -203,13 +238,33 @@ export function SeveritySection({
           value={draft.severityScaleMax}
           onChange={(e) => onChange({ ...draft, severityScaleMax: e.target.value })}
           className="w-32 tabular-nums"
-          aria-describedby={held ? `${ids}-scale-held ${ids}-scale-help` : `${ids}-scale-help`}
-          disabled={readOnly || (held && !heldBoth)}
+          aria-describedby={heldSentence ? `${ids}-scale-held ${ids}-scale-help` : `${ids}-scale-help`}
+          disabled={readOnly || !enabled}
         />
-        {held ? (
-          <p id={`${ids}-scale-held`} className="text-xs leading-relaxed text-foreground">
-            {bothNow ? LADDER_HELD_BOTH_SENTENCE : LADDER_HELD_SENTENCE}
-          </p>
+        {heldSentence ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p id={`${ids}-scale-held`} className="text-xs leading-relaxed text-foreground">
+              {heldSentence}
+            </p>
+            {ignored && !readOnly ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-label="Clear ladder maximum"
+                onClick={() => {
+                  // An empty field saves as an explicit null, which the server accepts (NP-1).
+                  onChange({ ...draft, severityScaleMax: '' });
+                  // The button leaves with its sentence: focus moves to the field, which stays
+                  // enabled while the stored source holds the ladder maximum.
+                  setCleared(true);
+                  window.requestAnimationFrame(() => scaleRef.current?.focus());
+                }}
+              >
+                Clear
+              </Button>
+            ) : null}
+          </div>
         ) : null}
         <p id={`${ids}-scale-help`} className="text-xs leading-relaxed text-muted-foreground">
           The highest value this source puts in its severity field. Leave it blank for a 0 to 100 scale. Each severity is projected as
@@ -249,7 +304,7 @@ export function SeveritySection({
         </div>
       ) : null}
       <p className="sr-only" role="status" aria-live="polite">
-        {removed && !values.length ? 'Severity values removed. Save to keep the change.' : ''}
+        {status}
       </p>
     </SectionShell>
   );

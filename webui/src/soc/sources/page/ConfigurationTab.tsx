@@ -237,7 +237,7 @@ export function ConfigurationTab({
         ) : null}
         <FieldMappingSection draft={draft} onChange={setDraft} hints={hints} defaults={defaults} readOnly={readOnly} push={!pull} />
         <CorrelationSection draft={draft} onChange={setDraft} readOnly={readOnly} />
-        <SeveritySection draft={draft} onChange={setDraft} readOnly={readOnly} push={!pull} />
+        <SeveritySection draft={draft} onChange={setDraft} readOnly={readOnly} push={!pull} saved={source} />
       </div>
 
       {!readOnly ? (

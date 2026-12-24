@@ -4,14 +4,29 @@
  * event as Critical; the server refuses both (`422 source_severity_map_invalid`), and the Severity
  * section disables the ladder field beside the values with one sentence saying why, then enables it
  * once the values are removed.
+ *
+ * Rulings I11 and I12: a source an earlier version saved with both reads by its severity values and
+ * ignores the ladder maximum. The section reads the stored source on every render (the source page
+ * does not remount it after a save), says the held sentence with Clear only while the field holds
+ * the stored value, says any other value is refused at save, and reads an empty field as it should.
  */
 import * as React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ConnectorManifest, SourceInstance } from '@/lib/types';
 
-import { draftFrom, type SourceDraft } from '../../draft';
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('@/lib/api-sources', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api-sources')>()),
+  saveSourceAtomic: vi.fn(),
+}));
+
+import { ApiError } from '@/lib/api';
+import { saveSourceAtomic, type SourceSaveRequest } from '@/lib/api-sources';
+
+import { draftFrom, draftKey, type SourceDraft } from '../../draft';
+import { ConfigurationTab } from '../../page/ConfigurationTab';
 import { SeveritySection } from '../OtherSections';
 
 const HOOK = {
@@ -25,23 +40,50 @@ const HOOK = {
 
 const WHY = 'Severity values already read on the 0 to 100 scale, so this source takes no ladder maximum. Remove them to set one.';
 
-const HELD_BOTH =
-  "An earlier version saved this ladder maximum beside the severity values. It is applied after them, so this source's events read at the wrong severity. Clear it, or remove the severity values.";
+const IGNORED = 'An earlier version saved this ladder maximum beside the severity values. It is ignored while severity values are set.';
+const REFUSED =
+  'A source with severity values takes no ladder maximum, so saving this value is refused. Clear it, or remove the severity values.';
+const CLEARED = 'Severity values already read on the 0 to 100 scale, so this field stays empty. Save to clear the ladder maximum saved before.';
+/** The server's refusal (`422 source_severity_map_invalid`, `routes_source_test.SEVERITY_MAP_WITH_LADDER_MESSAGE`). */
+const SERVER_BOTH =
+  'Severity values already read on the 0 to 100 scale, so this source cannot also have a severity ladder maximum. Remove the severity values or clear the ladder maximum.';
 
-function draft(config: Record<string, unknown>, ceiling: number | null = null): SourceDraft {
-  const src: SourceInstance = {
+const VALUES = { '1': 50, '2': 30, '*': 10 };
+
+function source(config: Record<string, unknown>, ceiling: number | null = null): SourceInstance {
+  return {
     id: 'wh-1',
     source_type: 'webhook',
     ingest_mode: 'push_http',
+    display_name: 'Webhook',
+    enabled: true,
     config,
     severity_scale_max: ceiling,
+    updated_at: '2026-12-24T00:00:00Z',
   } as SourceInstance;
-  return draftFrom(HOOK, src);
 }
 
-function Harness({ initial, push = true, suggested }: { initial: SourceDraft; push?: boolean; suggested?: number }) {
+function draft(config: Record<string, unknown>, ceiling: number | null = null): SourceDraft {
+  return draftFrom(HOOK, source(config, ceiling));
+}
+
+function Harness({
+  initial,
+  push = true,
+  suggested,
+  saved,
+}: {
+  initial: SourceDraft;
+  push?: boolean;
+  suggested?: number;
+  saved?: SourceInstance | null;
+}) {
   const [d, setD] = React.useState(initial);
-  return <SeveritySection draft={d} onChange={setD} push={push} suggested={suggested} />;
+  return <SeveritySection draft={d} onChange={setD} push={push} suggested={suggested} saved={saved} />;
+}
+
+function describedBy(field: HTMLElement): string[] {
+  return field.getAttribute('aria-describedby')?.split(' ') ?? [];
 }
 
 describe('SeveritySection beside severity values (ruling I1)', () => {
@@ -66,22 +108,63 @@ describe('SeveritySection beside severity values (ruling I1)', () => {
     expect(field).toHaveValue('10');
   });
 
-  it('lets a ladder an earlier version saved beside the values be cleared (NP-1)', async () => {
-    render(<Harness initial={draft({ severity_value_map: { '1': 50, '*': 10 } }, 10)} />);
+  it('opens a source saved with both on the held sentence and Clear (I12)', () => {
+    const stored = source({ severity_value_map: VALUES }, 10);
+    render(<Harness initial={draftFrom(HOOK, stored)} saved={stored} />);
     const field = screen.getByLabelText('Severity ladder maximum');
     expect(field).toBeEnabled();
     expect(field).toHaveValue('10');
-    const why = screen.getByText(HELD_BOTH);
-    expect(field.getAttribute('aria-describedby')?.split(' ')).toContain(why.id);
+    const held = screen.getByText(IGNORED);
+    expect(describedBy(field)).toContain(held.id);
+    expect(screen.getByRole('button', { name: 'Clear ladder maximum' })).toHaveTextContent('Clear');
     expect(screen.queryByText(WHY)).toBeNull();
+    expect(screen.queryByText(REFUSED)).toBeNull();
+  });
+
+  it('clears the held value with Clear, keeps the field and says an empty field is right (I11)', async () => {
+    const stored = source({ severity_value_map: VALUES }, 10);
+    render(<Harness initial={draftFrom(HOOK, stored)} saved={stored} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear ladder maximum' }));
+    const field = screen.getByLabelText('Severity ladder maximum');
+    expect(field).toHaveValue('');
+    expect(field).toBeEnabled();
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(describedBy(field)).toContain(screen.getByText(CLEARED).id);
+    expect(screen.queryByText(IGNORED)).toBeNull();
+    expect(screen.queryByText(WHY)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear ladder maximum' })).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('Ladder maximum cleared. Save to keep the change.');
+  });
+
+  it('says the held sentence only while the field holds the stored value (I11)', () => {
+    const stored = source({ severity_value_map: VALUES }, 10);
+    render(<Harness initial={draftFrom(HOOK, stored)} saved={stored} />);
+    const field = screen.getByLabelText('Severity ladder maximum');
     field.focus();
     fireEvent.change(field, { target: { value: '' } });
-    // The field keeps focus while it is cleared (a field disabled under the caret drops it),
-    // and the sentence says the source now takes no ladder maximum.
+    // The field keeps focus while it is cleared (a field disabled under the caret drops it).
     expect(field).toBeEnabled();
     expect(field).toHaveFocus();
-    expect(screen.getByText(WHY)).toBeInTheDocument();
-    expect(screen.queryByText(HELD_BOTH)).toBeNull();
+    expect(screen.getByText(CLEARED)).toBeInTheDocument();
+    expect(screen.queryByText(WHY)).toBeNull();
+    // A value the person types is not the one an earlier version saved.
+    fireEvent.change(field, { target: { value: '8' } });
+    expect(screen.queryByText(IGNORED)).toBeNull();
+    expect(describedBy(field)).toContain(screen.getByText(REFUSED).id);
+    expect(screen.queryByRole('button', { name: 'Clear ladder maximum' })).toBeNull();
+    // The stored value typed back reads as held again, however it is written.
+    fireEvent.change(field, { target: { value: '10.0' } });
+    expect(screen.getByText(IGNORED)).toBeInTheDocument();
+    expect(screen.queryByText(REFUSED)).toBeNull();
+  });
+
+  it('says a ladder beside values is refused when no stored source holds it (Add flow)', () => {
+    render(<Harness initial={draft({ severity_value_map: VALUES }, 10)} />);
+    const field = screen.getByLabelText('Severity ladder maximum');
+    expect(field).toBeEnabled();
+    expect(describedBy(field)).toContain(screen.getByText(REFUSED).id);
+    expect(screen.queryByText(IGNORED)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear ladder maximum' })).toBeNull();
   });
 
   it('keeps the field for a push source without values and for a pull source', () => {
@@ -93,5 +176,112 @@ describe('SeveritySection beside severity values (ruling I1)', () => {
     render(<Harness initial={draft({ severity_value_map: { '1': 50 } })} push={false} />);
     expect(screen.getByLabelText('Severity ladder maximum')).toBeEnabled();
     expect(screen.queryByText(WHY)).toBeNull();
+  });
+});
+
+/**
+ * The source page as it holds the Configuration tab: the stored source and the draft live above
+ * the tab, a save hands back the stored source and a fresh draft, and the tab is not remounted.
+ * The save is the server's never-both rule with NP-1's leave-it rule (`refuse_severity_map_with_ladder`).
+ */
+function PageHarness({ initial }: { initial: SourceInstance }) {
+  const [stored, setStored] = React.useState(initial);
+  const seed = React.useMemo(() => draftFrom(HOOK, stored), [stored]);
+  const [d, setD] = React.useState(seed);
+  return (
+    <ConfigurationTab
+      source={stored}
+      manifest={HOOK}
+      draft={d}
+      setDraft={setD}
+      dirty={draftKey(d) !== draftKey(seed)}
+      onDiscard={() => setD(seed)}
+      onSaved={(updated) => {
+        if (updated) {
+          setD(draftFrom(HOOK, updated));
+          setStored(updated);
+        }
+      }}
+      onReload={vi.fn()}
+      canManage
+      demo={false}
+      hints={{}}
+      typeLabel="Webhook"
+    />
+  );
+}
+
+function serverSave(initial: SourceInstance) {
+  let stored = initial;
+  const bodies: SourceSaveRequest[] = [];
+  vi.mocked(saveSourceAtomic).mockImplementation(async (body) => {
+    bodies.push(body);
+    const map = (body.config as Record<string, unknown>).severity_value_map;
+    const usable = Boolean(map && typeof map === 'object' && Object.keys(map).length);
+    const ladder = body.severity_scale_max ?? null;
+    const unchanged =
+      JSON.stringify(map ?? null) === JSON.stringify(stored.config.severity_value_map ?? null) &&
+      ladder === stored.severity_scale_max;
+    if (usable && ladder != null && !unchanged) {
+      throw new ApiError(422, 'Unprocessable', { detail: { code: 'source_severity_map_invalid', message: SERVER_BOTH } });
+    }
+    stored = { ...stored, config: body.config as Record<string, unknown>, severity_scale_max: ladder, updated_at: 'saved' };
+    return { ok: true, sources: [stored] };
+  });
+  return bodies;
+}
+
+describe('the Configuration tab on a source saved with both (I11, I12)', () => {
+  beforeEach(() => {
+    vi.mocked(saveSourceAtomic).mockReset();
+  });
+
+  const section = () => within(document.getElementById('severity') ?? document.body);
+
+  it('refuses a new value typed after the held one is cleared, with the server sentence', async () => {
+    const stored = source({ severity_value_map: VALUES }, 10);
+    const bodies = serverSave(stored);
+    render(<PageHarness initial={stored} />);
+    const field = screen.getByLabelText('Severity ladder maximum');
+    expect(section().getByText(IGNORED)).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: '' } });
+    expect(section().getByText(CLEARED)).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: '8' } });
+    expect(section().getByText(REFUSED)).toBeInTheDocument();
+    expect(section().queryByText(IGNORED)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The source could not be saved.');
+    expect(alert).toHaveTextContent(SERVER_BOTH);
+    expect(bodies.at(-1)?.severity_scale_max).toBe(8);
+    // Nothing was saved: the field still holds what was typed, and says so.
+    expect(field).toHaveValue('8');
+    expect(section().getByText(REFUSED)).toBeInTheDocument();
+  });
+
+  it('saves a cleared ladder as an explicit null, then shows no held sentence, also when reopened', async () => {
+    const stored = source({ severity_value_map: VALUES }, 10);
+    const bodies = serverSave(stored);
+    const { unmount } = render(<PageHarness initial={stored} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear ladder maximum' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toHaveProperty('severity_scale_max', null);
+    expect(bodies[0].config).toHaveProperty('severity_value_map', VALUES);
+    // The same tab, not remounted, reads the stored source the save returned.
+    const field = screen.getByLabelText('Severity ladder maximum');
+    await waitFor(() => expect(field).toBeDisabled());
+    expect(section().getByText(WHY)).toBeInTheDocument();
+    for (const sentence of [IGNORED, CLEARED, REFUSED]) expect(section().queryByText(sentence)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear ladder maximum' })).toBeNull();
+    expect(section().getByRole('status')).toHaveTextContent(/^$/);
+    // Reopened on the saved source: the same reading.
+    unmount();
+    render(<PageHarness initial={{ ...stored, severity_scale_max: null }} />);
+    expect(screen.getByLabelText('Severity ladder maximum')).toBeDisabled();
+    expect(section().getByText(WHY)).toBeInTheDocument();
+    expect(section().queryByText(IGNORED)).toBeNull();
   });
 });
