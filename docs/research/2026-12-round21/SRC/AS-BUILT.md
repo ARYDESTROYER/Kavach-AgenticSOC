@@ -907,13 +907,15 @@ the stale list.
   you opened it."; on this build both saves landed inside the held window (7.8 and 8.2 seconds), the
   second carried the first save's revision, no conflict, and the line read "No unsaved changes"
   before and after the reload.
-* **Seen on the way, not changed** (Round 19 code, outside I19). `SourcePage`'s re-seed effect
-  compares the draft with the new seed, so a newer list from someone else (not a save on this
-  page) never re-seeds an unedited draft: the header reads the new source while the Configuration
-  fields keep the old values and the line reads "Unsaved changes", and a save from there would
-  write those old values over the other change with the new revision. Confirmed on the base tree
-  with a scratch test. The fix is to compare the draft with the previous seed (`lastSeed`) before
-  re-seeding; it is for a ruling.
+* **The re-seed effect, fixed in the second round** (Round 19 code; VSRC1-2, see below). As built
+  first, `SourcePage`'s re-seed effect compared the draft with the new seed, so a fresh read never
+  re-seeded an unedited draft. Its reach was wider than "a newer list from someone else": the
+  page's own header Turn off, once its reload landed, left the Configuration tab reading "Unsaved
+  changes" with no edit and the Turned on switch on, and a rename saved from there sent `enabled:
+  true` with the fresh revision, so the server answered 200 and the source was silently turned back
+  on; and the 409 alert's Reload, whose copy says "Reloading shows their changes and drops yours",
+  left the stale fields in place once the list landed, so a save from there wrote them over the
+  other change.
 * **I20, the preview of a type change** (`engine/receiver_test.py`, `parse_preview` only). A preview
   by source id whose draft changes the type now reads a copy of the saved source with the draft's
   config, its type and the first ingest mode that type takes, as a transient source is read; a
@@ -924,3 +926,66 @@ the stale list.
   `("high", 3)` (it read `("critical", 3)` before). The fix stays inside `parse_preview`, so this is
   not an API-only note; `reference/api.md` says nothing about type changes in a preview and is
   unchanged.
+
+### I19 and I17 to I20, second round (2026-12-24)
+
+The SRC verifier's first round (`VSRC1-1` to `VSRC1-3`) found I19 only partly met. Three commits on
+`r21/p3-src` (`9dd504ff`, `d45ab8c6`, `d3f2cfe1`) close VSRC1-1, VSRC1-2 and one more gap found on
+the way; VSRC1-3 is outside this track's files and left open (below). I17, I18 and I20 were confirmed
+fixed and are unchanged.
+
+* **VSRC1-2, an unedited draft follows a fresh read** (`9dd504ff`, `SourcePage.tsx`). The re-seed
+  effect now compares the draft with the previous seed (`lastSeed`): a draft that still reads it is
+  unedited and takes the fresh source, an edited draft keeps its edits. It is a layout effect, so
+  "Unsaved changes" never flashes between the two renders. The I19 block's mock server now answers
+  the header's saves too and gives someone else's change a revision of its own. Tests, all three
+  failing on the page before: Turn off whose reload lands reads "No unsaved changes" with Turned on
+  off, and the next rename saves `enabled: false`; someone else's newer list re-seeds an unedited
+  draft and keeps an edited one; after a 409, Reload shows their name once the list lands and the
+  next save carries their revision.
+* **VSRC1-1, the header's saves feed the saved reading** (`d45ab8c6`, `SourcePage.tsx`, ruling I19).
+  Turn on, Turn off and Make primary save through `api.upsertSource`, which answers with the saved
+  source, but the page only awaited its reload, so the window I19 closes for the Configuration save
+  stayed open after a header save: the next rename sent the revision from before Turn off with
+  `enabled: true` and got 409 `source_changed`. The header save now hands what it returned to
+  `useSavedSource` before its reload. An unedited draft takes the saved source; an edited draft keeps
+  its edits and takes what the action saved (Turned on, Primary source), so a later save never undoes
+  it. Tests, both failing before: Turn off with a reload that never lands reads Disabled at once and
+  the next rename carries the Turn off revision with `enabled: false`; Make primary with an edited
+  draft keeps the rename, checks Primary source, and the save carries its revision.
+* **Found on the way: `can_browse` in the saved reading** (`d3f2cfe1`, `SourcePage.tsx`, I19).
+  `POST /api/sources` answers without `can_browse`, which `GET /api/sources` computes from the
+  source's type, so straight after a save the page read it as absent and More actions lost Open in
+  Logs until the reload landed, or for good when it failed (the page before I19 read the list and
+  kept it). `useSavedSource` keeps the list's value when the answer has none: it depends only on the
+  type, which a save never changes. The mock server now answers saves without `can_browse`, as the
+  route does; the test (More actions still lists Open in Logs after a save whose reload never lands)
+  fails before.
+* **In the browser** (the seeded Demo's backend with Demo mode off, one webhook source, Playwright).
+  On the page before these commits: Turn off with the list read aborted kept the header on Listening
+  and the rename sent the revision from before Turn off and got 409; Turn off with the read landing
+  read "Unsaved changes" with no edit and the rename stored `enabled: true`; after a 409, Reload left
+  the old name in the field with "Unsaved changes"; a save with the list read held dropped Open in
+  Logs from More actions. On this build: the header read Disabled at once with "No unsaved changes"
+  and the switch off, and the rename carried the Turn off revision with `enabled: false` and was
+  stored off, with the read aborted and with it landing; after a 409, Reload showed "Renamed by
+  someone else" with "No unsaved changes" and the next save carried their revision (200); and More
+  actions kept Open in Logs while the read was held.
+* **Left open, outside this track's files: VSRC1-3** (`connectors/receivers/formats.py`). A JSON
+  integer too large for a float as a severity value (a 1 followed by 400 zeros) makes
+  `_map_value` raise `OverflowError`, so a save answers 500 where `1e400` answers 422
+  `source_severity_map_invalid`; the Console's I18 rule reads the value as unusable (JSON gives
+  `Infinity`). The fix (catch the overflow, or refuse an integer outside 0 to 1000 before `float()`)
+  and its golden table case belong to `formats.py`, which this track may not change; the case is not
+  in `severity-values.contract.json` because the backend test would fail on it until then. For a
+  ruling.
+* **Left open, Round 19 behaviour: an edited draft and someone else's change.** The Configuration
+  save sends the `updated_at` of the source the page reads at the moment of the save, not of the
+  source the draft was seeded from. So when someone else's change lands in the list while the draft
+  is edited (the draft rightly keeps its edits), the save carries their revision and is not refused:
+  the draft's other fields, read before their change, are written over it. Confirmed with a scratch
+  test on the base page (fcefb16b) and on this build: an edited rename saved after someone else
+  turned the source off sent their revision with `enabled: true`, stored it on, and showed no
+  conflict. The fix would keep the revision the draft was seeded from and send that; it is not one
+  of the I17 to I20 rulings or the verifier's findings, so it is for a ruling.
+
