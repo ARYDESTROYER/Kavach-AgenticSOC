@@ -118,3 +118,18 @@ findings and refuted 2 (SEAM-1, REC-3). Rulings for the fix tracks:
 | I8 | TST-1, TST-2 and TST-4 are fixed as their verifiers describe. |
 | I9 | Only the merge step regenerates the knowledge corpus, the Console map and the generated types; the tracks do not commit them. |
 | I10 | REC-3 is refuted as a release defect; REC indexes the research folder's README (SIGNOFF, WAVE2, WAVE3, W3FIX, INT and the package folders). |
+
+## Rulings on what the integration left open (2026-12-24)
+
+The integration merged its four fix tracks at `89b8aeba` with every gate green, ran the lanes and
+the browser checks, and recorded what stayed open in `INT.md` sections 8 to 10 (head `f07c089d`).
+Rulings:
+
+| Id | Ruling |
+|---|---|
+| I11 | NEW-1 is fixed before release, as its verifier describes: the Severity section keeps the ladder maximum it saw when it opened, says the held sentence only while the field still holds that value, says for any other value that a source with severity values takes no ladder maximum, and reads an empty field as it should be. A test clears the held value, types a new one and checks the sentence and the save. |
+| I12 | NP-1. A source that already holds both severity values and a ladder maximum reads as the refusal sentence says: while it holds a usable severity value map, its ladder maximum is ignored wherever a level is read, through the one per-source ceiling resolver, and the stored configuration is not rewritten. The Severity section says the held ladder maximum is ignored and offers to clear it. Saves keep the I1 rule and NP-1's leave-it-as-it-is rule. The pages, the SRC records and the known limitation say a source holding both reads by its severity values. No repair on load. |
+| I13 | RBS D-20. A performance track brings the selection code within SPEC 11's design targets on an idle machine without changing any output: picks, scores, explanations, reasons and the selection record stay byte-identical on the tune split, holdout 1, holdout 2 and a differential test against the code as it stands at `f07c089d`. G1 to G11 are run again and must read exactly as `RBS/AS-BUILT.md` records. The measuring script is committed. If a target cannot be met without changing an output, the track stops at the best identical result and the known limitation states the figures. |
+| I14 | The Explain hover line's axe `region` reading goes to ROADMAP. It is a best-practice rule, not a WCAG criterion, no budgeted check opens a hover line, and the Explain kit predates Round 21. It is not a known limitation. |
+| I15 | The Cases route header reading (104 ms against 100 in one run, then 90, 84 and 83 ms) stays in `INT.md` only. Three repeats are inside the budget, so it is not a known limitation. |
+| I16 | REC follows the I11 to I13 track. Besides PLAN 5.11 and `INT.md` section 8, it reconciles `INT.md` section 6 with the five breadcrumb warnings the knowledge check prints, copies the second verifiers' verdicts from the workflow record, marks `UIL/AS-BUILT.md`'s Chat at phone width note as superseded by `INT.md` section 10.4, and rewords the D-20 limitation with the figures I13 leaves. |
