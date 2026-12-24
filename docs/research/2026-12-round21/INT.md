@@ -670,3 +670,304 @@ For REC:
 * **Entry ledger.** `3d125c18` adds 0 B to the entry (310,261 B, the row in `ENTRY-LEDGER.md`).
 * **Not run here**: the image builds (the registries are blocked). Everything else W23 lists has
   now run on the merged tree.
+
+## 11. Rulings I11 to I13
+
+SIGNOFF I11 to I13 sent what the integration left open to two tracks: the severity section and a
+source holding both severity values and a ladder maximum (I11, I12), and the runbook selection
+timings (I13, RBS D-20). This section records the tracks, their verifiers, the merge on
+`08248fa4`, the gates on the merged head and what REC still has. It ran on 2026-12-24 between
+10:30 and 13:21 UTC.
+
+### 11.1 The two tracks
+
+| Track | Rulings | Branch, head | Commits, in order |
+|---|---|---|---|
+| perf | I13 (RBS D-20) | `r21/p2-perf`, `9cb7290b` | `f5582c4a` freeze every selection output in a pinned digest before the performance work; `3a4f3f3c` compile each runbook once and decide Rules without building explanations; `d555ffb3` test the compiled runbook caches and commit the D-20 measuring script; `ba014fd9` let the matcher's purity guard admit weakref; `be0c8691` and `966a459b` the RBS as-built note; `964700a1` PERF-V2, read a definition's list again when it is edited in place; `2da68502` PERF-V1, share a compiled runbook between definitions of the same content; `9cb7290b` the second round in the RBS as-built note |
+| sev | I11 (NEW-1), I12 (NP-1) | `r21/p2-sev`, `4d0bbb67` | `992d2331` a source holding severity values ignores its ladder maximum; `dd18d41d` the Severity section reads the stored source on every render; `46a411ec` the feeds page says a source holding both reads by its severity values; `55de3bd0` SRC as-built note and the corrected section 8 limitation; `f2e1686e` NEW-SEV-1, the parse preview reads a saved source with the draft's config; `9ceecced` NEW-SEV-2, the Severity section reads the saved source until the list reload lands; `4d0bbb67` the SRC as-built note on both follow-ups |
+
+* **perf.** `runbook_match.DefinitionCache` holds each runbook's compiled Applies when
+  (`CompiledCriteria`) and what Weighted score, Similar description and AI picks read of it
+  (`runbook_select._SelectionRunbook`), keyed by the definition object through a weak reference
+  and, since PERF-V1, by its content; Rules evaluates in full only the runbooks that match. Every
+  output is pinned by `tests/runbook_selection_digest.py` (SHA-256 `8623d544...` over 13,246
+  records, computed from `08248fa4` before any engine change) and held by
+  `test_round21_selection_identity.py`; `tests/test_round21_selection_cache.py` (26 tests) holds
+  the mechanisms; `scripts/measure_runbook_selection.py` is the committed measuring script. The
+  record is `RBS/AS-BUILT.md` sections 40 to 43.
+* **sev.** `engine/priority.reads_by_severity_values` is true for a receiver type holding a usable
+  severity value map, and `declared_severity_scale_max` then returns the default ceiling, so the
+  one resolver and its native-ladder half agree: such a source reads by its values wherever a level
+  is read, with no rewrite and no repair on load. The parse preview of a saved source reads a copy
+  carrying the draft's config. The Severity section reads the stored source (the one the save
+  returned, until the list reload lands) and offers **Clear** for a held ladder maximum. The
+  record is `SRC/AS-BUILT.md`, "I11 and I12 (2026-12-24)"; the page is
+  `docs/sources/feeds-mapping.md`.
+
+### 11.2 The verifiers' verdicts
+
+The step that started this merge received the severity track's two verdicts and the perf track's
+work only through its branch and records, and the second severity verdict reached it cut off
+inside VSEV2-2. What follows quotes what arrived and names what did not; REC copies the missing
+text from the workflow record, as section 3 asks for the earlier tracks.
+
+**Severity, first verifier** (`p2/verify-sev-1/`): I12 and I11 both **fixed**.
+
+* I12: "Stored held-both sources now read by their severity values everywhere, and pull sources
+  and receivers without a usable map read exactly as before. I12 is fixed. The one regression it
+  introduces is NEW-SEV-1 below." With only the new gate reverted, 43 tests fail.
+* I11: "The latch is gone (commit dd18d41d)." and "Fixed in substance, with one minor transient
+  (NEW-SEV-2): in the real SourcePage the stored source updates only after the list reload, which
+  the test harness does not model."
+* New, both minor and both fixed in the second round: **NEW-SEV-1**, "A parse preview by source id
+  whose draft removes the severity values from a source holding both now reads the stored ladder
+  as ignored, so its levels no longer match what the source reads once that draft is saved"
+  (`f2e1686e`); **NEW-SEV-2**, "Between a successful save that clears the held ladder and the
+  source list reload, the Severity section still reads the pre-save stored source" (`9ceecced`).
+  Each fix has a test that failed before it: `('low', 1) == ('critical', 4)`, and 2 failed and 8
+  passed in `SeveritySection.test.tsx`.
+
+**Severity, second verifier** (`p2/verify-sev-2/`, with a real browser at 1440 px on its branch):
+I12 and I11 both **fixed**.
+
+* I12: "The stored score is now the band the value names, and every reader of the stored score
+  follows it." End to end through `POST /api/ingest` on a held-both Suricata source with a ladder
+  of 10: "stored severities were 90/90/90 (all Critical) before and 50/30/10 after", and NEW-SEV-1
+  matched what ingest stored for priorities 1 to 4.
+* I11: the held, refused, cleared and I1 sentences, Clear and the explicit-null save checked in the
+  browser ("80 ms later the field was disabled with the I1 sentence, the same after the reload,
+  and the same reopened"); "One minor test-scoping issue and one rare reading mismatch are listed
+  as new problems."
+* **VSEV2-1** (minor, `SeveritySection.test.tsx`): "The Configuration tab cases' `section()` helper
+  never finds the Severity section. It looks up document.getElementById('severity'), but
+  SectionShell gives the section the id `source-section-severity`, so the helper quietly falls back
+  to document.body." With the fallback made a throw, the three Configuration tab cases fail.
+  Confirmed on the merged tree: line 255 reads `document.getElementById('severity') ??
+  document.body`, and `SectionShell.tsx` sets `` id={`source-section-${id}`} ``.
+* **VSEV2-2** (minor, `OtherSections.tsx`): "The Console decides that a source holds both with
+  severityValueMap, which accepts any entry with a finite number. The server's I12 reading and its
+  refusal use clean_severity_value_map, which drops keys that fail SEVERITY_MAP_KEY_RE and values
+  outside 0 to 1000." The text that arrived stops there ("For a stored map with no usable entry
+  beside a ladder, the server applies th"), so its consequence, evidence and fix are not in this
+  note. Confirmed on the merged tree: `severityValueMap` filters on `Number.isFinite` only, and
+  `clean_severity_value_map` (`connectors/receivers/formats.py`) also drops keys outside
+  `SEVERITY_MAP_KEY_RE` and values `_map_value` refuses. Only an earlier build or a direct config
+  write can store such a map.
+
+**Perf, first verifier** (`p2/verify-perf-1/`): its words did not reach this step. The track's
+record says: "The verifier confirmed the three I13 items (outputs identical, targets met, gates
+unchanged) and raised three new problems" (`RBS/AS-BUILT.md` section 43): PERF-V1, a catalogue
+decoded again compiled every runbook again where `08248fa4`'s content-keyed cache stayed warm
+(fixed in `2da68502`); PERF-V2, a list edited in place kept serving the stale compiled form (fixed
+in `964700a1`); PERF-V3, process (below). Its scratch folder holds its differential on both trees,
+two outputs of 240,631,476 B each, identical under `cmp`; the pinned digest reproduced under two
+seeds (`8623d544...`, 13,246 records); its gate script's output, identical on both trees
+(`gates-old.txt`, `gates-new.txt`); and a broad run of 3,169 passed and 1 skipped
+(`broad-tests.txt`).
+
+**Perf, second verifier** (`p2/verify-perf-2/`): its verdict did not reach this step. Its scratch
+folder shows two differential pairs, `08248fa4` against the track head, each byte-identical under
+`cmp` (185,259,490 B over 7,149 records, and 34,526,096 B), its G1 to G11 script printing the same
+on both trees (`gates2-old.txt`, `gates2-new.txt`), and a broad run of 2,674 passed and 1 skipped
+(`order-run.txt`). On the merged tree the digest test passes, so the outputs are those of
+`08248fa4`.
+
+### 11.3 The merge
+
+Each track merged with `git merge --no-ff`, in the order the task sets, one merge commit each:
+
+| Step | Track | Branch head | Merge commit | Conflicts |
+|---|---|---|---|---|
+| 1 | perf | `9cb7290b` | `762c00b5` | none |
+| 2 | sev | `4d0bbb67` | `c1d13137` | none |
+
+The two tracks touch disjoint files (the perf track the selection engine, its tests,
+`tests/test_runbook_model.py`, the measuring script and `RBS/AS-BUILT.md`; the severity track
+`engine/priority.py`, `engine/receiver_test.py`, `engine/severity_levels.py`, their tests, the
+Severity section, `docs/sources/feeds-mapping.md` and `SRC/AS-BUILT.md`), so no file needed a
+second reading. The generators ran from the round worktree after both merges:
+
+| Generator | Result | Commit |
+|---|---|---|
+| `scripts/build_app_knowledge.py` | 2 chunks changed (`sources/feeds-mapping#severity-values:2` and `:3`, the I12 paragraph), still 1,562 chunks; `--check` current | `0a87e300` |
+| `npm run gen:console-map` | no change | none |
+| `npm run check:types` (`TLSOC_PYTHON` set to the backend interpreter) | no drift, 358 paths | none |
+| `scripts/build_release_notes.py --check` | current, 4 releases, newest update `0.2.2.2026-12` | none |
+
+PERF-V3's process items, as merged:
+
+* **The red intermediate commit.** `3a4f3f3c` fails the matcher's purity guard until `ba014fd9`.
+  The merge is `--no-ff` and keeps the track's history; squashing the two would rewrite a branch
+  others have read, which the house rules forbid. Both merge parents and the merged head are
+  green.
+* **D-52** (`weakref` in the purity guard's allowed imports) and **D-56** (the caches stay
+  lock-free) are merged as built. Ratifying them, or allowing `threading` and a lock as the track
+  describes, is the sign-off's (section 11.8).
+
+No seam needed a code change: section 11.5 explains the two failures and the one strict run that
+read over.
+
+### 11.4 Gates on the merged head
+
+Every gate below ran on `0a87e300`, the merged head; this note's commit after it changes no code.
+
+| Gate | Result |
+|---|---|
+| Backend, the full suite with the proxy and AWS variables unset (`-o addopts="" -q -p no:cacheprovider -rfE`, 10:36 to 11:47 UTC) | 18,934 collected: 18,891 passed, 42 skipped, 1 failed, 0 errors, in 4,238 s; 77 more collected than INT's 18,857 (29 in the perf track's two new files, 48 in the severity track's), with the same 42 skips. The failure is `test_round3_wave5_isolation.py::test_stale_nrt_ledger_total_never_erases_current_run_cost` (section 11.5) |
+| Backend, the full suite again (12:19 to 13:06 UTC), beside the same suite on a `git archive` copy of `08248fa4` started at the same moment, both with `--durations=60` | merged head: 18,934 collected: 18,892 passed, 42 skipped, 0 failed, 0 errors, in 2,805 s, exit 0. `08248fa4`: 18,857 collected: 18,809 passed, 47 skipped, 1 failed, in 2,882 s; its failure is `test_round21_selection_perf.py::test_compare_500_under_bound` ("compare took 11.67 s" against the CI bound of 10 s), the bound I13 brings the code inside. The copy skips 5 more than the worktree; it is an export, not a checkout |
+| The first run's slow stretch alone (101 files, collection indices 15,100 to 17,970, `--durations=30`, 11:49 to 11:55 UTC) | 2,954 collected: 2,953 passed, 1 failed, in 339 s; the failure is `test_rule_filter_feed_fields.py::test_an_index_created_after_the_list_was_read_is_scoped` (section 11.5), and the first run's failing test passed (1.79 s) |
+| Runbook selection gate (`test_runbook_selection_gate.py`, the 12 `test_round21_selection_*` files and `test_runbook_selection_verdict_pressure.py`) | 14 files, 736 passed: INT's 707 over 12 files and the 29 tests of the two new files |
+| The perf track's named set (the above, `test_runbook_match.py`, `test_runbook_match_preview.py` and `test_runbook_model.py`) | 1,084 passed, as `RBS/AS-BUILT.md` section 43 records |
+| The severity track's named set (`test_source_upsert_presets.py`, `test_preset_severity_bands.py`, `test_receiver_checks.py`, `test_parse_preview_presets.py`, `test_round21_int_seams.py`) | 153 passed, as `SRC/AS-BUILT.md` records |
+| Ruff fatal set (`E9,F63,F7,F82`) over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`, `scripts` | clean (ruff 0.16.9) |
+| Rollback lane unit tests (`python -m unittest scripts.test_rollback_lane` from the root, backend interpreter) | 64 ran, OK |
+| `npm run build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, `0a87e300c3d41d31102477684f49deeb0cd98624`, `2026-12-24T10:41:53Z`) | clean, 3,907 modules, no warnings |
+| `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` | 43 of 43 |
+| `npm run test:strict` (stamped build in place) | first run (11:59 to 12:08 UTC): 1,079 files, 12,957 passed, 1 skipped, 0 failed, and the stderr rule failed on four act warnings from `InvestigationReads.test.tsx` (section 11.5); second run (12:08 to 12:19 UTC): the same counts, nothing on stderr, exit 0 |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run gates` | all passed: 37 tokens, contrast on 430 axes in both themes, no new arbitrary text size or raw hex, chart ramps separable for 3 dichromacies, 365 login accent composites |
+| `npm run check:types` | no drift (358 paths) |
+| `npm run docs:check` | consistent, app 0.2.2, docs 0.2 |
+| `scripts/check_version.py` | consistent, app 0.2.2, docs 0.2 (with and without `TLSOC_RELEASE_CHANNEL=testing`) |
+| `scripts/check_docs.py` | passed, 103 public pages |
+| `scripts/check_ci_contract.py` | passed, 3 workflows, 3 shipping Dockerfiles |
+| `build_app_knowledge.py --check` | current, 1,562 chunks, with the five breadcrumb warnings `89b8aeba` prints |
+| `build_release_notes.py --check` | current, 4 releases, newest update `0.2.2.2026-12` |
+| `build_key_guides.py --check` | current, 12 ready guides, 2 held, 30 drawings |
+| `build_hunt_usecases.py --check` | current, 18 use cases |
+| Dash check on every line added since `dfbcd6bf` and since `08248fa4`, images left out, and on every commit message since `08248fa4` | 0 em or en dashes |
+| Spine check against `dfbcd6bf` (`engine/case_manager.py`, `engine/risk.py`, `engine/signatures.py`) | no change |
+
+Not run here: the PostgreSQL lane, the rollback scenarios, the image builds and a browser pass on
+the merged head. The severity track's second verifier checked the Severity section in a real
+browser on its branch; the perf track changes no Console file; the merge adds 0 B to the entry
+(section 11.6).
+
+### 11.5 Failures and readings that are not merge seams
+
+* **The first full run's failure and its 70 minutes.**
+  `test_stale_nrt_ledger_total_never_erases_current_run_cost` gives its second investigation
+  `caps.timeout_seconds = 1` and a provider whose second investigator call sleeps 5 s, so it passes
+  only if the router, the selection and the first priced investigator call finish inside that
+  second. In the first run the cap fired first ("exceeded caps.timeout_seconds=1s; capping to human
+  (accounted partial cost=0)"), the case kept the stale total and `0.001239 > 0.001239` failed. It
+  passed 3 of 3 alone (2.5 s), in the stretch rerun (1.79 s) and in both runs of the pair. The same
+  run took 4,238 s against 2,805 s and 2,882 s for the pair: between 80 and 94 percent it crossed
+  about 2,650 tests in 30 minutes, much of it with the process idle in its event loop (`py-spy
+  dump`: the main thread in `EpollSelector.select` inside a test, the executor threads idle; 3 s of
+  CPU in 11 minutes), where the pair crossed the same stretch in about 7 minutes. The pair shows the
+  merge is not the cause: the two durations are equal within 77 s, the base's the longer. What held
+  the loop idle in that one run was not found.
+* **`test_rule_filter_feed_fields.py::test_an_index_created_after_the_list_was_read_is_scoped`**
+  (FIX, wave 1) fails in about one run in five of its file, on `08248fa4` as on the merged head: on
+  the `git archive` copy of `08248fa4`, 2 of 8 file runs; on the merged head 1 of 3, then 1 of 10
+  and 3 of 15. Alone it passes 15 of 15, so it depends on the cases before it in its file. Neither
+  track touches the test, `connectors/elastic.py` or `engine/log_explore.py`. Two readings were
+  tried in a scratch copy and are not the cause: reading the index list again when it was fetched
+  in the same millisecond as the later window end (`fetched <= fresh_after_ms` in
+  `log_explore.index_list_with_time`) made the file worse (more of its cases fail), and clearing the
+  two process caches keyed on the client's `id()` (`elastic._FIELD_CAPS`,
+  `log_explore._INDEX_LISTS`) before each case still failed 2 of 20 runs. Its owner should find the
+  shared state; it passed in all three full runs here, where CI runs it.
+* **The strict suite's first run** failed the zero stderr rule on four "An update to
+  SelectItemText inside a test was not wrapped in act(...)" warnings, all from
+  `InvestigationReads.test.tsx`, "lists the reads with their result, kinds, Cited badge and only
+  the links the route sent". That case ends with `await axe(container)`, the mechanism `89b8aeba`
+  fixed for the Runbooks settings case (section 5): the run selector's Radix `Select` updates its
+  item text after the case's last act, and under load the update lands while axe awaits. Section 8
+  recorded it once on the console track; this is the second sighting and the first on a merged
+  head. Neither track touches the file, and the second strict run had nothing on stderr. A fix at
+  the owning case (wait for the select to settle inside Testing Library's async wrapper before axe)
+  is for its owner.
+
+### 11.6 Entry chunk
+
+Stamped as CI builds it, with the full `npm run build`: **310,261 B** on `0a87e300`, the same as
+`89b8aeba` and `3d125c18`, 8,725 B inside the 318,986 B budget and under the 400,000 B ceiling. The
+perf track changes no Console file; the severity track's Severity section and Configuration tab
+changes are in the lazy source page chunk. The row is in `ENTRY-LEDGER.md`.
+
+### 11.7 Runbook selection timings (RBS D-20), before and after
+
+"Before" is section 10.6 (the code of `08248fa4`, idle machine, a scratch script on the CI test's
+inputs). "After" is `scripts/measure_runbook_selection.py --rounds 3` on the merged head, run from
+`backend` between 11:58 and 11:59 UTC with nothing else running (load average 0.23 before, 0.53
+after, on 4 CPUs), the same 212-runbook catalogue and 120 inputs with the caches warmed on 10. CPU
+and wall time agree within 0.02 ms on every per case row.
+
+| Measure | Before p50 | Before p95 | After p50 | After p95 | Target |
+|---|---|---|---|---|---|
+| Every method's code path (`select_all`, the case Compare), per case | 6.35 to 6.38 ms | 6.68 to 6.73 ms | 1.89 to 1.91 ms | 2.25 to 2.29 ms | 4 ms p95 for B, C and D; 10 ms for the case Compare |
+| Rules alone (`select`) | 2.41 ms | 2.46 to 2.47 ms | 0.20 ms | 0.24 ms | well under 1 ms |
+| Weighted score alone | 5.80 to 5.81 ms | 5.97 to 6.03 ms | 1.55 ms | 1.81 to 1.82 ms | 4 ms p95 |
+| Similar description alone | 5.71 to 5.74 ms | 5.89 to 5.92 ms | 1.51 to 1.52 ms | 1.73 to 1.77 ms | 4 ms p95 |
+| AI picks alone (its code path) | 6.14 to 6.17 ms | 6.40 to 6.47 ms | 1.90 to 1.91 ms | 2.27 to 2.30 ms | 4 ms p95 |
+
+| Measure | Before (three runs) | After (three runs) | Target |
+|---|---|---|---|
+| Settings Compare, 500 cases, four methods (`compare_cases`) | 3.64 to 3.69 s | 1.41 to 1.54 s | 3 s |
+| Match preview, 500 cases, Weighted score (`_match_preview_cases`) | 3.25 to 3.34 s | 1.21 to 1.28 s | 2.5 s |
+
+**Every SPEC 11 target is now met on an idle machine**, with the figures the perf track recorded
+(`RBS/AS-BUILT.md` sections 41 and 43: 2.23 to 2.37 ms p95 per case, Settings Compare 1.26 to
+1.36 s, match preview 1.06 to 1.07 s on its own tree). The script's rows without a target read,
+per case at p95: a catalogue decoded again 2.85 to 2.90 ms (Rules alone 0.77 to 0.83 ms), and
+every runbook new to the process 10.29 to 10.37 ms (Rules alone 1.03 to 1.08 ms).
+
+The script's event loop row is not a selection target: while the D-20 preview runs in a worker
+thread, the largest gap a 10 ms probe sees reads 99.6, 109.1 and 103.6 ms, and the longest full
+garbage collection meanwhile 95.4 to 96.1 ms over 371,667 tracked objects. As section 41 of the RBS
+note explains, each such gap is a full pass of the cyclic collector over the measuring process's
+heap, which holds every thread whatever runs, and it read the same before I13; the CI bound,
+`test_preview_does_not_hold_the_event_loop`, runs on a smaller catalogue and heap and passes in
+every run above.
+
+### 11.8 Open for REC
+
+**Closed by I11 and I12** (from section 8): NEW-1 (the latched Severity section) is fixed in
+`dd18d41d` and `9ceecced`; NP-1's repair on load is ruled out by I12, so its ROADMAP item is
+withdrawn, and a source holding both now reads by its severity values rather than Critical.
+
+**Left open by a verifier**
+
+* **VSEV2-1** (minor, test only). `SeveritySection.test.tsx`'s Configuration tab cases look up
+  `#severity` and fall back to `document.body`; scope them to `#source-section-severity` (or the
+  `Severity` region) with no fallback. A fix or a ruling.
+* **VSEV2-2** (minor, Console). The Severity section counts any finite entry as a severity value,
+  where the server's I12 reading and refusal count only what `clean_severity_value_map` keeps, so
+  for a stored map with no usable entry beside a ladder the two can disagree. Only an earlier build
+  or a direct config write stores such a map. A fix or a ruling; the full verdict text is in the
+  workflow record.
+* **The severity worker's notes** (`SRC/AS-BUILT.md`): between a save and the list reload, the
+  source page's "Unsaved changes" line and leave guard read the stale list, and a second save in
+  that window sends the old `expected_updated_at` and gets a false 409; both predate I11. A preview
+  by source id that also changes a saved pull source's type is read with the saved type and ingest
+  mode (API only; the Console never sends it).
+* **PERF-V3**: the sign-off ratifies D-52 (`weakref` in the matcher's purity guard) and D-56 (no
+  lock), or allows `threading` and the lock the RBS note describes. The red intermediate commit
+  `3a4f3f3c` stays in history (section 11.3).
+
+**Known limitations** (`docs/releases/known-limitations.md`, Version 0.2.2)
+
+* **D-20** (I16 asks REC to reword it with the figures I13 leaves): every SPEC 11 target is met on
+  an idle machine (section 11.7), so "slower than its design target" no longer holds. What remains
+  is the event loop reading, about 100 ms during a 500-case preview in the measuring process, which
+  is a full garbage collection over the process heap and read the same before I13; the RBS note's
+  hand-off (`gc.freeze()` after start-up, the orchestrator's call for ROADMAP) is the way to take it
+  out. The I4 limitation (Rules is the only way a runbook is chosen) stands.
+* **A source holding both** (section 8's bullet): replace it with the SRC note's wording: such a
+  source reads by its severity values and ignores its ladder maximum wherever a level is read, and
+  the events it stored before this build keep the level they were stored at.
+
+**Records**
+
+* Copy the perf track's two verdicts and the severity track's second verdict (VSEV2-2 in full) from
+  the workflow record (section 11.2).
+* `AGENTS.md`: the `scripts/` line can name `measure_runbook_selection.py`, and the tests line
+  `runbook_selection_digest.py` (RBS note section 42).
+* The two test flakes and the strict suite's act warning in section 11.5 need their owners before
+  release: CI runs the same files and the same zero stderr rule.
+* **Backend duration.** CI allows the backend job 85 minutes; the pair read 47 and 48 minutes,
+  the first run 70 (section 11.5).
+* Not run here: the PostgreSQL lane, the rollback scenarios, the image builds and a browser pass on
+  the merged head.
