@@ -33,7 +33,7 @@ import { renderRoute } from './registry';
 import Login from './pages/Login';
 import Wizard from './pages/Wizard';
 import { ReauthDialog } from './components/ReauthDialog';
-import { WHATS_NEW_LATEST, WhatsNewGate } from './whats-new/WhatsNewGate';
+import { WHATS_NEW_LATEST, OnboardingGate } from './whats-new/WhatsNewGate';
 import { ConfirmProvider } from './components/ConfirmDialog';
 import { markRouteStart, PageSkeleton } from './components/PageSkeleton';
 
@@ -229,8 +229,9 @@ const Boot: React.FC = () => {
       </AppShell>
       {/* Step-up re-auth modal: only armed when auth is enabled (back-compat). */}
       <ReauthDialog active={authEnabled} />
-      {/* What's new after an update: only ever once the shell shows (Round 16, D7). */}
-      <WhatsNewGate />
+      {/* What's new after an update and the guided tours: only ever once the shell shows
+          (Round 16, D7; Round 21, TOUR-D6). */}
+      <OnboardingGate />
     </>
   );
 };

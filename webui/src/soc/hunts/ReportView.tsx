@@ -242,7 +242,7 @@ function ReportBody({
                   Manual
                 </Badge>
               ) : null}
-              <span className="text-sm text-muted-foreground" data-testid="hunt-report-summary">
+              <span className="text-sm text-muted-foreground" data-testid="hunt-report-summary" data-tour="hunt.summary">
                 {reportSummaryLine({ ...report, ...reportCounts(report) }, { gaps: gapsText(report) })}
               </span>
             </div>

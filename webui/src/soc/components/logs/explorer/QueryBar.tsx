@@ -338,7 +338,7 @@ export function QueryBar({
   const describedBy = issues.length || blocked ? issuesId : undefined;
 
   return (
-    <div className="min-w-0 space-y-1.5" data-testid="logs-query-bar">
+    <div className="min-w-0 space-y-1.5" data-testid="logs-query-bar" data-tour="logs.query-bar">
       <div className="flex min-w-0 items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <label htmlFor={`${listId}-input`} className="sr-only">

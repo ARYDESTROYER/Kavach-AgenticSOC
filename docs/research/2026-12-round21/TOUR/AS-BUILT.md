@@ -336,3 +336,383 @@ fixture copy and are not for the release notes. The Demo, the scratch server and
 * The entry allowance for part 2 is unchanged by the fixes: the best measured gate is +351 B
   against 350 B (hand-off above).
 * TX-14 for UIG1 or UIG2.
+
+## Part 2: the seven tours, their anchors and the entry points
+
+Package TOUR of Round 21, part 2 of `TOUR/SPEC.md` (sections 4.2, 5.4, 5.7, 5.8, 6, 9, 11, 12.3
+to 12.6, 13 and 14) with the sign-off rulings S17, S19, W10 to W13 and W15 and the WAVE2 section 6
+notes, built on the wave 2 tree `5dc9b92e` on branch `r21/tour`. `engine/case_manager.py`,
+`engine/risk.py` and `engine/signatures.py` are untouched; no model call, no log or source read,
+no new route, KV namespace, index, table or dependency. The one backend change is the release
+notes generator's `tour` field.
+
+### What shipped
+
+#### The gate (SPEC 5.4, TOUR-D6, W15)
+
+* **`OnboardingGate`** in `whats-new/WhatsNewGate.tsx` replaces `WhatsNewGate`; `App.tsx` mounts it.
+  It holds a sticky wake flag (`wakeTourHost`) and one lazy import of `whats-new/OnboardingHosts.tsx`,
+  rendered when What's new is due (the old condition), a tour offer is stamped, or a tour was asked
+  for. `WHATS_NEW_LATEST` and `loadWhatsNew` stay where they were.
+* **`OnboardingHosts.tsx`** (lazy) holds the request store (`TourRequest`, `getTourRequest`,
+  `subscribeTour`, `setTourRequest`, which wakes the gate) and renders the What's new host and the
+  tour host, each lazy in its own Suspense boundary, so one that suspends never hides the other.
+* **The start module and the hosts build as one chunk.** The tour host loader (`loadTourHost`)
+  lives in `tours/entry.ts` and the hosts module imports it from there, so `entry.ts`, the hosts,
+  the onboarding helpers, the catalogue, the engine copy and the tour storage are one lazy chunk
+  (`entry-*.js`, 7,406 B). Every entry point and the gate then name one chunk on first paint, not
+  three. The case page writes the step attribute out (`'data-tour-step'`, held equal to
+  `TOUR_STEP_ATTR` by `CaseDetail.tour-keys.test.tsx`), so the case chunks, and Overview, which holds
+  a case, never load a tour chunk.
+
+#### The seven tours (SPEC 6, rewritten against the integrated tree)
+
+| Tour | Steps (desktop) | First step (W10) |
+|---|---|---|
+| Get to know the Console | welcome (centred), navigation, Case Manager row, search, Demo chip (Demo only), Help Center row | centred |
+| Triage a case | queue scopes, open a case (`opensCase`), what the agent found, views of one case, act, facts and questions | `cm.scopes` (the band row, drawn on first render) |
+| Ask the assistant | composer, scope, suggestions, ready-made questions, history | `chat.composer` |
+| Search logs | query bar, source strip, chart, fields, one record | `logs.query-bar` |
+| Connect and test a source | figures (fallback: first-run panel), list, a source's page, its last test (desktop only), add a source (optional) | `src.figures` or `src.first-run` |
+| Work with runbooks | figures, trials, library, gaps, runs on cases | `rb.figures` (the KPI strip) |
+| Hunts and the daily review | state (outside Demo) or the Demo notice (in Demo), tabs, days (desktop), what a report found, work a lead | `page.title` outside Demo, `hunt.demo-note` in Demo |
+
+Shell aliases (`tours/anchors.ts`): `shell.nav` (the `nav-clip` panel of
+`aside[aria-label="Primary navigation"]`; the Open navigation button on a phone),
+`shell.case-manager` and `shell.help` (the `nav-${item.id}` rows, desktop only), `shell.search`
+(the top bar search field, else Open search), `shell.demo` (the Demo chip) and `page.title` (the
+routed page header's title row, for a first step whose page waits for its data).
+
+#### Anchors (S19: set only where a step names one)
+
+| Anchor | File |
+|---|---|
+| `cm.scopes`, `cm.queue-row`, `cm.queue-empty` | `pages/CaseManager.tsx` |
+| `cm.meta` | `pages/casedetail/CaseHeaderMeta.tsx` |
+| `cm.tabs`, `cm.take-action`, `cm.facts` | `pages/CaseDetail.tsx` |
+| `chat.composer` | `chat/composer/Composer.tsx` |
+| `chat.scope` | `chat/composer/ScopeControls.tsx` |
+| `chat.starters` | `chat/workspace/StartLayout.tsx` (the list) |
+| `chat.categories` | `chat/starters/CategoryPills.tsx` |
+| `chat.history` | `chat/workspace/HistoryRail.tsx`, `chat/workspace/ThreadToolbar.tsx` |
+| `logs.query-bar`, `logs.sources`, `logs.chart` | `components/logs/explorer/QueryBar.tsx`, `SourceStrip.tsx`, `VolumeChart.tsx` |
+| `logs.fields` | `components/logs/explorer/LogsExplorer.tsx` (the Fields panel) |
+| `logs.event-row` | `components/logs/EventTable.tsx`, `EventPhoneList.tsx` |
+| `src.figures`, `src.first-run`, `src.list`, `src.source-link`, `src.last-test`, `src.add`, `src.browse`, `src.demo-note` | `pages/Sources.tsx` |
+| `rb.figures`, `rb.library`, `rb.gaps`, `rb.runs` | `pages/Runbooks.tsx` |
+| `rb.trials` | `runbooks/library/TrialsPanel.tsx` |
+| `hunt.tabs`, `hunt.demo-note` | `hunts/HuntsPage.tsx` |
+| `hunt.days` | `hunts/ReportsTab.tsx` |
+| `hunt.summary` | `hunts/ReportView.tsx` |
+| `hunt.lead-actions` | `hunts/LeadActions.tsx` |
+
+`KpiStrip` and `DemoNotice` pass a `data-tour` prop to their root (neither is in the entry). The
+key condition of TOUR-D25 is in `CaseDetail.tsx`: Alt with a digit and `]` typed in a step act on
+the case; any other key typed in a step belongs to the step.
+
+#### Entry points (SPEC 5.8, W11, W12)
+
+* **Help Center:** `tours/ToursPanel.tsx`, the **Guided tours** panel above Find guidance: one row
+  per tour the viewer can take, its summary, length and state word, and one outline button (Take
+  the tour, Take it again or Resume); the panel link **Tour offers in Settings** goes to the
+  switch (W13).
+* **Search:** the palette's **Guided tours** group, after Actions, only for a typed query, matched
+  by the tour words (`tour`, `guided`, `walkthrough` and the rest) and each tour's keywords (W12).
+* **Page help:** `PageHeader` takes `helpFooter`, passed to the help tip; Logs, Sources, Runbooks
+  and Hunts end their help with **Take the tour of this page**.
+* **Case Manager:** the help tip footer, a view menu item after Keyboard shortcuts, the About
+  dialog's button (the dialog closes first) and the empty pane's link until the triage tour is
+  taken, all **Take the triage tour**.
+* **Chat:** the prompt library filtered to app help shows "New to chat?" and **Take the chat
+  tour** (the library closes first).
+* **What's new:** a highlight's `tour` field gives **Take the tour** in the dialog (in place of
+  Open; the dialog closes, writes the marker, then starts it) and on the page (`HighlightRow`).
+* `TourStart` labels itself by state with `useTourInProgress`, and takes `labelFor` for the name
+  "{words}: {for}".
+
+#### Release notes generator
+
+`scripts/build_release_notes.py`: highlights take `tour` (a catalogue id from
+`webui/src/soc/tours/catalog.json`, or null); a highlight naming both `open` and `tour` is
+refused, as is an id outside the catalogue; every output highlight carries `tour`, and the Help
+Center page is unchanged by it. Seven tests in `scripts/test_build_release_notes.py`
+(`TourFieldTests`); `release-notes.gen.json` regenerated (every highlight `tour: null`).
+
+#### Docs
+
+`docs/getting-started/tours.md` **Guided tours** (Get started, after Your first case; a line in
+Choose a path): the seven tours, where to start one, the one offer and where its switch is (W13),
+keyboard, phones, Demo mode and what is recorded. `reference/api.md`: the audited list names
+`misc.whats_new_seen` and `misc.tours_seen`. `USAGE.md`: a Guided tours paragraph.
+`development/ui-standard.md`: a Guided tours section (non-modal, anatomy, anchors, copy, the one
+offer, entry points, the review checklist item). `development/design-system.md`: the engine is a
+Console module, not an export. Knowledge corpus regenerated (1,549 chunks); the console map is
+unchanged.
+
+### The anchor audit (TOUR-D23)
+
+The step copy is written against the pages as they are on `5dc9b92e`. Each Console label a step
+quotes is in `tours/__tests__/tour-labels.ts` with the file that draws it, and the copy guard
+checks both ends. Changes from the SPEC drafts:
+
+* **chat.starters**: the suggestions are worked out from cases and the Console's own figures, and
+  nothing is spent until one is asked (the SPEC said "from your work" only).
+* **logs.query**: names the operators and **Query syntax** (the bar's help link).
+* **logs.sources**: titled "One query, every source"; the Logs page has no source picker, a query
+  runs on every readable source unless it names one with `@source`.
+* **logs.chart**: quotes **Split by**, **Level**, **Kind** (alert, event or undeclared) and
+  **Source**.
+* **sources.figures**: required, with the first-run panel as its fallback and its own copy.
+* **sources.page**: the tabs a source's page has now (overview, events, test, configuration and
+  history; feeds and fields for a pull source).
+* **sources.test**: "Its last test" on the list's Last test cell; the Test tab is named, since
+  "Test connection" exists only in the add flow. Dropped on phones (the cell is not shown).
+* **sources.connectors**: names presets and **Where do I find this?** (KGD), with the Demo and
+  no-grant variants (**Browse connectors**, **Ask a SOC administrator to connect one.**).
+* **runbooks**: the trials grant variant quotes **In trial (not published yet)** in **Start
+  runbook** (RBT); the library grant variant for `settings:manage` names **How a runbook is
+  chosen** in Settings under Integrations, Runbooks (RBS); runs quotes the RBS-D24 sentence word
+  for word.
+* **hunts** (W10, WAVE2 6): the state step anchors on the page title row outside Demo mode; in
+  Demo mode it is dropped and a **Sample reports** step anchors on the page's Demo notice
+  (`hunt.demo-note`). Tabs, days, the report summary and the lead actions follow.
+* **KGD**: no step points at a key guide. The connectors step names the guide's trigger words, so
+  no `data-key-guide` anchor is needed.
+
+### Deviations from the SPEC
+
+* **The gate's shape (TOUR-D6, W15).** The store lives in the lazy hosts module, not the gate, and
+  the loader in the start module; the gate holds only a wake flag and one import. Measured below.
+* **The shared chunk** (`entry-*.js`, 7,406 B) holds, besides `entry.ts` (1,220 B), the hosts
+  (704 B), `onboarding.ts` (2,566 B), the engine copy (1,331 B), storage (857 B) and the catalogue
+  (422 B); `TourStart` is its own 1,365 B chunk. `entry.ts` and `TourStart` together are 2,585 B,
+  inside SPEC 11's 4,000 B.
+* **The host chunk** is 37,382 B against SPEC 11's 34,000 B: the seven definitions are 12,676 B of
+  it, the engine 24,706 B. Splitting the definitions into per-tour chunks would add a load before a
+  tour's first step; left as it is and recorded.
+* **`chat.starters`** is on the list, not on each card; **`logs.fields`** on the Fields panel in
+  `LogsExplorer.tsx`, not in `FieldSidebar.tsx`; `cm.scopes` on the band row.
+* **Component tests.** The case keys with a step shown are in `CaseDetail.tour-keys.test.tsx`
+  (Alt+2 from the page and from the step, `]` from the step, `a` typed in the step); Case
+  Manager's entry points in `CaseManager.tours.test.tsx`. `/` focusing the queue search with a step
+  shown is not tested separately. The composer, rail flyout and hover card cases rest on the shared
+  modal checks part 1 pins (`tour-keys.test.tsx`: `blockingDialogOpen`, `anyLayerOpen` and no
+  `[role="dialog"][data-state="open"]` while a step shows) and on the browser pass (Escape in the
+  composer).
+* **Found by the browser pass:** the ring followed a target that moved while the report loaded
+  above it, which counted as a layout shift on the hunts tour at 390 by 844. The ring is now
+  placed with a transform, and each step is its own element (keyed by its id), so a slow step
+  swaps in rather than resizing or moving the previous one.
+
+### Measurements
+
+#### Entry chunk (stamped: `TLSOC_VERSION=0.2.2`, `TLSOC_RELEASE_CHANNEL=testing`, a 40 character SHA, an ISO date)
+
+| Tree | Entry | Delta |
+|---|---|---|
+| Base `5dc9b92e` | 309,954 B | |
+| Gate only (`2a238fd0`, scratch `vite build`) | 310,128 B | +174 B |
+| With the entry points (`6fef09ec`, `npm run build`) | 310,355 B | +401 B |
+| Start module and hosts as one chunk (`54fd43b9`, `vite build`) | 310,220 B | **+266 B** |
+| Final tree (`npm run build`) | 310,220 B | **+266 B** |
+
+Per file through the source map at the final tree: `WhatsNewGate.tsx` +111, the preload map
+(unmapped) +58, `registry.tsx` +38, `main.tsx` +36, `AppShell.tsx` +23. Inside W15's 400 B and its
+350 B aim. The growth from +174 B to +401 B was the preload map: every lazy page that imports a
+tour control listed three tour chunks (`entry`, `OnboardingHosts`, `attr`) beside `TourStart`;
+building the start module with the hosts and writing the step attribute out in the case page left
+one. Gate variants measured on this tree (scratch, `vite build`):
+
+| Gate variant | Entry delta |
+|---|---|
+| SPEC 5.4 folded gate (the store in the gate, two boundaries) | +499 B |
+| The same with a counter for the store (the TOUR-D6 fallback) | +535 B |
+| One lazy hosts module holding the store, the gate a wake flag (as committed) | +174 B |
+
+`bundle-first-paint.test.ts` with `REQUIRE_DIST_BUILD=1`: 43 of 43, the two new tour cases among
+them (no tour module on the first-paint graph; the hosts and the host lazy and never
+modulepreloaded; no tour words in the entry; no release note and no What's new host module in the
+host chunk).
+
+#### Lazy chunks (final tree)
+
+| Chunk | Size | Holds |
+|---|---|---|
+| `TourHost-*.js` | 37,382 B | the engine 24,706 B, the seven definitions 12,676 B |
+| `entry-*.js` | 7,406 B | `entry.ts` 1,220, `onboarding.ts` 2,566, `copy.ts` 1,331, `storage.ts` 857, `OnboardingHosts.tsx` 704, `catalog.ts` 422 |
+| `TourStart-*.js` | 1,365 B | the start control |
+
+#### Browser pass
+
+[`MEASURE.md`](MEASURE.md), with [`measure-tours.mjs`](measure-tours.mjs): every tour at 1440 by
+900 and 390 by 844, light and dark, started from the Help Center (28 runs, 138 steps): axe 0 in
+every step, the ring on its anchor to 0 px with no edge covered, no layout shift from the tour,
+focus on every step title, every run ending on Done. Alt+2 and `]` from a triage step, Escape in
+the chat composer, reduced motion, forced colours, the two short windows, the offer with Alt+T on
+Overview and no offer on Chat at 390 all pass.
+
+#### Tests and gates
+
+* New Vitest files: `tours/__tests__/defs.test.ts` (15), `tour-anchors.contract.test.ts` (10),
+  `tour-copy.guard.test.ts` with `tour-labels.ts` (27), `pages/__tests__/CaseManager.tours.test.tsx`
+  (4), `CaseDetail.tour-keys.test.tsx` (5), `Docs.tours.test.tsx` (4),
+  `__tests__/command-palette.tours.test.tsx` (4), `chat/composer/__tests__/PromptLibrary.tours.test.tsx`
+  (3), `whats-new/__tests__/dialog.tour.test.tsx` (3), `highlight-row.tour.test.tsx` (3),
+  `components/__tests__/PageHeader.help-footer.test.tsx` (4); added cases in `gate.test.tsx` (the
+  renamed gate: a request, a stored offer, neither, a failed tour chunk, two boundaries),
+  `catalog.contract.test.ts` (the Help Center page names every tour and where the switch is),
+  `entry.test.tsx` (a lost host chunk) and `bundle-first-paint.test.ts` (two tour cases).
+* Full Console suite (`npm run test:strict`), run twice: 12,863 passed, 1 skipped / 1,067 files
+  both times. Each run's strict gate stopped on one act() warning on stderr from a different file
+  part 2 does not touch: `pages/settings/__tests__/runbooks.test.tsx` ("A suspended resource
+  finished loading inside a test") in the first, `pages/casedetail/reads/__tests__/InvestigationReads.test.tsx`
+  ("An update to SelectItemText ... was not wrapped in act") in the second. Each ran clean alone
+  three times out of three: timing under the full suite's load, handed to the orchestrator.
+* `tsc --noEmit` clean; eslint on every changed file clean; `npm run gates` (37 tokens, contrast on
+  430 axes, CVD, login accents) passed; `check:types` no drift; `docs:check`, `check_docs.py` (103
+  pages), `build_app_knowledge.py --check` (1,549 chunks), `check_version.py`,
+  `build_release_notes.py --check` and `check_ci_contract.py` pass.
+* Backend (offline, proxy and AWS variables unset): `test_round21_tour_prefs.py`,
+  `test_round16_whats_new.py` and `test_app_knowledge.py`, 269 passed;
+  `scripts/test_build_release_notes.py`, 24 passed.
+* No em or en dash in any added line or commit message since `5dc9b92e`;
+  `engine/case_manager.py`, `engine/risk.py` and `engine/signatures.py` unchanged against
+  `92ace0fe`.
+
+### Screenshots
+
+The pass's 155 screenshots are in the scratch area, `shots/TOUR-p2/` (one per step per run, named
+`<theme>-<width>-<tour>-<n>-<title>.png`, plus `extra-*` for the other checks). For What's new:
+`light-1440-case-manager-01-your-queue.png` and `dark-1440-case-manager-01-your-queue.png`, the
+triage tour's **Your queue** step.
+
+### Hand-off to REC
+
+* **CHANGELOG** `[Unreleased]`: "Guided tours: seven short tours of the Console, started from the
+  Help Center, search, page help, Case Manager, the Chat prompt library or What's new; one offer to
+  new accounts", and the contracts: the three `misc` keys (part 1), the `tour` field of release
+  notes (a catalogue id; not with `open`), and the gate renamed `OnboardingGate`, with the tour
+  request store in the lazy `whats-new/OnboardingHosts.tsx`.
+* **What's new 0.2.2**: the SPEC 13 highlight (id `guided-tours`, kind `new`, area `help`, title
+  **Guided tours**, its summary, `tour: "console"`, `help: "getting-started/tours/"`) with the two
+  **Your queue** screenshots above; then `scripts/build_release_notes.py` (the generator checks the
+  `tour` id against `catalog.json`).
+* **Known limitations**: no screen reader pass in the sandbox; a tour cannot be opened from a link;
+  phones drop the steps whose anchors live in the menu or are not shown; the triage tour opens the
+  first case in the queue when none is open; existing accounts are not offered a tour; after the
+  setup wizard the offer waits for the next page load; two tabs finishing tours at the same instant
+  can still race; the host chunk is 37,382 B against the SPEC's 34,000 B.
+* **ROADMAP**: tour links (a tour opened from a URL or the installed Help Center); a getting-started
+  checklist for administrators; hotspots for new features; tours for Settings and Analytics; a key
+  guide step on a source's Configuration tab; per-tour definition chunks if the host chunk grows.
+* **AGENTS.md**: layout lines for `webui/src/soc/tours/**`, `webui/src/soc/onboarding.ts` and
+  `webui/src/soc/whats-new/OnboardingHosts.tsx`; `WhatsNewGate` becomes `OnboardingGate` in the
+  layout and Round 16 lines (the gate is a wake flag and one import; the store is in the hosts
+  module); the three `misc` keys and the stamps; the round bullet.
+* **ENTRY-LEDGER** row: `TOUR part 2 | 309,954 B | +266 B | 7,406 B and 37,382 B lazy | measured on
+  the final r21/tour tree; one shared start chunk keeps the preload map to one name`.
+* **Docs** written here: `getting-started/tours.md`, the `mkdocs.yml` entry, the index line,
+  `reference/api.md`, `USAGE.md`, `ui-standard.md`, `design-system.md`.
+
+## Part 2 review
+
+Two independent reviews of `d4234f49` (contract, correctness and the non-negotiables; experience,
+copy, accessibility, loading and grammar in a browser on a seeded Demo). Each finding was checked
+here by reading the code and, where a test can hold it, with a test that fails on `d4234f49` and
+passes after (run on a scratch copy of `d4234f49` with the new tests in place: 31 failed there).
+The fixes are commits `5152d4ef` (engine), `57ee28a8` (definitions, anchors and copy), `a67dad2c`
+(Case Manager and help tip focus), `b134744f` (tests), `e4fe3103` (docs, knowledge and the measure
+script) and `48be2605` (two phone targets the browser pass found after the fixes).
+
+### Verdicts
+
+| Id | Verdict | Resolution |
+|---|---|---|
+| TR2-C1 | Confirmed (a missing test) | `whats-new/__tests__/host.tour.test.tsx`: Take the tour writes the marker, then starts the tour only once the write settled (a deferred write holds it back); a failed write still starts it and keeps this browser's copy; a re-open with the marker current starts it at once and writes nothing. Both of the reviewer's mutations (the start removed, the start before the write) now fail it. |
+| TR2-C2 | Confirmed | Three changes. Hunts: the phone's day list carries `hunt.days`, with a phone copy. Sources: a new step flag, `needsAnchorOf`, drops the list, page and last test steps when the coverage figures resolve through the first-run panel, so a first run goes from that panel to Add source with no wait. Every tour: an optional step gives up after 1.5 seconds once no region of `#socMain` is `aria-busy` (the full 4 seconds while one is), so the hunts phone run, a viewer without the Trials panel and an open conversation no longer stall. Runner, planner, anchors and host tests (`tour-host.review2.test.tsx`). |
+| TR2-C3 | Confirmed | `planFromOpenCase` (pure, `plan.ts`): a tour with an `opensCase` step started on its page with a case open, none of whose queue steps can be on screen (no element of their anchors or fallbacks is laid out: below the 1280px split, or the queue folded), starts at the first `needsCase` step. Browser: at 1100 by 800 with a case open, the triage tour opened on What the agent found, Step 1 of 4, in 302 ms. |
+| TR2-C4 | Confirmed | Case Manager's page key handler returns for a key typed inside `[data-tour-step]` (the attribute written out, as `CaseDetail.tsx` does), so `/`, `?`, `[`, J and K typed in a step stay with it; Alt with a digit and `]` still reach the case through `CaseDetail`. Test in `CaseManager.tours.test.tsx`; browser: `/` and `?` in a step left focus in the step and opened nothing, `/` in the page focused **Search case queue**. |
+| TR2-C5 | Confirmed, recorded | The welcome now reaches the screen through the onboarding hosts chunk, one serial load more than in Round 16, and a failed load of that chunk withholds the welcome until the next page load as well as the tours. The price of the +266 B gate; recorded here. Gate test: a failed hosts chunk renders nothing and throws nothing. |
+| TR2-C6 | Confirmed (missing tests) | Written: `chat/composer/__tests__/Composer.tour-escape.test.tsx` (Escape in the composer stops a running turn, the step stays), `__tests__/nav-rail.tour-escape.test.tsx` (Escape closes a keyboard flyout and a pointer flyout with a step shown) and `components/__tests__/CaseHoverCard.tour.test.tsx` (the card opens with a step shown). They pass on `d4234f49` too: the behaviour was right, they pin it. |
+| TR2-C7 | Confirmed | The workspace decides: with no shortcuts and the triage tour taken, the empty pane passes no action, so `EmptyState` draws no blank row. Test counts the empty state's children. |
+| TR2-C8 | Confirmed | `getting-started/tours.md`: page help names Logs, Sources, Runbooks and Hunts; Case Manager's help is in the queue band, or **About Case Manager** in its view menu when the band is narrow. |
+| TX2-1 | Confirmed | On a phone the scope step points at the scope line at the top of the page (`ScopeLine.tsx`). The sheet docks under the top bar (`data-tour-dock="top"`, `sheetDock` in `place.ts`) when it would cover its target at the bottom and the top dock clears it entirely; a target neither clears keeps the bottom dock. After the fixes the pass found two tall phone targets still partly covered; the verdict step now rings the Summary's verdict instrument and the suggestions step the first card (with a phone copy). `measure-tours.mjs` now fails a step that covers its target or a card over the top bar, and no longer counts the step as an uncovered ring edge. |
+| TX2-2 | Confirmed | The anchor wait's clock does not run while the routed page's Suspense fallback is in `#socMain` (`hold`, at most 20 seconds), and a required step shown as missing polls for its anchor every 500 ms and is placed by it when it appears (`RECOVERED` in the runner, travel `recover`: no focus move). The card is placed with a transform, as the ring is, so the move is no layout shift and focus stays. Browser at 500 kbit/s with 400 ms latency: the triage tour's first step showed at about 10 s, on its anchor, with no missing line. |
+| TX2-3 | Confirmed | `placeCard` takes a minimum top: the top bar's 56px plus 16px for a target below the bar (`cardMinTop`), 16px only for a step on the bar. Place and host tests; in the pass no card covered the bar. |
+| TX2-4 | Confirmed | `resolve` returns the anchor's element as `region` beside the ring target, and the host reveals the region, so a panel near the foot of the page scrolls into view with its body; the ring stays on the title row. Host test. |
+| TX2-5 | Confirmed | `case-manager.meta` uses `cm.verdict` on a phone, the Summary's verdict instrument (`SituationBand.tsx`); the risk instrument follows it. |
+| TX2-6 | Confirmed | Logs steps titled **Over time** ("It counts the matching records. Split by Level, Kind (alert, event or undeclared) or Source, or drag across the bars to look at that span.") and **Open a row**. |
+| TX2-7 | Confirmed | The offer bullet now reads "shows at most three times, once per browser tab, until you start the tour or choose **Don't show again** (**Not now** hides it in that tab only)"; USAGE and the UI standard follow; knowledge regenerated. |
+| TX2-8 | Confirmed | In a help tip, `TourStart` passes the popover's trigger as the invoker (`popoverTriggerOf`, by the trigger's `aria-controls`), since the start button goes with the tip. Tests in `PageHeader.help-footer.test.tsx` and `CaseManager.tours.test.tsx`; browser: Escape in the Logs tour returned focus to **About Logs**. |
+| TX2-9 | Confirmed | The host keeps a polite `role="status"` region mounted and fills it with the progress line and the step title when a step is reached `quiet` (the person opened a case) or `resume` (a modal closed); it clears on a focus move. Host test. |
+| TX2-10 | Confirmed | `chat.history` moved from the rail's New chat row to the conversation list (`HistoryRail.tsx`). |
+| TX2-11 | Confirmed | Titled **Last test**, the column's own label (added to `tour-labels.ts`). |
+| TX2-12 | Confirmed (dots) | The current dot is `forced-colors:bg-[Highlight]`, the others `bg-muted-foreground/40` with `forced-colors:bg-[GrayText]`. The filled Next button's edge in forced colours is the shared Button primitive's, W14's wave 3 leftover; not changed here. |
+| TX2-13 | Confirmed | Console copy: "Your real cases are hidden and untouched, and nothing here costs money", "The Triage a case tour walks through it", "Type “tour”" (and on a phone "Search for “tour”"). |
+| TX2-14 | Confirmed | With TR2-C8; and Chat reads "On a new chat, choose **Learn the app**, or open the prompt library and choose the **App help** filter". |
+
+### Deviations added by the fixes
+
+* **How long a step waits.** SPEC 5.6.1's four seconds now count from when the routed page has
+  drawn (held at most 20 seconds), and an optional step gives up after 1.5 seconds once nothing in
+  the main region is `aria-busy`.
+* **A missing step recovers.** SPEC 5.5 shows a required step with no anchor centred for good;
+  it is now placed by its anchor if one appears while it shows (runner row `RECOVERED`).
+* **`needsAnchorOf`.** A new step flag beside `needsCase`: dropped when the named earlier step
+  resolved through a fallback. Used by the Sources tour only.
+* **A triage tour started with a case open** and the queue out of sight starts at the case.
+* **The phone sheet can dock at the top** (SPEC 5.6.2 has it at the bottom only); the desktop card
+  never rises over the top bar for a page target; card and ring are both placed with a transform.
+* **Phone anchors:** `cm.verdict` (the Summary's verdict instrument) and `chat.starter` (each
+  suggestion card) are new, and `chat.scope` is also on the phone's scope line, `hunt.days` also on
+  the phone's day list.
+* **A live region** (`data-tour-announce`) stays mounted while the host is; it speaks only for a
+  step reached without a focus move.
+* **TOUR-D25 on Case Manager's page keys.** Keys typed in a step never reach them.
+
+### Measurements and gates after the fixes
+
+* Stamped `npm run build` (`TLSOC_VERSION=0.2.2`, `testing`, the 40 character id of `48be2605`, an
+  ISO date): entry chunk **310,220 B**, +266 B over `5dc9b92e` as before (the fixes add nothing to
+  the entry). `bundle-first-paint` with `REQUIRE_DIST_BUILD=1`: 43 of 43.
+* Lazy chunks: `TourHost` **40,626 B** (37,382 B before: the wait, recovery, dock, minimum top,
+  live region and start-at-the-case logic, and the new copy), `entry` 7,406 B (unchanged),
+  `TourStart` 1,600 B (1,365 B before: the popover trigger lookup).
+* Console: `npm run test:strict` on `48be2605`: **12,900 passed, 1 skipped / 1,072 files**, the
+  strict stderr gate passing (no act() warning this time). `tsc --noEmit` and eslint on every
+  changed file clean; `npm run gates` passed; `check:types` without drift.
+* Docs: `check_docs.py` (103 pages), `docs:check`, `build_app_knowledge.py --check` (1,549
+  chunks; regenerated), the console map unchanged, `check_version.py`, `build_release_notes.py
+  --check` and `check_ci_contract.py` pass.
+* Backend (offline, proxy and AWS variables unset): `test_round21_tour_prefs.py`,
+  `test_round16_whats_new.py` and `test_app_knowledge.py` 269 passed; `scripts/test_build_release_notes.py`
+  24 passed.
+* No added line or commit message since `5dc9b92e` carries an em or en dash; `engine/case_manager.py`,
+  `engine/risk.py` and `engine/signatures.py` are unchanged against `92ace0fe`.
+
+### Browser pass after the fixes
+
+`measure-tours.mjs` (now with the cover and top bar checks, and the pointer rested on the step
+before each reading) on a production build of `48be2605` against a fresh seeded Demo started from
+this worktree: 28 runs and 140 steps at 1440 by 900 and 390 by 844, light and dark, every run ending
+on Done, **0 failures**: axe 0 inside every step, the ring 0 px off its anchor with no edge covered
+(the step included), no step over its own target, no card over the top bar, no layout shift from
+the tour, focus on every step title. The hunts tour now has its days step on a phone (5 steps). The
+extras pass as before: Alt+2 and `]` from a triage step, Escape in the chat composer, reduced
+motion, forced colours, 320 by 256 and 1280 by 450, the offer with Alt+T on Overview, no offer on
+Chat at 390. Extra checks for these fixes, in a scratch script: focus back on **About Logs** after a
+help tip start, `/` and `?` kept by a Case Manager step, the triage tour started at 1100 px with a
+case open, and the throttled first step (all above). The first pass of the run stopped on a page
+hover tip left open over Done by the pointer resting where the last Next was; the script now rests
+the pointer on the step, as a reader would. Screenshots: `shots/TOUR-p2/fix/` in the scratch area,
+with `light-1440-case-manager-01-your-queue.png` and `dark-1440-case-manager-01-your-queue.png` for
+What's new (taken after the TX2-2 fix, as the review asked). The Demo, the preview and the temporary
+`backend/.venv` link were stopped and removed.
+
+### Left for the orchestrator
+
+* The host chunk is now 40,626 B against SPEC 11's 34,000 B (37,382 B at the part 2 build).
+  Splitting the seven definitions into per-tour chunks would take about 13 KB off it at the cost of
+  a load before a tour's first step.
+* TR2-C5's trade-off (the welcome rides on the hosts chunk) is recorded; a ruling if it should not.
+* The filled Next button's edge in forced colours (TX2-12, W14) stays with wave 3's leftovers.

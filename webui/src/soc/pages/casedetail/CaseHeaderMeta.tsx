@@ -503,6 +503,7 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
     <div
       ref={stripRef}
       data-testid="case-detail-meta"
+      data-tour="cm.meta"
       className={cn(
         'flex h-6 min-w-0 flex-nowrap items-center overflow-x-auto whitespace-nowrap text-xs text-muted-foreground',
         // A phone-width strip that holds the run chip (a run under way, or the few seconds

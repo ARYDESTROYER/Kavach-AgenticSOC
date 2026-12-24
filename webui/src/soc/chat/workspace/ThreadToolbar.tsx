@@ -354,6 +354,7 @@ export function ThreadToolbar({
               onFocus={quietFocusGuard}
               aria-label={narrow ? 'History' : undefined}
               aria-keyshortcuts={shortcuts?.history}
+              data-tour="chat.history"
             >
               <History aria-hidden />
               {narrow ? null : 'History'}

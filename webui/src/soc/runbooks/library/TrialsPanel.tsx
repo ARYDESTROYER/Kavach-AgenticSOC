@@ -201,6 +201,7 @@ export function TrialsPanel({ canCases, canPublish, username, refreshKey = 0 }: 
       caption={data ? trialsCaption(data) : undefined}
       padding="none"
       data-trials-panel={state.kind}
+      data-tour="rb.trials"
     >
       <div className={TRIALS_BODY_CLASS}>
       {state.kind === 'scope' ? (

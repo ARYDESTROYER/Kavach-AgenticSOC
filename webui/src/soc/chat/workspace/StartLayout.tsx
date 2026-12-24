@@ -226,11 +226,19 @@ export function StartBody({ stack, variant, className }: StartBodyProps) {
           <ul
             ref={stack.setGrid}
             aria-label="Suggested questions"
+            data-tour="chat.starters"
             aria-describedby={bookRunning ? stack.reasonId : undefined}
             className={startGridClass(columns)}
           >
             {visible.map((starter, index) => (
-              <li key={starterHideKey(starter)} className="min-w-0 animate-in fade-in-0 duration-200 ease-spring" data-testid="starter-card">
+              // Round 21 (TOUR S19): on a phone the chat tour's suggestions step rings the first
+              // card, since the list is taller than the room the step leaves.
+              <li
+                key={starterHideKey(starter)}
+                className="min-w-0 animate-in fade-in-0 duration-200 ease-spring"
+                data-testid="starter-card"
+                data-tour="chat.starter"
+              >
                 <StarterCard
                   ref={stack.cardRef(index)}
                   starter={starter}

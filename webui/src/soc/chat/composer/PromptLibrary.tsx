@@ -62,6 +62,8 @@ import {
 import type { PromptDraft, SavedPromptsController } from './SavedPrompts';
 import { CHAT_FIELD_TEXT } from '../field-text';
 import { LoadingState } from '@/design-system/loading';
+import { TOUR_COPY } from '@/soc/tours/copy';
+import { TourStart } from '@/soc/tours/TourStart';
 
 export interface PromptLibraryDialogProps {
   open: boolean;
@@ -423,6 +425,15 @@ export function PromptLibraryDialog({
             })}
           </div>
         </div>
+
+        {/* Round 21 (TOUR SPEC 5.8 item 5): filtered to app help (the Learn the app pill or the
+            App help chip), a line offers the chat tour; the dialog closes, then it starts. */}
+        {(pill ?? [filter]).includes('app_help') ? (
+          <div className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground" data-testid="prompt-library-tour">
+            <span>{TOUR_COPY.newToChat}</span>
+            <TourStart tour="chat" variant="link" label={TOUR_COPY.takeChat} onBeforeStart={() => onOpenChange(false)} />
+          </div>
+        ) : null}
 
         <div
           ref={listRef}

@@ -27,10 +27,16 @@ import type { WhatsNewPlan } from './decide';
 import { InlineText } from './InlineText';
 import { AREA_LABEL, shortDate } from './notes';
 import { ReleaseFigure } from './ReleaseFigure';
+import type { TourId } from '../tours/catalog';
+import { takeTourLabel, TOUR_COPY } from '../tours/copy';
+
+const noTour = (_tour: string | null): _tour is TourId => false;
 
 export interface WhatsNewTarget {
-  page: PageId;
+  page?: PageId;
   opts?: NavOpts;
+  /** Round 21 (TOUR-D14): start this guided tour once the dialog closed and the marker is written. */
+  tour?: TourId;
 }
 
 export interface WhatsNewDialogProps {
@@ -42,6 +48,8 @@ export interface WhatsNewDialogProps {
   channelLabel: string;
   /** Whether "Open" may be offered for a highlight's page. */
   canOpen: (page: string | null) => page is PageId;
+  /** Whether "Take the tour" may be offered for a highlight's tour (Round 21, TOUR-D14). */
+  canTour?: (tour: string | null) => tour is TourId;
   /**
    * The control that opened the dialog on demand; closing returns focus to it while it
    * is still on the page. Without one (the automatic welcome), focus goes to `#socMain`.
@@ -63,6 +71,7 @@ export function WhatsNewDialog({
   runningVersion,
   channelLabel,
   canOpen,
+  canTour = noTour,
   returnFocusTo = null,
   onClose,
 }: WhatsNewDialogProps): React.ReactElement {
@@ -158,7 +167,18 @@ export function WhatsNewDialog({
                     ) : (
                       <div className="flex min-w-0 flex-1 items-start gap-3 p-1">{body}</div>
                     )}
-                    {canOpen(page) ? (
+                    {canTour(highlight.tour) ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="mt-0.5 shrink-0"
+                        aria-label={takeTourLabel(highlight.title)}
+                        onClick={() => onClose({ tour: highlight.tour as TourId })}
+                      >
+                        {TOUR_COPY.take}
+                      </Button>
+                    ) : canOpen(page) ? (
                       <Button asChild variant="ghost" size="sm" className="mt-0.5 shrink-0">
                         <a
                           href={pageHash(page)}

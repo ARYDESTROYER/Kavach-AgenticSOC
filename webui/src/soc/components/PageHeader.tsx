@@ -43,6 +43,11 @@ export interface PageHeaderProps {
   /** Accessible name of the help trigger. Default `About <title>`. */
   helpLabel?: string;
   /**
+   * Round 21 (TOUR SPEC 5.8 item 3): an action row under the help, such as "Take the tour of
+   * this page" (`TourStart variant="help-tip"`), passed to the help tip's `footer`.
+   */
+  helpFooter?: React.ReactNode;
+  /**
    * The controls slot BESIDE the title: the time range, Live, Refresh. These scope the
    * numbers on the page, so they sit with its name.
    */
@@ -238,6 +243,7 @@ export function PageHeader({
   title,
   help,
   helpLabel,
+  helpFooter,
   controls,
   meta,
   actions,
@@ -347,6 +353,7 @@ export function PageHeader({
                 <HelpTip
                   text={helpText}
                   label={helpLabel ?? `About ${title}`}
+                  footer={helpFooter}
                   // Relocated explanation: it must open on touch and keyboard, so always
                   // the popover, never a hover-only tooltip.
                   alwaysPopover

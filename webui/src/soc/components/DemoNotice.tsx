@@ -24,13 +24,16 @@ export interface DemoNoticeProps {
   children: React.ReactNode;
   className?: string;
   'data-testid'?: string;
+  /** A guided tour anchor (`<area>.<name>`, Round 21 TOUR-D24). */
+  'data-tour'?: string;
 }
 
-export function DemoNotice({ children, className, 'data-testid': testId }: DemoNoticeProps) {
+export function DemoNotice({ children, className, 'data-testid': testId, 'data-tour': tour }: DemoNoticeProps) {
   return (
     <p
       data-demo-notice=""
       data-testid={testId}
+      data-tour={tour}
       className={cn('flex items-start gap-1.5 text-sm text-muted-foreground', className)}
     >
       <FlaskConical className="mt-0.5 size-3.5 shrink-0" aria-hidden />

@@ -129,6 +129,9 @@ import { FilterBar, type FilterChip } from '@/soc/components/FilterBar';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { HelpTip } from '@/soc/components/HelpTip';
+import { TOUR_COPY } from '@/soc/tours/copy';
+import { tourAvailable, useTourState } from '@/soc/tours/entry';
+import { TourStart } from '@/soc/tours/TourStart';
 import { LoadError } from '@/soc/components/LoadError';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { RefreshButton } from '@/soc/components/RefreshButton';
@@ -695,6 +698,7 @@ const QueueRow: React.FC<{
   return (
     <div
       data-testid="case-queue-row"
+      data-tour="cm.queue-row"
       data-queue-row=""
       data-case-id={item.case_id}
       data-row-state={active ? 'open' : checked ? 'selected' : 'idle'}
@@ -860,6 +864,15 @@ const QueueRow: React.FC<{
     </div>
   );
 };
+
+/**
+ * The empty pane's "Take the triage tour" (Round 21 TOUR SPEC 5.8 item 4): a link-style button
+ * under the pane's shortcuts while the person has not taken the triage tour (the workspace
+ * decides, so a pane with nothing to offer draws no action row).
+ */
+function TriageTourLink(): React.ReactElement {
+  return <TourStart tour="case-manager" variant="link" label={TOUR_COPY.takeTriage} />;
+}
 
 /** The queue's first load: the primary region of the page's one wait (Round 21, UIL L1). */
 const QueueSkeleton = () => (
@@ -2483,6 +2496,10 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
       // A modal dialog or palette owns the keyboard; the case's own side sheets (the
       // Summary's Decision record, the review, the facts sheet) do not (Round 17 review).
       if (blockingDialogOpen()) return;
+      // Round 21 (TOUR-D25): a key typed in a guided tour step belongs to the step, as in any
+      // dialog (only Alt+1 to Alt+6 and ], which the case handles, reach through). The
+      // attribute is `TOUR_STEP_ATTR`, written out so this chunk loads no tour chunk.
+      if (event.target instanceof Element && event.target.closest('[data-tour-step]')) return;
       // A key a control already handled (the strip's own arrows) is not a page shortcut.
       const handled = event.defaultPrevented;
       if (event.key === '/') {
@@ -2705,6 +2722,10 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
         review: offerReview && reviewSummary ? reviewSummary.pending : null,
       })
     : [];
+  // Round 21 (TOUR SPEC 5.8 item 4): the empty pane offers the triage tour until it is taken.
+  // With neither shortcuts nor the tour link the pane draws no action row at all.
+  const triageTour = useTourState('case-manager', currentUser);
+  const paneTourLink = triageTour !== 'taken' && tourAvailable('case-manager', hasPermission);
   const selectedRow = selectedCaseId ? rowsById.get(selectedCaseId) ?? null : null;
   const prefetched = selectedCaseId ? prefetchedRef.current.get(selectedCaseId) ?? null : null;
   const selectedCase =
@@ -2926,7 +2947,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                     {/* The scope names the list for assistive technology; the segmented
                         control shows it. */}
                     <h2 className="sr-only">{scopeHeading(scope, scope === 'review' ? review : null)}</h2>
-                    <div className="flex h-8 min-w-0 items-center gap-1.5" data-testid="case-queue-band-row">
+                    <div className="flex h-8 min-w-0 items-center gap-1.5" data-testid="case-queue-band-row" data-tour="cm.scopes">
                       <SegmentedControl<QueueScope>
                         aria-label="Case queue scope"
                         size="sm"
@@ -3083,6 +3104,8 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                                 ?
                               </kbd>
                             </DropdownMenuItem>
+                            {/* Round 21 (TOUR SPEC 5.8 item 4): the triage tour, after the shortcuts. */}
+                            <TourStart tour="case-manager" variant="menu-item" label={TOUR_COPY.takeTriage} />
                             {bandCompact ? (
                               <DropdownMenuItem onSelect={() => setAboutOpen(true)}>
                                 <HelpCircle aria-hidden />
@@ -3091,7 +3114,13 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                             ) : null}
                           </DropdownMenuContent>
                         </DropdownMenu>
-                        {bandCompact ? null : <HelpTip text={CASE_MANAGER_HELP} label="About Case Manager" />}
+                        {bandCompact ? null : (
+                          <HelpTip
+                            text={CASE_MANAGER_HELP}
+                            label="About Case Manager"
+                            footer={<TourStart tour="case-manager" variant="help-tip" label={TOUR_COPY.takeTriage} />}
+                          />
+                        )}
                       </div>
                     </div>
 
@@ -3468,6 +3497,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                       </div>
                     ) : visibleCases.length === 0 ? (
                       <EmptyState
+                        data-tour="cm.queue-empty"
                         compact
                         icon={Inbox}
                         state={hasFilters ? 'no-results' : 'no-data'}
@@ -3702,19 +3732,24 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                       title={NO_CASE_OPEN_TITLE}
                       description={NO_CASE_OPEN_DESCRIPTION}
                       action={
-                        emptyPaneShortcuts.length ? (
-                          <div className="flex flex-wrap justify-center gap-2" data-testid="case-manager-pane-shortcuts">
-                            {emptyPaneShortcuts.map((shortcut) => (
-                              <Button
-                                key={shortcut.kind}
-                                variant="outline"
-                                size="sm"
-                                data-shortcut={shortcut.kind}
-                                onClick={() => applyPaneShortcut(shortcut)}
-                              >
-                                {paneShortcutLabel(shortcut.kind, shortcut.count)}
-                              </Button>
-                            ))}
+                        emptyPaneShortcuts.length || paneTourLink ? (
+                          <div className="flex flex-col items-center gap-3" data-testid="case-manager-pane-actions">
+                            {emptyPaneShortcuts.length ? (
+                              <div className="flex flex-wrap justify-center gap-2" data-testid="case-manager-pane-shortcuts">
+                                {emptyPaneShortcuts.map((shortcut) => (
+                                  <Button
+                                    key={shortcut.kind}
+                                    variant="outline"
+                                    size="sm"
+                                    data-shortcut={shortcut.kind}
+                                    onClick={() => applyPaneShortcut(shortcut)}
+                                  >
+                                    {paneShortcutLabel(shortcut.kind, shortcut.count)}
+                                  </Button>
+                                ))}
+                              </div>
+                            ) : null}
+                            {paneTourLink ? <TriageTourLink /> : null}
                           </div>
                         ) : undefined
                       }
@@ -3905,6 +3940,15 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
               <DialogTitle>About Case Manager</DialogTitle>
               <DialogDescription>{CASE_MANAGER_HELP}</DialogDescription>
             </DialogHeader>
+            {/* Round 21 (TOUR SPEC 5.8 item 4): the dialog closes, then the tour starts. */}
+            <div className="flex justify-end">
+              <TourStart
+                tour="case-manager"
+                variant="button"
+                label={TOUR_COPY.takeTriage}
+                onBeforeStart={() => setAboutOpen(false)}
+              />
+            </div>
           </DialogContent>
         </Dialog>
       </PageContainer>

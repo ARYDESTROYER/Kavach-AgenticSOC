@@ -2,19 +2,22 @@
  * The tour runner (Round 21 TOUR SPEC 5.5), a pure reducer over the planned steps.
  *
  * `travel` says how the current step was reached: `forward` (Next, a start), `back`,
- * `resume` (after a modal dialog closed) or `quiet` (the person opened a case themselves).
- * Only `forward` and `back` move focus to the step's heading (TOUR-D20).
+ * `resume` (after a modal dialog closed), `quiet` (the person opened a case themselves) or
+ * `recover` (a step shown as missing found its anchor after all, as when a slow page drew it
+ * late). Only `forward` and `back` move focus to the step's heading (TOUR-D20); the host
+ * announces a step reached `quiet` or `resume`, since no focus move does.
  *
  * | State | Event | Next state |
  * |---|---|---|
  * | any | START | preparing at `at`, forward (a running tour is replaced) |
- * | preparing | RESOLVED anchor or fallback | showing; a fallback on an `opensCase` step removes the `needsCase` steps |
+ * | preparing | RESOLVED anchor or fallback | showing; a fallback on an `opensCase` step removes the `needsCase` steps; a fallback removes the later steps whose `needsAnchorOf` names this step |
  * | preparing | RESOLVED none, optional | the step is removed; preparing at the same index (index minus one going back); closed when nothing is left |
  * | preparing | RESOLVED none, required | showing centred with the missing line |
  * | preparing | RESOLVED none, no anchor by design | showing centred, no missing line |
  * | showing | NEXT on the last step | ended done |
  * | showing | NEXT | preparing at index plus one, forward; with no case open after an `opensCase` step, its `needsCase` steps go first |
  * | showing | CASE_OPENED on an `opensCase` step | preparing at index plus one, quiet |
+| showing, missing | RECOVERED anchor or fallback | showing, not centred, not missing, recover (the same removals as RESOLVED) |
  * | showing | BACK (index above 0) | preparing at index minus one, back |
  * | preparing, showing, hidden | CLOSE | ended closed |
  * | preparing, showing | DIALOG_OPENED | hidden |
@@ -25,7 +28,7 @@
  */
 import type { PlannedStep } from './plan';
 
-export type Travel = 'forward' | 'back' | 'resume' | 'quiet';
+export type Travel = 'forward' | 'back' | 'resume' | 'quiet' | 'recover';
 export type Via = 'anchor' | 'fallback' | 'none';
 export type TourOutcome = 'done' | 'closed' | 'blocked';
 
@@ -45,6 +48,7 @@ export type RunState =
 export type RunEvent =
   | { type: 'START'; plan: readonly PlannedStep[]; at?: number }
   | { type: 'RESOLVED'; via: Via }
+  | { type: 'RECOVERED'; via: 'anchor' | 'fallback' }
   | { type: 'NEXT'; caseOpen?: boolean }
   | { type: 'CASE_OPENED' }
   | { type: 'BACK' }
@@ -61,6 +65,15 @@ const withoutNeedsCase = (plan: readonly PlannedStep[], index: number) => {
   const kept = plan.filter((step, i) => i <= index || !step.needsCase);
   return kept;
 };
+
+/** The plan once the step at `index` resolved `via` a fallback or its anchor. */
+function afterResolution(plan: readonly PlannedStep[], index: number, via: 'anchor' | 'fallback'): readonly PlannedStep[] {
+  if (via !== 'fallback') return plan;
+  const step = plan[index];
+  let kept = step?.opensCase ? withoutNeedsCase(plan, index) : plan;
+  if (step) kept = kept.filter((other, i) => i <= index || other.needsAnchorOf !== step.id);
+  return kept;
+}
 
 function prepare(plan: readonly PlannedStep[], index: number, travel: Travel): RunState {
   if (plan.length === 0) return { status: 'ended', outcome: 'closed', plan, index: 0 };
@@ -81,7 +94,7 @@ export function tourReducer(state: RunState, event: RunEvent): RunState {
       if (state.status !== 'preparing') return state;
       const step = state.plan[state.index];
       if (event.via === 'anchor' || event.via === 'fallback') {
-        const plan = event.via === 'fallback' && step?.opensCase ? withoutNeedsCase(state.plan, state.index) : state.plan;
+        const plan = afterResolution(state.plan, state.index, event.via);
         return { status: 'showing', plan, index: state.index, travel: state.travel, via: event.via, centred: false, missing: false };
       }
       // A step with no anchor and no fallback is centred by design: it is never missing,
@@ -96,6 +109,11 @@ export function tourReducer(state: RunState, event: RunEvent): RunState {
         return prepare(plan, index, state.travel);
       }
       return { status: 'showing', plan: state.plan, index: state.index, travel: state.travel, via: 'none', centred: true, missing: true };
+    }
+    case 'RECOVERED': {
+      if (state.status !== 'showing' || !state.missing) return state;
+      const plan = afterResolution(state.plan, state.index, event.via);
+      return { status: 'showing', plan, index: state.index, travel: 'recover', via: event.via, centred: false, missing: false };
     }
     case 'NEXT': {
       if (state.status !== 'showing') return state;

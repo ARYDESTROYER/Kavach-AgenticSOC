@@ -676,7 +676,13 @@ export function HistoryRail({
         </div>
       </div>
 
-      <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label="Chat history" aria-busy={loading || search.searching}>
+      <nav
+        className="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
+        aria-label="Chat history"
+        aria-busy={loading || search.searching}
+        // Round 21 (TOUR S19): the chat tour's history step points at the conversations.
+        data-tour="chat.history"
+      >
         {searching ? (
           <SearchResults search={search} headingPrefix={headingPrefix} inSheet={inSheet} />
         ) : (
@@ -1037,6 +1043,7 @@ export function HistoryStrip({ onNewChat, onSearch, onExpand, shortcuts }: Histo
         hint={SHORTCUT_HINT_KEYS.toggleHistory}
         tooltipSide="right"
         onClick={onExpand}
+        data-tour="chat.history"
         aria-keyshortcuts={shortcuts?.toggle}
         data-history-toggle=""
         aria-description={elsewhere ? (elsewhere.status === 'running' ? 'An answer is being written in another chat' : 'Another chat has news') : undefined}

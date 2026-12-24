@@ -3030,6 +3030,53 @@ Secrets remain write-only. Destructive or externally consequential actions requi
 clear label, scoped confirmation, permission gate, and audited backend operation. Never
 place deterministic case decisions behind an LLM-generated button.
 
+## Guided tours
+
+Round 21 (TOUR) adds short guided tours (`webui/src/soc/tours/**`). A tour is data: seven
+definitions in `tours/defs/`, each step naming one anchor, its copy and the variants a grant,
+Demo mode or a phone picks. The engine is a Console module, never a design-system export.
+
+- **Non-modal, never a Radix layer.** A step is a portalled `role="dialog"` panel with no
+  `aria-modal` and no `data-state`, carrying `data-tour-step`. The page's modal checks
+  (`blockingDialogOpen`, the chat composer's `anyLayerOpen`, hover cards'
+  `[role="dialog"][data-state="open"]`) read no dialog while it shows, so Escape in the
+  composer, the rail flyout and hover cards keep working; What's new waits for it. On a case,
+  Alt+1 to Alt+6 and `]` act on the case with focus in the step (TOUR-D25); any other key typed
+  in a step belongs to the step, so a page's own key handler returns for a target inside
+  `[data-tour-step]` (Case Manager's `/`, `?`, `[`, J and K do).
+- **Anatomy.** Desktop: a card (z-42) beside a 2px spotlight ring (z-41) on the target, the
+  card holding the tour title and the progress line ("{tour} · Step {n} of {total}"), the step
+  title (which takes focus), one or two sentences, Back, Next or Done, and **Close the tour**.
+  Phones: a bottom sheet, the target scrolled into view above it, docked under the top bar
+  instead when the target sits where the sheet would. The desktop card never covers the top
+  bar for a target below it (WCAG 2.4.11); card and ring are placed with a transform, so a
+  target that appears late moves neither as a layout shift. Nothing moves under reduced
+  motion; forced colours draw the ring as a system colour outline.
+- **Anchors.** An anchor id is `<area>.<name>`. A shell anchor is an alias of a literal the
+  shell already renders (`tours/anchors.ts`), so the entry gains no attribute. A page anchor is
+  `data-tour="<area>.<name>"`, set in a lazy page chunk only where a step names it (S19), and an
+  anchor on a `Panel` resolves to its title row (the panel itself is what scrolls into view).
+  A tour's first step resolves at once, on an element drawn on the page's first render (W10);
+  the four second wait starts once the routed page has drawn, an optional step gives up after
+  one and a half seconds once nothing on the page is loading, and a required step shown as
+  missing is placed as soon as its anchor appears. A step reached without a focus move (a case
+  the person opened, a modal that closed) is announced in a polite live region.
+- **Copy.** Section 9 of the TOUR SPEC, guarded by `tour-copy.guard.test.ts`: sentence case,
+  British spelling, no dash, "Demo mode", no figure except key names, 06:00 (with its zone) and
+  24 hours, log rows are records, never "the AI closes" a case, and the RBS-D24 guidance
+  sentence word for word. Every Console label a step quotes is listed in
+  `tours/__tests__/tour-labels.ts` with the file that draws it.
+- **One offer.** A new account is offered the Console tour once, at most three times and once
+  per browser tab, never in a tab where What's new opened, never on Chat; **Don't show again** needs no
+  confirmation, and the Help Center says where the switch is (W13).
+- **Entry points.** One control, `TourStart` (help tip footer, menu item, link, button), labels
+  itself by the tour's state, renders nothing when the viewer cannot take the tour, and passes
+  itself as the invoker so focus returns to it (in a help tip, the tip's trigger, since the
+  button goes with the tip).
+- **Review checklist.** A page change that moves an anchor or renames a quoted label updates the
+  definition and `tour-labels.ts` in the same change; the anchor contract
+  (`tour-anchors.contract.test.ts`) and the copy guard fail otherwise.
+
 ## Guided setup workflows
 
 The first-run setup workspace is the reference pattern for a short, stateful guided

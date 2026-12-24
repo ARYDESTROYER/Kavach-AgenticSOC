@@ -57,6 +57,8 @@ export interface KpiStripProps {
    */
   phoneCollapse?: boolean;
   'data-testid'?: string;
+  /** A guided tour anchor (`<area>.<name>`, Round 21 TOUR-D24), set on the strip's panel. */
+  'data-tour'?: string;
 }
 
 /**
@@ -72,6 +74,7 @@ export function KpiStrip({
   loading = false,
   phoneCollapse = true,
   'data-testid': testId,
+  'data-tour': tour,
 }: KpiStripProps) {
   const tiles = React.Children.toArray(children).filter(Boolean);
   const collapsible = phoneCollapse && tiles.length > PHONE_STRIP_TILES;
@@ -109,6 +112,7 @@ export function KpiStrip({
         aria-busy={loading || undefined}
         data-kpi-strip={density}
         data-testid={testId}
+        data-tour={tour}
         className={cn(className)}
       >
         {loading ? (

@@ -2103,7 +2103,13 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
       // still select a tab from inside one (the tab change closes a Summary sheet).
       const target = event.target instanceof Element ? event.target : null;
       const dialog = target?.closest('[role="dialog"]');
-      if (dialog && !dialog.contains(titleRef.current) && !(event.altKey && dialog.hasAttribute(CASE_SHEET_ATTR))) return;
+      // Round 21 (TOUR-D25): a guided tour step is non-modal and tells the person to press
+      // Alt+1 to Alt+6 and ] while focus is on it, so those keys typed in a step act on the
+      // case; every other key typed in a step belongs to the step. The attribute is
+      // `TOUR_STEP_ATTR` (tours/attr.ts), written out so the case chunks never load a tour
+      // chunk; a test holds the two equal.
+      const tourKey = Boolean(dialog?.hasAttribute('data-tour-step')) && (event.altKey || event.key === ']');
+      if (dialog && !tourKey && !dialog.contains(titleRef.current) && !(event.altKey && dialog.hasAttribute(CASE_SHEET_ATTR))) return;
       // A different modal surface (a palette, another dialog) owns the keyboard; the case's
       // own side sheets do not.
       if (presentation === 'embedded' && blockingDialogOpen()) return;
@@ -2449,6 +2455,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                         className="h-8 w-8 px-0 @[40rem]/case:w-auto @[40rem]/case:px-3"
                         disabled={!c}
                         aria-label="Take action"
+                        data-tour="cm.take-action"
                       >
                         {/* Below a 40rem pane (a phone) the menu is the one overflow icon, so the
                             title keeps the row; its name stays "Take action", and it also
@@ -2735,6 +2742,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                         aria-pressed={columnFits ? inspectorOpen : undefined}
                         aria-keyshortcuts="]"
                         data-testid="case-inspector-toggle"
+                        data-tour="cm.facts"
                         onClick={toggleInspector}
                       >
                         <PanelRight className="h-4 w-4" aria-hidden />
@@ -2782,7 +2790,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
               )}
 
               {/* The tabs (36px), one lane each (D8), on Alt+1 to Alt+6. */}
-              <TabsList variant="underline" density="compact" className="mt-1.5" aria-label="Case sections">
+              <TabsList variant="underline" density="compact" className="mt-1.5" aria-label="Case sections" data-tour="cm.tabs">
                 <TabsTrigger value="overview" aria-keyshortcuts="Alt+1" disabled={!c}>
                   Summary
                 </TabsTrigger>

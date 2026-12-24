@@ -49,6 +49,7 @@ import { KpiTile } from '@/soc/components/KpiTile';
 import { LoadError } from '@/soc/components/LoadError';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
+import { TourStart } from '@/soc/tours/TourStart';
 import { RuleLink, RuleSheetHost } from '@/soc/components/RuleLink';
 import { useOptionalAuth } from '@/soc/auth';
 import { useDemo } from '@/soc/demo';
@@ -1043,7 +1044,13 @@ function RunbookLibraryView({
 
   return (
     <PageContainer variant="wide" data-testid="runbooks-library">
-      <PageHeader title={PAGE_TITLE} help={PAGE_HELP} actions={headerActions} menu={headerMenu} />
+      <PageHeader
+        title={PAGE_TITLE}
+        help={PAGE_HELP}
+        helpFooter={<TourStart tour="runbooks" variant="help-tip" />}
+        actions={headerActions}
+        menu={headerMenu}
+      />
 
       {demo ? <DemoNotice>{`${DEMO_RUNBOOKS_TEXT} The cases show Demo runs.`}</DemoNotice> : null}
 
@@ -1064,6 +1071,7 @@ function RunbookLibraryView({
 
       <KpiStrip
         label="Runbook figures"
+        data-tour="rb.figures"
         density="comfortable"
         loading={(!libraryReady && libraryState !== 'error') || figures.kind === 'loading'}
       >
@@ -1143,6 +1151,7 @@ function RunbookLibraryView({
         caption={partial ? 'Run counts are lower bounds: some runs in this window are not counted.' : undefined}
         padding="none"
         data-testid="runbooks-table-panel"
+        data-tour="rb.library"
       >
         <div className="px-4 pb-3 xl:px-5">
           <FilterBar
@@ -1286,7 +1295,7 @@ function RunbookLibraryView({
 
       <RuleSheetHost>
         <div className="grid gap-4 xl:grid-cols-2">
-          <Panel title="Rules with no runbook" caption={hiddenText ? undefined : windowLabel} data-testid="rules-without-runbook">
+          <Panel title="Rules with no runbook" caption={hiddenText ? undefined : windowLabel} data-testid="rules-without-runbook" data-tour="rb.gaps">
             {hiddenText ? (
               <p className="text-sm text-muted-foreground">{hiddenText}</p>
             ) : figures.kind === 'loading' ? (
@@ -1314,7 +1323,7 @@ function RunbookLibraryView({
               <p className="text-sm text-muted-foreground">Every rule seen recently has a published runbook.</p>
             )}
           </Panel>
-          <Panel title="Recent runs" caption={hiddenText ? undefined : windowLabel} data-testid="recent-runs">
+          <Panel title="Recent runs" caption={hiddenText ? undefined : windowLabel} data-testid="recent-runs" data-tour="rb.runs">
             {hiddenText ? (
               <p className="text-sm text-muted-foreground">{hiddenText}</p>
             ) : figures.kind === 'loading' ? (

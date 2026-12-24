@@ -14,7 +14,7 @@ const all = () => true;
 function highlight(id: string, extra: Partial<NotesHighlight> = {}): NotesHighlight {
   return {
     id, kind: 'new', area: 'cases', title: `Title ${id}`, summary: `Summary ${id}.`, details: [],
-    featured: false, requires: null, open: null, help: null, screenshot: null, ...extra,
+    featured: false, requires: null, open: null, tour: null, help: null, screenshot: null, ...extra,
   };
 }
 

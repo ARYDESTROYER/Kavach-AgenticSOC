@@ -6,7 +6,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { pushedKey, resetWhatsNewOutcome, settleWhatsNew } from '../../onboarding';
-import { getTourRequest, setTourRequest, WHATS_NEW_LATEST } from '../../whats-new/WhatsNewGate';
+import { getTourRequest, setTourRequest } from '../../whats-new/OnboardingHosts';
+import { WHATS_NEW_LATEST } from '../../whats-new/WhatsNewGate';
 import { OFFER_TOAST_FRAME, OfferToast } from '../OfferToast';
 import { advance, env, FAKE_TIMERS, resetEnv, setRoute, sonnerModule } from './harness';
 

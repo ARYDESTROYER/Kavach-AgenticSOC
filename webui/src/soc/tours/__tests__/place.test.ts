@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CENTRED_OFFSET, placeCard, sideOrder, spotlightBox, visiblePart } from '../place';
+import { CENTRED_OFFSET, cardMinTop, placeCard, sheetDock, sideOrder, spotlightBox, verticalOverlap, visiblePart } from '../place';
 
 const view = { width: 1440, height: 900 };
 const card = { width: 360, height: 200 };
@@ -52,6 +52,46 @@ describe('placeCard', () => {
   it('centres a step with no target in the main region, 96px below its top', () => {
     const main = { top: 56, left: 240, width: 1200, height: 844 };
     expect(placeCard(null, card, view, 'bottom', main)).toEqual({ top: 56 + CENTRED_OFFSET, left: 240 + 420, side: 'bottom' });
+  });
+});
+
+describe('the top bar and the phone sheet (TX2-3, TX2-1)', () => {
+  const view = { width: 1440, height: 900 };
+  const card = { width: 360, height: 220 };
+
+  it('keeps a card for a target below the top bar clear of the bar', () => {
+    const target = { top: 100, left: 1100, width: 300, height: 40 };
+    expect(cardMinTop(target)).toBe(72);
+    // Side left, centred on the target, would rise to 10; it stops under the bar.
+    expect(placeCard(target, card, view, 'left', null, cardMinTop(target)).top).toBe(72);
+    expect(placeCard(target, card, view, 'left').top).toBe(16);
+  });
+
+  it('lets a card for a target on the top bar rise over it, and keeps a centred card under it', () => {
+    const onBar = { top: 12, left: 600, width: 320, height: 32 };
+    expect(cardMinTop(onBar)).toBe(16);
+    expect(cardMinTop(null)).toBe(72);
+    expect(placeCard(null, card, view, 'bottom', { top: 0, left: 0, width: 1440, height: 900 }, 72).top).toBe(96);
+  });
+
+  it('measures how much of a target lies in a band', () => {
+    const target = { top: 700, left: 0, width: 390, height: 100 };
+    expect(verticalOverlap(target, 600, 844)).toBe(100);
+    expect(verticalOverlap(target, 750, 844)).toBe(50);
+    expect(verticalOverlap(target, 56, 400)).toBe(0);
+  });
+
+  it('docks the sheet under the top bar only when that clears a target the bottom would cover', () => {
+    const phone = { width: 390, height: 844 };
+    const composer = { top: 718, left: 0, width: 390, height: 86 };
+    expect(sheetDock(composer, 240, phone)).toBe('top');
+    const title = { top: 80, left: 16, width: 200, height: 32 };
+    expect(sheetDock(title, 240, phone)).toBe('bottom');
+    // A target as tall as the page: the bottom stays.
+    expect(sheetDock({ top: 60, left: 0, width: 390, height: 780 }, 240, phone)).toBe('bottom');
+    // A list the top dock would clip less than the bottom: the bottom stays, keeping its top in view.
+    expect(sheetDock({ top: 280, left: 0, width: 390, height: 380 }, 300, phone)).toBe('bottom');
+    expect(sheetDock(null, 240, phone)).toBe('bottom');
   });
 });
 

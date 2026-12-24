@@ -2,7 +2,7 @@ import * as React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getTourRequest, setTourRequest, subscribeTour, type TourRequest } from '../../whats-new/WhatsNewGate';
+import { getTourRequest, setTourRequest, subscribeTour, type TourRequest } from '../../whats-new/OnboardingHosts';
 
 const req = (id: string, seq: number): TourRequest => ({ id, seq, invoker: null, resume: false });
 

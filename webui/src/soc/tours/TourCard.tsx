@@ -8,7 +8,8 @@
  * Clicks outside do nothing.
  *
  * Placed by the host from the target's rect ({@link placeCard}), measured in a hidden frame
- * first. `z-[42]`: above the spotlight's dim, under dialogs, sheets, menus and popovers.
+ * first, with a transform (as the ring is), so moving it to a target that appeared late is no
+ * layout shift. `z-[42]`: above the spotlight's dim, under dialogs, sheets, menus and popovers.
  * No open animation. Loading follows L1 to L12: no moving mark; while the next step is
  * pending the buttons are `aria-disabled` and, after 200 ms, a static "Opening {page}…" line
  * shows with `aria-busy`.
@@ -116,9 +117,17 @@ export function StepBody(props: StepViewProps): React.ReactElement {
           {opening}
         </p>
       ) : null}
+      {/* Decorative: the progress line carries the step. The others stay visible on the dark
+          popover, and forced colours keep both (system colours, since backgrounds drop). */}
       <div className="mt-3 flex items-center gap-1" aria-hidden="true" data-tour-dots="">
         {Array.from({ length: total }, (_, i) => (
-          <span key={i} className={cn('size-1.5 rounded-full', i === n - 1 ? 'bg-primary' : 'bg-border')} />
+          <span
+            key={i}
+            className={cn(
+              'size-1.5 rounded-full',
+              i === n - 1 ? 'bg-primary forced-colors:bg-[Highlight]' : 'bg-muted-foreground/40 forced-colors:bg-[GrayText]',
+            )}
+          />
         ))}
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
@@ -160,7 +169,11 @@ export function TourCard({ position, cardRef, ...props }: TourCardProps): React.
       {...{ [TOUR_STEP_ATTR]: '' }}
       onKeyDown={stepKeyDown(props)}
       className="fixed z-[42] w-[min(22.5rem,calc(100vw-2rem))] rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-overlay"
-      style={position ? { top: position.top, left: position.left } : { top: 0, left: 0, visibility: 'hidden' }}
+      style={
+        position
+          ? { top: 0, left: 0, transform: `translate(${position.left}px, ${position.top}px)` }
+          : { top: 0, left: 0, visibility: 'hidden' }
+      }
     >
       <StepBody {...props} />
     </div>,

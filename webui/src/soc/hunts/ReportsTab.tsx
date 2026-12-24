@@ -119,7 +119,8 @@ export function ReportsTab({ schedule, reports, runId, leadKey, canReadSources, 
   const activeKey = missed ? missed.key : selectedRun;
 
   const list = phone ? (
-    <div className="space-y-1">
+    // Round 21 (TOUR S19): the hunts tour's days step points here on a phone.
+    <div className="space-y-1" data-tour="hunt.days">
       <label htmlFor="hunt-day-select" className="text-xs text-muted-foreground">
         {`Report (dates in ${zone})`}
       </label>
@@ -156,6 +157,7 @@ export function ReportsTab({ schedule, reports, runId, leadKey, canReadSources, 
       caption={`dates in ${zone}`}
       className="self-start lg:sticky lg:top-4"
       data-testid="hunt-day-panel"
+      data-tour="hunt.days"
     >
       <nav aria-label="Reports by day" data-testid="hunt-day-list">
         <ul className="max-h-[70vh] divide-y divide-border/70 overflow-y-auto">

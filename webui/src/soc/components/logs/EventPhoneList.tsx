@@ -43,7 +43,7 @@ export function EventPhoneList({ rows, caption, onOpenEvent, scaleMaxBySource, e
       {rows.map((row, index) => {
         const source = row.source_name || names[row.source_id] || row.source_id;
         return (
-          <li key={eventRowKey(row, index)} data-testid="event-row">
+          <li key={eventRowKey(row, index)} data-testid="event-row" data-tour="logs.event-row">
             <button
               type="button"
               onClick={() => onOpenEvent(row, index)}

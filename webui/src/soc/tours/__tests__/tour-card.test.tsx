@@ -44,7 +44,8 @@ describe('TourCard', () => {
     expect(card.getAttribute('aria-describedby')).toBe('tour-x-progress tour-x-body');
     expect(card.className).toContain('z-[42]');
     expect(card.parentElement).toBe(document.body);
-    expect(card).toHaveStyle({ top: '10px', left: '20px' });
+    // Placed with a transform, as the ring is: moving it is no layout shift.
+    expect(card).toHaveStyle({ top: '0px', left: '0px', transform: 'translate(20px, 10px)' });
     expect(screen.getByText('Search logs \u00b7 Step 2 of 3')).toHaveAttribute('id', 'tour-x-progress');
     expect(screen.getByRole('heading', { level: 2 })).toHaveAttribute('tabindex', '-1');
     expect(document.querySelector('[data-tour-dots]')).toHaveAttribute('aria-hidden', 'true');
@@ -93,6 +94,15 @@ describe('TourCard', () => {
     }
   });
 
+  it('keeps the progress dots visible in dark mode and in forced colours (TX2-12)', () => {
+    render(<TourCard {...props()} cardRef={React.createRef()} position={{ top: 10, left: 20 }} />);
+    const dots = Array.from(document.querySelectorAll('[data-tour-dots] span'));
+    expect(dots).toHaveLength(3);
+    expect(dots[1].className).toContain('forced-colors:bg-[Highlight]');
+    expect(dots[0].className).toContain('bg-muted-foreground/40');
+    expect(dots[0].className).toContain('forced-colors:bg-[GrayText]');
+  });
+
   it('gives the focused heading the offset focus ring of the Console (review TX-12)', () => {
     render(<TourCard {...props()} cardRef={React.createRef()} position={{ top: 0, left: 0 }} />);
     const heading = screen.getByRole('heading', { level: 2 });
@@ -118,6 +128,21 @@ describe('TourSheet', () => {
     expect(sheet.firstElementChild?.className).toContain('mx-auto');
   });
 
+  it('docks under the top bar when asked, with its edge and radius on the other side (TX2-1)', () => {
+    const { unmount } = render(<TourSheet {...props()} sheetRef={React.createRef()} />);
+    const bottom = screen.getByRole('dialog');
+    expect(bottom).toHaveAttribute('data-tour-dock', 'bottom');
+    expect(bottom.className).toContain('bottom-0');
+    expect(bottom.className).toContain('rounded-t-xl');
+    unmount();
+    render(<TourSheet {...props()} sheetRef={React.createRef()} dock="top" />);
+    const top = screen.getByRole('dialog');
+    expect(top).toHaveAttribute('data-tour-dock', 'top');
+    expect(top.className).toContain('top-14');
+    expect(top.className).toContain('rounded-b-xl');
+    expect(top.className).not.toContain('bottom-0');
+  });
+
   it('uses the sheet below 768px wide or 480px tall, so a 1280 by 450 window keeps desktop anchors', () => {
     expect(SHEET_QUERY).toBe('(max-width: 767.98px), (max-height: 479.98px)');
   });
@@ -133,7 +158,7 @@ describe('Spotlight', () => {
     expect(ring?.className).toContain('pointer-events-none');
     expect(ring?.className).toContain('forced-colors:outline-[Highlight]');
     expect(ring?.className).toContain('shadow-[0_0_0_9999px');
-    expect(ring).toHaveStyle({ top: '10px', left: '20px', width: '100px', height: '40px' });
+    expect(ring).toHaveStyle({ top: '0px', left: '0px', width: '100px', height: '40px', transform: 'translate(20px, 10px)' });
     rerender(<Spotlight box={box} dim={false} />);
     expect(document.querySelector('[data-tour-spotlight]')?.className).not.toContain('shadow-[');
   });

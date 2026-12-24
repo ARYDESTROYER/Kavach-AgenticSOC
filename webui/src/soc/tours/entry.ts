@@ -3,20 +3,21 @@
  *
  * Lazy: imported by the entry points (the Help Center panel, search, page help, Case
  * Manager, the Chat prompt library, What's new) and by the host, never by the entry chunk.
- * It reads the catalogue, the request store and the host loader of the entry gate module,
- * the onboarding helpers and the tour's browser storage; never the host or the definitions,
- * so an entry point stays small.
+ * It reads the catalogue, the request store of the onboarding hosts module, the onboarding
+ * helpers and the tour's browser storage, and it holds the host loader; never the host or
+ * the definitions, so an entry point stays small. The hosts module imports the loader from
+ * here, so the two (and what they share) build as one small chunk: an entry point and the
+ * entry gate then name one chunk, not two, and first paint carries one name fewer.
  */
 import * as React from 'react';
 import { toast } from 'sonner';
 
-import { usePrefs } from '../prefs';
-import { getTourRequest, loadTourHost, setTourRequest, subscribeTour } from '../whats-new/WhatsNewGate';
+import { useOptionalPrefs } from '../prefs';
+import { getTourRequest, setTourRequest, subscribeTour } from '../whats-new/OnboardingHosts';
 import { tourAvailable as catalogAvailable, tourEntry, type TourId } from './catalog';
 import { TOUR_COPY } from './copy';
 import type { HasPermission } from '../onboarding';
 import { asSeenList, readProgress, readSeenMirror } from './storage';
-import { useAuth } from '../auth';
 
 export { tourMinutesText } from './copy';
 
@@ -24,6 +25,9 @@ export { tourMinutesText } from './copy';
 export function tourAvailable(id: TourId, has: HasPermission): boolean {
   return catalogAvailable(id, has);
 }
+
+/** The tour host chunk (the engine and the tours); never the release notes. */
+export const loadTourHost = () => import('./TourHost');
 
 let lastSeq = 0;
 
@@ -67,12 +71,23 @@ export function tourStateOf(id: TourId, user: string | null | undefined, account
   return 'not-taken';
 }
 
-/** The state of tour `id` for the signed-in person; re-read when a tour starts or ends. */
-export function useTourState(id: TourId): TourState {
-  const { username } = useAuth();
-  const { prefs } = usePrefs();
+/**
+ * The state of tour `id` for `user` (the signed-in username, from the caller's sign-in
+ * context); re-read when a tour starts or ends. It reads the preferences through the optional
+ * context, so an entry point rendered outside the shell shows the tour as not taken.
+ */
+export function useTourState(id: TourId, user: string | null | undefined): TourState {
+  const prefs = useOptionalPrefs()?.prefs;
   // The request store changes when a tour starts, pauses or ends: the moments progress
   // and the finished list change.
   React.useSyncExternalStore(subscribeTour, getTourRequest, getTourRequest);
-  return tourStateOf(id, username, prefs.misc?.tours_seen);
+  return tourStateOf(id, user, prefs?.misc?.tours_seen);
+}
+
+/** True while tour `id` is paused or running in this browser tab for `user` (Resume). */
+export function useTourInProgress(id: TourId, user: string | null | undefined): boolean {
+  React.useSyncExternalStore(subscribeTour, getTourRequest, getTourRequest);
+  const entry = tourEntry(id);
+  const progress = readProgress(user);
+  return Boolean(entry && progress && progress.id === id && progress.version === entry.version);
 }
