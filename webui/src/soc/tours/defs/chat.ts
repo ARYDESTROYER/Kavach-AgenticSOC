@@ -4,9 +4,11 @@
  * layout is pending (the conversation list still loading, at most 1,000 ms) the dock with the
  * composer is laid out but hidden, and it moves when the start layout is chosen, while the title
  * band is drawn, visible and in its final place from the page's first render, so the first step
- * resolves at once (W10). The composer is shown by the next step, which points at its scope
- * control. The tour navigates to Chat without options, so an open conversation stays open and
- * the start screen steps are skipped; it never starts a conversation (#5).
+ * resolves at once (W10). Its copy speaks of the conversation the band titles, and the next step,
+ * Ask in plain language, points at the composer once the layout has settled (integration
+ * verifier V-CON-1: each ring shows what its copy describes). The tour navigates to Chat without
+ * options, so an open conversation stays open and the start screen steps are skipped; it never
+ * starts a conversation (#5).
  */
 import type { TourDef } from '../types';
 
@@ -14,12 +16,21 @@ export const CHAT_TOUR: TourDef = {
   id: 'chat',
   steps: [
     {
-      id: 'chat.ask',
+      id: 'chat.conversation',
       anchor: 'chat.title',
       side: 'bottom',
       copy: {
+        title: 'This conversation',
+        body: 'A conversation keeps your questions and the assistant\u2019s answers together. The assistant only reads: it never changes a case or a setting.',
+      },
+    },
+    {
+      id: 'chat.ask',
+      anchor: 'chat.composer',
+      side: 'top',
+      copy: {
         title: 'Ask in plain language',
-        body: 'Ask about cases, logs, metrics or the Console itself. The assistant only reads: it never changes a case or a setting. Answers can be wrong, so check the evidence it cites.',
+        body: 'Ask about cases, logs, metrics or the Console itself. Answers can be wrong, so check the evidence it cites.',
       },
     },
     {

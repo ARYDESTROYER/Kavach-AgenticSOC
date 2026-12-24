@@ -727,15 +727,34 @@ chat layout is pending (the conversation list loading, at most 1,000 ms), so the
 list. SIGNOFF I5 rules that the first step resolves while the layout is pending, its anchor drawn
 visible then.
 
-* **The chat tour's first step points at the title band.** `Ask in plain language` now anchors on
-  `chat.title`, the conversation's title column in `chat/workspace/ThreadToolbar.tsx` (side
-  `bottom`), and `data-tour="chat.composer"` leaves `Composer.tsx`, since no step names it (S19).
-  Drawing the composer visible during the pending layout was measured and not taken: in the seeded
-  Demo, with the conversation list held 1.8 s, the hidden composer sits at top 794 px at 1440 by
-  900 and moves to 350 px when the start layout is chosen (739 px to 718 px at 390 by 844), while
-  the title band is visible and stays at 70 px (59 px) throughout. The band is drawn on the page's
-  first render, so CHATUI's pending layout is unchanged for everyone and nothing shifts; the next
-  step still shows the composer through its scope control. The step's copy is unchanged.
+* **The chat tour opens on the title band, then rings the composer.** A new first step,
+  `chat.conversation`, anchors on `chat.title`, the conversation's title column in
+  `chat/workspace/ThreadToolbar.tsx` (side `bottom`), with copy about the conversation the band
+  titles: **This conversation** / **A conversation keeps your questions and the assistant’s
+  answers together. The assistant only reads: it never changes a case or a setting.** The second
+  step, `chat.ask`, keeps the SPEC's anchor, `chat.composer` (side `top`, `data-tour` on the
+  composer frame in `Composer.tsx`), and its title **Ask in plain language**, with the body
+  **Ask about cases, logs, metrics or the Console itself. Answers can be wrong, so check the
+  evidence it cites.** The tour is six steps on a new chat; with a conversation open the optional
+  start screen steps are skipped. Drawing the composer visible during the pending layout was
+  measured and not taken: in the seeded Demo, with the conversation list held 1.8 s, the hidden
+  composer sits at top 794 px at 1440 by 900 and moves to 350 px when the start layout is chosen
+  (739 px to 718 px at 390 by 844), while the title band is visible and stays at 70 px (59 px)
+  throughout. The band is drawn on the page's first render, so CHATUI's pending layout is
+  unchanged for everyone and nothing shifts. A fallback from the composer to the title band was
+  not taken either: fallbacks resolve from 300 ms into the wait (`anchors.ts`), so the first step
+  would not resolve at once (W10).
+* **Each ring shows what its copy describes (integration verifier V-CON-1).** The first fix of
+  this section moved `Ask in plain language` itself onto the title band with its copy unchanged,
+  so the card asked a person to type while the ring sat on the conversation's title, and no step
+  rang the composer. The split above fixes that; a rendered case in
+  `first-step.render.test.tsx` lets the layout settle (the 1,000 ms ceiling passes with the list
+  held) and asserts that the step titled **Ask in plain language** resolves inside
+  `[data-testid="composer-frame"]` and that the first step rings the title band and names the
+  conversation; it failed on the tree before the split. The tables of the seven tours and the
+  anchors above record part 2. The lazy `TourHost` chunk grows by 175 B for the added step (40,626
+  B to 40,801 B, stamped build), against the figure W21 records; the entry chunk is unchanged at
+  310,261 B.
 * **A rendered test holds W10 on every first page.** `tours/__tests__/first-step.render.test.tsx`
   holds every read (`fetch` never answers), renders Case Manager, Chat (with the clock held, so
   the layout stays pending), Logs, Sources, Runbooks and Hunts (in and out of Demo mode), takes
@@ -747,4 +766,10 @@ visible then.
 * **Browser check.** Starting Ask the assistant from the Help Center with the conversation list
   held 1.5 s, the first step showed at 312 to 518 ms, while the layout was still pending (it
   ended at 1,282 to 1,496 ms), and its ring stayed at the same place when the layout resolved, at
-  1440 and 390 in both colour schemes, with axe reading 0 inside the step.
+  1440 and 390 in both colour schemes, with axe reading 0 inside the step. After the V-CON-1
+  split, in the same start with the list held 1.5 s and the theme set explicitly (the seeded
+  Demo's branding defaults to dark, so the browser's colour scheme alone does not give the light
+  theme): **This conversation** showed at 298 to 321 ms while the layout was pending (it ended at
+  1,278 to 1,297 ms), its ring stayed on the title band at one place, and **Next** put **Ask in
+  plain language** (Step 2 of 6) with its ring around the composer frame, at 1440 and 390, light
+  and dark, axe 0 in both cards.

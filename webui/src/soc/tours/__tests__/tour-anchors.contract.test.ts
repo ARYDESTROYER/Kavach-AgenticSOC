@@ -28,6 +28,7 @@ const ANCHOR_FILES: Readonly<Record<string, readonly string[]>> = {
   'cm.take-action': ['soc/pages/CaseDetail.tsx'],
   'cm.facts': ['soc/pages/CaseDetail.tsx'],
   'chat.title': ['soc/chat/workspace/ThreadToolbar.tsx'],
+  'chat.composer': ['soc/chat/composer/Composer.tsx'],
   'chat.scope': ['soc/chat/composer/ScopeControls.tsx', 'soc/chat/workspace/ScopeLine.tsx'],
   'chat.starters': ['soc/chat/workspace/StartLayout.tsx'],
   'chat.starter': ['soc/chat/workspace/StartLayout.tsx'],

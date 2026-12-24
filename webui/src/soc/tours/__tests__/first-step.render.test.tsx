@@ -50,6 +50,7 @@ import { TOUR_CATALOG, type TourId } from '../catalog';
 import { TOUR_DEFS } from '../defs';
 import { findVisible, selectorsFor } from '../anchors';
 import { planTour } from '../plan';
+import { PENDING_CEILING_MS } from '@/soc/chat/workspace/useStartLayout';
 import { AnnouncerProvider } from '@/soc/components/announcer';
 import { ConfirmProvider } from '@/soc/components/ConfirmDialog';
 import { PrefsProvider } from '@/soc/prefs';
@@ -176,6 +177,29 @@ describe("each tour's first step is drawn, visible, while its page's first read 
     const { default: Hunts } = await import('@/soc/hunts/HuntsPage');
     await renderPage('#/hunts', <Hunts />);
     expectDrawnWhileLoading('hunts', demo);
+  });
+
+  it('Chat, once the layout has settled: each step rings what its copy describes (V-CON-1)', async () => {
+    const { default: Chat } = await import('@/soc/pages/Chat');
+    await renderPage('#/chat', <Chat />, { holdClock: true });
+    // The ceiling passes with the list still held: a start layout is chosen and the dock shows.
+    await act(async () => {
+      vi.advanceTimersByTime(PENDING_CEILING_MS + 1);
+      await Promise.resolve();
+    });
+    expect(document.querySelector('[data-chat-dock].invisible'), 'the layout has settled').toBeNull();
+    const entry = TOUR_CATALOG.find((tour) => tour.id === 'chat')!;
+    const plan = planTour(TOUR_DEFS.chat, entry, { has: () => true, demo: false, phone: false });
+    giveBoxes();
+    // The step that asks in plain language rings the box a person asks in.
+    const ask = plan.find((step) => step.copy.title === 'Ask in plain language');
+    expect(ask, 'the tour asks in plain language').toBeDefined();
+    const box = findVisible(ask!.anchor!, false);
+    expect(box?.closest('[data-testid="composer-frame"]'), 'Ask in plain language rings the composer').not.toBeNull();
+    // The first step rings the title band, and its copy speaks of the conversation it titles.
+    const band = findVisible(plan[0].anchor!, false);
+    expect(band?.querySelector('[data-testid="thread-title-text"]'), 'the first step rings the title band').not.toBeNull();
+    expect(plan[0].copy.title.toLowerCase(), 'the first step names the conversation').toContain('conversation');
   });
 
   it('covers the first page of every tour that has one', () => {
