@@ -182,9 +182,11 @@ describe('SeveritySection beside severity values (ruling I1)', () => {
 /**
  * The source page as it holds the Configuration tab: the stored source and the draft live above
  * the tab, a save hands back the stored source and a fresh draft, and the tab is not remounted.
+ * As SourcePage does, the draft is reset from the saved source at once while the stored source
+ * (the page's list) changes only when the list reload lands, later or never (NEW-SEV-2).
  * The save is the server's never-both rule with NP-1's leave-it rule (`refuse_severity_map_with_ladder`).
  */
-function PageHarness({ initial }: { initial: SourceInstance }) {
+function PageHarness({ initial, reload }: { initial: SourceInstance; reload?: () => Promise<SourceInstance | null> }) {
   const [stored, setStored] = React.useState(initial);
   const seed = React.useMemo(() => draftFrom(HOOK, stored), [stored]);
   const [d, setD] = React.useState(seed);
@@ -197,10 +199,12 @@ function PageHarness({ initial }: { initial: SourceInstance }) {
       dirty={draftKey(d) !== draftKey(seed)}
       onDiscard={() => setD(seed)}
       onSaved={(updated) => {
-        if (updated) {
-          setD(draftFrom(HOOK, updated));
-          setStored(updated);
-        }
+        if (updated) setD(draftFrom(HOOK, updated));
+        void (reload ? reload() : Promise.resolve(updated))
+          .then((listed) => {
+            if (listed) setStored(listed);
+          })
+          .catch(() => undefined);
       }}
       onReload={vi.fn()}
       canManage
@@ -209,6 +213,18 @@ function PageHarness({ initial }: { initial: SourceInstance }) {
       typeLabel="Webhook"
     />
   );
+}
+
+/** A list reload the test lands (or fails) when it chooses. */
+function heldReload(server: { current: () => SourceInstance }) {
+  let land: (() => void) | null = null;
+  let fail: (() => void) | null = null;
+  const reload = () =>
+    new Promise<SourceInstance | null>((resolve, reject) => {
+      land = () => resolve(server.current());
+      fail = () => reject(new Error('The list could not be read.'));
+    });
+  return { reload, land: () => land?.(), fail: () => fail?.() };
 }
 
 function serverSave(initial: SourceInstance) {
@@ -228,7 +244,7 @@ function serverSave(initial: SourceInstance) {
     stored = { ...stored, config: body.config as Record<string, unknown>, severity_scale_max: ladder, updated_at: 'saved' };
     return { ok: true, sources: [stored] };
   });
-  return bodies;
+  return { bodies, current: () => stored };
 }
 
 describe('the Configuration tab on a source saved with both (I11, I12)', () => {
@@ -240,7 +256,7 @@ describe('the Configuration tab on a source saved with both (I11, I12)', () => {
 
   it('refuses a new value typed after the held one is cleared, with the server sentence', async () => {
     const stored = source({ severity_value_map: VALUES }, 10);
-    const bodies = serverSave(stored);
+    const { bodies } = serverSave(stored);
     render(<PageHarness initial={stored} />);
     const field = screen.getByLabelText('Severity ladder maximum');
     expect(section().getByText(IGNORED)).toBeInTheDocument();
@@ -259,29 +275,52 @@ describe('the Configuration tab on a source saved with both (I11, I12)', () => {
     expect(section().getByText(REFUSED)).toBeInTheDocument();
   });
 
-  it('saves a cleared ladder as an explicit null, then shows no held sentence, also when reopened', async () => {
-    const stored = source({ severity_value_map: VALUES }, 10);
-    const bodies = serverSave(stored);
-    const { unmount } = render(<PageHarness initial={stored} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Clear ladder maximum' }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    });
-    await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0]).toHaveProperty('severity_scale_max', null);
-    expect(bodies[0].config).toHaveProperty('severity_value_map', VALUES);
-    // The same tab, not remounted, reads the stored source the save returned.
+  /** The section's reading once the ladder is cleared beside the values. */
+  const expectNoLadder = () => {
     const field = screen.getByLabelText('Severity ladder maximum');
-    await waitFor(() => expect(field).toBeDisabled());
+    expect(field).toBeDisabled();
     expect(section().getByText(WHY)).toBeInTheDocument();
     for (const sentence of [IGNORED, CLEARED, REFUSED]) expect(section().queryByText(sentence)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Clear ladder maximum' })).toBeNull();
     expect(section().getByRole('status')).toHaveTextContent(/^$/);
+  };
+
+  it('saves a cleared ladder as an explicit null, then shows no held sentence, also when reopened', async () => {
+    const stored = source({ severity_value_map: VALUES }, 10);
+    const server = serverSave(stored);
+    const list = heldReload(server);
+    const { unmount } = render(<PageHarness initial={stored} reload={list.reload} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear ladder maximum' }));
+    expect(section().getByRole('status')).toHaveTextContent('Ladder maximum cleared. Save to keep the change.');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toHaveProperty('severity_scale_max', null);
+    expect(server.bodies[0].config).toHaveProperty('severity_value_map', VALUES);
+    // Straight after the save, before the page's list reload lands, the same tab (not
+    // remounted) reads the stored source the save returned (NEW-SEV-2).
+    expectNoLadder();
+    // And once it lands.
+    await act(async () => list.land());
+    expectNoLadder();
     // Reopened on the saved source: the same reading.
     unmount();
-    render(<PageHarness initial={{ ...stored, severity_scale_max: null }} />);
-    expect(screen.getByLabelText('Severity ladder maximum')).toBeDisabled();
-    expect(section().getByText(WHY)).toBeInTheDocument();
-    expect(section().queryByText(IGNORED)).toBeNull();
+    render(<PageHarness initial={server.current()} />);
+    expectNoLadder();
+  });
+
+  it('keeps reading the saved source when the list reload after the save fails', async () => {
+    const stored = source({ severity_value_map: VALUES }, 10);
+    const server = serverSave(stored);
+    const list = heldReload(server);
+    render(<PageHarness initial={stored} reload={list.reload} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear ladder maximum' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    await act(async () => list.fail());
+    expectNoLadder();
   });
 });
