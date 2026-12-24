@@ -320,13 +320,16 @@ def test_a_compiled_applies_when_shares_what_it_can() -> None:
 def test_the_selection_snapshot_begins_with_the_criteria_snapshot() -> None:
     """The selection cache files the compiled Applies when under the first values of its own
     snapshot (SIGNOFF I22), so those must be the criteria snapshot, value for value, for every
-    runbook of the CI catalogue and for a copy of each with every Applies when list edited."""
+    runbook of the CI catalogue and for a copy of each with every Applies when field edited.
+    Each field of the copy is given a value no other field holds (PERF3-V2: the CI catalogue's
+    sources, verdicts, statuses and tags are all empty, so the same value in every list would
+    let two of them trade places in one snapshot unseen, and that does change a selection)."""
+    names = ("rule_ids", "mitre", "entity_types", "sources", "verdicts", "statuses", "any_tags")
     for entry in perf._catalogue():  # noqa: SLF001
         edited = entry.definition.model_copy(deep=True)
         aw = edited.applies_when
-        for values in (aw.rule_ids, aw.mitre, aw.entity_types, aw.sources, aw.verdicts,
-                       aw.statuses, aw.any_tags):
-            values.append("x")
+        for name in names:
+            getattr(aw, name).append(f"x-{name}")
         aw.min_event_count, aw.severity_at_least, aw.always = 3, "high", not aw.always
         for definition in (entry.definition, edited):
             selection = RS._selection_snapshot(definition)  # noqa: SLF001
