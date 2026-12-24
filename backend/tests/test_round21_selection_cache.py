@@ -177,7 +177,12 @@ def test_a_reloaded_catalogue_is_not_compiled_again() -> None:
     first read after a library write, the Demo overlay's copies of the built-ins, a replay cell)
     is served the compiled forms its content already has, as the content-keyed document cache
     served the documents before I13: nothing is compiled again and every output is the same. A
-    runbook whose content changed is compiled again, and only the part that reads the change."""
+    runbook whose content changed is compiled again, and only the part that reads the change.
+    It starts from empty caches, as its sibling tests do (PERF2-V1, SIGNOFF I21): a content
+    table that earlier tests left nearly full would be emptied while the catalogue is first
+    compiled, and the copy would then be compiled again."""
+    RM._CRITERIA_CACHE.clear()  # noqa: SLF001 - both tables: the entries and the contents
+    RS._SELECTION_CACHE.clear()  # noqa: SLF001
     engine = digest.current_engine()
     entries = perf._catalogue()  # noqa: SLF001
     items = perf._inputs(6)  # noqa: SLF001
