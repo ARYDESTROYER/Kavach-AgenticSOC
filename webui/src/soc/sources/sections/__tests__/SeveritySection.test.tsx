@@ -25,8 +25,17 @@ const HOOK = {
 
 const WHY = 'Severity values already read on the 0 to 100 scale, so this source takes no ladder maximum. Remove them to set one.';
 
-function draft(config: Record<string, unknown>): SourceDraft {
-  const src: SourceInstance = { id: 'wh-1', source_type: 'webhook', ingest_mode: 'push_http', config };
+const HELD_BOTH =
+  "An earlier version saved this ladder maximum beside the severity values. It is applied after them, so this source's events read at the wrong severity. Clear it, or remove the severity values.";
+
+function draft(config: Record<string, unknown>, ceiling: number | null = null): SourceDraft {
+  const src: SourceInstance = {
+    id: 'wh-1',
+    source_type: 'webhook',
+    ingest_mode: 'push_http',
+    config,
+    severity_scale_max: ceiling,
+  } as SourceInstance;
   return draftFrom(HOOK, src);
 }
 
@@ -55,6 +64,24 @@ describe('SeveritySection beside severity values (ruling I1)', () => {
     expect(screen.queryByText(WHY)).toBeNull();
     fireEvent.change(field, { target: { value: '10' } });
     expect(field).toHaveValue('10');
+  });
+
+  it('lets a ladder an earlier version saved beside the values be cleared (NP-1)', async () => {
+    render(<Harness initial={draft({ severity_value_map: { '1': 50, '*': 10 } }, 10)} />);
+    const field = screen.getByLabelText('Severity ladder maximum');
+    expect(field).toBeEnabled();
+    expect(field).toHaveValue('10');
+    const why = screen.getByText(HELD_BOTH);
+    expect(field.getAttribute('aria-describedby')?.split(' ')).toContain(why.id);
+    expect(screen.queryByText(WHY)).toBeNull();
+    field.focus();
+    fireEvent.change(field, { target: { value: '' } });
+    // The field keeps focus while it is cleared (a field disabled under the caret drops it),
+    // and the sentence says the source now takes no ladder maximum.
+    expect(field).toBeEnabled();
+    expect(field).toHaveFocus();
+    expect(screen.getByText(WHY)).toBeInTheDocument();
+    expect(screen.queryByText(HELD_BOTH)).toBeNull();
   });
 
   it('keeps the field for a push source without values and for a pull source', () => {

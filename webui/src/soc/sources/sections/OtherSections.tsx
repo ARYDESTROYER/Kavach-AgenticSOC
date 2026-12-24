@@ -156,6 +156,14 @@ export function severityValuesSentence(entries: [string, number][]): string {
 const LADDER_HELD_SENTENCE =
   'Severity values already read on the 0 to 100 scale, so this source takes no ladder maximum. Remove them to set one.';
 
+/**
+ * NP-1: a source an earlier version saved with a ladder maximum beside its severity values (the
+ * server leaves it as it is until a save changes either). The field stays enabled so it can be
+ * cleared, which the server's refusal of any other change asks for.
+ */
+const LADDER_HELD_BOTH_SENTENCE =
+  "An earlier version saved this ladder maximum beside the severity values. It is applied after them, so this source's events read at the wrong severity. Clear it, or remove the severity values.";
+
 export function SeveritySection({
   draft,
   onChange,
@@ -174,6 +182,11 @@ export function SeveritySection({
   const values = push ? severityValueMap(draft.config) : [];
   // Ruling I1: severity values and a ladder maximum are never both on a source.
   const held = values.length > 0;
+  // NP-1: a ladder an earlier version saved beside the values. Once seen, the field stays enabled
+  // for this section's life, so clearing it never disables the field under the caret.
+  const bothNow = held && draft.severityScaleMax.trim() !== '';
+  const [heldBoth, setHeldBoth] = React.useState(bothNow);
+  if (bothNow && !heldBoth) setHeldBoth(true);
   const scaleRef = React.useRef<HTMLInputElement>(null);
   const [removed, setRemoved] = React.useState(false);
   return (
@@ -191,11 +204,11 @@ export function SeveritySection({
           onChange={(e) => onChange({ ...draft, severityScaleMax: e.target.value })}
           className="w-32 tabular-nums"
           aria-describedby={held ? `${ids}-scale-held ${ids}-scale-help` : `${ids}-scale-help`}
-          disabled={readOnly || held}
+          disabled={readOnly || (held && !heldBoth)}
         />
         {held ? (
           <p id={`${ids}-scale-held`} className="text-xs leading-relaxed text-foreground">
-            {LADDER_HELD_SENTENCE}
+            {bothNow ? LADDER_HELD_BOTH_SENTENCE : LADDER_HELD_SENTENCE}
           </p>
         ) : null}
         <p id={`${ids}-scale-help`} className="text-xs leading-relaxed text-muted-foreground">

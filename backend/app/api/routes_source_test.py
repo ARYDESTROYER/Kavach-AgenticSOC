@@ -466,11 +466,13 @@ async def parse_preview(
     if len(json.dumps(body.config, default=str)) > MAX_CONFIG_BYTES:
         raise _error(413, "source_test_too_large", "This test request is too large.")
     # Ruling I1: the preview reads the draft's config over the saved one, with the draft's
-    # ladder maximum or else the saved source's, and never both beside severity values.
+    # ladder maximum or else the saved source's, and refuses both beside severity values as a
+    # save would: a saved source left as it stands is read as it stands (NP-1).
     refuse_severity_map_with_ladder(
         source_type, {**(dict(saved.config or {}) if saved is not None else {}), **(body.config or {})},
         body.severity_scale_max if body.severity_scale_max is not None
-        else (saved.severity_scale_max if saved is not None else None))
+        else (saved.severity_scale_max if saved is not None else None),
+        stored=saved)
     actor = current_username(request) or "anonymous"
     LIMITER.acquire(actor)
     try:
@@ -693,6 +695,13 @@ SEVERITY_MAP_WITH_LADDER_MESSAGE = (
     "ladder maximum. Remove the severity values or clear the ladder maximum.")
 
 
+def severity_map_with_ladder_named(source_id: str) -> str:
+    """The same refusal on a ``PUT /api/settings``, which carries every source, naming the one."""
+    return (f"Source {engine.quote(source_id)} has severity values, which already read on the 0 to 100 "
+            "scale, so it cannot also have a severity ladder maximum. Remove its severity values or clear "
+            "its ladder maximum.")
+
+
 def _type_value(value: Any) -> str:
     return str(getattr(value, "value", value) or "")
 
@@ -772,14 +781,21 @@ def source_config_extras(source_type: Any, stored: Any, config: dict[str, Any], 
 
 
 def refuse_severity_map_with_ladder(source_type: Any, config: dict[str, Any] | None, ceiling: Any, *,
-                                    source_id: str | None = None) -> None:
+                                    stored: Any = None, source_id: str | None = None,
+                                    message: str | None = None) -> None:
     """Integration ruling I1 (SAFE-1): a source that receives events never holds both
     severity values and a severity ladder maximum. The values are written on the 0 to 100
     scale (every preset's are), so a ceiling applied after them read every event as
     Critical. ``ceiling`` is the ladder maximum the source would hold after the write
     (``None`` for none); a map with no usable entry is not applied, so it passes. Create,
     update, ``PUT /api/settings`` and the parse preview answer ``422
-    source_severity_map_invalid``. A pull source refuses the map itself."""
+    source_severity_map_invalid``. A pull source refuses the map itself.
+
+    A write that leaves both as ``stored`` holds them, while the source keeps its type, is
+    not refused (NP-1), as :func:`source_config_extras` leaves an unchanged value alone: an
+    earlier build, or 0.2.0's source editor after a rollback, could save a ladder maximum
+    beside a preset's values, and such a source must not block every settings save, toggle
+    or preview until someone notices. Changing either one, or the type, is checked."""
     from ..connectors.receivers.formats import clean_severity_value_map
 
     if ceiling is None:
@@ -788,22 +804,33 @@ def refuse_severity_map_with_ladder(source_type: Any, config: dict[str, Any] | N
         receiver = get_registry().is_receiver(SourceType(_type_value(source_type)))
     except ValueError:
         receiver = False
-    if receiver and clean_severity_value_map((config or {}).get("severity_value_map")):
-        extra = {"source_id": source_id} if source_id else {}
-        raise _error(422, "source_severity_map_invalid", SEVERITY_MAP_WITH_LADDER_MESSAGE, **extra)
+    value = (config or {}).get("severity_value_map")
+    if not (receiver and clean_severity_value_map(value)):
+        return
+    if (stored is not None
+            and _type_value(getattr(stored, "source_type", None)) == _type_value(source_type)
+            and value == dict(getattr(stored, "config", None) or {}).get("severity_value_map")
+            and getattr(stored, "severity_scale_max", None) is not None
+            and float(stored.severity_scale_max) == float(ceiling)):
+        return
+    extra = {"source_id": source_id} if source_id else {}
+    raise _error(422, "source_severity_map_invalid", message or SEVERITY_MAP_WITH_LADDER_MESSAGE, **extra)
 
 
 def check_source_config_extras_in_settings(current: Any, validated: Any) -> Any:
     """The same three rules for every source of a ``PUT /api/settings`` body: a source
     new to the list is a create, any other an update against its stored copy, and never
-    severity values beside a ladder maximum (ruling I1). Errors carry ``source_id``."""
+    severity values beside a ladder maximum (ruling I1), a refusal that names the source.
+    Errors carry ``source_id``."""
     before = {s.id: s for s in getattr(current, "sources", []) or []}
     rebuilt = []
     changed = False
     for src in getattr(validated, "sources", []) or []:
         cfg = dict(src.config or {})
         new_cfg = source_config_extras(src.source_type, before.get(src.id), cfg, source_id=src.id)
-        refuse_severity_map_with_ladder(src.source_type, new_cfg, src.severity_scale_max, source_id=src.id)
+        refuse_severity_map_with_ladder(src.source_type, new_cfg, src.severity_scale_max,
+                                        stored=before.get(src.id), source_id=src.id,
+                                        message=severity_map_with_ladder_named(src.id))
         if new_cfg != cfg:
             changed = True
             src = src.model_copy(update={"config": new_cfg})

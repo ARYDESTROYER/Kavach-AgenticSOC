@@ -1211,8 +1211,9 @@ async def upsert_source(
     config = split_config_secrets(stored_source, st.value, dict(body.config or {}), secrets_in)
     # Round 21 (SRC SPEC 4.8): the preset id, records list field and severity values.
     config = _check_source_config_extras(st, stored_source, config)
-    # Ruling I1 (SAFE-1): never severity values beside a ladder maximum (omitted keeps the stored one).
-    _refuse_severity_map_with_ladder(st, config, _ceiling_after(body, stored_source))
+    # Ruling I1 (SAFE-1): never severity values beside a ladder maximum (omitted keeps the stored
+    # one); a source an earlier build left with both is refused only when this save changes either.
+    _refuse_severity_map_with_ladder(st, config, _ceiling_after(body, stored_source), stored_source)
     # S17 (#1): a saved key never follows its source to a new address.
     refuse_key_left_at_old_address(state, stored=stored_source, source_type=st.value,
                                    config=dict(config), secrets_in=secrets_in)
@@ -1246,7 +1247,7 @@ async def upsert_source(
         # Round 21 (SRC-D2, SRC-D16): against the freshest stored copy, so the audited
         # changes show the kept preset id and the seeded evidence fields.
         saved_config = _check_source_config_extras(st, existing, config)
-        _refuse_severity_map_with_ladder(st, saved_config, _ceiling_after(body, existing))
+        _refuse_severity_map_with_ladder(st, saved_config, _ceiling_after(body, existing), existing)
         if existing is None:
             saved_config = _seed_preset_evidence_fields(p, saved_config)
         instance = SourceInstance(
@@ -1341,12 +1342,13 @@ def _ceiling_after(body: SourceUpsert, existing: Any) -> float | None:
     return existing.severity_scale_max if existing is not None else None
 
 
-def _refuse_severity_map_with_ladder(st: SourceType, config: dict[str, Any], ceiling: float | None) -> None:
+def _refuse_severity_map_with_ladder(st: SourceType, config: dict[str, Any], ceiling: float | None,
+                                     stored: Any) -> None:
     """Integration ruling I1 (SAFE-1): the shared rule lives beside the settings write's
-    (``routes_source_test.refuse_severity_map_with_ladder``)."""
+    (``routes_source_test.refuse_severity_map_with_ladder``), against the stored copy."""
     from .routes_source_test import refuse_severity_map_with_ladder
 
-    refuse_severity_map_with_ladder(st, config, ceiling)
+    refuse_severity_map_with_ladder(st, config, ceiling, stored=stored)
 
 
 def _seed_preset_evidence_fields(prefs: Preferences, config: dict[str, Any]) -> dict[str, Any]:
