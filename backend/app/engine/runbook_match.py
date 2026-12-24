@@ -49,9 +49,10 @@ reported (``MatchExplanation.tie``, :attr:`MatchResult.tied`).
 from __future__ import annotations
 
 import re
+import weakref
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Iterable, Literal, Mapping
+from typing import Any, Callable, Generic, Iterable, Literal, Mapping, Sequence, TypeVar
 
 from ..models import (
     SEVERITY_LEVELS,
@@ -556,6 +557,306 @@ def _rule_hit(value: str, literals: list[str], patterns: list[str]) -> bool:
     return value in literals or any(glob_match(p, value) for p in patterns)
 
 
+# --------------------------------------------------------------------------- #
+# What a runbook says, computed once per definition (Round 21, SIGNOFF I13)
+# --------------------------------------------------------------------------- #
+_K = TypeVar("_K")
+_V = TypeVar("_V")
+#: How many definitions a :class:`DefinitionCache` holds; it is emptied when full, so it stays
+#: bounded whatever passes through it (the live catalogue is far smaller).
+DEFINITION_CACHE_MAX = 4096
+#: How many distinct contents a :class:`DefinitionCache` built ``by_content`` remembers; it is
+#: emptied when full (the built-in and operator catalogues, a trial's as-if-published copy and
+#: the Demo overlay fit many times over).
+DEFINITION_CONTENT_MAX = 1024
+_ABSENT = object()
+
+
+def _kept(snapshot: tuple[Any, ...]) -> tuple[Any, ...]:
+    """``snapshot`` as an entry keeps it: every list copied, so a later edit made in place to the
+    definition's own list is seen when the two are compared by value."""
+    return tuple([list(v) if isinstance(v, list) else v for v in snapshot])
+
+
+def _content_key(snapshot: tuple[Any, ...]) -> tuple[Any, ...]:
+    """``snapshot`` as a dictionary key: every list as a tuple."""
+    return tuple([tuple(v) if isinstance(v, list) else v for v in snapshot])
+
+
+class DefinitionCache(Generic[_K, _V]):
+    """Values derived from one runbook definition object, built once and reused while that
+    object lives and still holds what the value was built from.
+
+    The key is the object itself (its ``id``, checked through a weak reference, so a new object
+    that later takes the same address is never served a dead one's value, and an entry goes when
+    its definition is collected). Each entry also keeps the values the build read (``snapshot``,
+    every list copied), compared with the definition's on every read, by value: a definition
+    whose field is assigned a new value, or whose list is edited in place (appended to, an item
+    replaced, emptied), is built again.
+
+    ``by_content``: a definition seen for the first time whose snapshot equals, by value, one
+    already built (a catalogue decoded again after a library write, the Demo overlay's copies,
+    a replay cell's catalogue) is given that value instead of building it again. This is right
+    only while the build reads nothing its snapshot leaves out; the two production caches name
+    every field they read (``tests/test_round21_selection_cache.py`` holds the build's reads to
+    the snapshot's), and a cache whose snapshot is partial leaves ``by_content`` off. The values
+    are immutable and computed from the content alone, so a value shared between two definitions
+    tells neither anything it does not already hold. Bounded by :data:`DEFINITION_CACHE_MAX`
+    definitions and :data:`DEFINITION_CONTENT_MAX` contents, each table emptied when full.
+
+    Safe to use from the event loop and the selection worker threads at once: every read and
+    write is one dictionary operation, which is atomic, the values are immutable, and a race
+    only builds a value twice or drops an entry, which is a miss, never a wrong answer. A value
+    goes into the content table only when the definition still holds, after the build, what it
+    held before, so a definition edited while it is built never files its value under the
+    content it no longer has."""
+
+    __slots__ = ("_build", "_snapshot", "_entries", "_max", "_by_content", "_content",
+                 "_content_max", "builds")
+
+    def __init__(self, build: Callable[[_K], _V], snapshot: Callable[[_K], tuple[Any, ...]],
+                 max_entries: int = DEFINITION_CACHE_MAX, *, by_content: bool = False,
+                 content_max: int = DEFINITION_CONTENT_MAX) -> None:
+        self._build = build
+        self._snapshot = snapshot
+        self._entries: dict[int, tuple[Any, tuple[Any, ...], _V]] = {}
+        self._max = max_entries
+        self._by_content = by_content
+        self._content: dict[tuple[Any, ...], _V] = {}
+        self._content_max = content_max
+        #: How many values were built (a test counts them).
+        self.builds = 0
+
+    def get(self, definition: _K) -> _V:
+        key = id(definition)
+        snapshot = self._snapshot(definition)
+        entry = self._entries.get(key)
+        if entry is not None and entry[0]() is definition and entry[1] == snapshot:
+            return entry[2]
+        kept = _kept(snapshot)
+        content_key: tuple[Any, ...] | None = None
+        value: Any = _ABSENT
+        if self._by_content:
+            content_key = _content_key(snapshot)
+            try:
+                value = self._content.get(content_key, _ABSENT)
+            except TypeError:  # a value that cannot be hashed: this definition skips the layer
+                content_key = None
+        if value is _ABSENT:
+            value = self._build(definition)
+            self.builds += 1
+            if content_key is not None and self._snapshot(definition) == kept:
+                content = self._content
+                if len(content) >= self._content_max:
+                    content.clear()
+                content[content_key] = value
+        entries = self._entries
+        if len(entries) >= self._max:
+            entries.clear()
+
+        def _gone(ref: Any, key: int = key) -> None:
+            current = entries.get(key)
+            if current is not None and current[0] is ref:
+                entries.pop(key, None)
+
+        entries[key] = (weakref.ref(definition, _gone), kept, value)
+        return value
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def clear(self) -> None:
+        self._entries.clear()
+        self._content.clear()
+
+
+def _criteria_snapshot(definition: Any) -> tuple[Any, ...]:
+    """Every value :class:`CompiledCriteria` is built from: each field of ``applies_when``
+    (compared by value, so equal values give an equal build)."""
+    aw = definition.applies_when
+    return (aw.rule_ids, aw.mitre, aw.entity_types, aw.severity_at_least, aw.sources,
+            aw.verdicts, aw.statuses, aw.any_tags, aw.min_event_count, aw.always)
+
+
+@dataclass(frozen=True, eq=False)
+class CompiledCriteria:
+    """A runbook's ``applies_when`` as :func:`match` reads it, computed once per definition
+    (:func:`compiled_criteria`): the criteria it states, in :data:`CRITERIA_ORDER`, and each
+    criterion's expected values in the form a comparison needs. :func:`_matches_tier` decides
+    from these exactly what :func:`evaluate` decides; :func:`evaluate` still builds every
+    explanation."""
+
+    names: tuple[str, ...]
+    always: bool
+    rule_literals: frozenset[str]
+    rule_literal_list: tuple[str, ...]
+    rule_patterns: tuple[str, ...]
+    mitre_ids: frozenset[str]
+    mitre_parents: frozenset[str]
+    entity_types: frozenset[str]
+    severity_rank: int
+    source_ids: frozenset[str]
+    source_types: frozenset[str]
+    verdicts: tuple[str, ...]
+    statuses: tuple[str, ...]
+    tags: frozenset[str]
+    min_event_count: int
+    has_rule_ids: bool
+
+
+def _compile_criteria(definition: Any) -> CompiledCriteria:
+    aw = definition.applies_when
+    wanted = [r.strip() for r in aw.rule_ids if r and r.strip()]
+    literals, patterns = split_rule_entries(wanted)
+    mitre_wanted = [t.strip().upper() for t in aw.mitre if t and t.strip()]
+    mitre_ids = frozenset(t for t in (technique_id(w) for w in mitre_wanted) if t is not None)
+    sources = [s.strip() for s in aw.sources]
+    return CompiledCriteria(
+        names=tuple(present_criteria(aw)),
+        always=bool(aw.always),
+        rule_literals=frozenset(v for v in literals if isinstance(v, str)),
+        rule_literal_list=tuple(literals),
+        rule_patterns=tuple(patterns),
+        mitre_ids=mitre_ids,
+        mitre_parents=frozenset(t for t in mitre_ids if "." not in t),
+        entity_types=frozenset(aw.entity_types),
+        severity_rank=(_SEVERITY_RANK[aw.severity_at_least or "info"]
+                       if aw.severity_at_least is not None else 0),
+        source_ids=frozenset(s for s in sources if s and not s.startswith("type:")),
+        source_types=frozenset(s[5:] for s in sources if s.startswith("type:")),
+        verdicts=tuple(aw.verdicts),
+        statuses=tuple(s.strip() for s in aw.statuses),
+        tags=frozenset(t.strip().casefold() for t in aw.any_tags if t.strip()),
+        min_event_count=int(aw.min_event_count or 0),
+        has_rule_ids=bool(aw.rule_ids),
+    )
+
+
+_CRITERIA_CACHE: DefinitionCache[Any, CompiledCriteria] = DefinitionCache(
+    _compile_criteria, _criteria_snapshot, by_content=True)
+
+
+def compiled_criteria(definition: RunbookDefinition) -> CompiledCriteria:
+    """``definition``'s :class:`CompiledCriteria`, built once per definition object (or shared
+    with an earlier definition whose Applies when holds the same values)."""
+    return _CRITERIA_CACHE.get(definition)
+
+
+class _CaseProbe:
+    """What :func:`_matches_tier` reads of one case, computed once per :func:`match` call: the
+    case's techniques held to the grammar (``None`` while pending)."""
+
+    __slots__ = ("facts", "techniques")
+
+    def __init__(self, facts: CaseFacts) -> None:
+        self.facts = facts
+        self.techniques = _techniques(facts.mitre) if facts.mitre is not None else None
+
+
+_MISSED, _MATCHED, _PENDING = 0, 1, 2
+
+
+def _rule_value_hit(value: Any, criteria: CompiledCriteria) -> bool:
+    """:func:`_rule_hit` on the compiled form: a literal (a set lookup for text, the list for any
+    other value, as ``in`` on a list compares) or a pattern."""
+    if isinstance(value, str):
+        if value in criteria.rule_literals:
+            return True
+    elif value in criteria.rule_literal_list:
+        return True
+    patterns = criteria.rule_patterns
+    return bool(patterns) and any(glob_match(p, value) for p in patterns)
+
+
+def _state(name: str, criteria: CompiledCriteria, probe: _CaseProbe) -> int:
+    """Whether one present criterion matched, missed or waits, as :func:`_check` decides it (the
+    values :func:`_check` reports are left to :func:`evaluate`)."""
+    facts = probe.facts
+    if name == "rule_ids":
+        return _MATCHED if any(_rule_value_hit(r, criteria) for r in facts.rule_values) else _MISSED
+    if name == "mitre":
+        have = probe.techniques
+        if have is None:
+            return _PENDING
+        for t in have:
+            if t in criteria.mitre_ids or ("." in t and t.split(".")[0] in criteria.mitre_parents):
+                return _MATCHED
+        return _MISSED
+    if name == "entity_types":
+        return _MISSED if criteria.entity_types.isdisjoint(facts.entity_types) else _MATCHED
+    if name == "severity_at_least":
+        if facts.severity is None:
+            return _PENDING
+        met = _SEVERITY_RANK.get(facts.severity, -1) >= criteria.severity_rank
+        return _MATCHED if met else _MISSED
+    if name == "sources":
+        if any(s in criteria.source_ids for s in facts.source_ids):
+            return _MATCHED
+        if facts.source_types and any(t in criteria.source_types for t in facts.source_types):
+            return _MATCHED
+        return _MISSED
+    if name == "verdicts":
+        if facts.verdict is None:
+            return _PENDING
+        return _MATCHED if facts.verdict in criteria.verdicts else _MISSED
+    if name == "statuses":
+        if facts.status is None:
+            return _PENDING
+        return _MATCHED if facts.status in criteria.statuses else _MISSED
+    if name == "any_tags":
+        if facts.tags is None:
+            return _PENDING
+        return _MATCHED if any(t.casefold() in criteria.tags for t in facts.tags) else _MISSED
+    if name == "min_event_count":
+        if facts.event_count is None:
+            return _PENDING
+        return _MATCHED if facts.event_count >= criteria.min_event_count else _MISSED
+    if name == "always":
+        return _MATCHED
+    raise ValueError(f"unknown criterion {name}")  # pragma: no cover
+
+
+def criteria_block(criteria: CompiledCriteria, names: Iterable[str], probe: _CaseProbe) -> bool:
+    """Whether one of ``names`` (criteria ``criteria`` states) misses on the case, or waits for
+    the verdict or the status, as :func:`_check` decides it."""
+    for name in names:
+        state = _state(name, criteria, probe)
+        if state == _MISSED or (state == _PENDING and name in OUTCOME_CRITERIA):
+            return True
+    return False
+
+
+def _matches_tier(criteria: CompiledCriteria, probe: _CaseProbe) -> int | None:
+    """The tier :func:`evaluate` gives this runbook on this case, or ``None`` when it does not
+    match, decided without building an explanation: it stops at the first criterion that misses
+    (any miss fails the match) or waits for the verdict or the status (which always blocks), so
+    a runbook whose rules do not name the case costs one rule lookup."""
+    if criteria.always:
+        return 0
+    if not criteria.names:
+        return None
+    matched = rule_hit = mitre_hit = pending = False
+    for name in criteria.names:
+        state = _state(name, criteria, probe)
+        if state == _MISSED:
+            return None
+        if state == _MATCHED:
+            matched = True
+            if name == "rule_ids":
+                rule_hit = True
+            elif name == "mitre":
+                mitre_hit = True
+        elif name in OUTCOME_CRITERIA:
+            return None
+        else:
+            pending = True
+    if not matched or (pending and not rule_hit):
+        return None
+    if rule_hit:
+        return 3
+    return 2 if mitre_hit and not criteria.has_rule_ids else 1
+
+
 def _check(name: str, aw: AppliesWhen, facts: CaseFacts) -> tuple[str, Any, Any]:
     """``("matched", value, None)``, ``("missed", expected, actual)`` or
     ``("pending", expected, None)`` for one present criterion."""
@@ -634,7 +935,7 @@ def evaluate(facts: CaseFacts, definition: RunbookDefinition) -> Evaluation:
     """Evaluate one runbook's ``applies_when`` against ``facts`` (see the module
     docstring for the rule)."""
     aw = definition.applies_when
-    names = present_criteria(aw)
+    names = compiled_criteria(definition).names
     matched: list[MatchedCriterion] = []
     missed: list[MissedCriterion] = []
     pending: list[tuple[str, Any]] = []
@@ -750,10 +1051,29 @@ def match(
     """Choose the runbook for ``facts`` from ``catalog`` (see the module docstring).
     ``fallback=False`` (``runbooks.fallback`` off) leaves out every ``always``
     runbook. Pure and deterministic: the same facts and catalog always give the same
-    result."""
+    result.
+
+    Each runbook is first decided on its compiled criteria (:func:`compiled_criteria`,
+    :func:`_matches_tier`), which never builds an explanation; only a runbook that matches is
+    evaluated in full, so the result is :func:`evaluate`'s for every candidate."""
+    return match_compiled(facts, [(item, compiled_criteria(item.definition)) for item in catalog],
+                          fallback=fallback)
+
+
+def match_compiled(
+    facts: CaseFacts,
+    pairs: Sequence[tuple[MatchableRunbook, CompiledCriteria]],
+    *,
+    fallback: bool = True,
+) -> MatchResult:
+    """:func:`match` over ``(runbook, compiled_criteria(runbook.definition))`` pairs, for a
+    caller that already holds each runbook's compiled criteria (the selector's preparation)."""
+    probe = _CaseProbe(facts)
     scored: list[tuple[tuple[Any, ...], MatchableRunbook, Evaluation]] = []
-    for item in catalog:
-        if not fallback and item.definition.applies_when.always:
+    for item, criteria in pairs:
+        if not fallback and criteria.always:
+            continue
+        if _matches_tier(criteria, probe) is None:
             continue
         result = evaluate(facts, item.definition)
         if result.matches:
@@ -836,6 +1156,8 @@ def describe_explanation(explanation: MatchExplanation | None, *, tied: int = 0)
 __all__ = [
     "CRITERIA_ORDER",
     "CaseFacts",
+    "CompiledCriteria",
+    "DefinitionCache",
     "Evaluation",
     "MatchResult",
     "MatchableRunbook",
@@ -844,6 +1166,8 @@ __all__ = [
     "case_event_count",
     "case_facts_from_case",
     "case_facts_from_cluster",
+    "compiled_criteria",
+    "criteria_block",
     "RULE_PATTERNS_MAX",
     "RULE_PATTERN_MAX_CHARS",
     "RULE_PATTERN_PREFIX",
@@ -852,6 +1176,7 @@ __all__ = [
     "glob_match",
     "is_near_miss",
     "match",
+    "match_compiled",
     "matchable_catalog",
     "near_misses",
     "present_criteria",
