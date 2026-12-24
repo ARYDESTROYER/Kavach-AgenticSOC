@@ -9,6 +9,7 @@
  * sentence saying why, and Remove enables it. A source an earlier version saved with both reads by
  * its severity values and ignores the ladder maximum (ruling I12); the section says so beside that
  * stored value, with Clear, and says a save of any other value beside the values is refused (I11).
+ * Severity values are the usable entries the server reads (ruling I18, `severityValueMap`).
  */
 import * as React from 'react';
 
@@ -134,13 +135,50 @@ export function CorrelationSection({ draft, onChange, readOnly }: Props) {
   );
 }
 
-/** A stored severity value map, read defensively (the server repairs it on read too). */
+/** A severity value map key once stripped and lower-cased (`formats.SEVERITY_MAP_KEY_RE`). */
+const SEVERITY_MAP_KEY_RE = /^(\*|[a-z0-9_.-]{1,32})$/;
+const SEVERITY_MAP_MAX_ENTRIES = 32;
+const SEVERITY_MAP_MAX_VALUE = 1000;
+/**
+ * What the server strips from a key: Python's `str.strip()` removes the characters `str.isspace()`
+ * names, which are not the ones `String.prototype.trim()` removes (the information separators and
+ * next line are whitespace to the server, a byte order mark is not).
+ */
+const SERVER_SPACE = new Set<number>([
+  0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x85, 0xa0, 0x1680,
+  0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a,
+  0x2028, 0x2029, 0x202f, 0x205f, 0x3000,
+]);
+
+function serverStrip(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && SERVER_SPACE.has(text.charCodeAt(start))) start += 1;
+  while (end > start && SERVER_SPACE.has(text.charCodeAt(end - 1))) end -= 1;
+  return text.slice(start, end);
+}
+
+/**
+ * The usable entries of a stored severity value map, by the rule the server reads it with
+ * (ruling I18; `connectors/receivers/formats.clean_severity_value_map`, which the I12 reading and
+ * the never-both refusal use): each key stripped and lower-cased must match the key pattern, each
+ * value must be a number from 0 to 1000 (never a boolean or a numeral in text), a later key that
+ * reads alike replaces the value in its place, and at most 32 entries are kept. Empty when nothing
+ * usable remains, which is a source holding no severity values. The golden table
+ * `severity-values.contract.json` holds this rule and the server's to the same answers.
+ */
 export function severityValueMap(config: Record<string, unknown>): [string, number][] {
   const raw = config.severity_value_map;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
-  return Object.entries(raw as Record<string, unknown>)
-    .filter(([, v]) => typeof v === 'number' && Number.isFinite(v))
-    .map(([k, v]) => [k, v as number]);
+  const out = new Map<string, number>();
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (out.size >= SEVERITY_MAP_MAX_ENTRIES) break;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > SEVERITY_MAP_MAX_VALUE) continue;
+    const lowered = serverStrip(key).toLowerCase();
+    if (!SEVERITY_MAP_KEY_RE.test(lowered)) continue;
+    out.set(lowered, value);
+  }
+  return [...out.entries()];
 }
 
 /**
@@ -198,6 +236,8 @@ export function SeveritySection({
   saved?: Pick<SourceInstance, 'config' | 'severity_scale_max'> | null;
 }) {
   const ids = React.useId();
+  // The usable values only, as the server reads them (ruling I18): a map with no usable entry
+  // holds no severity values, so its ladder maximum is applied and the field is not held.
   const values = push ? severityValueMap(draft.config) : [];
   // Ruling I1: severity values and a ladder maximum are never both on a source.
   const held = values.length > 0;

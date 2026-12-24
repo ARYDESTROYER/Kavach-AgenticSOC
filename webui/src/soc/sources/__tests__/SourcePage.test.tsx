@@ -12,7 +12,7 @@
 import * as React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api';
 import type { ConnectorManifest, SourceHealthRow, SourceInstance } from '@/lib/types';
@@ -535,5 +535,273 @@ describe('SourcePage, SRC part 2 review fixes', () => {
     insightsMock.mockResolvedValue({ ...INSIGHTS, demo: true });
     await renderPage({ sourceId: 'demo-entra', sources: [entra] });
     expect(screen.getByTestId('source-about')).toHaveTextContent(/simulated in Demo mode/);
+  });
+});
+
+/**
+ * Ruling I19: the reload window after a save. The page reads its list of sources again after a
+ * save, and until that read lands the list still shows the source from before it. Straight after
+ * a save the page reads the source the save returned, so "Unsaved changes", the leave guard and
+ * the next save's expected revision read it too. The mock server keeps the revision check of
+ * `POST /api/sources` (`expected_updated_at` against the stored `updated_at`, else 409).
+ */
+describe('SourcePage, straight after a save (I19)', () => {
+  const CHANGED = 'Someone changed this source after you opened it. Reload it to see their changes.';
+
+  afterEach(() => {
+    vi.mocked(api.upsertSource).mockReset();
+  });
+
+  /**
+   * The Configuration tab saves through `saveSourceAtomic` (`bodies`), the header's Turn on,
+   * Turn off and Make primary through `api.upsertSource` (`headerBodies`, which sends no
+   * revision). Both store the source and give it a new revision, and answer as
+   * `POST /api/sources` does, without the server-computed `can_browse` that `GET /api/sources`
+   * adds; `current()` is the source as the list reads it, and `change` is someone else's save.
+   */
+  function revisionServer(initial: SourceInstance) {
+    const { can_browse: browse, ...first } = initial;
+    let stored: SourceInstance = first;
+    let n = 0;
+    const bodies: Record<string, unknown>[] = [];
+    const headerBodies: Record<string, unknown>[] = [];
+    const answers: SourceInstance[] = [];
+    const listed = (): SourceInstance => (browse === undefined ? { ...stored } : { ...stored, can_browse: browse });
+    const store = (body: Record<string, unknown>) => {
+      n += 1;
+      stored = {
+        ...stored,
+        display_name: body.display_name as string,
+        enabled: body.enabled as boolean,
+        is_primary: body.is_primary as boolean,
+        config: body.config as Record<string, unknown>,
+        updated_at: `2026-12-24T10:00:0${n}.000001+00:00`,
+      };
+      answers.push({ ...stored });
+      return { ok: true, sources: [{ ...stored }] };
+    };
+    saveMock.mockImplementation(async (body: Record<string, unknown>) => {
+      bodies.push(body);
+      if (body.expected_updated_at !== undefined && body.expected_updated_at !== stored.updated_at) {
+        throw new ApiError(409, 'changed', { detail: { code: 'source_changed', message: CHANGED, updated_at: stored.updated_at } });
+      }
+      return store(body);
+    });
+    vi.mocked(api.upsertSource).mockImplementation(async (body) => {
+      headerBodies.push(body as unknown as Record<string, unknown>);
+      return store(body as unknown as Record<string, unknown>);
+    });
+    const change = (patch: Partial<SourceInstance>) => {
+      stored = { ...stored, ...patch, updated_at: '2026-12-24T11:00:00.000001+00:00' };
+      return listed();
+    };
+    return { bodies, headerBodies, answers, change, current: listed };
+  }
+
+  /** Renames the source on the Configuration tab and saves; the list reload never lands. */
+  async function rename(value: string) {
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value } });
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+  }
+
+  it('makes a second save before the list reload lands with the revision the first save returned', async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn(() => new Promise<void>(() => undefined));
+    await renderPage({ tab: 'configuration', reload });
+    await rename('Prod ES renamed');
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toHaveProperty('expected_updated_at', PULL.updated_at);
+    // The page reads the saved source: no unsaved changes, and the header has its name.
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    expect(screen.getByLabelText('Display name')).toHaveValue('Prod ES renamed');
+    expect(within(screen.getByTestId('source-page-header')).getByRole('heading', { level: 1 })).toHaveTextContent('Prod ES renamed');
+    expect(screen.queryByLabelText('unsaved changes')).toBeNull();
+    // A second save in the same window is not refused as a conflict.
+    await rename('Prod ES renamed again');
+    await waitFor(() => expect(server.bodies).toHaveLength(2));
+    expect(server.bodies[1]).toHaveProperty('expected_updated_at', '2026-12-24T10:00:01.000001+00:00');
+    expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    expect(server.current().display_name).toBe('Prod ES renamed again');
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves through All sources without asking straight after a save', async () => {
+    revisionServer(PULL);
+    window.location.hash = '#/sources?sourceId=es-1&tab=configuration';
+    const reload = vi.fn(() => new Promise<void>(() => undefined));
+    await act(async () => {
+      render(
+        <RouterProvider>
+          <SourcePage sourceId="es-1" tab="configuration" sources={[PULL, PUSH]} connectors={[ES, HOOK]} health={HEALTH} reload={reload} loading={false} />
+        </RouterProvider>,
+      );
+    });
+    await rename('Prod ES renamed');
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('link', { name: 'All sources' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(window.location.hash).toBe('#/sources');
+  });
+
+  it('keeps the saved reading when the reload fails or an older read lands, and reads a newer list', async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn().mockResolvedValue(undefined);
+    const props = { sourceId: 'es-1', tab: 'configuration', connectors: [ES, HOOK], health: HEALTH, reload, loading: false };
+    const { rerender } = await renderPage({ ...props, sources: [PULL, PUSH] });
+    await rename('Prod ES renamed');
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    const draw = async (sources: SourceInstance[]) => {
+      await act(async () => {
+        rerender(<SourcePage {...props} sources={sources} />);
+      });
+    };
+    // The reload failed: the list still holds the same objects.
+    await draw([PULL, PUSH]);
+    expect(screen.getByLabelText('Display name')).toHaveValue('Prod ES renamed');
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    // A slower read that started before the save lands after it: the same revision, a new object.
+    await draw([{ ...PULL }, PUSH]);
+    expect(screen.getByLabelText('Display name')).toHaveValue('Prod ES renamed');
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    // The reload lands with the saved source: the list is read, and it reads the same.
+    const heading = () => within(screen.getByTestId('source-page-header')).getByRole('heading', { level: 1 });
+    await draw([{ ...server.current() }, PUSH]);
+    expect(screen.getByLabelText('Display name')).toHaveValue('Prod ES renamed');
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    expect(heading()).toHaveTextContent('Prod ES renamed');
+    // Someone else's newer change lands: the page reads the list, not the source this save returned.
+    await draw([{ ...server.current(), display_name: 'Renamed by someone else', updated_at: '2026-12-24T11:00:00+00:00' }, PUSH]);
+    expect(heading()).toHaveTextContent('Renamed by someone else');
+  });
+
+  /** Picks one of the header's menu actions (Turn on, Turn off, Make primary). */
+  async function headerAction(name: string) {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'More actions for Prod ES' }));
+    await user.click(await screen.findByRole('menuitem', { name }));
+  }
+
+  const toggle = (name: string) => screen.getByRole('switch', { name });
+
+  it('reads a header save straight away: after Turn off, a Configuration save carries its revision and stays off (VSRC1-1)', async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn(() => new Promise<void>(() => undefined));
+    await renderPage({ tab: 'configuration', reload });
+    await headerAction('Turn off');
+    await waitFor(() => expect(server.headerBodies).toHaveLength(1));
+    expect(server.headerBodies[0]).toHaveProperty('enabled', false);
+    // The list reload has not landed: the page reads the source Turn off returned.
+    await waitFor(() => expect(screen.getByTestId('source-page-status')).toHaveTextContent('Disabled'));
+    expect(toggle('Turned on')).not.toBeChecked();
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    await rename('Prod ES renamed');
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toMatchObject({ expected_updated_at: '2026-12-24T10:00:01.000001+00:00', enabled: false, display_name: 'Prod ES renamed' });
+    expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
+    expect(server.current()).toMatchObject({ display_name: 'Prod ES renamed', enabled: false });
+  });
+
+  it('keeps Open in Logs straight after a save: the save answer has no can_browse, the list does', async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn(() => new Promise<void>(() => undefined));
+    await renderPage({ tab: 'configuration', reload });
+    await rename('Prod ES renamed');
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    // POST /api/sources answers without the list's server-computed can_browse.
+    expect(server.answers[0]).not.toHaveProperty('can_browse');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'More actions for Prod ES renamed' }));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent?.trim())).toEqual(['Open in Logs', 'Make primary', 'Turn off', 'Remove source']);
+  });
+
+  it('keeps an edited draft through Make primary and takes the primary it saved (VSRC1-1)', async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn(() => new Promise<void>(() => undefined));
+    await renderPage({ tab: 'configuration', reload });
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Prod ES renamed' } });
+    await headerAction('Make primary');
+    await waitFor(() => expect(server.headerBodies).toHaveLength(1));
+    expect(server.headerBodies[0]).toMatchObject({ is_primary: true, display_name: 'Prod ES' });
+    // The rename is still unsaved; the Primary switch reads what Make primary saved.
+    await waitFor(() => expect(toggle('Primary source')).toBeChecked());
+    expect(screen.getByLabelText('Display name')).toHaveValue('Prod ES renamed');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toMatchObject({ expected_updated_at: '2026-12-24T10:00:01.000001+00:00', is_primary: true, display_name: 'Prod ES renamed' });
+    expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+  });
+
+  it('follows the list after Turn off once its reload lands, and a later save never turns the source back on (VSRC1-2)', async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn().mockResolvedValue(undefined);
+    const props = { sourceId: 'es-1', tab: 'configuration', connectors: [ES, HOOK], health: HEALTH, reload, loading: false };
+    const { rerender } = await renderPage({ ...props, sources: [PULL, PUSH] });
+    await headerAction('Turn off');
+    await waitFor(() => expect(server.headerBodies).toHaveLength(1));
+    await act(async () => {
+      rerender(<SourcePage {...props} sources={[{ ...server.current() }, PUSH]} />);
+    });
+    expect(screen.getByTestId('source-page-status')).toHaveTextContent('Disabled');
+    expect(toggle('Turned on')).not.toBeChecked();
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    await rename('Prod ES renamed');
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toMatchObject({ enabled: false, expected_updated_at: '2026-12-24T10:00:01.000001+00:00' });
+    expect(server.current().enabled).toBe(false);
+  });
+
+  it("re-seeds an unedited draft from someone else's newer list and keeps an edited one (VSRC1-2)", async () => {
+    const server = revisionServer(PULL);
+    const props = { sourceId: 'es-1', tab: 'configuration', connectors: [ES, HOOK], health: HEALTH, reload: vi.fn(), loading: false };
+    const { rerender } = await renderPage({ ...props, sources: [PULL, PUSH] });
+    const theirs = server.change({ display_name: 'Renamed by someone else' });
+    await act(async () => {
+      rerender(<SourcePage {...props} sources={[{ ...theirs }, PUSH]} />);
+    });
+    expect(screen.getByLabelText('Display name')).toHaveValue('Renamed by someone else');
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    // An edited draft keeps the edits when a newer list lands.
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Mine' } });
+    const again = server.change({ display_name: 'Renamed twice' });
+    await act(async () => {
+      rerender(<SourcePage {...props} sources={[{ ...again }, PUSH]} />);
+    });
+    expect(screen.getByLabelText('Display name')).toHaveValue('Mine');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+  });
+
+  it("shows their changes after a conflict's Reload once the list lands, and the next save carries their revision (VSRC1-2)", async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn().mockResolvedValue(undefined);
+    const props = { sourceId: 'es-1', tab: 'configuration', connectors: [ES, HOOK], health: HEALTH, reload, loading: false };
+    const { rerender } = await renderPage({ ...props, sources: [PULL, PUSH] });
+    // Someone else saves first; this page still lists the source it opened.
+    server.change({ display_name: 'Renamed by someone else' });
+    await rename('Prod ES renamed');
+    expect(await screen.findByText('Someone changed this source after you opened it.')).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    });
+    expect(reload).toHaveBeenCalled();
+    await act(async () => {
+      rerender(<SourcePage {...props} sources={[{ ...server.current() }, PUSH]} />);
+    });
+    expect(screen.getByLabelText('Display name')).toHaveValue('Renamed by someone else');
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    await rename('Mine after reload');
+    await waitFor(() => expect(server.bodies).toHaveLength(2));
+    expect(server.bodies[1]).toHaveProperty('expected_updated_at', '2026-12-24T11:00:00.000001+00:00');
+    expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
+    expect(server.current().display_name).toBe('Mine after reload');
   });
 });
