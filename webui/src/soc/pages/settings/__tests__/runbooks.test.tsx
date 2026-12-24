@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
 import type { Preferences } from '@/lib/types';
@@ -163,6 +163,9 @@ describe('RunbooksSection', () => {
 
   it('never says playbook and has no em dashes or accessibility violations', async () => {
     const { container } = renderSection();
+    // How a runbook is chosen is its own lazy chunk: wait for it inside the async wrapper, so its
+    // load never resolves outside act while axe runs, and axe reads the rows themselves.
+    await waitFor(() => expect(container.querySelector('[data-selection-frame]')).toBeNull(), { timeout: 5_000 });
     expect(container.textContent?.toLowerCase()).not.toContain('playbook');
     expect(container.textContent).not.toMatch(/—/);
     expect(await axe(container)).toHaveNoViolations();
