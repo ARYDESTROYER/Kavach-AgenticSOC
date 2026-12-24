@@ -1494,7 +1494,7 @@
    "page": "getting-started/tours.md",
    "anchor": "what-a-tour-records",
    "heading": "What a tour records",
-   "text": "Finishing a tour saves the tour's name and version to your account, so the Help Center can say\n**Taken** on any browser. That save is recorded as a change to your personal preferences in the\naudit log, like any other preference you change. Starting, pausing, closing early and the offer's\nshowings are not recorded; the step you paused on is kept only in that browser tab. Nothing a\ntour does calls a model or reads a log source.",
+   "text": "Finishing a tour saves the tour's name and version to your account, so the Help Center can say\n**Taken** on any browser. That save is recorded as a change to your personal preferences in the\naudit log, like any other preference you change. The offer to new accounts is saved to your\naccount too, without an audit row: each showing lowers the number of showings left, and **Take\nthe tour** from the offer, **Don't show again** and the **Offer guided tours** switch change it.\nStarting, pausing and closing early are not saved; the step you paused on is kept only in that\nbrowser tab.\n\nA tour calls no model and sends no query of its own. A tour that opens a page loads it as\nopening it yourself does, with the same reads and audit rows. On the triage tour, **Next** can\nopen the first case in your queue; if you can read sources, the case then reads its own events\nfrom its source, recorded in the audit log as a view of the case's events. The **Search logs**\ntour opens **Logs**, which runs its opening search on the sources you can read.",
    "console": []
   },
   {
@@ -5908,7 +5908,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "which-runbook-a-case-gets",
    "heading": "Which runbook a case gets",
-   "text": "**Applies when** lists the conditions a runbook needs. Each condition matches any of its\nvalues, and a runbook needs every condition it lists:\n\n- rules (exact rule values) and ATT&CK techniques (a parent technique matches its\n  sub-techniques);\n- entity types, sources (a source id or `type:`), a minimum severity and a\n  minimum number of events;\n- verdicts, case statuses and tags; and\n- the fallback, which matches any case and is used only when nothing else matches. The\n  built-in Generic incident runbook is the fallback, and\n  **Attach Generic incident when nothing matches** in\n  **Settings → Integrations → Runbooks → Runbooks on cases** turns it on or off.\n\nWhen several runbooks match, the most specific wins: a rule match first, then a technique\nmatch, then the other conditions, then the fallback. Ties go to the higher priority, then the\nrunbook that matched the most conditions, then the newest published, then the id in\nalphabetical order. The case's Response tab says why a runbook was attached (\"Matched rule\nssh_auth_failed and technique T1110\").",
+   "text": "**Applies when** lists the conditions a runbook needs. Each condition matches any of its\nvalues, and a runbook needs every condition it lists:\n\n- rules (exact rule values, or `pattern:` entries that match rule names, see\n  Rule name patterns) and ATT&CK techniques (a parent technique\n  matches its sub-techniques);\n- entity types, sources (a source id or `type:`), a minimum severity and a\n  minimum number of events;\n- verdicts, case statuses and tags; and\n- the fallback, which matches any case and is used only when nothing else matches. The\n  built-in Generic incident runbook is the fallback, and\n  **Attach Generic incident when nothing matches** in\n  **Settings → Integrations → Runbooks → Runbooks on cases** turns it on or off.\n\nWhen several runbooks match, the most specific wins: a rule match first, then a technique\nmatch, then the other conditions, then the fallback. Ties go to the higher priority, then the\nrunbook that matched the most conditions, then the newest published, then the id in\nalphabetical order. The case's Response tab says why a runbook was attached (\"Matched rule\nssh_auth_failed and technique T1110\").",
    "console": [
     "settings:runbooks.runbooks-cases"
    ]
@@ -5924,6 +5924,22 @@
    ]
   },
   {
+   "id": "intelligence/runbooks#rule-name-patterns:0",
+   "page": "intelligence/runbooks.md",
+   "anchor": "rule-name-patterns",
+   "heading": "Rule name patterns",
+   "text": "A rule in Applies when that starts with `pattern:`, in lower case, matches rule names\ninstead of one rule value: `*` stands for any text and `?` for one character, and case is\nignored. `pattern:*phish*` matches every rule value that contains `phish`, and\n`pattern:LP QRadar: *brute force*` every rule value that starts with `LP QRadar: ` and\ncontains `brute force` after it. A pattern is compared with the first 512 characters of each\nrule value the case has. A rule without the prefix still has to equal a rule value exactly.\n\nA pattern counts the same as an exact rule: a match on a pattern is a rule match, so it\ncomes before a technique match, and between two runbooks that match on their rules the\nhigher priority wins. Give a runbook a higher priority to make it win. The Response tab\nnames the rule value the pattern matched.",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#rule-name-patterns:1",
+   "page": "intelligence/runbooks.md",
+   "anchor": "rule-name-patterns",
+   "heading": "Rule name patterns",
+   "text": "After `pattern:`, a pattern holds 1 to 200 characters, at most 3 `*` and at least 4 letters\nor digits besides `*` and `?`, and a runbook holds at most 20 patterns. The editor lists a\npattern outside these bounds as a problem, so the version cannot be published. A stored\nversion that still holds one, written before this release or by hand, never matches with\nit, and matching reads only its first 20 patterns within these bounds. At startup the\nbackend logs each Published version with a rule that starts with `pattern:`, and how many\nof its patterns fall outside these bounds, if any do.\n\nVersion 0.2.1 and earlier compare a `pattern:` entry as a literal rule value, so it matches\nonly a rule value spelled exactly that way. After a rollback to such a release, a runbook that\nnames its rules only by patterns fails its rule condition, so its cases get another runbook,\nthe fallback or none; the entry is kept as written and matches again once this release runs.",
+   "console": []
+  },
+  {
    "id": "intelligence/runbooks#selection-methods:0",
    "page": "intelligence/runbooks.md",
    "anchor": "selection-methods",
@@ -5936,7 +5952,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "selection-methods",
    "heading": "Selection methods",
-   "text": "Weighted score, Similar description and AI picks from a shortlist are built but not available in\nthis release. On test cases written apart from the code, each one gave the investigator a\nrunbook that would have misled it, and Similar description also fell short of the improvement\nover Rules it must show. Their cards say so and cannot be chosen, and Compare methods still shows\nwhat they would choose.\n\n**Use techniques the source reports** lets Weighted score read technique ids from the\ndetection's own fields, such as `threat.technique.id` or `rule.mitre.id`; they count for less\nthan techniques declared in Detection & Rules. Under a method other than Rules, the ATT&CK\ntechniques in the header also count, not only those in Applies when.\n\n**Compare methods** shows what each method would choose on your last 500 cases of 30 days, as\nthey stood before their verdict, with the values on the page before you save them. It changes\nnothing and calls no model.\n\nA change of method applies to new investigations and new attachments; runs already on a case keep\nthe reason they were attached. Saving a different method ends the running trials, because a\ntrial compares choices made one way: the page lists them before you confirm, each keeps its\nreading so far, and the person who started it is told. In Demo Mode the method you choose lasts\nfor the Demo session and changes nothing stored.",
+   "text": "Weighted score, Similar description and AI picks from a shortlist are built but not available in\nthis release. On test cases written apart from the code, each one gave the investigator a\nrunbook that would have misled it, and Similar description also fell short of the improvement\nover Rules it must show. Their cards say so and cannot be chosen, and Compare methods still shows\nwhat they would choose.\n\nSettings shows the fields of the method chosen on the page, so while Rules is the only\nmethod it shows none of them. **Least score to guide the agent** (Weighted score and AI\npicks), the similarity fields (Similar description and AI picks), the shortlist fields (AI\npicks) and **Use techniques the source reports** (every method but Rules) appear once a\nmethod that uses them can be chosen. Meanwhile their stored values (`runbooks.selection` in\nConfiguration) are kept, and Compare methods uses them.\n\n**Use techniques the source reports** lets Weighted score read technique ids from the\ndetection's own fields, such as `threat.technique.id` or `rule.mitre.id`; they count for less\nthan techniques declared in Detection & Rules. Under a method other than Rules, the ATT&CK\ntechniques in the header also count, not only those in Applies when.",
    "console": []
   },
   {
@@ -5944,7 +5960,15 @@
    "page": "intelligence/runbooks.md",
    "anchor": "selection-methods",
    "heading": "Selection methods",
-   "text": "**Why this runbook**, on the Response tab, names the method, its score against the bar, whether\nthe choice was attached for people only, and whether it is the one that guided the\ninvestigation. **Details** opens the factors behind the score and what each method would choose\nnow.\n\nA runbook that guides the agent can change what it concludes. A runbook never closes or\nescalates a case: code decides that against your auto-close policy.",
+   "text": "**Compare methods** shows what each method would choose on your last 500 cases of 30 days, as\nthey stood before their verdict, with the method settings as the page holds them, saved or not\n(while Rules is the only method, the page has none to change, so these are the stored ones).\nIt changes nothing and calls no model.\n\nA change of method applies to new investigations and new attachments; runs already on a case keep\nthe reason they were attached. While Rules is the only method, as in this release, no save\nchanges the method: Settings says that Rules is the only method in this release and that\nCompare methods shows what the others would choose. Once a method other than the one in use\ncan be chosen, saving a different method ends the running trials, because a trial compares\nchoices made one way: the page lists them before you confirm, each keeps its reading so far,\nand the person who started it is told; and in Demo Mode the method you choose then lasts for\nthe Demo session and changes nothing stored.\n\n**Why this runbook**, on the Response tab, names the method, its score against the bar, whether\nthe choice was attached for people only, and whether it is the one that guided the\ninvestigation. **Details** opens the factors behind the score and what each method would choose\nnow.",
+   "console": []
+  },
+  {
+   "id": "intelligence/runbooks#selection-methods:3",
+   "page": "intelligence/runbooks.md",
+   "anchor": "selection-methods",
+   "heading": "Selection methods",
+   "text": "A runbook that guides the agent can change what it concludes. A runbook never closes or\nescalates a case: code decides that against your auto-close policy.",
    "console": []
   },
   {
@@ -5970,7 +5994,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "writing-a-runbook",
    "heading": "Writing a runbook",
-   "text": "The editor checks the runbook as you work and lists each problem beside its field and in a\nsummary under the outline; each entry in the summary moves to its field. A problem you fix\ngoes away at once. A new runbook shows a problem only once you leave its field or try to\nsave, and its summary once you try to save; a save the server refuses lists every problem\nand moves focus to the summary. Publish stays unavailable while problems remain and says how\nmany (\"Fix 2 problems to publish\"). A new runbook's id must not be taken: the Id field says\nso, and the rest of what you wrote is kept.",
+   "text": "The editor checks the runbook as you work and lists each problem beside its field and in a\nsummary under the outline; each entry in the summary moves to its field. A problem you fix\ngoes away at once. A new runbook shows a problem only once you leave its field or try to\nsave, and its summary once you try to save; a save the server refuses lists every problem\nand moves focus to the summary. Publish stays unavailable while problems remain and says how\nmany (\"Fix 2 problems to publish\"). A new runbook's id must not be taken: the Id field says\nso, and the rest of what you wrote is kept. Under **Worth checking** the editor also lists\nwhat never blocks a save or a publish: a rule that a published runbook also names (Rules gives\nthe case to the runbook with the higher priority), and the same rules and priority as a\nbuilt-in this runbook does not replace (cases go to whichever was published last).",
    "console": [
     "page:runbooks"
    ]
@@ -6010,7 +6034,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "limits",
    "heading": "Limits",
-   "text": "Every field has a limit, which the editor counts as you type and the server checks when you\nsave. A draft may run over a field's limit, though never over the number of steps or the size\nof the Markdown file; only a version within every limit can be published.\n\n| What | Limit |\n|---|---|\n| Title | 120 characters |\n| Summary (one line) | 2,800 characters |\n| Use when, Prerequisites | 5,000 characters each |\n| Owner | 1,200 characters |\n| Steps | 400 per runbook |\n| A step's title or question | 160 characters |\n| A step's instructions | 20,000 characters |\n| Focus, Escalate if, Benign if | 3,000 characters each (one line) |\n| Decision options | 2 to 60 per Decision step, each label at most 800 characters |\n| Rules in Applies when | 500, each at most 2,560 characters |\n| Techniques | 500 |\n| Sources | 200 |\n| Tags | 200, each at most 640 characters |\n| Search phrases | 50, each at most 2,000 characters |\n| References | 100 https links, each at most 5,000 characters |\n| A lookup filter value | 2,560 characters |\n| The Markdown file | 640 KiB |",
+   "text": "Every field has a limit, which the editor counts as you type and the server checks when you\nsave. A draft may run over a field's limit, though never over the number of steps or the size\nof the Markdown file; only a version within every limit can be published.\n\n| What | Limit |\n|---|---|\n| Title | 120 characters |\n| Summary (one line) | 2,800 characters |\n| Use when, Prerequisites | 5,000 characters each |\n| Owner | 1,200 characters |\n| Steps | 400 per runbook |\n| A step's title or question | 160 characters |\n| A step's instructions | 20,000 characters |\n| Focus, Escalate if, Benign if | 3,000 characters each (one line) |\n| Decision options | 2 to 60 per Decision step, each label at most 800 characters |\n| Rules in Applies when | 500, each at most 2,560 characters |\n| Rule name patterns in Applies when | 20 per runbook, among the 500 rules; after `pattern:`, each 1 to 200 characters with at most 3 `*` and at least 4 letters or digits |\n| Techniques | 500 |\n| Sources | 200 |\n| Tags | 200, each at most 640 characters |\n| Search phrases | 50, each at most 2,000 characters |\n| References | 100 https links, each at most 5,000 characters |\n| A lookup filter value | 2,560 characters |\n| The Markdown file | 640 KiB |",
    "console": []
   },
   {
@@ -7997,7 +8021,15 @@
    "page": "sources/presets.md",
    "anchor": "severity-is-read-once",
    "heading": "Severity is read once",
-   "text": "A push source's severity ladder maximum, such as 10 for CEF, is applied once, when the\nrecord is read. Before 0.2.2 it was applied a second time by every later reader, so a push\nsource with a ladder maximum read every event as Critical. Pull sources are unchanged.\n\nBecause the maximum is applied when the record is read, a raw value above it is clamped to\nthe top of the scale there. A push source therefore never reads as \"out of range\" on a case\nand logs no line about it; if a push source's events read Critical more often than you\nexpect, check its ladder maximum against what the sender writes.\n\nA severity values map turns a vendor's words or an inverted ladder into numbers: Suricata\npriority 1 reads as High, Google Cloud's `ERROR` as 75. See\nFeeds and field mapping.",
+   "text": "A push source's severity ladder maximum, such as 10 for a CEF source without severity values,\nis applied once, when the record is read. Before 0.2.2 it was applied a second time by every\nlater reader, so a push source with a ladder maximum read every event as Critical. Pull sources\nare unchanged.\n\nBecause the maximum is applied when the record is read, a raw value above it is clamped to\nthe top of the scale there. A push source therefore never reads as \"out of range\" on a case\nand logs no line about it; if a push source's events read Critical more often than you\nexpect, check its ladder maximum against what the sender writes.\n\nA pushed event is stored at the score of its OCSF level, so on a ladder of 10 CEF 0 and 1 read\nLow, 2 and 3 Medium, 4 to 6 High and 7 to 10 Critical: CEF 7 and 8, High on the CEF scale, read\nCritical, and a CEF 4 to 6 fires the default routing severity signal. A pushed event never reads\nInfo in this release.",
+   "console": []
+  },
+  {
+   "id": "sources/presets#severity-is-read-once:1",
+   "page": "sources/presets.md",
+   "anchor": "severity-is-read-once",
+   "heading": "Severity is read once",
+   "text": "A severity values map turns a vendor's words or an inverted ladder into numbers. The presets\nwrite each value as the score that level is stored at, so each vendor level reads as the band of\nits own name and a vendor Medium does not fire the default routing severity signal. Suricata\npriority 1 reads High, 2 Medium, and 3 or anything else Low. Google Cloud and Azure Warning read\nMedium and Error High; Critical, and Google Cloud's Alert and Emergency, read Critical; Default,\nDebug, Info, Notice, Verbose and Informational read Low. Check Point's words read as their own\nlevels, with Very-High and Critical as Critical and Unknown and Informational as Low, and its\nnumbers by the CEF scale's names: 0 to 3 Low, 4 to 6 Medium, 7 and 8 High, and 9 and 10, Very-High\non the CEF scale, Critical.\nThese presets leave the ladder maximum blank, because a source never holds both (`422\nsource_severity_map_invalid`). See Feeds and field mapping.",
    "console": []
   },
   {
@@ -8021,7 +8053,7 @@
    "page": "sources/support-matrix.md",
    "anchor": "status-definitions",
    "heading": "Status definitions",
-   "text": "- **Core + full**: adapter and client are available in both image targets.\n- **Full image**: adapter is built in and its pinned optional client is installed by\n  the default final image. The deliberately lean `core` target omits that client.\n- **Reserved**: the source type exists for compatibility/roadmap purposes; no\n  built-in runtime connector is registered.\n\nAll sources should be validated against a non-production tenant and a synthetic\nalert before wider rollout. Packaging and offline contract tests do not constitute\nlive-vendor certification for Agentic SOC `0.2.1`.",
+   "text": "- **Core + full**: adapter and client are available in both image targets.\n- **Full image**: adapter is built in and its pinned optional client is installed by\n  the default final image. The deliberately lean `core` target omits that client.\n- **Reserved**: the source type exists for compatibility/roadmap purposes; no\n  built-in runtime connector is registered.\n\nAll sources should be validated against a non-production tenant and a synthetic\nalert before wider rollout. Packaging and offline contract tests do not constitute\nlive-vendor certification for Agentic SOC `0.2.2`.",
    "console": []
   },
   {
@@ -8221,7 +8253,15 @@
    "page": "sources/pull.md",
    "anchor": "polling-and-cursors",
    "heading": "Polling and cursors",
-   "text": "Each source/feed pair has an independent cursor. The first-class Elasticsearch path\nuses a point-in-time view, `search_after`, a stable tie-breaker, and a bounded\nlate-arrival overlap. When a tick reaches its page bound, the next tick continues the\nfrontier rather than skipping ahead.\n\nOverlapping feeds use deterministic ownership so a narrower pattern can own a record\nwithout causing the broader feed to stall. Delivery retries and inclusive timestamp\nboundaries are deduplicated with stable source-scoped identities.\n\nEach poll reads up to the moment it starts by this server's clock, and never past it, so a\nread position never moves into the future. An event dated in the future, from a sender whose\nclock runs ahead or that writes local time labelled UTC, waits until its time arrives and is\nthen read; it is never skipped. Keep this server's clock synchronised: a server clock that\nruns behind delays every event by as much. Test connection's **Future-dated events** check\ncounts, for each feed, the events dated more than a minute ahead of this server's clock. A\nread position in the future, which an earlier version could leave or this server's clock\nmoving back can cause, reads as a warning in **Poll preview**: polling resumes when the time\npasses it, and events indexed late with earlier times stay searchable in Logs.",
+   "text": "Each source/feed pair has an independent cursor. The first-class Elasticsearch path\nuses a point-in-time view, `search_after`, a stable tie-breaker, and a bounded\nlate-arrival overlap. When a tick reaches its page bound, the next tick continues the\nfrontier rather than skipping ahead.\n\nOverlapping feeds use deterministic ownership so a narrower pattern can own a record\nwithout causing the broader feed to stall. Delivery retries and inclusive timestamp\nboundaries are deduplicated with stable source-scoped identities.",
+   "console": []
+  },
+  {
+   "id": "sources/pull#polling-and-cursors:1",
+   "page": "sources/pull.md",
+   "anchor": "polling-and-cursors",
+   "heading": "Polling and cursors",
+   "text": "Each poll reads up to the moment it starts by this server's clock, and never past it, so a\nread position never moves into the future. An event dated in the future, from a sender whose\nclock runs ahead or that writes local time labelled UTC, waits until its time arrives and is\nthen read; it is never skipped. Keep this server's clock synchronised: a server clock that\nruns behind delays every event by as much. Test connection's **Future-dated events** check\ncounts, for each feed, the events polling holds back: those polling reads from the indices\nthe feed owns, inside the scope filters, dated more than a minute ahead of this server's\nclock. It counts each index once and the same events as the source page's held-back count.\nAn event polling does not read, such as one the scope filters leave out or one in an index an\nignored feed carves out, is not counted. On a data stream, polling matches feeds against the\nbacking index's own name, which a pattern written for the stream does not match, so it reads an\nignored feed's carve-out there too and the check counts those events (see\nKnown limitations).\nA read position in the future, which an earlier version could leave or this server's clock\nmoving back can cause, reads as a warning in **Poll preview**: polling resumes when the time\npasses it, and events indexed late with earlier times stay searchable in Logs.",
    "console": []
   },
   {
@@ -8293,7 +8333,7 @@
    "page": "sources/http-syslog.md",
    "anchor": "message-format",
    "heading": "Message format",
-   "text": "**Message format** is **Auto** by default: each message is read in the format it looks like.\nChoose CEF, LEEF or key=value (`cef`, `leef` or `kv`) when every message from the sender\nuses it, as the CEF and LEEF vendor presets do. A message in another format\nis then kept as text without fields, with no severity, rather than read with another\nformat's numbers. RFC 5424 and RFC 3164 can be pinned the same way.\n\nA CEF line's severity is on a ladder of 0 to 10 unless the sender says otherwise; set the\nsource's severity ladder maximum to the sender's ladder (10 for most CEF senders, 8 for\nFortiGate) so High reads as High. A line whose own time cannot be read takes a time from the\nmessage, or the time it arrived; see\nThe time of a pushed record.",
+   "text": "**Message format** is **Auto** by default: each message is read in the format it looks like.\nChoose CEF, LEEF or key=value (`cef`, `leef` or `kv`) when every message from the sender\nuses it, as the CEF and LEEF vendor presets do. A message in another format\nis then kept as text without fields, with no severity, rather than read with another\nformat's numbers. RFC 5424 and RFC 3164 can be pinned the same way.\n\nA CEF line's severity is on a ladder of 0 to 10 unless the sender says otherwise. For a source\nwithout severity values, set the severity ladder maximum to the sender's ladder (10 for most CEF\nsenders, 8 for FortiGate); left blank, the number is read on 0 to 100 and reads far too low. With\na ladder of 10, CEF 0 and 1 read Low, 2 and 3 Medium, 4 to 6 High and 7 to 10 Critical, so CEF 7\nand 8, High on the CEF scale, read Critical; see\nSeverity values. The Check Point preset reads its words and\nnumbers through severity values instead and leaves the maximum blank: a source never holds both.\nA line whose own time cannot be read takes a time from the message, or the time it arrived; see\nThe time of a pushed record.",
    "console": []
   },
   {
@@ -8469,7 +8509,7 @@
    "page": "sources/feeds-mapping.md",
    "anchor": "severity-values",
    "heading": "Severity values",
-   "text": "A source's severity is read on its own ladder. Set the **severity ladder maximum** when the\nsource rates severity on a numeric ladder other than 0 to 100: 10 for most CEF senders, 8 for\nFortiGate, 16 for Wazuh rule levels. On a push source the maximum is applied once, when the\nrecord is read; on a pull source, when the stored value is read.\n\nWhen a source sends words, or a ladder where a low number is the most severe, a push source\ncan carry **severity values** (`config.severity_value_map`): a map from up to 32 values to\nnumbers, read before the ladder maximum. Keys are matched without regard to case, and `*`\nmaps any value not listed. Suricata's priority is an example: `{\"1\": 75, \"2\": 50, \"3\": 30,\n\"*\": 10}` reads priority 1 as High, 2 as Medium, 3 as Low and anything else as\nInformational. A preset sets either a ladder maximum or severity values, never both. The\nmap never changes the stored record, so event ids do not move. A pull source refuses the\nkey (`422 source_severity_map_invalid`).\n\nIn the Console, a push source's **Severity** section shows its severity values as a\nsentence (\"Severity values: 1 reads as 75, 2 as 50, anything else as 10.\") with **Remove**,\nwhich clears the map at the next save. A preset sets them; there is no editor for the map in\nthis release. A value the server refuses is shown on the Field mapping step, under the\nSeverity section.",
+   "text": "A source's severity is read on its own ladder. Set the **severity ladder maximum** when a\nsource without severity values rates severity on a numeric ladder other than 0 to 100: 10 for\nmost CEF senders, 8 for FortiGate, 16 for Wazuh rule levels. On a push source the maximum is\napplied once, when the record is read; on a pull source, when the stored value is read.\n\nLogs, Case Manager, the severity rail, the noise funnel and event routing read every severity on\none ladder. A pull source's value, projected onto 0 to 100, reads Critical from 74, High from 48,\nMedium from 22, Low from 8 and Info below. A pushed event is stored at the score of its OCSF\nlevel, so a projected value below 15 reads Low, 15 to 39 Medium, 40 to 69 High and 70 or more\nCritical, and a pushed event never reads Info in this release. With a ladder maximum of 10, CEF 0\nand 1 read Low, 2 and 3 Medium, 4 to 6 High and 7 to 10 Critical, so CEF 7 and 8, High on the CEF\nscale, read Critical; with FortiGate's 8, levels 0 and 1 read Low, 2 and 3 Medium, 4 and 5 High and\n6 to 8 Critical. With the default routing severity signal, an event cluster that reads High or\nCritical goes to an investigation.",
    "console": []
   },
   {
@@ -8477,7 +8517,23 @@
    "page": "sources/feeds-mapping.md",
    "anchor": "severity-values",
    "heading": "Severity values",
-   "text": "A pushed record whose own time cannot be read takes a time from the message, the queue's\nown time or the time it arrived; see\nThe time of a pushed record.",
+   "text": "When a source sends words, or a ladder where a low number is the most severe, a push source\ncan carry **severity values** (`config.severity_value_map`): a map from up to 32 values to\nnumbers on the 0 to 100 scale. Keys are matched without regard to case, and `*` maps any value\nnot listed. A preset writes each value as the score that level is stored at, so a vendor's level\nreads as the band of its own name and a vendor Medium does not fire the default routing severity\nsignal. Suricata's priority is an example: `{\"1\": 50, \"2\": 30, \"3\": 10, \"*\": 10}` reads priority\n1 as High, 2 as Medium, and 3 or anything else as Low. A mapped value never reads Info in this\nrelease: the lowest it reads is Low. The map never changes the stored record, so event ids do not\nmove. A pull source refuses the key (`422 source_severity_map_invalid`).",
+   "console": []
+  },
+  {
+   "id": "sources/feeds-mapping#severity-values:2",
+   "page": "sources/feeds-mapping.md",
+   "anchor": "severity-values",
+   "heading": "Severity values",
+   "text": "A source holds severity values or a ladder maximum, never both. The values are already on the 0\nto 100 scale, so a maximum applied after them would read every event as Critical. Creating or\nupdating a source, `PUT /api/settings` and the parse preview answer `422\nsource_severity_map_invalid` for a request that would give a source both, and a preset with\nseverity values (Check Point, Google Cloud, Azure and Suricata) leaves the maximum blank. A source an\nearlier version saved with both, such as one given a ladder maximum while rolled back to 0.2.0, is\nleft as it is: its other settings still save, but its events read at the wrong severity until you\nclear its ladder maximum or remove its severity values, and a save that changes either one, or\nits type, is refused while it would still hold both.",
+   "console": []
+  },
+  {
+   "id": "sources/feeds-mapping#severity-values:3",
+   "page": "sources/feeds-mapping.md",
+   "anchor": "severity-values",
+   "heading": "Severity values",
+   "text": "In the Console, a push source's **Severity** section shows its severity values as a sentence\n(\"Severity values: 1 reads as 50, 2 as 30, 3 as 10, anything else as 10.\") with **Remove**, which\nclears the map at the next save. Beside the values the **Severity ladder maximum** field is\ndisabled, with a sentence saying why; **Remove** enables it. A ladder maximum an earlier version\nsaved beside the values stays editable, with a sentence saying to clear it. A preset sets the\nvalues; there is no editor for the map in this release. A value the server refuses is shown on the\nField mapping step, under the Severity section.\n\nA pushed record whose own time cannot be read takes a time from the message, the queue's\nown time or the time it arrived; see\nThe time of a pushed record.",
    "console": []
   },
   {
@@ -8885,7 +8941,7 @@
    "page": "operations/deployment.md",
    "anchor": "image-identity",
    "heading": "Image identity",
-   "text": "Backend and web images use the machine version `0.2.1` and accept OCI version,\nrevision, build-date, and source metadata. Record the image digest and\n`/api/health/build-info` result with each deployment. Do not treat a mutable branch or\nimage tag as an immutable release identity.\n\nRelease channel is stamped independently from SemVer. Source builds default to\n`TLSOC_RELEASE_CHANNEL=testing`; the accepted `main`/`v0.2.1` build must explicitly\nset it to `stable`. This preserves the same `0.2.1` version identity through\nacceptance without allowing a Testing build to report itself as Stable.\n\nSet `TLSOC_VERSION`, `TLSOC_RELEASE_CHANNEL`, `TLSOC_BUILD_SHA`, and\n`TLSOC_BUILD_DATE` explicitly through the reference Compose build. Its Dockerfiles\nalready label the canonical repository as `TLSOC_SOURCE_URL`; a fork must override\nthat Docker build argument directly or add a deliberate Compose mapping. Verify the\nrunning channel and commit at `/api/health/build-info`; verify the image label\n`dev.tlsoc.release.channel` as part of artifact acceptance. The Console's\nalways-visible `vX.Y.Z · Testing|Stable` badge reconciles its compiled stamp with\nbackend build-info; open the badge to inspect both identities. Any version,\nchannel, or known-SHA mismatch displays Testing. This operator aid complements,\nbut does not replace, digest and endpoint verification.",
+   "text": "Backend and web images use the machine version `0.2.2` and accept OCI version,\nrevision, build-date, and source metadata. Record the image digest and\n`/api/health/build-info` result with each deployment. Do not treat a mutable branch or\nimage tag as an immutable release identity.\n\nRelease channel is stamped independently from SemVer. Source builds default to\n`TLSOC_RELEASE_CHANNEL=testing`; the accepted `main`/`v0.2.2` build must explicitly\nset it to `stable`. This preserves the same `0.2.2` version identity through\nacceptance without allowing a Testing build to report itself as Stable.\n\nSet `TLSOC_VERSION`, `TLSOC_RELEASE_CHANNEL`, `TLSOC_BUILD_SHA`, and\n`TLSOC_BUILD_DATE` explicitly through the reference Compose build. Its Dockerfiles\nalready label the canonical repository as `TLSOC_SOURCE_URL`; a fork must override\nthat Docker build argument directly or add a deliberate Compose mapping. Verify the\nrunning channel and commit at `/api/health/build-info`; verify the image label\n`dev.tlsoc.release.channel` as part of artifact acceptance. The Console's\nalways-visible `vX.Y.Z · Testing|Stable` badge reconciles its compiled stamp with\nbackend build-info; open the badge to inspect both identities. Any version,\nchannel, or known-SHA mismatch displays Testing. This operator aid complements,\nbut does not replace, digest and endpoint verification.",
    "console": []
   },
   {
@@ -9838,7 +9894,55 @@
    "page": "operations/upgrades.md",
    "anchor": "changes-that-need-attention-when-upgrading-to-this-build",
    "heading": "Changes that need attention when upgrading to this build",
-   "text": "This build (version `0.2.1`, which also carries every change of 0.2.0 and of\nthe never-tagged 0.1.13 candidate, described in the sections below) adds no new index or table\nand no migration step you run by hand. On PostgreSQL its first start widens one column in\nplace (see The audit id column). It changes\nthese behaviours, which operators should know about before upgrading.",
+   "text": "This build (version `0.2.2`, which also carries every change of 0.2.1, of 0.2.0 and of the\nnever-tagged 0.1.13 candidate, described in the sections below) adds no new index or table and\nno migration step you run by hand. On a PostgreSQL database that has not yet run 0.2.0 or later,\nits first start widens one column in place (see The audit id column).\nIt changes these behaviours, which operators should know about before upgrading.",
+   "console": []
+  },
+  {
+   "id": "operations/upgrades#changes-made-for-022:0",
+   "page": "operations/upgrades.md",
+   "anchor": "changes-made-for-022",
+   "heading": "Changes made for 0.2.2",
+   "text": "Version 0.2.2 adds no key-value namespace, index, table or migration, and it changes no updater\nprotocol, signed plan schema or frozen Compose base. On Elasticsearch it adds one property to the\ncases index through the cases mapping extension it already has (a property that exists is never\nchanged): `selection_facts`, an object stored and never indexed, because it holds rule names and\ntechniques your sources sent. It records what the runbook selection read when a new case was\ninvestigated. When the mapping cannot be proven to hold it, the case store leaves the facts out\nand logs it once, and the case's selection reads them as not recorded.\n`deploy/mappings/tlsoc-agent-cases.template.json` matches. There is no operator step.\n\nRead these before upgrading:",
+   "console": []
+  },
+  {
+   "id": "operations/upgrades#changes-made-for-022:1",
+   "page": "operations/upgrades.md",
+   "anchor": "changes-made-for-022",
+   "heading": "Changes made for 0.2.2",
+   "text": "- **abuse.ch lookups need a key.** URLhaus, ThreatFox and MalwareBazaar were keyless and on by\n  default. abuse.ch has required a free Auth-Key since 30 June 2025, so keyless lookups already\n  came back without an answer; from this release the three send nothing and show **Needs key**\n  until the key is saved. Save it once, in any of their panels or as `TLSOC_ABUSECH_AUTH_KEY`\n  in `.env` (a key saved only in the Console lasts until the backend restarts), and all three\n  run. A deployment that already sets the key sees no change. See\n  abuse.ch needs a key.\n- **A poll reads up to the moment it starts.** Each poll of an Elasticsearch source reads up to\n  this server's present time and never past it, so a sender whose clock runs ahead can no\n  longer move a feed's read position into the future and make later events skip. An event\n  dated in the future waits for its time, and Test connection's **Future-dated events** check\n  counts such events. A read position an earlier version already moved ahead is not rewound:\n  that feed resumes when the time passes it, and **Poll preview** warns about it meanwhile.\n  Keep this server's clock synchronised, because a clock that runs behind delays every event\n  by as much. See\n  Events dated in the future are not in cases yet.\n- **Held-back event investigations start again on PostgreSQL.** The pass that starts event",
+   "console": []
+  },
+  {
+   "id": "operations/upgrades#changes-made-for-022:2",
+   "page": "operations/upgrades.md",
+   "anchor": "changes-made-for-022",
+   "heading": "Changes made for 0.2.2",
+   "text": "investigations held back by the per-tick cap or by the events share of the AI budget could\n  not read its queue on PostgreSQL. It now reads it, so the first ticks after the upgrade can\n  start investigations that were waiting, within the same caps and budget. See\n  Event cases that wait for budget room did not start on PostgreSQL.\n- **A push source's severity ladder maximum is applied once.** It was applied a second time by\n  every later reader, so a push source with a ladder maximum, such as 10 for CEF, read every\n  event as Critical. Pull sources are unchanged. See\n  Severity is read once.\n- **A pushed record without a readable time is dated.** It takes the time in the message, the\n  queue's time or the time it arrived, in that order, where it used to be dated at epoch 0. So\n  rule clusters of such records (no address, user or host) that shared one bucket at epoch 0\n  start new cases after the upgrade. See\n  The time of a pushed record.\n- **OpenSearch and Wazuh say they cannot be read yet.** This backend reads Elasticsearch only,\n  as in 0.2.1; the connector catalogue and the connection form now say so before you add one,\n  and `GET /api/connectors` marks both with `read_support` `not_yet`.\n- **Teams channels keep their format.** A Teams channel saved before 0.2.2 keeps sending the\n  older message card until you change its **Message format**; a new channel sends an Adaptive",
+   "console": []
+  },
+  {
+   "id": "operations/upgrades#changes-made-for-022:3",
+   "page": "operations/upgrades.md",
+   "anchor": "changes-made-for-022",
+   "heading": "Changes made for 0.2.2",
+   "text": "Card to a Workflows webhook (`payload_format` `adaptive_card`). See\n  Microsoft Teams.\n- **How a runbook is chosen.** The new `runbooks.selection` block chooses among the Published\n  runbooks. Rules, the default, is the only method in this release, and it chooses as 0.2.1\n  did; `PUT /api/settings` naming another `mode` answers `422`. A rule in Applies when that\n  starts with `pattern:` is now a\n  rule name pattern: a stored runbook whose\n  rule id starts with `pattern:` now matches rule names by it, and the backend logs each such\n  Published version at startup. A case created before the upgrade has no selection facts.\n- **Guided tours.** Each new account is offered the Console tour once. Existing accounts are\n  not offered one; every tour stays in the Help Center, search and page help. See\n  Guided tours.",
+   "console": []
+  },
+  {
+   "id": "operations/upgrades#rolling-back-from-022:0",
+   "page": "operations/upgrades.md",
+   "anchor": "rolling-back-from-022",
+   "heading": "Rolling back from 0.2.2",
+   "text": "Every field 0.2.2 stores is additive, and the earlier builds ignore fields they do not know. The\nrollback lane boots the previous release pinned in `scripts/rollback_previous_release.json`\n(`v0.2.0` in this build) on data this build wrote, and checks what it keeps. For this release it\nproves that:\n\n- the previous release's full save of a case drops its selection facts, and back on this build\n  that case's selection reads them as not recorded;\n- the previous release keeps the `runbooks.selection` block and its values, because it keeps\n  preference keys it does not model;\n- the previous release compares a `pattern:` rule as a literal, so a runbook named by patterns\n  does not match there, and it matches again on the return; and\n- a Teams channel keeps its `payload_format`.\n\nFrom 0.2.1's code, not from the lane, a rollback to 0.2.1 also:",
+   "console": []
+  },
+  {
+   "id": "operations/upgrades#rolling-back-from-022:1",
+   "page": "operations/upgrades.md",
+   "anchor": "rolling-back-from-022",
+   "heading": "Rolling back from 0.2.2",
+   "text": "- sends the older message card to every Teams channel, whatever its `payload_format`;\n- runs URLhaus, ThreatFox and MalwareBazaar as keyless again: without a key abuse.ch does not\n  answer them, and with `TLSOC_ABUSECH_AUTH_KEY` set they send it as before;\n- stops applying a push source's records list, severity values and the time chain, so a push\n  source with a severity ladder maximum reads its events as Critical again; and\n- no longer bounds a poll at its start, so a sender whose clock runs ahead can move a feed's\n  read position into the future again.",
    "console": []
   },
   {
@@ -10333,7 +10437,7 @@
    "page": "operations/troubleshooting.md",
    "anchor": "events-dated-in-the-future-are-not-in-cases-yet",
    "heading": "Events dated in the future are not in cases yet",
-   "text": "A poll reads up to the moment it starts by this server's clock. An event dated later, often\nfrom a sender whose clock runs ahead or that writes local time labelled UTC, waits until its\ntime and is then read. Test connection's **Future-dated events** check counts them for each\nfeed, with how far ahead the latest is. Fix the sender's clock or time zone. If most recent\nevents read as future dated, check this server's clock too: a server clock running behind\ndelays every event by as much. If **Poll preview** says a feed's read position is in the\nfuture, polling resumes when the time passes it, and events indexed late with earlier times\nstay searchable in **Logs**.",
+   "text": "A poll reads up to the moment it starts by this server's clock. An event dated later, often\nfrom a sender whose clock runs ahead or that writes local time labelled UTC, waits until its\ntime and is then read. Test connection's **Future-dated events** check counts the ones\npolling holds back for each feed, with how far ahead the latest is; an event polling does not\nread, such as one the scope filters leave out or one in an index an ignored feed carves out,\nis not counted. On a data stream polling reads an ignored feed's carve-out too, so the check\ncounts those events (see Polling and cursors). Fix\nthe sender's clock or time zone. If most recent events read as future dated, check this\nserver's clock too: a server clock running behind delays every event by as much. If\n**Poll preview** says a feed's read position is in the future, polling resumes when the time\npasses it, and events indexed late with earlier times stay searchable in **Logs**.",
    "console": []
   },
   {
@@ -10615,7 +10719,7 @@
    "page": "concepts/terminology.md",
    "anchor": "product-and-release-names",
    "heading": "Product and release names",
-   "text": "| Term | Meaning |\n| --- | --- |\n| **Agentic SOC** | Full and preferred operator-facing product name |\n| **Console** | Standalone Agentic SOC web interface |\n| **Agentic SOC API** | Backend application and `/api` surface |\n| **TLSOC** | Compatibility namespace retained in technical identifiers; not the operator-facing product name |\n| **Testing** | Integration branch and pre-stable validation channel |\n| **Stable** | Supported release channel built from the `main` branch |\n| **0.2** | Current documentation and human-facing release line |\n| **0.2.1** | Current SemVer artifact version and release, the first patch of the 0.2 line; immutable tag `v0.2.1` only from its verified Stable promotion, installable after complete signed/public artifact publication and canonical acceptance |\n| **0.2.0** | First release of the 0.2 line; immutable tag `v0.2.0` and its signed release published on 2026-12-02, canonical acceptance open |\n| **0.1** | Previous documentation and release line; its pages redirect to the same page of 0.2 |\n| **0.1.13** | Never-tagged candidate of the 0.1 line; its correction is folded into 0.2.0 |\n| **0.1.12** | Immutable complete signed-publication record; canonical v0.1.1 bootstrap failed closed before application mutation because matching absent legacy schema labels were normalized asymmetrically |\n| **0.1.11** | Immutable failed-publication record; images and plan verified, including inside the constrained updater, but post-verification cleanup failed before the canonical Release and assets existed |\n| **0.1.10** | Immutable failed-publication record; superseded and non-installable because its signed-release job stopped before a complete public release existed |",
+   "text": "| Term | Meaning |\n| --- | --- |\n| **Agentic SOC** | Full and preferred operator-facing product name |\n| **Console** | Standalone Agentic SOC web interface |\n| **Agentic SOC API** | Backend application and `/api` surface |\n| **TLSOC** | Compatibility namespace retained in technical identifiers; not the operator-facing product name |\n| **Testing** | Integration branch and pre-stable validation channel |\n| **Stable** | Supported release channel built from the `main` branch |\n| **0.2** | Current documentation and human-facing release line |\n| **0.2.2** | SemVer version of this source and of its packages and images, the next candidate of the 0.2 line on `Testing`; not tagged yet |\n| **0.2.1** | Current release, the first patch of the 0.2 line; immutable tag `v0.2.1` only from its verified Stable promotion, installable after complete signed/public artifact publication and canonical acceptance |\n| **0.2.0** | First release of the 0.2 line; immutable tag `v0.2.0` and its signed release published on 2026-12-02, canonical acceptance open |\n| **0.1** | Previous documentation and release line; its pages redirect to the same page of 0.2 |\n| **0.1.13** | Never-tagged candidate of the 0.1 line; its correction is folded into 0.2.0 |\n| **0.1.12** | Immutable complete signed-publication record; canonical v0.1.1 bootstrap failed closed before application mutation because matching absent legacy schema labels were normalized asymmetrically |\n| **0.1.11** | Immutable failed-publication record; images and plan verified, including inside the constrained updater, but post-verification cleanup failed before the canonical Release and assets existed |\n| **0.1.10** | Immutable failed-publication record; superseded and non-installable because its signed-release job stopped before a complete public release existed |",
    "console": []
   },
   {
@@ -11119,7 +11223,7 @@
    "page": "reference/configuration.md",
    "anchor": "environment-names",
    "heading": "Environment names",
-   "text": "| Variable | Meaning |\n|---|---|\n| `TLSOC_VERSION` | Compose image tag/build argument; must match the code's Semantic Version (`0.2.1`) |\n| `TLSOC_RELEASE_CHANNEL` | `testing` by default; set to `stable` only for the accepted `main`/tag build |\n| `TLSOC_BUILD_SHA` | Exact source commit embedded in `/api/health/build-info`, image metadata, and newly produced operational records. The shipped Compose and demo wrappers derive it from the checkout via `scripts/lib/build-identity.sh`; a value supplied by the supervised bootstrap, or pinned to a non-empty, non-`unknown` value in `.env`, is used unchanged. Only when every source is absent does it remain the literal `unknown` |\n| `TLSOC_BUILD_DATE` | Build timestamp embedded in `/api/health/build-info` and image metadata, derived on the same terms as `TLSOC_BUILD_SHA`. Supply BOTH or neither: a half-stamped pair identifies no reproducible build |\n| `TLSOC_SOURCE_URL` | Dockerfile build argument for the canonical source URL embedded in OCI image metadata; the reference Compose files currently use the Dockerfile's repository default |\n\nThe release channel is independent of SemVer: both the accepted Testing candidate and\nits Stable promotion are application `0.2.1`. Promotion changes provenance/channel,\nnot the source version.\n\n`GET /api/health/build-info` answers two deliberately different questions about the\nsame revision:",
+   "text": "| Variable | Meaning |\n|---|---|\n| `TLSOC_VERSION` | Compose image tag/build argument; must match the code's Semantic Version (`0.2.2`) |\n| `TLSOC_RELEASE_CHANNEL` | `testing` by default; set to `stable` only for the accepted `main`/tag build |\n| `TLSOC_BUILD_SHA` | Exact source commit embedded in `/api/health/build-info`, image metadata, and newly produced operational records. The shipped Compose and demo wrappers derive it from the checkout via `scripts/lib/build-identity.sh`; a value supplied by the supervised bootstrap, or pinned to a non-empty, non-`unknown` value in `.env`, is used unchanged. Only when every source is absent does it remain the literal `unknown` |\n| `TLSOC_BUILD_DATE` | Build timestamp embedded in `/api/health/build-info` and image metadata, derived on the same terms as `TLSOC_BUILD_SHA`. Supply BOTH or neither: a half-stamped pair identifies no reproducible build |\n| `TLSOC_SOURCE_URL` | Dockerfile build argument for the canonical source URL embedded in OCI image metadata; the reference Compose files currently use the Dockerfile's repository default |\n\nThe release channel is independent of SemVer: both the accepted Testing candidate and\nits Stable promotion are application `0.2.2`. Promotion changes provenance/channel,\nnot the source version.\n\n`GET /api/health/build-info` answers two deliberately different questions about the\nsame revision:",
    "console": []
   },
   {
@@ -11333,7 +11437,7 @@
    "page": "reference/configuration.md",
    "anchor": "runbooks",
    "heading": "Runbooks",
-   "text": "Saving a different `mode` ends the running runbook trials after the save, audited first, and\ntells each trial's starter. The other keys end no trial. While Demo Mode is on, a change of\nmethod is held in the Demo session, changes nothing stored and ends no trial.\n\n**Runbook trials** (`runbooks.trial`, Round 17; **Settings → Integrations → Runbooks →\nTrials**). A trial runs a version in review in a\nseparate investigation beside the normal one and compares what Agentic SOC would do. It\nnever changes a case or a decision. `sample_rate`, `max_cases_per_trial_per_day`,\n`target_pairs_default`, `min_days_default`, `max_days`, `lookup_dry_run` and\n`disagreement_review` are copied onto a trial when it starts, so a change to them applies to\nnew trials. Every other key applies at once: the switch pauses every running trial, and the\ndaily caps, the spend cap, the headroom and the review count bind running trials too.",
+   "text": "While `rules` is the only method available, as in this release, no write changes `mode`, so\nnone ends a trial, and Settings shows none of the other keys' fields: it shows a key's field only\nunder a method that uses it. A write still checks and stores them, and Compare methods reads\nthem. Once a method other than the one in use can be chosen, saving a different `mode` ends the\nrunning runbook trials after the save, audited first, and tells each trial's starter, and while\nDemo Mode is on such a change of method is held in the Demo session, changes nothing stored and\nends no trial. The other keys end no trial.\n\n**Runbook trials** (`runbooks.trial`, Round 17; **Settings → Integrations → Runbooks →\nTrials**). A trial runs a version in review in a\nseparate investigation beside the normal one and compares what Agentic SOC would do. It\nnever changes a case or a decision. `sample_rate`, `max_cases_per_trial_per_day`,\n`target_pairs_default`, `min_days_default`, `max_days`, `lookup_dry_run` and\n`disagreement_review` are copied onto a trial when it starts, so a change to them applies to\nnew trials. Every other key applies at once: the switch pauses every running trial, and the\ndaily caps, the spend cap, the headroom and the review count bind running trials too.",
    "console": []
   },
   {
