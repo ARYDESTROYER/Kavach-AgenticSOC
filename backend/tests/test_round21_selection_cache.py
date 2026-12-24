@@ -1,0 +1,275 @@
+"""SIGNOFF I13 (RBS D-20): what the selection code computes once per runbook, and how it stays
+right.
+
+The work that depends only on a runbook (its compiled Applies when, its rule ids, techniques,
+priority factor and document) is built once per definition object in a bounded cache keyed by
+the object, re-built when a field it read is assigned, and dropped with its definition. Rules
+decides each runbook from the compiled form and evaluates in full only the runbooks that match.
+``tests/test_round21_selection_identity.py`` holds every output to the code at ``08248fa4``;
+these tests hold the mechanisms.
+"""
+
+from __future__ import annotations
+
+import gc
+import importlib.util
+import sys
+import threading
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import runbook_selection_digest as digest  # noqa: E402
+import test_round21_selection_perf as perf  # noqa: E402
+
+from app.config import RunbookSelectionConfig  # noqa: E402
+from app.engine import runbook_match as RM  # noqa: E402
+from app.engine import runbook_select as RS  # noqa: E402
+from app.engine.runbook_match import CaseFacts, MatchableRunbook  # noqa: E402
+from app.models import AppliesWhen, RunbookDefinition, RunbookStep  # noqa: E402
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def _definition(rid: str = "acme-x", **applies: Any) -> RunbookDefinition:
+    return RunbookDefinition(
+        id=rid, title="Acme VPN spray", summary="Password spray against the VPN.",
+        applies_when=AppliesWhen(**applies), priority=50, phases=["triage"],
+        steps=[RunbookStep(id="s1", phase="triage", title="Look", kind="check")],
+    )
+
+
+def _item(definition: RunbookDefinition) -> MatchableRunbook:
+    return MatchableRunbook(id=definition.id, version=1, definition=definition, origin="operator",
+                            published_at="2026-12-01T00:00:00Z")
+
+
+def test_rules_evaluates_in_full_only_the_runbooks_that_match(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rules builds an explanation (``evaluate``) only for the runbooks that match; every other
+    runbook is decided on its compiled criteria. Before I13 it evaluated all 212 runbooks of the
+    CI catalogue in full on every case, matching or not."""
+    entries = perf._catalogue()  # noqa: SLF001
+    calls: list[str] = []
+    real = RM.evaluate
+
+    def counting(facts: Any, definition: Any) -> Any:
+        calls.append(definition.id)
+        return real(facts, definition)
+
+    monkeypatch.setattr(RM, "evaluate", counting)
+    for item in perf._inputs(30):  # noqa: SLF001
+        calls.clear()
+        result = RM.match(item.facts, entries)
+        assert len(calls) == len(result.candidates)
+        assert len(calls) < len(entries)
+
+
+def test_compiled_criteria_built_once_per_definition() -> None:
+    definition = _definition(rule_ids=["acme_vpn_fail"], entity_types=["ip"])
+    before = RM._CRITERIA_CACHE.builds  # noqa: SLF001
+    first = RM.compiled_criteria(definition)
+    facts = CaseFacts(rule_values=("acme_vpn_fail",), entity_types=frozenset({"ip"}))
+    for _ in range(5):
+        assert RM.match(facts, [_item(definition)]).winner is not None
+    assert RM.compiled_criteria(definition) is first
+    assert RM._CRITERIA_CACHE.builds == before + 1  # noqa: SLF001
+    assert first.names == ("rule_ids", "entity_types")
+
+
+def test_a_reassigned_field_is_read_again() -> None:
+    """A definition whose field is assigned a new value is compiled again, so the match and the
+    scores read the new value, exactly as a fresh copy of the definition does."""
+    definition = _definition(rule_ids=["acme_vpn_fail"])
+    facts = CaseFacts(rule_values=("other_rule",))
+    assert RM.match(facts, [_item(definition)]).winner is None
+    definition.applies_when = AppliesWhen(rule_ids=["other_rule"])
+    assert RM.match(facts, [_item(definition)]).winner is not None
+    definition.applies_when.rule_ids = ["third_rule"]
+    assert RM.match(facts, [_item(definition)]).winner is None
+    inputs = RS.SelectionInput(facts=CaseFacts(rule_values=("third_rule",)))
+    context = RS.SelectionContext(config=RunbookSelectionConfig(), method="scored")
+    before = RS.select(inputs, [_item(definition)], context).record.score
+    definition.priority = 90
+    after = RS.select(inputs, [_item(definition)], context).record.score
+    fresh = RS.select(inputs, [_item(definition.model_copy(deep=True))], context).record.score
+    assert after == fresh and after != before
+
+
+def test_two_definitions_never_share_a_compiled_form() -> None:
+    """Two runbooks with the same id and version but different Applies when (a catalogue may
+    hold both) are each decided by their own criteria."""
+    one = _definition(rule_ids=["rule_a"])
+    two = _definition(rule_ids=["rule_b"])
+    pair = [_item(one), _item(two)]
+    result = RM.match(CaseFacts(rule_values=("rule_b",)), pair)
+    assert [c.runbook.definition for c in result.candidates] == [two]
+    assert RM.compiled_criteria(one) is not RM.compiled_criteria(two)
+
+
+def test_an_entry_goes_with_its_definition() -> None:
+    cache = RM.DefinitionCache(lambda d: d.id, lambda d: (d.applies_when,))
+    definition = _definition()
+    assert cache.get(definition) == "acme-x" and len(cache) == 1
+    del definition
+    gc.collect()
+    assert len(cache) == 0
+
+
+def test_the_cache_is_bounded() -> None:
+    cache = RM.DefinitionCache(lambda d: d.id, lambda d: (d.applies_when,), max_entries=3)
+    kept = [_definition(f"acme-{i}") for i in range(10)]
+    for definition in kept:
+        assert cache.get(definition) == definition.id
+        assert len(cache) <= 3
+    assert cache.builds == 10
+
+
+def test_selection_is_the_same_from_many_threads() -> None:
+    """The compiled caches are read and filled from the event loop and the selection worker
+    threads at once; four threads selecting over the CI catalogue at the same time, from cold
+    caches, read exactly as one thread does."""
+    entries = perf._catalogue()  # noqa: SLF001
+    items = perf._inputs(40)  # noqa: SLF001
+    context = RS.SelectionContext(config=RunbookSelectionConfig())
+    engine = digest.current_engine()
+
+    def run() -> list[Any]:
+        return [{m: digest._selection(engine, s)  # noqa: SLF001
+                 for m, s in RS.select_all(item, entries, context).items()} for item in items]
+
+    RM._CRITERIA_CACHE.clear()  # noqa: SLF001
+    RS._SELECTION_CACHE.clear()  # noqa: SLF001
+    results: list[list[Any]] = []
+    errors: list[BaseException] = []
+
+    def worker() -> None:
+        try:
+            results.append(run())
+        except BaseException as exc:  # noqa: BLE001 - reported below
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert not errors
+    alone = run()
+    assert len(results) == 4 and all(result == alone for result in results)
+
+
+def test_an_unscored_member_reads_as_its_whole_form() -> None:
+    """A pool member that cannot be gated is left unscored; when one is asked for
+    (``_Prepared.member``) it is built whole, and it is not gated and not an exact match, as its
+    placeholder says."""
+    entries = perf._catalogue()  # noqa: SLF001
+    context = RS.SelectionContext(config=RunbookSelectionConfig(), method="scored")
+    unscored = 0
+    for item in perf._inputs(20):  # noqa: SLF001
+        prep = RS.selection_prepared(RS.select(item, entries, context))
+        assert prep is not None
+        for member in prep.members:
+            if isinstance(member, RS._Ungated):  # noqa: SLF001
+                unscored += 1
+                whole = member.full()
+                assert isinstance(whole, RS._Member)  # noqa: SLF001
+                assert whole.gated is False and whole.exact is False
+                looked_up = prep.member(member.runbook.id)
+                assert isinstance(looked_up, RS._Member)  # noqa: SLF001
+                assert looked_up.score == whole.score and looked_up.structural == whole.structural
+    assert unscored > 0
+
+
+def test_compiled_bm25_reads_as_the_reference() -> None:
+    """Similar description's scores from the compiled documents equal ``_bm25``'s, the reference
+    form, for a query of distinct tokens, a query that repeats a token, an empty query and a
+    query no document holds; with ``scored`` only those ids are scored, with the same values."""
+    entries = perf._catalogue()  # noqa: SLF001
+    docs = [(item.id, RS._selection_runbook(item.definition)) for item in entries]  # noqa: SLF001
+    for query in (["login", "password", "spray", "brute", "force"],
+                  ["login", "login", "dns", "spray", "dns"], [], ["nothing"]):
+        reference = RS._bm25(entries, query)  # noqa: SLF001
+        compiled = RS._bm25_compiled(docs, query)  # noqa: SLF001
+        assert dict(compiled.scores) == dict(reference.scores)
+        assert dict(compiled.contributions) == dict(reference.contributions)
+        some = frozenset(item.id for item in entries[::3])
+        part = RS._bm25_compiled(docs, query, scored=some)  # noqa: SLF001
+        if query:
+            assert set(part.scores) == some
+        assert all(part.scores[i] == reference.scores[i] for i in part.scores)
+
+
+def _technique_factor_by_search(case_techniques: Any, runbook_techniques: Any) -> Any:
+    """The technique factor as SPEC 4.4 describes it, by searching every pair: the oracle the
+    compiled form is held to."""
+    weights = RS._technique_weights()  # noqa: SLF001
+    best = None
+    for stage in ("technique", "technique_family", "tactic"):
+        for technique, origin in case_techniques:
+            equal, parent, family, tactic = weights[origin]
+            for wanted in runbook_techniques:
+                if stage == "technique":
+                    if technique == wanted:
+                        offer = RS._Factor("technique", equal, technique, origin)  # noqa: SLF001
+                    elif RM.technique_matches(wanted, technique):
+                        offer = RS._Factor("technique", parent, technique, origin)  # noqa: SLF001
+                    else:
+                        continue
+                elif stage == "technique_family":
+                    if wanted.split(".")[0] != technique.split(".")[0]:
+                        continue
+                    offer = RS._Factor(  # noqa: SLF001
+                        "technique_family", family, technique, origin)
+                else:
+                    theirs = RS._tactics_of(wanted)  # noqa: SLF001
+                    shared = [t for t in RS._tactics_of(technique) if t in theirs]  # noqa: SLF001
+                    if not shared:
+                        continue
+                    offer = RS._Factor("tactic", tactic, shared[0], origin)  # noqa: SLF001
+                if best is None or offer.weight > best.weight:
+                    best = offer
+        if best is not None:
+            return best
+    return None
+
+
+def test_technique_factor_reads_as_the_pairwise_search() -> None:
+    techniques = ("T1110", "T1110.003", "T1110.001", "T1078", "T1078.004", "T1021.001", "T1071",
+                  "T1566", "T1595", "T1046")
+    origins = ("operator", "source", "model")
+    import itertools
+
+    checked = 0
+    for case_pair in itertools.permutations(techniques, 2):
+        for origin_pair in itertools.product(origins, repeat=2):
+            case = tuple(zip(case_pair, origin_pair))
+            for size in (1, 2):
+                for wanted in itertools.combinations(techniques, size):
+                    found = RS._technique_factor(case, wanted)  # noqa: SLF001
+                    assert found == _technique_factor_by_search(case, wanted)
+                    checked += 1
+    assert checked > 10_000
+
+
+def test_measuring_script_builds_the_ci_inputs() -> None:
+    """``scripts/measure_runbook_selection.py`` measures on the catalogue, inputs and cases the
+    CI performance test builds; its own copy of them (it runs without the test suite) must not
+    drift from them."""
+    spec = importlib.util.spec_from_file_location("measure_runbook_selection",
+                                                  REPO / "scripts" / "measure_runbook_selection.py")
+    assert spec is not None and spec.loader is not None
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    ours, theirs = script.catalogue(), perf._catalogue()  # noqa: SLF001
+    def rows(entries: Any) -> list[Any]:
+        return [(e.id, e.version, e.origin, e.published_at, e.definition.model_dump())
+                for e in entries]
+
+    assert rows(ours) == rows(theirs)
+    assert script.inputs() == perf._inputs(120)  # noqa: SLF001
+    assert [c.model_dump(exclude={"updated_at"}) for c in script.cases()] == \
+        [c.model_dump(exclude={"updated_at"}) for c in perf._cases(500)]  # noqa: SLF001
