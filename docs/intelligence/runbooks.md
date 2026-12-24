@@ -156,20 +156,31 @@ runbook that would have misled it, and Similar description also fell short of th
 over Rules it must show. Their cards say so and cannot be chosen, and Compare methods still shows
 what they would choose.
 
+Settings shows the fields of the method chosen on the page, so while Rules is the only
+method it shows none of them. **Least score to guide the agent** (Weighted score and AI
+picks), the similarity fields (Similar description), the shortlist fields (AI picks) and **Use
+techniques the source reports** (every method but Rules) appear once a method that uses them
+can be chosen. Meanwhile their stored values (`runbooks.selection` in
+[Configuration](../reference/configuration.md)) are kept, and Compare methods uses them.
+
 **Use techniques the source reports** lets Weighted score read technique ids from the
 detection's own fields, such as `threat.technique.id` or `rule.mitre.id`; they count for less
 than techniques declared in Detection & Rules. Under a method other than Rules, the ATT&CK
 techniques in the header also count, not only those in Applies when.
 
 **Compare methods** shows what each method would choose on your last 500 cases of 30 days, as
-they stood before their verdict, with the values on the page before you save them. It changes
-nothing and calls no model.
+they stood before their verdict, with the method settings as the page holds them, saved or not
+(while Rules is the only method, the page has none to change, so these are the stored ones).
+It changes nothing and calls no model.
 
 A change of method applies to new investigations and new attachments; runs already on a case keep
-the reason they were attached. Saving a different method ends the running trials, because a
-trial compares choices made one way: the page lists them before you confirm, each keeps its
-reading so far, and the person who started it is told. In Demo Mode the method you choose lasts
-for the Demo session and changes nothing stored.
+the reason they were attached. While Rules is the only method, as in this release, no save
+changes the method: Settings says that Rules is the only method in this release and that
+Compare methods shows what the others would choose. Once a method other than the one in use
+can be chosen, saving a different method ends the running trials, because a trial compares
+choices made one way: the page lists them before you confirm, each keeps its reading so far,
+and the person who started it is told; and in Demo Mode the method you choose then lasts for
+the Demo session and changes nothing stored.
 
 **Why this runbook**, on the Response tab, names the method, its score against the bar, whether
 the choice was attached for people only, and whether it is the one that guided the

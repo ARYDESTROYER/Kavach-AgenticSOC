@@ -393,9 +393,13 @@ that chooses among the Published runbooks.
 | `ai_shortlist_size` | 3 | The runbooks AI picks chooses among, 2 to 5 |
 | `use_source_techniques` | `true` | Read technique ids from the detection's own fields; they count for less than techniques declared in Detection & Rules |
 
-Saving a different `mode` ends the running runbook trials after the save, audited first, and
-tells each trial's starter. The other keys end no trial. While Demo Mode is on, a change of
-method is held in the Demo session, changes nothing stored and ends no trial.
+While `rules` is the only method available, as in this release, no write changes `mode`, so
+none ends a trial, and Settings shows none of the other keys' fields: it shows a key's field only
+under a method that uses it. A write still checks and stores them, and Compare methods reads
+them. Once a method other than the one in use can be chosen, saving a different `mode` ends the
+running runbook trials after the save, audited first, and tells each trial's starter, and while
+Demo Mode is on such a change of method is held in the Demo session, changes nothing stored and
+ends no trial. The other keys end no trial.
 
 **Runbook trials** (`runbooks.trial`, Round 17; **Settings → Integrations → Runbooks →
 Trials**). A [trial](../intelligence/runbooks.md#trials) runs a version in review in a

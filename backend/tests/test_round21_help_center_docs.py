@@ -7,6 +7,10 @@ falls behind the code fails here rather than in front of an operator:
   ``engine/runbook_model.py`` validates and ``engine/runbook_match.py`` matches, its examples
   are valid patterns that match what the page says, and ``reference/api.md`` names the
   validation warnings ``engine/runbook_catalog.py`` returns.
+* CON-4, EXP-3, REC-2 (ruling I4): while ``config.RUNBOOK_SELECTION_AVAILABLE_MODES`` holds
+  Rules alone, ``intelligence/runbooks.md`` and ``reference/configuration.md`` say the
+  trial-ending save, the Demo session sentence and the method fields apply only once another
+  method can be chosen, and name the fields by the labels the Console gives them.
 """
 
 from __future__ import annotations
@@ -14,6 +18,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from app.config import RUNBOOK_SELECTION_AVAILABLE_MODES
 from app.engine.runbook_catalog import (
     SHARED_RULE_WARNINGS_MAX,
     WARNING_DUPLICATES_BUILTIN,
@@ -117,3 +122,75 @@ def test_the_validate_row_names_the_warnings() -> None:
     assert f"`{WARNING_DUPLICATES_BUILTIN}`" in row
     assert f"at most {SHARED_RULE_WARNINGS_MAX}" in row
     assert "never blocks a save or a publish" in row
+
+
+# --------------------------------------------------------------------------- #
+# CON-4, EXP-3, REC-2 (ruling I4): the selection method sentences this release cannot reach
+# --------------------------------------------------------------------------- #
+CONFIGURATION = "reference/configuration.md"
+METHOD_WORDS = ROOT / "webui" / "src" / "soc" / "runbooks" / "selection" / "method-words.ts"
+#: The qualifier that opens every sentence about changing the method (ruling I4).
+ONCE_ANOTHER = "Once a method other than the one in use can be chosen"
+#: Phrases that describe a change of method, which no save can make with Rules alone.
+METHOD_CHANGE_PHRASES = (
+    "ends the running trials",
+    "ends the running runbook trials",
+    "lasts for the Demo session",
+    "held in the Demo session",
+)
+
+
+def _paragraphs(text: str) -> list[str]:
+    return [_flat(p).strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+
+
+def _console_label(constant: str) -> str:
+    source = METHOD_WORDS.read_text(encoding="utf-8")
+    match = re.search(rf"export const {constant} = \{{\s*label: '([^']+)'", source)
+    assert match, f"{constant} not found in {METHOD_WORDS.name}"
+    return match.group(1)
+
+
+def _qualified(paragraphs: list[str]) -> None:
+    hits = 0
+    for paragraph in paragraphs:
+        for phrase in METHOD_CHANGE_PHRASES:
+            at = paragraph.find(phrase)
+            if at < 0:
+                continue
+            hits += 1
+            start = paragraph.find(ONCE_ANOTHER)
+            assert 0 <= start < at, f"'{phrase}' is not qualified by '{ONCE_ANOTHER}': {paragraph[:200]}"
+    assert hits, "no sentence about a change of method was found"
+
+
+def test_this_release_offers_rules_alone() -> None:
+    """The pages below are written for one available method. When a second method ships,
+    reword them (and the RBS AS-BUILT section 39 list) and change these cases with them."""
+    assert RUNBOOK_SELECTION_AVAILABLE_MODES == ("rules",)
+
+
+def test_the_runbooks_page_qualifies_every_change_of_method() -> None:
+    section = _section(_page(RUNBOOKS), "### Selection methods")
+    _qualified(_paragraphs(section))
+    flat = _flat(section)
+    assert "with the values on the page before you save them" not in flat
+    assert "While Rules is the only method, as in this release, no save changes the method" in flat
+
+
+def test_the_runbooks_page_says_settings_shows_no_method_field_with_rules_alone() -> None:
+    flat = _flat(_section(_page(RUNBOOKS), "### Selection methods"))
+    assert "while Rules is the only method it shows none of them" in flat
+    for constant in ("FIELD_MIN_SCORE", "FIELD_SOURCE_TECHNIQUES"):
+        assert f"**{_console_label(constant)}**" in flat
+
+
+def test_the_configuration_page_qualifies_every_change_of_method() -> None:
+    page = _page(CONFIGURATION)
+    start = page.index("**How a runbook is chosen** (`runbooks.selection`")
+    end = page.index("**Runbook trials** (`runbooks.trial`")
+    paragraphs = _paragraphs(page[start:end])
+    _qualified(paragraphs)
+    flat = " ".join(paragraphs)
+    assert "no write changes `mode`, so none ends a trial" in flat
+    assert "it shows a key's field only under a method that uses it" in flat
