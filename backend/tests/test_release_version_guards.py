@@ -631,3 +631,113 @@ def test_no_operator_doc_calls_an_earlier_line_the_current_one() -> None:
                 if pattern.search(text):
                     offenders.append(f"{page.relative_to(ROOT)}:{number}: {text.strip()[:120]}")
     assert not offenders, "\n".join(offenders)
+
+
+#: Sentences outside the release records that name the version the source carries, each as a
+#: pattern whose one group is that version. A version move updates every one of them; the Round
+#: 21 move to 0.2.2 missed these, which kept saying 0.2.1 (integration review REC-4 and, in the
+#: second review, V-DOCS-1). Sentences about the current Stable release (such as "Version 0.2.1
+#: is Stable only when ...") name the release, not the source, and are not listed.
+_HEALTH_EXAMPLE = r'\{"status":"ok","version":"(\d+\.\d+\.\d+)"'
+SOURCE_VERSION_SENTENCES: tuple[tuple[str, str], ...] = (
+    ("docs/development/index.md", r"feature branch -> Testing -> main \(Stable\) -> v(\d+\.\d+\.\d+)"),
+    ("docs/development/index.md", r"Semantic Version \*\*(\d+\.\d+\.\d+)\*\*"),
+    ("docs/development/testing.md", r"before application version `v(\d+\.\d+\.\d+)` is tagged"),
+    ("docs/development/testing.md", r"the root `VERSION` \(`(\d+\.\d+\.\d+)`\) agrees"),
+    ("docs/development/design-system.md", r"Version \*\*(\d+\.\d+\.\d+) does not ship a design-system MCP server"),
+    ("docs/development/screenshots.md", r"a source build reads `v(\d+\.\d+\.\d+) · Testing`"),
+    ("docs/sources/support-matrix.md", r"live-vendor certification for Agentic SOC `(\d+\.\d+\.\d+)`"),
+    ("docs/ENVIRONMENT.md", r"\| `TLSOC_VERSION` \| `(\d+\.\d+\.\d+)` in `\.env\.example`"),
+    ("docs/reference/configuration.md", r"must match the code's Semantic Version \(`(\d+\.\d+\.\d+)`\)"),
+    ("docs/reference/configuration.md", r"its Stable promotion are application `(\d+\.\d+\.\d+)`"),
+    ("docs/reference/api.md", r"the public HTTP surface in application version \*\*(\d+\.\d+\.\d+)\*\*"),
+    ("docs/reference/api.md", r"Stable promotion both remain `(\d+\.\d+\.\d+)`"),
+    ("docs/reference/compatibility.md", r"This matrix describes application \*\*(\d+\.\d+\.\d+)\*\*"),
+    ("docs/reference/compatibility.md", r"packages/images use `(\d+\.\d+\.\d+)`"),
+    ("docs/reference/compatibility.md", r"currently uses Semantic Version `(\d+\.\d+\.\d+)`"),
+    ("docs/operations/deployment.md", r"Backend and web images use the machine version `(\d+\.\d+\.\d+)`"),
+    ("docs/operations/deployment.md", r"the accepted `main`/`v(\d+\.\d+\.\d+)` build must explicitly"),
+    ("docs/operations/deployment.md", r"preserves the same `(\d+\.\d+\.\d+)` version identity"),
+    ("docs/concepts/terminology.md", r"\| \*\*(\d+\.\d+\.\d+)\*\* \| SemVer version of this source"),
+    ("docs/TROUBLESHOOTING.md", _HEALTH_EXAMPLE),
+    ("docs/RUNBOOK.md", _HEALTH_EXAMPLE),
+    ("docs/USAGE.md", _HEALTH_EXAMPLE),
+)
+
+#: The shapes those sentences take. A page outside the release records, the research folders
+#: and the hand-off that states a version in one of these shapes states the version of the
+#: source it documents, so a sentence written in one later, on any page, is held to
+#: ``VERSION`` too, not only the sentences listed above.
+SOURCE_VERSION_SHAPES: tuple[str, ...] = (
+    _HEALTH_EXAMPLE,
+    r"application (?:version )?\*\*(\d+\.\d+\.\d+)\*\*",
+    r"(?:are|is) application `(\d+\.\d+\.\d+)`",
+    r"Semantic Version \(?[`*]+(\d+\.\d+\.\d+)",
+    r"machine version `(\d+\.\d+\.\d+)`",
+    r"source build reads `v(\d+\.\d+\.\d+) · Testing`",
+    r"packages/images use `(\d+\.\d+\.\d+)`",
+    r"both remain `(\d+\.\d+\.\d+)`",
+)
+
+
+@pytest.mark.parametrize(("page", "pattern"), SOURCE_VERSION_SENTENCES)
+def test_the_pages_that_name_the_source_version_name_this_one(page: str, pattern: str) -> None:
+    text = (ROOT / page).read_text(encoding="utf-8")
+    found = re.findall(pattern, re.sub(r"\s+", " ", text))
+    assert found, f"{page}: the sentence {pattern!r} is gone; update this guard with it"
+    assert set(found) == {VERSION}, f"{page}: names {sorted(set(found))}, the source is {VERSION}"
+
+
+def test_no_page_states_another_version_as_the_source_version() -> None:
+    """Every sentence in a shape of ``SOURCE_VERSION_SHAPES``, on any page under ``docs/``
+    but the release records, the research folders and the hand-off, names ``VERSION``."""
+    offenders: list[str] = []
+    for page in sorted((ROOT / "docs").rglob("*.md")):
+        relative = page.relative_to(ROOT / "docs")
+        if relative.parts[0] in {"releases", "research"} or relative.as_posix() == "HANDOFF.md":
+            continue
+        flat = re.sub(r"\s+", " ", page.read_text(encoding="utf-8"))
+        for shape in SOURCE_VERSION_SHAPES:
+            for match in re.finditer(shape, flat):
+                if match.group(1) != VERSION:
+                    offenders.append(f"docs/{relative.as_posix()}: {match.group(0)!r}")
+    assert not offenders, f"these name a version other than the source's {VERSION}:\n" + "\n".join(offenders)
+
+
+def test_the_terminology_page_names_the_source_version_and_the_current_release() -> None:
+    """The glossary row for ``VERSION`` names it as this source's version, and no other row
+    calls a version the current artifact version (second review, V-DOCS-1)."""
+    rows = [
+        line for line in (ROOT / "docs" / "concepts" / "terminology.md").read_text(encoding="utf-8").splitlines()
+        if re.match(r"^\| \*\*\d+\.\d+\.\d+\*\* \|", line)
+    ]
+    source_rows = [line for line in rows if "SemVer version of this source" in line]
+    assert len(source_rows) == 1 and source_rows[0].startswith(f"| **{VERSION}** |"), source_rows
+    assert not [line for line in rows if "Current SemVer artifact version" in line]
+
+
+def test_the_environment_reference_gives_the_real_image_version_defaults() -> None:
+    """The ``TLSOC_VERSION`` row states what ``.env.example`` and both Compose files default to."""
+    env_example = (ROOT / ".env.example").read_text(encoding="utf-8")
+    env_value = re.search(r"^TLSOC_VERSION=(\S+)$", env_example, re.MULTILINE)
+    assert env_value and env_value.group(1) == VERSION
+    legacy = (ROOT / "deploy" / "docker-compose.tlsoc.yml").read_text(encoding="utf-8")
+    agnostic = (ROOT / "deploy" / "docker-compose.agnostic.yml").read_text(encoding="utf-8")
+    assert set(re.findall(r"\$\{TLSOC_VERSION:-([^}]+)\}", legacy)) == {VERSION}
+    assert set(re.findall(r"\$\{TLSOC_VERSION:-([^}]+)\}", agnostic)) == {"source"}
+    row = next(
+        line for line in (ROOT / "docs" / "ENVIRONMENT.md").read_text(encoding="utf-8").splitlines()
+        if line.startswith("| `TLSOC_VERSION` |")
+    )
+    assert f"`{VERSION}` in `.env.example` and the legacy ELK Compose file" in row
+    assert "`source` when unset in the agnostic Compose" in row
+
+
+def test_the_upgrade_page_describes_this_build_first() -> None:
+    """``operations/upgrades.md`` names this build's version and opens its per-version sections
+    with it (integration review CON-3: it still described 0.2.1 after the move to 0.2.2)."""
+    text = (ROOT / "docs" / "operations" / "upgrades.md").read_text(encoding="utf-8")
+    flat = re.sub(r"\s+", " ", text)
+    assert f"This build (version `{VERSION}`," in flat
+    headings = re.findall(r"^### Changes made for (\d+\.\d+\.\d+)$", text, re.MULTILINE)
+    assert headings and headings[0] == VERSION, headings

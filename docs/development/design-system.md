@@ -370,7 +370,7 @@ Round 19 (UIF) added `data.time-text`, `overlay.side-sheet`, `feedback.case-stat
 `calendar` and `custom` sections, `zone`), `data.table` (the viewer's table density) and
 `metric.kpi-strip` (one numeral size per strip).
 
-Version **0.2.1 does not ship a design-system MCP server, endpoint, registry
+Version **0.2.2 does not ship a design-system MCP server, endpoint, registry
 service, or remote package**. The serializable catalog is the deliberately small
 input contract for that future work. A future transport must version its schema
 independently and preserve existing token, component, accessibility, and asset ids.

@@ -14,12 +14,12 @@ Use a short-lived feature branch, merge accepted work into `Testing`, and promot
 the accepted source tree through a protected pull request to `main`, the Stable branch:
 
 ```text
-feature branch -> Testing -> main (Stable) -> v0.2.1
+feature branch -> Testing -> main (Stable) -> v0.2.2
 ```
 
 Do not develop directly on `main`. `Testing` is the integration and acceptance
 channel, not a different edition of the product. Package/API/image metadata uses
-Semantic Version **0.2.1**; public documentation uses the **0.2** line.
+Semantic Version **0.2.2**; public documentation uses the **0.2** line.
 
 The remote uses `Testing` for integration and `main` for accepted Stable
 source. Version 0.2.1 is Stable only when the exact verified `main` commit has the

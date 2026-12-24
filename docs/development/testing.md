@@ -8,7 +8,7 @@ description: Backend, Console, API-contract, version, documentation, and release
 Agentic SOC changes are accepted on `Testing` only after the relevant offline, contract,
 build, and documentation gates pass. Stable promotion moves that accepted source
 tree through a protected pull request to `main`; the resulting commit is gated again
-before application version `v0.2.1` is tagged.
+before application version `v0.2.2` is tagged.
 
 The latest fully recorded local baseline is **17,510 backend tests** passed (32 skipped)
 and **11,881 Console tests** passed (22 skipped, the first-paint cases that need a built
@@ -321,7 +321,7 @@ Run the repository's standard-library metadata gate from the root:
 python3 scripts/check_version.py
 ```
 
-For the 0.2 line it checks that the root `VERSION` (`0.2.1`) agrees with backend,
+For the 0.2 line it checks that the root `VERSION` (`0.2.2`) agrees with backend,
 Console, lockfile, OpenAPI, Compose image/build metadata, release records, and the
 MkDocs/Mike documentation line (`0.2`). It also requires the Apache-2.0 license label in
 all three shipping Dockerfiles and the curated What's new notes
