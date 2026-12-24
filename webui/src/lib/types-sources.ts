@@ -6,6 +6,8 @@
  * Types only: nothing here reaches the entry chunk.
  */
 
+import type { LogLevel } from './types-logs';
+
 export type SourceTestStatus = 'pass' | 'warn' | 'fail' | 'not_permitted' | 'skipped' | 'info';
 export type SourceTestGroup = 'connection' | 'identity' | 'indices' | 'data' | 'preview' | 'receiver';
 export type SourceTestOverall = 'ready' | 'warnings' | 'problems' | 'incomplete';
@@ -174,6 +176,8 @@ export interface ReceiverParsedEvent {
   unmapped_keys: string[];
   /** Round 21: absent on an older server. */
   time_source?: ParseTimeSource;
+  /** Integration ruling I1: the band Logs and Case Manager show, from the stored score; absent on an older server. */
+  level?: LogLevel;
 }
 
 export interface ReceiverParseResult {

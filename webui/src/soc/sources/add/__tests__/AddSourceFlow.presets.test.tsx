@@ -42,7 +42,7 @@ vi.mock('@/lib/api', async () => {
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn(), warning: vi.fn() } }));
 
 import { AddSourceSteps } from '../AddSourceSteps';
-import { SEVERITY_WORD, timeLine } from '../ParsePreviewPanel';
+import { previewSeverity, timeLine } from '../ParsePreviewPanel';
 import { FORTIGATE, SURICATA, SYSLOG, WEBHOOK } from '../../__tests__/preset-fixtures';
 
 const RESULT: ReceiverParseResult = {
@@ -54,6 +54,7 @@ const RESULT: ReceiverParseResult = {
       filled: ['src_ip'],
       unmapped_keys: [],
       time_source: 'message',
+      level: 'critical',
     },
   ],
   suggestions: {},
@@ -174,7 +175,8 @@ describe('AddSourceSteps, starting from a preset', () => {
     expect(parseMock.mock.calls[0][0]).toMatchObject({ source_type: 'syslog', payload: FORTIGATE.sample, severity_scale_max: 8 });
     expect(parseMock.mock.calls[0][0].config).toMatchObject({ preset_id: FORTIGATE.id, format_hint: 'cef' });
     const result = screen.getByTestId('parse-preview-result');
-    expect(await within(result).findByText('Severity High')).toBeInTheDocument();
+    // FortiGate 7 of 8 is stored at 75, which Logs and Case Manager show as Critical (ruling I1).
+    expect(await within(result).findByText('Severity Critical')).toBeInTheDocument();
     expect(within(result).getByText(/^Time .+, read from the message$/)).toBeInTheDocument();
     expect(within(result).getByText(/Nothing was ingested\./)).toBeInTheDocument();
   });
@@ -247,12 +249,19 @@ describe('AddSourceSteps, starting from a preset', () => {
     expect(parseMock.mock.calls[1][0]).not.toHaveProperty('content_type');
   });
 
-  it('words the four time sources and the seven severities', () => {
+  it('words the four time sources and the severities as the queue shows them', () => {
     expect(timeLine('record', 'X')).toBe('Time X');
     expect(timeLine('message', 'X')).toBe('Time X, read from the message');
     expect(timeLine('transport', 'X')).toBe('Time: when the queue received it');
     expect(timeLine('received', 'X')).toBe('Time: when it arrived (the record has no time Agentic SOC can read)');
-    expect(Object.values(SEVERITY_WORD)).toEqual(['Unknown', 'Informational', 'Low', 'Medium', 'High', 'Critical', 'Fatal']);
+    const ocsf = RESULT.events[0].ocsf;
+    expect([1, 2, 3, 4, 5].map((id) => previewSeverity({ ocsf: { ...ocsf, severity_id: id } }))).toEqual([
+      'Low',
+      'Medium',
+      'High',
+      'Critical',
+      'Critical',
+    ]);
   });
 
   it('lists what the preset set on Review, and saves preset_id and the role', async () => {
