@@ -322,9 +322,10 @@ names the same command).
   reads Info; severity values are written as the stored scores so each vendor level reads as the
   band of its own name, and storing a push event's projected value (S20) stays in ROADMAP
   (integration ruling I1); a source an earlier build, or 0.2.0's source editor after a rollback,
-  saved with a ladder maximum beside its severity values keeps reading its events at the wrong
-  severity (every event Critical on a small ladder) until someone clears the ladder or removes the
-  values, because the stored pair is left as it is and no repair on load drops the ladder (NP-1);
+  saved with a ladder maximum beside its severity values is left as it is and reads by its severity
+  values, its ladder maximum ignored wherever a level is read while it holds them (ruling I12), but
+  the events it stored before keep the level they were stored at (every event Critical on a small
+  ladder) and nothing rewrites the stored pair or repairs it on load (NP-1);
   S3 list mode can miss files a service names out of
   order; CloudTrail `eventID` is not the event identity; a GuardDuty update adds nothing to its
   case; the Entra, Defender and GuardDuty mappings cover common records only; Cisco ASA over UDP can
@@ -765,3 +766,86 @@ was also accepted and applied after the map, so every event read Critical. Fixed
   100, which a source with severity values now refuses) are outside this track's files (NP-2). The
   presets paragraph of `reference/api.md` ("a value equal to the stored one is not checked again
   unless the source's type changes") is true of the never-both rule too after NP-1.
+
+## I11 and I12 (2026-12-24)
+
+The sign-off's rulings on what the integration left open (`SIGNOFF.md`, I11 and I12) were built on
+`r21/p2-sev`. They supersede two readings above: the NP-1 bullet's "the parse preview reads a saved
+source as it stands (Critical, as its events are stored)" and the latched held-both sentence of the
+Severity section.
+
+* **I12, one reading for a source holding both** (`engine/priority.py`). `reads_by_severity_values`
+  is true for a source whose type receives events (the connector registry names it a receiver, the
+  only kind that applies severity values) while `clean_severity_value_map` finds a usable map in
+  its config. `declared_severity_scale_max` returns the default ceiling for such a source, so the
+  one resolver, `severity_scale_max_for_source`, and its native-ladder half agree on it. That half
+  is the one place a pushed value is read on its ladder (`ocsf.ecs._severity_scale`, called by
+  `generic_to_ocsf` for every pushed record and by the parse preview), so the culprit was there:
+  `severity_scale_max_for_source` already returned the default for every push source since
+  SRC-D23. With the ladder ignored, each event of a held-both source is stored at the band its own
+  value names, and every reader of the stored score reads that band. The stored configuration is
+  not rewritten and nothing is repaired on load; saves keep the I1 rule and NP-1's leave-it rule.
+  Before the change, with a ladder of 10 written straight into Preferences, 30 of the 38 preset
+  keys read another band than their own (every key was stored at 90, Critical); after it, every key
+  reads its own band.
+* **The callers, one by one.** `ocsf/ecs.py` (`_severity_scale`, both mappers): pushed records of a
+  held-both source now project the mapped value on 0 to 100; `ecs_to_ocsf` serves pull hits and
+  the Demo generator, which never qualify. `connectors/elastic.py` (the feed severity floor),
+  `engine/poller.py` (three sites) and `engine/source_test.py` (the C-check target's ceiling) read
+  pull sources only, unchanged. `engine/ingest.py` (the push noise counters),
+  `engine/event_detection.py`, `engine/noise_counters.py` (a re-export), `engine/events_routing.py`
+  (the severity signal), `engine/hunt_leads.py` (a push ring opened at the resolver's ceiling),
+  `engine/receiver_test.py` (the preview's stored scale), `api/routes_log_event.py`,
+  `api/routes_case_events.py`, `agents/chat_tools/logs.py` (the chat severity breakdown) and
+  `priority._scale_max_for_case` (the case band) already read a push source on the default ceiling;
+  they now read the corrected stored score. `engine/log_rows.py`, `engine/log_explore.py` and
+  `api/routes_rule_summary.py` read a push source on the default ceiling by kind and a pull source
+  through the resolver, unchanged. `engine/severity_levels.py` wraps the resolver (docstring only).
+* **I11, the Severity section** (`webui/src/soc/sources/sections/OtherSections.tsx`). The section
+  takes the stored source (`saved`, passed by the Configuration tab) and reads its ladder maximum
+  and severity values on every render, so a save that changes them is read without a remount. Beside
+  severity values it says, with the field's `aria-describedby`: the held sentence ("An earlier
+  version saved this ladder maximum beside the severity values. It is ignored while severity values
+  are set.") with one **Clear** control (accessible name "Clear ladder maximum"; it empties the field,
+  moves focus to it and the save sends an explicit `null`) only while the field holds the stored
+  value; for any other value, "A source with severity values takes no ladder maximum, so saving
+  this value is refused. Clear it, or remove the severity values."; for an empty field while the
+  stored source still holds a ladder, "Severity values already read on the 0 to 100 scale, so this
+  field stays empty. Save to clear the ladder maximum saved before."; and otherwise the I1 sentence
+  with the field disabled. The field stays enabled while the stored source holds a ladder, so
+  clearing it never drops focus.
+* **Tests.** `test_preset_severity_bands.py`: every preset key on a source held with a ladder of 10,
+  from the receiver parse to the stored score, the Logs level, the case band and the routing signal,
+  and through the parse preview of the saved source (42 cases fail before the change); a pull source
+  with a map in its config and receivers with no, empty, unusable or malformed maps keep their
+  ladder (pinned, unchanged). `test_source_upsert_presets.py`: the held-both preview reads High.
+  Vitest `SeveritySection.test.tsx`: a held-both source opened fresh, Clear, clear then type a new
+  value and the stored one again, the Add flow with both in a draft, and through the Configuration
+  tab a new value refused with the server's sentence shown and a cleared ladder saved as `null`
+  with no held sentence on the same tab and when reopened (6 cases fail on the earlier section).
+* **Pages.** `sources/feeds-mapping.md` says a source holding both reads by its severity values,
+  its ladder maximum ignored while it holds them, that events already stored keep their level, and
+  names the Console's sentence and **Clear**. `sources/presets.md` says nothing about a source
+  holding both, so it is unchanged. The knowledge corpus is the merge step's (ruling I9).
+* **For REC.** The known limitation "a source saved with both ... reads Critical until a save clears
+  one" (`INT.md` section 8) becomes: such a source reads by its severity values and ignores its
+  ladder maximum, and the events it stored before this build keep the level they were stored at.
+  The ROADMAP item for a repair on load (NP-1) is withdrawn: I12 rules it out.
+* **The verifier's two follow-ups.** NEW-SEV-1 (`engine/receiver_test.py`): a parse preview by
+  source id of a draft that removes the severity values from a source holding both read the stored
+  source's values, so the ladder was ignored for a draft that held none (Low where the saved draft
+  reads Critical). With no ladder maximum in the request, the preview now reads a copy of the saved
+  source carrying the draft's config, as it already did with a transient source when the request
+  names one, so `reads_by_severity_values` follows the draft. The API only; the Console previews by
+  source id in the Add flow alone. NEW-SEV-2 (`webui/src/soc/sources/page/ConfigurationTab.tsx`):
+  the source page resets the draft from the saved source at once but reads its source list again
+  only after the save, so until that read landed the Severity section read the source from before
+  the save (the cleared sentence and the live status after a successful clear, for good when the
+  reload failed). The tab now hands the section the source the save returned while the page's list
+  still shows the one from before it (the same object, or the same `updated_at`). Tests:
+  `test_source_upsert_presets.py` previews the values-removed draft and the saved draft and expects
+  both Critical (it read Low before the fix); `SeveritySection.test.tsx` holds the list reload as the
+  source page does, checks the I1 sentence straight after the save, after the reload and when
+  reopened, and when the reload fails (both cases fail before the fix). The source page's own
+  "Unsaved changes" line and leave guard read the same stale list in that window; they predate I11
+  and are left as they are.

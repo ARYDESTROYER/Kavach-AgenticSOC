@@ -487,9 +487,10 @@ def test_settings_write_changing_a_held_both_source_is_refused_by_name(client) -
 
 
 def test_parse_preview_reads_a_held_both_source_as_it_stands(client) -> None:
-    """The preview refuses what a save would refuse: the saved source as it stands is read
-    (its ladder applied after the values reads Critical), and a draft that changes either is
-    refused."""
+    """The preview refuses what a save would refuse: the saved source as it stands is read,
+    and a draft that changes either is refused. Ruling I12: while the source holds usable
+    severity values its ladder maximum is ignored, so the sample's High reads High, not the
+    Critical the ladder applied after the values used to give."""
     from app.api import routes_source_test
     from app.connectors.presets import find_preset
 
@@ -498,7 +499,42 @@ def test_parse_preview_reads_a_held_both_source_as_it_stands(client) -> None:
     sample = find_preset(CHECKPOINT).sample
     r = client.post("/api/sources/parse-preview", json={"source_id": "cp", "payload": sample, "config": stored})
     assert r.status_code == 200, r.text
-    assert r.json()["events"][0]["level"] == "critical"
+    assert r.json()["events"][0]["level"] == "high"
+    assert client.app.state.tlsoc.prefs.source_by_id("cp").severity_scale_max == 10.0
     _refused_both(client.post("/api/sources/parse-preview", json={
         "source_id": "cp", "payload": sample, "config": stored, "severity_scale_max": 8}))
+    routes_source_test.LIMITER.reset()
+
+
+def test_parse_preview_of_a_draft_removing_the_values_reads_as_its_save(client) -> None:
+    """Verifier finding NEW-SEV-1: a draft that removes the severity values from a source holding
+    both is read with the ladder maximum the source keeps, as the same source reads once that
+    draft is saved. The stored source's values must not make the preview ignore the ladder for
+    a draft that holds none (ruling I12 follows the values the draft holds)."""
+    from app.api import routes_source_test
+    from app.connectors.presets import find_preset
+
+    routes_source_test.LIMITER.reset()
+    stored = _hold_both(client)
+    sample = find_preset(CHECKPOINT).sample
+    draft = {**stored, "severity_value_map": None}
+
+    def first(config: dict[str, Any]) -> tuple[str, int]:
+        routes_source_test.LIMITER.reset()
+        r = client.post("/api/sources/parse-preview", json={"source_id": "cp", "payload": sample, "config": config})
+        assert r.status_code == 200, r.text
+        event = r.json()["events"][0]
+        return event["level"], event["ocsf"]["severity_id"]
+
+    # The source as it stands reads by its values (I12), and the preview leaves it as it is.
+    assert first(stored) == ("high", 3)
+    previewed = first(draft)
+    assert client.app.state.tlsoc.prefs.source_by_id("cp").config["severity_value_map"] == \
+        stored["severity_value_map"]
+    # Save that draft (the values cleared, the ladder of 10 kept, as the leave-it rule allows).
+    r = _post(client, id="cp", source_type="syslog", config=draft, severity_scale_max=10)
+    assert r.status_code == 200, r.text
+    saved = client.app.state.tlsoc.prefs.source_by_id("cp")
+    assert saved.severity_scale_max == 10.0 and not saved.config.get("severity_value_map")
+    assert previewed == first(dict(saved.config)) == ("critical", 4)
     routes_source_test.LIMITER.reset()

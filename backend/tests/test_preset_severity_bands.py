@@ -221,3 +221,107 @@ def test_cef_numbers_name_their_own_scale_words() -> None:
     flat = " ".join(page.split())
     assert "as the CEF scale names them" not in flat
     assert "9 and 10, Very-High on the CEF scale, Critical" in flat
+
+
+# --------------------------------------------------------------------------- #
+# Integration ruling I12 (NP-1): a source that holds both reads by its severity values
+# --------------------------------------------------------------------------- #
+HELD_LADDER = 10.0
+
+
+def _held_both(preset_id: str):
+    """The preset's source with a ladder maximum written straight into Preferences beside its
+    severity values, past the save refusal, as an earlier build or 0.2.0 after a rollback
+    leaves it. The stored configuration is the preset's own, unchanged."""
+    p, receiver, source, _ = _build(preset_id)
+    held = source.model_copy(update={"severity_scale_max": HELD_LADDER})
+    return p, receiver, held, Preferences(sources=[held])
+
+
+@pytest.mark.parametrize(("preset_id", "value", "band"), _ROWS,
+                         ids=[f"{pid}-{value}" for pid, value, _ in _ROWS])
+def test_held_both_reads_every_key_as_its_own_band(preset_id: str, value: Any, band: str) -> None:
+    """While the source holds a usable severity value map its ladder maximum is ignored
+    wherever a level is read, so every key reads the band it reads without a ladder. Before
+    ruling I12 the ladder of 10 was applied after the map and every key read Critical."""
+    from app.engine.priority import declared_severity_scale_max, reads_by_severity_values
+
+    p, receiver, source, prefs = _held_both(preset_id)
+    assert source.severity_scale_max == HELD_LADDER  # stored as it is, never rewritten
+    assert reads_by_severity_values(source)
+    assert declared_severity_scale_max(source) == 100.0 and scale_max_for_source(source) == 100.0
+    event = _parse(receiver, p, _sample_with(p, value), prefs)
+    severity_map = p.config["severity_value_map"]
+    assert event.severity == severity_map.get(str(value).lower(), severity_map.get("*"))
+    assert log_row(event, scale_max_for_source(source))["level"] == band
+    reading = severity_band_from_events(_case(source.id, event.severity), prefs)
+    assert reading["band"] == band and reading["source"] == "source_asserted"
+    state = events_routing._severity_signal(_cluster(event, source.id), prefs).state
+    assert state == ("fired" if band in _FIRES else "not_fired")
+    assert prefs.source_by_id(source.id).severity_scale_max == HELD_LADDER
+
+
+@pytest.mark.parametrize("preset_id", sorted(INTENDED))
+def test_parse_preview_reads_a_held_both_source_by_its_values(preset_id: str) -> None:
+    """Check the mapping on the saved source reads each key's own band too, and the preview
+    leaves the stored pair as it is."""
+    from tests.test_source_test_route import _build_app
+
+    p, _, held, _ = _held_both(preset_id)
+    with TestClient(_build_app(Secrets(anthropic_api_key=None, openai_api_key=None))) as client:
+        state = client.app.state.tlsoc
+        state.prefs = state.prefs.model_copy(update={"sources": [*state.prefs.sources, held]})
+        for value, band in INTENDED[preset_id]:
+            body = {"source_id": held.id, "payload": _sample_with(p, value), "config": dict(held.config)}
+            if p.sample_content_type:
+                body["content_type"] = p.sample_content_type
+            r = client.post("/api/sources/parse-preview", json=body)
+            assert r.status_code == 200, r.text
+            [event] = r.json()["events"]
+            assert event.get("level") == band, (preset_id, value, event)
+        stored = state.prefs.source_by_id(held.id)
+        assert stored.severity_scale_max == HELD_LADDER
+        assert stored.config["severity_value_map"] == p.config["severity_value_map"]
+
+
+def test_pull_source_with_a_map_in_its_config_keeps_its_ladder() -> None:
+    """A pull source never applies severity values, so a map in its config (written past the
+    save refusal) changes nothing: its ladder is read as before ruling I12."""
+    from app.engine.priority import declared_severity_scale_max, reads_by_severity_values
+    from app.engine.severity_levels import level_of_raw
+    from app.ocsf import ecs_to_ocsf
+
+    pull = SourceInstance(id="es-pull", source_type="elasticsearch", ingest_mode="pull",
+                          config={"severity_value_map": {"high": 50, "*": 10}},
+                          severity_scale_max=HELD_LADDER)
+    prefs = Preferences(sources=[pull])
+    assert not reads_by_severity_values(pull)
+    assert declared_severity_scale_max(pull) == HELD_LADDER
+    assert scale_max_for_source(pull) == HELD_LADDER
+    assert level_of_raw(5, scale_max_for_source(pull)) == "high"
+    hit = {"_id": "h1", "_index": "logs-a", "_source": {"@timestamp": "2026-12-24T00:00:00Z",
+                                                        prefs.severity_field: 9}}
+    assert ecs_to_ocsf(hit, prefs, connector_id=pull.id).severity_id == 5  # 9 on 10 is Critical
+
+
+@pytest.mark.parametrize("config", [{}, {"severity_value_map": {}}, {"severity_value_map": {"bad key!": 50}},
+                                    {"severity_value_map": "high=50"}],
+                         ids=["no-map", "empty-map", "no-usable-key", "not-a-map"])
+def test_receiver_without_a_usable_map_keeps_its_ladder(config: dict[str, Any]) -> None:
+    """A receiver whose map has no usable entry applies no severity values, so its ladder is
+    read as before ruling I12: a raw 5 on a ladder of 10 is stored High."""
+    from app.connectors.receivers.webhook import WebhookReceiver
+    from app.engine.priority import declared_severity_scale_max, reads_by_severity_values
+
+    cfg = {"auth_mode": "none", **config}
+    source = SourceInstance(id="wh-ladder", source_type="webhook", ingest_mode="push_http",
+                            config=cfg, severity_scale_max=HELD_LADDER)
+    prefs = Preferences(sources=[source])
+    assert not reads_by_severity_values(source)
+    assert declared_severity_scale_max(source) == HELD_LADDER
+    assert scale_max_for_source(source) == 100.0  # a pushed score is read once (SRC-D23)
+    receiver = WebhookReceiver(config=cfg, connector_id=source.id)
+    [event] = receiver._normalise_records([{"severity": 5, "src_ip": "198.51.100.7"}], prefs)
+    event.source_id = source.id
+    assert log_row(event, scale_max_for_source(source))["level"] == "high"
+    assert severity_band_from_events(_case(source.id, event.severity), prefs)["band"] == "high"

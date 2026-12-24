@@ -207,12 +207,48 @@ def declared_severity_scale_max(inst: Any) -> float:
 
     * a declared (or seeded) ``severity_scale_max`` → that number.
     * ``None`` / unconfigured / undeclared / unusable → ``DEFAULT_SEVERITY_SCALE_MAX``.
+    * a source that reads by severity values (:func:`reads_by_severity_values`) →
+      ``DEFAULT_SEVERITY_SCALE_MAX``, whatever ladder maximum it holds (ruling I12).
 
     Total + fail-open; advisory display / accounting only, never ``decide()`` (#3)."""
     if inst is None:
         return DEFAULT_SEVERITY_SCALE_MAX
     ceiling = resolve_severity_scale_max(getattr(inst, "severity_scale_max", None))
-    return ceiling if ceiling is not None else DEFAULT_SEVERITY_SCALE_MAX
+    if ceiling is None or reads_by_severity_values(inst):
+        return DEFAULT_SEVERITY_SCALE_MAX
+    return ceiling
+
+
+def reads_by_severity_values(inst: Any) -> bool:
+    """Whether ``inst`` reads its severity by severity values (integration ruling I12).
+
+    True for a source whose type receives events (the connector registry names it a
+    receiver, the only kind that applies severity values) while its config holds a usable
+    severity value map (:func:`app.connectors.receivers.formats.clean_severity_value_map`
+    returns one). The values are written on the 0 to 100 scale, so such a source's ladder
+    maximum is ignored wherever a level is read: :func:`declared_severity_scale_max`, and
+    so :func:`severity_scale_max_for_source`, return ``DEFAULT_SEVERITY_SCALE_MAX`` for it.
+    A source that an earlier build, or 0.2.0 after a rollback, saved with both therefore
+    reads as the save refusal says (``422 source_severity_map_invalid``), and its stored
+    configuration is left as it is (NP-1). A pull source never applies severity values,
+    so a map in its config changes nothing. Never raises; anything unreadable is False."""
+    try:
+        config = getattr(inst, "config", None)
+        if not isinstance(config, dict) or not config.get("severity_value_map"):
+            return False
+        from ..connectors.receivers.formats import clean_severity_value_map
+
+        if not clean_severity_value_map(config.get("severity_value_map")):
+            return False
+        from ..connectors.registry import get_registry
+        from ..constants import SourceType
+
+        kind = getattr(inst, "source_type", None)
+        if not kind:
+            return False
+        return bool(get_registry().is_receiver(SourceType(str(getattr(kind, "value", kind)))))
+    except Exception:  # noqa: BLE001 - an unreadable source reads its ladder as before
+        return False
 
 
 def is_push_source(inst: Any) -> bool:
@@ -262,7 +298,15 @@ def severity_scale_max_for_source(inst: Any) -> float:
     ``RawEvent.severity``. A push source's stored severity was already projected with
     its declared ceiling when it was normalised, so for a push source this returns the
     identity (``DEFAULT_SEVERITY_SCALE_MAX``) and the ceiling is not applied a second
-    time; for any other source it is :func:`declared_severity_scale_max`, unchanged."""
+    time; for any other source it is :func:`declared_severity_scale_max`, unchanged.
+
+    Integration ruling I12: a source that holds a usable severity value map
+    (:func:`reads_by_severity_values`) resolves to the default here and in
+    :func:`declared_severity_scale_max`, the one place a pushed value is read on its native
+    ladder, so its events are stored at the band their own severity value names and every
+    reader of the stored score (Logs rows, the case band, events routing, the parse preview,
+    the rule summary, the source checks, hunt leads) reads that band. Its ladder maximum is
+    ignored while it holds the values; the stored configuration is not rewritten."""
     if is_push_source(inst):
         return DEFAULT_SEVERITY_SCALE_MAX
     return declared_severity_scale_max(inst)

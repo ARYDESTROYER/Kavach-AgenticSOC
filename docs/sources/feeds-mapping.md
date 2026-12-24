@@ -151,16 +151,20 @@ updating a source, `PUT /api/settings` and the parse preview answer `422
 source_severity_map_invalid` for a request that would give a source both, and a preset with
 severity values (Check Point, Google Cloud, Azure and Suricata) leaves the maximum blank. A source an
 earlier version saved with both, such as one given a ladder maximum while rolled back to 0.2.0, is
-left as it is: its other settings still save, but its events read at the wrong severity until you
-clear its ladder maximum or remove its severity values, and a save that changes either one, or
-its type, is refused while it would still hold both.
+left as it is and reads by its severity values: while it holds them its ladder maximum is ignored
+wherever a level is read, so each event it receives reads the band its own value names, in Logs,
+Case Manager, event routing and the parse preview alike. Events already stored keep the level they
+were stored at. Its other settings still save, clearing its ladder maximum or removing its severity
+values is accepted, and a save that changes either one, or its type, is refused while it would
+still hold both.
 
 In the Console, a push source's **Severity** section shows its severity values as a sentence
 ("Severity values: 1 reads as 50, 2 as 30, 3 as 10, anything else as 10.") with **Remove**, which
 clears the map at the next save. Beside the values the **Severity ladder maximum** field is
 disabled, with a sentence saying why; **Remove** enables it. A ladder maximum an earlier version
-saved beside the values stays editable, with a sentence saying to clear it. A preset sets the
-values; there is no editor for the map in this release. A value the server refuses is shown on the
+saved beside the values stays editable, with a sentence saying it is ignored while severity values
+are set and **Clear** beside it; any other number entered there is refused when you save. A preset
+sets the values; there is no editor for the map in this release. A value the server refuses is shown on the
 Field mapping step, under the Severity section.
 
 A pushed record whose own time cannot be read takes a time from the message, the queue's
