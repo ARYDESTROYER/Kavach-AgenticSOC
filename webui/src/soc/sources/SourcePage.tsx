@@ -123,8 +123,49 @@ export default function SourcePage({ sourceId, tab, sources, connectors, health,
   );
 }
 
+/** A save the page has made: the source it returned and the readings of the source it replaced. */
+interface SavedReading {
+  updated: SourceInstance;
+  /** The list objects and revisions (`updated_at`) this save, and any save before it in the window, replaced. */
+  older: { objects: SourceInstance[]; revisions: string[] };
+}
+
+/** Whether the list still shows a source a save replaced (its reload has not landed, or failed). */
+function listedIsOlder(listed: SourceInstance, reading: SavedReading): boolean {
+  if (listed.id !== reading.updated.id) return false;
+  if (reading.older.objects.includes(listed)) return true;
+  const revision = listed.updated_at;
+  return Boolean(revision) && revision !== reading.updated.updated_at && reading.older.revisions.includes(revision as string);
+}
+
+/**
+ * Ruling I19: the source the page reads. The page reads its list of sources again after a save,
+ * so until that read lands (or when it fails, or when a slower earlier read lands after it) the
+ * list still shows the source the save replaced. Straight after a save the page reads the source
+ * the save returned instead, so "Unsaved changes", the leave guard and the next save's expected
+ * revision (`expected_updated_at`) read it and a second save in that window is not refused as a
+ * conflict. Once the list shows any other source (the saved one, or a newer change someone else
+ * made) the list is read again. `saved` takes what a save returned (`null` when the response did
+ * not carry the source, which leaves the list to be read).
+ */
+export function useSavedSource(listed: SourceInstance): { source: SourceInstance; saved: (updated: SourceInstance | null) => void } {
+  const [reading, setReading] = React.useState<SavedReading | null>(null);
+  const active = reading != null && listedIsOlder(listed, reading);
+  const source = active && reading ? reading.updated : listed;
+  const saved = (updated: SourceInstance | null) => {
+    if (!updated || updated.id !== listed.id) {
+      setReading(null);
+      return;
+    }
+    const before = active && reading ? reading.older : { objects: [], revisions: [] };
+    const revisions = [listed.updated_at, source.updated_at].filter((r): r is string => typeof r === 'string' && r !== '');
+    setReading({ updated, older: { objects: [...before.objects, listed, source], revisions: [...before.revisions, ...revisions] } });
+  };
+  return { source, saved };
+}
+
 function SourcePageBody({
-  source,
+  source: listed,
   manifest,
   health,
   tabWord,
@@ -138,6 +179,8 @@ function SourcePageBody({
   reload: () => Promise<void> | void;
   sources: SourceInstance[];
 }) {
+  // Ruling I19: straight after a save, the source the save returned until the list reload lands.
+  const { source, saved: rememberSaved } = useSavedSource(listed);
   const navigate = useNavigateOptional();
   const canManage = useCan('sources', 'manage');
   const canReadCases = useCan('cases', 'read');
@@ -477,6 +520,7 @@ function SourcePageBody({
                       dirty={dirty}
                       onDiscard={() => setDraft(seed)}
                       onSaved={(updated) => {
+                        rememberSaved(updated);
                         if (updated && manifest) {
                           const fresh = draftFrom(manifest, updated);
                           lastSeed.current = draftKey(fresh);

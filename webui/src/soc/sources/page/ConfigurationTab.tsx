@@ -55,7 +55,11 @@ export interface ConfigurationTabProps {
   setDraft: (next: SourceDraft) => void;
   dirty: boolean;
   onDiscard: () => void;
-  /** After a save: reload the source and mark the draft saved. */
+  /**
+   * After a save: the source the save returned (`null` when the response did not carry it). The
+   * page reads it as the stored source at once, until its list reload lands (ruling I19), and
+   * marks the draft saved.
+   */
   onSaved: (updated: SourceInstance | null) => void;
   /** Reload after a 409 (drops the draft). */
   onReload: () => void;
@@ -99,12 +103,6 @@ export function ConfigurationTab({
   const [refusal, setRefusal] = React.useState<{ message: string; findings: string[]; remediation: string | null } | null>(null);
   const [failure, setFailure] = React.useState<string | null>(null);
   const [testOpen, setTestOpen] = React.useState(false);
-  // Verifier finding NEW-SEV-2 (ruling I11): the page reads its source list again after a save,
-  // so until that read lands, or when it fails, the Severity section reads the stored source this
-  // save returned, never the one from before it.
-  const [afterSave, setAfterSave] = React.useState<{ before: SourceInstance; updated: SourceInstance } | null>(null);
-  const storedNow =
-    afterSave && afterSave.updated.id === source.id && listedAsBefore(source, afterSave.before) ? afterSave.updated : source;
   const problems = draftProblems(draft, manifest, source.configured_secrets ?? [], source.config, sources);
   const portError = showValidation ? problems.find((p) => p.field === 'port')?.sentence ?? null : null;
   const primaryAllowed = canBePrimary(source, manifest);
@@ -128,7 +126,6 @@ export function ConfigurationTab({
       const label = source.display_name || source.id;
       toast.success(response.key_check?.sentence ? `'${label}' saved. ${response.key_check.sentence}` : `'${label}' saved`);
       setShowValidation(false);
-      setAfterSave(updated ? { before: source, updated } : null);
       onSaved(updated);
     } catch (error) {
       const r = sourceRefusal(error);
@@ -244,7 +241,9 @@ export function ConfigurationTab({
         ) : null}
         <FieldMappingSection draft={draft} onChange={setDraft} hints={hints} defaults={defaults} readOnly={readOnly} push={!pull} />
         <CorrelationSection draft={draft} onChange={setDraft} readOnly={readOnly} />
-        <SeveritySection draft={draft} onChange={setDraft} readOnly={readOnly} push={!pull} saved={storedNow} />
+        {/* `source` is the stored source: straight after a save, the one the save returned (the
+            page reads it until its list reload lands, ruling I19; NEW-SEV-2). */}
+        <SeveritySection draft={draft} onChange={setDraft} readOnly={readOnly} push={!pull} saved={source} />
       </div>
 
       {!readOnly ? (
@@ -297,11 +296,6 @@ export function ConfigurationTab({
       </SideSheet>
     </div>
   );
-}
-
-/** Whether the page's list still shows the source as it was before a save (its reload has not landed). */
-function listedAsBefore(source: SourceInstance, before: SourceInstance): boolean {
-  return source === before || (before.updated_at != null && source.updated_at === before.updated_at);
 }
 
 export default ConfigurationTab;

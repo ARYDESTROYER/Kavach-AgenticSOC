@@ -27,6 +27,7 @@ import { saveSourceAtomic, type SourceSaveRequest } from '@/lib/api-sources';
 
 import { draftFrom, draftKey, type SourceDraft } from '../../draft';
 import { ConfigurationTab } from '../../page/ConfigurationTab';
+import { useSavedSource } from '../../SourcePage';
 import { SeveritySection, severityValueMap } from '../OtherSections';
 
 const HOOK = {
@@ -217,12 +218,14 @@ describe('SeveritySection beside severity values (ruling I1)', () => {
 /**
  * The source page as it holds the Configuration tab: the stored source and the draft live above
  * the tab, a save hands back the stored source and a fresh draft, and the tab is not remounted.
- * As SourcePage does, the draft is reset from the saved source at once while the stored source
- * (the page's list) changes only when the list reload lands, later or never (NEW-SEV-2).
+ * The page's list changes only when the list reload lands, later or never (NEW-SEV-2), and as
+ * SourcePage does the page reads the source the save returned until then (`useSavedSource`,
+ * ruling I19), so the draft is reset from it at once.
  * The save is the server's never-both rule with NP-1's leave-it rule (`refuse_severity_map_with_ladder`).
  */
 function PageHarness({ initial, reload }: { initial: SourceInstance; reload?: () => Promise<SourceInstance | null> }) {
-  const [stored, setStored] = React.useState(initial);
+  const [listed, setListed] = React.useState(initial);
+  const { source: stored, saved } = useSavedSource(listed);
   const seed = React.useMemo(() => draftFrom(HOOK, stored), [stored]);
   const [d, setD] = React.useState(seed);
   return (
@@ -234,10 +237,11 @@ function PageHarness({ initial, reload }: { initial: SourceInstance; reload?: ()
       dirty={draftKey(d) !== draftKey(seed)}
       onDiscard={() => setD(seed)}
       onSaved={(updated) => {
+        saved(updated);
         if (updated) setD(draftFrom(HOOK, updated));
         void (reload ? reload() : Promise.resolve(updated))
-          .then((listed) => {
-            if (listed) setStored(listed);
+          .then((next) => {
+            if (next) setListed(next);
           })
           .catch(() => undefined);
       }}

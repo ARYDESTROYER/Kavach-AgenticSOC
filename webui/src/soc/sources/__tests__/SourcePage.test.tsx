@@ -537,3 +537,116 @@ describe('SourcePage, SRC part 2 review fixes', () => {
     expect(screen.getByTestId('source-about')).toHaveTextContent(/simulated in Demo mode/);
   });
 });
+
+/**
+ * Ruling I19: the reload window after a save. The page reads its list of sources again after a
+ * save, and until that read lands the list still shows the source from before it. Straight after
+ * a save the page reads the source the save returned, so "Unsaved changes", the leave guard and
+ * the next save's expected revision read it too. The mock server keeps the revision check of
+ * `POST /api/sources` (`expected_updated_at` against the stored `updated_at`, else 409).
+ */
+describe('SourcePage, straight after a save (I19)', () => {
+  const CHANGED = 'Someone changed this source after you opened it. Reload it to see their changes.';
+
+  function revisionServer(initial: SourceInstance) {
+    let stored = initial;
+    let n = 0;
+    const bodies: Record<string, unknown>[] = [];
+    saveMock.mockImplementation(async (body: Record<string, unknown>) => {
+      bodies.push(body);
+      if (body.expected_updated_at !== undefined && body.expected_updated_at !== stored.updated_at) {
+        throw new ApiError(409, 'changed', { detail: { code: 'source_changed', message: CHANGED, updated_at: stored.updated_at } });
+      }
+      n += 1;
+      stored = {
+        ...stored,
+        display_name: body.display_name as string,
+        config: body.config as Record<string, unknown>,
+        updated_at: `2026-12-24T10:00:0${n}.000001+00:00`,
+      };
+      return { ok: true, sources: [stored] };
+    });
+    return { bodies, current: () => stored };
+  }
+
+  /** Renames the source on the Configuration tab and saves; the list reload never lands. */
+  async function rename(value: string) {
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value } });
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+  }
+
+  it('makes a second save before the list reload lands with the revision the first save returned', async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn(() => new Promise<void>(() => undefined));
+    await renderPage({ tab: 'configuration', reload });
+    await rename('Prod ES renamed');
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toHaveProperty('expected_updated_at', PULL.updated_at);
+    // The page reads the saved source: no unsaved changes, and the header has its name.
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    expect(screen.getByLabelText('Display name')).toHaveValue('Prod ES renamed');
+    expect(within(screen.getByTestId('source-page-header')).getByRole('heading', { level: 1 })).toHaveTextContent('Prod ES renamed');
+    expect(screen.queryByLabelText('unsaved changes')).toBeNull();
+    // A second save in the same window is not refused as a conflict.
+    await rename('Prod ES renamed again');
+    await waitFor(() => expect(server.bodies).toHaveLength(2));
+    expect(server.bodies[1]).toHaveProperty('expected_updated_at', '2026-12-24T10:00:01.000001+00:00');
+    expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    expect(server.current().display_name).toBe('Prod ES renamed again');
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves through All sources without asking straight after a save', async () => {
+    revisionServer(PULL);
+    window.location.hash = '#/sources?sourceId=es-1&tab=configuration';
+    const reload = vi.fn(() => new Promise<void>(() => undefined));
+    await act(async () => {
+      render(
+        <RouterProvider>
+          <SourcePage sourceId="es-1" tab="configuration" sources={[PULL, PUSH]} connectors={[ES, HOOK]} health={HEALTH} reload={reload} loading={false} />
+        </RouterProvider>,
+      );
+    });
+    await rename('Prod ES renamed');
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('link', { name: 'All sources' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(window.location.hash).toBe('#/sources');
+  });
+
+  it('keeps the saved reading when the reload fails or an older read lands, and reads a newer list', async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn().mockResolvedValue(undefined);
+    const props = { sourceId: 'es-1', tab: 'configuration', connectors: [ES, HOOK], health: HEALTH, reload, loading: false };
+    const { rerender } = await renderPage({ ...props, sources: [PULL, PUSH] });
+    await rename('Prod ES renamed');
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    const draw = async (sources: SourceInstance[]) => {
+      await act(async () => {
+        rerender(<SourcePage {...props} sources={sources} />);
+      });
+    };
+    // The reload failed: the list still holds the same objects.
+    await draw([PULL, PUSH]);
+    expect(screen.getByLabelText('Display name')).toHaveValue('Prod ES renamed');
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    // A slower read that started before the save lands after it: the same revision, a new object.
+    await draw([{ ...PULL }, PUSH]);
+    expect(screen.getByLabelText('Display name')).toHaveValue('Prod ES renamed');
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    // The reload lands with the saved source: the list is read, and it reads the same.
+    const heading = () => within(screen.getByTestId('source-page-header')).getByRole('heading', { level: 1 });
+    await draw([{ ...server.current() }, PUSH]);
+    expect(screen.getByLabelText('Display name')).toHaveValue('Prod ES renamed');
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    expect(heading()).toHaveTextContent('Prod ES renamed');
+    // Someone else's newer change lands: the page reads the list, not the source this save returned.
+    await draw([{ ...server.current(), display_name: 'Renamed by someone else', updated_at: '2026-12-24T11:00:00+00:00' }, PUSH]);
+    expect(heading()).toHaveTextContent('Renamed by someone else');
+  });
+});
