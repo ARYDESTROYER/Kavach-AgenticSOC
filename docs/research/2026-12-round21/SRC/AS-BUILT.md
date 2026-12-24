@@ -315,8 +315,17 @@ names the same command).
   needs its port published in a Compose override, applied again after each supervised update;
   pushed records without their own time use the queue's time or the arrival time, so a late
   delivery can be dated late; rule clusters of push sources whose events were at epoch 0 before
-  the upgrade start new cases after it; a push event's band rounds to its OCSF level (raw 0, 2, 4
-  and 7 on a ladder of 10 read one band higher); S3 list mode can miss files a service names out of
+  the upgrade start new cases after it; a push event is stored at its OCSF level's score, so on a
+  ladder of 10 raw 0, 2, 4 and 7 read one band higher than a pull source's same raw value, CEF 0 and
+  1 read Low, 2 and 3 Medium, 4 to 6 High and 7 to 10 Critical (CEF 7 and 8, High on the CEF scale,
+  read Critical, and CEF 4 to 6 fire the default routing severity signal), and a pushed event never
+  reads Info; severity values are written as the stored scores so each vendor level reads as the
+  band of its own name, and storing a push event's projected value (S20) stays in ROADMAP
+  (integration ruling I1); a source an earlier build, or 0.2.0's source editor after a rollback,
+  saved with a ladder maximum beside its severity values keeps reading its events at the wrong
+  severity (every event Critical on a small ladder) until someone clears the ladder or removes the
+  values, because the stored pair is left as it is and no repair on load drops the ladder (NP-1);
+  S3 list mode can miss files a service names out of
   order; CloudTrail `eventID` is not the event identity; a GuardDuty update adds nothing to its
   case; the Entra, Defender and GuardDuty mappings cover common records only; Cisco ASA over UDP can
   lose messages while Agentic SOC restarts and is message only; the Windows preset's evidence list
@@ -684,3 +693,75 @@ Left for others: UIG2 keeps the one secondary action rule when it moves the menu
 `menu` slot; SRC part 1 may return the rule id beside the rule name in the parse preview (X5);
 REC adds the review fixes to the CHANGELOG part 2 lines (the port check on Turn on, Browse in
 Demo mode marking simulated types).
+
+## Integration fixes (2026-12-24, ruling I1)
+
+The integration review of `30560754` confirmed CON-1, SAFE-1 and REC-1 as one cluster: the four
+preset severity value maps were written on the OCSF cuts (90, 70, 40, 15), but a push event is
+stored at its OCSF level's score and every product reader bands that score on the 74/48/22/8
+ladder, so each mapped value read one band higher than the warning, the parse preview and the Help
+Center said, and a vendor Medium (Suricata priority 2, Google Cloud and Azure Warning, Check Point
+Medium) fired the default routing severity signal. A ladder maximum entered beside severity values
+was also accepted and applied after the map, so every event read Critical. Fixed on
+`r21/int-sev`:
+
+* **Maps re-based** (`connectors/presets.py`). Values are the stored scores (10 Low, 30 Medium, 50
+  High, 75 and 90 Critical), so the Severity section's "reads as" number is what is stored and a
+  later change to store the projected value (S20) keeps every band. Suricata `{"1": 50, "2": 30,
+  "3": 10, "*": 10}`; Google Cloud Default, Debug, Info and Notice 10, Warning 30, Error 50,
+  Critical 75, Alert and Emergency 90; Azure Verbose, Informational and Information 10, Warning 30,
+  Error 50, Critical 90; Check Point Unknown, Informational and Low 10, Medium 30, High 50,
+  Very-High 75, Critical 90, and its numbers by the CEF scale's names (0 to 3 at 10, 4 to 6 at 30, 7
+  and 8 at 50, 9 and 10 at 75). The CEF numbers were re-based too, unlike the verifier's note,
+  because the ruling asks every documented level to read as the band of its name and the map read
+  CEF 4 to 6 (Medium) as High. The Suricata and Check Point warnings say what is read.
+* **Preview band.** `parse_preview` gives each event `level`, read from the stored score through
+  the one resolver; `ReceiverParsedEvent.level` is optional, and `ParsedEventItem` shows it, or for
+  an older server the band of the OCSF id's stored score. The OCSF word table is gone.
+* **Never both.** `routes_source_test.refuse_severity_map_with_ladder` answers `422
+  source_severity_map_invalid` ("Severity values already read on the 0 to 100 scale, so this
+  source cannot also have a severity ladder maximum. Remove the severity values or clear the ladder
+  maximum.") when a source that receives events would hold usable severity values beside a ladder
+  maximum: on create and update (before the key check and again on the freshest stored copy; an
+  omitted ladder keeps the stored one, an explicit `null` clears it), on `PUT /api/settings` with
+  the source's id, and on the parse preview (the draft's ladder, else the saved source's).
+  `test_map_then_ceiling` stays as normaliser arithmetic with its docstring saying so. The
+  Severity section disables the ladder field beside severity values with one sentence and leaves
+  out the last test's suggestion there; Remove enables it.
+* **A source already holding both (NP-1, second round).** The verifier found that the strict rule
+  blocked every `PUT /api/settings`, a budget-only save included, every toggle and save of a source
+  stored with both, and its parse preview, while the Configuration tab disabled the field the
+  refusal asked to clear. 0.2.0's source editor keeps a source's config, severity values included,
+  and has a ladder field, so a rollback can write the pair. The rule now refuses only a write that
+  gives a source both, or changes either one or the type of a source that holds both, against the
+  stored copy, as `source_config_extras` leaves an unchanged value alone; the settings refusal
+  names the source ("Source 'cp' has severity values, which already read on the 0 to 100 scale, so
+  it cannot also have a severity ladder maximum. Remove its severity values or clear its ladder
+  maximum."); the parse preview reads a saved source as it stands (Critical, as its events are
+  stored); and the Severity section keeps a ladder an earlier version saved beside the values
+  enabled, with one sentence ("An earlier version saved this ladder maximum beside the severity
+  values. It is applied after them, so this source's events read at the wrong severity. Clear it,
+  or remove the severity values."), and keeps it enabled while it is cleared so focus stays. A
+  repair on load (drop the ladder in `config.py`, or ignore it in `ocsf/ecs.py` while a usable map
+  is present) would stop such a source reading Critical without a save; both files are outside
+  this track, so it is a known limitation (section 8). The Check Point warning and
+  `sources/presets.md` now say the CEF numbers read by the scale's names, with 9 and 10 Very-High
+  on the CEF scale and read Critical (NP-3).
+* **Pages.** `sources/feeds-mapping.md`, `sources/presets.md`, `sources/http-syslog.md` and the
+  `422 source_severity_map_invalid` row of `reference/api.md` say what is read, including that a
+  pushed event never reads Info and that a ladder of 10 reads CEF 7 and 8 as Critical; "so High
+  reads as High" is gone. The Demo seeds no source from these presets (Browse connectors lists them
+  in Demo mode and previews their samples, which read the new bands, deterministically), and the
+  screenshot pipeline captures none of them.
+* **Tests.** `test_preset_severity_bands.py` (new) pins every key of the four maps from the
+  receiver parse of the preset's own sample to the stored score, the Logs level, the case band, the
+  parse preview level and the default routing signal; `test_source_upsert_presets.py` refuses both
+  on each path; `test_connector_presets.py`, `test_parse_preview_presets.py` and
+  `test_receivers_severity_map.py` read the new values; Vitest `ParsePreviewPanel.severity` and
+  `SeveritySection` cover the Console.
+* **Left for others.** The regenerated knowledge corpus and Console map (ruling I9); the
+  parse-preview row of `reference/api.md` (it does not list the per-event `level`) and the severity
+  ladder paragraph of `USAGE.md` (which still says to declare a ladder for any source not on 0 to
+  100, which a source with severity values now refuses) are outside this track's files (NP-2). The
+  presets paragraph of `reference/api.md` ("a value equal to the stored one is not checked again
+  unless the source's type changes") is true of the never-both rule too after NP-1.

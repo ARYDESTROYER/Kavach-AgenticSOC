@@ -3,6 +3,11 @@
 A vendor's words or inverted ladder become numbers on the source's ladder inside
 ``generic_to_ocsf``; the declared ceiling, if any, applies after the map. The stored
 record is never changed, so event ids do not move.
+
+Integration ruling I1: a push event is stored at its OCSF level's score and read on the one
+product ladder, so these tests name the product level a stored score reads as (10 Low, 30
+Medium, 50 High, 75 and 90 Critical). A source cannot hold both a map and a ceiling
+(``422 source_severity_map_invalid``); ``test_map_then_ceiling`` pins the normaliser alone.
 """
 
 from __future__ import annotations
@@ -20,10 +25,12 @@ from app.connectors.receivers.formats import (
 )
 from app.connectors.receivers.queues import AzureEventHubReceiver, GcpPubSubReceiver
 from app.connectors.receivers.webhook import WebhookReceiver
+from app.connectors.presets import find_preset
 from app.constants import IngestMode, SourceType
+from app.engine.severity_levels import level_of_raw
 from app.ocsf import generic_to_ocsf
 
-SURICATA_MAP = {"1": 75, "2": 50, "3": 30, "*": 10}
+SURICATA_MAP = dict(find_preset("suricata-eve-http").config["severity_value_map"])
 
 
 def _suricata(severity) -> bytes:
@@ -35,12 +42,12 @@ def _webhook(config: dict) -> WebhookReceiver:
     return WebhookReceiver(config={"severity_field": "alert.severity", **config}, connector_id="sur")
 
 
-@pytest.mark.parametrize("raw,expected_id", [(1, 4), (2, 3), (3, 2), (4, 1), (255, 1)])
-def test_suricata_priorities_read_high_medium_low(raw, expected_id) -> None:
+@pytest.mark.parametrize("raw,expected", [(1, "high"), (2, "medium"), (3, "low"), (4, "low"), (255, "low")])
+def test_suricata_priorities_read_high_medium_low(raw, expected) -> None:
+    """The preset's map, read as the product reads a stored push score (ruling I1)."""
     receiver = _webhook({"severity_value_map": SURICATA_MAP})
     [event] = receiver.handle_request(_suricata(raw), {}, Preferences())
-    ocsf_ids = {75.0: 4, 50.0: 3, 30.0: 2, 10.0: 1}
-    assert ocsf_ids[event.severity] == expected_id
+    assert level_of_raw(event.severity, 100.0) == expected
 
 
 def test_star_maps_unlisted_values() -> None:
@@ -52,9 +59,9 @@ def test_star_maps_unlisted_values() -> None:
 def test_without_star_unlisted_values_pass_through() -> None:
     receiver = _webhook({"severity_value_map": {"1": 75}})
     [event] = receiver.handle_request(_suricata(80), {}, Preferences())
-    assert event.severity == 75.0          # 80 on an undeclared 0 to 100 ladder is High
+    assert event.severity == 75.0          # 80 on an undeclared 0 to 100 ladder is stored at 75, Critical
     [event] = receiver.handle_request(_suricata("words"), {}, Preferences())
-    assert event.severity == 10.0          # an unlisted word reads as 0, Informational
+    assert event.severity == 10.0          # an unlisted word reads as 0, stored at 10, Low
 
 
 def test_invalid_stored_entries_are_ignored() -> None:
@@ -62,7 +69,7 @@ def test_invalid_stored_entries_are_ignored() -> None:
     assert clean_severity_value_map(stored) == {"1": 75.0, "two": 50.0}
     receiver = _webhook({"severity_value_map": stored})
     [event] = receiver.handle_request(_suricata(2), {}, Preferences())
-    assert event.severity == 10.0          # "2" is not a key, so 2 of 100 is Informational
+    assert event.severity == 10.0          # "2" is not a key, so 2 of 100 is stored at 10, Low
     assert clean_severity_value_map("not a map") is None and clean_severity_value_map({}) is None
 
 
@@ -81,21 +88,26 @@ def test_gcp_and_azure_words() -> None:
     azure = find_preset("azure-resource-logs-eventhubs")
     receiver = GcpPubSubReceiver(config={**gcp.config, "field_mappings_extra": gcp.field_mapping},
                                  connector_id="gcp")
-    # The stored score is the OCSF level's: 100 reads Critical, whose score is 90.
-    for word, score in (("ERROR", 75.0), ("NOTICE", 10.0), ("EMERGENCY", 90.0), ("WARNING", 50.0)):
+    # The stored score is the mapped value, and it reads as the band of the word's name.
+    for word, score, level in (("ERROR", 50.0, "high"), ("NOTICE", 10.0, "low"), ("EMERGENCY", 90.0, "critical"),
+                               ("WARNING", 30.0, "medium")):
         [event] = receiver.parse(json.dumps({"timestamp": "2026-12-22T10:00:00Z", "severity": word}),
                                  Preferences())
-        assert event.severity == score, word
+        assert event.severity == score and level_of_raw(event.severity, 100.0) == level, word
     receiver = AzureEventHubReceiver(config={**azure.config, "field_mappings_extra": azure.field_mapping},
                                      connector_id="az")
-    for word, score in (("Error", 75.0), ("Critical", 90.0), ("Informational", 10.0)):
+    for word, score, level in (("Error", 50.0, "high"), ("Critical", 90.0, "critical"),
+                               ("Informational", 10.0, "low"), ("Warning", 30.0, "medium")):
         [event] = receiver.parse(json.dumps({"records": [{"time": "2026-12-22T10:00:00Z", "level": word}]}),
                                  Preferences())
-        assert event.severity == score, word
+        assert event.severity == score and level_of_raw(event.severity, 100.0) == level, word
 
 
 def test_map_then_ceiling() -> None:
-    """Map values are numbers on the source's ladder; a declared ceiling applies after."""
+    """Normaliser arithmetic only: map values are numbers on the source's ladder, and a
+    ceiling passed beside them applies after. A saved source cannot hold both (ruling I1:
+    create, update, settings and the parse preview answer ``422 source_severity_map_invalid``),
+    so this pins what ``generic_to_ocsf`` does with its inputs, not a reachable source."""
     src = SourceInstance(id="m", source_type=SourceType.WEBHOOK, ingest_mode=IngestMode.PUSH_HTTP,
                          severity_scale_max=10.0)
     prefs = Preferences(sources=[src])

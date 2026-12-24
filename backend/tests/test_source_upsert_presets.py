@@ -316,3 +316,189 @@ def test_demo_overlay_write_still_refused(client) -> None:
         assert r.status_code == 409 and _code(r) == "source_demo_readonly"
     finally:
         client.post("/api/demo/disable")
+
+
+# --------------------------------------------------------------------------- #
+# Integration ruling I1 (SAFE-1): never severity values and a ladder maximum on a source
+# --------------------------------------------------------------------------- #
+CHECKPOINT = "checkpoint-log-exporter-cef"
+BOTH = ("Severity values already read on the 0 to 100 scale, so this source cannot also have a severity "
+        "ladder maximum. Remove the severity values or clear the ladder maximum.")
+
+
+def _checkpoint_config() -> dict[str, Any]:
+    from app.connectors.presets import find_preset
+
+    preset = find_preset(CHECKPOINT)
+    return {**preset.config, "preset_id": CHECKPOINT, "role": preset.role}
+
+
+def _refused_both(r) -> None:
+    assert r.status_code == 422, r.text
+    assert _code(r) == "source_severity_map_invalid"
+    assert r.json()["detail"]["message"] == BOTH
+
+
+def test_ladder_with_severity_values_refused_on_update(client) -> None:
+    """SAFE-1's case: the Check Point preset saved, then a ladder of 10 entered beside its
+    severity values. Every event would read Critical, so the save is refused and nothing
+    changes."""
+    assert _post(client, id="cp", source_type="syslog", config=_checkpoint_config()).status_code == 200
+    stored = _stored(client, "cp")
+    _refused_both(_post(client, id="cp", source_type="syslog", config=stored, severity_scale_max=10))
+    src = client.app.state.tlsoc.prefs.source_by_id("cp")
+    assert src.severity_scale_max is None and src.config["severity_value_map"] == stored["severity_value_map"]
+    # Removing the values in the same save lets the ladder through.
+    r = _post(client, id="cp", source_type="syslog", config={**stored, "severity_value_map": None},
+              severity_scale_max=10)
+    assert r.status_code == 200, r.text
+    src = client.app.state.tlsoc.prefs.source_by_id("cp")
+    assert src.severity_scale_max == 10.0 and "severity_value_map" not in src.config
+
+
+def test_ladder_with_severity_values_refused_on_create(client) -> None:
+    _refused_both(_post(client, id="cp", source_type="syslog", config=_checkpoint_config(), severity_scale_max=10))
+    assert client.app.state.tlsoc.prefs.source_by_id("cp") is None
+
+
+def test_severity_values_refused_beside_a_stored_ladder(client) -> None:
+    """A body that leaves the ladder out keeps the stored one, so adding values to a source
+    with a ladder is refused too; clearing the ladder with an explicit null lets them in."""
+    assert _post(client, id="wh", source_type="webhook", config={"auth_mode": "none"},
+                 severity_scale_max=3).status_code == 200
+    values = {"1": 50, "2": 30, "*": 10}
+    _refused_both(_post(client, id="wh", source_type="webhook",
+                        config={"auth_mode": "none", "severity_value_map": values}))
+    assert "severity_value_map" not in _stored(client, "wh")
+    r = _post(client, id="wh", source_type="webhook", config={"auth_mode": "none", "severity_value_map": values},
+              severity_scale_max=None)
+    assert r.status_code == 200, r.text
+    assert client.app.state.tlsoc.prefs.source_by_id("wh").severity_scale_max is None
+
+
+def test_ladder_alone_and_values_alone_still_save(client) -> None:
+    assert _post(client, id="cef", source_type="syslog", config={"format_hint": "cef"},
+                 severity_scale_max=10).status_code == 200
+    assert _post(client, id="cp", source_type="syslog", config=_checkpoint_config()).status_code == 200
+    # A pull source's ladder is unaffected.
+    assert _post(client, id="os", source_type="opensearch", config={}, severity_scale_max=16).status_code == 200
+
+
+def test_settings_write_refuses_both(client) -> None:
+    assert _post(client, id="cp", source_type="syslog", config=_checkpoint_config()).status_code == 200
+    sources = _settings_sources(client)
+    for s in sources:
+        if s["id"] == "cp":
+            s["severity_scale_max"] = 10
+    r = client.put("/api/settings", json={"sources": sources})
+    # The settings write carries every source, so its refusal names the one (NP-1).
+    assert r.status_code == 422 and _code(r) == "source_severity_map_invalid"
+    assert r.json()["detail"]["message"] == NAMED_BOTH
+    assert r.json()["detail"]["source_id"] == "cp"
+    assert client.app.state.tlsoc.prefs.source_by_id("cp").severity_scale_max is None
+
+
+def test_parse_preview_refuses_both(client) -> None:
+    from app.api import routes_source_test
+    from app.connectors.presets import find_preset
+
+    routes_source_test.LIMITER.reset()
+    preset = find_preset(CHECKPOINT)
+    body = {"source_type": "syslog", "config": _checkpoint_config(), "payload": preset.sample}
+    r = client.post("/api/sources/parse-preview", json={**body, "severity_scale_max": 10})
+    _refused_both(r)
+    ok = client.post("/api/sources/parse-preview", json=body)
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["events"][0]["level"] == "high"
+    # A saved source's own ladder counts when the request names none.
+    assert _post(client, id="cef", source_type="syslog", config={"format_hint": "cef"},
+                 severity_scale_max=10).status_code == 200
+    r = client.post("/api/sources/parse-preview", json={"source_id": "cef", "payload": preset.sample,
+                                                        "config": {"severity_value_map": {"high": 50}}})
+    _refused_both(r)
+    routes_source_test.LIMITER.reset()
+
+
+# --------------------------------------------------------------------------- #
+# NP-1: a source an earlier build saved with both is left as it is until a save changes either
+# --------------------------------------------------------------------------- #
+NAMED_BOTH = ("Source 'cp' has severity values, which already read on the 0 to 100 scale, so it "
+              "cannot also have a severity ladder maximum. Remove its severity values or clear its "
+              "ladder maximum.")
+
+
+def _hold_both(client: TestClient, ceiling: float = 10.0) -> dict[str, Any]:
+    """The Check Point preset source with a ladder maximum written beside its severity values,
+    as an earlier Round 21 build, or 0.2.0's source editor after a rollback, could leave it."""
+    assert _post(client, id="cp", source_type="syslog", config=_checkpoint_config()).status_code == 200
+    state = client.app.state.tlsoc
+    state.prefs = state.prefs.model_copy(update={"sources": [
+        s.model_copy(update={"severity_scale_max": ceiling}) if s.id == "cp" else s
+        for s in state.prefs.sources]})
+    return _stored(client, "cp")
+
+
+def test_held_both_does_not_block_an_unrelated_settings_save(client) -> None:
+    stored = _hold_both(client)
+    r = client.put("/api/settings", json={"budget": {"daily_usd": 11}})
+    assert r.status_code == 200, r.text
+    prefs = client.app.state.tlsoc.prefs
+    assert prefs.budget.daily_usd == 11
+    src = prefs.source_by_id("cp")
+    assert src.severity_scale_max == 10.0 and src.config["severity_value_map"] == stored["severity_value_map"]
+    # The whole list sent back unchanged is not a change either.
+    r = client.put("/api/settings", json={"sources": _settings_sources(client)})
+    assert r.status_code == 200, r.text
+
+
+def test_held_both_saves_unchanged_and_refuses_a_change(client) -> None:
+    stored = _hold_both(client)
+    # A toggle leaves the ladder out, and the editor sends it as stored: neither changes either.
+    r = _post(client, id="cp", source_type="syslog", config=stored, enabled=False)
+    assert r.status_code == 200, r.text
+    r = _post(client, id="cp", source_type="syslog", config=stored, severity_scale_max=10)
+    assert r.status_code == 200, r.text
+    assert client.app.state.tlsoc.prefs.source_by_id("cp").severity_scale_max == 10.0
+    # A new ladder maximum beside the values, or new values beside the ladder, is refused.
+    _refused_both(_post(client, id="cp", source_type="syslog", config=stored, severity_scale_max=8))
+    _refused_both(_post(client, id="cp", source_type="syslog",
+                        config={**stored, "severity_value_map": {"high": 50, "*": 10}}))
+    # So is a type change, which checks the source again.
+    _refused_both(_post(client, id="cp", source_type="webhook", config={"auth_mode": "none", **stored}))
+    assert client.app.state.tlsoc.prefs.source_by_id("cp").source_type.value == "syslog"
+    # Clearing the ladder keeps the values.
+    r = _post(client, id="cp", source_type="syslog", config=stored, severity_scale_max=None)
+    assert r.status_code == 200, r.text
+    src = client.app.state.tlsoc.prefs.source_by_id("cp")
+    assert src.severity_scale_max is None and src.config["severity_value_map"] == stored["severity_value_map"]
+
+
+def test_settings_write_changing_a_held_both_source_is_refused_by_name(client) -> None:
+    _hold_both(client)
+    sources = _settings_sources(client)
+    for s in sources:
+        if s["id"] == "cp":
+            s["severity_scale_max"] = 8
+    r = client.put("/api/settings", json={"sources": sources})
+    assert r.status_code == 422 and _code(r) == "source_severity_map_invalid"
+    assert r.json()["detail"]["message"] == NAMED_BOTH
+    assert r.json()["detail"]["source_id"] == "cp"
+    assert client.app.state.tlsoc.prefs.source_by_id("cp").severity_scale_max == 10.0
+
+
+def test_parse_preview_reads_a_held_both_source_as_it_stands(client) -> None:
+    """The preview refuses what a save would refuse: the saved source as it stands is read
+    (its ladder applied after the values reads Critical), and a draft that changes either is
+    refused."""
+    from app.api import routes_source_test
+    from app.connectors.presets import find_preset
+
+    routes_source_test.LIMITER.reset()
+    stored = _hold_both(client)
+    sample = find_preset(CHECKPOINT).sample
+    r = client.post("/api/sources/parse-preview", json={"source_id": "cp", "payload": sample, "config": stored})
+    assert r.status_code == 200, r.text
+    assert r.json()["events"][0]["level"] == "critical"
+    _refused_both(client.post("/api/sources/parse-preview", json={
+        "source_id": "cp", "payload": sample, "config": stored, "severity_scale_max": 8}))
+    routes_source_test.LIMITER.reset()

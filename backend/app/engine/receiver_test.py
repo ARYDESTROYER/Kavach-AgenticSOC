@@ -397,9 +397,15 @@ def parse_preview(prefs: Any, source_type: SourceType, saved: Any, body: Any) ->
     normalises them through the receiver itself (the severity value map and the time
     chain apply), and says where each event's time came from (``time_source``). When the
     body carries ``severity_scale_max`` (a draft has no stored source), the preview
-    projects severity with it through a transient source of the receiver's id."""
+    projects severity with it through a transient source of the receiver's id.
+
+    Integration ruling I1: each event also carries ``level``, the band Logs and Case Manager
+    show for it, read from the score the event is stored at on the one product ladder, so
+    Check the mapping never names a different band from the one the queue shows."""
     from ..config import SourceInstance
+    from ..models import RawEvent
     from .sample_analysis import suggest_mappings
+    from .severity_levels import level_of_raw, scale_max_for_source
     from .source_test import _flatten_fields, plain
 
     reg = get_registry()
@@ -426,6 +432,7 @@ def parse_preview(prefs: Any, source_type: SourceType, saved: Any, body: Any) ->
                                    error=f"This payload could not be parsed as {fmt}.")
     preview_prefs = prefs
     ceiling = getattr(body, "severity_scale_max", None)
+    reading = saved  # the source the events are read as (None for a draft)
     if ceiling is not None:
         manifest = reg.manifest(source_type)
         modes = list(getattr(manifest, "ingest_modes", None) or [])
@@ -434,6 +441,10 @@ def parse_preview(prefs: Any, source_type: SourceType, saved: Any, body: Any) ->
                                    config=dict(config), severity_scale_max=ceiling)
         kept = [s for s in (getattr(prefs, "sources", None) or []) if getattr(s, "id", None) != connector_id]
         preview_prefs = prefs.model_copy(update={"sources": [*kept, transient]})
+        reading = transient
+    # The one resolver: a push source's stored score is read with the identity, as every
+    # reader of it does (SRC-D23); a draft with no source resolves to the same.
+    stored_scale = scale_max_for_source(reading)
     events: list[dict[str, Any]] = []
     for event, time_source in receiver.normalise_ocsf(prepared[:MAX_PREVIEW_EVENTS], preview_prefs):
         dumped = event.model_dump(mode="json", exclude_none=True)
@@ -448,6 +459,7 @@ def parse_preview(prefs: Any, source_type: SourceType, saved: Any, body: Any) ->
                      "rule": event.finding_title},
             "filled": filled[:100], "unmapped_keys": [plain(k, 200) for k in list(event.unmapped or {})[:100]],
             "time_source": time_source,
+            "level": level_of_raw(RawEvent.from_ocsf(event).severity, stored_scale),
         })
     first = prepared[0] if prepared and isinstance(prepared[0], dict) else {}
     try:

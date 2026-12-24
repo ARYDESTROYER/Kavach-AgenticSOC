@@ -146,18 +146,32 @@ never read, because it would be a guess.
 
 ## Severity is read once
 
-A push source's severity ladder maximum, such as 10 for CEF, is applied once, when the
-record is read. Before 0.2.2 it was applied a second time by every later reader, so a push
-source with a ladder maximum read every event as Critical. Pull sources are unchanged.
+A push source's severity ladder maximum, such as 10 for a CEF source without severity values,
+is applied once, when the record is read. Before 0.2.2 it was applied a second time by every
+later reader, so a push source with a ladder maximum read every event as Critical. Pull sources
+are unchanged.
 
 Because the maximum is applied when the record is read, a raw value above it is clamped to
 the top of the scale there. A push source therefore never reads as "out of range" on a case
 and logs no line about it; if a push source's events read Critical more often than you
 expect, check its ladder maximum against what the sender writes.
 
-A severity values map turns a vendor's words or an inverted ladder into numbers: Suricata
-priority 1 reads as High, Google Cloud's `ERROR` as 75. See
-[Feeds and field mapping](feeds-mapping.md#severity-values).
+A pushed event is stored at the score of its OCSF level, so on a ladder of 10 CEF 0 and 1 read
+Low, 2 and 3 Medium, 4 to 6 High and 7 to 10 Critical: CEF 7 and 8, High on the CEF scale, read
+Critical, and a CEF 4 to 6 fires the default routing severity signal. A pushed event never reads
+Info in this release.
+
+A severity values map turns a vendor's words or an inverted ladder into numbers. The presets
+write each value as the score that level is stored at, so each vendor level reads as the band of
+its own name and a vendor Medium does not fire the default routing severity signal. Suricata
+priority 1 reads High, 2 Medium, and 3 or anything else Low. Google Cloud and Azure Warning read
+Medium and Error High; Critical, and Google Cloud's Alert and Emergency, read Critical; Default,
+Debug, Info, Notice, Verbose and Informational read Low. Check Point's words read as their own
+levels, with Very-High and Critical as Critical and Unknown and Informational as Low, and its
+numbers by the CEF scale's names: 0 to 3 Low, 4 to 6 Medium, 7 and 8 High, and 9 and 10, Very-High
+on the CEF scale, Critical.
+These presets leave the ladder maximum blank, because a source never holds both (`422
+source_severity_map_invalid`). See [Feeds and field mapping](feeds-mapping.md#severity-values).
 
 ## Trademarks
 

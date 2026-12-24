@@ -7,37 +7,41 @@
  * carry presets: an older server forbids the field) to `POST /api/sources/parse-preview`. It
  * is never ingested, never audited and costs nothing ($0). Each parsed event shows its
  * message, its address, user, host and rule name, its severity word and where its time came from.
- * Every value is untrusted text, rendered as text (#9). The button waits with the shared
- * glyph and the result region keeps its height (L7, L8).
+ * The severity word is the band Logs and Case Manager show (integration ruling I1): the server's
+ * `level`, else the band of the score the event is stored at. Every value is untrusted text,
+ * rendered as text (#9). The button waits with the shared glyph and the result region keeps its
+ * height (L7, L8).
  */
 import * as React from 'react';
 import { Eye } from 'lucide-react';
 
 import { parsePreview, sourceRefusal } from '@/lib/api-sources';
 import type { ConnectorManifest, ConnectorPreset } from '@/lib/types';
-import type { ParseTimeSource, ReceiverParseResult } from '@/lib/types-sources';
+import type { ParseTimeSource, ReceiverParsedEvent, ReceiverParseResult } from '@/lib/types-sources';
 import { LoadingGlyph } from '@/design-system/loading';
 import { useTimeFormat } from '@/soc/appearance';
+import { severityBandFromNumber } from '@/soc/components/badges';
 import { CodeBlock } from '@/soc/components/CodeBlock';
+import { SEVERITY_LABEL, type SeverityBand } from '@/soc/components/semantic-labels';
 import { Button } from '@/ui/button';
 import { Label } from '@/ui/label';
 import { Textarea } from '@/ui/textarea';
 
 import { draftCeiling, draftConfig, type SourceDraft } from '../draft';
 
-/** OCSF `severity_id` as a word (section 10). */
-export const SEVERITY_WORD: Record<number, string> = {
-  0: 'Unknown',
-  1: 'Informational',
-  2: 'Low',
-  3: 'Medium',
-  4: 'High',
-  5: 'Critical',
-  6: 'Fatal',
-};
+/**
+ * The score a push event is stored at for each OCSF `severity_id` (the backend's
+ * `OCSF_SEVERITY_TO_SCORE`). Banded on the one ladder, 10 reads Low, 30 Medium, 50 High and 75
+ * or 90 Critical, which is what Logs and Case Manager show, one band above the OCSF word.
+ */
+const STORED_SCORE: Readonly<Record<number, number>> = { 0: 0, 1: 10, 2: 30, 3: 50, 4: 75, 5: 90, 6: 100 };
 
-export function severityWord(id: number | null | undefined): string {
-  return SEVERITY_WORD[Number(id)] ?? 'Unknown';
+/** A parsed event's severity as the queue will show it: the server's `level`, else (an older server) the band of its stored score. */
+export function previewSeverity(event: Pick<ReceiverParsedEvent, 'ocsf' | 'level'>): string {
+  const level = event.level;
+  if (level && Object.prototype.hasOwnProperty.call(SEVERITY_LABEL, level)) return SEVERITY_LABEL[level as SeverityBand];
+  const score = STORED_SCORE[Number(event.ocsf.severity_id)] ?? 0;
+  return SEVERITY_LABEL[severityBandFromNumber(score)];
 }
 
 /** The time line of a parsed event, by where its time came from. */
@@ -89,7 +93,7 @@ export function ParsedEventItem({ event, formatTime }: { event: ReceiverParseRes
         Address {e.ocsf.src_ip ?? 'not set'}, user {e.ocsf.user ?? 'not set'}, host {e.ocsf.host ?? 'not set'}, rule name{' '}
         {e.ocsf.rule ?? 'not set'}
       </span>
-      <span className="block text-muted-foreground">Severity {severityWord(e.ocsf.severity_id)}</span>
+      <span className="block text-muted-foreground">Severity {previewSeverity(e)}</span>
       <span className="block text-muted-foreground">{timeLine(e.time_source, formatTime(e.ocsf.time))}</span>
     </li>
   );

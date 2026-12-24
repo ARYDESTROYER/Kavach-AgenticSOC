@@ -108,10 +108,14 @@ uses it, as the CEF and LEEF [vendor presets](presets.md) do. A message in anoth
 is then kept as text without fields, with no severity, rather than read with another
 format's numbers. RFC 5424 and RFC 3164 can be pinned the same way.
 
-A CEF line's severity is on a ladder of 0 to 10 unless the sender says otherwise; set the
-source's severity ladder maximum to the sender's ladder (10 for most CEF senders, 8 for
-FortiGate) so High reads as High. A line whose own time cannot be read takes a time from the
-message, or the time it arrived; see
+A CEF line's severity is on a ladder of 0 to 10 unless the sender says otherwise. For a source
+without severity values, set the severity ladder maximum to the sender's ladder (10 for most CEF
+senders, 8 for FortiGate); left blank, the number is read on 0 to 100 and reads far too low. With
+a ladder of 10, CEF 0 and 1 read Low, 2 and 3 Medium, 4 to 6 High and 7 to 10 Critical, so CEF 7
+and 8, High on the CEF scale, read Critical; see
+[Severity values](feeds-mapping.md#severity-values). The Check Point preset reads its words and
+numbers through severity values instead and leaves the maximum blank: a source never holds both.
+A line whose own time cannot be read takes a time from the message, or the time it arrived; see
 [The time of a pushed record](presets.md#the-time-of-a-pushed-record).
 
 ### Publish the port

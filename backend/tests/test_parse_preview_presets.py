@@ -73,12 +73,15 @@ def test_preset_samples_preview_as_their_presets_say() -> None:
         body = _preview(client, source_type="webhook",
                         config={**suricata.config, "field_mappings_extra": suricata.field_mapping},
                         payload=suricata.sample, content_type=suricata.sample_content_type)
-        assert body["events"][0]["ocsf"]["severity_id"] == 3                # Suricata priority 2, Medium
+        # Suricata priority 2 is stored at 30 (OCSF 2) and reads Medium, as the queue shows it.
+        assert body["events"][0]["ocsf"]["severity_id"] == 2
+        assert body["events"][0]["level"] == "medium"
         fortigate = find_preset("fortinet-fortigate-cef")
         body = _preview(client, source_type="syslog", config=fortigate.config, payload=fortigate.sample,
                         severity_scale_max=fortigate.severity_scale_max)
         event = body["events"][0]
         assert event["ocsf"]["severity_id"] == 4 and event["time_source"] == "message"
+        assert event["level"] == "critical"                                 # CEF 7 of 8 is stored at 75
 
 
 def test_older_body_without_ceiling_still_works() -> None:

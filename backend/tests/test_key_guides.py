@@ -277,12 +277,11 @@ def _local_strict_findings() -> list[str]:
 
 
 def test_guide_data_passes_the_portability_guard():
+    """FIX's B8 guard holds the key guide data in its strict set. Every wave has merged, so a
+    guard that fails to import fails here rather than skipping (integration review TST-4)."""
     assert _local_strict_findings() == []
-    try:
-        from tests import test_shipped_content_portable as guard
-    except ImportError:
-        pytest.skip("FIX's B8 guard (test_shipped_content_portable.py) is not in this tree yet; "
-                    "the local strict scan above stands in for it")
+    from tests import test_shipped_content_portable as guard
+
     content_set = guard.CONTENT_SETS.get("key_guides")
     assert content_set is not None, "CONTENT_SETS must hold the key guide data (KGD contract C6)"
     assert content_set.mode == "strict"
@@ -408,14 +407,14 @@ def test_greynoise_docs_link_is_the_page_its_guide_cites(guides):
 
 
 # --------------------------------------------------------------------------- #
-# Console controls the docs name before KGD part 2 builds them (review KGD1-R1).
+# Console controls the docs name (review KGD1-R1).
 # --------------------------------------------------------------------------- #
 WEBUI_SRC = ROOT / "webui" / "src"
-#: Part 2's module; its arrival switches on the Console half of the check below.
+#: KGD part 2's Console module; it has shipped, so it must exist (integration review TST-4).
 PART2_MARKER = WEBUI_SRC / "soc" / "key-guides" / "lookup.ts"
 
-#: Labels the guides and Help Center pages already name, which KGD part 2's Console must
-#: show exactly (SPEC 5.9.5 and 5.10), with where each goes.
+#: Labels the guides and Help Center pages name, which the Console must show exactly (SPEC
+#: 5.9.5 and 5.10), with where each goes.
 CONSOLE_LABELS = {
     "Generate a token": "under the webhook and HEC token fields (AuthField.generate)",
     "Workflows webhook URL": "the Teams channel's secret field label",
@@ -442,16 +441,13 @@ def _console_text() -> str:
 
 
 def test_console_shows_what_the_docs_name():
-    """The docs name these Console controls now; part 1 ships no Console code, so this
-    holds the labels for part 2. While part 2's module is absent only the docs side is
-    checked (a label the docs stop naming leaves the list); once it lands, the Console must
-    hold every label and code mark, so part 2 cannot ship a different label. Wave 1 must
-    not be released or promoted without KGD part 2."""
+    """The docs name these Console controls, and the Console must hold every label and code
+    mark, so neither side can drift (a label the docs stop naming leaves the list). KGD part
+    2 has shipped, so a missing Console module fails rather than skipping (TST-4)."""
     docs = _docs_text()
     for label in CONSOLE_LABELS:
         assert f"**{label}**" in docs, f"the docs no longer name {label!r}; drop it from CONSOLE_LABELS"
-    if not PART2_MARKER.exists():
-        pytest.skip("KGD part 2's Console module is not in this tree yet; the docs side is checked")
+    assert PART2_MARKER.exists(), "the Console key guides module moved; update PART2_MARKER"
     console = _console_text()
     missing = [label for label in CONSOLE_LABELS if label not in console]
     missing += [mark for mark in CONSOLE_CODE if mark not in console]

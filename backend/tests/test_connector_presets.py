@@ -182,8 +182,8 @@ def test_link_rule_matches_key_guides() -> None:
     for href, expected in _LINK_TABLE:
         assert check_link(href) is expected, href
     generator = REPO / "scripts" / "build_key_guides.py"
-    if not generator.exists():
-        pytest.skip("the key guides generator is not in this tree yet (KGD part 1)")
+    # KGD part 1 has shipped: a moved generator fails here rather than skipping (TST-4).
+    assert generator.exists(), "the key guides generator moved; update this path"
     spec = importlib.util.spec_from_file_location("_kgd_generator", generator)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
@@ -369,7 +369,7 @@ T0 = 1_797_933_600_000  # 2026-12-22T10:00:00Z, every sample's own time
 #: preset id -> [(ip, user, host, rule, rule name, severity id, time source)], one per event.
 EXPECTED_PARSE: dict[str, list[tuple]] = {
     "fortinet-fortigate-cef": [("198.51.100.7", None, None, "16384", "utm:ips signature dropped", 4, "message")],
-    "checkpoint-log-exporter-cef": [("198.51.100.7", "alice", "cp-gw1", "Log", "Drop", 4, "message")],
+    "checkpoint-log-exporter-cef": [("198.51.100.7", "alice", "cp-gw1", "Log", "Drop", 3, "message")],
     "cisco-asa-syslog": [(None, None, None, None, None, 1, "received")],
     "defender-xdr-eventhubs": [("198.51.100.7", "alice", "ws-042.example.com",
                                 "AdvancedHunting-DeviceNetworkEvents", "ConnectionSuccess", 1, "record")],
@@ -385,7 +385,7 @@ EXPECTED_PARSE: dict[str, list[tuple]] = {
                           "google.iam.admin.v1.CreateServiceAccountKey", 1, "record")],
     "azure-resource-logs-eventhubs": [("198.51.100.7", None, None, "VaultGet", "VaultGet", 1, "record")],
     "suricata-eve-http": [("198.51.100.7", None, "sensor-1", "2018358",
-                           "ET HUNTING GENERIC SUSPICIOUS POST to Dotted Quad with Fake Browser 1", 3, "record")],
+                           "ET HUNTING GENERIC SUSPICIOUS POST to Dotted Quad with Fake Browser 1", 2, "record")],
     "zeek-json-http": [("198.51.100.7", None, None, None, None, 1, "record")],
     "generic-cef-syslog": [("198.51.100.7", "alice", "sensor1", "1001", "Suspicious login", 4, "message")],
     "generic-leef-syslog": [("198.51.100.7", "alice", None, "LoginFailed", None, 3, "message")],
