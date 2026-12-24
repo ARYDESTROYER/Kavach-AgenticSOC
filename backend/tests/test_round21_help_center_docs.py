@@ -5,12 +5,14 @@ falls behind the code fails here rather than in front of an operator:
 
 * CON-2: ``intelligence/runbooks.md`` documents ``pattern:`` rule entries with the bounds
   ``engine/runbook_model.py`` validates and ``engine/runbook_match.py`` matches, its examples
-  are valid patterns that match what the page says, and ``reference/api.md`` names the
+  are valid patterns that match what the page says, its startup log sentence says what
+  ``engine/runbook_select.scan_legacy_pattern_ids`` counts, and ``reference/api.md`` names the
   validation warnings ``engine/runbook_catalog.py`` returns.
 * CON-4, EXP-3, REC-2 (ruling I4): while ``config.RUNBOOK_SELECTION_AVAILABLE_MODES`` holds
   Rules alone, ``intelligence/runbooks.md`` and ``reference/configuration.md`` say the
   trial-ending save, the Demo session sentence and the method fields apply only once another
-  method can be chosen, and name the fields by the labels the Console gives them.
+  method can be chosen, and name the fields by the labels the Console gives them and the
+  methods ``fieldsFor`` shows each under.
 * SEC-1, REC-5: ``getting-started/tours.md`` and ``USAGE.md`` say what a tour saves (the
   finished tours, audited; the offer's showings and its switch, saved without an audit row, as
   ``api/routes_prefs._AUDITED_MISC_KEYS`` and the Console's tour host decide) and that a page a
@@ -24,8 +26,10 @@ falls behind the code fails here rather than in front of an operator:
 
 from __future__ import annotations
 
+import logging
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 from app.api.routes_case_events import EVENTS_VIEW_ACTION
 from app.api.routes_prefs import _AUDITED_MISC_KEYS
@@ -35,7 +39,7 @@ from app.engine.runbook_catalog import (
     WARNING_DUPLICATES_BUILTIN,
     WARNING_SHARED_RULE,
 )
-from app.engine.runbook_match import RULE_PATTERN_VALUE_MAX_CHARS, glob_match
+from app.engine.runbook_match import RULE_PATTERN_VALUE_MAX_CHARS, glob_match, split_rule_entries
 from app.engine.runbook_model import (
     RULE_PATTERN_MAX_CHARS,
     RULE_PATTERN_MAX_STARS,
@@ -44,6 +48,7 @@ from app.engine.runbook_model import (
     RULE_PATTERNS_MAX,
     rule_pattern_valid,
 )
+from app.engine.runbook_select import scan_legacy_pattern_ids
 from app.enrichment.providers.abusech import (
     MalwareBazaarProvider,
     ThreatFoxProvider,
@@ -119,6 +124,27 @@ def test_the_pattern_examples_are_valid_and_match_as_the_page_says() -> None:
     assert glob_match("LP QRadar: *brute force*", "lp qradar: SSH Brute Force")
     assert glob_match("LP QRadar: *brute force*", "LP QRadar: SSH brute force attempts")
     assert not glob_match("LP QRadar: *brute force*", "Splunk: SSH brute force")
+
+
+def test_the_pattern_section_says_what_the_startup_log_counts(caplog) -> None:
+    """The startup scan counts the patterns outside the bounds; a valid pattern past the
+    twentieth is dropped by the matcher without being counted, so the page says both (second
+    review, V-DOCS-2: the page said the log counts every pattern that never matches)."""
+    valid = [f"{RULE_PATTERN_PREFIX}*rule{i:02d}*" for i in range(RULE_PATTERNS_MAX + 5)]
+    entry = SimpleNamespace(
+        id="rb-patterns", version=2,
+        definition=SimpleNamespace(applies_when=SimpleNamespace(rule_ids=[*valid, f"{RULE_PATTERN_PREFIX}*"])),
+    )
+    with caplog.at_level(logging.WARNING, logger="tlsoc.engine.runbook_select"):
+        assert scan_legacy_pattern_ids([entry]) == [("rb-patterns", 2)]
+    counts = [r.getMessage() for r in caplog.records if "never match" in r.getMessage()]
+    assert counts == [f"Runbook rb-patterns version 2: 1 of its {RULE_PATTERN_PREFIX} entries are not valid rule name patterns and never match"]
+    _, patterns = split_rule_entries(entry.definition.applies_when.rule_ids)
+    assert len(patterns) == RULE_PATTERNS_MAX
+    section = _flat(_section(_page(RUNBOOKS), "### Rule name patterns"))
+    assert "how many of its patterns never match" not in section
+    assert f"matching reads only its first {RULE_PATTERNS_MAX} patterns within these bounds" in section
+    assert "and how many of its patterns fall outside these bounds" in section
 
 
 def test_the_limits_table_has_the_pattern_row() -> None:
@@ -201,6 +227,47 @@ def test_the_runbooks_page_says_settings_shows_no_method_field_with_rules_alone(
     assert "while Rules is the only method it shows none of them" in flat
     for constant in ("FIELD_MIN_SCORE", "FIELD_SOURCE_TECHNIQUES"):
         assert f"**{_console_label(constant)}**" in flat
+
+
+SELECTION_CONFIG = ROOT / "webui" / "src" / "soc" / "runbooks" / "selection" / "config.ts"
+#: How the Selection methods section names each method in its brackets.
+METHOD_SHORT_NAMES = {"scored": "Weighted score", "similar": "Similar description", "ai_shortlist": "AI picks"}
+#: How the section names each conditional field of ``fieldsFor``.
+FIELD_PHRASES = {
+    "minScore": "**Least score to guide the agent**",
+    "similar": "the similarity fields",
+    "ai": "the shortlist fields",
+    "sourceTechniques": "**Use techniques the source reports**",
+}
+
+
+def _fields_for() -> dict[str, str]:
+    """Each conditional field of ``fieldsFor`` in ``selection/config.ts``, with the methods it
+    shows under as the page names them."""
+    source = SELECTION_CONFIG.read_text(encoding="utf-8")
+    body = re.search(r"export function fieldsFor\(.*?\{.*?return \{(.*?)\};", source, re.S)
+    assert body, "fieldsFor not found"
+    out: dict[str, str] = {}
+    for key, expr in re.findall(r"(\w+): (mode [^,]+),", body.group(1)):
+        if expr == "mode !== 'rules'":
+            out[key] = "every method but Rules"
+            continue
+        modes = re.findall(r"mode === '(\w+)'", expr)
+        assert modes and " || ".join(f"mode === '{m}'" for m in modes) == expr, expr
+        out[key] = " and ".join(METHOD_SHORT_NAMES[m] for m in modes)
+    assert set(out) == set(FIELD_PHRASES), out
+    return out
+
+
+def test_the_runbooks_page_names_the_methods_each_field_shows_under() -> None:
+    """The brackets after each method field name the methods Settings shows it under (second
+    review, V-DOCS-2: the similarity fields also show under AI picks)."""
+    flat = _flat(_section(_page(RUNBOOKS), "### Selection methods"))
+    for key, methods in _fields_for().items():
+        phrase = FIELD_PHRASES[key]
+        match = re.search(re.escape(phrase) + r" \(([^)]+)\)", flat)
+        assert match, f"{phrase} has no bracket of methods"
+        assert match.group(1) == methods, f"{phrase}: the page says ({match.group(1)}), Settings shows it under {methods}"
 
 
 def test_the_configuration_page_qualifies_every_change_of_method() -> None:

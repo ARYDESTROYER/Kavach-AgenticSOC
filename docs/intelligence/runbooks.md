@@ -122,8 +122,9 @@ After `pattern:`, a pattern holds 1 to 200 characters, at most 3 `*` and at leas
 or digits besides `*` and `?`, and a runbook holds at most 20 patterns. The editor lists a
 pattern outside these bounds as a problem, so the version cannot be published. A stored
 version that still holds one, written before this release or by hand, never matches with
-it, and the backend logs at startup each Published version with a rule that starts with
-`pattern:` and how many of its patterns never match.
+it, and matching reads only its first 20 patterns within these bounds. At startup the
+backend logs each Published version with a rule that starts with `pattern:`, and how many
+of its patterns fall outside these bounds, if any do.
 
 Version 0.2.1 and earlier compare a `pattern:` entry as a literal rule value, so it matches
 only a rule value spelled exactly that way. After a rollback to such a release, a runbook that
@@ -158,9 +159,9 @@ what they would choose.
 
 Settings shows the fields of the method chosen on the page, so while Rules is the only
 method it shows none of them. **Least score to guide the agent** (Weighted score and AI
-picks), the similarity fields (Similar description), the shortlist fields (AI picks) and **Use
-techniques the source reports** (every method but Rules) appear once a method that uses them
-can be chosen. Meanwhile their stored values (`runbooks.selection` in
+picks), the similarity fields (Similar description and AI picks), the shortlist fields (AI
+picks) and **Use techniques the source reports** (every method but Rules) appear once a
+method that uses them can be chosen. Meanwhile their stored values (`runbooks.selection` in
 [Configuration](../reference/configuration.md)) are kept, and Compare methods uses them.
 
 **Use techniques the source reports** lets Weighted score read technique ids from the
