@@ -299,6 +299,24 @@ def test_a_compiled_form_reads_only_what_its_snapshot_names(snapshot: Any, build
         assert read and read <= named, (entry.id, read - named)
 
 
+def test_a_compiled_applies_when_shares_what_it_can() -> None:
+    """SIGNOFF I22. Rules keeps a compiled form for every runbook it has read, so the fewer new
+    objects one holds, the fewer the collector counts towards its next pass while definitions
+    churn: the form holds the snapshot's own tuple of the rule ids when they are plain literals,
+    looks a few of them up in that same tuple, and shares one technique set with every runbook
+    that names the same techniques (in any order)."""
+    one = _definition("acme-1", rule_ids=["acme_a", "acme_b"], mitre=["T1110", "T1078"])
+    two = _definition("acme-2", rule_ids=["acme_c"], mitre=["T1078", "T1110"])
+    RM._CRITERIA_CACHE.clear()  # noqa: SLF001
+    first, second = RM.compiled_criteria(one), RM.compiled_criteria(two)
+    entry = RM._CRITERIA_CACHE._entries[id(one)]  # noqa: SLF001
+    assert first.rule_literal_list is entry.kept[0]
+    assert first.rule_literals is first.rule_literal_list
+    assert first.mitre_ids is second.mitre_ids
+    many = _definition("acme-3", rule_ids=[f"acme_{i}" for i in range(9)])
+    assert isinstance(RM.compiled_criteria(many).rule_literals, dict)  # many: one lookup each
+
+
 def test_the_selection_snapshot_begins_with_the_criteria_snapshot() -> None:
     """The selection cache files the compiled Applies when under the first values of its own
     snapshot (SIGNOFF I22), so those must be the criteria snapshot, value for value, for every
