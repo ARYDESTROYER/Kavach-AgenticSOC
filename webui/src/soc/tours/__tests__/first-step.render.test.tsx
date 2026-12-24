@@ -1,0 +1,192 @@
+/**
+ * W10 rendered (Round 21 integration review TST-3, SIGNOFF I5): each tour's first step names an
+ * anchor its page draws, visible, while the page's first data read is still pending. Every read
+ * here is held (`fetch` never answers), each tour's first page renders, and the first step's
+ * anchor (taken from the real plan, in and out of Demo mode) must exist and must not sit inside
+ * an element that hides it: `.invisible` (jsdom applies no Tailwind, so the class is checked),
+ * `[inert]` or `[aria-hidden="true"]`. `findVisible` then reads it as visible once it has a box.
+ *
+ * The Console tour opens on a centred step (no anchor, no page), checked in `defs.test.ts`.
+ */
+import * as React from 'react';
+import { act, cleanup, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const h = vi.hoisted(() => ({ demo: false }));
+
+vi.mock('@/soc/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/soc/auth')>();
+  const auth = {
+    authEnabled: false,
+    rbacEnabled: false,
+    isAuthenticated: true,
+    username: 'analyst',
+    role: 'super_admin',
+    mustChangePassword: false,
+    mfaEnabled: false,
+    mfaDigits: 6,
+    loading: false,
+    loadError: null,
+    sessionEnded: false,
+    refresh: async () => undefined,
+    logout: async () => undefined,
+    hasPermission: () => true,
+  };
+  return { ...actual, useAuth: () => auth, useOptionalAuth: () => auth };
+});
+vi.mock('@/soc/demo', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/soc/demo')>();
+  const value = () => ({
+    status: { mode: h.demo ? 'seeded' : 'off', active: h.demo, run_id: null },
+    active: h.demo,
+    loading: false,
+    expected: h.demo,
+    refresh: async () => null,
+  });
+  return { ...actual, useDemo: value };
+});
+
+import { TOUR_CATALOG, type TourId } from '../catalog';
+import { TOUR_DEFS } from '../defs';
+import { findVisible, selectorsFor } from '../anchors';
+import { planTour } from '../plan';
+import { AnnouncerProvider } from '@/soc/components/announcer';
+import { ConfirmProvider } from '@/soc/components/ConfirmDialog';
+import { PrefsProvider } from '@/soc/prefs';
+import { RouterProvider } from '@/soc/router';
+import { ThemeProvider } from '@/soc/theme';
+import { TooltipProvider } from '@/ui/tooltip';
+
+/** The first anchor a person on tour `id` is pointed at, as the planner picks it. */
+function firstAnchor(id: TourId, demo: boolean): string | null {
+  const entry = TOUR_CATALOG.find((tour) => tour.id === id)!;
+  const plan = planTour(TOUR_DEFS[id], entry, { has: () => true, demo, phone: false });
+  return plan[0]?.anchor ?? null;
+}
+
+const HIDING = '.invisible, [inert], [aria-hidden="true"]';
+
+/** The first element the anchor's selectors find, in document order. */
+function anchorElement(id: string): HTMLElement | null {
+  for (const selector of selectorsFor(id, false)) {
+    const found = document.querySelector<HTMLElement>(selector);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** Every element gets a box (jsdom lays nothing out), so `findVisible` reads what hides it. */
+function giveBoxes() {
+  const rect = DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 40 });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(rect);
+  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([rect] as unknown as DOMRectList);
+}
+
+async function renderPage(hash: string, page: React.ReactElement, options: { holdClock?: boolean } = {}) {
+  window.location.hash = hash;
+  // The chat layout leaves `pending` after 1,000 ms (`PENDING_CEILING_MS`): with the clock held
+  // the test reads the pending layout however slow the machine is.
+  if (options.holdClock) vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  await act(async () => {
+    render(
+      <ThemeProvider>
+        <PrefsProvider>
+          <RouterProvider>
+            <AnnouncerProvider>
+              <TooltipProvider>
+                <ConfirmProvider>
+                  <main id="socMain">{page}</main>
+                </ConfirmProvider>
+              </TooltipProvider>
+            </AnnouncerProvider>
+          </RouterProvider>
+        </PrefsProvider>
+      </ThemeProvider>,
+    );
+  });
+  // Lazy pieces settle inside act; the data reads stay pending.
+  for (let i = 0; i < 5; i += 1) {
+    await act(async () => {
+      if (options.holdClock) await Promise.resolve();
+      else await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  }
+}
+
+function expectDrawnWhileLoading(tour: TourId, demo: boolean) {
+  const id = firstAnchor(tour, demo);
+  expect(id, `${tour} opens on an anchor`).not.toBeNull();
+  const el = anchorElement(id!);
+  expect(el, `${tour}: ${id} is drawn while the first read is pending`).not.toBeNull();
+  expect(el!.closest(HIDING), `${tour}: ${id} is not hidden while the first read is pending`).toBeNull();
+  giveBoxes();
+  expect(findVisible(id!, false), `${tour}: ${id} resolves`).toBe(el);
+}
+
+beforeEach(() => {
+  h.demo = false;
+  window.localStorage.clear();
+  // Every read is held: the page's first data read never answers.
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  window.location.hash = '';
+});
+
+describe("each tour's first step is drawn, visible, while its page's first read is pending (W10, I5)", () => {
+  it('Case Manager', async () => {
+    const { default: CaseManager } = await import('@/soc/pages/CaseManager');
+    await renderPage('#/case_manager', <CaseManager />);
+    expectDrawnWhileLoading('case-manager', false);
+  });
+
+  it('Chat, while the chat layout is pending', async () => {
+    const { default: Chat } = await import('@/soc/pages/Chat');
+    await renderPage('#/chat', <Chat />, { holdClock: true });
+    // CHATUI's pending layout is unchanged: the dock is laid out but hidden.
+    expect(document.querySelector('[data-chat-dock].invisible'), 'the layout is pending').not.toBeNull();
+    expectDrawnWhileLoading('chat', false);
+  });
+
+  it('Logs', async () => {
+    const { default: Logs } = await import('@/soc/pages/UnifiedLogs');
+    await renderPage('#/logs', <Logs />);
+    expectDrawnWhileLoading('logs', false);
+  });
+
+  it('Sources', async () => {
+    const { default: Sources } = await import('@/soc/pages/Sources');
+    await renderPage('#/sources', <Sources />);
+    expectDrawnWhileLoading('sources', false);
+  });
+
+  it('Runbooks', async () => {
+    const { default: Runbooks } = await import('@/soc/pages/Runbooks');
+    await renderPage('#/runbooks', <Runbooks />);
+    expectDrawnWhileLoading('runbooks', false);
+  });
+
+  it.each([false, true])('Hunts (Demo %s)', async (demo) => {
+    h.demo = demo;
+    const { default: Hunts } = await import('@/soc/hunts/HuntsPage');
+    await renderPage('#/hunts', <Hunts />);
+    expectDrawnWhileLoading('hunts', demo);
+  });
+
+  it('covers the first page of every tour that has one', () => {
+    const covered = new Set<TourId>(['case-manager', 'chat', 'logs', 'sources', 'runbooks', 'hunts']);
+    for (const entry of TOUR_CATALOG) {
+      if (entry.page === null) {
+        // A tour of the whole Console opens centred (no anchor) and needs no page.
+        expect(firstAnchor(entry.id, false), entry.id).toBeNull();
+        continue;
+      }
+      expect(covered.has(entry.id), `${entry.id} has a rendered first-step test`).toBe(true);
+    }
+  });
+});

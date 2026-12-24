@@ -1,8 +1,12 @@
 /**
  * Ask the assistant (`chat`, page `chat`, no grant; TOUR SPEC 6.5, resolved in the part 2 anchor
- * audit). The composer is drawn on the page's first render, so the first step resolves at once
- * (W10). The tour navigates to Chat without options, so an open conversation stays open and the
- * start screen steps are skipped; it never starts a conversation (#5).
+ * audit). The first step points at the conversation's title band (SIGNOFF I5): while the chat
+ * layout is pending (the conversation list still loading, at most 1,000 ms) the dock with the
+ * composer is laid out but hidden, and it moves when the start layout is chosen, while the title
+ * band is drawn, visible and in its final place from the page's first render, so the first step
+ * resolves at once (W10). The composer is shown by the next step, which points at its scope
+ * control. The tour navigates to Chat without options, so an open conversation stays open and
+ * the start screen steps are skipped; it never starts a conversation (#5).
  */
 import type { TourDef } from '../types';
 
@@ -11,8 +15,8 @@ export const CHAT_TOUR: TourDef = {
   steps: [
     {
       id: 'chat.ask',
-      anchor: 'chat.composer',
-      side: 'top',
+      anchor: 'chat.title',
+      side: 'bottom',
       copy: {
         title: 'Ask in plain language',
         body: 'Ask about cases, logs, metrics or the Console itself. The assistant only reads: it never changes a case or a setting. Answers can be wrong, so check the evidence it cites.',

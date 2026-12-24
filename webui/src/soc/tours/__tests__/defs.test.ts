@@ -145,7 +145,7 @@ describe('the first step of each tour (W10)', () => {
   const FIRST: Record<string, { demo: string | null; live: string | null }> = {
     console: { demo: null, live: null },
     'case-manager': { demo: 'cm.scopes', live: 'cm.scopes' },
-    chat: { demo: 'chat.composer', live: 'chat.composer' },
+    chat: { demo: 'chat.title', live: 'chat.title' },
     logs: { demo: 'logs.query-bar', live: 'logs.query-bar' },
     sources: { demo: 'src.figures', live: 'src.figures' },
     runbooks: { demo: 'rb.figures', live: 'rb.figures' },

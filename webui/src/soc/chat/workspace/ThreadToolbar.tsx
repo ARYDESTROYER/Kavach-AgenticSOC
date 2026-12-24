@@ -364,7 +364,9 @@ export function ThreadToolbar({
         </Tooltip>
       ) : null}
 
-      <div className={cn('min-w-0 flex-1', phone && 'flex flex-col justify-center')}>
+      {/* The chat tour's first step points here (SIGNOFF I5): the band is drawn, visible and
+          in its final place while the conversation list loads, when the dock is still hidden. */}
+      <div className={cn('min-w-0 flex-1', phone && 'flex flex-col justify-center')} data-tour="chat.title">
         {editing && summary ? (
           <TitleEditor
             initial={summary.title}

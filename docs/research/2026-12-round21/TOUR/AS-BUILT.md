@@ -716,3 +716,35 @@ What's new (taken after the TX2-2 fix, as the review asked). The Demo, the previ
   a load before a tour's first step.
 * TR2-C5's trade-off (the welcome rides on the hosts chunk) is recorded; a ruling if it should not.
 * The filled Next button's edge in forced colours (TX2-12, W14) stays with wave 3's leftovers.
+
+## Integration fixes
+
+The integration review of `30560754` found that W10's guard was hollow (TST-3): the first-step
+table in `defs.test.ts` checks names only, `tour-anchors.contract.test.ts` checks that a literal is
+in a file, and no test renders a page while its first read is pending. The chat tour showed the
+gap: its first anchor, `chat.composer`, sits in the dock, which CHATUI keeps `invisible` while the
+chat layout is pending (the conversation list loading, at most 1,000 ms), so the step waited for the
+list. SIGNOFF I5 rules that the first step resolves while the layout is pending, its anchor drawn
+visible then.
+
+* **The chat tour's first step points at the title band.** `Ask in plain language` now anchors on
+  `chat.title`, the conversation's title column in `chat/workspace/ThreadToolbar.tsx` (side
+  `bottom`), and `data-tour="chat.composer"` leaves `Composer.tsx`, since no step names it (S19).
+  Drawing the composer visible during the pending layout was measured and not taken: in the seeded
+  Demo, with the conversation list held 1.8 s, the hidden composer sits at top 794 px at 1440 by
+  900 and moves to 350 px when the start layout is chosen (739 px to 718 px at 390 by 844), while
+  the title band is visible and stays at 70 px (59 px) throughout. The band is drawn on the page's
+  first render, so CHATUI's pending layout is unchanged for everyone and nothing shifts; the next
+  step still shows the composer through its scope control. The step's copy is unchanged.
+* **A rendered test holds W10 on every first page.** `tours/__tests__/first-step.render.test.tsx`
+  holds every read (`fetch` never answers), renders Case Manager, Chat (with the clock held, so
+  the layout stays pending), Logs, Sources, Runbooks and Hunts (in and out of Demo mode), takes
+  each tour's first anchor from the real plan and asserts that it exists, is not inside
+  `.invisible`, `[inert]` or `[aria-hidden="true"]`, and that `findVisible` resolves it; a last
+  case fails if a tour with a page has no rendered test (the Console tour opens centred). On the
+  tree before this fix the Chat case failed (`chat.composer` inside the hidden dock) and the other
+  seven passed.
+* **Browser check.** Starting Ask the assistant from the Help Center with the conversation list
+  held 1.5 s, the first step showed at 312 to 518 ms, while the layout was still pending (it
+  ended at 1,282 to 1,496 ms), and its ring stayed at the same place when the layout resolved, at
+  1440 and 390 in both colour schemes, with axe reading 0 inside the step.
