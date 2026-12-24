@@ -971,3 +971,211 @@ withdrawn, and a source holding both now reads by its severity values rather tha
   the first run 70 (section 11.5).
 * Not run here: the PostgreSQL lane, the rollback scenarios, the image builds and a browser pass on
   the merged head.
+
+## 12. Browser recheck
+
+These checks ran on 2026-12-24 between 13:12 and 13:58 UTC on the merged round tree at `c586b5f4`
+(the section 11 records head, whose code is `0a87e300`'s). They are the browser pass on the merged
+head that sections 11.4 and 11.8 list as not run, and they replace those notes. They found no
+defect in Round 21 code, so this section changes no code.
+
+* **Machine.** Four CPUs, no other agent running: before the build the load average read 0.10 and
+  the only processes besides this session were the ones it started; before each timing it read
+  0.13 to 0.49. The machine read slower in this hour than in section 10's: the Console build that
+  section 10 timed (`3d125c18`) reads about 1.3 to 1.6 times its section 10 figures here
+  (section 12.5), so the timing rows below compare with each other, not with section 10.
+* **Build.** `vite build` stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`,
+  `c586b5f4e234e8dfb5cef17ce3280c41c7775dfa`, `2026-12-24T13:12:07Z`) into a scratch folder: 3,907
+  modules, no warnings, entry chunk **310,261 B** (section 11.6's figure). The Help Center bundle in
+  it is the one `npm run build` made on `0a87e300`; `c586b5f4` changes only research records.
+* **Demo.** A seeded Demo started from the round worktree (backend on 18771, its own development
+  server on 15771, unused), the build served by `vite preview` on 16771 against that backend,
+  signed in as the seeded Admin. Sections 12.1 to 12.4 ran on one Demo; 12.3 ends with Demo Mode
+  turned off in that backend, so a fresh Demo was started for the timing in 12.5. Every process this
+  check started was stopped afterwards, before 12.6. The scripts, readings and screenshots are in
+  the round's scratch folder, `p2/browser/`.
+
+### 12.1 Accessibility and reduced motion
+
+The Round 19 `measure-smoothness.mjs` with `--axe --reduced-motion --no-timing`, both themes
+(13:13 to 13:17 UTC): **axe 0 violations on 34 pages and 12 overlays in each theme; reduced motion
+0 non-identity samples and 0 CSS transform animations on 34 pages and 3 overlays in each theme.**
+Section 10.1's reading, unchanged.
+
+### 12.2 Key guides
+
+`KGD/check-guides.mjs` against the stamped build, both themes: **22 of 22 checks pass.** The one
+failed load is the Demo Elasticsearch source's `GET /api/sources/demo-elastic/test` (`404`, never
+tested), which the check expects. With `--cls`: worst **0.022** against 0.05 (Settings,
+Integrations, Enrichment, both themes); the source's Configuration tab, Secret keys and Alerting
+and notifications read 0.000. Section 10.3's reading, unchanged.
+
+### 12.3 The Severity section (rulings I1, I11, I12)
+
+* **In the Demo.** The seeded Demo has five receivers (Splunk, QRadar, Wazuh, Syslog and Entra ID),
+  but a Demo receiver's Configuration tab is the read-only Demo summary (`DemoSourceSummary`,
+  SRC-C6), which draws no Severity section, so no Demo receiver can show the new states. The Demo's
+  one pull source, Elasticsearch (ECS logs), draws the Configuration form, and its Severity section
+  is the ladder field alone, read only, with no severity values (a pull source refuses them). On it,
+  in both themes: axe 0 on the page and in the section; with forced colours (Chromium's emulation,
+  the palette matching the theme) axe 0 in the section.
+* **The new states, on a real receiver.** So that every new state could be seen, Demo Mode was
+  turned off in the same run backend (`POST /api/demo/disable`; the run's store is in memory and was
+  discarded when the run stopped) and one webhook source was added from the Suricata alerts (EVE
+  JSON over HTTP) preset, which seeds its severity values. A source cannot be saved holding both
+  (I1), so the held-both state was drawn by rewriting the sources list read in the browser to add
+  a ladder maximum of 10, as an earlier build would have stored it; every save went to the real
+  server, and from the accepted save on the list read was no longer rewritten. At 1440 by 900, in
+  both themes, the same readings:
+
+| State | The section reads | Field | Axe: page / section / section in forced colours |
+|---|---|---|---|
+| Severity values, no ladder maximum (I1) | "Severity values already read on the 0 to 100 scale, so this source takes no ladder maximum. Remove them to set one." and Remove beside the values | empty, disabled | 0 / 0 / 0 |
+| Held both (I12) | "An earlier version saved this ladder maximum beside the severity values. It is ignored while severity values are set." with Clear | 10 | 0 / 0 / 0 |
+| Another value typed (I11) | "A source with severity values takes no ladder maximum, so saving this value is refused. Clear it, or remove the severity values." | 8 | 0 / 0 / 0 |
+| That value saved | the server answers `422`; the tab's alert reads "The source could not be saved. Severity values already read on the 0 to 100 scale, so this source cannot also have a severity ladder maximum. Remove the severity values or clear the ladder maximum."; the section keeps the I11 sentence | 8 | 1 (`heading-order`, below) / 0 / 0 |
+| 10 typed again, then Clear | "Severity values already read on the 0 to 100 scale, so this field stays empty. Save to clear the ladder maximum saved before.", the status line "Ladder maximum cleared. Save to keep the change.", focus on the field | empty, enabled | 1 (the same alert) / 0 / 0 |
+| Saved (accepted) | the I1 sentence again | empty, disabled | 0 / 0 / 0 |
+| Remove the severity values | the help line alone, the status line "Severity values removed. Save to keep the change.", focus on the field | empty, enabled | 0 / 0 / 0 |
+
+In forced colours the field's edge (1 px), every sentence, Clear and Remove are drawn in the
+palette's system colours in every state, as the screenshots show. Two whole-page readings sit
+outside the section, and neither is a Round 21 defect:
+
+* **`heading-order`** after a refused save: the alert's title is `AlertTitle`, which renders `h5`
+  below the page's own headings. It is an axe best-practice rule, not a WCAG criterion, and it
+  predates Round 21 (`ui/alert.tsx` has rendered `h5` since August; the source page's refusal alert
+  is Round 19's). It reads wherever an Alert title follows a higher heading level, so no budgeted
+  check sees it (no Alert is open on any page section 12.1 loads). Section 12.7 hands it on.
+* **`color-contrast` under emulated forced colours** on a few nodes outside the section (the
+  source page's primary buttons in dark; the navigation when the palette and the theme differ):
+  Chromium keeps the authored `-webkit-text-fill-color` in the computed style while it paints the
+  forced colour, and axe reads that value. A plain page with one coloured `div` reproduces it, and
+  the screenshots show the forced colours painted. It is not a product reading.
+
+The console errors in these runs were the expected ones: `404` from the never-tested sources'
+last test reads and `422` from the refused save.
+
+Screenshots for REC (deviceScaleFactor 1), in `p2/browser/shots/`: `severity-<state>-<theme>-1440.png`
+and `severity-<state>-<theme>-1440-forced.png` for the states `values`, `held-both`,
+`refused-typed`, `refused-save`, `cleared`, `after-save`, `values-removed`, `demo-pull`;
+`severity-refusal-page-<theme>-1440.png` (the whole page with the refusal alert) and
+`severity-demo-receiver-summary-<theme>-1440.png`.
+
+### 12.4 Loading language
+
+`UIL/measure-loading.mjs` on the Sources, source page and Settings routes (`--pages
+sources,source_page,settings`), every API response held 1,400 ms and every lazy chunk 700 ms, both
+themes at 1440 by 900 and 390 by 844. Each cell is marks / words / page loaders / first-load CLS:
+
+| Page | 1440 light | 1440 dark | 390 light | 390 dark |
+|---|---|---|---|---|
+| sources | 1 / 2 / sources / 0.004 | 1 / 2 / sources / 0.004 | 1 / 1 / sources / 0.000 | 1 / 1 / sources / 0.000 |
+| source_page | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| settings | 1 / 1 / settings / 0.000 | 1 / 1 / settings / 0.000 | 1 / 1 / settings / 0.009 | 1 / 1 / settings / 0.009 |
+
+Every budget passes, with the same cells as section 10.4.
+
+### 12.5 Settings and Runbooks timing
+
+The smoothness script's `--pages` filter takes ids from its own page list, which has Settings,
+Settings' detection rules section and Runbooks but not the Settings Runbooks section. A scratch
+copy that adds one page (`settings_runbooks`, `#/settings?s=runbooks`, with Settings' ready
+selector) and names the repository path timed that section; nothing else in the copy changed.
+Five runs, both themes, 1x CPU, on the fresh Demo (medians; each cell light / dark):
+
+| Page | Cold ready | Route header | Route ready | CLS | Longest task | TBT |
+|---|---|---|---|---|---|---|
+| settings | 205 / 189 | 40 / 42 | 46 / 48 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |
+| settings_rules | 187 / 216 | 45 / 45 | 49 / 49 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |
+| settings_runbooks (the scratch copy) | 213 / 219 | 55 / 48 | 61 / 60 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |
+| runbooks | 333 / 312 | 49 / 58 | 80 / 92 | 0.012 / 0.012 | 0 / 0 | 0 / 0 |
+| runbooks, again | 305 / 328 | 53 / 54 | 97 / 87 | 0.012 / 0.007 | 0 / 0 | 0 / 0 |
+
+Every reading is inside its budgets (these pages carry the "every page" budgets: cold ready 600,
+route header 150, route ready 350, CLS 0.1, longest task 200, TBT 150). When the Settings Runbooks
+section opens it reads the settings, the models, the automatic close health and the shell's own
+reads, and nothing for runbook selection (Compare methods loads only when asked), so the I13 work
+does not reach this load.
+
+Runbooks' cold ready reads about 100 ms above section 10.5 (205 and 230). Two alternating runs
+show that the machine moved, not the code:
+
+* **The two builds against this backend**, alternately, twice each: section 10's build of
+  `3d125c18` and this build read Runbooks cold ready 302 to 357 and 293 to 350 ms, and the
+  Knowledge route header 100 to 114 and 95 to 112 ms. The Console code of these pages is the same
+  in both builds.
+* **This build against the two backends**, alternately, twice each: the backend of `08248fa4`
+  (before the I11 to I13 merges, from a `git archive` copy run as `run-demo.sh` runs it, seeded, on
+  its own ports) and this one read Runbooks cold ready 329 to 362 and 307 to 374 ms, Settings
+  Runbooks cold ready 220 to 256 and 208 to 253 ms, and the Knowledge route header 90 to 113 and 91
+  to 107 ms.
+
+**One UIX budget reads over: Knowledge, route header, against 100 ms.** A run of Overview,
+Knowledge, Runbooks and Settings read 104 (light) and 112 (dark); three repeats of Knowledge, five
+runs each, read 110 and 107, 109 and 90, 95 and 103; the alternating runs above read 90 to 114 on
+both builds and both backends. Its longest task, 86 to 127 ms against 150, and TBT, 36 to 77 ms
+against 100, pass. Section 10.5 read 66 and 72 ms on the build of `3d125c18`, which reads 100 to
+114 ms here, so this is the machine's hour, the pattern of I15's Cases reading. The same run's
+other pages pass: Overview cold ready 406 and 440 against 500 and route ready 179 and 178 against
+250.
+
+### 12.6 Runbook selection timings (RBS D-20)
+
+`scripts/measure_runbook_selection.py --rounds 3`, run from `backend` with the backend interpreter
+and the proxy and AWS variables unset, between 13:57:07 and 13:57:58 UTC, after every process this
+check started was stopped (load average 0.28 before, 0.69 after): the 212-runbook catalogue, 120
+inputs, the caches warmed on 10. CPU and wall time agree within 0.07 ms on every per case row.
+
+| Measure | CPU p50 (ms), three rounds | CPU p95 (ms), three rounds | Target |
+|---|---|---|---|
+| Every method's code path (`select_all`, the case Compare) | 2.12, 2.13, 2.15 | 2.49, 2.52, 2.55 | 4 ms p95 for B, C and D; 10 ms for the case Compare |
+| Rules alone (`select`) | 0.21, 0.21, 0.21 | 0.27, 0.28, 0.27 | well under 1 ms |
+| Weighted score alone | 1.77, 1.77, 1.78 | 2.05, 2.05, 2.04 | 4 ms p95 |
+| Similar description alone | 1.71, 1.72, 1.72 | 1.98, 2.01, 2.00 | 4 ms p95 |
+| AI picks alone (its code path) | 2.15, 2.13, 2.11 | 2.54, 2.53, 2.53 | 4 ms p95 |
+| Every method's code path, the catalogue decoded again each case | 3.20, 3.17, 3.21 | 3.71, 3.68, 3.75 | none |
+| Rules alone, the catalogue decoded again each case | 0.85, 0.81, 0.81 | 1.01, 1.06, 1.06 | none |
+| Every method's code path, every runbook new each case | 9.49, 9.46, 13.83 | 11.40, 11.17, 16.83 | none |
+| Rules alone, every runbook new each case | 1.48, 1.33, 1.43 | 1.97, 1.81, 1.95 | none |
+
+| Measure | Three runs | Target |
+|---|---|---|
+| Settings Compare, 500 cases, four methods (`compare_cases`) | 2.01, 1.53, 1.58 s (CPU); 2.02, 1.54, 1.58 s (wall) | 3 s |
+| Match preview, 500 cases, Weighted score (`_match_preview_cases`) | 1.24, 1.24, 1.23 s (CPU); 1.24 s each (wall) | 2.5 s |
+| Largest event loop gap during that preview | 194.4, 148.4, 150.9 ms | the script's 100 ms; not a SPEC 11 target |
+| Longest full garbage collection meanwhile | 187.8, 138.1, 140.7 ms over 371,667 tracked objects | none |
+
+**Every SPEC 11 target is met on the idle machine**, as section 11.7 found. Against section 11.7
+(the same code at 11:58 UTC) the per case figures read about 10 percent higher and the first
+Settings Compare round 2.01 s against 1.41 to 1.54 s, in step with the slower hour section 12.5
+shows. The event loop row is the one the script marks missed: as section 11.7 explains, each gap is
+a full pass of the cyclic collector over the measuring process's heap, and the longest full
+collection read 95.4 to 96.1 ms in section 11.7 and 138.1 to 187.8 ms here.
+
+### 12.7 Budgets read over, and what is handed on
+
+| Check | Reading | Budget | Outcome |
+|---|---|---|---|
+| Knowledge, route header (smoothness, UIX) | 104 and 112 ms; repeats 90 to 110 ms; 90 to 114 ms on both builds and both backends | 100 ms | the machine's hour (section 12.5); the code reads the same as section 10's |
+| Event loop gap during a 500-case preview (D-20 script) | 148.4 to 194.4 ms | 100 ms (the script's row, not a SPEC 11 target) | a full garbage collection over the measuring process's heap (section 11.7) |
+
+For the sign-off and REC:
+
+* **Knowledge route header.** It reads over on this hour on section 10's build as on this one, so
+  it is not a Round 21 change; section 10.5 read 66 and 72 ms. Whether it stays in this note only,
+  as I15 rules for the Cases reading, needs a ruling.
+* **`heading-order` on an Alert title** (section 12.3). An axe best-practice rule on a component
+  that predates Round 21, seen only with an alert open; like I14, a ROADMAP item (for example an
+  `AlertTitle` whose heading level follows its place) unless the sign-off rules otherwise.
+* **The forced colours `color-contrast` reading under emulation** is Chromium's computed
+  `-webkit-text-fill-color`, not the paint; a forced colours check that runs axe should scope it or
+  read the screenshots.
+* **D-20.** The second idle reading agrees with section 11.7: every target met. The known
+  limitation REC rewords (section 11.8) can cite either reading; the event loop row reads larger
+  in a slower hour, which the RBS note's `gc.freeze()` hand-off addresses.
+* **Screenshots** of every Severity state, both themes, normal and forced colours, are listed in
+  section 12.3 for REC.
+* **Not run here**: the tours (`TOUR/measure-tours.mjs`; the only Console files changed since
+  section 10 are the source page's Configuration tab and Severity section, where no tour step has
+  an anchor) and the image builds (the registries are blocked).
