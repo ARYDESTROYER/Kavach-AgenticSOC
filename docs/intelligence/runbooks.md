@@ -73,8 +73,9 @@ that is shown and never enforced, and RE&CT and D3FEND ids.
 **Applies when** lists the conditions a runbook needs. Each condition matches any of its
 values, and a runbook needs every condition it lists:
 
-- rules (exact rule values) and ATT&CK techniques (a parent technique matches its
-  sub-techniques);
+- rules (exact rule values, or `pattern:` entries that match rule names, see
+  [Rule name patterns](#rule-name-patterns)) and ATT&CK techniques (a parent technique
+  matches its sub-techniques);
 - entity types, sources (a source id or `type:<source type>`), a minimum severity and a
   minimum number of events;
 - verdicts, case statuses and tags; and
@@ -102,6 +103,32 @@ one carries an import note saying so.
 Matching is free: no model is called. A runbook attaches to a case at most once; a later
 change to the case attaches another runbook only when it matches more specifically than every
 runbook already on the case, and it never removes one.
+
+### Rule name patterns
+
+A rule in Applies when that starts with `pattern:`, in lower case, matches rule names
+instead of one rule value: `*` stands for any text and `?` for one character, and case is
+ignored. `pattern:*phish*` matches every rule value that contains `phish`, and
+`pattern:LP QRadar: *brute force*` every rule value that starts with `LP QRadar: ` and
+contains `brute force` after it. A pattern is compared with the first 512 characters of each
+rule value the case has. A rule without the prefix still has to equal a rule value exactly.
+
+A pattern counts the same as an exact rule: a match on a pattern is a rule match, so it
+comes before a technique match, and between two runbooks that match on their rules the
+higher priority wins. Give a runbook a higher priority to make it win. The Response tab
+names the rule value the pattern matched.
+
+After `pattern:`, a pattern holds 1 to 200 characters, at most 3 `*` and at least 4 letters
+or digits besides `*` and `?`, and a runbook holds at most 20 patterns. The editor lists a
+pattern outside these bounds as a problem, so the version cannot be published. A stored
+version that still holds one, written before this release or by hand, never matches with
+it, and the backend logs at startup each Published version with a rule that starts with
+`pattern:` and how many of its patterns never match.
+
+Version 0.2.1 and earlier compare a `pattern:` entry as a literal rule value, so it matches
+only a rule value spelled exactly that way. After a rollback to such a release, a runbook that
+names its rules only by patterns fails its rule condition, so its cases get another runbook,
+the fallback or none; the entry is kept as written and matches again once this release runs.
 
 ### Selection methods
 
@@ -192,7 +219,10 @@ goes away at once. A new runbook shows a problem only once you leave its field o
 save, and its summary once you try to save; a save the server refuses lists every problem
 and moves focus to the summary. Publish stays unavailable while problems remain and says how
 many ("Fix 2 problems to publish"). A new runbook's id must not be taken: the Id field says
-so, and the rest of what you wrote is kept.
+so, and the rest of what you wrote is kept. Under **Worth checking** the editor also lists
+what never blocks a save or a publish: a rule that a published runbook also names (Rules gives
+the case to the runbook with the higher priority), and the same rules and priority as a
+built-in this runbook does not replace (cases go to whichever was published last).
 
 Nothing you type is lost to a save that is still running: an edit made meanwhile stays, and
 the page shows it as unsaved. This holds for the first save of a new runbook too: its own page
@@ -251,6 +281,7 @@ of the Markdown file; only a version within every limit can be published.
 | Focus, Escalate if, Benign if | 3,000 characters each (one line) |
 | Decision options | 2 to 60 per Decision step, each label at most 800 characters |
 | Rules in Applies when | 500, each at most 2,560 characters |
+| Rule name patterns in Applies when | 20 per runbook, among the 500 rules; after `pattern:`, each 1 to 200 characters with at most 3 `*` and at least 4 letters or digits |
 | Techniques | 500 |
 | Sources | 200 |
 | Tags | 200, each at most 640 characters |
