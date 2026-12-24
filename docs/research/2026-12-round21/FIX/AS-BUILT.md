@@ -367,3 +367,21 @@ invocation) clean; `check_docs` (99 pages), `build_app_knowledge --check` (1,494
 change); `docs:check` passes; `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` 34 of 34; the
 Health Vitest folder 162 of 162; `check:types` without drift. The spine diff against
 `92ace0fe` is empty, and no added line or commit message carries a dash.
+
+## 6. Integration fixes
+
+The integration review of the round tree (`30560754`) sent five ingest findings to this track
+under rulings I2, I3 and I8 of `../SIGNOFF.md`. Commits `57acc7eb` to `54234fb2` on
+`r21/int-ingest`.
+
+| Id | Ruling | Resolution |
+|---|---|---|
+| PERF-1 | I2 | SRC part 1's `PayloadReceiver._normalise_records` built every OCSF event of a pushed payload before any `RawEvent`, so a large webhook, HEC or object store batch held them all and the cyclic collector rescanned them. A private generator, `_iter_normalised`, now yields each event as it is built and `_normalise_records` drops it once its `RawEvent` exists; the public `normalise_ocsf` still returns a list (a preset test reads it twice). A deterministic test holds that at most two OCSF events are alive at once over 500 records (500 before the fix). Output is byte-identical on 3,000 records and 300 `normalise_ocsf` pairs. CPU per record, minimum of 5, interleaved runs: batch 1 39 to 44 us before, 39 to 41 after; batch 2,000 70 to 79 us before, 41 to 42 after; batch 10,000 72 to 86 us before, 42 to 43 after (a 10,000 record payload about 0.8 s against 0.42 s). |
+| SEAM-2 | I3 | C24 counted every event a feed's pattern matched (FIX SPEC 4.2.6's by-pattern basis), so overlapping feeds counted one index twice, an IGNORE carve-out read as if polling would read it, scope filters were ignored, and the warn sentence said polling reads each one. Ruling I3 replaces that basis: the profile's `future` aggregation is now the poll's held-back count (`future_dated_query`: in-scope events dated more than a minute after the test's time, `terms` on `_index`, 100 buckets), still in the one profile request, and each feed keeps only the indices it owns under the poll's rule (`ElasticConnector._counts_index`, not `_feed_for_read_index`). `future_total` sums distinct indices; `at_least` (top level and per feed) marks overflowed buckets. The sentences say "polling reads from {p}" and "held until its time"; the Console's C24 view reads "Events held back until their time" with "at least" when the server says so; `docs/sources/pull.md` and `docs/operations/troubleshooting.md` say what is and is not counted. Tests pin C24 to the poll's own count on the three-feed fixture ({logs: 2, logs-alerts: 3}, total 5; before the fix logs read 9 and the total 12), a severity threshold case, a repeated index and the overflow case. |
+| SEAM-1 | I3 (refuted) | No change to the count: it uses the poll's concrete-index ownership rule, so on data streams it counts what each feed's poll reads, carve-outs included, as `docs/releases/known-limitations.md` says the poll does. The `_count_future` docstring now says so instead of claiming a muted carve-out never reads as held back. |
+| TST-1 | I8 | `test_the_real_bound_is_this_servers_present` polls with the real `_poll_until_ms`: the event an hour ahead stays unread and the bound sent lies between the clock read before and after the poll. It fails with the bound moved 6 hours later (the event is read) and 30 seconds later (the bound is outside the window). |
+| TST-2 | I8 | `test_the_held_back_count_ships_switched_on` loads a fresh copy of `connectors/future_dated.py`, which the autouse fixture never patches, and asserts `COUNT_ON_POLL is True`; it fails with the default set to `False`. |
+
+The knowledge corpus is not regenerated here (ruling I9): `build_app_knowledge --check` reports
+the two changed pages, which the merge step regenerates. Section 1's "two filter aggregations"
+for C24 and C8 still holds; the C24 one now carries the per-index buckets.
