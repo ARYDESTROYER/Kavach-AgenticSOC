@@ -74,3 +74,7 @@ appends the merged figure.
 | RBS parts 2 to 4 | 309,954 B | 0 B | 9,032 B | measured on `7911bd5e`; the selection kit and Compare methods stay lazy |
 | TOUR part 1 | 309,954 B | 0 B | 9,032 B | measured on `044547d9`; part 2 holds TOUR's 350 B (best measured gate +351 B) |
 | Wave 2 merged (`12de7044`) | **309,954 B** | 137 B smaller than wave 1 | 9,032 B | the full `npm run build`, stamped as CI builds it; `bundle-first-paint` 41 of 41 (WAVE2.md section 5) |
+| RBS gate step | 309,954 B | 0 B | 9,032 B | measured on the merge commit `bdf91468`; the gate step changes the Settings and lazy selection chunks only |
+| W3FIX | 309,954 B | 0 B | 9,032 B | measured on `a6be5d13`; the primary Button's forced colours edge (W14) is a stylesheet rule, not entry code |
+| TOUR part 2 | 310,220 B | +266 B | 8,766 B | the Console tree of `599a9856`, built on `0e3b1d1c`; inside W15's 400 B and its 350 B aim; `TourHost` 40,626 B, the shared start chunk 7,406 B and `TourStart` 1,600 B stay lazy, and a lazy page that offers a tour lists one shared tour chunk beside `TourStart` |
+| Wave 3 merged (`0e3b1d1c`) | **310,220 B** | 266 B more than wave 2 | 8,766 B | the full `npm run build`, stamped as CI builds it; `bundle-first-paint` 43 of 43 (WAVE3.md section 6) |
