@@ -109,9 +109,9 @@ browser tab.
 
 A tour calls no model and sends no query of its own. A tour that opens a page loads it as
 opening it yourself does, with the same reads and audit rows. On the triage tour, **Next** can
-open the first case in your queue, and the case then reads its own events from its source,
-recorded in the audit log as a view of the case's events; the Logs tour opens **Logs**, which
-runs its opening search on the sources you can read.
+open the first case in your queue; if you can read sources, the case then reads its own events
+from its source, recorded in the audit log as a view of the case's events. The **Search logs**
+tour opens **Logs**, which runs its opening search on the sources you can read.
 
 ## Next steps
 

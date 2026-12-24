@@ -2335,9 +2335,10 @@ offer off. Finishing a tour writes `misc.tours_seen` through `PUT /api/prefs/use
 a preferences change. The offer's remaining showings (`misc.tours_offer`) and its switch
 (`misc.tours_auto`) are saved the same way without an audit row; nothing else a tour does is
 stored. A tour calls no model and sends no query of its own, but a page it opens loads as it
-always does: the triage tour's **Next** can open the first queued case, which reads its own
-events from its source (a coalesced `case.events_viewed` audit row), and the Logs tour opens
-Logs, which runs its opening search. See [Guided tours](getting-started/tours.md).
+always does: the triage tour's **Next** can open the first queued case, which, for a viewer
+with `sources:read`, reads its own events from its source (a coalesced `case.events_viewed`
+audit row), and the **Search logs** tour opens Logs, which runs its opening search. See
+[Guided tours](getting-started/tours.md).
 
 ---
 

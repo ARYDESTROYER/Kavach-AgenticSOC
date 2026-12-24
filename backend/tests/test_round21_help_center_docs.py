@@ -16,8 +16,9 @@ falls behind the code fails here rather than in front of an operator:
 * SEC-1, REC-5: ``getting-started/tours.md`` and ``USAGE.md`` say what a tour saves (the
   finished tours, audited; the offer's showings and its switch, saved without an audit row, as
   ``api/routes_prefs._AUDITED_MISC_KEYS`` and the Console's tour host decide) and that a page a
-  tour opens reads what it always reads (the triage tour opens a case, the Logs tour opens
-  Logs), never that a tour reads no log source.
+  tour opens reads what it always reads (the triage tour opens a case, which reads its events
+  for a viewer who can read sources, and the Search logs tour opens Logs), never that a tour
+  reads no log source, and name each tour as the Console does.
 * CON-3: ``operations/upgrades.md`` has a 0.2.2 section that names what the code changed for an
   upgrading operator (the ``selection_facts`` property of ``es/indices.CASES_MAPPING``, the
   key-gated abuse.ch trio, the poll bound, push severity read once, the Teams format, the
@@ -26,6 +27,7 @@ falls behind the code fails here rather than in front of an operator:
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from pathlib import Path
@@ -331,19 +333,41 @@ def test_no_page_says_a_tour_reads_no_log_source() -> None:
         assert "A tour calls no model and sends no query of its own" in text
 
 
+CASE_DETAIL = ROOT / "webui" / "src" / "soc" / "pages" / "CaseDetail.tsx"
+
+
+def _logs_tour_title() -> str:
+    catalog = json.loads((TOURS_SRC / "catalog.json").read_text(encoding="utf-8"))
+    tours = catalog["tours"] if isinstance(catalog, dict) else catalog
+    titles = [t["title"] for t in tours if t.get("page") == "logs"]
+    assert len(titles) == 1, titles
+    return titles[0]
+
+
 def test_the_pages_say_what_the_pages_a_tour_opens_read() -> None:
-    """The triage tour's queue step opens a case (``opensCase``) and the Logs tour's page is
-    Logs; both pages load as they always do, so the Help Center says what they read."""
+    """The triage tour's queue step opens a case (``opensCase``), whose Summary reads the
+    case's events only for a viewer who can read sources, and the tour whose page is Logs is
+    the one the Console calls Search logs; both pages load as they always do, so the Help
+    Center says what they read (second review: it called it the Logs tour and left out the
+    sources condition)."""
     triage = (TOURS_SRC / "defs" / "case-manager.ts").read_text(encoding="utf-8")
-    catalog = (TOURS_SRC / "catalog.json").read_text(encoding="utf-8")
     assert "opensCase: true" in triage
-    assert '"page": "logs"' in catalog
+    assert "canReadEvents={hasPermission('sources', 'read') && hasPermission('cases', 'read')}" in (
+        CASE_DETAIL.read_text(encoding="utf-8")
+    )
+    title = _logs_tour_title()
+    assert title == "Search logs"
     section = _flat(_section(_page(TOURS), "## What a tour records"))
-    assert "the case then reads its own events from its source" in section
-    assert "the Logs tour opens **Logs**, which runs its opening search" in section
+    assert "if you can read sources, the case then reads its own events from its source" in section
+    assert f"The **{title}** tour opens **Logs**, which runs its opening search" in section
     usage = _usage_tours()
-    assert f"reads its own events from its source (a coalesced `{EVENTS_VIEW_ACTION}` audit row)" in usage
-    assert "the Logs tour opens Logs, which runs its opening search" in usage
+    assert (
+        "which, for a viewer with `sources:read`, reads its own events from its source "
+        f"(a coalesced `{EVENTS_VIEW_ACTION}` audit row)"
+    ) in usage
+    assert f"the **{title}** tour opens Logs, which runs its opening search" in usage
+    for text in (section, usage):
+        assert "the Logs tour" not in text
 
 
 # --------------------------------------------------------------------------- #
