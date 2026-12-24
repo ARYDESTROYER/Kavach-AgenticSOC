@@ -2896,6 +2896,7 @@ def schedule_on_attach_lookups(state: Any, stack: _Stack, case: Any, run: Runboo
              if s.kind == "lookup" and s.lookup is not None and s.lookup.run == "on_attach"]
     if not steps:
         return None
+    _drop_stranded_lookups()
     pending = sum(1 for t in _BACKGROUND if not t.done())
     if pending >= BACKGROUND_QUEUE_MAX:
         logger.warning("on-attach lookups for run %s not started: %d runs are already waiting",
@@ -2943,9 +2944,23 @@ def schedule_on_attach_lookups(state: Any, stack: _Stack, case: Any, run: Runboo
     return task
 
 
+def _drop_stranded_lookups() -> None:
+    """Forget the background lookups whose event loop has closed (I26). Such a task can
+    never finish, so it would stay in the registry for good: counted as waiting by the
+    queue bound, and waited for by every later :func:`wait_for_background_lookups` for the
+    whole timeout."""
+    for task in list(_BACKGROUND):
+        if not task.done() and task.get_loop().is_closed():
+            _BACKGROUND.discard(task)
+
+
 async def wait_for_background_lookups(timeout: float = 30.0) -> None:
-    """Wait for every background lookup started in this process (tests, shutdown)."""
-    pending = [t for t in list(_BACKGROUND) if not t.done()]
+    """Wait for every background lookup started on the running event loop (tests,
+    shutdown). A lookup of another loop cannot finish while this one runs, so it is not
+    waited for, and one whose loop has closed is forgotten (I26)."""
+    _drop_stranded_lookups()
+    loop = asyncio.get_running_loop()
+    pending = [t for t in list(_BACKGROUND) if not t.done() and t.get_loop() is loop]
     if pending:
         await asyncio.wait(pending, timeout=timeout)
 

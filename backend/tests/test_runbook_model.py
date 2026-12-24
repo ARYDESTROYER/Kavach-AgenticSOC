@@ -1032,7 +1032,8 @@ def test_runbook_core_imports_nothing_from_stores_network_or_gateway() -> None:
         "('httpx', 'aiohttp', 'requests', 'elasticsearch', 'redis', 'sqlalchemy', 'asyncpg', 'anthropic', 'openai'))\n"
         "print(repr((mods, net)))\n"
     )
-    out = subprocess.run([sys.executable, "-c", code], cwd=BACKEND, capture_output=True, text=True, check=True)
+    out = subprocess.run([sys.executable, "-c", code], cwd=BACKEND, capture_output=True, text=True, check=True,
+                         timeout=120)
     mods, net = ast.literal_eval(out.stdout.strip().splitlines()[-1])
     # ``app.models`` imports ``app.agents.blocks`` (the pure answer-block schemas), which
     # loads the ``app.agents`` package itself; nothing else of the agents may load.

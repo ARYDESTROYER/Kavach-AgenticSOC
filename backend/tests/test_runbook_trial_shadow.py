@@ -748,7 +748,7 @@ async def test_a_case_waiting_when_demo_mode_turns_on_is_excluded_not_left_pendi
     await _settled(app_state)
     meta = await _trial(app_state)
     service = app_state.real_trial_shadows
-    await service._run_lock.acquire()  # a separate investigation is already running
+    await asyncio.wait_for(service._run_lock.acquire(), timeout=10)  # a separate investigation is already running
     try:
         await _investigate(app_state, ip="203.0.113.95")
         for _ in range(200):
