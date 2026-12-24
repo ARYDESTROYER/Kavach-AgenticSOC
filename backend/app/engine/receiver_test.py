@@ -399,7 +399,8 @@ def parse_preview(prefs: Any, source_type: SourceType, saved: Any, body: Any) ->
     body carries ``severity_scale_max`` (a draft has no stored source), the preview
     projects severity with it through a transient source of the receiver's id; otherwise a
     saved source is read with the draft's config, so whether it reads by severity values
-    (ruling I12) follows the draft (verifier finding NEW-SEV-1).
+    (ruling I12) follows the draft (verifier finding NEW-SEV-1), and with the draft's type
+    and that type's first ingest mode when the draft changes the type (ruling I20).
 
     Integration ruling I1: each event also carries ``level``, the band Logs and Case Manager
     show for it, read from the score the event is stored at on the one product ladder, so
@@ -448,8 +449,16 @@ def parse_preview(prefs: Any, source_type: SourceType, saved: Any, body: Any) ->
         # The saved source is read with the draft's config (verifier finding NEW-SEV-1):
         # whether its ladder maximum is ignored (ruling I12) follows the severity values the
         # draft holds, which the receiver built above applies, so the preview reads what a
-        # save of the draft would read.
-        reading = saved.model_copy(update={"config": dict(config)})
+        # save of the draft would read. A draft that changes the type is read with that type
+        # and the ingest mode it takes, as a transient source is (ruling I20): a saved pull
+        # source previewed as a receiver is read as a source that receives events.
+        update: dict[str, Any] = {"config": dict(config)}
+        saved_type = getattr(saved, "source_type", None)
+        if str(getattr(saved_type, "value", saved_type)) != source_type.value:
+            modes = list(getattr(reg.manifest(source_type), "ingest_modes", None) or [])
+            update.update(source_type=source_type,
+                          ingest_mode=modes[0] if modes else IngestMode.PUSH_HTTP)
+        reading = saved.model_copy(update=update)
         preview_prefs = prefs.model_copy(update={"sources": [
             reading if getattr(s, "id", None) == connector_id else s
             for s in (getattr(prefs, "sources", None) or [])]})

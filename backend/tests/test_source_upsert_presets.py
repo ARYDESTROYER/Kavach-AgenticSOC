@@ -538,3 +538,35 @@ def test_parse_preview_of_a_draft_removing_the_values_reads_as_its_save(client) 
     assert saved.severity_scale_max == 10.0 and not saved.config.get("severity_value_map")
     assert previewed == first(dict(saved.config)) == ("critical", 4)
     routes_source_test.LIMITER.reset()
+
+
+def test_parse_preview_of_a_draft_changing_the_type_reads_the_draft_type(client) -> None:
+    """Ruling I20: a preview by source id whose draft changes the source's type reads the draft's
+    type and the ingest mode that type takes, as a transient source does and as the save of that
+    draft reads. A saved pull source with a ladder of 10, previewed as a webhook, stores a raw 5 at
+    50 on that ladder, which a source that receives events reads once (High); read with the saved
+    pull type and mode, the preview read the stored 50 on the ladder again (Critical)."""
+    from app.api import routes_source_test
+
+    payload = '{"severity": 5, "src_ip": "198.51.100.7", "message": "hi"}'
+    assert _post(client, id="os", source_type="opensearch", config={}, severity_scale_max=10).status_code == 200
+
+    def first(**body: Any) -> tuple[str, int]:
+        routes_source_test.LIMITER.reset()
+        r = client.post("/api/sources/parse-preview", json={"payload": payload, **body})
+        assert r.status_code == 200, r.text
+        event = r.json()["events"][0]
+        return event["level"], event["ocsf"]["severity_id"]
+
+    previewed = first(source_id="os", source_type="webhook", config={"auth_mode": "none"})
+    # The saved pull source is not changed by the preview.
+    saved = client.app.state.tlsoc.prefs.source_by_id("os")
+    assert saved.source_type.value == "opensearch" and saved.ingest_mode.value == "pull"
+    # A transient webhook with the same ladder, and the draft once saved, read the same.
+    assert previewed == first(source_type="webhook", config={"auth_mode": "none"}, severity_scale_max=10)
+    r = _post(client, id="os", source_type="webhook", config={"auth_mode": "none"})
+    assert r.status_code == 200, r.text
+    saved = client.app.state.tlsoc.prefs.source_by_id("os")
+    assert saved.source_type.value == "webhook" and saved.severity_scale_max == 10.0
+    assert previewed == first(source_id="os", config={"auth_mode": "none"}) == ("high", 3)
+    routes_source_test.LIMITER.reset()
