@@ -46,4 +46,6 @@ def test_encoding_keeps_types_apart() -> None:
     change."""
     assert digest.line("k", digest.strict((1, 2))) != digest.line("k", digest.strict([1, 2]))
     assert digest.line("k", digest.strict(0)) != digest.line("k", digest.strict(0.0))
-    assert digest.line("k", digest.strict({"a": 1, "b": 2})) != digest.line("k", digest.strict({"b": 2, "a": 1}))
+    assert digest.line("k", digest.strict({"a": 1, "b": 2})) != digest.line(
+        "k", digest.strict({"b": 2, "a": 1})
+    )

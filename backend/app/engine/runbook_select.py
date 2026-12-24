@@ -64,19 +64,24 @@ from .runbook_match import (
     OUTCOME_CRITERIA,
     RULE_PATTERN_PREFIX,
     CaseFacts,
+    CompiledCriteria,
+    DefinitionCache,
     Evaluation,
     MatchableRunbook,
     MatchResult,
+    _CaseProbe,
     _check,
+    _criteria_snapshot,
     case_facts_from_case,
     case_facts_from_cluster,
+    compiled_criteria,
+    criteria_block,
     describe_explanation,
     glob_match,
     match,
-    present_criteria,
+    match_compiled,
     split_rule_entries,
     technique_id,
-    technique_matches,
 )
 
 logger = logging.getLogger("tlsoc.engine.runbook_select")
@@ -693,23 +698,31 @@ class _Factor(NamedTuple):
     origin: str | None = None
 
 
-@dataclass(frozen=True)
 class _Member:
     """One pool member under B, C and D: whether it is an exact match (RBS-D3) with Rules'
     evaluation, whether it passed the gates (SPEC 4.2), and its weighted score. The
-    explanation and the factor records are built only when a selection reads them."""
+    explanation and the factor records are built only when a selection reads them. A plain
+    slotted class (I13): a pool member is made for every runbook on every case, and it is never
+    compared or hashed, only read."""
 
-    runbook: MatchableRunbook
-    evaluation: Evaluation | None
-    exact: bool
-    gated: bool
-    score: float
-    factors: tuple[_Factor, ...]
-    evidence: bool
-    structural: bool
-    tier: int
-    matched: tuple[tuple[str, Any], ...] = ()
-    missed: tuple[tuple[str, Any], ...] = ()
+    __slots__ = ("runbook", "evaluation", "exact", "gated", "score", "factors", "evidence",
+                 "structural", "tier", "matched", "missed")
+
+    def __init__(self, *, runbook: MatchableRunbook, evaluation: Evaluation | None, exact: bool,
+                 gated: bool, score: float, factors: tuple[_Factor, ...], evidence: bool,
+                 structural: bool, tier: int, matched: tuple[tuple[str, Any], ...] = (),
+                 missed: tuple[tuple[str, Any], ...] = ()) -> None:
+        self.runbook = runbook
+        self.evaluation = evaluation
+        self.exact = exact
+        self.gated = gated
+        self.score = score
+        self.factors = factors
+        self.evidence = evidence
+        self.structural = structural
+        self.tier = tier
+        self.matched = matched
+        self.missed = missed
 
     @property
     def explanation(self) -> MatchExplanation:
@@ -725,76 +738,71 @@ class _Member:
         return [SelectionFactor(name=f.name, weight=f.weight, value=f.value, origin=f.origin) for f in self.factors]
 
 
+def _technique_weights() -> dict[str, tuple[float, float, float, float]]:
+    """Each origin's rounded technique weights (equal, parent, family, tactic): the values
+    :func:`_technique_factor` counts, read from the weights table when asked."""
+    return {origin: (round4(WEIGHT_TECHNIQUE * multiplier),
+                     round4(WEIGHT_TECHNIQUE_PARENT * multiplier),
+                     round4(WEIGHT_TECHNIQUE_FAMILY * multiplier),
+                     round4(WEIGHT_TACTIC * multiplier))
+            for origin, multiplier in ORIGIN_MULTIPLIERS.items()}
+
+
 def _technique_factor(case_techniques: Sequence[tuple[str, str]], runbook_techniques: Sequence[str],
-                      ) -> _Factor | None:
+                      weights: Mapping[str, tuple[float, float, float, float]] | None = None,
+                      runbook_tactics: Sequence[tuple[str, ...]] | None = None) -> _Factor | None:
     """The one technique factor a runbook earns (SPEC 4.4): an equal technique (0.50) or the
     runbook naming its parent (0.45); else the same base id (0.35); else a shared tactic
-    (0.15); each times the origin multiplier, the best value over every case technique."""
+    (0.15); each times the origin multiplier, the best value over every case technique (the
+    first of the highest, case technique by case technique, runbook technique by runbook
+    technique). ``weights`` (:func:`_technique_weights`) and ``runbook_tactics`` (each runbook
+    technique's tactics, in order) are what a caller already holds; they change nothing."""
     if not case_techniques or not runbook_techniques:
         return None
-    best: tuple[float, _Factor] | None = None
-
-    def offer(weight: float, factor: _Factor) -> None:
-        nonlocal best
-        if best is None or weight > best[0]:
-            best = (weight, factor)
-
+    table = weights if weights is not None else _technique_weights()
+    named = set(runbook_techniques)
+    best: _Factor | None = None
+    # An equal technique outweighs the runbook naming its parent at the same origin, and the
+    # factor's value is the case technique either way, so each case technique offers at most
+    # one factor here: equal, else its parent named (``T1110`` covers ``T1110.003``).
     for technique, origin in case_techniques:
-        multiplier = ORIGIN_MULTIPLIERS[origin]
-        for wanted in runbook_techniques:
-            if technique == wanted:
-                weight = round4(WEIGHT_TECHNIQUE * multiplier)
-            elif _names_parent(wanted, technique):
-                weight = round4(WEIGHT_TECHNIQUE_PARENT * multiplier)
-            else:
-                continue
-            offer(weight, _Factor("technique", weight, technique, origin))
+        equal, parent, _family, _tactic = table[origin]
+        if technique in named:
+            weight = equal
+        elif "." in technique and technique.split(".")[0] in named:
+            weight = parent
+        else:
+            continue
+        if best is None or weight > best.weight:
+            best = _Factor("technique", weight, technique, origin)
     if best is not None:
-        return best[1]
+        return best
+    bases = {wanted.split(".")[0] for wanted in runbook_techniques}
     for technique, origin in case_techniques:
-        multiplier = ORIGIN_MULTIPLIERS[origin]
-        base = technique.split(".")[0]
-        for wanted in runbook_techniques:
-            if wanted.split(".")[0] == base:
-                weight = round4(WEIGHT_TECHNIQUE_FAMILY * multiplier)
-                offer(weight, _Factor("technique_family", weight, technique, origin))
+        family = table[origin][2]
+        if technique.split(".")[0] in bases and (best is None or family > best.weight):
+            best = _Factor("technique_family", family, technique, origin)
     if best is not None:
-        return best[1]
+        return best
+    wanted_tactics = (runbook_tactics if runbook_tactics is not None
+                      else tuple(_tactics_of(wanted) for wanted in runbook_techniques))
     for technique, origin in case_techniques:
-        multiplier = ORIGIN_MULTIPLIERS[origin]
+        tactic_weight = table[origin][3]
         tactics = _tactics_of(technique)
         if not tactics:
             continue
-        for wanted in runbook_techniques:
-            shared = [t for t in tactics if t in _tactics_of(wanted)]
-            if shared:
-                weight = round4(WEIGHT_TACTIC * multiplier)
-                offer(weight, _Factor("tactic", weight, shared[0], origin))
-    return best[1] if best is not None else None
-
-
-@lru_cache(maxsize=16384)
-def _names_parent(wanted: str, technique: str) -> bool:
-    """Whether the runbook's ``wanted`` covers the case's ``technique`` (its parent), as
-    :func:`runbook_match.technique_matches` decides; cached, both are grammar-held ids."""
-    return technique_matches(wanted, technique)
-
-
-def _rule_hits(facts: CaseFacts, rule_ids: Iterable[str]) -> list[str]:
-    """The case rule values the runbook's rule ids name under :func:`norm_rule`, or that one of
-    its ``pattern:`` entries matches."""
-    wanted, patterns = _rule_split(tuple(rule_ids))
-    hits: list[str] = []
-    for value in facts.rule_values:
-        if (norm_rule(value) in wanted or any(glob_match(p, value) for p in patterns)) and value not in hits:
-            hits.append(value)
-    return hits
+        for theirs in wanted_tactics:
+            shared = [t for t in tactics if t in theirs]
+            if shared and (best is None or tactic_weight > best.weight):
+                best = _Factor("tactic", tactic_weight, shared[0], origin)
+    return best
 
 
 @lru_cache(maxsize=4096)
 def _rule_split(rule_ids: tuple[str, ...]) -> tuple[frozenset[str], tuple[str, ...]]:
-    """A runbook's rule ids as :func:`_rule_hits` compares them: the normalised literals and the
-    ``pattern:`` entries."""
+    """A runbook's rule ids as the rule factor compares them (:func:`_scored_member`): the
+    literals under :func:`norm_rule` and the ``pattern:`` entries. A case rule value is a rule hit
+    when its :func:`norm_rule` form is one of the literals or a pattern matches it."""
     literals, patterns = split_rule_entries(rule_ids)
     return frozenset(norm_rule(r) for r in literals) - {""}, tuple(patterns)
 
@@ -811,25 +819,161 @@ _W_SOURCE = round4(WEIGHT_SOURCE)
 _W_SEVERITY = round4(WEIGHT_SEVERITY)
 
 
-def _member(item: MatchableRunbook, inputs: SelectionInput, config: Any,
-            case_techniques: Sequence[tuple[str, str]], evaluation: Evaluation | None = None,
-            criteria: Sequence[str] | None = None) -> _Member:
+# --------------------------------------------------------------------------- #
+# What B, C and D read of a runbook, computed once per definition (SIGNOFF I13)
+# --------------------------------------------------------------------------- #
+@dataclass(frozen=True, eq=False)
+class _SelectionRunbook:
+    """A runbook as Weighted score, Similar description and AI picks read it, built once per
+    definition object (:func:`_selection_runbook`) instead of once per case: its compiled Applies
+    when (``criteria``, which Rules reads too), the gate criteria it states in
+    :data:`runbook_match.CRITERIA_ORDER`, its rule ids as :func:`_rule_split` gives them, its
+    techniques with their base ids and tactics (so a runbook that shares nothing with a case is
+    known to earn no technique factor without the search), its priority factor and its document
+    for Similar description (the token counts, the length and the set of terms)."""
+
+    criteria: CompiledCriteria
+    gate_names: tuple[str, ...]
+    rule_wanted: frozenset[str]
+    rule_patterns: tuple[str, ...]
+    techniques: tuple[str, ...]
+    technique_bases: frozenset[str]
+    technique_tactics: frozenset[str]
+    tactics_by_technique: tuple[tuple[str, ...], ...]
+    priority_factor: _Factor
+    doc_tf: Mapping[str, int]
+    doc_length: int
+    doc_terms: frozenset[str]
+
+
+def _selection_snapshot(definition: Any) -> tuple[Any, ...]:
+    """The attribute objects :class:`_SelectionRunbook` is built from."""
+    return (*_criteria_snapshot(definition), definition.mitre, definition.priority,
+            definition.title, definition.summary, definition.use_when,
+            definition.retrieval_queries)
+
+
+def _compile_selection(definition: Any) -> _SelectionRunbook:
+    from collections import Counter
+
+    aw = definition.applies_when
+    criteria = compiled_criteria(definition)
+    wanted, patterns = _rule_split(tuple(aw.rule_ids))
+    techniques = _runbook_techniques(definition)
+    priority = int(definition.priority)
+    toks = _document_words(definition.title, definition.summary, definition.use_when,
+                           tuple(definition.retrieval_queries or ()), tuple(aw.rule_ids or ()),
+                           techniques)
+    tf = dict(Counter(toks))
+    return _SelectionRunbook(
+        criteria=criteria,
+        gate_names=tuple(name for name in criteria.names if name in _GATE_CRITERIA),
+        rule_wanted=wanted,
+        rule_patterns=patterns,
+        techniques=techniques,
+        technique_bases=frozenset(t.split(".")[0] for t in techniques),
+        technique_tactics=frozenset(tactic for t in techniques for tactic in _tactics_of(t)),
+        tactics_by_technique=tuple(_tactics_of(t) for t in techniques),
+        priority_factor=_Factor("priority", round4(priority / PRIORITY_DIVISOR), str(priority)),
+        doc_tf=tf,
+        doc_length=len(toks),
+        doc_terms=frozenset(tf),
+    )
+
+
+_SELECTION_CACHE: DefinitionCache[Any, _SelectionRunbook] = DefinitionCache(
+    _compile_selection, _selection_snapshot)
+
+
+def _selection_runbook(definition: Any) -> _SelectionRunbook:
+    """``definition`` as B, C and D read it (:class:`_SelectionRunbook`), built once per
+    definition object (``runbook_match.DefinitionCache``)."""
+    return _SELECTION_CACHE.get(definition)
+
+
+class _CaseView:
+    """What every pool member reads of one case, computed once per preparation: the facts, each
+    rule value with its :func:`norm_rule` form, the case's techniques with their origins, and the
+    base ids and tactics of those techniques."""
+
+    __slots__ = ("facts", "probe", "rules", "techniques", "bases", "tactics", "weights")
+
+    def __init__(self, facts: CaseFacts, case_techniques: tuple[tuple[str, str], ...]) -> None:
+        self.facts = facts
+        self.probe = _CaseProbe(facts)
+        self.weights = _technique_weights()
+        self.rules = tuple((value, norm_rule(value)) for value in facts.rule_values)
+        self.techniques = case_techniques
+        self.bases = frozenset(t.split(".")[0] for t, _origin in case_techniques)
+        self.tactics = frozenset(tactic for t, _origin in case_techniques
+                                 for tactic in _tactics_of(t))
+
+
+class _Ungated:
+    """A pool member that is not an exact match and misses a gate or waits for the verdict or
+    the status, so it is not gated (SPEC 4.2): every selection reads only ``gated`` (and
+    ``exact``) of it, so it is not scored. :meth:`full` builds the whole member when asked
+    (``_Prepared.member``), exactly as :func:`_member` would have."""
+
+    __slots__ = ("runbook", "evaluation", "_sel", "_case")
+    gated = False
+    exact = False
+
+    def __init__(self, runbook: MatchableRunbook, evaluation: Evaluation | None,
+                 sel: _SelectionRunbook, case: _CaseView) -> None:
+        self.runbook = runbook
+        self.evaluation = evaluation
+        self._sel = sel
+        self._case = case
+
+    def full(self) -> _Member:
+        return _scored_member(self.runbook, self._sel, self._case, self.evaluation)
+
+
+def _member(item: MatchableRunbook, sel: _SelectionRunbook, case: _CaseView,
+            evaluation: Evaluation | None = None) -> _Member | _Ungated:
     """``evaluation`` is Rules' evaluation of ``item`` when Rules matched it (the one match of
-    :func:`_prepare`, so no runbook is evaluated twice); ``None``: Rules did not match it."""
+    :func:`_prepare`, so no runbook is evaluated twice); ``None``: Rules did not match it. A
+    member that cannot be gated is left unscored (:class:`_Ungated`)."""
+    exact = bool(evaluation is not None and evaluation.matches and evaluation.tier is not None
+                 and evaluation.tier >= 1)
+    if not exact and sel.gate_names and criteria_block(sel.criteria, sel.gate_names, case.probe):
+        return _Ungated(item, evaluation, sel, case)
+    return _scored_member(item, sel, case, evaluation)
+
+
+def _scored_member(item: MatchableRunbook, sel: _SelectionRunbook, case: _CaseView,
+                   evaluation: Evaluation | None) -> _Member:
+    """The whole pool member: its factors, score, evidence, gates and tier (SPEC 4.2, 4.4)."""
     definition = item.definition
     aw = definition.applies_when
-    facts = inputs.facts
+    facts = case.facts
     exact = bool(evaluation is not None and evaluation.matches and evaluation.tier is not None
                  and evaluation.tier >= 1)
     factors: list[_Factor] = []
     matched: list[tuple[str, Any]] = []
-    rule_hits = _rule_hits(facts, aw.rule_ids) if aw.rule_ids else []
-    if rule_hits:
-        factors.append(_Factor("rule", _W_RULE, rule_hits[0]))
-        matched.append(("rule_ids", rule_hits[:20]))
+    if sel.criteria.has_rule_ids:
+        # The case rule values the runbook's rule ids name under :func:`norm_rule`, or that one of
+        # its ``pattern:`` entries matches, first seen first.
+        rule_hits: list[str] = []
+        wanted, patterns = sel.rule_wanted, sel.rule_patterns
+        for value, normed in case.rules:
+            if (normed in wanted or (patterns and any(glob_match(p, value) for p in patterns))) \
+                    and value not in rule_hits:
+                rule_hits.append(value)
+        if rule_hits:
+            factors.append(_Factor("rule", _W_RULE, rule_hits[0]))
+            matched.append(("rule_ids", rule_hits[:20]))
     if exact:
         factors.append(_Factor("applies_when", _W_APPLIES_WHEN))
-    technique = _technique_factor(case_techniques, _runbook_techniques(definition))
+    technique: _Factor | None = None
+    # A technique factor needs a shared base id (an equal technique, a parent or a family) or a
+    # shared tactic; without either, :func:`_technique_factor` finds none, so it is not searched.
+    if case.techniques and sel.techniques and not (
+            sel.technique_bases.isdisjoint(case.bases)
+            and sel.technique_tactics.isdisjoint(case.tactics)):
+        technique = _technique_factor(case.techniques, sel.techniques, case.weights,
+                                      sel.tactics_by_technique)
     if technique is not None:
         factors.append(technique)
         if technique.name == "technique":
@@ -838,9 +982,7 @@ def _member(item: MatchableRunbook, inputs: SelectionInput, config: Any,
     gate_missed = False
     waits_for_outcome = False
     pending_kept: list[str] = []
-    for name in (present_criteria(aw) if criteria is None else criteria):
-        if name not in _GATE_CRITERIA:
-            continue
+    for name in sel.gate_names:
         state, a, b = _check(name, aw, facts)
         if state == "matched":
             matched.append((name, a))
@@ -859,14 +1001,16 @@ def _member(item: MatchableRunbook, inputs: SelectionInput, config: Any,
                 waits_for_outcome = True
             pending_kept.append(name)
             missed.append((name, a))
-    priority = int(definition.priority)
-    factors.append(_Factor("priority", round4(priority / PRIORITY_DIVISOR), str(priority)))
-    names = {f.name for f in factors}
+    factors.append(sel.priority_factor)
+    names = {f[0] for f in factors}
     evidence = bool(names & _EVIDENCE_FACTORS)
-    structural = bool({"rule", "applies_when"} & names) or any(
-        f.name in ("technique", "technique_family") and f.origin in ("operator", "source") for f in factors)
+    # Structural (RBS-D4): a rule, an Applies when match, or a technique or technique family
+    # factor of origin operator or source; the technique factor is the only one of those names.
+    structural = bool({"rule", "applies_when"} & names) or (
+        technique is not None and technique.name in ("technique", "technique_family")
+        and technique.origin in ("operator", "source"))
     gated = exact or (not gate_missed and not waits_for_outcome and (not pending_kept or evidence))
-    score = round4(sum(f.weight for f in factors))
+    score = round4(sum([f[1] for f in factors]))
     if exact:
         assert evaluation is not None
         tier = int(evaluation.tier or 1)
@@ -944,6 +1088,14 @@ def _document_tokens(key: tuple[Any, ...]) -> tuple[str, ...]:
     techniques)``, so the Demo overlay (which changes rule ids, not the version) is a new key.
     Thread safe: ``lru_cache`` guards its own structure and the value is an immutable tuple."""
     (_id, _version, _origin, _published, title, summary, use_when, queries, rule_ids, techniques) = key
+    return _document_words(title, summary, use_when, queries, rule_ids, techniques)
+
+
+def _document_words(title: str, summary: str, use_when: str, queries: Sequence[str],
+                    rule_ids: Sequence[str], techniques: Sequence[str]) -> tuple[str, ...]:
+    """The document tokens of :func:`_document_tokens`: the title twice, the summary, Use when,
+    every retrieval query, the techniques' ATT&CK names and the rule ids' words, at most
+    :data:`DOC_MAX_TOKENS`."""
     parts: list[str] = [title, title, summary, use_when, *queries,
                         *(_technique_words(t) for t in techniques), *_rule_id_words(rule_ids)]
     out: list[str] = []
@@ -1026,6 +1178,60 @@ def _bm25(pool: Sequence[MatchableRunbook], query: Sequence[str]) -> _Similar:
     return _Similar(scores, contributions)
 
 
+def _bm25_compiled(docs: Sequence[tuple[str, _SelectionRunbook]], query: Sequence[str],
+                   scored: frozenset[str] | None = None) -> _Similar:
+    """:func:`_bm25` on the pool's compiled documents (``(runbook id, compiled)`` in pool order),
+    with the same arithmetic in the same order: a document frequency is the count of documents
+    whose term set holds the token, and a document's contributions are summed in query order,
+    visiting only the query tokens it holds. A query that repeats a token (the case query never
+    does, :func:`query_tokens`) is scored token by token, as :func:`_bm25` scores it. With
+    ``scored``, only the documents of those runbook ids are scored (the statistics still count
+    every document); the others are left out of the result, which then reads 0 for them."""
+    import math
+    from collections import Counter
+    from itertools import chain
+
+    n_docs = len(docs)
+    if not n_docs or not query:
+        return _Similar({runbook_id: 0.0 for runbook_id, _sel in docs}, {})
+    avgdl = sum(sel.doc_length for _id, sel in docs) / n_docs or 1.0
+    terms = frozenset(query)
+    distinct = len(terms) == len(query)
+    order = {token: index for index, token in enumerate(query)}
+    shared = [sel.doc_terms & terms for _id, sel in docs]
+    counts = Counter(chain.from_iterable(shared))
+    idf: dict[str, float] = {}
+    for token in query:
+        n_t = counts.get(token, 0)
+        idf[token] = math.log(1.0 + (n_docs - n_t + 0.5) / (n_t + 0.5))
+    scores: dict[str, float] = {}
+    contributions: dict[str, tuple[tuple[str, float], ...]] = {}
+    nothing = round4(sum(()))  # a document that shares no token scores what an empty sum rounds to
+    for (runbook_id, sel), common in zip(docs, shared):
+        if scored is not None and runbook_id not in scored:
+            continue
+        if not common:
+            scores[runbook_id] = nothing
+            contributions[runbook_id] = ()
+            continue
+        tf = sel.doc_tf
+        norm = BM25_K1 * (1.0 - BM25_B + BM25_B * sel.doc_length / avgdl)
+        if not distinct:
+            visit: Iterable[str] = [t for t in query if t in common]
+        elif len(common) == 1:
+            visit = common
+        else:
+            visit = sorted(common, key=order.__getitem__)
+        parts: list[tuple[str, float]] = []
+        for token in visit:
+            freq = tf[token]
+            parts.append((token, idf[token] * freq * (BM25_K1 + 1.0) / (freq + norm)))
+        scores[runbook_id] = round4(sum(c for _t, c in parts))
+        contributions[runbook_id] = (tuple(parts) if len(parts) == 1
+                                     else tuple(sorted(parts, key=lambda p: (-p[1], p[0]))))
+    return _Similar(scores, contributions)
+
+
 # --------------------------------------------------------------------------- #
 # The shared preparation of B, C and D
 # --------------------------------------------------------------------------- #
@@ -1036,14 +1242,16 @@ class _Prepared:
     fallback_on: bool
     rules: MatchResult
     pool: tuple[MatchableRunbook, ...]
-    members: tuple[_Member, ...]
+    #: Every pool member in pool order; one that cannot be gated is an :class:`_Ungated`.
+    members: tuple[_Member | _Ungated, ...]
     exact: tuple[_Member, ...]  # in Rules' order
     fallback: MatchResult
     query: tuple[str, ...]
     similar: _Similar
 
     def member(self, runbook_id: str) -> _Member | None:
-        return next((m for m in self.members if m.runbook.id == runbook_id), None)
+        found = next((m for m in self.members if m.runbook.id == runbook_id), None)
+        return found.full() if isinstance(found, _Ungated) else found
 
 
 def _config_of(ctx: SelectionContext) -> Any:
@@ -1057,24 +1265,31 @@ def _config_of(ctx: SelectionContext) -> Any:
 def _prepare(inputs: SelectionInput, catalog: Sequence[MatchableRunbook], ctx: SelectionContext,
              rules: MatchResult | None = None) -> _Prepared:
     config = _config_of(ctx)
+    # Each runbook's compiled form, looked up once and read by Rules' match, the pool members,
+    # the fallback and Similar description alike (I13).
+    compiled = [(item, _selection_runbook(item.definition)) for item in catalog]
     if rules is None:
-        rules = match(inputs.facts, catalog, fallback=ctx.fallback)
+        rules = match_compiled(inputs.facts, [(item, sel.criteria) for item, sel in compiled],
+                               fallback=ctx.fallback)
     # Rules' evaluation of every runbook it matched, by object: the members reuse it.
     evaluations = {id(c.runbook): c.evaluation for c in rules.candidates}
-    present = [(item, present_criteria(item.definition.applies_when)) for item in catalog
-               if not item.definition.applies_when.always]
-    present = [(item, names) for item, names in present if names]
-    pool = tuple(item for item, _names in present)
+    present = [(item, sel) for item, sel in compiled
+               if not sel.criteria.always and sel.criteria.names]
+    pool = tuple(item for item, _sel in present)
     case_techniques = _case_techniques(inputs, config)
-    members = tuple(_member(item, inputs, config, case_techniques, evaluations.get(id(item)), names)
-                    for item, names in present)
+    case = _CaseView(inputs.facts, case_techniques)
+    members = tuple(_member(item, sel, case, evaluations.get(id(item))) for item, sel in present)
     by_id = {m.runbook.id: m for m in members}
     exact = tuple(by_id[c.runbook.id] for c in rules.candidates
                   if c.tier >= 1 and c.runbook.id in by_id and by_id[c.runbook.id].exact)
-    always = tuple(item for item in catalog if item.definition.applies_when.always)
-    fallback = match(inputs.facts, always, fallback=True) if ctx.fallback and always else MatchResult(None, None)
+    always = [(item, sel.criteria) for item, sel in compiled if sel.criteria.always]
+    fallback = (match_compiled(inputs.facts, always, fallback=True) if ctx.fallback and always
+                else MatchResult(None, None))
     query = query_tokens(inputs, config)
-    similar = _bm25(pool, query)
+    # Only a gated member's words are ever read (every reader filters on ``gated`` first), so
+    # Similar description scores those; the statistics still count the whole pool.
+    gated_ids = frozenset(m.runbook.id for m in members if m.gated)
+    similar = _bm25_compiled([(item.id, sel) for item, sel in present], query, scored=gated_ids)
     return _Prepared(inputs=inputs, config=config, fallback_on=ctx.fallback, rules=rules, pool=pool,
                      members=members, exact=exact, fallback=fallback, query=query, similar=similar)
 
@@ -1307,12 +1522,16 @@ class _AiPlan:
     code_candidate: Selection | None = None
 
 
-def _ai_plan(prep: _Prepared) -> _AiPlan:
+def _ai_plan(prep: _Prepared, *, scored: Selection | None = None,
+             similar: Selection | None = None) -> _AiPlan:
+    """D's code path on ``prep``. ``scored`` and ``similar`` are B's and C's selections on the same
+    preparation when the caller already made them (:func:`select_all`); they are made here
+    otherwise."""
     config = prep.config
     size = int(config.ai_shortlist_size)
     close_calls_only = bool(config.ai_close_calls_only)
-    scored = _select_scored(prep)
-    similar = _select_similar(prep)
+    scored = scored if scored is not None else _select_scored(prep)
+    similar = similar if similar is not None else _select_similar(prep)
     if prep.exact:
         b_pick = prep.member(scored.winner.id) if scored.winner is not None else None
         c_pick = prep.member(similar.winner.id) if similar.winner is not None else None
@@ -1375,8 +1594,9 @@ def _ai_choice_selection(prep: _Prepared, plan: _AiPlan, choice: str | None, con
                          shortlist=shortlist)
 
 
-def _select_ai(prep: _Prepared) -> Selection:
-    plan = _ai_plan(prep)
+def _select_ai(prep: _Prepared, *, scored: Selection | None = None,
+               similar: Selection | None = None) -> Selection:
+    plan = _ai_plan(prep, scored=scored, similar=similar)
     if plan.code_pick is not None:
         return replace(plan.code_pick, shortlist=tuple(m.runbook for m in plan.shortlist))
     shortlist = plan.shortlist
@@ -1465,15 +1685,19 @@ def select(inputs: SelectionInput, catalog: Iterable[MatchableRunbook], ctx: Sel
 
 def select_all(inputs: SelectionInput, catalog: Iterable[MatchableRunbook], ctx: SelectionContext,
                ) -> dict[str, Selection]:
-    """Every method's code path pick on one input, sharing one preparation (Compare)."""
+    """Every method's code path pick on one input, sharing one preparation (Compare): Rules'
+    match is the preparation's, and AI picks reads the Weighted score and Similar description
+    selections made here rather than making them again."""
     entries = tuple(catalog)
     prep = _prepare(inputs, entries, ctx)
     rules = _rules_selection(inputs, prep.rules)
+    scored = _select_scored(prep)
+    similar = _select_similar(prep)
     return {
         "rules": rules,
-        "scored": _with_handle(_select_scored(prep), prep),
-        "similar": _with_handle(_select_similar(prep), prep),
-        "ai_shortlist": _with_handle(_select_ai(prep), prep),
+        "scored": _with_handle(scored, prep),
+        "similar": _with_handle(similar, prep),
+        "ai_shortlist": _with_handle(_select_ai(prep, scored=scored, similar=similar), prep),
     }
 
 
