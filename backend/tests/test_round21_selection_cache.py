@@ -267,6 +267,46 @@ def test_a_compiled_runbook_leaves_few_objects_for_the_collector() -> None:
     assert added <= 6 * len(fresh), f"{added / len(fresh):.2f} tracked objects per runbook"
 
 
+def test_the_token_table_holds_a_bounded_amount_of_text() -> None:
+    """SIGNOFF I22 (PERF3-V3). The table that keeps each text's document tokens is bounded by
+    size, not only by count: texts as long as a Use when may be (5,000 characters) are tokenised
+    and not kept, and the most a full table can hold, 4,096 kept texts each as dense with tokens
+    as a kept text can be (a ligature that case folds to three letters, then a space), stays
+    under 24 MB, the keys included (17 MB here). Kept by count alone, 1,024 long texts held
+    82 MB."""
+    import itertools
+    import tracemalloc
+
+    words = ("".join(w) for w in itertools.product("bcdfghjklmnpqrtvwxz", repeat=3))
+    body = " ".join(itertools.islice(words, 1_250))  # 1,250 three-letter words, 4,999 characters
+
+    def long_text(i: int) -> str:  # as long as a Use when may be, each text new
+        return f"{i:06d} {body}"[:5_000]
+
+    def dense_text(i: int) -> str:  # 128 characters holding 62 tokens, each text new
+        return f"{i:05d} " + "\ufb03 " * 61
+
+    RS._kept_text_tokens.cache_clear()  # noqa: SLF001
+    gc.collect()
+    tracemalloc.start()
+    try:
+        start = tracemalloc.get_traced_memory()[0]
+        for i in range(1_024):
+            assert len(RS._document_words("", long_text(i), "", (), (), ())) > 1_000  # noqa: SLF001
+        gc.collect()
+        after_long = tracemalloc.get_traced_memory()[0] - start
+        for i in range(4_096):
+            assert len(RS._document_words("", dense_text(i), "", (), (), ())) == 62  # noqa: SLF001
+        gc.collect()
+        after_dense = tracemalloc.get_traced_memory()[0] - start
+    finally:
+        tracemalloc.stop()
+        RS._kept_text_tokens.cache_clear()  # noqa: SLF001
+    assert after_long < 2_000_000, f"{after_long / 1e6:.1f} MB held for long texts"
+    assert len(dense_text(0)) == RS._TEXT_TOKENS_MAX_CHARS  # noqa: SLF001 - the densest kept
+    assert 8_000_000 < after_dense < 24_000_000, f"{after_dense / 1e6:.1f} MB held at most"
+
+
 class _Reads:
     """A definition, or a model inside it, that records the path of every attribute read through
     it (``applies_when.rule_ids``)."""

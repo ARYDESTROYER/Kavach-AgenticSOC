@@ -1156,12 +1156,30 @@ def _document_words(title: str, summary: str, use_when: str, queries: Sequence[s
     return tuple(out[:DOC_MAX_TOKENS])
 
 
-@lru_cache(maxsize=4096)
-def _text_tokens(text: str) -> tuple[str, ...]:
-    """:func:`tokens` of one text, kept by text (SIGNOFF I22): a runbook whose summary or rules
-    changed tokenizes only what changed again, its title, Use when, queries and technique names
-    being texts it held before. Thread safe: ``lru_cache`` guards its own structure, and the value
-    is an immutable tuple."""
+#: The longest text :func:`_text_tokens` keeps (SIGNOFF I22, PERF3-V3); a longer one is
+#: tokenised again each time a runbook that holds it is compiled. A token is at least three
+#: letters or digits and two tokens are kept apart by another character, so a kept text holds
+#: at most 64 tokens whatever case folding makes of it, and the table at most
+#: :data:`_TEXT_TOKENS_MAX` texts: about 17 MB at worst, the keys included (9 MB for plain ASCII
+#: text), where texts of any length let 4,096 of them hold a few hundred.
+_TEXT_TOKENS_MAX_CHARS = 128
+_TEXT_TOKENS_MAX = 4096
+
+
+def _text_tokens(text: str) -> Sequence[str]:
+    """:func:`tokens` of one text, kept by text when it is no longer than
+    :data:`_TEXT_TOKENS_MAX_CHARS` (SIGNOFF I22): a runbook whose summary or rules changed
+    tokenises only what changed again, its title, short texts and technique names being texts it
+    held before."""
+    if len(text) > _TEXT_TOKENS_MAX_CHARS:
+        return tokens(text)
+    return _kept_text_tokens(text)
+
+
+@lru_cache(maxsize=_TEXT_TOKENS_MAX)
+def _kept_text_tokens(text: str) -> tuple[str, ...]:
+    """:func:`_text_tokens` of a short text, kept. Thread safe: ``lru_cache`` guards its own
+    structure, and the value is an immutable tuple."""
     return tuple(tokens(text))
 
 
