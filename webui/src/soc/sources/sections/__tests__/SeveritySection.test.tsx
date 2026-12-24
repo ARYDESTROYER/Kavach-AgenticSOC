@@ -252,7 +252,30 @@ describe('the Configuration tab on a source saved with both (I11, I12)', () => {
     vi.mocked(saveSourceAtomic).mockReset();
   });
 
-  const section = () => within(document.getElementById('severity') ?? document.body);
+  /**
+   * The Severity section's own element (SectionShell's `source-section-severity`, the region named
+   * Severity), with no fallback to the page (ruling I17): a section that is not there fails the
+   * query instead of widening it to sentences elsewhere on the page.
+   */
+  const section = () => within(screen.getByRole('region', { name: 'Severity' }));
+
+  it('reads only the Severity section, never a sentence elsewhere on the page (I17)', () => {
+    const stored = source({ severity_value_map: VALUES }, 10);
+    render(<PageHarness initial={stored} />);
+    const region = screen.getByRole('region', { name: 'Severity' });
+    expect(region).toHaveAttribute('id', 'source-section-severity');
+    // A decoy outside the section, holding a sentence the section does not show now.
+    const decoy = document.createElement('p');
+    decoy.textContent = REFUSED;
+    document.body.appendChild(decoy);
+    try {
+      expect(screen.getByText(REFUSED)).toBe(decoy);
+      expect(section().queryByText(REFUSED)).toBeNull();
+      expect(section().getByText(IGNORED)).toBeInTheDocument();
+    } finally {
+      decoy.remove();
+    }
+  });
 
   it('refuses a new value typed after the held one is cleared, with the server sentence', async () => {
     const stored = source({ severity_value_map: VALUES }, 10);
