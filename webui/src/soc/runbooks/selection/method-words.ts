@@ -62,7 +62,20 @@ export function methodLabel(value: unknown): string {
 export const CONTROL_LABEL = 'How a runbook is chosen';
 
 export const CONTROL_HELP =
-  'Applies to new investigations and new attachments. Runs already on a case keep the reason they were attached. Saving a different method ends running runbook trials.';
+  'Applies to new investigations and new attachments. Runs already on a case keep the reason they were attached.';
+
+/**
+ * After CONTROL_HELP while a method other than the current one can be chosen (SIGNOFF I4):
+ * only then can a save end trials.
+ */
+export const CONTROL_HELP_TRIALS = 'Saving a different method ends running runbook trials.';
+
+/**
+ * In place of CONTROL_HELP_TRIALS and the Demo notice while Rules is the only method that can
+ * be chosen (SIGNOFF W19 and I4): no choice, no save that ends a trial, nothing to hold in the
+ * Demo. Reword it, with UNAVAILABLE_REASON, when a method ships (RBS AS-BUILT section 39).
+ */
+export const ONLY_METHOD_LINE = 'Rules is the only method in this release, and Compare methods shows what the others would choose.';
 
 /** RBS-D24, word for word: Settings, the Why popover footer and the Help Center. */
 export const GUIDANCE_SENTENCE =
@@ -149,7 +162,8 @@ export const COMPARE_ROW = {
 
 /**
  * The Demo notice (SIGNOFF W2, which replaces the SPEC 9.1 refusal): a method chosen while
- * Demo Mode is on is held in the Demo session and never stored.
+ * Demo Mode is on is held in the Demo session and never stored. Shown only while a method
+ * other than the current one can be chosen (SIGNOFF I4).
  */
 export const DEMO_NOTICE =
   'The method you choose here lasts for this Demo session and changes nothing stored. New Demo cases follow it; the seeded Demo history keeps the runbooks Rules chose.';

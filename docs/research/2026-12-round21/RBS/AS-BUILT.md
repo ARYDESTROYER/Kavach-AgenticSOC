@@ -1460,5 +1460,11 @@ What follows, through the mechanisms already built for a held-back method:
   freeze and hash it, then run `test_gate_holdout2` (or a further holdout); when its pins show no
   miss, add it to `RUNBOOK_SELECTION_AVAILABLE_MODES`, `SELECTION_METHODS_AVAILABLE_FALLBACK` and
   `METHODS_OFFERED`, and reword `UNAVAILABLE_REASON`, the Help Center paragraph and the
-  configuration row. Tests of a chosen method use `make_selection_methods_available` and leave
-  the shipped tuple alone.
+  configuration row. Review the Settings copy in `method-words.ts` too (SIGNOFF I4):
+  `CONTROL_HELP` (now its first two sentences, with the trial-ending sentence split out as
+  `CONTROL_HELP_TRIALS`), `DEMO_NOTICE` and `ONLY_METHOD_LINE`. `SelectionCards.tsx` shows
+  `CONTROL_HELP_TRIALS` and `DEMO_NOTICE` only while a method other than the current one can
+  be chosen, and `ONLY_METHOD_LINE` otherwise, so offering a method brings the first two back
+  by itself; `ONLY_METHOD_LINE` names Rules, so reword it if a release ever offers a single
+  method other than Rules. Tests of a chosen method use `make_selection_methods_available` and
+  leave the shipped tuple alone.

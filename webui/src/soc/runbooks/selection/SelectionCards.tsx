@@ -14,6 +14,9 @@
  *   ends the trials after it, audited first (#2).
  * * Demo Mode (SIGNOFF W2): the cards stay live. A method chosen in the Demo is held in the
  *   Demo session and changes nothing stored; the Demo notice says so, and no trial ends.
+ * * The trial-ending sentence and the Demo notice show only while a method other than the
+ *   current one can be chosen (SIGNOFF I4). With Rules alone (W19) one line says so instead,
+ *   and the radio group's description reads that line.
  *
  * Nothing here decides a case (#3): a runbook never closes or escalates one.
  */
@@ -33,11 +36,13 @@ import {
   CARD_CHIPS,
   CONFIRM_CHECKING,
   CONTROL_HELP,
+  CONTROL_HELP_TRIALS,
   CONTROL_LABEL,
   DEFAULT_BADGE,
   DEMO_NOTICE,
   GUIDANCE_SENTENCE,
   METHOD_LABEL,
+  ONLY_METHOD_LINE,
   SELECTION_METHODS,
   SHARED_LINE,
   UNAVAILABLE_LABEL,
@@ -113,6 +118,7 @@ export function SelectionCards({
   const labelId = `${baseId}-label`;
   const helpId = `${baseId}-help`;
   const demoId = `${baseId}-demo`;
+  const onlyId = `${baseId}-only`;
   const errorId = `${baseId}-error`;
   const groupRef = React.useRef<HTMLDivElement | null>(null);
   // Focus returns to the chosen card's radio (the group itself takes no focus).
@@ -165,7 +171,10 @@ export function SelectionCards({
       });
   };
 
-  const describedBy = [helpId, demo ? demoId : null, error ? errorId : null].filter(Boolean).join(' ');
+  // A save can end trials, and the Demo can hold a choice, only while another method can be
+  // chosen (SIGNOFF I4); with Rules alone the one line says so (W19).
+  const choosable = available.some((method) => method !== value);
+  const describedBy = [helpId, choosable ? (demo ? demoId : null) : onlyId, error ? errorId : null].filter(Boolean).join(' ');
 
   return (
     <div className="space-y-3" data-selection-cards="">
@@ -174,10 +183,15 @@ export function SelectionCards({
           {CONTROL_LABEL}
         </p>
         <p id={helpId} className="mt-0.5 max-w-[42rem] text-sm text-muted-foreground">
-          {CONTROL_HELP}
+          {choosable ? `${CONTROL_HELP} ${CONTROL_HELP_TRIALS}` : CONTROL_HELP}
         </p>
+        {choosable ? null : (
+          <p id={onlyId} className="mt-0.5 max-w-[42rem] text-sm text-muted-foreground" data-selection-only-method="">
+            {ONLY_METHOD_LINE}
+          </p>
+        )}
       </div>
-      {demo ? (
+      {choosable && demo ? (
         <DemoNotice data-testid="selection-demo-notice">
           <span id={demoId}>{DEMO_NOTICE}</span>
         </DemoNotice>
