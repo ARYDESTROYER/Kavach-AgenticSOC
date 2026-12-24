@@ -631,3 +631,44 @@ def test_no_operator_doc_calls_an_earlier_line_the_current_one() -> None:
                 if pattern.search(text):
                     offenders.append(f"{page.relative_to(ROOT)}:{number}: {text.strip()[:120]}")
     assert not offenders, "\n".join(offenders)
+
+
+#: Sentences outside the release records that name the version the source carries, each as a
+#: pattern whose one group is that version. A version move updates every one of them; the Round
+#: 21 move to 0.2.2 missed five, which kept saying 0.2.1 (integration review REC-4). Sentences
+#: about the current Stable release (such as "Version 0.2.1 is Stable only when ...") name the
+#: release, not the source, and are not listed.
+SOURCE_VERSION_SENTENCES: tuple[tuple[str, str], ...] = (
+    ("docs/development/index.md", r"feature branch -> Testing -> main \(Stable\) -> v(\d+\.\d+\.\d+)"),
+    ("docs/development/index.md", r"Semantic Version \*\*(\d+\.\d+\.\d+)\*\*"),
+    ("docs/development/testing.md", r"before application version `v(\d+\.\d+\.\d+)` is tagged"),
+    ("docs/development/testing.md", r"the root `VERSION` \(`(\d+\.\d+\.\d+)`\) agrees"),
+    ("docs/development/design-system.md", r"Version \*\*(\d+\.\d+\.\d+) does not ship a design-system MCP server"),
+    ("docs/sources/support-matrix.md", r"live-vendor certification for Agentic SOC `(\d+\.\d+\.\d+)`"),
+    ("docs/ENVIRONMENT.md", r"\| `TLSOC_VERSION` \| `(\d+\.\d+\.\d+)` in `\.env\.example`"),
+)
+
+
+@pytest.mark.parametrize(("page", "pattern"), SOURCE_VERSION_SENTENCES)
+def test_the_pages_that_name_the_source_version_name_this_one(page: str, pattern: str) -> None:
+    text = (ROOT / page).read_text(encoding="utf-8")
+    found = re.findall(pattern, re.sub(r"\s+", " ", text))
+    assert found, f"{page}: the sentence {pattern!r} is gone; update this guard with it"
+    assert set(found) == {VERSION}, f"{page}: names {sorted(set(found))}, the source is {VERSION}"
+
+
+def test_the_environment_reference_gives_the_real_image_version_defaults() -> None:
+    """The ``TLSOC_VERSION`` row states what ``.env.example`` and both Compose files default to."""
+    env_example = (ROOT / ".env.example").read_text(encoding="utf-8")
+    env_value = re.search(r"^TLSOC_VERSION=(\S+)$", env_example, re.MULTILINE)
+    assert env_value and env_value.group(1) == VERSION
+    legacy = (ROOT / "deploy" / "docker-compose.tlsoc.yml").read_text(encoding="utf-8")
+    agnostic = (ROOT / "deploy" / "docker-compose.agnostic.yml").read_text(encoding="utf-8")
+    assert set(re.findall(r"\$\{TLSOC_VERSION:-([^}]+)\}", legacy)) == {VERSION}
+    assert set(re.findall(r"\$\{TLSOC_VERSION:-([^}]+)\}", agnostic)) == {"source"}
+    row = next(
+        line for line in (ROOT / "docs" / "ENVIRONMENT.md").read_text(encoding="utf-8").splitlines()
+        if line.startswith("| `TLSOC_VERSION` |")
+    )
+    assert f"`{VERSION}` in `.env.example` and the legacy ELK Compose file" in row
+    assert "`source` when unset in the agnostic Compose" in row
