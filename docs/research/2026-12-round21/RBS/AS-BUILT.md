@@ -2091,9 +2091,9 @@ history is not rewritten.
 
 * The named files (`test_runbook_selection_gate.py`, the 12 `test_round21_selection_*.py`,
   `test_runbook_match.py`, `test_runbook_match_preview.py`,
-  `test_runbook_selection_verdict_pressure.py` and `test_runbook_model.py`): **1,098 passed** on
-  `0d45d867`. `test_round21_selection_cache.py` alone: 41 passed (15 new: 11 of them the guard's
-  cases).
+  `test_runbook_selection_verdict_pressure.py` and `test_runbook_model.py`): **1,099 passed** on
+  this record's commit (1,098 on `0d45d867`, before `ee9b1c79` added one).
+  `test_round21_selection_cache.py` alone: 41 passed (15 new: 11 of them the guard's cases).
 * The first verifier's broad set (85 runbook, trial, selection, replay, Demo and pipeline files) and
   `test_route_auth_coverage.py`: **3,198 passed, 1 skipped**, 0 failed, on `0d45d867`.
 * Ruff with the CI's fatal rules over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`
