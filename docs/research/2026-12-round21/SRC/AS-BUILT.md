@@ -321,7 +321,11 @@ names the same command).
   read Critical, and CEF 4 to 6 fire the default routing severity signal), and a pushed event never
   reads Info; severity values are written as the stored scores so each vendor level reads as the
   band of its own name, and storing a push event's projected value (S20) stays in ROADMAP
-  (integration ruling I1); S3 list mode can miss files a service names out of
+  (integration ruling I1); a source an earlier build, or 0.2.0's source editor after a rollback,
+  saved with a ladder maximum beside its severity values keeps reading its events at the wrong
+  severity (every event Critical on a small ladder) until someone clears the ladder or removes the
+  values, because the stored pair is left as it is and no repair on load drops the ladder (NP-1);
+  S3 list mode can miss files a service names out of
   order; CloudTrail `eventID` is not the event identity; a GuardDuty update adds nothing to its
   case; the Entra, Defender and GuardDuty mappings cover common records only; Cisco ASA over UDP can
   lose messages while Agentic SOC restarts and is message only; the Windows preset's evidence list
@@ -720,11 +724,29 @@ was also accepted and applied after the map, so every event read Critical. Fixed
   maximum.") when a source that receives events would hold usable severity values beside a ladder
   maximum: on create and update (before the key check and again on the freshest stored copy; an
   omitted ladder keeps the stored one, an explicit `null` clears it), on `PUT /api/settings` with
-  the source's id, and on the parse preview (the draft's ladder, else the saved source's). The rule
-  is strict: a source stored with both by an earlier build of this round must drop one before its
-  next save. `test_map_then_ceiling` stays as normaliser arithmetic with its docstring saying so.
-  The Severity section disables the ladder field beside severity values with one sentence and
-  leaves out the last test's suggestion there; Remove enables it.
+  the source's id, and on the parse preview (the draft's ladder, else the saved source's).
+  `test_map_then_ceiling` stays as normaliser arithmetic with its docstring saying so. The
+  Severity section disables the ladder field beside severity values with one sentence and leaves
+  out the last test's suggestion there; Remove enables it.
+* **A source already holding both (NP-1, second round).** The verifier found that the strict rule
+  blocked every `PUT /api/settings`, a budget-only save included, every toggle and save of a source
+  stored with both, and its parse preview, while the Configuration tab disabled the field the
+  refusal asked to clear. 0.2.0's source editor keeps a source's config, severity values included,
+  and has a ladder field, so a rollback can write the pair. The rule now refuses only a write that
+  gives a source both, or changes either one or the type of a source that holds both, against the
+  stored copy, as `source_config_extras` leaves an unchanged value alone; the settings refusal
+  names the source ("Source 'cp' has severity values, which already read on the 0 to 100 scale, so
+  it cannot also have a severity ladder maximum. Remove its severity values or clear its ladder
+  maximum."); the parse preview reads a saved source as it stands (Critical, as its events are
+  stored); and the Severity section keeps a ladder an earlier version saved beside the values
+  enabled, with one sentence ("An earlier version saved this ladder maximum beside the severity
+  values. It is applied after them, so this source's events read at the wrong severity. Clear it,
+  or remove the severity values."), and keeps it enabled while it is cleared so focus stays. A
+  repair on load (drop the ladder in `config.py`, or ignore it in `ocsf/ecs.py` while a usable map
+  is present) would stop such a source reading Critical without a save; both files are outside
+  this track, so it is a known limitation (section 8). The Check Point warning and
+  `sources/presets.md` now say the CEF numbers read by the scale's names, with 9 and 10 Very-High
+  on the CEF scale and read Critical (NP-3).
 * **Pages.** `sources/feeds-mapping.md`, `sources/presets.md`, `sources/http-syslog.md` and the
   `422 source_severity_map_invalid` row of `reference/api.md` say what is read, including that a
   pushed event never reads Info and that a ladder of 10 reads CEF 7 and 8 as Critical; "so High
@@ -738,5 +760,8 @@ was also accepted and applied after the map, so every event read Critical. Fixed
   `test_receivers_severity_map.py` read the new values; Vitest `ParsePreviewPanel.severity` and
   `SeveritySection` cover the Console.
 * **Left for others.** The regenerated knowledge corpus and Console map (ruling I9); the
-  parse-preview row of `reference/api.md` and the severity ladder paragraph of `USAGE.md` (which
-  still says to declare a ladder for any source not on 0 to 100) are outside this track's files.
+  parse-preview row of `reference/api.md` (it does not list the per-event `level`) and the severity
+  ladder paragraph of `USAGE.md` (which still says to declare a ladder for any source not on 0 to
+  100, which a source with severity values now refuses) are outside this track's files (NP-2). The
+  presets paragraph of `reference/api.md` ("a value equal to the stored one is not checked again
+  unless the source's type changes") is true of the never-both rule too after NP-1.

@@ -148,15 +148,20 @@ move. A pull source refuses the key (`422 source_severity_map_invalid`).
 A source holds severity values or a ladder maximum, never both. The values are already on the 0
 to 100 scale, so a maximum applied after them would read every event as Critical. Creating or
 updating a source, `PUT /api/settings` and the parse preview answer `422
-source_severity_map_invalid` for a source that would hold both, and a preset with severity values
-(Check Point, Google Cloud, Azure and Suricata) leaves the maximum blank.
+source_severity_map_invalid` for a request that would give a source both, and a preset with
+severity values (Check Point, Google Cloud, Azure and Suricata) leaves the maximum blank. A source an
+earlier version saved with both, such as one given a ladder maximum while rolled back to 0.2.0, is
+left as it is: its other settings still save, but its events read at the wrong severity until you
+clear its ladder maximum or remove its severity values, and a save that changes either one, or
+its type, is refused while it would still hold both.
 
 In the Console, a push source's **Severity** section shows its severity values as a sentence
 ("Severity values: 1 reads as 50, 2 as 30, 3 as 10, anything else as 10.") with **Remove**, which
 clears the map at the next save. Beside the values the **Severity ladder maximum** field is
-disabled, with a sentence saying why; **Remove** enables it. A preset sets the values; there is
-no editor for the map in this release. A value the server refuses is shown on the Field mapping
-step, under the Severity section.
+disabled, with a sentence saying why; **Remove** enables it. A ladder maximum an earlier version
+saved beside the values stays editable, with a sentence saying to clear it. A preset sets the
+values; there is no editor for the map in this release. A value the server refuses is shown on the
+Field mapping step, under the Severity section.
 
 A pushed record whose own time cannot be read takes a time from the message, the queue's
 own time or the time it arrived; see
