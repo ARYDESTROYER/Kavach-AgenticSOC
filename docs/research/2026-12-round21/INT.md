@@ -422,3 +422,251 @@ Not run here: Bootstrap portability needs macOS Bash 3.2, which this sandbox lac
 does not touch `scripts/bootstrap-updater.sh` or its test; the release image builds need the
 container registries. The backend suite, Vitest, lint, the design gates, the type drift check and
 the Web UI build ran on `89b8aeba` (section 6), and `4fca531d` changes no code.
+
+## 10. Browser
+
+These checks ran on 2026-12-24 between 06:18 and 07:30 UTC on the merged tree at `a20b149a` (the
+lanes records head, whose code is `89b8aeba`'s) and, after the one fix they led to (`3d125c18`,
+below), again on `3d125c18` for everything the fix touches. They replace the "not run here" notes
+for the browser checks and the idle-machine timings in sections 6, 8 and 9.
+
+* **Machine.** Four CPUs and 15 GB, no other agent running: before the timing half the load
+  average read 0.06 to 0.33 and the only processes besides this session were the ones it started.
+* **Build.** `vite build` stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, the
+  40-character commit, an ISO time) into a scratch folder: 3,907 modules, no warnings, entry chunk
+  **310,261 B** on `a20b149a` and on `3d125c18` (section 7's figure).
+* **Demo.** A seeded Demo started from the round worktree (backend on 18751, its own development
+  server on 15751, unused), the build served by `vite preview` on 16751 against that backend,
+  signed in as the seeded Admin. The tours pass writes tour keys and consumes offers, so a fresh
+  Demo was started before the timing half. Every process was stopped afterwards.
+
+### 10.1 Accessibility and reduced motion
+
+The Round 19 `measure-smoothness.mjs` with `--axe --reduced-motion --no-timing`, both themes:
+**axe 0 violations on 34 pages and 12 overlays in each theme; reduced motion 0 non-identity
+samples and 0 CSS transform animations on 34 pages and 3 overlays in each theme.** After the fix,
+Chat and the overlays again read 0 and 0 in both themes.
+
+### 10.2 Tours
+
+`TOUR/measure-tours.mjs`, both themes at 1440 by 900 and 390 by 844: **28 runs, 144 steps, 0
+failures** (axe 0 inside every step, every ring on its anchor with no edge covered, no step over
+its target or the top bar, no layout shift from the tour, focus on every step title, every run
+ended on Done). Wave 3 read 140 steps; the four more are the chat tour's **This conversation**
+step (V-CON-1). Steps per run at 1440 and 390: Console 6 and 4, Triage a case 6 and 6, chat 6 and
+6, Logs 5 and 4, Sources 5 and 4, Runbooks 5 and 5, Hunts 5 and 5. The extras pass: Alt+2 and `]`
+from a triage step (the step stays), Escape in the chat composer (the step stays), reduced motion
+(no animation, transitions at the 0.000001 s rule), forced colours on the Console and triage tours
+(12 steps, no failure), 320 by 256 and 1280 by 450 (the step in view), the offer on Overview with
+Alt+T, and no offer on Chat at 390. After the fix the chat tour ran again: 4 runs, 24 steps, 0
+failures, with the Escape and phone offer extras passing.
+
+Outside the tour axe listed one finding twice (light and dark, 1440, Triage a case step 6, **Facts
+and questions**): `region` on `:root`. A probe found its node: the Diversity risk factor's Explain
+hover card, `data-state="closed"`, in its closing animation. The pointer rests where step 5's Next
+was until the script moves it onto the step, and the card that moves away uncovers the factor, so
+its hover line opens and is still closing when axe runs. TOUR's own pass recorded the same finding
+(`TOUR/MEASURE.md`). It is not a tour defect and not budgeted, but it shows a page fact: an Explain
+hover line is portalled outside the page's landmarks, so any open one reads as axe's best-practice
+`region` rule (the Explain kit is Round 16's, not this round's). Section 10.7 hands it on.
+
+### 10.3 Key guides
+
+`KGD/check-guides.mjs`, both themes: **22 of 22 checks pass.** The one failed load is the Demo
+Elasticsearch source's `GET /api/sources/demo-elastic/test` (`404`, the source has never been
+tested), which the check expects. With `--cls` (each touched page loaded cold three times per theme
+at 1440 by 900): worst **0.022** against 0.05 (Settings, Integrations, Enrichment); the source's
+Configuration tab, Secret keys and Alerting and notifications read 0.000.
+
+### 10.4 Loading language
+
+`UIL/measure-loading.mjs`, every API response held 1,400 ms and every lazy chunk 700 ms, 33 pages
+with the source page opened by its address (`source_page`), both themes at 1440 by 900 and 390 by
+844. Each cell is marks / words / page loaders / first-load CLS; budgets: marks at most 1, words at
+most 2, only the page's own route fallback, CLS at most 0.05.
+
+| Page | 1440 light | 1440 dark | 390 light | 390 dark |
+|---|---|---|---|---|
+| overview | 1 / 1 / overview / 0.000 | 1 / 1 / overview / 0.000 | 1 / 1 / overview / 0.027 | 1 / 1 / overview / 0.027 |
+| dashboards | 1 / 1 / dashboards / 0.018 | 1 / 1 / dashboards / 0.018 | 1 / 1 / dashboards / 0.000 | 1 / 1 / dashboards / 0.000 |
+| standup | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| cases | 1 / 2 / cases / 0.000 | 1 / 2 / cases / 0.000 | 1 / 2 / cases / 0.000 | 1 / 2 / cases / 0.000 |
+| case_manager | 1 / 1 / case_manager / 0.039 | 1 / 1 / case_manager / 0.039 | 1 / 1 / case_manager / 0.002 | 1 / 1 / case_manager / 0.001 |
+| campaigns | 1 / 2 / none / 0.000 | 1 / 2 / none / 0.000 | 1 / 2 / none / 0.000 | 1 / 2 / none / 0.000 |
+| logs | 1 / 1 / logs / 0.028 | 1 / 1 / logs / 0.028 | 1 / 1 / logs / 0.025 | 1 / 1 / logs / 0.025 |
+| chat | 1 / 1 / chat / 0.001 | 1 / 1 / chat / 0.001 | 1 / 1 / chat / 0.248 | 1 / 1 / chat / 0.244 |
+| investigate | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| reports | 1 / 1 / reports / 0.000 | 1 / 1 / reports / 0.000 | 1 / 1 / reports / 0.000 | 1 / 1 / reports / 0.000 |
+| hunts | 1 / 1 / hunts / 0.000 | 1 / 1 / hunts / 0.000 | 1 / 1 / hunts / 0.000 | 1 / 1 / hunts / 0.000 |
+| approvals | 1 / 1 / approvals / 0.001 | 1 / 1 / approvals / 0.001 | 1 / 1 / approvals / 0.023 | 1 / 1 / approvals / 0.023 |
+| knowledge | 1 / 1 / knowledge / 0.000 | 1 / 1 / knowledge / 0.000 | 1 / 1 / knowledge / 0.000 | 1 / 1 / knowledge / 0.000 |
+| runbooks | 1 / 1 / none / 0.007 | 1 / 1 / none / 0.007 | 1 / 1 / none / 0.038 | 1 / 1 / none / 0.038 |
+| memory | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| personas | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| metrics | 1 / 1 / metrics / 0.000 | 1 / 1 / metrics / 0.000 | 1 / 1 / metrics / 0.016 | 1 / 1 / metrics / 0.016 |
+| team | 1 / 1 / team / 0.000 | 1 / 1 / team / 0.000 | 1 / 1 / team / 0.003 | 1 / 1 / team / 0.003 |
+| effectiveness | 1 / 1 / none / 0.013 | 1 / 1 / none / 0.013 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| cost | 1 / 1 / none / 0.001 | 1 / 1 / none / 0.001 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| models | 1 / 1 / models / 0.000 | 1 / 1 / models / 0.000 | 1 / 1 / models / 0.000 | 1 / 1 / models / 0.000 |
+| baseline | 1 / 1 / baseline / 0.000 | 1 / 1 / baseline / 0.000 | 1 / 1 / baseline / 0.000 | 1 / 1 / baseline / 0.000 |
+| batchjobs | 1 / 1 / batchjobs / 0.000 | 1 / 1 / batchjobs / 0.000 | 1 / 1 / batchjobs / 0.000 | 1 / 1 / batchjobs / 0.000 |
+| inbox | 1 / 1 / inbox / 0.000 | 1 / 1 / inbox / 0.000 | 1 / 1 / inbox / 0.000 | 1 / 1 / inbox / 0.000 |
+| whats_new | 0 / 0 / none / 0.000 | 0 / 0 / none / 0.000 | 0 / 0 / none / 0.000 | 0 / 0 / none / 0.000 |
+| sources | 1 / 2 / sources / 0.004 | 1 / 2 / sources / 0.004 | 1 / 1 / sources / 0.000 | 1 / 1 / sources / 0.000 |
+| source_page | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| audit | 1 / 1 / audit / 0.002 | 1 / 1 / audit / 0.002 | 1 / 1 / audit / 0.007 | 1 / 1 / audit / 0.007 |
+| tuning | 1 / 1 / tuning / 0.010 | 1 / 1 / tuning / 0.010 | 1 / 1 / tuning / 0.016 | 1 / 1 / tuning / 0.016 |
+| settings | 1 / 1 / settings / 0.000 | 1 / 1 / settings / 0.000 | 1 / 1 / settings / 0.009 | 1 / 1 / settings / 0.009 |
+| users | 1 / 1 / none / 0.001 | 1 / 1 / none / 0.001 | 1 / 1 / none / 0.001 | 1 / 1 / none / 0.001 |
+| roles | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| account | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+
+At 1440 every budget passes in both themes (worst CLS 0.039, Case Manager). At 390 every budget
+passes except **Chat: CLS 0.248 (light) and 0.244 (dark) against 0.05**, the reading UIL handed on
+(`UIL/AS-BUILT.md`, "Chat at phone width"). No page shows a chained loader and none more than one
+moving mark; `source_page` reads 1 / 1 / none / 0.000 at both sizes (its route chunk is already
+loaded when the script opens it, so no route fallback is drawn).
+
+**The Chat fix (`3d125c18`).** UIL's note put the shift down to a reserved box shorter than the
+cards. A probe at 390 by 844 with every API response held 1,400 ms found otherwise: the reserve and
+the cards are both 336 px, but for about 0.4 s while the conversation list is unread
+(`readPending`) the stack is waiting and its body drew no grid box at all, because `StartBody`
+rendered the reserve only while the cards' read was loading. The bottom anchored docked start drew
+the greeting 376 px low, then lifted it to its place when the read started (the shift's source:
+the head's box from y 546 to 170). The body now lays out the unseen reserve while waiting too, and
+the capability line keeps its two lines then (`reserveCatchUp`), as UIL 7.2 describes for
+`readPending` ("laid out but unseen"). The new
+`webui/src/soc/chat/starters/__tests__/start-reserve.read-pending.test.tsx` fails on the old code
+(no reserve while the list is unread) and passes after; the chat folder's 173 files (2,549 tests),
+`tsc --noEmit`, eslint on the three files and the three copy guards pass. On the rebuilt Console
+Chat reads **0.002 and 0.002 at 390** and 0.001 and 0.001 at 1440, with 1 mark, 1 word and only its
+own route fallback; the probe shows the head at its final place from its first frame.
+
+### 10.5 Timing on the idle machine
+
+The Round 19 `measure-smoothness.mjs` with `--runs 5`, both themes, 1x CPU, the Demo column
+(medians of five runs; each cell light / dark; INP only where the script interacts):
+
+| Page | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP |
+|---|---|---|---|---|---|---|---|
+| overview | 358 / 285 | 83 / 54 | 140 / 130 | 0.000 / 0.000 | 63 / 0 | 13 / 0 |  |
+| dashboards | 124 / 110 | 36 / 34 | 42 / 37 | 0.000 / 0.018 | 0 / 0 | 0 / 0 |  |
+| standup | 246 / 247 | 62 / 63 | 68 / 75 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| cases | 287 / 211 | 104 / 88 | 126 / 110 | 0.000 / 0.000 | 77 / 59 | 27 / 9 | 88 / 88 |
+| case_manager | 219 / 203 | 61 / 57 | 141 / 165 | 0.023 / 0.023 | 0 / 0 | 0 / 0 | 64 / 56 |
+| campaigns | 166 / 124 | 49 / 46 | 52 / 50 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| logs | 288 / 294 | 43 / 45 | 110 / 96 | 0.000 / 0.000 | 0 / 0 | 0 / 0 | 112 / 104 |
+| chat | 206 / 173 | 49 / 49 | 52 / 53 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| investigate | 149 / 160 | 35 / 35 | 38 / 37 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| reports | 160 / 144 | 42 / 48 | 45 / 51 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| hunts | 174 / 165 | 41 / 40 | 52 / 52 | 0.000 / 0.000 | 0 / 0 | 0 / 0 | 40 / 40 |
+| approvals | 139 / 134 | 34 / 36 | 37 / 38 | 0.001 / 0.001 | 0 / 0 | 0 / 0 |  |
+| knowledge | 221 / 203 | 66 / 72 | 80 / 96 | 0.000 / 0.000 | 68 / 65 | 18 / 15 |  |
+| runbooks | 205 / 230 | 45 / 47 | 76 / 67 | 0.012 / 0.007 | 0 / 0 | 0 / 0 |  |
+| memory | 124 / 155 | 35 / 35 | 40 / 38 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| personas | 144 / 126 | 32 / 34 | 36 / 37 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| metrics | 180 / 178 | 52 / 50 | 67 / 66 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| team | 133 / 128 | 46 / 34 | 50 / 37 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| effectiveness | 214 / 194 | 43 / 40 | 49 / 45 | 0.002 / 0.002 | 0 / 0 | 0 / 0 |  |
+| cost | 147 / 170 | 52 / 40 | 56 / 51 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| models | 182 / 157 | 47 / 44 | 57 / 48 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| baseline | 134 / 116 | 33 / 33 | 37 / 36 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| jobs | 147 / 121 | 43 / 35 | 46 / 38 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| inbox | 137 / 153 | 33 / 35 | 37 / 38 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| whats_new | 92 / 96 | 32 / 33 | 35 / 42 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| sources | 226 / 185 | 53 / 48 | 66 / 58 | 0.004 / 0.004 | 0 / 0 | 0 / 0 |  |
+| audit | 184 / 152 | 52 / 51 | 69 / 68 | 0.001 / 0.001 | 0 / 0 | 0 / 0 |  |
+| tuning | 220 / 174 | 42 / 46 | 52 / 51 | 0.010 / 0.010 | 0 / 0 | 0 / 0 |  |
+| settings | 155 / 132 | 34 / 33 | 41 / 41 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| settings_rules | 161 / 159 | 40 / 31 | 48 / 37 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| users | 169 / 156 | 40 / 39 | 44 / 42 | 0.001 / 0.001 | 0 / 0 | 0 / 0 |  |
+| roles | 188 / 174 | 41 / 43 | 46 / 48 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| docs | 77 / 79 | 34 / 34 | 37 / 37 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| account | 198 / 214 | 69 / 70 | 74 / 74 | 0.000 / 0.000 | 64 / 55 | 14 / 5 |  |
+
+**One budget reads over: Cases, light, route header 104 ms against the UIX budget of 100.** Three
+repeats of the Cases page, light, five runs each, read 90, 84 and 83 ms (cold ready 237, 238 and
+212 ms; route ready 105, 100 and 105 ms), so it sits at the budget's edge rather than over it.
+Every other UIX budget and every "every page" budget passes: Overview's cold ready reads 358 and
+285 against 500, Cases' INP 88 against 120, Logs' INP 112 and 104 against 200 (its owner's
+budget), Case Manager's CLS 0.023 against its 0.1. After the fix Chat reads cold 244 and 196 ms,
+route header 48 and 47 ms, route ready 54 and 53 ms, CLS 0.
+
+The scale column (`--scale`: 2,000 cases cloned from the Demo's with seed 19 and 500 audit rows a
+page, through request interception), on the five pages it changes, both themes:
+
+| Page | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP |
+|---|---|---|---|---|---|---|---|
+| overview | 423 / 416 | 58 / 58 | 142 / 129 | 0.000 / 0.000 | 53 / 0 | 3 / 0 |  |
+| standup | 337 / 348 | 64 / 63 | 70 / 70 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| cases | 314 / 312 | 84 / 81 | 117 / 115 | 0.000 / 0.000 | 74 / 78 | 24 / 28 | 80 / 88 |
+| case_manager | 337 / 330 | 81 / 81 | 142 / 144 | 0.023 / 0.023 | 0 / 0 | 0 / 0 | 56 / 56 |
+| audit | 233 / 233 | 65 / 63 | 110 / 128 | 0.001 / 0.001 | 0 / 0 | 0 / 0 | 80 / 72 |
+
+Every scale reading is inside its budget on this machine: the cold loads 233 to 423 ms (400, and
+500 for Overview; Case Manager's owner budget 600), Cases' INP 80 and 88 against 120. On the
+Round 20 release tree the 0.2.1 known limitations recorded 452 to 655 ms for the scale cold loads
+of Overview, Standup, Cases, Investigate and Audit and 587 to 683 ms for Case Manager's, on a
+machine where the Round 19 build read about the same or slower in the same hour.
+
+### 10.6 Runbook selection timings (RBS D-20)
+
+D-20 asks for the selection timings again on an idle machine (`RBS/AS-BUILT.md`; SPEC 11's design
+target: B, C and D's code path at most 4 ms at the 95th percentile per case on a 212-runbook
+catalogue with the document cache warm; the case Compare under 10 ms; a 500-case match preview
+under one method at most 2.5 s; Settings Compare over 500 cases and four methods at most 3 s). A
+scratch script reused the CI test's catalogue and inputs (`test_round21_selection_perf.py`: the 12
+built-ins and 200 synthetic runbooks, 120 inputs, the cache warmed on 10), timing each call in the
+process's CPU time and in wall time, three rounds, with the Demo stopped (load 0.06). CPU and wall
+time agree within 0.05 ms.
+
+| Measure | p50 (three rounds) | p95 (three rounds) | Target |
+|---|---|---|---|
+| Every method's code path together (`select_all`, the case Compare) | 6.35, 6.38, 6.36 ms | 6.68, 6.73, 6.68 ms | 4 ms p95 for B, C and D; 10 ms for the case Compare |
+| Rules alone (`select`) | 2.41 ms each round | 2.46, 2.47, 2.46 ms | "well under 1 ms" |
+| Weighted score alone | 5.80, 5.80, 5.81 ms | 6.03, 6.00, 5.97 ms | 4 ms |
+| Similar description alone | 5.74, 5.73, 5.71 ms | 5.90, 5.92, 5.89 ms | 4 ms |
+| AI picks alone (its code path) | 6.17, 6.16, 6.14 ms | 6.47, 6.45, 6.40 ms | 4 ms |
+
+| Measure | Three runs | Target |
+|---|---|---|
+| Settings Compare, 500 cases, four methods (`compare_cases`) | 3.68, 3.64, 3.69 s | 3 s |
+| Match preview, 500 cases, Weighted score (`_match_preview_cases`) | 3.27, 3.34, 3.25 s | 2.5 s |
+
+The idle machine roughly halves the busy machine's figures (p50 8.7 to 11.4 ms and p95 12.9 to
+13.4 ms per case, Settings Compare 5.6 to 6.4 s), but **the design targets are still missed**:
+per case 6.7 ms against 4 ms (an upper bound for B, C and D alone, since `select_all` includes
+the Rules match the methods share and B, C and D's own part cannot be timed apart; each method
+alone, with its own preparation, reads 5.9 to 6.5 ms), Settings Compare 3.6 to 3.7 s against 3 s
+and the match preview 3.3 s against 2.5 s. The case Compare (6.4 ms) meets its 10 ms. The CI
+bounds pass: `test_round21_selection_perf.py`, 4 passed in 10 s (one case under 20 ms, 500 cases
+and four methods under 10 s, no event loop gap over 100 ms during a 500-case preview, the
+cancelled request's slot).
+
+### 10.7 Budgets read over, and what is handed on
+
+| Check | Reading | Budget | Outcome |
+|---|---|---|---|
+| Chat at 390 by 844, first-load CLS (UIL) | 0.248 light, 0.244 dark | 0.05 | fixed in `3d125c18`: 0.002 and 0.002 |
+| Cases, light, route header (smoothness) | 104 ms (full run); 90, 84 and 83 ms on three repeats | 100 ms | at the budget's edge, no change |
+| Selection per case, every method's path, p95 (D-20) | 6.68 to 6.73 ms | 4 ms | still over on an idle machine |
+| Weighted score alone, p95 (D-20) | 5.97 to 6.03 ms | 4 ms | still over |
+| Settings Compare, 500 cases (D-20) | 3.64 to 3.69 s | 3 s | still over |
+| Match preview, 500 cases, Weighted score (D-20) | 3.25 to 3.34 s | 2.5 s | still over |
+
+For REC:
+
+* **Known limitations.** The D-20 limitation ("slower than its design target on a busy machine")
+  should say the targets are missed on an idle machine too, with the figures above. Rules is the
+  only method a person can choose in this release (I4), so the readings a person meets are Settings
+  Compare over 500 cases (3.6 to 3.7 s) and a match preview under another method (3.3 s); the per
+  case figures matter before any other method ships.
+* **The Explain hover line and `region`.** An open Explain hover line sits outside the page's
+  landmarks and reads as axe's best-practice `region` rule; no budgeted check opens one. A known
+  limitation or a ROADMAP item (for example a landmark or a role on the hover card's content) needs
+  a ruling; it predates Round 21.
+* **UIL's record.** `UIL/AS-BUILT.md`'s "Chat at phone width" note is superseded by section 10.4:
+  the cause was the missing reserve while the list was unread, fixed in `3d125c18`.
+* **Entry ledger.** `3d125c18` adds 0 B to the entry (310,261 B, the row in `ENTRY-LEDGER.md`).
+* **Not run here**: the image builds (the registries are blocked). Everything else W23 lists has
+  now run on the merged tree.
