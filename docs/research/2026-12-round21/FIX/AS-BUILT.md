@@ -385,3 +385,14 @@ under rulings I2, I3 and I8 of `../SIGNOFF.md`. Commits `57acc7eb` to `54234fb2`
 The knowledge corpus is not regenerated here (ruling I9): `build_app_knowledge --check` reports
 the two changed pages, which the merge step regenerates. Section 1's "two filter aggregations"
 for C24 and C8 still holds; the C24 one now carries the per-index buckets.
+
+### Second round
+
+The verifier of `0232b78c` confirmed all five and found three new problems in the C24 change,
+each fixed with a test that fails before it (commits `9fcc6598` to `09825060`).
+
+| Id | Resolution |
+|---|---|
+| V-INGEST-1 | When every one of the 100 index buckets belongs to another feed or to an ignored one and more indices hold future-dated events, C24 now reads "More than 100 indices of {p} hold events dated in the future. The 100 counted all belong to another feed or to an ignored one, so polling may hold back events from {p} that are not counted here." (it read "more than one count reads"). The Console's C24 view no longer returns early on a zero count when `at_least` is set: the count reads "none counted, some may be held" and the per-feed table is drawn, so the evidence never says a flat 0 under that summary. A backend overflow fixture (100 carve-out indices ahead, one owned index in the remainder) and a Console case pin it. |
+| V-INGEST-2 | C8 reads the whole pattern and C24 only what polling reads, so C8's "See Future-dated events." could send the reader to a check that passes. C8 now says "Future-dated events counts the ones polling holds back.", true on either basis. A test pairs C8 and C24 on a scope filter fixture and on an IGNORE carve-out. |
+| V-INGEST-3 | Both Help Center pages said a carve-out's events are not counted. On a data stream the poll matches feeds against the backing index's own name, so it reads a carve-out and C24 counts it. `docs/sources/pull.md` now says so with a link to the data stream known limitation, and `docs/operations/troubleshooting.md` links to that paragraph. A test pins that every paragraph saying a carve-out is not counted also names the data stream case. |
