@@ -407,35 +407,64 @@ failed in about one run of its file in five because the second search's window e
 millisecond the first search's index list was fetched in (a probe of the failing runs showed
 both at the same epoch millisecond, under 1 ms apart). `log_explore.index_list_with_time` kept a
 cached list unless it was fetched before the window's end, so in that millisecond it served a
-list read before the new index existed: a real, if narrow, stale read. A cached list now
-answers only when it was fetched in a later millisecond than the window's end; a list the call
-has just read still answers at once (the caller took the end, capped at now, before the call),
-so one search never reads it twice, which is why the earlier `fetched <= fresh_after_ms` attempt
-made the file worse. Two tests hold the clock on one millisecond and fail before: the search
-case misses the new index, and the direct case pins one read for the call that reads and a
-second for the cached list. The file then passed 50 runs of 50 alone and 50 of 50 with its
-neighbours in the suite's order (`test_rule_catalog.py`, the file, `test_rule_summary.py`), and
-the 21 files that read the list (record kinds, the Logs explorer, chat, hunts, investigator
-logs) 706 of 706 three times.
+list read before the new index existed: a real, if narrow, stale read. A cached list now answers
+only when it was fetched in a later millisecond than the window's end; a list the call has just
+read still answers at once (the caller took the end, capped at now, before the call), so one
+connector search never reads it twice, which is why the earlier `fetched <= fresh_after_ms`
+attempt made the file worse. The hunt path is the one exception: when `source_kind_indices` read
+the list in the window end's own millisecond, the feed rule scopes read it once more, one more
+metadata call (the comment in `hunt_targets.py` says so). Two tests hold the clock on one
+millisecond and fail before: the search case misses the new index, and the direct case pins one
+read for the call that reads and a second for the cached list. The file then passed 50 runs of
+50 alone and 50 of 50 with its neighbours in the suite's order (`test_rule_catalog.py`, the
+file, `test_rule_summary.py`), and the 21 files that read the list (record kinds, the Logs
+explorer, chat, hunts, investigator logs) 706 of 706 three times.
 
 **I25** (the Console). The `InvestigationReads` act warning came from an effect that closed
 every disclosure when a run's reads arrived, which left one render for after the rows were on
 screen; under load it landed after the test's last wait, while axe ran, and the run picker's
 item text updated outside act (four `SelectItemText` warnings). The same effect drew a newly
-picked run's rows once with the old run's disclosures open. The reset now happens in the
-render that draws the run. A new case checks every commit while it picks another run whose
-first row has the same key (two stale commits before, none after); a scratch probe that lets
-the wait end before React's next task reproduced the four warnings before the fix and none
-after. The sweep ran the files that run axe right after rows that load (a find or a wait) or
-that render a lazy chunk (59 files), 30 times with stderr captured: 28 runs printed nothing
-(967 tests), and in the other two a test timed out at 5 s on the loaded machine (load average 5
-to 10 on four processors), once in the Hunts axe case alone and once in
-`CaseDetail.structure.test.tsx`, where the timed-out test's work went on into the next test and
-printed act warnings there. An earlier, wider pass saw the same in
-`overview.drilldown.depth.test.tsx`. No file warned without a timed-out test before it: the six
-files involved, run 30 times together on a quiet machine, printed nothing (88 of 88 each time),
-so no other change was made. `npm run test:strict` then passed three times in a row with no
-byte on stderr, 12,931 passed and 29 skipped in 1,079 files each time.
+picked run's rows once with the old run's disclosures open. The reset now happens in the render
+that draws the run. A new case checks every commit while it picks another run whose first row
+has the same key (two stale commits before, none after); a scratch probe that lets the wait end
+before React's next task reproduced the four warnings before the fix and none after. The sweep
+ran the files that run axe right after rows that load (a find or a wait) or that render a lazy
+chunk (59 files), 30 times with stderr captured: 28 runs printed nothing (967 tests), and in the
+other two a test timed out at 5 s on the loaded machine (load average 5 to 10 on four
+processors), once in the Hunts axe case alone and once in `CaseDetail.structure.test.tsx`, where
+the timed-out test's work went on into the next test and printed act warnings there. An earlier,
+wider pass saw the same in `overview.drilldown.depth.test.tsx`. In those 30 runs no file warned
+without a timed-out test before it, and the six files involved, run 30 times together on a quiet
+machine, printed nothing (88 of 88 each time). That loop missed five siblings, which only show
+when React's scheduler yields after each task, as it does on a loaded machine. The verifier
+found the first two with an accelerant that moves the clock 6 ms on every read; a narrower one
+that moves only the scheduler's clock (so no timing test breaks) run over the whole suite found
+the rest. Each case moved on, or paused outside act, before a second read or a render after the
+first had landed, and that render's Radix or Recharts updates then warned. The Case Manager
+Event activity axe case ran axe while the side-by-side queue was still opening its first case,
+which re-renders the view menu's trigger (V-FLAKE-1). The drill-down case of
+`overview.trends.test.tsx` slept 350 ms while the panel's rows and source filter arrived (the
+verifier had set this file aside as a clock artefact, but it passed 11 of 11 under that
+accelerant and warns the same with only the scheduler's clock moved). B23 of
+`spec-independent-drilldown.test.tsx` paused 50 ms while the swapped metric's page and its live
+region announcement arrived. The Start runbook In trial axe case ran axe while the best match's
+phases were read and the radio group took its tab stop. The Hunts Metrics axe cases ran axe
+while Leads per day drew its axes from the reports read. Each case now waits inside the async
+wrapper for its settled page: the opened case, the three rows, the completeness badge and the
+announcement, the Phases list and the tab stop, the drawn axis. With the scheduler's clock moved
+and three busy processes the old cases warned in 5, 3, 1, 1 and 4 runs of 10 and the new ones in
+none of 10; with Testing Library's drain removed every old case warned in 3 of 3 and no new one
+did (the trend case, run on its own, prints one notice that a lazy chunk of the tiles finished
+loading, which the earlier cases load when the file runs whole). Without the drain, four other
+Event activity cases and the first trend case also warn: they end on their last wait, so the
+late render meets the teardown; with the drain kept they printed nothing in any loaded run, and
+they were left as they are. The whole suite under the scheduler-only accelerant then printed no
+act warning (12,909 passed). Under it 22 or 23 tests in 19 files fail instead, most on a lookup
+or an assertion that reads what has not been drawn yet, a set that shifts a little from run to
+run; none has failed in a strict run, none is in a file this track touched, and they are left
+for the integrator as a list in the track's report. `npm run test:strict` then passed three
+times in a row with no byte on stderr, 12,931 passed and 29 skipped in 1,079 files each time, in
+735, 626 and 692 s.
 
 **I26**. The idle half hour sat in the files that call
 `runbook_runs.wait_for_background_lookups` and ended when the last of them did. Its registry of
