@@ -203,6 +203,46 @@ def test_a_reloaded_catalogue_is_not_compiled_again() -> None:
     assert RS._SELECTION_CACHE.builds == builds[1] + 1  # noqa: SLF001
 
 
+def _new_content(entries: Any, marker: str) -> tuple[MatchableRunbook, ...]:
+    """``entries`` decoded again with content no runbook has had: a rule id that names no case
+    added to every Applies when and ``marker`` to every summary."""
+    out = []
+    for e in entries:
+        definition = e.definition.model_copy(deep=True)
+        definition.applies_when.rule_ids.append(f"never_{marker}")
+        definition.summary = f"{definition.summary} {marker}"
+        out.append(MatchableRunbook(id=e.id, version=e.version, definition=definition,
+                                    origin=e.origin, published_at=e.published_at))
+    return tuple(out)
+
+
+def test_a_compiled_runbook_leaves_few_objects_for_the_collector() -> None:
+    """SIGNOFF I22 (PERF2-V2). Under definition churn every compiled runbook stays alive in the
+    caches, so every object it holds that the cyclic collector tracks is one more for each full
+    collection to visit and one more towards the next. Compiling a runbook new to the process
+    through both caches leaves at most eight such objects per runbook (the two entries, the two
+    compiled forms, the read-only document counts and the document's term set; the I13 caches
+    left 44: each entry's copied lists, its tuple, its own callback closure and cell, and the
+    compiled forms' frozensets): a snapshot is a tuple of atomic values, the entries of a cache
+    share one callback, and a compiled form holds dictionaries of keys and shared sets."""
+    entries = perf._catalogue()  # noqa: SLF001
+    for item in _new_content(entries, "warm"):  # the shared sets and factors exist already
+        RS._selection_runbook(item.definition)  # noqa: SLF001
+    fresh = _new_content(entries, "fresh")
+    RM._CRITERIA_CACHE.clear()  # noqa: SLF001
+    RS._SELECTION_CACHE.clear()  # noqa: SLF001
+    gc.collect()
+    gc.collect()
+    before = len(gc.get_objects())
+    for item in fresh:
+        RS._selection_runbook(item.definition)  # noqa: SLF001
+    gc.collect()
+    gc.collect()
+    added = len(gc.get_objects()) - before
+    assert RS._SELECTION_CACHE.builds and len(RS._SELECTION_CACHE) == len(fresh)  # noqa: SLF001
+    assert added <= 8 * len(fresh), f"{added / len(fresh):.2f} tracked objects per runbook"
+
+
 class _Reads:
     """A definition, or a model inside it, that records the path of every attribute read through
     it (``applies_when.rule_ids``)."""

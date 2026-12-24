@@ -570,17 +570,46 @@ DEFINITION_CACHE_MAX = 4096
 #: the Demo overlay fit many times over).
 DEFINITION_CONTENT_MAX = 1024
 _ABSENT = object()
+#: The small sets compiled forms compare with ``isdisjoint`` (a runbook's entity types, its
+#: techniques' base ids and tactics), one object per distinct value (:func:`_shared_set`).
+_SHARED_SETS: dict[frozenset[Any], frozenset[Any]] = {}
+_SHARED_SETS_MAX = 4096
 
 
-def _kept(snapshot: tuple[Any, ...]) -> tuple[Any, ...]:
-    """``snapshot`` as an entry keeps it: every list copied, so a later edit made in place to the
-    definition's own list is seen when the two are compared by value."""
-    return tuple([list(v) if isinstance(v, list) else v for v in snapshot])
+def _shared_set(values: Iterable[Any]) -> frozenset[Any]:
+    """``frozenset(values)``, the same object for every compiled form whose set holds the same
+    values (a frozenset is immutable, so sharing it changes nothing a reader sees). Few runbooks
+    differ in these sets, so a catalogue holds a handful of them for the collector to track
+    rather than one per runbook. Bounded by :data:`_SHARED_SETS_MAX`, emptied when full."""
+    found = frozenset(values)
+    shared = _SHARED_SETS.get(found)
+    if shared is not None:
+        return shared
+    if len(_SHARED_SETS) >= _SHARED_SETS_MAX:
+        _SHARED_SETS.clear()
+    return _SHARED_SETS.setdefault(found, found)
 
 
-def _content_key(snapshot: tuple[Any, ...]) -> tuple[Any, ...]:
-    """``snapshot`` as a dictionary key: every list as a tuple."""
-    return tuple([tuple(v) if isinstance(v, list) else v for v in snapshot])
+def _keys(values: Iterable[Any]) -> dict[Any, None]:
+    """``values`` as a dictionary of keys, for a compiled form that only asks whether a value is
+    one of them (``value in keys``, as fast as a frozenset's): a dictionary of text keys is one
+    the cyclic collector never tracks, where a frozenset is always tracked (SIGNOFF I22). Never
+    written to after it is built."""
+    return dict.fromkeys(values)
+
+
+class _Entry(weakref.ref):
+    """One :class:`DefinitionCache` entry: a weak reference to the definition that also holds
+    the definition's ``id`` (``key``), the snapshot the value was built from (``kept``) and the
+    value. It is the one object an entry adds that the cyclic collector tracks: the snapshot is
+    a tuple of atomic values and tuples of them, which the collector stops tracking at its first
+    pass, and the callback that removes the entry when its definition is collected is one
+    function per cache, not a closure per entry (SIGNOFF I22)."""
+
+    __slots__ = ("key", "kept", "value")
+    key: int
+    kept: tuple[Any, ...]
+    value: Any
 
 
 class DefinitionCache(Generic[_K, _V]):
@@ -589,37 +618,42 @@ class DefinitionCache(Generic[_K, _V]):
 
     The key is the object itself (its ``id``, checked through a weak reference, so a new object
     that later takes the same address is never served a dead one's value, and an entry goes when
-    its definition is collected). Each entry also keeps the values the build read (``snapshot``,
-    every list copied), compared with the definition's on every read, by value: a definition
-    whose field is assigned a new value, or whose list is edited in place (appended to, an item
-    replaced, emptied), is built again.
+    its definition is collected). Each entry also keeps the values the build read (``snapshot``),
+    compared with the definition's on every read, by value: a definition whose field is assigned
+    a new value, or whose list is edited in place (appended to, an item replaced, emptied), is
+    built again. ``snapshot`` returns those values as immutable copies, every list as a tuple of
+    its items, so an edit made in place to the definition's list is seen when its next snapshot
+    is compared with the one kept (SIGNOFF I22: a tuple of atomic values is one object the cyclic
+    collector stops tracking, where a copied list stays tracked for as long as the entry lives).
 
     ``by_content``: a definition seen for the first time whose snapshot equals, by value, one
     already built (a catalogue decoded again after a library write, the Demo overlay's copies,
-    a replay cell's catalogue) is given that value instead of building it again. This is right
-    only while the build reads nothing its snapshot leaves out; the two production caches name
-    every field they read (``tests/test_round21_selection_cache.py`` holds the build's reads to
-    the snapshot's), and a cache whose snapshot is partial leaves ``by_content`` off. The values
-    are immutable and computed from the content alone, so a value shared between two definitions
-    tells neither anything it does not already hold. Bounded by :data:`DEFINITION_CACHE_MAX`
-    definitions and :data:`DEFINITION_CONTENT_MAX` contents, each table emptied when full.
+    a replay cell's catalogue) is given that value instead of building it again; the snapshot is
+    the content table's key. This is right only while the build reads nothing its snapshot
+    leaves out; the two production caches name every field they read
+    (``tests/test_round21_selection_cache.py`` holds the build's reads to the snapshot's), and a
+    cache whose snapshot is partial leaves ``by_content`` off. The values are immutable and
+    computed from the content alone, so a value shared between two definitions tells neither
+    anything it does not already hold. Bounded by :data:`DEFINITION_CACHE_MAX` definitions and
+    :data:`DEFINITION_CONTENT_MAX` contents, each table emptied when full.
 
-    Safe to use from the event loop and the selection worker threads at once: every read and
-    write is one dictionary operation, which is atomic, the values are immutable, and a race
-    only builds a value twice or drops an entry, which is a miss, never a wrong answer. A value
-    goes into the content table only when the definition still holds, after the build, what it
-    held before, so a definition edited while it is built never files its value under the
-    content it no longer has."""
+    Safe to use from the event loop and the selection worker threads at once on the CPython the
+    backend ships (SIGNOFF I23): every read and write is one dictionary operation, which is
+    atomic, the values are immutable, and a race only builds a value twice or drops an entry,
+    which is a miss, never a wrong answer. A value goes into the content table only when the
+    definition still holds, after the build, what it held before, so a definition edited while
+    it is built never files its value under the content it no longer has."""
 
     __slots__ = ("_build", "_snapshot", "_entries", "_max", "_by_content", "_content",
-                 "_content_max", "builds")
+                 "_content_max", "_gone", "builds")
 
     def __init__(self, build: Callable[[_K], _V], snapshot: Callable[[_K], tuple[Any, ...]],
                  max_entries: int = DEFINITION_CACHE_MAX, *, by_content: bool = False,
                  content_max: int = DEFINITION_CONTENT_MAX) -> None:
         self._build = build
         self._snapshot = snapshot
-        self._entries: dict[int, tuple[Any, tuple[Any, ...], _V]] = {}
+        entries: dict[int, _Entry] = {}
+        self._entries = entries
         self._max = max_entries
         self._by_content = by_content
         self._content: dict[tuple[Any, ...], _V] = {}
@@ -627,39 +661,43 @@ class DefinitionCache(Generic[_K, _V]):
         #: How many values were built (a test counts them).
         self.builds = 0
 
+        def gone(entry: _Entry) -> None:
+            """The definition of ``entry`` was collected: its entry goes, unless the key already
+            holds a newer one (a new object at the same address)."""
+            if entries.get(entry.key) is entry:
+                entries.pop(entry.key, None)
+
+        self._gone = gone
+
     def get(self, definition: _K) -> _V:
         key = id(definition)
         snapshot = self._snapshot(definition)
         entry = self._entries.get(key)
-        if entry is not None and entry[0]() is definition and entry[1] == snapshot:
-            return entry[2]
-        kept = _kept(snapshot)
-        content_key: tuple[Any, ...] | None = None
+        if entry is not None and entry() is definition and entry.kept == snapshot:
+            return entry.value
+        shared = self._by_content
         value: Any = _ABSENT
-        if self._by_content:
-            content_key = _content_key(snapshot)
+        if shared:
             try:
-                value = self._content.get(content_key, _ABSENT)
+                value = self._content.get(snapshot, _ABSENT)
             except TypeError:  # a value that cannot be hashed: this definition skips the layer
-                content_key = None
+                shared = False
         if value is _ABSENT:
             value = self._build(definition)
             self.builds += 1
-            if content_key is not None and self._snapshot(definition) == kept:
+            if shared and self._snapshot(definition) == snapshot:
                 content = self._content
                 if len(content) >= self._content_max:
                     content.clear()
-                content[content_key] = value
+                content[snapshot] = value
         entries = self._entries
         if len(entries) >= self._max:
             entries.clear()
-
-        def _gone(ref: Any, key: int = key) -> None:
-            current = entries.get(key)
-            if current is not None and current[0] is ref:
-                entries.pop(key, None)
-
-        entries[key] = (weakref.ref(definition, _gone), kept, value)
+        entry = _Entry(definition, self._gone)
+        entry.key = key
+        entry.kept = snapshot
+        entry.value = value
+        entries[key] = entry
         return value
 
     def __len__(self) -> int:
@@ -671,11 +709,12 @@ class DefinitionCache(Generic[_K, _V]):
 
 
 def _criteria_snapshot(definition: Any) -> tuple[Any, ...]:
-    """Every value :class:`CompiledCriteria` is built from: each field of ``applies_when``
-    (compared by value, so equal values give an equal build)."""
+    """Every value :class:`CompiledCriteria` is built from: each field of ``applies_when``, every
+    list as a tuple of its items (compared by value, so equal values give an equal build)."""
     aw = definition.applies_when
-    return (aw.rule_ids, aw.mitre, aw.entity_types, aw.severity_at_least, aw.sources,
-            aw.verdicts, aw.statuses, aw.any_tags, aw.min_event_count, aw.always)
+    return (tuple(aw.rule_ids), tuple(aw.mitre), tuple(aw.entity_types), aw.severity_at_least,
+            tuple(aw.sources), tuple(aw.verdicts), tuple(aw.statuses), tuple(aw.any_tags),
+            aw.min_event_count, aw.always)
 
 
 @dataclass(frozen=True, eq=False)
@@ -684,22 +723,25 @@ class CompiledCriteria:
     (:func:`compiled_criteria`): the criteria it states, in :data:`CRITERIA_ORDER`, and each
     criterion's expected values in the form a comparison needs. :func:`_matches_tier` decides
     from these exactly what :func:`evaluate` decides; :func:`evaluate` still builds every
-    explanation."""
+    explanation. A value only ever looked up (``value in``) is a dictionary of keys
+    (:func:`_keys`) and a set compared with ``isdisjoint`` a shared frozenset
+    (:func:`_shared_set`), so the collector tracks as few objects per runbook as Python allows
+    (SIGNOFF I22); none of them is written to after it is built."""
 
     names: tuple[str, ...]
     always: bool
-    rule_literals: frozenset[str]
+    rule_literals: Mapping[str, None]
     rule_literal_list: tuple[str, ...]
     rule_patterns: tuple[str, ...]
-    mitre_ids: frozenset[str]
-    mitre_parents: frozenset[str]
+    mitre_ids: Mapping[str, None]
+    mitre_parents: Mapping[str, None]
     entity_types: frozenset[str]
     severity_rank: int
-    source_ids: frozenset[str]
-    source_types: frozenset[str]
+    source_ids: Mapping[str, None]
+    source_types: Mapping[str, None]
     verdicts: tuple[str, ...]
     statuses: tuple[str, ...]
-    tags: frozenset[str]
+    tags: Mapping[str, None]
     min_event_count: int
     has_rule_ids: bool
 
@@ -709,24 +751,24 @@ def _compile_criteria(definition: Any) -> CompiledCriteria:
     wanted = [r.strip() for r in aw.rule_ids if r and r.strip()]
     literals, patterns = split_rule_entries(wanted)
     mitre_wanted = [t.strip().upper() for t in aw.mitre if t and t.strip()]
-    mitre_ids = frozenset(t for t in (technique_id(w) for w in mitre_wanted) if t is not None)
+    mitre_ids = _keys(t for t in (technique_id(w) for w in mitre_wanted) if t is not None)
     sources = [s.strip() for s in aw.sources]
     return CompiledCriteria(
         names=tuple(present_criteria(aw)),
         always=bool(aw.always),
-        rule_literals=frozenset(v for v in literals if isinstance(v, str)),
+        rule_literals=_keys(v for v in literals if isinstance(v, str)),
         rule_literal_list=tuple(literals),
         rule_patterns=tuple(patterns),
         mitre_ids=mitre_ids,
-        mitre_parents=frozenset(t for t in mitre_ids if "." not in t),
-        entity_types=frozenset(aw.entity_types),
+        mitre_parents=_keys(t for t in mitre_ids if "." not in t),
+        entity_types=_shared_set(aw.entity_types),
         severity_rank=(_SEVERITY_RANK[aw.severity_at_least or "info"]
                        if aw.severity_at_least is not None else 0),
-        source_ids=frozenset(s for s in sources if s and not s.startswith("type:")),
-        source_types=frozenset(s[5:] for s in sources if s.startswith("type:")),
+        source_ids=_keys(s for s in sources if s and not s.startswith("type:")),
+        source_types=_keys(s[5:] for s in sources if s.startswith("type:")),
         verdicts=tuple(aw.verdicts),
         statuses=tuple(s.strip() for s in aw.statuses),
-        tags=frozenset(t.strip().casefold() for t in aw.any_tags if t.strip()),
+        tags=_keys(t.strip().casefold() for t in aw.any_tags if t.strip()),
         min_event_count=int(aw.min_event_count or 0),
         has_rule_ids=bool(aw.rule_ids),
     )
@@ -1056,7 +1098,8 @@ def match(
     Each runbook is first decided on its compiled criteria (:func:`compiled_criteria`,
     :func:`_matches_tier`), which never builds an explanation; only a runbook that matches is
     evaluated in full, so the result is :func:`evaluate`'s for every candidate."""
-    return match_compiled(facts, [(item, compiled_criteria(item.definition)) for item in catalog],
+    compiled = _CRITERIA_CACHE.get  # compiled_criteria without its own call frame, per runbook
+    return match_compiled(facts, [(item, compiled(item.definition)) for item in catalog],
                           fallback=fallback)
 
 

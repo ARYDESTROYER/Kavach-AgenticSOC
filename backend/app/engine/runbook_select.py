@@ -71,7 +71,8 @@ from .runbook_match import (
     MatchResult,
     _CaseProbe,
     _check,
-    _criteria_snapshot,
+    _keys,
+    _shared_set,
     case_facts_from_case,
     case_facts_from_cluster,
     compiled_criteria,
@@ -798,13 +799,32 @@ def _technique_factor(case_techniques: Sequence[tuple[str, str]], runbook_techni
     return best
 
 
-@lru_cache(maxsize=4096)
-def _rule_split(rule_ids: tuple[str, ...]) -> tuple[frozenset[str], tuple[str, ...]]:
+def _rule_split(rule_ids: Iterable[str]) -> tuple[Mapping[str, None], tuple[str, ...]]:
     """A runbook's rule ids as the rule factor compares them (:func:`_scored_member`): the
-    literals under :func:`norm_rule` and the ``pattern:`` entries. A case rule value is a rule hit
-    when its :func:`norm_rule` form is one of the literals or a pattern matches it."""
+    literals under :func:`norm_rule` (a dictionary of keys, which the cyclic collector never
+    tracks, SIGNOFF I22) and the ``pattern:`` entries. A case rule value is a rule hit when its
+    :func:`norm_rule` form is one of the literals or a pattern matches it. Called once per
+    compiled runbook (:func:`_compile_selection`), so it keeps no cache of its own."""
     literals, patterns = split_rule_entries(rule_ids)
-    return frozenset(norm_rule(r) for r in literals) - {""}, tuple(patterns)
+    wanted = _keys(norm_rule(r) for r in literals)
+    wanted.pop("", None)
+    return wanted, tuple(patterns)
+
+
+#: The priority factor of each priority, one object per value (a factor is immutable): a
+#: catalogue then holds at most 101 of them for the collector to track, not one per runbook.
+_PRIORITY_FACTORS: dict[int, _Factor] = {}
+_PRIORITY_FACTORS_MAX = 1024
+
+
+def _priority_factor(priority: int) -> _Factor:
+    found = _PRIORITY_FACTORS.get(priority)
+    if found is None:
+        if len(_PRIORITY_FACTORS) >= _PRIORITY_FACTORS_MAX:
+            _PRIORITY_FACTORS.clear()
+        found = _PRIORITY_FACTORS.setdefault(
+            priority, _Factor("priority", round4(priority / PRIORITY_DIVISOR), str(priority)))
+    return found
 
 
 _EVIDENCE_FACTORS = frozenset({"rule", "applies_when", "technique", "technique_family", "tactic"})
@@ -831,11 +851,14 @@ class _SelectionRunbook:
     :data:`runbook_match.CRITERIA_ORDER`, its rule ids as :func:`_rule_split` gives them, its
     techniques with their base ids and tactics (so a runbook that shares nothing with a case is
     known to earn no technique factor without the search), its priority factor and its document
-    for Similar description (the token counts, the length and the set of terms)."""
+    for Similar description (the token counts, the length and the set of terms). As in
+    :class:`runbook_match.CompiledCriteria`, a value only looked up is a dictionary of keys and a
+    small set compared with ``isdisjoint`` a shared frozenset, so the collector tracks few objects
+    per runbook (SIGNOFF I22); nothing in it is written to after it is built."""
 
     criteria: CompiledCriteria
     gate_names: tuple[str, ...]
-    rule_wanted: frozenset[str]
+    rule_wanted: Mapping[str, None]
     rule_patterns: tuple[str, ...]
     techniques: tuple[str, ...]
     technique_bases: frozenset[str]
@@ -849,11 +872,17 @@ class _SelectionRunbook:
 
 def _selection_snapshot(definition: Any) -> tuple[Any, ...]:
     """Every value :class:`_SelectionRunbook` is built from (compared by value, so equal values
-    give an equal build): Applies when's fields and the header's techniques, priority, title,
-    summary, Use when and retrieval queries."""
-    return (*_criteria_snapshot(definition), definition.mitre, definition.priority,
+    give an equal build): Applies when's fields, as :func:`runbook_match._criteria_snapshot`
+    gives them (written out here rather than called, as this is read for every runbook on
+    every case), and the header's techniques, priority, title, summary, Use when and retrieval
+    queries, every list as a tuple of its items. The header's two lists are read as the build
+    reads them (``or ()``), so a ``None`` there snapshots as an empty list does."""
+    aw = definition.applies_when
+    return (tuple(aw.rule_ids), tuple(aw.mitre), tuple(aw.entity_types), aw.severity_at_least,
+            tuple(aw.sources), tuple(aw.verdicts), tuple(aw.statuses), tuple(aw.any_tags),
+            aw.min_event_count, aw.always, tuple(definition.mitre or ()), definition.priority,
             definition.title, definition.summary, definition.use_when,
-            definition.retrieval_queries)
+            tuple(definition.retrieval_queries or ()))
 
 
 def _compile_selection(definition: Any) -> _SelectionRunbook:
@@ -862,23 +891,25 @@ def _compile_selection(definition: Any) -> _SelectionRunbook:
 
     aw = definition.applies_when
     criteria = compiled_criteria(definition)
-    wanted, patterns = _rule_split(tuple(aw.rule_ids))
+    wanted, patterns = _rule_split(aw.rule_ids)
     techniques = _runbook_techniques(definition)
     priority = int(definition.priority)
     toks = _document_words(definition.title, definition.summary, definition.use_when,
                            tuple(definition.retrieval_queries or ()), tuple(aw.rule_ids or ()),
                            techniques)
-    tf = dict(Counter(toks))
+    # Built from the counter's items, not copied from the counter itself, so the counts are a
+    # dictionary the collector never tracks (the same keys, in the same order).
+    tf = dict(Counter(toks).items())
     return _SelectionRunbook(
         criteria=criteria,
         gate_names=tuple(name for name in criteria.names if name in _GATE_CRITERIA),
         rule_wanted=wanted,
         rule_patterns=patterns,
         techniques=techniques,
-        technique_bases=frozenset(t.split(".")[0] for t in techniques),
-        technique_tactics=frozenset(tactic for t in techniques for tactic in _tactics_of(t)),
+        technique_bases=_shared_set(t.split(".")[0] for t in techniques),
+        technique_tactics=_shared_set(tactic for t in techniques for tactic in _tactics_of(t)),
         tactics_by_technique=tuple(_tactics_of(t) for t in techniques),
-        priority_factor=_Factor("priority", round4(priority / PRIORITY_DIVISOR), str(priority)),
+        priority_factor=_priority_factor(priority),
         doc_tf=MappingProxyType(tf),  # read only: one value may serve several definitions
         doc_length=len(toks),
         doc_terms=frozenset(tf),
