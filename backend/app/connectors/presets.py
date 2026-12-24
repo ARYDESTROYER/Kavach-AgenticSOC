@@ -284,7 +284,28 @@ def _fluent_bit_http() -> PresetLink:
                       publisher="Fluent Bit documentation")
 
 
-_CEF_NUMBERS: dict[str, float] = {str(n): float(n * 10) for n in range(11)}
+#: Severity values are written as the score a push event is stored at (integration ruling
+#: I1). A push event keeps its OCSF level's score, so on the one product ladder
+#: (``engine/priority.py``, 74/48/22/8) a value below 15 is stored at 10 and reads Low, 15 to
+#: 39 at 30 (Medium), 40 to 69 at 50 (High) and 70 or more at 75 or 90 (Critical). No value
+#: reads Info in this release. Each map sends a vendor's level to the band of its own name;
+#: ``tests/test_preset_severity_bands.py`` pins every key from the receiver to the routing signal.
+_LOW, _MEDIUM, _HIGH, _CRITICAL, _CRITICAL_TOP = 10.0, 30.0, 50.0, 75.0, 90.0
+
+
+def _cef_number_score(n: int) -> float:
+    """The CEF scale's names for its numbers: 0 to 3 Low, 4 to 6 Medium, 7 and 8 High, and
+    9 and 10 Very-High, the top of the scale, which reads Critical."""
+    if n <= 3:
+        return _LOW
+    if n <= 6:
+        return _MEDIUM
+    if n <= 8:
+        return _HIGH
+    return _CRITICAL
+
+
+_CEF_NUMBERS: dict[str, float] = {str(n): _cef_number_score(n) for n in range(11)}
 
 PRESETS: tuple[ConnectorPreset, ...] = (
     # ------------------------------------------------------------------ Firewalls
@@ -338,8 +359,8 @@ PRESETS: tuple[ConnectorPreset, ...] = (
             "protocol": "tcp", "port": 5516, "framing": "auto", "format_hint": "cef",
             "severity_value_map": {
                 **_CEF_NUMBERS,
-                "unknown": 0.0, "informational": 10.0, "low": 30.0, "medium": 50.0,
-                "high": 75.0, "very-high": 90.0, "critical": 100.0,
+                "unknown": _LOW, "informational": _LOW, "low": _LOW, "medium": _MEDIUM,
+                "high": _HIGH, "very-high": _CRITICAL, "critical": _CRITICAL_TOP,
             },
         },
         role="events",
@@ -352,8 +373,12 @@ PRESETS: tuple[ConnectorPreset, ...] = (
             ("For TLS, add `encrypted true` with `ca-cert` and `client-cert`, and set this listener's "
              "protocol to TLS with a client CA."),
         ),
-        warnings=("Check Point sends its severity as a word, such as High or Very-High. "
-                  "This preset reads those words and the numbers 0 to 10.",),
+        warnings=(
+            ("Check Point sends its severity as a word, such as High or Very-High. Low, Medium and High "
+             "read as those levels, Very-High and Critical as Critical, and Unknown and Informational as Low."),
+            ("The numbers 0 to 10 read as the CEF scale names them: 0 to 3 as Low, 4 to 6 as Medium, "
+             "7 and 8 as High, and 9 and 10 as Critical."),
+        ),
         sample=("<134>1 2026-12-22T10:00:00Z cp-mgmt CheckPoint 1234 - - CEF:0|Check Point|"
                 "VPN-1 & FireWall-1|Check Point|Log|Drop|High|act=Drop rt=1797933600000 "
                 "src=198.51.100.7 dst=10.0.0.5 spt=50123 dpt=3389 proto=6 suser=alice dvchost=cp-gw1"),
@@ -635,8 +660,8 @@ PRESETS: tuple[ConnectorPreset, ...] = (
         config={
             "format_hint": "json",
             "severity_value_map": {
-                "default": 0.0, "debug": 0.0, "info": 10.0, "notice": 10.0, "warning": 50.0,
-                "error": 75.0, "critical": 90.0, "alert": 90.0, "emergency": 100.0,
+                "default": _LOW, "debug": _LOW, "info": _LOW, "notice": _LOW, "warning": _MEDIUM,
+                "error": _HIGH, "critical": _CRITICAL, "alert": _CRITICAL_TOP, "emergency": _CRITICAL_TOP,
             },
         },
         field_mapping={
@@ -689,8 +714,8 @@ PRESETS: tuple[ConnectorPreset, ...] = (
             "format_hint": "json",
             "records_path": "records",
             "severity_value_map": {
-                "verbose": 0.0, "informational": 10.0, "information": 10.0, "warning": 50.0,
-                "error": 75.0, "critical": 90.0,
+                "verbose": _LOW, "informational": _LOW, "information": _LOW, "warning": _MEDIUM,
+                "error": _HIGH, "critical": _CRITICAL_TOP,
             },
         },
         field_mapping={
@@ -738,7 +763,7 @@ PRESETS: tuple[ConnectorPreset, ...] = (
         config={
             "auth_mode": "bearer",
             "format_hint": "ndjson",
-            "severity_value_map": {"1": 75.0, "2": 50.0, "3": 30.0, "*": 10.0},
+            "severity_value_map": {"1": _HIGH, "2": _MEDIUM, "3": _LOW, "*": _LOW},
         },
         field_mapping={
             "rule_field": "alert.signature_id",
@@ -756,8 +781,8 @@ PRESETS: tuple[ConnectorPreset, ...] = (
              "by this source's token. " + _HTTP_TLS),
         ),
         warnings=(
-            ("Suricata priority 1 is the highest. This preset reads 1 as High, 2 as Medium, 3 as Low and "
-             "anything else as Informational."),
+            ("Suricata priority 1 is the highest. This preset reads 1 as High, 2 as Medium, and 3 or "
+             "anything else as Low."),
             ("Without the types list or the grep filter, flow, DNS and other records also arrive and are "
              "stored as events without a rule."),
         ),
