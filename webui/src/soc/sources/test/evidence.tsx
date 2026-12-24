@@ -435,7 +435,9 @@ function C16View({ ev }: { ev: Ev }) {
  * time, and the latest (integration ruling I3: the server counts what polling holds back, each
  * index once, with "at least" when more than 100 indices hold such events). A feed reads by its
  * name on the page when the host passes the feeds, else by its id (plain text). A stored check
- * (no evidence) draws nothing; a pass (none ahead) draws its caption only.
+ * (no evidence) draws nothing; a pass (none ahead) draws its caption only. When the server
+ * counted none but could not count every index, the count reads "none counted, some may be
+ * held", never a flat 0 (integration verifier V-INGEST-1).
  */
 function C24View({ ev, feeds = [] }: { ev: Ev; feeds?: readonly { id: string; label: string }[] }) {
   const t = useTimeFormat();
@@ -443,8 +445,13 @@ function C24View({ ev, feeds = [] }: { ev: Ev; feeds?: readonly { id: string; la
   if (ev.future_total == null && !Array.isArray(ev.feeds)) return null;
   // Feeds by the names the page shows them under, else their id (SRC2 X12).
   const feedName = (id: string) => feeds.find((f) => f.id === id)?.label || id;
+  // A count the server could not finish is a lower bound; none counted is not none held.
+  const held = (count: unknown, atLeast: unknown) => {
+    if (!atLeast) return n(count);
+    return Number(count) ? `at least ${n(count)}` : 'none counted, some may be held';
+  };
   // Nothing ahead: the caption says so, without a table of zeros.
-  if (!Number(ev.future_total)) {
+  if (!Number(ev.future_total) && !ev.at_least) {
     return (
       <p className="text-xs text-muted-foreground" data-testid="c24-evidence">
         Events held back until their time: <span className="tabular-nums text-foreground">0</span>
@@ -454,8 +461,7 @@ function C24View({ ev, feeds = [] }: { ev: Ev; feeds?: readonly { id: string; la
   const rows = arr(ev.feeds).map((f) => [
     feedName(text(f.feed_id)) || 'All data',
     <span key="n" className="tabular-nums">
-      {f.at_least ? 'at least ' : ''}
-      {n(f.future)}
+      {held(f.future, f.at_least)}
     </span>,
     f.latest ? t.dayTime(text(f.latest)) : 'none',
   ]);
@@ -463,10 +469,7 @@ function C24View({ ev, feeds = [] }: { ev: Ev; feeds?: readonly { id: string; la
     <div className="space-y-1.5" data-testid="c24-evidence">
       <p className="text-xs text-muted-foreground">
         Events held back until their time:{' '}
-        <span className="tabular-nums text-foreground">
-          {ev.at_least ? 'at least ' : ''}
-          {n(ev.future_total)}
-        </span>
+        <span className="tabular-nums text-foreground">{held(ev.future_total, ev.at_least)}</span>
       </p>
       <EvidenceTable caption="Events polling holds back until their time, per feed" head={['Feed', 'Events', 'Latest']} rows={rows} />
     </div>

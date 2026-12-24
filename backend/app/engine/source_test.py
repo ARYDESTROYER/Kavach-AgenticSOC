@@ -2339,9 +2339,11 @@ def _c24(ctx: _DataContext) -> SourceTestCheck:
                              None))
             continue
         if future <= 0:
-            # Every one of the 100 indices counted is left out, and more hold such events.
-            findings.append(("info", f"More than 100 indices of {p} hold events dated in the future, more than "
-                                     "one count reads, so some that polling reads may be among them.",
+            # Every one of the 100 indices counted belongs to another feed or a carve-out, and
+            # more indices hold such events (integration verifier V-INGEST-1).
+            findings.append(("info", f"More than 100 indices of {p} hold events dated in the future. The 100 "
+                                     "counted all belong to another feed or to an ignored one, so polling may "
+                                     f"hold back events from {p} that are not counted here.",
                              FUTURE_REMEDIATION))
             continue
         ahead = ahead_text(((latest or ctx.now) - ctx.now) / 1000.0)

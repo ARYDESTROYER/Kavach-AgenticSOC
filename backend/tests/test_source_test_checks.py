@@ -956,6 +956,39 @@ async def test_c24_counts_an_index_once_and_says_at_least_when_buckets_overflow(
                                 "the latest counted is 1 hour ahead.")
 
 
+async def test_c24_says_what_it_could_not_count_when_every_counted_index_belongs_elsewhere() -> None:
+    """Integration verifier V-INGEST-1: the 100 index buckets C24 reads all belong to the
+    IGNORE carve-out, and one more index, which the broad feed owns, holds a future-dated
+    event the buckets leave out. C24 counts none and says polling may hold back events it
+    could not count; its evidence is a lower bound ("at least"), never a flat 0."""
+    client = InMemoryESClient()
+    client.log_date_fields = {"@timestamp"}
+    for i in range(100):
+        for j in range(2):
+            client.add_log(f"logs-noisy-{i:03d}", _doc(-60 - j), doc_id=f"n{i}-{j}")
+    client.add_log("logs-events-1", _doc(-90), doc_id="e1")
+    original = client.search_logs
+
+    async def overflowing(pattern: str, body: dict[str, Any]) -> dict[str, Any]:
+        resp = await original(pattern, body)
+        node = ((resp or {}).get("aggregations") or {}).get("future", {}).get("by_index")
+        if isinstance(node, dict):
+            node["sum_other_doc_count"] = 201 - sum(int(b["doc_count"]) for b in node.get("buckets") or [])
+        return resp
+
+    client.search_logs = overflowing  # type: ignore[method-assign]
+    feeds = [{"pattern": "logs-*", "role": "events"}, {"pattern": "logs-noisy*", "role": "ignore"}]
+    r = await _run(_target(client, _saved({"index_patterns": feeds})), "data", check="C24")
+    c24 = _c(r, "C24")
+    assert c24.status == "info"
+    assert c24.summary == ("More than 100 indices of 'logs-*' hold events dated in the future. The 100 "
+                           "counted all belong to another feed or to an ignored one, so polling may hold "
+                           "back events from 'logs-*' that are not counted here.")
+    assert c24.remediation == st.FUTURE_REMEDIATION
+    assert c24.evidence["future_total"] == 0 and c24.evidence["at_least"] is True
+    assert c24.evidence["feeds"] == [{"feed_id": "logs", "future": 0, "latest": None, "at_least": True}]
+
+
 async def test_c24_reruns_alone(es) -> None:
     r = await _run(_target(es, _saved()), "data", check="C24")
     assert list(r["by"]) == ["C24"]

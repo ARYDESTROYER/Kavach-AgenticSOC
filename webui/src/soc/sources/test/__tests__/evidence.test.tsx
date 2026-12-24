@@ -139,6 +139,26 @@ describe('C24 and C16 in the words of each check (FIX-X1, FIX-X2)', () => {
     expect(table).toHaveTextContent('at least 100');
   });
 
+  it('never says 0 when the server counted none but could not count every index (V-INGEST-1)', () => {
+    render(
+      <CheckEvidence
+        check={data('C24', {
+          future_total: 0,
+          at_least: true,
+          slack_seconds: 60,
+          feeds: [{ feed_id: 'fw', future: 0, latest: null, at_least: true }],
+        })}
+      />,
+    );
+    const line = screen.getByTestId('c24-evidence');
+    expect(line).toHaveTextContent('Events held back until their time: none counted, some may be held');
+    expect(line).not.toHaveTextContent(/time: 0/);
+    const table = screen.getByRole('table', { name: 'Events polling holds back until their time, per feed' });
+    expect(table).toHaveTextContent('fw');
+    expect(table).toHaveTextContent('none counted');
+    expect(table).not.toHaveTextContent('at least 0');
+  });
+
   it('draws nothing for a stored check, which keeps no evidence', () => {
     const { container } = render(<CheckEvidence check={data('C24', {})} />);
     expect(container).toBeEmptyDOMElement();
