@@ -10,8 +10,13 @@ CPU time and in wall time:
 * per case, the same two ways with the catalogue decoded again for every case (new definition
   objects with the same content, as after a library write, under the Demo overlay or in a replay
   cell) and with every runbook new to the process for every case (its content never seen, as on
-  the first case after a restart or after every runbook changed); the copies are made before the
-  clock starts;
+  the first case after a restart or after every runbook changed: a marker added to every summary
+  and a rule id that names no case added to every runbook's Applies when, so neither the
+  compiled Applies when nor the rest is shared with an earlier copy); the copies are made before
+  the clock starts and each is released right after its case, as a request drops the catalogue
+  it loaded, and each of these rows is timed with the cyclic garbage collector running, as in
+  service, with the reading paused for each timed call beside it (the full collections that
+  landed in the timed calls are counted);
 * Settings Compare over 500 stored cases with all four methods (``compare_cases``);
 * a match preview over 500 cases under Weighted score (``_match_preview_cases``), and the largest
   gap a 10 ms ``asyncio`` probe sees while that preview runs in a worker thread, beside the
@@ -26,7 +31,7 @@ machine as you can get:
 
 It prints the load average before and after, then one row per measure with every round and its
 target. Nothing is written, no network is used and no model is called. The figures are recorded
-in ``docs/research/2026-12-round21/RBS/AS-BUILT.md`` (sections 41 and 43, I13 performance).
+in ``docs/research/2026-12-round21/RBS/AS-BUILT.md`` (sections 41, 43 and 44, I13 and I22).
 """
 
 from __future__ import annotations
@@ -34,6 +39,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import gc
+import itertools
 import json
 import logging
 import os
@@ -169,35 +175,57 @@ def per_case(fn: Callable[[Any], Any], items: Sequence[Any], rounds: int) -> lis
 
 
 def per_case_on(fn: Callable[[Any, Any], Any], items: Sequence[Any], rounds: int,
-                make: Callable[[int], Any]) -> list[dict[str, float]]:
+                make: Callable[[int], Any], *, collector: bool = True) -> list[dict[str, float]]:
     """:func:`per_case` with a catalogue ``make(n)`` built for each case before its clock starts
-    (``n`` counts every case of every round). The cyclic garbage collector is paused for each
-    timed call: making a catalogue of new objects for every case leaves enough garbage that a
-    full collection (about 100 ms on this heap, as the loop gap row shows) would otherwise land
-    in a few of the timed calls whatever the code under test does."""
+    (``n`` counts every case of every round) and released right after its call, before the next
+    one is built, as a request drops the catalogue it loaded (SIGNOFF I22, PERF3-V1: whether the
+    old catalogue is still alive while the next is built moves where the collections land).
+    ``collector``: the cyclic garbage collector runs as it does in service, so the full
+    collections that the cache entries' objects bring about land in the timed calls (each round
+    counts them, ``full``); ``False`` pauses it for each timed call, which leaves out every
+    collection, the copies' garbage included."""
     out = []
     made = 0
-    for _round in range(rounds):
-        cpu, wall = [], []
-        for item in items:
-            catalogue = make(made)
-            made += 1
-            gc.disable()  # the copies' garbage must not put a full collection in the timed call
-            try:
-                c0, w0 = time.process_time(), time.perf_counter()
-                fn(item, catalogue)
-                cpu.append((time.process_time() - c0) * 1000.0)
-                wall.append((time.perf_counter() - w0) * 1000.0)
-            finally:
-                gc.enable()
-        out.append({"cpu_p50": statistics.median(cpu), "cpu_p95": _pct(cpu, 0.95),
-                    "wall_p50": statistics.median(wall), "wall_p95": _pct(wall, 0.95)})
+    timing = [False]
+    full = [0]
+
+    def count(phase: str, info: dict[str, Any]) -> None:
+        if phase == "stop" and timing[0] and info.get("generation") == 2:
+            full[0] += 1
+
+    gc.callbacks.append(count)
+    try:
+        for _round in range(rounds):
+            cpu, wall = [], []
+            full[0] = 0
+            for item in items:
+                catalogue = make(made)
+                made += 1
+                if not collector:
+                    gc.disable()
+                timing[0] = True
+                try:
+                    c0, w0 = time.process_time(), time.perf_counter()
+                    fn(item, catalogue)
+                    cpu.append((time.process_time() - c0) * 1000.0)
+                    wall.append((time.perf_counter() - w0) * 1000.0)
+                finally:
+                    timing[0] = False
+                    if not collector:
+                        gc.enable()
+                catalogue = None  # released with its case
+            out.append({"cpu_p50": statistics.median(cpu), "cpu_p95": _pct(cpu, 0.95),
+                        "wall_p50": statistics.median(wall), "wall_p95": _pct(wall, 0.95),
+                        "full": full[0]})
+    finally:
+        gc.callbacks.remove(count)
     return out
 
 
 def decoded_again(entries: Sequence[Any], marker: str | None = None) -> tuple[Any, ...]:
-    """``entries`` with new definition objects: the same content, or with ``marker`` added to
-    every summary so that no runbook's content has been seen before."""
+    """``entries`` with new definition objects: the same content, or, with ``marker``, content
+    no runbook has had before: ``marker`` added to every summary and the rule id
+    ``never_<marker>`` (which no case names) added to every runbook's Applies when."""
     from app.engine.runbook_match import MatchableRunbook
 
     out = []
@@ -205,6 +233,7 @@ def decoded_again(entries: Sequence[Any], marker: str | None = None) -> tuple[An
         definition = e.definition.model_copy(deep=True)
         if marker is not None:
             definition.summary = f"{definition.summary} {marker}"
+            definition.applies_when.rule_ids.append(f"never_{marker}")
         out.append(MatchableRunbook(id=e.id, version=e.version, definition=definition,
                                     origin=e.origin, published_at=e.published_at))
     return tuple(out)
@@ -276,12 +305,15 @@ def measure(rounds: int) -> dict[str, Any]:
         figures[f"select_{method}"] = per_case(lambda i, c=chosen: RS.select(i, entries, c), items,
                                                rounds)
     rules = RS.SelectionContext(config=RunbookSelectionConfig(), method="rules")
+    serial = itertools.count()  # one marker per copy across every row: no content is seen twice
     for label, make in (("decoded", lambda _n: decoded_again(entries)),
-                        ("new", lambda n: decoded_again(entries, f"unseen{n}"))):
-        figures[f"select_all_{label}"] = per_case_on(
-            lambda i, c: RS.select_all(i, c, context), items, rounds, make)
-        figures[f"select_rules_{label}"] = per_case_on(
-            lambda i, c: RS.select(i, c, rules), items, rounds, make)
+                        ("new", lambda _n: decoded_again(entries, f"unseen{next(serial)}"))):
+        for suffix, collector in (("", True), ("_paused", False)):
+            figures[f"select_all_{label}{suffix}"] = per_case_on(
+                lambda i, c: RS.select_all(i, c, context), items, rounds, make,
+                collector=collector)
+            figures[f"select_rules_{label}{suffix}"] = per_case_on(
+                lambda i, c: RS.select(i, c, rules), items, rounds, make, collector=collector)
     stored = cases()
     prefs = Preferences()
     figures["compare_500"] = per_fold(lambda: S.compare_cases(stored, entries, prefs), rounds)
@@ -311,6 +343,11 @@ def _rounds(rows: Sequence[dict[str, float]], key: str) -> str:
     return ", ".join(f"{row[key]:.2f}" for row in rows)
 
 
+def _counts(rows: Sequence[dict[str, Any]], key: str) -> str:
+    """Every round's count for ``key``, in round order."""
+    return ", ".join(str(row[key]) for row in rows)
+
+
 def _met(values: Sequence[float], target: float) -> str:
     return "met" if max(values) <= target else "missed"
 
@@ -337,16 +374,21 @@ def table(figures: dict[str, Any], load_before: tuple[float, ...], load_after: t
          TARGET_CASE_P95_MS),
         ("AI picks alone (its code path)", "select_ai_shortlist", f"{TARGET_CASE_P95_MS:g} ms p95",
          TARGET_CASE_P95_MS),
-        ("Every method's code path, catalogue decoded again each case", "select_all_decoded",
-         "", None),
-        ("Rules alone, catalogue decoded again each case", "select_rules_decoded", "", None),
-        ("Every method's code path, every runbook new each case", "select_all_new", "", None),
-        ("Rules alone, every runbook new each case", "select_rules_new", "", None),
     ]
+    for label, what in (("catalogue decoded again", "decoded"), ("every runbook new", "new")):
+        for suffix, how in (("", "collector running"), ("_paused", "collector paused")):
+            case_rows += [
+                (f"Every method's code path, {label} each case, {how}",
+                 f"select_all_{what}{suffix}", "", None),
+                (f"Rules alone, {label} each case, {how}", f"select_rules_{what}{suffix}", "",
+                 None),
+            ]
     for label, key, target, bound in case_rows:
         rows = figures[key]
         worst = [row["cpu_p95"] for row in rows] + [row["wall_p95"] for row in rows]
         verdict = _met(worst, bound) if bound is not None else "no target"
+        if bound is None and key.endswith(("_decoded", "_new")):
+            verdict += f"; full collections in the timed calls {_counts(rows, 'full')}"
         lines.append(f"| {label} | {_rounds(rows, 'cpu_p50')} | {_rounds(rows, 'cpu_p95')} | "
                      f"{_rounds(rows, 'wall_p50')} | {_rounds(rows, 'wall_p95')} | {target} | "
                      f"{verdict} |")

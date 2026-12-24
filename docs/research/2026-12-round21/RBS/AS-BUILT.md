@@ -1724,14 +1724,30 @@ between 09:36 and 09:48 UTC with nothing else on the machine but these runs (one
 0.21 to 0.88 on 4 CPUs, the measuring process and the decay of the test runs before it included).
 "Before" is a copy of `08248fa4`, "first round" a copy of `966a459b`, "now" `2da68502`.
 
+*Corrected under SIGNOFF I22 (PERF2-V2, section 44).* As first written, the "every runbook new"
+copies changed only the summary, so every copy's Applies when equalled the catalogue's and its
+compiled form came from the content table (the Rules row measured a catalogue decoded again, not
+new content), and those rows were timed with the collector paused, which left out the full
+collections that the cache entries' objects brought about. The four "every runbook new" rows of the
+table below are the corrected script's (a rule id that names no case added to every Applies when as
+well, one marker per copy, the collector running and, beside it, paused; the full collections that
+landed in the 120 timed calls of each round in brackets), on the same three trees, measured on
+2026-12-24 between 16:02 and 16:10 UTC with other work on the machine (one minute load average 4.7
+to 6.4 on 4 CPUs), so they read higher than an idle machine would. The other rows are as first
+measured. Those corrected rows keep each case's copy alive until the next is built; since PERF3-V1
+(section 44, fourth round) the script releases each with its case, which moves where the
+collections land, and section 44 gives the readings that way.
+
 | Per case, p50 / p95 (ms) | Before | First round | Now |
 |---|---|---|---|
 | Every method's code path, warm | 6.48 to 6.51 / 6.73 to 6.86 | 1.90 to 1.94 / 2.33 to 2.77 | 1.89 to 1.92 / 2.23 to 2.37 |
 | Rules alone, warm | 2.43 to 2.44 / 2.49 to 2.51 | 0.19 to 0.21 / 0.23 to 0.39 | 0.20 to 0.23 / 0.25 to 0.41 |
 | Every method's code path, decoded again | 6.99 to 7.07 / 7.40 to 7.73 | 9.20 to 9.28 / 9.83 to 10.38 | 2.70 to 2.78 / 3.23 to 3.37 |
 | Rules alone, decoded again | 2.56 to 2.58 / 2.69 to 2.98 | 1.92 to 1.94 / 2.04 to 2.23 | 0.69 to 0.71 / 0.93 to 1.00 |
-| Every method's code path, every runbook new | 10.56 to 10.74 / 11.18 to 11.72 | 9.34 to 9.42 / 9.75 to 10.07 | 8.81 to 8.89 / 10.28 to 13.49 |
-| Rules alone, every runbook new | 2.60 to 2.68 / 3.13 to 3.69 | 1.97 to 2.01 / 2.37 to 2.94 | 0.73 to 0.76 / 1.00 to 1.09 |
+| Every method's code path, every runbook new, collector running | 17.98 to 19.26 / 21.29 to 22.67 (0, 2, 2) | 19.01 to 20.29 / 23.57 to 26.61 (4, 5, 6) | 26.27 to 28.39 / 210.43 to 236.34 (15, 16, 10) |
+| Same, collector paused | 19.30 to 19.68 / 20.93 to 21.07 | 16.96 to 18.78 / 19.51 to 20.05 | 18.18 to 22.81 / 24.90 to 28.06 |
+| Rules alone, every runbook new, collector running | 2.86 to 3.86 / 3.20 to 4.21 (0, 0, 0) | 3.63 to 3.71 / 7.28 to 162.26 (5, 10, 10) | 4.31 to 4.81 / 5.89 to 8.76 (4, 0, 0) |
+| Same, collector paused | 2.99 to 3.77 / 4.07 to 4.16 | 3.31 to 3.41 / 3.86 to 3.97 | 4.67 to 4.69 / 6.59 to 6.84 |
 
 | Fold (s) | Before | First round | Now | Target |
 |---|---|---|---|---|
@@ -1742,9 +1758,13 @@ The verifier's own cold script (a fresh deep copy of the catalogue for every cal
 running, its 40 inputs) reads `select_all` 2.98 to 3.14 ms p50 and 3.36 to 3.98 ms p95 now, against
 7.00 to 7.12 and 7.49 to 7.65 before I13 and 9.94 to 10.22 and 10.96 to 11.30 in the first round
 (09:14 and 09:38 UTC today). So a catalogue decoded again is now faster than before I13, not slower,
-and every warm target of section 41 still holds with the same room. One round of "every runbook new"
-read 13.49 ms at p95 against 10.28 and 10.35 in the other two; that row has no target (SPEC 11's
-targets are for the warm document cache), and its p50 is below both other trees'. The event loop gap
+and every warm target of section 41 still holds with the same room. The "every runbook new" rows
+have no target (SPEC 11's targets are for the warm document cache). As first measured they read
+below both other trees'; corrected, they show PERF2-V2: with the collector running, 10 to 16 full
+collections landed in the 120 timed calls of every method's code path now, against 0 to 2 at
+`08248fa4`, taking its p95 to 210 to 236 ms, and Rules alone read 4.31 to 4.81 ms at p50 against
+2.86 to 3.86 ms, slower paused too (the compiled Applies when of every runbook was built again, and
+kept). Section 44 records the fix and its readings. The event loop gap
 of the D-20 preview reads 105.8, 120.4 and 114.4 ms now (106.5, 104.8, 103.8 before; 117.2, 115.2,
 113.9 first round), each again a full garbage collection (104.9 to 107.6 ms now) over 371,665
 tracked objects (360,056 before, 363,501 first round; the content table holds the difference). It is
@@ -1817,4 +1837,510 @@ at the holdout's bars none but G9, which runs over every split together (section
 **Hand-offs (second round).** For the orchestrator: ratify D-52 and D-56, or allow `threading` in
 the matcher's purity guard and have the lock added as described; squash `ba014fd9` into `3a4f3f3c`
 at merge if every commit must be green. For REC: section 42's hand-offs stand; the measuring
-script's new rows have no target and need no known limitation.
+script's new rows have no target. (SIGNOFF I21 to I23 answered this section; section 44 records
+what followed, and its hand-offs replace these.)
+
+## 44. I21 to I23
+
+The second perf verifier raised two problems with the second round: a test that read caches its
+siblings had filled (PERF2-V1), and the cost of the caches when definitions churn with the cyclic
+garbage collector running, which the measuring script's "every runbook new" rows had hidden
+(PERF2-V2). SIGNOFF I21 and I22 rule on them, and I23 rules on the process items of section 43
+(PERF-V3). Branch `r21/p3-perf`, from `fcefb16b`; commits:
+
+* `47700f03` I21 PERF2-V1: the reloaded catalogue test empties the shared caches first.
+* `bbaf0521` I22 PERF2-V2 (a): time the every runbook new rows with the collector running.
+* `6cf48b5e` I22 PERF2-V2 (b): cache entries leave six tracked objects per runbook, not 44.
+* `6545f01a` I22 PERF2-V2 (b): one entry per runbook for selection, shared small values.
+* `123ac203` I22: Rules alone reads an edit made after selection compiled the runbook.
+* `0d45d867` I22 PERF2-V2 (b): the compiled Applies when shares its rule ids and techniques.
+* `ee9b1c79` I22: test that the compiled Applies when shares its rule ids and techniques.
+* This record (the commit that adds this section and corrects section 43).
+
+**I21, the reloaded catalogue test (PERF2-V1).** `test_a_reloaded_catalogue_is_not_compiled_again`
+compiled the CI catalogue on whatever content table the tests before it had left. A scratch test
+(not committed) that compiled 900 distinct runbooks and ran just before it left the table near its
+bound of 1,024, so it was emptied while the catalogue was first compiled and the copy was compiled
+again: `assert (1236, 1236) == (1112, 1112)`. The test now empties both caches (their entries and
+content tables) first, as its siblings do; with the same scratch test before it the file passes (27
+passed), and alone it passes as before.
+
+**I22 (a), the measuring script.** The "every runbook new" copies now add the rule id
+`never_<marker>`, which names no case, to every runbook's Applies when as well as the marker to
+every summary, with one marker per copy across every row, so no copy shares either compiled form
+with the catalogue or with another copy (as first written, every copy's Applies when equalled the
+catalogue's: the Rules row measured content the process already held). The decoded again and every
+runbook new rows are timed with the collector running, as in service, and count the full
+collections that land in the timed calls; the reading with the collector paused for each call is
+printed beside each (eight rows where there were four). Section 43's table is corrected with these
+readings. `test_measuring_script_makes_every_runbook_new_and_times_it_with_the_collector` holds both
+and fails on the script before `bbaf0521` (a copy's criteria snapshot equalled the catalogue's).
+
+**I22 (b), what an entry leaves for the collector.** Every object a cache entry or a compiled form
+holds that the collector tracks is one more for each full collection to visit and one more towards
+the next, and under churn every new runbook adds its own. What changed:
+
+* *Snapshots are tuples of atomic values.* `_criteria_snapshot` and `_selection_snapshot` give every
+  list as a tuple of its items (the header's two lists read as the build reads them, `or ()`). The
+  snapshot is what an entry keeps and the content table's key, so no list is copied (`_kept` and
+  `_content_key` are gone), and the collector stops tracking it at its first pass. It is still
+  compared by value on every read, so an edit made in place is seen (PERF-V2 holds).
+* *One object per entry.* An entry is an `_Entry`, a `weakref.ref` subclass whose slots hold the
+  key, the snapshot and the value, and the callback that removes it when its definition is
+  collected is one function per cache, not a closure, cell and tuple per entry.
+* *One entry per runbook for selection.* The selection cache takes the compiled Applies when from
+  the criteria cache's content table under the first ten values of its own snapshot
+  (`DefinitionCache.by_content`), with no entry of its own for the definition, and the two content
+  keys share their tuples; `test_the_selection_snapshot_begins_with_the_criteria_snapshot` holds the
+  two snapshots together, and `test_rules_alone_reads_an_edit_made_after_selection_compiled` (11
+  cases, a guard) holds that Rules alone, asked only after an edit made in place, still reads it.
+* *Compiled forms the collector can leave alone.* A value that is only looked up is a dictionary of
+  keys (`_keys`, a dictionary of text the collector never tracks, where a frozenset always is), or
+  for up to four literal rule ids the snapshot's own tuple of them; no values is one shared empty
+  set; the technique ids, entity types, the techniques' base ids and tactics, the criteria a runbook
+  states, its verdicts, statuses and gate criteria are one object per distinct value (`_shared`,
+  4,096 values, emptied when full); the priority factor is one per priority; the document counts are
+  a plain dictionary built from the counter's items (the read-only proxy of section 43 was one more
+  tracked object); the parent techniques are read from the technique ids (a base id holds no dot,
+  so the two sets answered alike) and `mitre_parents` is gone; `_rule_split` keeps no cache of its
+  own. None of these values is written to after it is built.
+* *Less tokenising.* A text's document tokens are kept by text (`_text_tokens`, 4,096 texts of
+  at most 128 characters since PERF3-V3, below), so a runbook whose summary or rules changed
+  tokenises only what changed again.
+
+Counted with the collector's own figures (scratch tools, not committed), on the CI catalogue made
+new to the process (the script's copies), after one `select_all` and two full collections:
+
+| Per runbook, unless stated | `08248fa4` | `fcefb16b` (I13 as merged) | Now |
+|---|---|---|---|
+| Objects the collector tracks | 4.23 | 44.25 | 4.25 |
+| Of which | 1.99 tuples, 1.00 frozenset, 1.00 mappingproxy (the old caches) | 16.00 lists, 11.00 frozensets, 7.00 tuples, 2.12 weak references, 2.00 functions, 2.00 cells, 1.00 each of mappingproxy, `CompiledCriteria`, `_SelectionRunbook`, `_Factor` | 1.00 each of `_Entry`, frozenset (the term set), `CompiledCriteria`, `_SelectionRunbook` |
+| Objects the collector counts towards its next pass, net, per call (the collector paused): every method's code path / Rules alone | 9.8 / 1.5 (2,078 / 310 per call) | 64.6 / 29.1 (13,704 / 6,167) | 19.2 / 7.5 (4,068 / 1,587) |
+| Full collections in a 120 case churn run, all of them, every method's code path / Rules alone | 7 / 6 | 17 / 12 | 8 / 6 |
+| Young collections in that run | 1,028 / 834 | 2,529 / 1,578 | 1,197 / 952 |
+
+Each tree's last 0.25 per runbook is 26 weak references and 26 bound methods of the process, the
+same on all three. `test_a_compiled_runbook_leaves_few_objects_for_the_collector` holds the first
+row at six or fewer (it read 43.91 on `bbaf0521`), and
+`test_a_compiled_applies_when_shares_what_it_can` holds the sharing of the last commit (it fails on
+a copy of `6545f01a`).
+
+**I22 (c), the aim.** *Corrected under PERF3-V1 (the fourth round, at the end of this section).*
+Every churn reading in this part kept each case's catalogue alive until the next was built (the
+measuring script as it then was, `gctime.py` and `gccount.py`). Released right after its case, as a
+request drops the catalogue it loaded, the head of this round (`495ae11f`) put 4 to 5 full
+collections into the calls of every method's code path per 120 cases against 0 to 1 at
+`08248fa4`, and read Rules alone about a third higher and every method's code path 7 to 38 percent
+higher in the mean (the third verifier's figures), so "no slower at p50, p95 and in the mean"
+below holds only for the pattern measured here. The fourth round's change and readings supersede
+this part's conclusion.
+
+Measured on 2026-12-24 between 16:02 and 16:20 UTC. Other agents' work kept
+the one minute load average at 4.7 to 6.4 on 4 CPUs throughout (it read 5 to 11 from 14:00 UTC), so
+every figure reads higher than an idle machine gives (section 41's idle warm figures are about 70
+percent of these), and the trees were measured in turn, interleaved, to share the same conditions.
+The second verifier's `gctime.py` (wall time per call, the collector running, two rounds of 120
+cases; "unseen" adds a rule id and a summary marker to every runbook of every copy):
+
+| Per case (ms) | `08248fa4` | `fcefb16b` | Now |
+|---|---|---|---|
+| Every method's code path, unseen: p50 | 14.86, 18.84 | 25.41, 26.84 | 16.32, 16.06 |
+| p95 | 21.55, 22.31 | 193.08, 224.75 | 21.31, 20.33 |
+| max | 22.74, 26.85 | 246.26, 242.35 | 193.05, 22.41 |
+| Collection time in the timed calls, full collections | 59.6 ms, 0; 77.5 ms, 0 | 2,399.7 ms, 10; 3,440.0 ms, 15 | 608.8 ms, 3; 146.0 ms, 0 |
+| Rules alone, unseen: p50 | 3.70, 3.35 | 5.03, 4.58 | 3.58, 3.29 |
+| p95 | 4.59, 4.25 | 7.93, 7.87 | 4.23, 4.24 |
+| max | 4.99, 4.54 | 169.79, 204.48 | 4.78, 5.76 |
+| Collection time in the timed calls, full collections | 0 ms, 0; 0 ms, 0 | 288.9 ms, 1; 861.9 ms, 4 | 2.0 ms, 0; 1.9 ms, 0 |
+| Every method's code path, decoded again: p50 | 11.06, 11.02 | 5.17, 5.05 | 4.01, 3.91 |
+| Rules alone, decoded again: p50 | 3.77, 2.71 | 1.62, 1.63 | 0.51, 0.53 |
+
+The mean CPU time per call, every collection included (three rounds of 120 unseen cases, the
+collector running): every method's code path 20.53, 17.58 and 18.99 ms at `08248fa4`, 18.16, 16.57
+and 16.35 ms now; Rules alone 3.60, 3.62 and 3.72 ms at `08248fa4`, 3.07, 3.41 and 3.42 ms now. The
+collections that landed in those timed calls, young, middle and full: every method's code path
+163/21/1, 143/20/0 and 148/13/0 at `08248fa4`, 336/27/2, 323/22/0 and 321/24/1 now; Rules alone
+none at `08248fa4`, 19/1/0, 19/1/0 and 12/0/0 now (before `0d45d867`, 122 to 124 young, 4 to 6
+middle and one full in every round). Each method alone (CPU, two rounds, p50 / p95 and the full
+collections in the timed calls), `08248fa4` then now: Weighted score 18.86 / 21.08 (0) and 18.44 /
+21.27 (1), then 14.89 / 18.66 (0) and 14.00 / 18.86 (1); Similar description 17.75 / 20.76 (0) and
+15.49 / 21.17 (1), then 14.22 / 18.08 (0) and 16.71 / 21.57 (0); AI picks 17.36 / 25.50 (2) and
+18.94 / 21.25 (2), then 11.76 / 14.57 (3) and 13.09 / 24.80 (0); Rules alone 3.78 / 4.20 (0) and
+3.67 / 4.22 (0), then 2.97 / 4.30 (0) and 3.72 / 4.53 (0).
+
+The committed script's rows, `08248fa4` then now (three rounds, CPU, p50 / p95, full collections in
+the timed calls in brackets; the other two trees are in section 43's corrected table):
+
+| Per case (ms) | `08248fa4` | Now |
+|---|---|---|
+| Every method's code path, warm | 8.31 to 9.76 / 10.20 to 10.56 | 2.15 to 2.68 / 2.65 to 3.30 |
+| Rules alone, warm | 2.46 to 3.21 / 3.46 to 3.83 | 0.21 to 0.22 / 0.27 to 0.28 |
+| Weighted score, Similar description, AI picks alone, warm, p95 | 9.00 to 11.71 | 1.99 to 4.01 |
+| Every method's code path, decoded again, collector running | 8.25 to 8.99 / 11.66 to 14.28 (0, 2, 1) | 3.29 to 3.44 / 5.41 to 5.92 (2, 0, 0) |
+| Rules alone, decoded again, collector running | 3.06 to 3.60 / 3.89 to 4.12 (0, 0, 0) | 0.63 to 0.72 / 1.03 to 1.28 (0, 0, 0) |
+| Every method's code path, every runbook new, collector running | 17.98 to 19.26 / 21.29 to 22.67 (0, 2, 2) | 17.43 to 17.64 / 21.04 to 22.41 (0, 3, 4) |
+| Same, collector paused | 19.30 to 19.68 / 20.93 to 21.07 | 13.43 to 16.33 / 18.78 to 19.42 |
+| Rules alone, every runbook new, collector running | 2.86 to 3.86 / 3.20 to 4.21 (0, 0, 0) | 2.83 to 3.42 / 4.11 to 4.34 (0, 0, 0) |
+| Same, collector paused | 2.99 to 3.77 / 4.07 to 4.16 | 2.80 to 3.69 / 4.28 to 4.48 |
+| Settings Compare, 500 cases (s) | 4.68 to 5.28 | 1.56 to 1.83 |
+| Match preview, 500 cases (s) | 3.63 to 4.78 | 1.29 to 1.52 |
+
+**What the aim reads.** Twelve more rounds of 120 cases each, the two trees in turn (16:23 to
+16:26 UTC, load 2.8 to 5.6), CPU per call with the collector running, the median of the rounds'
+figures and their range:
+
+| Every runbook new, collector running (ms) | `08248fa4` | Now |
+|---|---|---|
+| Every method's code path, p50 | 18.70 (14.02 to 20.70) | 13.57 (11.88 to 16.56) |
+| Every method's code path, p95 | 22.54 (20.31 to 24.13) | 19.88 (14.38 to 21.60) |
+| Full collections in its timed calls, per round | 0 or 1 (6 in 12 rounds) | 0 to 2 (12 in 12 rounds) |
+| Rules alone, p50 | 3.07 (2.76 to 3.71) | 2.72 (2.40 to 3.98) |
+| Rules alone, p95 | 3.91 (3.03 to 4.15) | 4.17 (2.81 to 4.77) |
+| Full collections in its timed calls | none | none |
+
+So under definition churn with the collector running, taken over the rounds (single rounds overlap
+both ways at this load: `gctime.py`'s first round read 16.32 ms at p50 now against 14.86), every
+method's code path is no slower than at `08248fa4` at p50, at p95 and in the mean (lower in each of
+`gccount.py`'s three rounds); Rules alone is no slower at p50 or in the mean (lower in each of the
+three); each method alone reads lower at p50 over its two rounds (one round of Similar description
+and one of Rules alone read higher), and Weighted score lower at p95. The aim is not met in three
+places, and no further change found keeps every output identical and closes them:
+
+* Rules alone at p95: about 0.26 ms (7 percent) higher at the median of the twelve rounds, 4.11 to
+  4.34 ms against 3.20 to 4.21 in the committed script's three, 4.30 and 4.53 against 4.20 and 4.22
+  in the two rounds of each method alone (though 4.23 and 4.24 against 4.59 and 4.25 in
+  `gctime.py`'s). A new runbook is
+  now compiled and kept where it was evaluated once, and the young and middle collections the new
+  entries bring on land in its calls (19 young and one middle in a round of `gccount.py` now, none
+  at `08248fa4`).
+* Similar description and AI picks alone at p95: one round higher and one lower each (21.57 against
+  21.17, and 24.80 against 21.25, in the second rounds).
+* Full collections land about twice as often in the calls of every method's code path (12 in the
+  twelve rounds against 6, 7 against 4 in the committed script's three, 3 against 0 in
+  `gctime.py`'s two), and each takes 150 to 200 ms on this heap, which shows in the maximum of a
+  round where one lands (193.05 ms in one of `gctime.py`'s rounds) and not at its p95.
+
+What remains is compiling the new content (the largest part of a profile of Rules alone on unseen
+content) and the entries themselves, which the warm and decoded again rows above need. No output
+changed.
+
+Warm, decoded again and the SPEC 11 targets hold: against the pre-change tree measured in
+turn with it (the second verifier's `mytime.py`, three runs each, wall time), every method's code
+path reads 2.43 to 2.88 ms at p50 and 3.28 to 3.97 ms at p95 now against 2.14 to 3.04 and 2.55 to
+3.73, Rules alone 0.27 to 0.41 and 0.38 to 0.48 against 0.21 to 0.40 and 0.26 to 0.49, each method
+alone 3.49 ms or less at p95 now, Settings Compare 1.75 to 2.07 s and the match preview 1.36 to 1.61
+s. In the committed script's run above, one round of AI picks alone read 4.01 ms at p95 against its
+4 ms target while the pre-change tree, measured just before at the same load, read 3.93 to 4.03 ms
+for every method's code path; on an idle machine both read about 2.2 ms (section 41). The event loop
+row is the process heap property of sections 41 and 43: 160.0 to 216.1 ms now, 143.3 to 216.8 ms at
+`08248fa4`, each a full collection (155.9 to 203.0 ms now) over 360,423 tracked objects (367,808 at
+`08248fa4`, 381,676 at `fcefb16b`).
+
+**How "no output moved" is held (third round).**
+
+* `test_round21_selection_identity.py` (the digest `8623d544...` over 13,246 records) passes on
+  every engine commit of this round.
+* The second verifier's differential (`diff2.py`, run from a copy of the tree beside a `git archive`
+  copy of `08248fa4`) writes 7,149 records and 185,259,490 bytes, byte-identical on both (`cmp`,
+  SHA-256 `0b6dd4fa...`); its large catalogue run (`big.py`, 4,600 live definitions, past the
+  entries bound) 34,526,096 bytes, identical (`36b9a9e8...`); the first verifier's (`mydiff.py`)
+  11,807 records and 240,631,476 bytes, identical (`c4b257a7...`, as section 43 recorded). A further
+  scratch differential aimed at this round (`diff3.py`: selection first and Rules alone after edits
+  made in place, contents that share titles, queries and rule ids, sub-techniques against parents,
+  empty criteria, shared small values, and values an unvalidated assignment can leave: a set, a
+  string or a tuple where a list belongs, `None` in the header's lists) writes 1,278 records and
+  67,971,684 bytes, identical (`06f24db5...`), none of them an error. All four ran again after
+  `0d45d867`, identical.
+* The gate scripts of both verifiers (`gates.py`, every report field and every failure line;
+  `gates2.py`) print exactly what they print on `08248fa4` and what each verifier recorded, so G1 to
+  G11 read as section 33 records: on the second holdout Rules 64, 38, 35, 0, 65, 3, 3, 2, 2;
+  Weighted score 97, 69, 68, 2, 32, 1, 3, 1, 1; Similar description 96, 65, 64, 5, 33, 1, 3, 1, 2; AI
+  picks 98, 69, 68, 4, 30, 1, 4, 1, 1 and, with the none planner, 97, 69, 68, 3, 31, 1, 4, 1, 1;
+  missed there Weighted score G1, Similar description G1 and G10 (93.3% against 56.7% plus 40
+  points), AI picks G1 with either planner; on the first holdout none with the scripted planner and
+  G10 for AI picks with the none planner; on the tune split only G9, which runs over every split.
+* The in-place edit tests (PERF-V2, 11 cases) and the content sharing tests (PERF-V1) pass.
+* Threads: the second verifier's `stress2.py` (eight selector threads, a flooder and an editor,
+  switch interval 1e-6) reads 0 mismatches and 0 errors over 2,880 runs at the normal bounds and
+  with every bound forced to 7 and 5; the first verifier's `stress.py` reads 0 errors and 0
+  mismatches at the normal bounds and with the entries bounds forced to 37 and 41 and the content
+  bounds to 13 and 17 (286,952 and 286,594 builds). `test_selection_is_the_same_from_many_threads`
+  passes.
+
+**I23, process (PERF-V3).** SIGNOFF I23 ratifies D-52: the matcher's purity guard admits `weakref`
+(this round adds no import to the matcher; the empty-set stand-in is a frozenset, so `types` is not
+needed). It ratifies D-56 for the CPython the backend ships (3.11), where each table operation is
+one dictionary call: the caches stay lock-free, and the argument of the `DefinitionCache` docstring
+covers the tables this round adds (`_SHARED`, `_PRIORITY_FACTORS`, the content-only path
+`by_content` and the text token table, `_kept_text_tokens` since PERF3-V3, which `lru_cache` guards
+itself; and since PERF3-V1 the selection content table's ring, below): every read and write is one
+dictionary or list operation, the values are immutable, and a race builds or shares a value twice or
+drops an entry, never serves a wrong one. Section 43's steps for adding the lock (`threading` beside
+`weakref` in the guard's list, a `threading.Lock` per cache around the two table writes and the
+build counter, the weak reference callback taking it with `blocking=False`) stay as the hand-off for
+a free-threaded build, which should also lock `_SHARED` and `_PRIORITY_FACTORS` around their check
+and insert. The red intermediate commit `3a4f3f3c` stays in history: it fails the matcher's purity
+guard alone (on `weakref`, until `ba014fd9`), its merge parents and the merged head are green, and
+history is not rewritten.
+
+**Deviations (third round).**
+
+* **D-58** A `DefinitionCache` snapshot function must return immutable copies (every list as a
+  tuple of its items); the cache keeps the snapshot as it is and uses it as the content key.
+* **D-59** After a selection, the criteria cache holds entries only for the definitions Rules or
+  `evaluate` read directly (the first verifier's stress tool prints "cache sizes 1 212"); the
+  selection's compiled Applies when comes from the content table.
+* **D-60** The compiled forms' field types changed (dictionaries of keys, shared frozensets and
+  tuples, the empty-set stand-in); `CompiledCriteria.mitre_parents` is gone; `doc_tf` is a plain
+  dictionary, no longer read-only through a proxy (section 43 said it was). All internal; every
+  reader only looks values up.
+* **D-61** `_rule_split` keeps no cache (it runs once per compiled runbook) and gives a dictionary
+  of keys.
+* **D-62** Three bounded module tables are new: `runbook_match._SHARED` (4,096),
+  `runbook_select._PRIORITY_FACTORS` (1,024) and the text token table (4,096 texts; since
+  PERF3-V3 only texts of 128 characters or fewer, in `runbook_select._kept_text_tokens`, so about
+  17 MB at worst, the keys included, where the table as first built could hold a few hundred MB).
+* **D-63** The measuring script has eight churn rows where it had four, and its "every runbook new"
+  rows measure different work from section 43's first rows (Applies when changes too).
+
+**Gates run (third round)**, the proxy and AWS variables unset:
+
+* The named files (`test_runbook_selection_gate.py`, the 12 `test_round21_selection_*.py`,
+  `test_runbook_match.py`, `test_runbook_match_preview.py`,
+  `test_runbook_selection_verdict_pressure.py` and `test_runbook_model.py`): **1,099 passed** on
+  this record's commit (1,098 on `0d45d867`, before `ee9b1c79` added one).
+  `test_round21_selection_cache.py` alone: 41 passed (15 new: 11 of them the guard's cases).
+* The first verifier's broad set (85 runbook, trial, selection, replay, Demo and pipeline files) and
+  `test_route_auth_coverage.py`: **3,198 passed, 1 skipped**, 0 failed, on `0d45d867`.
+* Ruff with the CI's fatal rules over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`
+  and `scripts`: clean. No added line is over 100 characters.
+* Spine and dashes: the diff of `case_manager.py`, `risk.py` and `signatures.py` against `dfbcd6bf`
+  is empty; no em or en dash in the lines added since `fcefb16b` or in this round's commit messages.
+  No Console file changed. The full backend suite was not run here (the merge step runs it).
+
+**Hand-offs (third round).**
+
+* **REC, known limitations.** *Replaced by the fourth round's hand-off below (PERF3-V1).* As
+  first written: section 42's hand-off stands (the D-20 limitation no longer holds).
+  The aim of SIGNOFF I22 (c) is met only in part (under "What the aim reads"), so REC adds a known
+  limitation, for example: "When every runbook's definition changes on every case, choosing a
+  runbook by its rules alone reads about 7 percent slower at the 95th percentile than before the
+  selection caches (about 0.3 ms), and a full garbage collection lands about twice as often during
+  selection (0 to 4 in 120 cases against 0 to 2), each taking 150 to 200 ms on the measuring
+  process's heap. Warm and decoded again selection, and every SPEC 11 target, are unaffected." The
+  figures were taken on a loaded machine, and no SPEC 11 target covers churn.
+* **ROADMAP.** `gc.freeze()` after start-up (SIGNOFF I22: not done in this round) would take the
+  long-lived application objects out of every full collection and shorten each of them.
+* **The merge step.** Measure again on an idle machine if one is had: these figures were taken with
+  other agents' work on all four CPUs.
+
+**Fourth round: the third verifier's findings (PERF3-V1 to PERF3-V4).** The verifier found I21 and
+I23 fixed and I22 met in part, and raised four new problems. All four are fixed, each with a test
+that fails before it; no output changed. Commits on `r21/p3-perf`:
+
+* `f00bf8a8` I22 PERF3-V2: hold the two snapshots together with a distinct value per field.
+* `5b9f2173` I22 PERF3-V3, PERF3-V4: the token table keeps only texts of 128 characters or fewer.
+* `45db7487` I22 PERF3-V1: a full selection content table drops its oldest content.
+* `beda5357` I22 PERF3-V1: the measuring script releases each catalogue with its case.
+* This record (the commit that adds this part and the correction notes above).
+
+*PERF3-V1, where the collections land.* The verifier showed that with each case's catalogue released
+right after the case, as a request drops the catalogue it loaded, full collections landed in the
+calls of every method's code path 4 to 5 times per 120 cases on `495ae11f` against 0 to 1 at
+`08248fa4`. Counting every collection of the whole run (the copy built, the call, the release) shows
+why: the run held as many full collections on both trees (44 and 45 over eight runs), and they had
+moved into the calls. A full collection runs at a young collection once enough objects have been
+promoted, and a young collection runs once the collector has counted 700 more new objects than it
+saw freed; a full content table was emptied whole, freeing a thousand compiled runbooks at once,
+which the count, already at zero, could not set against the new ones it went on counting (about six
+per runbook), so the young collections, and the full ones with them, fell in the selection calls
+(3,296 young collections in 960 calls against 2,038). The selection cache now drops the content it
+filed longest ago for each one it files (`DefinitionCache(evict_oldest=True)`: the keys in a ring of
+the table's size; a full table is still emptied if a race ever leaves a key outside the ring), which
+frees about as much as it files: 2.44 counted per runbook against 5.97
+(`test_filing_into_a_full_selection_content_table_keeps_the_young_count`, which fails on `5b9f2173`,
+the commit before), and the newest contents stay
+(`test_a_full_selection_content_table_drops_only_its_oldest_content`: 100 of 1,024 were left
+before). The criteria cache still empties its table when full: built the same way, it gained nothing
+for every method's code path and put a full collection into a Rules alone call in each of four runs
+(4 in the calls against 0) and into Weighted score's calls 11 times against 4. The measuring script
+now releases each catalogue with its case
+(`test_measuring_script_releases_each_catalogue_with_its_case` fails on the script before
+`beda5357`: the previous copy was alive when the next was built).
+
+The readings, all on 2026-12-24 with other agents' work on the machine (one minute load average 3.8
+to 8.3 on 4 CPUs), the trees measured in turn: `08248fa4`, `495ae11f` (this round's head before
+these fixes) and now (`beda5357`). Every runbook new for every case (a rule id and a summary marker
+added to every runbook of every copy), the collector running, 120 cases a run, CPU per call; each
+run started after a different number of extra cases (0, 1, 2, 3, 5, 8, 13 and 21), which moves where
+the collections fall; the median of the runs' p50 and p95, the mean of their means. Released with
+its case (18:58 to 19:03 UTC):
+
+| Released with its case, eight runs (ms) | `08248fa4` | `495ae11f` | Now |
+|---|---|---|---|
+| Every method's code path: p50 / p95 / mean | 13.57 / 20.39 / 17.07 | 15.00 / 19.23 / 18.09 | 13.86 / 19.08 / 15.97 |
+| The whole case (copy, call, release), mean | 32.51 | 30.91 | 30.49 |
+| Full collections in the calls / in the runs | 10 / 45 | 26 / 44 | 10 / 38 |
+| Young collections in the 960 calls | 2,038 | 3,296 | 1,924 |
+| Rules alone: p50 / p95 / mean | 2.75 / 3.82 / 3.02 | 2.26 / 3.63 / 2.70 | 2.90 / 4.08 / 2.94 |
+| The whole case, mean | 14.00 | 14.43 | 15.39 |
+| Full collections in the calls / in the runs | 0 / 17 | 0 / 25 | 0 / 25 |
+| Young collections in the 960 calls | 162 | 817 | 817 |
+
+Rules alone runs the same code on `495ae11f` and now, so the gap between those two columns (2.26
+against 2.90 at p50, 14.43 against 15.39 for the whole case) is this machine's spread between runs.
+Kept until the next copy is built, the pattern of the readings above this part (four runs, 19:03 to
+19:05 UTC): every method's code path 12.38 / 18.82 / 14.09 at `08248fa4`, 11.00 / 17.23 / 13.28 on
+`495ae11f` and 11.26 / 17.39 / 12.57 now, full collections in the calls 3, 9 and 2 (of 31, 32 and
+30); Rules alone 2.58 / 3.83 / 2.94, 2.25 / 3.59 / 2.51 and 2.21 / 3.50 / 2.42, none in the calls.
+Each method alone, released with its case (four runs each, 19:05 to 19:16 UTC):
+
+| Released with its case, four runs (ms) | `08248fa4`: p50 / p95 / mean, full in calls | Now |
+|---|---|---|
+| Weighted score | 15.44 / 17.77 / 16.36, 4 of 20 | 15.66 / 19.62 / 16.42, 4 of 17 |
+| Similar description | 13.20 / 15.44 / 14.99, 6 of 21 | 11.28 / 15.31 / 13.32, 5 of 17 |
+| AI picks | 15.22 / 18.05 / 14.66, 1 of 22 | 14.32 / 17.04 / 14.61, 3 of 19 |
+| Rules alone | 3.28 / 4.12 / 3.33, 0 of 9 | 3.19 / 4.37 / 3.28, 0 of 13 |
+
+The verifier's own tool (`churn_aw.py`: released with its case, every method's code path and each
+method alone in one process, two runs of two rounds each, 19:05 to 19:09 UTC) counts the full
+collections in the calls, every method, Rules, Weighted score, Similar description and AI picks: 1,
+0, 2, 2, 2 at `08248fa4`, 9, 1, 4, 6, 1 on `495ae11f`, and 3, 1, 5, 3, 4 now (one fixed sequence per
+process, so a count of a few moves with where a run starts, as the runs above show); its means for
+every method's code path read 13.28 and 13.71 ms at `08248fa4`, 14.45 and 22.25 on `495ae11f`, 21.12
+and 15.60 now, at loads that changed from 1.3 to 4.2 between runs. The second verifier's `gctime.py`
+(kept until the next copy, wall time, two runs of two rounds) reads every method's code path unseen
+at 16.71 to 18.93 ms at p50 and 19.44 to 22.96 at p95 at `08248fa4`, 11.40 to 15.92 and 13.48 to
+18.38 now, with 0 full collections in its calls there and 1 or 2 now (the largest call 124 to 197
+ms); Rules alone 3.34 to 3.61 and 3.83 to 4.55 there, 2.29 to 3.25 and 2.58 to 3.98 now.
+
+*What the aim reads now.* Under definition churn with the collector running, every method's code
+path is no slower than at `08248fa4` in the mean, at p95 and over the whole case, both when the
+catalogue is released with its case and when it is kept until the next, and as many full collections
+land in its calls as there (10 against 10 over eight runs, from 26); its p50 reads 0.29 ms (2
+percent) higher in the eight released runs, and lower in the kept ones and in the committed script's
+runs. The committed script, run on the two trees in turn twice (19:24 to 19:30 UTC, load 5.0 to
+7.2), reads every method's code path every runbook new at 10.98 to 12.75 ms at p50 and 15.07 to
+19.22 at p95 now against 12.44 to 22.53 and 18.86 to 26.07 at `08248fa4`, with the collector paused
+10.66 to 16.47 and 12.00 to 18.08 against 12.22 to 19.57 and 19.04 to 24.76, and 3, 3 and 1 full
+collections in the calls of each run against 2, 1 and 3.
+
+Each method alone reads lower in the mean in three of the four and 0.06 ms higher in Weighted score,
+and lower at p50 in all but Weighted score (0.22 ms higher); at p95 Weighted score reads 1.85 ms (10
+percent) higher and Rules alone 0.25 ms (6 percent) higher in the released runs. Rules alone reads
+0.26 ms higher at p95 in the eight released runs and 0.33 ms lower in the kept ones; in the
+committed script's two runs it reads 2.42 to 3.81 ms at p50 and 3.74 to 4.94 at p95 now against 2.53
+to 3.63 and 2.74 to 4.22 at `08248fa4` (a median of 4.34 against 3.95 at p95), lower with the
+collector paused (2.30 to 2.52 and 2.56 to 3.82 against 2.53 to 3.73 and 3.49 to 4.20), and one full
+collection lands in its calls in two of each run's three rounds, where none did at `08248fa4` (none
+in the runs of the tables above; one in the verifier's tool). What is left is structural to Rules
+alone: a runbook new to the process is compiled and kept where `08248fa4` evaluated it once and kept
+nothing, so Rules alone runs five times as many young collections in its calls (817 against 162 in
+960), about 0.13 ms of collection time a call on average, and in a process whose collections fall
+that way, a full one. Its code path is no slower (the paused readings); the collections are the cost
+of keeping what it compiled. The other p95 rows are within the spread between runs on this machine
+(the two columns of the same code above differ by more), but they are not lower, so the aim is not
+met in full; no further change found keeps every output identical and closes them. One that might,
+for a later round: keep a compiled form only for content seen twice (a bounded table of content
+hashes, which the collector never tracks), so that content seen once, as under this churn, leaves
+nothing behind; it would build every warm runbook twice before keeping it, and the tests that count
+builds would change.
+
+The SPEC 11 targets and the warm and decoded again rows hold, and this round's code does not touch
+them (the ring and the length bound act only when a runbook is compiled). The second verifier's
+`mytime.py`, now, two runs (19:13 to 19:17 UTC): every method's code path 1.96 to 2.86 ms at p50 and
+2.32 to 3.64 at p95, Rules alone 0.21 to 0.38 and 0.24 to 0.51, each method alone at most 3.50 ms at
+p95, Settings Compare 1.42 to 2.40 s and the match preview 1.19 to 2.22 s (the higher figures from
+the run at the higher load). The committed script's three runs now (19:11 to 19:30 UTC, load 5.0 to
+7.5) read every method's code path warm at 2.04 to 3.00 ms p50 and 3.23 to 3.91 p95, Rules alone
+0.21 to 0.41 and 0.24 to 0.48, AI picks alone at most 3.67 ms at p95 in the two interleaved runs and
+3.49, 4.02 and 4.25 in the first, at load 6.7 to 7.5, against its 4 ms target (2.30 to 3.50 in
+`mytime.py`'s runs), Compare 1.42 to 2.15 s and the preview 1.18 to 1.69 s; the event loop gap of
+the preview read 103.2 to 170.6 ms in the first run, each a full collection over 362,669 tracked
+objects (367,808 at `08248fa4`), the process heap property of sections 41 and 43.
+
+*PERF3-V2, the two snapshots.* `test_the_selection_snapshot_begins_with_the_criteria_snapshot` gave
+every list of the edited copy the same value, and the CI catalogue's sources, verdicts, statuses and
+tags are all empty, so two of them could trade places in `_selection_snapshot` unseen (the verifier
+showed such a swap changes a selection). Each field of the copy now holds a value no other field
+holds: with statuses and tags swapped the test fails, it passes on the head, and it catches all 45
+swaps of two of the ten Applies when values.
+
+*PERF3-V3, the token table's size.* The text token table was bounded by count alone and each entry
+held every token of its text, so 4,096 long texts could hold a few hundred MB. A text over 128
+characters (`_TEXT_TOKENS_MAX_CHARS`) is now tokenised each time a runbook holding it is compiled
+and not kept; a token is at least three letters or digits and two are kept apart by another
+character, so a kept text holds at most 64 tokens whatever case folding makes of it.
+`test_the_token_table_holds_a_bounded_amount_of_text` held 82.0 MB for 1,024 texts of the Use when
+limit before and none after, and a full table of the densest kept texts (a ligature that case folds
+to three letters, then a space) holds 17.1 MB, the keys included (8.9 MB for plain ASCII text); the
+I13 `_document_tokens` table, which only the reference `_bm25` the tests compare with still reads,
+is unchanged. Every title, summary, Use when and query of the built-in runbooks is 144 characters or
+fewer, and 7 of their 71 are over 128 (summaries).
+
+*PERF3-V4.* The docstring (now `_text_tokens`'s) and the *Less tokenising* bullet above spell
+tokenises the British way; commit `6545f01a`'s message keeps the American spelling, as history is
+not rewritten.
+
+**How "no output moved" is held (fourth round).** On a `git archive` of `beda5357`, the head's
+engine:
+
+* `test_round21_selection_identity.py` (the digest `8623d544...`) passes.
+* The differentials, each byte-identical (`cmp`) to its run on `08248fa4`: the second verifier's
+  `diff2.py` (185,259,490 bytes, SHA-256 `0b6dd4fa...`); the third verifier's `diff4.py` (56,720,764
+  bytes, MD5 `26736710...`); the first verifier's `mydiff.py` (240,631,476 bytes, `c4b257a7...`);
+  `diff3.py` (67,971,684 bytes, `06f24db5...`); and `big.py` (34,526,096 bytes, `36b9a9e8...`, 4,600
+  live definitions, which fill the selection content table, so the ring evicts throughout).
+* `gates.py` and `gates2.py` print exactly what they print on `08248fa4`, so G1 to G11 read as
+  section 33 records.
+* Threads, with the ring shrunk with the content bound in the tiny runs so that it wraps constantly:
+  the second verifier's `stress2.py` reads 0 mismatches and 0 errors over 2,880 runs at the normal
+  bounds and at bounds of 7 and 5; the third verifier's threaded tool (eight readers, a sharer, a
+  token table clearer, a weak reference killer and two editors) 0 mismatches over 720 runs and 3,275
+  edits at the normal bounds and 720 runs and 11,712 edits with the shared table bound at 8; the
+  first verifier's `stress.py` 0 errors and 0 mismatches at the normal bounds and with the content
+  bounds at 13 and 17 (256,425 and 261,600 builds).
+
+**Deviations (fourth round).**
+
+* **D-64** `DefinitionCache` takes `evict_oldest`: the content table keeps its keys in a ring of its
+  size and drops the oldest content for each one it files. The selection cache is built so; the
+  criteria cache still empties its table when full (measured, above).
+* **D-65** The text token table keeps only texts of 128 characters or fewer: `_text_tokens` is a
+  function in front of the bounded table `_kept_text_tokens`, and a longer text is tokenised each
+  time a runbook holding it is compiled.
+* **D-66** The measuring script releases each catalogue right after its call, so its decoded again
+  and every runbook new rows measure that pattern, not the one of section 43's corrected rows and of
+  the third round's readings above.
+
+**Gates run (fourth round)**, the proxy and AWS variables unset:
+
+* The named files (`test_runbook_selection_gate.py`, the 12 `test_round21_selection_*.py`,
+  `test_runbook_match.py`, `test_runbook_match_preview.py`,
+  `test_runbook_selection_verdict_pressure.py` and `test_runbook_model.py`): **1,103 passed**.
+  `test_round21_selection_cache.py` alone: 45 passed (4 new, 1 changed).
+* The third verifier's broad set (115 runbook, trial, selection, replay, Demo, pipeline and route
+  files, `test_route_auth_coverage.py` among them): **4,712 passed, 1 skipped**, 0 failed (4,708
+  passed before, and the 4 new tests).
+* Ruff with the CI's fatal rules over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`
+  and `scripts`: clean. No added line is over 100 characters.
+* Spine and dashes: the diff of `case_manager.py`, `risk.py` and `signatures.py` against `dfbcd6bf`
+  is empty; no em or en dash in the lines added since `fcefb16b` or in this round's commit messages.
+  No Console file changed. The full backend suite was not run here (the merge step runs it).
+
+**Hand-offs (fourth round).** These replace the third round's REC bullet.
+
+* **REC, known limitations.** The aim of SIGNOFF I22 (c) is met for every method's code path and not
+  in full for each method alone, so REC adds a known limitation, for example: "When every runbook's
+  definition changes on every case (no SPEC 11 target covers it), choosing a runbook reads about as
+  fast as before the selection caches, but not faster in every reading: on a loaded machine, at the
+  95th percentile, Weighted score alone read up to 10 percent and Rules alone up to 10 percent
+  slower in some runs (about 0.4 ms for Rules alone), and Rules alone, which kept nothing before,
+  runs about five times as many young garbage collections in its calls (about 0.1 ms a case) and, in
+  some processes, a full one (150 to 200 ms on the measuring process's heap) in 120 cases. Full
+  collections land in the calls of every method's code path as often as before. Warm and decoded
+  again selection, and every SPEC 11 target, are unaffected."
+* **ROADMAP.** As in the third round: `gc.freeze()` after start-up (not done in this round) would
+  take the long-lived application objects out of every full collection and shorten each of them.
+* **The merge step.** Measure again on an idle machine if one is had: these figures were taken with
+  other agents' work on all four CPUs, and the warm AI picks row read over its target only there.

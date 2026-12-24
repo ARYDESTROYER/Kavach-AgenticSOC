@@ -165,6 +165,28 @@ def test_a_list_edited_in_place_is_read_again(name: str, applies: dict[str, Any]
     assert _outputs(engine, definition) == fresh
 
 
+@pytest.mark.parametrize("name, applies, edit", _IN_PLACE_EDITS,
+                         ids=[name for name, _a, _e in _IN_PLACE_EDITS])
+def test_rules_alone_reads_an_edit_made_after_selection_compiled(name: str, applies: dict[str, Any],
+                                                                 edit: Any) -> None:
+    """SIGNOFF I22. The selection cache takes a runbook's compiled Applies when by its content,
+    with no entry of its own for the definition, so Rules alone, asked only after an edit made
+    in place, reads the edit as a fresh copy of the definition does (every list of Applies when,
+    the header techniques and the retrieval queries)."""
+    definition = _definition(**applies)
+    other = _definition("acme-y", rule_ids=["acme_other"], entity_types=["ip"])
+    catalogue = [_item(definition), _item(other)]
+    RS.select_all(_EDIT_INPUT, catalogue, RS.SelectionContext(config=RunbookSelectionConfig()))
+    edit(definition)
+    copy = [_item(definition.model_copy(deep=True)), _item(other)]
+    rules = RS.SelectionContext(config=RunbookSelectionConfig(), method="rules")
+    engine = digest.current_engine()
+    assert digest._match_result(RM.match(_EDIT_INPUT.facts, catalogue)) == \
+        digest._match_result(RM.match(_EDIT_INPUT.facts, copy))  # noqa: SLF001
+    assert digest._selection(engine, RS.select(_EDIT_INPUT, catalogue, rules)) == \
+        digest._selection(engine, RS.select(_EDIT_INPUT, copy, rules))  # noqa: SLF001
+
+
 def _reloaded(entries: Any) -> tuple[MatchableRunbook, ...]:
     """``entries`` decoded again: new definition objects with the same content."""
     return tuple(MatchableRunbook(id=e.id, version=e.version,
@@ -177,7 +199,12 @@ def test_a_reloaded_catalogue_is_not_compiled_again() -> None:
     first read after a library write, the Demo overlay's copies of the built-ins, a replay cell)
     is served the compiled forms its content already has, as the content-keyed document cache
     served the documents before I13: nothing is compiled again and every output is the same. A
-    runbook whose content changed is compiled again, and only the part that reads the change."""
+    runbook whose content changed is compiled again, and only the part that reads the change.
+    It starts from empty caches, as its sibling tests do (PERF2-V1, SIGNOFF I21): a content
+    table that earlier tests left nearly full would be emptied while the catalogue is first
+    compiled, and the copy would then be compiled again."""
+    RM._CRITERIA_CACHE.clear()  # noqa: SLF001 - both tables: the entries and the contents
+    RS._SELECTION_CACHE.clear()  # noqa: SLF001
     engine = digest.current_engine()
     entries = perf._catalogue()  # noqa: SLF001
     items = perf._inputs(6)  # noqa: SLF001
@@ -196,6 +223,146 @@ def test_a_reloaded_catalogue_is_not_compiled_again() -> None:
     run(edited)
     assert RM._CRITERIA_CACHE.builds == builds[0]  # noqa: SLF001 - Applies when is unchanged
     assert RS._SELECTION_CACHE.builds == builds[1] + 1  # noqa: SLF001
+
+
+def _new_content(entries: Any, marker: str) -> tuple[MatchableRunbook, ...]:
+    """``entries`` decoded again with content no runbook has had: a rule id that names no case
+    added to every Applies when and ``marker`` to every summary."""
+    out = []
+    for e in entries:
+        definition = e.definition.model_copy(deep=True)
+        definition.applies_when.rule_ids.append(f"never_{marker}")
+        definition.summary = f"{definition.summary} {marker}"
+        out.append(MatchableRunbook(id=e.id, version=e.version, definition=definition,
+                                    origin=e.origin, published_at=e.published_at))
+    return tuple(out)
+
+
+def _summaries(tag: str, n: int) -> list[RunbookDefinition]:
+    """``n`` definitions alike but for their summaries, each new to the process."""
+    base = _definition("acme-ring", rule_ids=["acme_ring"])
+    out = []
+    for i in range(n):
+        definition = base.model_copy(deep=True)
+        definition.summary = f"Password spray, {tag} {i}."
+        out.append(definition)
+    return out
+
+
+def test_a_full_selection_content_table_drops_only_its_oldest_content() -> None:
+    """SIGNOFF I22 (PERF3-V1). A full selection content table drops the content it filed longest
+    ago for each new one, so the newest contents stay: a catalogue decoded again from any of the
+    last thousand compiles nothing. Emptied whole when full (as at ``fcefb16b``), the table kept
+    only what came after the last emptying."""
+    bound = RM.DEFINITION_CONTENT_MAX
+    RM._CRITERIA_CACHE.clear()  # noqa: SLF001
+    RS._SELECTION_CACHE.clear()  # noqa: SLF001
+    for definition in _summaries("filed", bound + 100):
+        RS._selection_runbook(definition)  # noqa: SLF001
+    assert len(RS._SELECTION_CACHE._content) == bound  # noqa: SLF001
+    builds = RS._SELECTION_CACHE.builds  # noqa: SLF001
+    for definition in _summaries("filed", bound + 100)[100:]:  # the newest, decoded again
+        RS._selection_runbook(definition)  # noqa: SLF001
+    assert RS._SELECTION_CACHE.builds == builds  # noqa: SLF001
+    oldest = _summaries("filed", 1)[0]
+    RS._selection_runbook(oldest)  # noqa: SLF001 - dropped, so built again
+    assert RS._SELECTION_CACHE.builds == builds + 1  # noqa: SLF001
+
+
+def test_filing_into_a_full_selection_content_table_keeps_the_young_count() -> None:
+    """SIGNOFF I22 (PERF3-V1). The cyclic collector runs a young collection each time it has
+    counted 700 more objects than it saw freed, and each young collection is a chance of a full
+    one. While definitions churn the selection content table is full; emptied whole, it freed a
+    thousand compiled runbooks at once, which the count, already at zero, could not set against
+    the new ones it then counted (about six per runbook), so those collections landed in the
+    selection calls. Dropping the oldest content for each new one frees about as much as it
+    files, which leaves the count at about two per runbook (its entry and the new text)."""
+    bound = RM.DEFINITION_CONTENT_MAX
+    RM._CRITERIA_CACHE.clear()  # noqa: SLF001
+    RS._SELECTION_CACHE.clear()  # noqa: SLF001
+    for definition in _summaries("full", bound):
+        RS._selection_runbook(definition)  # noqa: SLF001
+    fresh = _summaries("fresh", 200)
+    gc.collect()
+    gc.disable()
+    try:
+        start = gc.get_count()[0]
+        for definition in fresh:
+            RS._selection_runbook(definition)  # noqa: SLF001
+        grown = gc.get_count()[0] - start
+    finally:
+        gc.enable()
+    assert grown <= 4 * len(fresh), f"{grown / len(fresh):.2f} counted per runbook"
+    assert len(RS._SELECTION_CACHE._content) == bound  # noqa: SLF001
+
+
+def test_a_compiled_runbook_leaves_few_objects_for_the_collector() -> None:
+    """SIGNOFF I22 (PERF2-V2). Under definition churn every compiled runbook stays alive in the
+    caches, so every object it holds that the cyclic collector tracks is one more for each full
+    collection to visit and one more towards the next. Compiling a runbook new to the process
+    for selection leaves at most six such objects per runbook (now about four: its entry,
+    the two compiled forms and the document's term set; the I13 caches left 44: each entry's
+    copied lists, its tuple, its own callback closure and cell, a second entry for the compiled
+    Applies when, the compiled forms' frozensets and a read-only proxy): a snapshot is a tuple of
+    atomic values, the entries of a cache share one callback, the compiled Applies when inside a
+    selection form needs no entry of its own, and a compiled form holds dictionaries of keys and
+    shared small values."""
+    entries = perf._catalogue()  # noqa: SLF001
+    for item in _new_content(entries, "warm"):  # the shared sets and factors exist already
+        RS._selection_runbook(item.definition)  # noqa: SLF001
+    fresh = _new_content(entries, "fresh")
+    RM._CRITERIA_CACHE.clear()  # noqa: SLF001
+    RS._SELECTION_CACHE.clear()  # noqa: SLF001
+    gc.collect()
+    gc.collect()
+    before = len(gc.get_objects())
+    for item in fresh:
+        RS._selection_runbook(item.definition)  # noqa: SLF001
+    gc.collect()
+    gc.collect()
+    added = len(gc.get_objects()) - before
+    assert RS._SELECTION_CACHE.builds and len(RS._SELECTION_CACHE) == len(fresh)  # noqa: SLF001
+    assert added <= 6 * len(fresh), f"{added / len(fresh):.2f} tracked objects per runbook"
+
+
+def test_the_token_table_holds_a_bounded_amount_of_text() -> None:
+    """SIGNOFF I22 (PERF3-V3). The table that keeps each text's document tokens is bounded by
+    size, not only by count: texts as long as a Use when may be (5,000 characters) are tokenised
+    and not kept, and the most a full table can hold, 4,096 kept texts each as dense with tokens
+    as a kept text can be (a ligature that case folds to three letters, then a space), stays
+    under 24 MB, the keys included (17 MB here). Kept by count alone, 1,024 long texts held
+    82 MB."""
+    import itertools
+    import tracemalloc
+
+    words = ("".join(w) for w in itertools.product("bcdfghjklmnpqrtvwxz", repeat=3))
+    body = " ".join(itertools.islice(words, 1_250))  # 1,250 three-letter words, 4,999 characters
+
+    def long_text(i: int) -> str:  # as long as a Use when may be, each text new
+        return f"{i:06d} {body}"[:5_000]
+
+    def dense_text(i: int) -> str:  # 128 characters holding 62 tokens, each text new
+        return f"{i:05d} " + "\ufb03 " * 61
+
+    RS._kept_text_tokens.cache_clear()  # noqa: SLF001
+    gc.collect()
+    tracemalloc.start()
+    try:
+        start = tracemalloc.get_traced_memory()[0]
+        for i in range(1_024):
+            assert len(RS._document_words("", long_text(i), "", (), (), ())) > 1_000  # noqa: SLF001
+        gc.collect()
+        after_long = tracemalloc.get_traced_memory()[0] - start
+        for i in range(4_096):
+            assert len(RS._document_words("", dense_text(i), "", (), (), ())) == 62  # noqa: SLF001
+        gc.collect()
+        after_dense = tracemalloc.get_traced_memory()[0] - start
+    finally:
+        tracemalloc.stop()
+        RS._kept_text_tokens.cache_clear()  # noqa: SLF001
+    assert after_long < 2_000_000, f"{after_long / 1e6:.1f} MB held for long texts"
+    assert len(dense_text(0)) == RS._TEXT_TOKENS_MAX_CHARS  # noqa: SLF001 - the densest kept
+    assert 8_000_000 < after_dense < 24_000_000, f"{after_dense / 1e6:.1f} MB held at most"
 
 
 class _Reads:
@@ -228,6 +395,45 @@ def test_a_compiled_form_reads_only_what_its_snapshot_names(snapshot: Any, build
         read: set[str] = set()
         build(_Reads(entry.definition, read))
         assert read and read <= named, (entry.id, read - named)
+
+
+def test_a_compiled_applies_when_shares_what_it_can() -> None:
+    """SIGNOFF I22. Rules keeps a compiled form for every runbook it has read, so the fewer new
+    objects one holds, the fewer the collector counts towards its next pass while definitions
+    churn: the form holds the snapshot's own tuple of the rule ids when they are plain literals,
+    looks a few of them up in that same tuple, and shares one technique set with every runbook
+    that names the same techniques (in any order)."""
+    one = _definition("acme-1", rule_ids=["acme_a", "acme_b"], mitre=["T1110", "T1078"])
+    two = _definition("acme-2", rule_ids=["acme_c"], mitre=["T1078", "T1110"])
+    RM._CRITERIA_CACHE.clear()  # noqa: SLF001
+    first, second = RM.compiled_criteria(one), RM.compiled_criteria(two)
+    entry = RM._CRITERIA_CACHE._entries[id(one)]  # noqa: SLF001
+    assert first.rule_literal_list is entry.kept[0]
+    assert first.rule_literals is first.rule_literal_list
+    assert first.mitre_ids is second.mitre_ids
+    many = _definition("acme-3", rule_ids=[f"acme_{i}" for i in range(9)])
+    assert isinstance(RM.compiled_criteria(many).rule_literals, dict)  # many: one lookup each
+
+
+def test_the_selection_snapshot_begins_with_the_criteria_snapshot() -> None:
+    """The selection cache files the compiled Applies when under the first values of its own
+    snapshot (SIGNOFF I22), so those must be the criteria snapshot, value for value, for every
+    runbook of the CI catalogue and for a copy of each with every Applies when field edited.
+    Each field of the copy is given a value no other field holds (PERF3-V2: the CI catalogue's
+    sources, verdicts, statuses and tags are all empty, so the same value in every list would
+    let two of them trade places in one snapshot unseen, and that does change a selection)."""
+    names = ("rule_ids", "mitre", "entity_types", "sources", "verdicts", "statuses", "any_tags")
+    for entry in perf._catalogue():  # noqa: SLF001
+        edited = entry.definition.model_copy(deep=True)
+        aw = edited.applies_when
+        for name in names:
+            getattr(aw, name).append(f"x-{name}")
+        aw.min_event_count, aw.severity_at_least, aw.always = 3, "high", not aw.always
+        for definition in (entry.definition, edited):
+            selection = RS._selection_snapshot(definition)  # noqa: SLF001
+            criteria = RM._criteria_snapshot(definition)  # noqa: SLF001
+            assert selection[:RS._CRITERIA_FIELDS] == criteria  # noqa: SLF001
+            assert len(criteria) == RS._CRITERIA_FIELDS  # noqa: SLF001
 
 
 def _same(one: Any, two: Any) -> bool:
@@ -427,15 +633,20 @@ def test_technique_factor_reads_as_the_pairwise_search() -> None:
     assert checked > 10_000
 
 
-def test_measuring_script_builds_the_ci_inputs() -> None:
-    """``scripts/measure_runbook_selection.py`` measures on the catalogue, inputs and cases the
-    CI performance test builds; its own copy of them (it runs without the test suite) must not
-    drift from them."""
+def _measuring_script() -> Any:
     spec = importlib.util.spec_from_file_location("measure_runbook_selection",
                                                   REPO / "scripts" / "measure_runbook_selection.py")
     assert spec is not None and spec.loader is not None
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
+    return script
+
+
+def test_measuring_script_builds_the_ci_inputs() -> None:
+    """``scripts/measure_runbook_selection.py`` measures on the catalogue, inputs and cases the
+    CI performance test builds; its own copy of them (it runs without the test suite) must not
+    drift from them."""
+    script = _measuring_script()
     ours, theirs = script.catalogue(), perf._catalogue()  # noqa: SLF001
     def rows(entries: Any) -> list[Any]:
         return [(e.id, e.version, e.origin, e.published_at, e.definition.model_dump())
@@ -445,3 +656,63 @@ def test_measuring_script_builds_the_ci_inputs() -> None:
     assert script.inputs() == perf._inputs(120)  # noqa: SLF001
     assert [c.model_dump(exclude={"updated_at"}) for c in script.cases()] == \
         [c.model_dump(exclude={"updated_at"}) for c in perf._cases(500)]  # noqa: SLF001
+
+
+def test_measuring_script_makes_every_runbook_new_and_times_it_with_the_collector() -> None:
+    """SIGNOFF I22 (PERF2-V2). The script's "every runbook new" copies change Applies when as well
+    as the summary, so no copy shares either compiled form with the catalogue or with another
+    copy, and those rows are timed with the cyclic garbage collector running, as in service,
+    counting the full collections that land in the timed calls; the paused reading is beside
+    them."""
+    script = _measuring_script()
+    entries = perf._catalogue()[::10]  # noqa: SLF001
+    one, two = script.decoded_again(entries, "m1"), script.decoded_again(entries, "m2")
+    for original, a, b in zip(entries, one, two):
+        mine = RM._criteria_snapshot(a.definition)  # noqa: SLF001
+        assert mine != RM._criteria_snapshot(original.definition)  # noqa: SLF001
+        assert mine != RM._criteria_snapshot(b.definition)  # noqa: SLF001
+        assert RS._selection_snapshot(a.definition) != RS._selection_snapshot(  # noqa: SLF001
+            b.definition)
+        assert a.definition.applies_when.rule_ids == [
+            *original.definition.applies_when.rule_ids, "never_m1"]
+    assert gc.isenabled()
+    seen: list[bool] = []
+
+    def timed(_item: Any, _catalogue: Any) -> None:
+        seen.append(gc.isenabled())
+        gc.collect()
+
+    running = script.per_case_on(timed, [1, 2, 3], 1, lambda _n: ())
+    paused = script.per_case_on(timed, [1, 2], 1, lambda _n: (), collector=False)
+    assert seen == [True, True, True, False, False] and gc.isenabled()
+    assert running[0]["full"] == 3 and set(running[0]) >= {"cpu_p50", "cpu_p95", "wall_p95"}
+    assert paused[0]["full"] == 2  # an explicit collection still runs while paused
+
+
+def test_measuring_script_releases_each_catalogue_with_its_case() -> None:
+    """SIGNOFF I22 (PERF3-V1). Where the full collections land depends on whether a case's
+    catalogue is still alive while the next one is built; the script releases each right after
+    its call, as a request drops the catalogue it loaded, so no copy outlives its case."""
+    import weakref
+
+    script = _measuring_script()
+
+    class _Catalogue:
+        pass
+
+    refs: list[Any] = []
+    alive_when_made: list[list[bool]] = []
+
+    def make(_n: int) -> _Catalogue:
+        alive_when_made.append([ref() is not None for ref in refs])
+        made = _Catalogue()
+        refs.append(weakref.ref(made))
+        return made
+
+    for collector in (True, False):
+        refs.clear()
+        alive_when_made.clear()
+        script.per_case_on(lambda _item, _catalogue: None, [1, 2, 3], 1, make,
+                           collector=collector)
+        assert alive_when_made == [[], [False], [False, False]]
+        assert all(ref() is None for ref in refs)

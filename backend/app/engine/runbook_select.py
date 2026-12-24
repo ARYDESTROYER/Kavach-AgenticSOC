@@ -44,7 +44,8 @@ import weakref
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
-from typing import Any, AsyncIterator, Awaitable, Callable, Iterable, Mapping, NamedTuple, Sequence, TypeVar
+from typing import (Any, AsyncIterator, Awaitable, Callable, Collection, Iterable, Mapping,
+                    NamedTuple, Sequence, TypeVar)
 
 from ..models import (
     CaseSelectionFacts,
@@ -71,7 +72,10 @@ from .runbook_match import (
     MatchResult,
     _CaseProbe,
     _check,
-    _criteria_snapshot,
+    _CRITERIA_CACHE,
+    _keys,
+    _shared,
+    _shared_set,
     case_facts_from_case,
     case_facts_from_cluster,
     compiled_criteria,
@@ -798,13 +802,30 @@ def _technique_factor(case_techniques: Sequence[tuple[str, str]], runbook_techni
     return best
 
 
-@lru_cache(maxsize=4096)
-def _rule_split(rule_ids: tuple[str, ...]) -> tuple[frozenset[str], tuple[str, ...]]:
+def _rule_split(rule_ids: Iterable[str]) -> tuple[Collection[str], tuple[str, ...]]:
     """A runbook's rule ids as the rule factor compares them (:func:`_scored_member`): the
-    literals under :func:`norm_rule` and the ``pattern:`` entries. A case rule value is a rule hit
-    when its :func:`norm_rule` form is one of the literals or a pattern matches it."""
+    literals under :func:`norm_rule` (a dictionary of keys, which the cyclic collector never
+    tracks, SIGNOFF I22) and the ``pattern:`` entries. A case rule value is a rule hit when its
+    :func:`norm_rule` form is one of the literals or a pattern matches it. Called once per
+    compiled runbook (:func:`_compile_selection`), so it keeps no cache of its own."""
     literals, patterns = split_rule_entries(rule_ids)
-    return frozenset(norm_rule(r) for r in literals) - {""}, tuple(patterns)
+    return _keys(normed for normed in (norm_rule(r) for r in literals) if normed), tuple(patterns)
+
+
+#: The priority factor of each priority, one object per value (a factor is immutable): a
+#: catalogue then holds at most 101 of them for the collector to track, not one per runbook.
+_PRIORITY_FACTORS: dict[int, _Factor] = {}
+_PRIORITY_FACTORS_MAX = 1024
+
+
+def _priority_factor(priority: int) -> _Factor:
+    found = _PRIORITY_FACTORS.get(priority)
+    if found is None:
+        if len(_PRIORITY_FACTORS) >= _PRIORITY_FACTORS_MAX:
+            _PRIORITY_FACTORS.clear()
+        found = _PRIORITY_FACTORS.setdefault(
+            priority, _Factor("priority", round4(priority / PRIORITY_DIVISOR), str(priority)))
+    return found
 
 
 _EVIDENCE_FACTORS = frozenset({"rule", "applies_when", "technique", "technique_family", "tactic"})
@@ -831,11 +852,14 @@ class _SelectionRunbook:
     :data:`runbook_match.CRITERIA_ORDER`, its rule ids as :func:`_rule_split` gives them, its
     techniques with their base ids and tactics (so a runbook that shares nothing with a case is
     known to earn no technique factor without the search), its priority factor and its document
-    for Similar description (the token counts, the length and the set of terms)."""
+    for Similar description (the token counts, the length and the set of terms). As in
+    :class:`runbook_match.CompiledCriteria`, a value only looked up is a dictionary of keys and a
+    small set compared with ``isdisjoint`` a shared frozenset, so the collector tracks few objects
+    per runbook (SIGNOFF I22); nothing in it is written to after it is built."""
 
     criteria: CompiledCriteria
     gate_names: tuple[str, ...]
-    rule_wanted: frozenset[str]
+    rule_wanted: Collection[str]
     rule_patterns: tuple[str, ...]
     techniques: tuple[str, ...]
     technique_bases: frozenset[str]
@@ -847,46 +871,68 @@ class _SelectionRunbook:
     doc_terms: frozenset[str]
 
 
+#: How many leading values of :func:`_selection_snapshot` are Applies when's, in the order of
+#: :func:`runbook_match._criteria_snapshot` (a test holds the two together).
+_CRITERIA_FIELDS = 10
+
+
 def _selection_snapshot(definition: Any) -> tuple[Any, ...]:
     """Every value :class:`_SelectionRunbook` is built from (compared by value, so equal values
-    give an equal build): Applies when's fields and the header's techniques, priority, title,
-    summary, Use when and retrieval queries."""
-    return (*_criteria_snapshot(definition), definition.mitre, definition.priority,
+    give an equal build): Applies when's fields, as :func:`runbook_match._criteria_snapshot`
+    gives them (written out here rather than called, as this is read for every runbook on
+    every case), and the header's techniques, priority, title, summary, Use when and retrieval
+    queries, every list as a tuple of its items. The header's two lists are read as the build
+    reads them (``or ()``), so a ``None`` there snapshots as an empty list does."""
+    aw = definition.applies_when
+    return (tuple(aw.rule_ids), tuple(aw.mitre), tuple(aw.entity_types), aw.severity_at_least,
+            tuple(aw.sources), tuple(aw.verdicts), tuple(aw.statuses), tuple(aw.any_tags),
+            aw.min_event_count, aw.always, tuple(definition.mitre or ()), definition.priority,
             definition.title, definition.summary, definition.use_when,
-            definition.retrieval_queries)
+            tuple(definition.retrieval_queries or ()))
 
 
-def _compile_selection(definition: Any) -> _SelectionRunbook:
+def _compile_selection(definition: Any,
+                       snapshot: tuple[Any, ...] | None = None) -> _SelectionRunbook:
+    """``snapshot``: ``definition``'s :func:`_selection_snapshot`, as the cache took it; its first
+    ten values are the compiled Applies when's snapshot (:func:`runbook_match._criteria_snapshot`),
+    so the compiled Applies when is taken from that cache's content table under them, without an
+    entry of its own (this form holds it), and its key shares their tuples (SIGNOFF I22)."""
     from collections import Counter
-    from types import MappingProxyType
 
     aw = definition.applies_when
-    criteria = compiled_criteria(definition)
-    wanted, patterns = _rule_split(tuple(aw.rule_ids))
+    if snapshot is None:
+        snapshot = _selection_snapshot(definition)
+    criteria = _CRITERIA_CACHE.by_content(definition, snapshot[:_CRITERIA_FIELDS])
+    wanted, patterns = _rule_split(aw.rule_ids)
     techniques = _runbook_techniques(definition)
     priority = int(definition.priority)
     toks = _document_words(definition.title, definition.summary, definition.use_when,
                            tuple(definition.retrieval_queries or ()), tuple(aw.rule_ids or ()),
                            techniques)
-    tf = dict(Counter(toks))
+    # Built from the counter's items, not copied from the counter itself, so the counts are a
+    # dictionary the collector never tracks (the same keys, in the same order). It is never
+    # written to after this, like every other value here (I22: a read-only proxy around it was
+    # one more object per runbook for the collector).
+    tf = dict(Counter(toks).items())
     return _SelectionRunbook(
         criteria=criteria,
-        gate_names=tuple(name for name in criteria.names if name in _GATE_CRITERIA),
+        gate_names=_shared(tuple(name for name in criteria.names if name in _GATE_CRITERIA)),
         rule_wanted=wanted,
         rule_patterns=patterns,
         techniques=techniques,
-        technique_bases=frozenset(t.split(".")[0] for t in techniques),
-        technique_tactics=frozenset(tactic for t in techniques for tactic in _tactics_of(t)),
-        tactics_by_technique=tuple(_tactics_of(t) for t in techniques),
-        priority_factor=_Factor("priority", round4(priority / PRIORITY_DIVISOR), str(priority)),
-        doc_tf=MappingProxyType(tf),  # read only: one value may serve several definitions
+        technique_bases=_shared_set(t.split(".")[0] for t in techniques),
+        technique_tactics=_shared_set(tactic for t in techniques for tactic in _tactics_of(t)),
+        tactics_by_technique=_shared(tuple(_tactics_of(t) for t in techniques)),
+        priority_factor=_priority_factor(priority),
+        doc_tf=tf,
         doc_length=len(toks),
         doc_terms=frozenset(tf),
     )
 
 
 _SELECTION_CACHE: DefinitionCache[Any, _SelectionRunbook] = DefinitionCache(
-    _compile_selection, _selection_snapshot, by_content=True)
+    _compile_selection, _selection_snapshot, by_content=True, with_snapshot=True,
+    evict_oldest=True)
 
 
 def _selection_runbook(definition: Any) -> _SelectionRunbook:
@@ -1105,10 +1151,37 @@ def _document_words(title: str, summary: str, use_when: str, queries: Sequence[s
                         *(_technique_words(t) for t in techniques), *_rule_id_words(rule_ids)]
     out: list[str] = []
     for part in parts:
-        out.extend(tokens(part))
+        out.extend(_text_tokens(part) if type(part) is str else tokens(part))
         if len(out) >= DOC_MAX_TOKENS:
             break
     return tuple(out[:DOC_MAX_TOKENS])
+
+
+#: The longest text :func:`_text_tokens` keeps (SIGNOFF I22, PERF3-V3); a longer one is
+#: tokenised again each time a runbook that holds it is compiled. A token is at least three
+#: letters or digits and two tokens are kept apart by another character, so a kept text holds
+#: at most 64 tokens whatever case folding makes of it, and the table at most
+#: :data:`_TEXT_TOKENS_MAX` texts: about 17 MB at worst, the keys included (9 MB for plain ASCII
+#: text), where texts of any length let 4,096 of them hold a few hundred.
+_TEXT_TOKENS_MAX_CHARS = 128
+_TEXT_TOKENS_MAX = 4096
+
+
+def _text_tokens(text: str) -> Sequence[str]:
+    """:func:`tokens` of one text, kept by text when it is no longer than
+    :data:`_TEXT_TOKENS_MAX_CHARS` (SIGNOFF I22): a runbook whose summary or rules changed
+    tokenises only what changed again, its title, short texts and technique names being texts it
+    held before."""
+    if len(text) > _TEXT_TOKENS_MAX_CHARS:
+        return tokens(text)
+    return _kept_text_tokens(text)
+
+
+@lru_cache(maxsize=_TEXT_TOKENS_MAX)
+def _kept_text_tokens(text: str) -> tuple[str, ...]:
+    """:func:`_text_tokens` of a short text, kept. Thread safe: ``lru_cache`` guards its own
+    structure, and the value is an immutable tuple."""
+    return tuple(tokens(text))
 
 
 @lru_cache(maxsize=1024)
