@@ -705,6 +705,12 @@ describe('KPI drill-down — spec-derived depth', () => {
     );
     // Give any second effect that was going to fire the chance to fire.
     await waitFor(() => expect(pageRequests().length).toBeGreaterThan(afterFirst));
+    // The swap empties the rows and the new page refills them, and the swap's announcement
+    // reaches the live region 60 ms after the click. Wait for both inside the async wrapper, so
+    // neither render lands outside act in the pause below (the filter menus' items, then the
+    // live region, warned), and the pause watches the settled panel (I25 sweep).
+    await waitFor(() => expect(screen.getByTestId('kpi-drilldown-completeness')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('live-announcer')).toHaveTextContent('Open cases details opened'));
     const settled = pageRequests().length;
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(pageRequests().length).toBe(settled);
