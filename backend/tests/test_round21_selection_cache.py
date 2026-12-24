@@ -432,15 +432,20 @@ def test_technique_factor_reads_as_the_pairwise_search() -> None:
     assert checked > 10_000
 
 
-def test_measuring_script_builds_the_ci_inputs() -> None:
-    """``scripts/measure_runbook_selection.py`` measures on the catalogue, inputs and cases the
-    CI performance test builds; its own copy of them (it runs without the test suite) must not
-    drift from them."""
+def _measuring_script() -> Any:
     spec = importlib.util.spec_from_file_location("measure_runbook_selection",
                                                   REPO / "scripts" / "measure_runbook_selection.py")
     assert spec is not None and spec.loader is not None
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
+    return script
+
+
+def test_measuring_script_builds_the_ci_inputs() -> None:
+    """``scripts/measure_runbook_selection.py`` measures on the catalogue, inputs and cases the
+    CI performance test builds; its own copy of them (it runs without the test suite) must not
+    drift from them."""
+    script = _measuring_script()
     ours, theirs = script.catalogue(), perf._catalogue()  # noqa: SLF001
     def rows(entries: Any) -> list[Any]:
         return [(e.id, e.version, e.origin, e.published_at, e.definition.model_dump())
@@ -450,3 +455,34 @@ def test_measuring_script_builds_the_ci_inputs() -> None:
     assert script.inputs() == perf._inputs(120)  # noqa: SLF001
     assert [c.model_dump(exclude={"updated_at"}) for c in script.cases()] == \
         [c.model_dump(exclude={"updated_at"}) for c in perf._cases(500)]  # noqa: SLF001
+
+
+def test_measuring_script_makes_every_runbook_new_and_times_it_with_the_collector() -> None:
+    """SIGNOFF I22 (PERF2-V2). The script's "every runbook new" copies change Applies when as well
+    as the summary, so no copy shares either compiled form with the catalogue or with another
+    copy, and those rows are timed with the cyclic garbage collector running, as in service,
+    counting the full collections that land in the timed calls; the paused reading is beside
+    them."""
+    script = _measuring_script()
+    entries = perf._catalogue()[::10]  # noqa: SLF001
+    one, two = script.decoded_again(entries, "m1"), script.decoded_again(entries, "m2")
+    for original, a, b in zip(entries, one, two):
+        mine = RM._criteria_snapshot(a.definition)  # noqa: SLF001
+        assert mine != RM._criteria_snapshot(original.definition)  # noqa: SLF001
+        assert mine != RM._criteria_snapshot(b.definition)  # noqa: SLF001
+        assert RS._selection_snapshot(a.definition) != RS._selection_snapshot(  # noqa: SLF001
+            b.definition)
+        assert a.definition.applies_when.rule_ids == [
+            *original.definition.applies_when.rule_ids, "never_m1"]
+    assert gc.isenabled()
+    seen: list[bool] = []
+
+    def timed(_item: Any, _catalogue: Any) -> None:
+        seen.append(gc.isenabled())
+        gc.collect()
+
+    running = script.per_case_on(timed, [1, 2, 3], 1, lambda _n: ())
+    paused = script.per_case_on(timed, [1, 2], 1, lambda _n: (), collector=False)
+    assert seen == [True, True, True, False, False] and gc.isenabled()
+    assert running[0]["full"] == 3 and set(running[0]) >= {"cpu_p50", "cpu_p95", "wall_p95"}
+    assert paused[0]["full"] == 2  # an explicit collection still runs while paused
