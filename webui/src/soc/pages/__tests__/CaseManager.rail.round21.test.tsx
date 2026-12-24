@@ -200,6 +200,22 @@ describe('the Case Manager queue rail (UIG1-D9)', () => {
     expect(high).toHaveClass('bg-high', 'forced-colors:bg-[CanvasText]');
   });
 
+  // Integration review EXP-4: forced colours drop the open row's tint and paint its primary
+  // edge as Canvas, so the edge there is Highlight and 4px wide; the severity rail keeps
+  // CanvasText, so the two never read as one mark.
+  it('the open row keeps its edge in forced colours, in Highlight', async () => {
+    render(<CaseManager />);
+    await screen.findByTestId('embedded-case-detail');
+    const open = document.querySelector('[data-testid="case-queue-row"][data-row-state="open"]') as HTMLElement;
+    expect(open, 'an open row').not.toBeNull();
+    const edge = within(open).getByTestId('case-queue-open-rail');
+    expect(edge).toHaveClass('right-0', 'w-0.5', 'bg-primary', 'forced-colors:w-1', 'forced-colors:bg-[Highlight]');
+    expect(edge).toHaveAttribute('aria-hidden');
+    for (const row of document.querySelectorAll<HTMLElement>('[data-testid="case-queue-row"]:not([data-row-state="open"])')) {
+      expect(within(row).queryByTestId('case-queue-open-rail')).toBeNull();
+    }
+  });
+
   it('the queue footer counts the rows with the bar, beside a swatch of it, and follows them live', async () => {
     dataset = [UNANSWERED, { ...ANSWERED_HIGH, case_id: 'case-high-open', acknowledged_at: null, status: 'open', status_history: [] } as Case, OPEN_MEDIUM];
     render(<CaseManager />);

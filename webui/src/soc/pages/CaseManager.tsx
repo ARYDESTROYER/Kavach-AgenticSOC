@@ -720,9 +720,12 @@ const QueueRow: React.FC<{
         />
       ) : null}
       {active ? (
+        // Forced colours paint the row tint and a primary fill as Canvas, so there the open
+        // row's edge is 4px of Highlight, the system's selected colour (integration review
+        // EXP-4), like the chosen selection card's edge.
         <span
           data-testid="case-queue-open-rail"
-          className="pointer-events-none absolute inset-y-0 right-0 w-0.5 bg-primary"
+          className="pointer-events-none absolute inset-y-0 right-0 w-0.5 bg-primary forced-colors:w-1 forced-colors:bg-[Highlight]"
           aria-hidden
         />
       ) : null}
