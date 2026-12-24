@@ -1495,7 +1495,9 @@ depends only on the runbook. B, C and D added the same per runbook work again (`
   assigned a new value is built again; bounded at 4,096 entries (emptied when full). It needs no
   lock: every dict operation is atomic, the values are immutable, and a race only builds a value
   twice or drops an entry. Nothing is shared between two definitions, so one stack's runbooks
-  never answer for another's.
+  never answer for another's. (As first built. The second round, section 43, compares every
+  list by value, so an edit made in place is read again, and adds a content layer that two
+  definitions holding the same values share.)
 * `CompiledCriteria` (`compiled_criteria(definition)`) is a runbook's Applies when in the form a
   comparison needs. `match` decides each runbook on it (`_matches_tier`): it stops at the first
   criterion that misses or waits for the verdict or the status, so a runbook whose rules do not
@@ -1664,3 +1666,155 @@ catalogue and heap, stays inside 100 ms. Taking the long-lived objects out of fu
   `test_round21_selection_identity.py`. If the change is meant (a ruling of its own), re-pin the
   digest from the approved code and say why in the Journal; never re-pin to make a performance
   change pass.
+
+## 43. Second round: the verifier's findings (PERF-V1 to PERF-V3)
+
+The verifier confirmed the three I13 items (outputs identical, targets met, gates unchanged) and
+raised three new problems. Two are fixed in code, each with a test that fails on the commit before
+it; the third is a process matter left to the orchestrator, with the reason below. Commits on
+`r21/p2-perf`:
+
+* `964700a1` I13 PERF-V2: read a definition's list again when it is edited in place.
+* `2da68502` I13 PERF-V1: share a compiled runbook between definitions of the same content.
+* This record (the commit that adds this section).
+
+**PERF-V2, a list edited in place.** The first round compared the attribute objects a compiled form
+was read from by identity, so `definition.applies_when.rule_ids.append(...)` kept serving the stale
+form, where the code at `08248fa4` read the new value. Each entry now keeps a copy of every list it
+read (`_kept`) and compares the definition's lists with it by value; the `applies_when` object
+leaves the snapshot, whose ten field values already cover it. What the caches read is now only text,
+numbers, `None`, booleans and lists of text, each compared by value, so the section 40 caveat ("a
+list edited in place is not watched") no longer applies and no invariant is left for later code to
+keep. `test_a_list_edited_in_place_is_read_again` (11 cases: every list of Applies when, an item
+replaced, a list emptied, the header techniques and the retrieval queries) compares Rules' match and
+every method with a fresh copy of the edited definition and checks that each edit changes an output:
+all 11 fail on `966a459b` and pass from `964700a1`. On the warm path the cost is within the noise
+(the table below).
+
+**PERF-V1, a catalogue decoded again.** The first round keyed the compiled forms by object only, so
+a catalogue of new definition objects with unchanged content (the first read after a library write,
+the Demo overlay's copies of the built-ins, a replay cell) compiled every runbook again, where
+`08248fa4`'s document cache was keyed by content and stayed warm. A cache built `by_content` now
+keeps a second table keyed by the snapshot's values (every list as a tuple), bounded at 1,024
+contents (`DEFINITION_CONTENT_MAX`, emptied when full): a new definition whose values equal one
+already built is given that compiled form. A value is filed there only when the definition still
+holds, after the build, what it held before. Both production caches use it, and their snapshots name
+every field their builds read: a guard test,
+`test_a_compiled_form_reads_only_what_its_snapshot_names`, records through a proxy every attribute
+each build reads over the CI catalogue and holds it to the snapshot's reads, so a later build that
+reads a new field without naming it fails there.
+`test_a_shared_compiled_form_is_the_one_its_content_builds` holds a shared form to a fresh build for
+every seventh runbook of the CI catalogue and for a copy of each that differs in one field. The
+document counts in a shared form are read only (`MappingProxyType`).
+`test_a_reloaded_catalogue_is_not_compiled_again` selects over the CI catalogue and then over a copy
+decoded again: nothing is compiled (on `964700a1` it fails, `assert (705, 493) == (493, 281)`, 212
+builds of each kind), every output is the same, and a copy whose one title changed compiles one
+selection form and no criteria. `test_compiled_criteria_built_once_per_definition` now starts from
+an empty cache, since another test may already have compiled the same content.
+
+**The figures.** `scripts/measure_runbook_selection.py` gains four rows: every method's code path
+and Rules alone, with the catalogue decoded again for every case (same content, new objects) and
+with every runbook new to the process for every case (a marker added to every summary, as on the
+first case after a restart or after every runbook changed). The copies are made before the clock
+starts, and the cyclic collector is paused for each timed call, since the copies' garbage would
+otherwise put a full collection (about 100 ms on this heap) into a few calls whatever the code does.
+Three rounds each, CPU time (wall time agrees within 0.05 ms on every per case row of the before and
+now runs, within 0.2 ms in the first round's), the same script on all three trees, on 2026-12-24
+between 09:36 and 09:48 UTC with nothing else on the machine but these runs (one minute load average
+0.21 to 0.88 on 4 CPUs, the measuring process and the decay of the test runs before it included).
+"Before" is a copy of `08248fa4`, "first round" a copy of `966a459b`, "now" `2da68502`.
+
+| Per case, p50 / p95 (ms) | Before | First round | Now |
+|---|---|---|---|
+| Every method's code path, warm | 6.48 to 6.51 / 6.73 to 6.86 | 1.90 to 1.94 / 2.33 to 2.77 | 1.89 to 1.92 / 2.23 to 2.37 |
+| Rules alone, warm | 2.43 to 2.44 / 2.49 to 2.51 | 0.19 to 0.21 / 0.23 to 0.39 | 0.20 to 0.23 / 0.25 to 0.41 |
+| Every method's code path, decoded again | 6.99 to 7.07 / 7.40 to 7.73 | 9.20 to 9.28 / 9.83 to 10.38 | 2.70 to 2.78 / 3.23 to 3.37 |
+| Rules alone, decoded again | 2.56 to 2.58 / 2.69 to 2.98 | 1.92 to 1.94 / 2.04 to 2.23 | 0.69 to 0.71 / 0.93 to 1.00 |
+| Every method's code path, every runbook new | 10.56 to 10.74 / 11.18 to 11.72 | 9.34 to 9.42 / 9.75 to 10.07 | 8.81 to 8.89 / 10.28 to 13.49 |
+| Rules alone, every runbook new | 2.60 to 2.68 / 3.13 to 3.69 | 1.97 to 2.01 / 2.37 to 2.94 | 0.73 to 0.76 / 1.00 to 1.09 |
+
+| Fold (s) | Before | First round | Now | Target |
+|---|---|---|---|---|
+| Settings Compare, 500 cases, four methods | 3.53 to 3.66 | 1.42 to 1.48 | 1.26 to 1.36 | 3 s |
+| Match preview, 500 cases, Weighted score | 3.34 to 3.75 | 1.24 to 1.38 | 1.06 to 1.07 | 2.5 s |
+
+The verifier's own cold script (a fresh deep copy of the catalogue for every call, the collector
+running, its 40 inputs) reads `select_all` 2.98 to 3.14 ms p50 and 3.36 to 3.98 ms p95 now, against
+7.00 to 7.12 and 7.49 to 7.65 before I13 and 9.94 to 10.22 and 10.96 to 11.30 in the first round
+(09:14 and 09:38 UTC today). So a catalogue decoded again is now faster than before I13, not slower,
+and every warm target of section 41 still holds with the same room. One round of "every runbook new"
+read 13.49 ms at p95 against 10.28 and 10.35 in the other two; that row has no target (SPEC 11's
+targets are for the warm document cache), and its p50 is below both other trees'. The event loop gap
+of the D-20 preview reads 105.8, 120.4 and 114.4 ms now (106.5, 104.8, 103.8 before; 117.2, 115.2,
+113.9 first round), each again a full garbage collection (104.9 to 107.6 ms now) over 371,665
+tracked objects (360,056 before, 363,501 first round; the content table holds the difference). It is
+the process heap property of section 41, and `test_preview_does_not_hold_the_event_loop` passes.
+
+**PERF-V3, process.** Three parts, none changed here:
+
+* *D-52 (the purity guard admits `weakref`).* It stands as recorded in section 41 and needs the
+  orchestrator's ratification in the merge record. No further line of `tests/test_runbook_model.py`
+  was touched in this round.
+* *The red intermediate commit.* `3a4f3f3c` fails the matcher's purity guard until `ba014fd9`.
+  History is not rewritten here (no force, no rebase); squashing `ba014fd9` into `3a4f3f3c` at merge
+  is the orchestrator's call.
+* *A lock (D-56).* The brief asks for no global mutable state without a lock if the code can run on
+  more than one thread. Both caches live in, or are built by, `runbook_match.py`, and a lock there
+  needs `threading` in the matcher's allowed imports in `tests/test_runbook_model.py`, outside this
+  track's files, so by the house rule this round stops and reports rather than edits it. The caches
+  stay lock-free and the safety argument of the class docstring holds for the content table too:
+  every read and write is one dictionary operation, atomic under the interpreter lock; the values
+  are immutable and built from content alone; a race only builds a value twice or drops an entry,
+  never serves a wrong one. Evidence on the new code: the verifier's thread stress, in a copy that
+  also forces the content bounds (`tools/stress.py`: six selector threads on fresh deep copies, two
+  flooding threads, switch interval 1e-6) reads 0 errors and 0 mismatches against one thread, both
+  at the normal bounds (212 builds of each kind, the content layer at work) and with the identity
+  bounds forced to 37 and 41 and the content bounds to 13 and 17, so that both tables are emptied
+  constantly (263,199 and 272,005 builds); and `test_selection_is_the_same_from_many_threads`
+  passes. If the orchestrator prefers a lock: add `threading` beside `weakref` in the guard's list,
+  give each cache a `threading.Lock`, take it around the two table writes and the build counter, and
+  let the weak reference callback take it with `blocking=False` (skipping the removal when it is
+  held, so a collection inside the lock can never deadlock); reads stay outside the lock.
+
+**Deviations (second round).**
+
+* **D-56** The caches stay lock-free (above); the orchestrator ratifies it or allows `threading`.
+* **D-57** Section 40's "Nothing is shared between two definitions" no longer holds: two definitions
+  whose snapshots hold equal values share one compiled form. It is built from those values alone and
+  holds nothing else (no definition, no tenant, no case), so a shared form tells neither definition
+  anything it does not already hold; the old document cache shared its entries across definitions
+  the same way.
+
+**How "no output moved" is held (second round).** `test_round21_selection_identity.py` passes on
+both commits (the digest `8623d544...` over 13,246 records). The verifier's independent differential
+(`tools/mydiff.py`: its own seeds and generator, operator copies, trial catalogues, odd patterns,
+the Demo overlay, every method under other settings, the ungated members, trial previews and cache
+scenarios), run on a copy of the tree with this round's engine, writes 11,807 records and
+240,631,476 bytes, byte-identical to its run on `08248fa4` (`cmp`; SHA-256 `c4b257a7...` on both).
+The engine then changed only in docstrings. The verifier's gate script (G1 to G11 for every method
+on the tune split, the first holdout and the second, the AI method with the scripted and the none
+planner, and the gates missed) prints exactly what it printed on `08248fa4` (`diff` empty), so the
+figures are section 33's: on the second holdout Rules 64, 38, 35, 0, 65, 3, 3, 2, 2; Weighted score
+97, 69, 68, 2, 32, 1, 3, 1, 1; Similar description 96, 65, 64, 5, 33, 1, 3, 1, 2; AI picks 98, 69,
+68, 4, 30, 1, 4, 1, 1 and, with the none planner, 97, 69, 68, 3, 31, 1, 4, 1, 1; missed there
+Weighted score G1, Similar description G1 and G10, AI picks G1 with either planner; on the first
+holdout none with the scripted planner and G10 for AI picks with the none planner; on the tune split
+at the holdout's bars none but G9, which runs over every split together (section 34).
+
+**Gates run (second round)**, the proxy and AWS variables unset:
+
+* The named files (`test_runbook_selection_gate.py`, the 12 `test_round21_selection_*.py`,
+  `test_runbook_match.py`, `test_runbook_match_preview.py`,
+  `test_runbook_selection_verdict_pressure.py` and `test_runbook_model.py`): **1,084 passed**.
+  `test_round21_selection_cache.py` alone: 26 passed (15 new).
+* The verifier's broad set (85 runbook, trial, selection, replay, Demo and pipeline files) and
+  `test_route_auth_coverage.py`: **3,184 passed, 1 skipped**, 0 failed.
+* Ruff with the CI's fatal rules over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`
+  and `scripts`: clean. No added code line is over 100 characters.
+* Spine and dashes: the diff of `case_manager.py`, `risk.py` and `signatures.py` against `dfbcd6bf`
+  is empty; no em or en dash in the added lines or the commit messages. No Console file changed.
+
+**Hand-offs (second round).** For the orchestrator: ratify D-52 and D-56, or allow `threading` in
+the matcher's purity guard and have the lock added as described; squash `ba014fd9` into `3a4f3f3c`
+at merge if every commit must be green. For REC: section 42's hand-offs stand; the measuring
+script's new rows have no target and need no known limitation.
