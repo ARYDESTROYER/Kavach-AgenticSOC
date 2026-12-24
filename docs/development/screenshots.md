@@ -113,7 +113,7 @@ run the pipeline with `--only`, and run `backend/tests/test_round20_rel_screensh
 
 - Chromium at device scale factor 2: a desktop capture is 2880 pixels wide, a phone one 780 by
   1688. Locale `en-GB`, time zone UTC, reduced motion except on the sign-in pages.
-- Captures show the build as it is: a source build reads `v0.2.1 · Testing`. A capture is never
+- Captures show the build as it is: a source build reads `v0.2.2 · Testing`. A capture is never
   stamped Stable.
 - WebP, at the first quality of 86, 80, 74, 68 and 62 that fits 250,000 bytes; light images
   have a mean luminance above 0.5 and dark ones below.

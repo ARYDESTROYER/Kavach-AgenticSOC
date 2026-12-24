@@ -19,7 +19,8 @@ operator procedures, API integrations, and support requests.
 | **Testing** | Integration branch and pre-stable validation channel |
 | **Stable** | Supported release channel built from the `main` branch |
 | **0.2** | Current documentation and human-facing release line |
-| **0.2.1** | Current SemVer artifact version and release, the first patch of the 0.2 line; immutable tag `v0.2.1` only from its verified Stable promotion, installable after complete signed/public artifact publication and canonical acceptance |
+| **0.2.2** | SemVer version of this source and of its packages and images, the next candidate of the 0.2 line on `Testing`; not tagged yet |
+| **0.2.1** | Current release, the first patch of the 0.2 line; immutable tag `v0.2.1` only from its verified Stable promotion, installable after complete signed/public artifact publication and canonical acceptance |
 | **0.2.0** | First release of the 0.2 line; immutable tag `v0.2.0` and its signed release published on 2026-12-02, canonical acceptance open |
 | **0.1** | Previous documentation and release line; its pages redirect to the same page of 0.2 |
 | **0.1.13** | Never-tagged candidate of the 0.1 line; its correction is folded into 0.2.0 |
