@@ -1015,6 +1015,22 @@ async def test_c8_points_to_c24_for_the_events_polling_holds_back() -> None:
     assert _c(r2, "C24").status == "pass" and _c(r2, "C24").evidence["future_total"] == 0
 
 
+def test_the_help_center_qualifies_the_carve_out_on_data_streams() -> None:
+    """Integration verifier V-INGEST-3: where a Help Center page says an event in an ignored
+    feed's carve-out is not counted, the same paragraph says that on a data stream polling
+    reads such a carve-out too, so the check counts it (the ``_count_future`` docstring and
+    the poll's concrete-name rule, Round 20 LOGS-D26)."""
+    from pathlib import Path
+
+    root = Path(st.__file__).resolve().parents[3]
+    for rel in ("docs/sources/pull.md", "docs/operations/troubleshooting.md"):
+        paragraphs = [" ".join(block.split()) for block in (root / rel).read_text(encoding="utf-8").split("\n\n")]
+        held = [para for para in paragraphs if "an ignored feed carves out" in para]
+        assert held, rel
+        for para in held:
+            assert "On a data stream" in para and "carve-out" in para, (rel, para)
+
+
 async def test_c24_reruns_alone(es) -> None:
     r = await _run(_target(es, _saved()), "data", check="C24")
     assert list(r["by"]) == ["C24"]
