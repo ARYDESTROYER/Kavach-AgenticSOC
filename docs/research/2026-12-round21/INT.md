@@ -677,7 +677,7 @@ SIGNOFF I11 to I13 sent what the integration left open to two tracks: the severi
 source holding both severity values and a ladder maximum (I11, I12), and the runbook selection
 timings (I13, RBS D-20). This section records the tracks, their verifiers, the merge on
 `08248fa4`, the gates on the merged head and what REC still has. It ran on 2026-12-24 between
-10:30 and 13:21 UTC.
+10:30 and 13:10 UTC.
 
 ### 11.1 The two tracks
 
