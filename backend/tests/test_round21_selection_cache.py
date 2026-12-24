@@ -238,6 +238,64 @@ def _new_content(entries: Any, marker: str) -> tuple[MatchableRunbook, ...]:
     return tuple(out)
 
 
+def _summaries(tag: str, n: int) -> list[RunbookDefinition]:
+    """``n`` definitions alike but for their summaries, each new to the process."""
+    base = _definition("acme-ring", rule_ids=["acme_ring"])
+    out = []
+    for i in range(n):
+        definition = base.model_copy(deep=True)
+        definition.summary = f"Password spray, {tag} {i}."
+        out.append(definition)
+    return out
+
+
+def test_a_full_selection_content_table_drops_only_its_oldest_content() -> None:
+    """SIGNOFF I22 (PERF3-V1). A full selection content table drops the content it filed longest
+    ago for each new one, so the newest contents stay: a catalogue decoded again from any of the
+    last thousand compiles nothing. Emptied whole when full (as at ``fcefb16b``), the table kept
+    only what came after the last emptying."""
+    bound = RM.DEFINITION_CONTENT_MAX
+    RM._CRITERIA_CACHE.clear()  # noqa: SLF001
+    RS._SELECTION_CACHE.clear()  # noqa: SLF001
+    for definition in _summaries("filed", bound + 100):
+        RS._selection_runbook(definition)  # noqa: SLF001
+    assert len(RS._SELECTION_CACHE._content) == bound  # noqa: SLF001
+    builds = RS._SELECTION_CACHE.builds  # noqa: SLF001
+    for definition in _summaries("filed", bound + 100)[100:]:  # the newest, decoded again
+        RS._selection_runbook(definition)  # noqa: SLF001
+    assert RS._SELECTION_CACHE.builds == builds  # noqa: SLF001
+    oldest = _summaries("filed", 1)[0]
+    RS._selection_runbook(oldest)  # noqa: SLF001 - dropped, so built again
+    assert RS._SELECTION_CACHE.builds == builds + 1  # noqa: SLF001
+
+
+def test_filing_into_a_full_selection_content_table_keeps_the_young_count() -> None:
+    """SIGNOFF I22 (PERF3-V1). The cyclic collector runs a young collection each time it has
+    counted 700 more objects than it saw freed, and each young collection is a chance of a full
+    one. While definitions churn the selection content table is full; emptied whole, it freed a
+    thousand compiled runbooks at once, which the count, already at zero, could not set against
+    the new ones it then counted (about six per runbook), so those collections landed in the
+    selection calls. Dropping the oldest content for each new one frees about as much as it
+    files, which leaves the count at about two per runbook (its entry and the new text)."""
+    bound = RM.DEFINITION_CONTENT_MAX
+    RM._CRITERIA_CACHE.clear()  # noqa: SLF001
+    RS._SELECTION_CACHE.clear()  # noqa: SLF001
+    for definition in _summaries("full", bound):
+        RS._selection_runbook(definition)  # noqa: SLF001
+    fresh = _summaries("fresh", 200)
+    gc.collect()
+    gc.disable()
+    try:
+        start = gc.get_count()[0]
+        for definition in fresh:
+            RS._selection_runbook(definition)  # noqa: SLF001
+        grown = gc.get_count()[0] - start
+    finally:
+        gc.enable()
+    assert grown <= 4 * len(fresh), f"{grown / len(fresh):.2f} counted per runbook"
+    assert len(RS._SELECTION_CACHE._content) == bound  # noqa: SLF001
+
+
 def test_a_compiled_runbook_leaves_few_objects_for_the_collector() -> None:
     """SIGNOFF I22 (PERF2-V2). Under definition churn every compiled runbook stays alive in the
     caches, so every object it holds that the cyclic collector tracks is one more for each full

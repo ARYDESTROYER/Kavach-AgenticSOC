@@ -566,9 +566,10 @@ _V = TypeVar("_V")
 #: How many definitions a :class:`DefinitionCache` holds; it is emptied when full, so it stays
 #: bounded whatever passes through it (the live catalogue is far smaller).
 DEFINITION_CACHE_MAX = 4096
-#: How many distinct contents a :class:`DefinitionCache` built ``by_content`` remembers; it is
-#: emptied when full (the built-in and operator catalogues, a trial's as-if-published copy and
-#: the Demo overlay fit many times over).
+#: How many distinct contents a :class:`DefinitionCache` built ``by_content`` remembers; when
+#: full it is emptied, or, built ``evict_oldest``, drops its oldest content for each new one (the
+#: built-in and operator catalogues, a trial's as-if-published copy and the Demo overlay fit many
+#: times over).
 DEFINITION_CONTENT_MAX = 1024
 _ABSENT = object()
 #: The small immutable values compiled forms hold, one object per distinct value
@@ -655,19 +656,30 @@ class DefinitionCache(Generic[_K, _V]):
     anything it does not already hold. Bounded by :data:`DEFINITION_CACHE_MAX` definitions and
     :data:`DEFINITION_CONTENT_MAX` contents, each table emptied when full.
 
+    ``evict_oldest``: a full content table drops its oldest content for each one it files (the
+    order kept in a ring of the table's size), rather than being emptied (SIGNOFF I22,
+    PERF3-V1). Emptied whole, a table of large values frees a thousand of them at once, which
+    the cyclic collector's young count, already at zero, cannot set against the new values it
+    goes on counting, so while definitions churn its young collections, and the full ones they
+    lead to, land in the calls that file values; dropping one value for each new one keeps the
+    count where it was. The selection cache, whose values are the larger ones, is built so.
+
     Safe to use from the event loop and the selection worker threads at once on the CPython the
-    backend ships (SIGNOFF I23): every read and write is one dictionary operation, which is
-    atomic, the values are immutable, and a race only builds a value twice or drops an entry,
-    which is a miss, never a wrong answer. A value goes into the content table only when the
-    definition still holds, after the build, what it held before, so a definition edited while
-    it is built never files its value under the content it no longer has."""
+    backend ships (SIGNOFF I23): every read and write is one dictionary or list operation, which
+    is atomic, the values are immutable, and a race only builds a value twice or drops an entry
+    early, which is a miss, never a wrong answer (two values filed into one slot of the ring at
+    once can leave one outside it, which then goes when the table is next found full). A value
+    goes into the content table only when the definition still holds, after the build, what it
+    held before, so a definition edited while it is built never files its value under the
+    content it no longer has."""
 
     __slots__ = ("_build", "_snapshot", "_entries", "_max", "_by_content", "_content",
-                 "_content_max", "_gone", "_with_snapshot", "builds")
+                 "_content_max", "_gone", "_with_snapshot", "_ring", "_ring_at", "builds")
 
     def __init__(self, build: Callable[..., _V], snapshot: Callable[[_K], tuple[Any, ...]],
                  max_entries: int = DEFINITION_CACHE_MAX, *, by_content: bool = False,
-                 content_max: int = DEFINITION_CONTENT_MAX, with_snapshot: bool = False) -> None:
+                 content_max: int = DEFINITION_CONTENT_MAX, with_snapshot: bool = False,
+                 evict_oldest: bool = False) -> None:
         self._build = build
         #: ``build(definition, snapshot)`` rather than ``build(definition)``: a build that hands
         #: part of its snapshot on (the selection cache gives the compiled Applies when its own).
@@ -679,6 +691,10 @@ class DefinitionCache(Generic[_K, _V]):
         self._by_content = by_content
         self._content: dict[tuple[Any, ...], _V] = {}
         self._content_max = content_max
+        #: ``evict_oldest``: the content table's keys in the order they were filed, one slot per
+        #: content the table holds, and the slot the next one takes.
+        self._ring: list[Any] | None = [None] * content_max if evict_oldest else None
+        self._ring_at = 0
         #: How many values were built (a test counts them).
         self.builds = 0
 
@@ -708,10 +724,7 @@ class DefinitionCache(Generic[_K, _V]):
                      else self._build(definition))
             self.builds += 1
             if shared and self._snapshot(definition) == snapshot:
-                content = self._content
-                if len(content) >= self._content_max:
-                    content.clear()
-                content[snapshot] = value
+                self._file(snapshot, value)
         entries = self._entries
         if len(entries) >= self._max:
             entries.clear()
@@ -739,11 +752,25 @@ class DefinitionCache(Generic[_K, _V]):
                      else self._build(definition))
             self.builds += 1
             if hashable and self._snapshot(definition) == snapshot:
-                content = self._content
-                if len(content) >= self._content_max:
-                    content.clear()
-                content[snapshot] = value
+                self._file(snapshot, value)
         return value
+
+    def _file(self, snapshot: tuple[Any, ...], value: _V) -> None:
+        """Files ``value`` in the content table under ``snapshot``, keeping the table bounded:
+        built ``evict_oldest``, the content filed longest ago goes first; otherwise a full table
+        is emptied."""
+        content = self._content
+        ring = self._ring
+        if ring is not None:
+            at = self._ring_at
+            self._ring_at = (at + 1) % len(ring)
+            oldest = ring[at]
+            ring[at] = snapshot
+            if oldest is not None:
+                content.pop(oldest, None)
+        if len(content) >= self._content_max:
+            content.clear()
+        content[snapshot] = value
 
     def __len__(self) -> int:
         return len(self._entries)
@@ -751,6 +778,9 @@ class DefinitionCache(Generic[_K, _V]):
     def clear(self) -> None:
         self._entries.clear()
         self._content.clear()
+        if self._ring is not None:
+            self._ring[:] = [None] * len(self._ring)
+            self._ring_at = 0
 
 
 def _criteria_snapshot(definition: Any) -> tuple[Any, ...]:

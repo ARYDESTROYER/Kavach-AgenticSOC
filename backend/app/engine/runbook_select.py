@@ -931,7 +931,8 @@ def _compile_selection(definition: Any,
 
 
 _SELECTION_CACHE: DefinitionCache[Any, _SelectionRunbook] = DefinitionCache(
-    _compile_selection, _selection_snapshot, by_content=True, with_snapshot=True)
+    _compile_selection, _selection_snapshot, by_content=True, with_snapshot=True,
+    evict_oldest=True)
 
 
 def _selection_runbook(definition: Any) -> _SelectionRunbook:
