@@ -309,6 +309,11 @@ describe('Overview — hover trendlines', () => {
     fireEvent.click(tile);
 
     expect(await screen.findByTestId('kpi-drilldown')).toBeInTheDocument();
+    // The panel opens at once and its rows (and the source filter they bring) arrive from
+    // their own read. Wait for them inside the async wrapper, so that render never lands
+    // outside act in the beat below (its filter menus' items then warned), and the beat
+    // watches the settled panel (I25 sweep).
+    await waitFor(() => expect(screen.getAllByTestId('kpi-drilldown-row')).toHaveLength(CASES.length));
     expect(onNavigate).not.toHaveBeenCalled();
     // Give any (wrong) card a beat to appear, then assert none did.
     await new Promise((r) => setTimeout(r, 350));

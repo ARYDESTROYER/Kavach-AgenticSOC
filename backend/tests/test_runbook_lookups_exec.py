@@ -428,7 +428,7 @@ async def test_run_lookup_waits_for_the_runs_other_lookups_only_within_its_bound
     monkeypatch.setattr(R, "LOOKUP_TIMEOUT_S", 0.2)
     gate = R._run_gate(run_id)
     for _ in range(2):
-        await gate.acquire()
+        await asyncio.wait_for(gate.acquire(), timeout=10)
     try:
         with pytest.raises(R.RunbookRunError) as err:
             await R.run_lookup_now(app_state, case, run_id, "accounts-tried", actor="asha", context=None)
@@ -511,6 +511,78 @@ async def test_past_the_queue_bound_a_runs_lookups_are_not_started(app_state, mo
     result = await R.attach_by_person(app_state, case, BRUTE, note=None, actor="asha", context=None)
     await R.wait_for_background_lookups(20)
     assert result.run is not None and calls == []
+
+
+def test_a_lookup_stranded_on_a_closed_loop_is_never_waited_for(monkeypatch) -> None:
+    """I26: a background lookup whose event loop closed before it finished can never finish.
+    It is dropped from the registry, so a later wait never sits out its whole timeout on it
+    (one full run spent half an hour idle so), and a lookup of the running loop is still
+    waited for."""
+    import time
+
+    monkeypatch.setattr(R, "_BACKGROUND", set())
+    old = asyncio.new_event_loop()
+    try:
+        stranded = old.create_task(asyncio.Event().wait(), name="runbook-lookups:stranded")
+        old.run_until_complete(asyncio.sleep(0))
+    finally:
+        old.close()
+    stranded._log_destroy_pending = False  # it is pending by design; no warning when collected
+    R._BACKGROUND.add(stranded)
+    stranded.add_done_callback(R._BACKGROUND.discard)
+    finished: list[bool] = []
+
+    async def main() -> float:
+        async def live() -> None:
+            await asyncio.sleep(0.05)
+            finished.append(True)
+
+        current = asyncio.ensure_future(live())
+        R._BACKGROUND.add(current)
+        current.add_done_callback(R._BACKGROUND.discard)
+        started = time.monotonic()
+        await R.wait_for_background_lookups(5)
+        return time.monotonic() - started
+
+    took = asyncio.run(main())
+    assert finished == [True]
+    assert took < 2.5, f"waited {took:.1f} s on a lookup whose loop had closed"
+    assert stranded not in R._BACKGROUND
+
+
+def _stranded_lookup() -> "asyncio.Future[Any]":
+    """Stands in for a background lookup left pending on an event loop that has closed
+    (built without running that loop, so an async test can make one)."""
+    old = asyncio.new_event_loop()
+    try:
+        return old.create_future()
+    finally:
+        old.close()
+
+
+@pytest.mark.asyncio
+async def test_a_stranded_lookup_never_holds_a_place_in_the_queue_bound(app_state, monkeypatch) -> None:
+    """I26: the queue bound counts the runs waiting for their lookups; one stranded on a
+    closed loop is not waiting for anything, so it never keeps a new run's lookups from
+    starting."""
+    monkeypatch.setattr(R, "_BACKGROUND", set())
+    monkeypatch.setattr(R, "BACKGROUND_QUEUE_MAX", 1)
+    stranded = _stranded_lookup()
+    R._BACKGROUND.add(stranded)
+    calls: list[str] = []
+
+    async def counting_execute(state, case, template, *, ran_by, now=None, events=None, load_events=True):
+        calls.append(template.tool)
+        return LookupResult(tool=template.tool, status="empty", count=0, ran_at="2026-10-28T10:00:00Z",
+                            ran_by=ran_by)
+
+    monkeypatch.setattr(R, "execute_lookup", counting_execute)
+    case = _case("case-stranded-queue")
+    await app_state.cases.save(case)
+    result = await R.attach_by_person(app_state, case, BRUTE, note=None, actor="asha", context=None)
+    await R.wait_for_background_lookups(20)
+    assert result.run is not None and calls
+    assert stranded not in R._BACKGROUND
 
 
 # --------------------------------------------------------------------------- #

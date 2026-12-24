@@ -143,6 +143,11 @@ describe.each([
   it('Metrics has no violations', async () => {
     const { container } = renderPage('#/hunts?tab=metrics');
     await screen.findByTestId('hunt-metrics');
+    // Leads per day comes from the reports, a second read, and its axes measure themselves once
+    // the chart's container has a size. Wait for the drawn axis inside the async wrapper, so that
+    // render never lands outside act while axe runs (the axes then warned), and axe reads the
+    // settled tab (I25 sweep).
+    await waitFor(() => expect(screen.getByTestId('hunt-leads-per-day').querySelector('.recharts-yAxis')).not.toBeNull());
     expect(await axe(container)).toHaveNoViolations();
   });
 

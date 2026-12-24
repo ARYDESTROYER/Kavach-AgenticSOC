@@ -424,6 +424,12 @@ describe('StartRunbookDialog', () => {
     });
     renderDialog();
     await screen.findByRole('group', { name: 'In trial (not published yet)' });
+    // The best match is selected as the list arrives, its phases come from their own read, and the
+    // radio group takes its tab stop once it has counted its items, a render after them. Wait for
+    // both inside the async wrapper, so neither render lands outside act while axe runs (the
+    // dialog's focus scope and layers then warned), and axe reads the settled dialog (I25 sweep).
+    await screen.findByRole('list', { name: 'Phases' });
+    await waitFor(() => expect(screen.getByRole('radiogroup')).toHaveAttribute('tabindex', '0'));
     expect(await axe(screen.getByRole('dialog'))).toHaveNoViolations();
   });
 

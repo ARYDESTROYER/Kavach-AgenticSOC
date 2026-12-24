@@ -414,14 +414,26 @@ async def _index_list(conn: Any, prefs: Any, source_id: str, *, force: bool = Fa
     return list(indices or [])
 
 
+def _index_list_key(conn: Any, prefs: Any, source_id: str) -> tuple[str, str, str]:
+    identity = getattr(conn, "_client_identity", None)
+    return (source_id, str(prefs.data_view_pattern), identity() if callable(identity) else "")
+
+
+def _held_index_list(key: tuple[str, str, str]) -> tuple[float, int, list[str]] | None:
+    """The cached list for ``key`` while it is inside :data:`INDEX_LIST_TTL_S`, else ``None``."""
+    held = _INDEX_LISTS.get(key)
+    if held is not None and time.monotonic() - held[0] < INDEX_LIST_TTL_S:
+        return held
+    return None
+
+
 async def _index_list_timed(conn: Any, prefs: Any, source_id: str, *,
                             force: bool = False) -> tuple[list[str] | None, int]:
     """:func:`_index_list` with the wall clock (epoch ms) the list was fetched at. ``None``
     when the client cannot list indices."""
-    identity = getattr(conn, "_client_identity", None)
-    key = (source_id, str(prefs.data_view_pattern), identity() if callable(identity) else "")
-    held = _INDEX_LISTS.get(key)
-    if not force and held is not None and time.monotonic() - held[0] < INDEX_LIST_TTL_S:
+    key = _index_list_key(conn, prefs, source_id)
+    held = None if force else _held_index_list(key)
+    if held is not None:
         return list(held[2]), held[1]
     read = getattr(conn._es, "field_caps_logs", None)
     if not callable(read):
@@ -440,11 +452,17 @@ async def index_list_with_time(conn: Any, prefs: Any, source_id: str, *,
     """Round 20 (LOGS-D27): the cached index list, read again (one ``_field_caps`` metadata call,
     not a log read) when it was fetched before ``fresh_after_ms`` (a read window's end, capped at
     now by the caller), so an index created after a rollover is not missed. Returns the list
-    (``None`` when it cannot be listed) and the wall clock it was fetched at."""
-    indices, fetched = await _index_list_timed(conn, prefs, source_id)
-    if indices is not None and fresh_after_ms is not None and fetched < int(fresh_after_ms):
-        indices, fetched = await _index_list_timed(conn, prefs, source_id, force=True)
-    return indices, fetched
+    (``None`` when it cannot be listed) and the wall clock it was fetched at.
+
+    Round 21 (I24): a cached list answers only when it was fetched in a later millisecond
+    than ``fresh_after_ms``. In the same millisecond the cache cannot tell whether the list
+    was read before the window ended, so it is read again rather than missing an index created
+    in between. A list this call reads answers at once: the caller took the window's end,
+    capped at now, before the call."""
+    held = _held_index_list(_index_list_key(conn, prefs, source_id))
+    if held is not None and (fresh_after_ms is None or held[1] > int(fresh_after_ms)):
+        return list(held[2]), held[1]
+    return await _index_list_timed(conn, prefs, source_id, force=True)
 
 
 def clear_index_lists() -> None:

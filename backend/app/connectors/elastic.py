@@ -1123,8 +1123,9 @@ class ElasticConnector(PullConnector):
     ) -> tuple[FeedRuleScope, ...] | None:
         """``()`` with no override feed (no read). Otherwise the source's index list
         (``engine.log_explore.index_list_with_time``: one ``_field_caps`` metadata call on
-        the read-only log client, cached, read again when ``fresh_after_ms`` is after it was
-        fetched), filed by :meth:`_feed_for_read_index`, then :meth:`rule_scopes_from`.
+        the read-only log client, cached, read again when it was fetched before
+        ``fresh_after_ms`` or in its millisecond), filed by :meth:`_feed_for_read_index`,
+        then :meth:`rule_scopes_from`.
         ``None`` when the list cannot be read (counted as the skipped step
         ``rule_scope_read``)."""
         eff = self._effective_prefs(prefs)
