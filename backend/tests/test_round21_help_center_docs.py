@@ -16,6 +16,10 @@ falls behind the code fails here rather than in front of an operator:
   ``api/routes_prefs._AUDITED_MISC_KEYS`` and the Console's tour host decide) and that a page a
   tour opens reads what it always reads (the triage tour opens a case, the Logs tour opens
   Logs), never that a tour reads no log source.
+* CON-3: ``operations/upgrades.md`` has a 0.2.2 section that names what the code changed for an
+  upgrading operator (the ``selection_facts`` property of ``es/indices.CASES_MAPPING``, the
+  key-gated abuse.ch trio, the poll bound, push severity read once, the Teams format, the
+  selection block) and a rollback note for it.
 """
 
 from __future__ import annotations
@@ -40,6 +44,12 @@ from app.engine.runbook_model import (
     RULE_PATTERNS_MAX,
     rule_pattern_valid,
 )
+from app.enrichment.providers.abusech import (
+    MalwareBazaarProvider,
+    ThreatFoxProvider,
+    URLhausProvider,
+)
+from app.es.indices import CASES_MAPPING
 from app.models import TOURS_AUTO_PREF_KEY, TOURS_OFFER_PREF_KEY, TOURS_SEEN_PREF_KEY
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -267,3 +277,54 @@ def test_the_pages_say_what_the_pages_a_tour_opens_read() -> None:
     usage = _usage_tours()
     assert f"reads its own events from its source (a coalesced `{EVENTS_VIEW_ACTION}` audit row)" in usage
     assert "the Logs tour opens Logs, which runs its opening search" in usage
+
+
+# --------------------------------------------------------------------------- #
+# CON-3: the upgrade page's 0.2.2 section and its rollback note
+# --------------------------------------------------------------------------- #
+UPGRADES = "operations/upgrades.md"
+
+
+def test_the_upgrade_page_names_the_cases_property_the_mapping_adds() -> None:
+    assert CASES_MAPPING["properties"]["selection_facts"] == {"type": "object", "enabled": False}
+    section = _flat(_section(_page(UPGRADES), "### Changes made for 0.2.2"))
+    assert "`selection_facts`, an object stored and never indexed" in section
+    assert "`deploy/mappings/tlsoc-agent-cases.template.json` matches" in section
+    template = (ROOT / "deploy" / "mappings" / "tlsoc-agent-cases.template.json").read_text(encoding="utf-8")
+    assert '"selection_facts"' in template
+
+
+def test_the_upgrade_page_says_the_abusech_trio_needs_its_key() -> None:
+    for provider in (URLhausProvider, ThreatFoxProvider, MalwareBazaarProvider):
+        manifest = provider.manifest()
+        assert manifest.keyless is False
+        assert [f.key for f in manifest.secret_fields] == ["abusech_auth_key"]
+    section = _flat(_section(_page(UPGRADES), "### Changes made for 0.2.2"))
+    assert "**abuse.ch lookups need a key.**" in section
+    assert "`TLSOC_ABUSECH_AUTH_KEY`" in section
+    env_example = (ROOT / ".env.example").read_text(encoding="utf-8")
+    assert "TLSOC_ABUSECH_AUTH_KEY" in env_example
+
+
+def test_the_upgrade_page_lists_the_other_changes_an_operator_meets() -> None:
+    section = _flat(_section(_page(UPGRADES), "### Changes made for 0.2.2"))
+    for phrase in (
+        "**A poll reads up to the moment it starts.**",
+        "**Held-back event investigations start again on PostgreSQL.**",
+        "**A push source's severity ladder maximum is applied once.**",
+        "**A pushed record without a readable time is dated.**",
+        "**OpenSearch and Wazuh say they cannot be read yet.**",
+        "**Teams channels keep their format.**",
+        "**How a runbook is chosen.**",
+        "(../intelligence/runbooks.md#rule-name-patterns)",
+    ):
+        assert phrase in section, phrase
+
+
+def test_the_upgrade_page_has_a_rollback_note_for_0_2_2() -> None:
+    section = _flat(_section(_page(UPGRADES), "### Rolling back from 0.2.2"))
+    assert "`scripts/rollback_previous_release.json`" in section
+    assert "drops its selection facts" in section
+    assert "keeps the `runbooks.selection` block" in section
+    assert "compares a `pattern:` rule as a literal" in section
+    assert "`payload_format`" in section

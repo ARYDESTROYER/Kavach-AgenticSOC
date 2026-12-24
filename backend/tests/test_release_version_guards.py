@@ -672,3 +672,13 @@ def test_the_environment_reference_gives_the_real_image_version_defaults() -> No
     )
     assert f"`{VERSION}` in `.env.example` and the legacy ELK Compose file" in row
     assert "`source` when unset in the agnostic Compose" in row
+
+
+def test_the_upgrade_page_describes_this_build_first() -> None:
+    """``operations/upgrades.md`` names this build's version and opens its per-version sections
+    with it (integration review CON-3: it still described 0.2.1 after the move to 0.2.2)."""
+    text = (ROOT / "docs" / "operations" / "upgrades.md").read_text(encoding="utf-8")
+    flat = re.sub(r"\s+", " ", text)
+    assert f"This build (version `{VERSION}`," in flat
+    headings = re.findall(r"^### Changes made for (\d+\.\d+\.\d+)$", text, re.MULTILINE)
+    assert headings and headings[0] == VERSION, headings
