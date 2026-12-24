@@ -120,25 +120,43 @@ source's mapping gives.
 
 ## Severity values
 
-A source's severity is read on its own ladder. Set the **severity ladder maximum** when the
-source rates severity on a numeric ladder other than 0 to 100: 10 for most CEF senders, 8 for
-FortiGate, 16 for Wazuh rule levels. On a push source the maximum is applied once, when the
-record is read; on a pull source, when the stored value is read.
+A source's severity is read on its own ladder. Set the **severity ladder maximum** when a
+source without severity values rates severity on a numeric ladder other than 0 to 100: 10 for
+most CEF senders, 8 for FortiGate, 16 for Wazuh rule levels. On a push source the maximum is
+applied once, when the record is read; on a pull source, when the stored value is read.
+
+Logs, Case Manager, the severity rail, the noise funnel and event routing read every severity on
+one ladder. A pull source's value, projected onto 0 to 100, reads Critical from 74, High from 48,
+Medium from 22, Low from 8 and Info below. A pushed event is stored at the score of its OCSF
+level, so a projected value below 15 reads Low, 15 to 39 Medium, 40 to 69 High and 70 or more
+Critical, and a pushed event never reads Info in this release. With a ladder maximum of 10, CEF 0
+and 1 read Low, 2 and 3 Medium, 4 to 6 High and 7 to 10 Critical, so CEF 7 and 8, High on the CEF
+scale, read Critical; with FortiGate's 8, levels 0 and 1 read Low, 2 and 3 Medium, 4 and 5 High and
+6 to 8 Critical. With the default routing severity signal, an event cluster that reads High or
+Critical goes to an investigation.
 
 When a source sends words, or a ladder where a low number is the most severe, a push source
 can carry **severity values** (`config.severity_value_map`): a map from up to 32 values to
-numbers, read before the ladder maximum. Keys are matched without regard to case, and `*`
-maps any value not listed. Suricata's priority is an example: `{"1": 75, "2": 50, "3": 30,
-"*": 10}` reads priority 1 as High, 2 as Medium, 3 as Low and anything else as
-Informational. A preset sets either a ladder maximum or severity values, never both. The
-map never changes the stored record, so event ids do not move. A pull source refuses the
-key (`422 source_severity_map_invalid`).
+numbers on the 0 to 100 scale. Keys are matched without regard to case, and `*` maps any value
+not listed. A preset writes each value as the score that level is stored at, so a vendor's level
+reads as the band of its own name and a vendor Medium does not fire the default routing severity
+signal. Suricata's priority is an example: `{"1": 50, "2": 30, "3": 10, "*": 10}` reads priority
+1 as High, 2 as Medium, and 3 or anything else as Low. A mapped value never reads Info in this
+release: the lowest it reads is Low. The map never changes the stored record, so event ids do not
+move. A pull source refuses the key (`422 source_severity_map_invalid`).
 
-In the Console, a push source's **Severity** section shows its severity values as a
-sentence ("Severity values: 1 reads as 75, 2 as 50, anything else as 10.") with **Remove**,
-which clears the map at the next save. A preset sets them; there is no editor for the map in
-this release. A value the server refuses is shown on the Field mapping step, under the
-Severity section.
+A source holds severity values or a ladder maximum, never both. The values are already on the 0
+to 100 scale, so a maximum applied after them would read every event as Critical. Creating or
+updating a source, `PUT /api/settings` and the parse preview answer `422
+source_severity_map_invalid` for a source that would hold both, and a preset with severity values
+(Check Point, Google Cloud, Azure and Suricata) leaves the maximum blank.
+
+In the Console, a push source's **Severity** section shows its severity values as a sentence
+("Severity values: 1 reads as 50, 2 as 30, 3 as 10, anything else as 10.") with **Remove**, which
+clears the map at the next save. Beside the values the **Severity ladder maximum** field is
+disabled, with a sentence saying why; **Remove** enables it. A preset sets the values; there is
+no editor for the map in this release. A value the server refuses is shown on the Field mapping
+step, under the Severity section.
 
 A pushed record whose own time cannot be read takes a time from the message, the queue's
 own time or the time it arrived; see

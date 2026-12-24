@@ -140,7 +140,7 @@ export function severityValueMap(config: Record<string, unknown>): [string, numb
 }
 
 /**
- * "Severity values: 1 reads as 75, 2 as 50, anything else as 10." (SRC SPEC 6.2): the listed
+ * "Severity values: 1 reads as 50, 2 as 30, anything else as 10." (SRC SPEC 6.2): the listed
  * values in their stored order, then the wildcard, which reads as "anything else".
  */
 export function severityValuesSentence(entries: [string, number][]): string {
