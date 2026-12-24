@@ -14,9 +14,12 @@ Four methods sit behind ``Preferences.runbooks.selection.mode`` (round decision 
   unchanged in choice. The golden Rules table (``tests/fixtures/runbook_selection``) pins it.
 * ``scored`` (Weighted score: factors summed, in three stages with exact matches first),
   ``similar`` (Similar description: lexical BM25 between the detection's words and each
-  runbook's own text, exact matches first) and ``ai_shortlist`` (AI picks from a shortlist:
-  code decides when it is confident; on a close call :func:`select` marks the selection
-  ``needs_model`` and the pipeline alone may ask the model, through ``ask_model``).
+  runbook's own text, among the runbooks the detection's evidence points to, exact matches
+  first) and
+  ``ai_shortlist`` (AI picks from a shortlist: code decides when it is confident; on a close
+  call :func:`select` marks the selection ``needs_model`` and the pipeline alone may ask the
+  model, through ``ask_model``). The evidence rules the last two read
+  (:func:`evidence_rules_table`) were retuned on the development splits in Round 21.
 
 Postures: ``guides_agent`` (the investigator is given the runbook), ``people_only`` (attached as
 a checklist for people, never guidance), ``fallback`` (the ``always`` runbook, never guidance)
@@ -550,6 +553,50 @@ def weights_table_sha256() -> str:
     import json
 
     return hashlib.sha256(json.dumps(weights_table(), sort_keys=True).encode("utf-8")).hexdigest()
+
+
+# --------------------------------------------------------------------------- #
+# The evidence rules of Similar description and AI picks from a shortlist (Round 21 retune,
+# SIGNOFF W6): frozen on the development splits (the tune corpus and the first holdout) before
+# the second holdout exists, apart from the weights above, which they leave unchanged. A test
+# pins a hash of :func:`evidence_rules_table`; a change to any of them needs a version bump.
+# Rules and Weighted score read none of them.
+# --------------------------------------------------------------------------- #
+SELECTION_EVIDENCE_RULES_VERSION = 1
+#: Similar description, without an exact match, ranks only the gated runbooks that carry an
+#: evidence factor (a rule, an Applies when match, a technique, its family or a shared tactic,
+#: :data:`_EVIDENCE_FACTORS`). The words of a rule name, which the log source wrote (#9), order
+#: the runbooks the evidence points to and never put one forward on their own, as Weighted
+#: score's people-only stage already asks for an evidence factor.
+SIMILAR_REQUIRES_EVIDENCE = True
+#: Between two or more exact matches that the words do not separate (the lead fails), Similar
+#: description takes the first of Weighted score's order of those exact matches (their technique,
+#: entity, source and severity evidence, then priority) rather than Rules' order (priority).
+#: ``"rules"`` is the order before the retune.
+SIMILAR_EXACT_TIEBREAK = "scored"
+#: AI picks takes from Similar description's ranking, for its shortlist, only runbooks that carry
+#: an evidence factor, as it takes from Weighted score's: a runbook that only shares words with
+#: the rule name never reaches the shortlist, so the model is never asked to choose it.
+SHORTLIST_REQUIRES_EVIDENCE = True
+
+
+def evidence_rules_table() -> dict[str, Any]:
+    """The evidence rules Similar description and AI picks read, for the version pin."""
+    return {
+        "version": SELECTION_EVIDENCE_RULES_VERSION,
+        "evidence_factors": sorted(_EVIDENCE_FACTORS),
+        "similar_requires_evidence": SIMILAR_REQUIRES_EVIDENCE,
+        "similar_exact_tiebreak": SIMILAR_EXACT_TIEBREAK,
+        "shortlist_requires_evidence": SHORTLIST_REQUIRES_EVIDENCE,
+    }
+
+
+def evidence_rules_table_sha256() -> str:
+    import hashlib
+    import json
+
+    text = json.dumps(evidence_rules_table(), sort_keys=True)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def round4(value: float) -> float:
@@ -1151,16 +1198,26 @@ def _select_similar(prep: _Prepared) -> Selection:
     if prep.exact:
         ranked = _similar_rank(prep.exact, score)
         winner = ranked[0]
+        tied: int | None = None
         if len(ranked) >= 2:
             top, second = score(ranked[0]), score(ranked[1])
             if not (top >= floor and second <= (1.0 - margin) * top):
-                winner = prep.exact[0]  # the exact match Rules ranks first
+                if SIMILAR_EXACT_TIEBREAK == "scored":
+                    # The words do not separate the exact matches: their evidence does
+                    # (Weighted score's first stage), then priority.
+                    by_evidence = _band_rank(prep.exact, lambda m: m.score)
+                    winner = by_evidence[0]
+                    tied = _band_tied(by_evidence, lambda m: m.score)
+                else:
+                    winner = prep.exact[0]  # the exact match Rules ranks first
                 ranked = [winner, *[m for m in ranked if m is not winner]]
         runner = ranked[1] if len(ranked) > 1 else None
-        tied = len(prep.rules.tied) if winner is prep.exact[0] and prep.rules.tied else 0
+        if tied is None:
+            tied = len(prep.rules.tied) if winner is prep.exact[0] and prep.rules.tied else 0
         return _member_selection(prep, "similar", winner, "guides_agent", ranked=ranked, score=score,
                                  tied=tied, record=_similar_record(prep, winner, runner, score))
-    gated = [m for m in prep.members if m.gated and score(m) > 0]
+    gated = [m for m in prep.members if m.gated and score(m) > 0
+             and (m.evidence or not SIMILAR_REQUIRES_EVIDENCE)]
     ranked = _similar_rank(gated, score)
     if not ranked:
         return _fallback_or_none(prep, "similar", {"bar": floor})
@@ -1281,7 +1338,9 @@ def _ai_plan(prep: _Prepared) -> _AiPlan:
     sim = _similar_score(prep)
     gated = [m for m in prep.members if m.gated]
     b_list = _band_rank([m for m in gated if m.score >= bar / 2 and m.evidence], lambda m: m.score)
-    c_list = _similar_rank([m for m in gated if sim(m) >= SHORTLIST_SIMILAR_SHARE * floor and sim(m) > 0], sim)
+    c_list = _similar_rank([m for m in gated
+                            if sim(m) >= SHORTLIST_SIMILAR_SHARE * floor and sim(m) > 0
+                            and (m.evidence or not SHORTLIST_REQUIRES_EVIDENCE)], sim)
     first: list[_Member] = []
     if code_pick is not None and not close_calls_only and code_pick.winner is not None:
         member = prep.member(code_pick.winner.id)

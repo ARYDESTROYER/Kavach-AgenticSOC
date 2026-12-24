@@ -54,6 +54,7 @@ from app.models import (
 from app.utils import iso_now
 
 from tests.replay_support import make_cluster
+from tests.test_round21_selection_contract import scored_available  # noqa: F401 (fixture)
 
 TRIAL_TITLE = "Trial brute force guidance"
 
@@ -1048,6 +1049,7 @@ async def test_a_reading_is_not_stored_from_a_failed_case_read(app_state, monkey
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("scored_available")
 async def test_the_population_reads_the_facts_the_live_selection_read(app_state, monkeypatch):
     """Under a method other than Rules the trial population is decided on the facts the live
     selection read: the live case's selection facts (the stored ones when the cluster had no

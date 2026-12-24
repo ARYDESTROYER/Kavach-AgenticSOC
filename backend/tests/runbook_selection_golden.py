@@ -20,9 +20,12 @@ recomputed by ``tests/test_round21_selection_rules_golden.py`` from FROZEN input
 Rows: the seeded Demo cases (seed 1337, :data:`NOW_MILLIS`), each at two moments
 (``before_verdict`` from ``runbook_trial.pre_verdict_facts_from_case`` and
 ``after_verdict`` from ``runbook_match.case_facts_from_case``), and every scenario of
-the runbook selection corpus (``engine/runbook_selection_eval``), before the verdict.
+the runbook selection corpus (``engine/runbook_selection_eval``), before the verdict: the tune
+split, the first holdout (``holdout.json``) and the second (``holdout2.json``, SIGNOFF W6). A
+corpus row's key names its split and its id (``corpus:holdout2:RS-001``), since the two holdouts
+each number their scenarios from ``RS-001``.
 
-Add the rows of corpus scenarios the table does not hold yet (the holdout, when it lands),
+Add the rows of corpus scenarios the table does not hold yet (a holdout, when it lands),
 from ``backend/``::
 
     python tests/runbook_selection_golden.py --add-corpus
@@ -293,11 +296,12 @@ def demo_rows_inputs(prefs: Preferences) -> list[dict[str, Any]]:
 
 
 def corpus_rows_inputs() -> list[dict[str, Any]]:
-    """The corpus rows' keys and frozen facts (before the verdict, plain built-ins)."""
+    """The corpus rows' keys and frozen facts (before the verdict, plain built-ins): every split,
+    the second holdout included."""
     from app.engine.runbook_selection_eval.corpus import load_scenarios, scenario_case_facts
 
     rows: list[dict[str, Any]] = []
-    for scenario in load_scenarios(include_holdout=True):
+    for scenario in load_scenarios(include_holdout=True, include_holdout2=True):
         rows.append({
             "key": f"corpus:{scenario.split}:{scenario.id}",
             "moment": MOMENT_BEFORE,

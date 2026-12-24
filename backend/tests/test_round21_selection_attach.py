@@ -28,6 +28,8 @@ from app.models import (
 )
 from app.state import AppState
 
+from tests.test_round21_selection_contract import scored_available  # noqa: F401 (fixture)
+
 BRUTE = "brute-force-password-spray"
 GENERIC = "generic-incident"
 
@@ -204,6 +206,7 @@ async def _scored_run(state: AppState, case_id: str) -> tuple[Case, Any]:
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("scored_available")
 async def test_attached_reason_has_selection(app_state: AppState) -> None:
     _case_, run = await _scored_run(app_state, "case-a1")
     selection = run.attached_reason["selection"]
@@ -215,6 +218,7 @@ async def test_attached_reason_has_selection(app_state: AppState) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("scored_available")
 async def test_attachment_row_carries_method_and_posture(app_state: AppState) -> None:
     case, _run = await _scored_run(app_state, "case-a2")
     rows = [r for r in await app_state.audit.records_for_case(case.case_id) if r.get("action") == "run.attached"]
@@ -237,6 +241,7 @@ async def test_rules_attachment_records_a_rules_record(app_state: AppState) -> N
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("scored_available")
 async def test_ledger_row_selection_fields(app_state: AppState) -> None:
     await _with_method(app_state, "scored")
     case = _case("case-3")
@@ -264,6 +269,7 @@ async def test_reevaluate_is_idempotent_under_every_method(app_state: AppState, 
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("scored_available")
 async def test_candidates_best_by_method(app_state: AppState) -> None:
     await _with_method(app_state, "scored")
     case = _case("case-5", rule="identity_signin", entity=Entity(type=EntityType.USER, value="amy"),

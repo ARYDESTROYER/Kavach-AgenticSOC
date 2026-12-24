@@ -35,6 +35,7 @@ from tests.test_round21_start_runbook_trials import (  # noqa: F401 (fixtures)
     _no_lookups,
     login,
 )
+from tests.test_round21_selection_contract import scored_available  # noqa: F401 (fixture)
 from tests.test_runbook_library_api import add_user, auth_secrets, make_app
 
 
@@ -125,7 +126,9 @@ def test_case_route_grants_and_picks(box, rbac_box) -> None:
     assert picks["rules"]["runbook_id"] == "brute-force-password-spray"
     assert picks["scored"]["runbook_id"] == "brute-force-password-spray"
     assert picks["scored"]["posture"] == "guides_agent" and picks["scored"]["record"]["method"] == "scored"
-    assert picks["similar"]["available"] is False and picks["scored"]["available"] is True
+    # Each method's flag is the release's (SIGNOFF W6: Rules alone); Compare still shows its pick.
+    assert {m: p["available"] for m, p in picks.items()} == {
+        m: m in RUNBOOK_SELECTION_AVAILABLE_MODES for m in picks}
     assert all(p["needs_ai"] is False for m, p in picks.items() if m != "ai_shortlist")
     # runbooks:read and cases:read: a Tier 1 analyst without runbooks:read is refused.
     rbac = rbac_box["client"]
@@ -194,6 +197,7 @@ def test_compare_leaves_event_activity_out(box) -> None:
     assert client.post("/api/runbook-selection/compare", json={}).json()["considered"] == 1
 
 
+@pytest.mark.usefixtures("scored_available")
 def test_compare_draft_settings_422(box) -> None:
     client = box["client"]
     _save(box, _case("case-031", facts=_facts()))
@@ -344,6 +348,7 @@ def test_trials_affected_lists_running_trials(box) -> None:
         client.portal.call(state.disable_demo)
 
 
+@pytest.mark.usefixtures("scored_available")
 def test_trials_affected_to_leaves_out_trials_of_that_method(box) -> None:
     """The save ends only the trials recorded under another method, so the confirm's list and
     total leave out a trial recorded under the method chosen (review RBS-A7)."""

@@ -109,8 +109,9 @@ The selection method, set at the top of the Runbooks on cases group in Settings 
 runbook is chosen**), chooses among the Published versions. None calls a model in this
 release, and each case says why its choice was made.
 
-- **Rules** (the default) is the matching above: Applies when conditions decide, a rule first,
-  then a technique, then the other conditions.
+- **Rules** (the default, and the only method you can choose in this release) is the matching
+  above: Applies when conditions decide, a rule first, then a technique, then the other
+  conditions.
 - **Weighted score** chooses among the ones whose Applies when conditions match the case when
   any do. Otherwise it scores each one whose other conditions hold on the case's rule, ATT&CK
   techniques (more for the same technique than for its parent, less when the source or the
@@ -118,9 +119,15 @@ release, and each case says why its choice was made.
   The best one that a rule or a technique backs and that clears **Least score to guide the
   agent** guides the agent; one below the bar but at least half of it is attached for people
   only, as a checklist, and never guides the agent.
-- **Similar description** and **AI picks from a shortlist** are built but not available in this
-  release: on the test cases they attached the wrong one too often. Their cards say so and
-  cannot be chosen, and Compare methods still shows what they would choose.
+- **Similar description** compares the detection's name and techniques with the text of each
+  runbook a rule or a technique points to, and **AI picks from a shortlist** lets the AI choose
+  among a few runbooks code ranked, on close calls only.
+
+Weighted score, Similar description and AI picks from a shortlist are built but not available in
+this release. On test cases written apart from the code, each one gave the investigator a
+runbook that would have misled it, and Similar description also fell short of the improvement
+over Rules it must show. Their cards say so and cannot be chosen, and Compare methods still shows
+what they would choose.
 
 **Use techniques the source reports** lets Weighted score read technique ids from the
 detection's own fields, such as `threat.technique.id` or `rule.mitre.id`; they count for less

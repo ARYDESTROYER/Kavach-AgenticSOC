@@ -28,6 +28,7 @@ from tests.replay_support import (
 )
 from tests.test_round21_selection_ai import EXACT, _ai_prefs
 from tests.test_round21_selection_contract import _named_cluster
+from tests.test_round21_selection_contract import scored_available  # noqa: F401 (fixture)
 
 SELECT_MARKER = "[agentic-soc runbook-select v1]"
 
@@ -65,6 +66,7 @@ async def test_replay_never_calls_model_for_selection(app_state, mock_provider, 
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("scored_available")
 async def test_replay_metadata_records_method(app_state, mock_provider, tmp_path) -> None:
     app_state.secrets.jobs_artifact_dir = str(tmp_path)
     await quiet(app_state)

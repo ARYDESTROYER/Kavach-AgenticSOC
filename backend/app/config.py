@@ -1612,13 +1612,15 @@ RUNBOOK_TRIAL_BOUNDS: dict[str, tuple[float, float, bool]] = dict(RunbookTrialCo
 #: Round 21 (R21-RBS): the ways a runbook can be chosen for a case, in the order the Console
 #: lists them. ``rules`` is today's matcher and the default (round decision D1).
 RUNBOOK_SELECTION_MODES: tuple[str, ...] = ("rules", "scored", "similar", "ai_shortlist")
-#: The methods a person may choose (Round 21, SIGNOFF S5). A method that missed its corpus gate
-#: (``engine/runbook_selection_eval``) is built but stays out of the choices until the
-#: orchestrator decides: a stored mode outside this set reads ``rules`` (repaired with a
-#: warning) and a settings write that asks for it answers 422. Similar description missed G3
-#: (it attached the wrong runbook for people on 21 of 109 holdout scenarios, against 10%), and
-#: so did AI picks from a shortlist with the scripted planner (26 of 109).
-RUNBOOK_SELECTION_AVAILABLE_MODES: tuple[str, ...] = ("rules", "scored")
+#: The methods a person may choose (Round 21, SIGNOFF S5 and W6). A method other than Rules is
+#: here if and only if it passes every corpus gate (``engine/runbook_selection_eval``) on the
+#: second holdout, written by an agent that never saw the code, and on the tune split; a method
+#: outside it is built but held back: a stored mode outside this set reads ``rules`` (repaired
+#: with a warning) and a settings write that asks for it answers 422. On the second holdout
+#: Weighted score, Similar description and AI picks from a shortlist each guided the
+#: investigator with a must-not runbook on one scenario (G1), and Similar description also
+#: missed its improvement bar (G10), so only Rules is offered (``gate.GATES_MISSED_HOLDOUT2``).
+RUNBOOK_SELECTION_AVAILABLE_MODES: tuple[str, ...] = ("rules",)
 RunbookSelectionMode = Literal["rules", "scored", "similar", "ai_shortlist"]
 
 

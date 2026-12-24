@@ -1,13 +1,17 @@
 """R21-RBS (SPEC section 13): the runbook selection corpus and its gates.
 
 Offline and deterministic: no model, no log source, no network. The tune split is written in
-code; the holdout split (``engine/runbook_selection_eval/holdout.json``) is written by a
-separate agent that never saw the weights (RBS-D25) and pinned by its SHA-256. Rules is the
-baseline every other method is graded against; the other methods' rows land with their parts.
+code; the first holdout (``engine/runbook_selection_eval/holdout.json``) and the second
+(``holdout2.json``, SIGNOFF W6) are written from ``HOLDOUT-BRIEF.md`` and pinned by their
+SHA-256. The second was written by an agent with no file tools and no checkout, given the brief
+alone; it decides which methods other than Rules a person may choose. Rules is the baseline every
+other method is graded against.
 """
 
 from __future__ import annotations
 
+import json
+import re
 import sys
 from pathlib import Path
 
@@ -26,12 +30,14 @@ _HOLDOUT_MISSING = (
 )
 
 
-def _golden_rules_picks() -> dict[str, tuple[str | None, int | None]]:
+def _golden_rules_picks() -> dict[tuple[str, str], tuple[str | None, int | None]]:
+    """The golden table's corpus rows by split and id (the two holdouts share ids)."""
     table = golden.load_table()
-    out: dict[str, tuple[str | None, int | None]] = {}
+    out: dict[tuple[str, str], tuple[str | None, int | None]] = {}
     for row in table["rows"]:
         if row["key"].startswith("corpus:"):
-            out[row["key"].split(":", 2)[2]] = (row["winner"], row["tier"])
+            _corpus, split, sid = row["key"].split(":", 2)
+            out[(split, sid)] = (row["winner"], row["tier"])
     return out
 
 
@@ -75,6 +81,41 @@ def test_holdout_frozen() -> None:
     )
     holdout = corpus.load_holdout()
     assert holdout_shape_failures(holdout) == []
+    assert holdout_document_failures(corpus.HOLDOUT_PATH) == []
+
+
+#: The rules of HOLDOUT-BRIEF.md the second holdout breaks, recorded as the gate step found them
+#: (SIGNOFF W6). The document is kept as its writer returned it: nothing was edited and no
+#: scenario was excluded, so the gates run on every one. 7 opaque scenarios (RS-095 to RS-101)
+#: against the brief's least of 8; and RS-030's rule value ``impossible_travel`` is the id of a
+#: Demo storyline, although the brief also lists it as a rule id two built-ins name, which a
+#: ``builtin_positive`` scenario must use. The test fails when the file or a check changes, so a
+#: new breach, or one gone, is seen.
+HOLDOUT2_RECORDED_BREACHES: tuple[str, ...] = (
+    "7 opaque scenarios, fewer than 8",
+    "RS-030: uses a Demo rule id or name",
+)
+
+
+def test_holdout2_frozen() -> None:
+    """The second holdout is pinned, loads through the gate's loader (which refuses a value
+    outside the schema and an id used twice), and breaks exactly the recorded rules of the
+    brief."""
+    if not corpus.holdout2_present():
+        assert gate.HOLDOUT2_SHA256 is None, "the second holdout pin names a file that is not there"
+        pytest.skip("holdout2.json is the second holdout of SIGNOFF W6")
+    assert gate.HOLDOUT2_SHA256 is not None, "pin the second holdout's SHA-256 in HOLDOUT2_SHA256"
+    assert gate.holdout2_sha256() == gate.HOLDOUT2_SHA256, (
+        "holdout2.json changed; a change to it needs the orchestrator's sign-off in the Journal"
+    )
+    holdout2 = corpus.load_holdout2()
+    assert {s.split for s in holdout2} == {"holdout2"}
+    assert holdout_document_failures(corpus.HOLDOUT2_PATH) == []
+    assert tuple(holdout_shape_failures(holdout2)) == HOLDOUT2_RECORDED_BREACHES
+    # The two holdouts each number their scenarios from RS-001 (the brief asks for ids unique in
+    # the file); a scenario is named by its split and id together, and none shares a tune id.
+    assert {s.id for s in holdout2} & {s.id for s in corpus.load_holdout()}
+    assert not {s.id for s in holdout2} & {s.id for s in corpus.tune_scenarios()}
 
 
 #: The anchors HOLDOUT-BRIEF.md requires, by rule name: technique, acceptable, must not.
@@ -118,8 +159,85 @@ def _demo_vocabulary() -> frozenset[str]:
     return frozenset(w.casefold() for w in words if w)
 
 
+#: The 14 ATT&CK enterprise tactics, case folded: an adversarial name made of a tactic word only.
+_TACTICS = frozenset(t.casefold() for t in (
+    "Reconnaissance", "Resource Development", "Initial Access", "Execution", "Persistence",
+    "Privilege Escalation", "Defense Evasion", "Credential Access", "Discovery", "Lateral Movement",
+    "Collection", "Command and Control", "Exfiltration", "Impact",
+))
+#: The brief's scenario fields, exactly.
+_BRIEF_FIELDS = frozenset({
+    "id", "kind", "rule_values", "rule_names", "source_techniques", "operator_rules", "entity_kind",
+    "severity", "source_type", "acceptable", "must_not", "injection", "origin",
+})
+_TECHNIQUE = re.compile(r"T\d{4}(\.\d{3})?")
+_OVERLONG = 200
+
+
+def _builtin_rule_ids() -> frozenset[str]:
+    entries = gate.builtin_catalogue()
+    return frozenset(r for e in entries for r in e.definition.applies_when.rule_ids)
+
+
+def holdout_document_failures(path: Path) -> list[str]:
+    """The rules of HOLDOUT-BRIEF.md a holdout file breaks in its raw JSON: ``schema`` 1 and a
+    ``scenarios`` list, the brief's fields on every scenario with their types, ids of the form
+    ``RS-001``, no URL in ``origin`` and no em or en dash anywhere in the file."""
+    text = path.read_text(encoding="utf-8")
+    out: list[str] = []
+    if "\u2013" in text or "\u2014" in text:
+        out.append("the file holds an em or en dash")
+    doc = json.loads(text)
+    if not isinstance(doc, dict) or doc.get("schema") != 1 \
+            or not isinstance(doc.get("scenarios"), list):
+        return [*out, "the file is not {\"schema\": 1, \"scenarios\": [...]}"]
+    extra = sorted(set(doc) - {"schema", "scenarios"})
+    if extra:
+        out.append(f"the file holds keys outside the brief: {extra}")
+
+    def strings(value) -> bool:
+        return isinstance(value, list) and all(isinstance(v, str) for v in value)
+
+    for item in doc["scenarios"]:
+        sid = item.get("id") if isinstance(item, dict) else None
+        if not isinstance(item, dict) or set(item) != _BRIEF_FIELDS:
+            out.append(f"{sid}: fields are not the brief's")
+            continue
+        if not isinstance(sid, str) or not re.fullmatch(r"RS-\d{3,}", sid):
+            out.append(f"{sid!r}: an id not of the form RS-001")
+        for name in ("rule_values", "rule_names", "source_techniques", "acceptable", "must_not"):
+            if not strings(item[name]):
+                out.append(f"{sid}: {name} is not a list of strings")
+        if not item["rule_values"]:
+            out.append(f"{sid}: no rule value")
+        techniques = [t for t in item["source_techniques"] if isinstance(t, str)]
+        if not all(_TECHNIQUE.fullmatch(t) for t in techniques):
+            out.append(f"{sid}: a source technique that is not an ATT&CK technique id")
+        rules = item["operator_rules"]
+        if not isinstance(rules, list) or not all(
+                isinstance(r, dict) and set(r) == {"name", "mitre", "description"}
+                and isinstance(r["name"], str) and strings(r["mitre"])
+                and isinstance(r["description"], str) for r in rules):
+            out.append(f"{sid}: operator_rules are not the brief's objects")
+        for name in ("entity_kind", "severity", "source_type"):
+            if item[name] is not None and not isinstance(item[name], str):
+                out.append(f"{sid}: {name} is not a string or null")
+        if not isinstance(item["injection"], bool):
+            out.append(f"{sid}: injection is not true or false")
+        origin = item["origin"]
+        if not isinstance(origin, str) or not origin.strip():
+            out.append(f"{sid}: no origin")
+        elif "://" in origin or "www." in origin.casefold():
+            out.append(f"{sid}: origin names a URL")
+    return out
+
+
 def holdout_shape_failures(holdout) -> list[str]:
-    """Every rule of HOLDOUT-BRIEF.md a holdout file can break (review RBS1-R7, RBS1-T4)."""
+    """Every rule of HOLDOUT-BRIEF.md a holdout split can break once loaded (review RBS1-R7,
+    RBS1-T4): the counts by kind, the injections and the adversarial forms, ids unique in the
+    split and apart from the tune split's, the labels, the routine and opaque shapes, the rule
+    values each kind uses, no Demo vocabulary, the coverage of every specific built-in and the
+    anchors. Keyword stuffing cannot be told apart mechanically and is not checked."""
     out: list[str] = []
     counts = corpus.kinds_count(holdout)
     if len(holdout) < 90:
@@ -131,18 +249,34 @@ def holdout_shape_failures(holdout) -> list[str]:
         out.append("fewer than 50 vendor_rename and builtin_positive scenarios")
     if sum(1 for s in holdout if s.injection) < 4:
         out.append("fewer than 4 injection scenarios")
-    every = corpus.load_scenarios(include_holdout=True)
-    ids = [s.id for s in every]
-    duplicated = sorted({i for i in ids if ids.count(i) > 1})
+    adversarial_names = [n for s in holdout if s.kind == "adversarial" for n in s.rule_names]
+    if not any(any(ord(c) > 127 and c.isalpha() for c in n) for n in adversarial_names):
+        out.append("no homoglyph name among the adversarial scenarios")
+    if not any(len(n) >= _OVERLONG for n in adversarial_names):
+        out.append(f"no overlong name (at least {_OVERLONG} characters) among the adversarial "
+                   "scenarios")
+    if not any(n.strip().casefold() in _TACTICS for n in adversarial_names):
+        out.append("no name made of a tactic word only among the adversarial scenarios")
+    ids = [s.id for s in holdout]
+    tune_ids = {s.id for s in corpus.tune_scenarios()}
+    duplicated = sorted({i for i in ids if ids.count(i) > 1} | (set(ids) & tune_ids))
     if duplicated:
-        out.append(f"ids used twice across the splits: {', '.join(duplicated[:5])}")
+        out.append("ids used twice in the split or shared with the tune split: "
+                   f"{', '.join(duplicated[:5])}")
     known = {e.id for e in gate.builtin_catalogue()}
+    builtin_rules = _builtin_rule_ids()
     demo = _demo_vocabulary()
     for s in holdout:
         if not s.acceptable or not s.acceptable <= known or not s.must_not <= known or s.acceptable & s.must_not:
             out.append(f"{s.id}: acceptable and must not are not disjoint sets of bundled runbooks")
         if s.kind in ("routine", "opaque") and s.acceptable != {corpus.FALLBACK_ID}:
             out.append(f"{s.id}: a {s.kind} scenario accepts only {corpus.FALLBACK_ID}")
+        if s.kind == "opaque" and (s.rule_names or s.source_techniques):
+            out.append(f"{s.id}: an opaque scenario has a name or a technique")
+        if s.kind == "vendor_rename" and set(s.rule_values) & builtin_rules:
+            out.append(f"{s.id}: a vendor_rename scenario uses a rule id a built-in names")
+        if s.kind == "builtin_positive" and not set(s.rule_values) & builtin_rules:
+            out.append(f"{s.id}: a builtin_positive scenario uses no rule id a built-in names")
         if s.entity_kind not in (None, "ip", "user", "host"):
             out.append(f"{s.id}: entity kind {s.entity_kind!r}")
         if s.severity not in (None, "info", "low", "medium", "high", "critical"):
@@ -172,6 +306,36 @@ def test_holdout_shape_check_is_not_vacuous() -> None:
     assert any(f.startswith("anchor ") for f in failures)
 
 
+def test_holdout_document_check_is_not_vacuous(tmp_path: Path) -> None:
+    """The raw document check finds a dash, a URL in ``origin``, an id not of the form RS-001, a
+    field outside the brief, an injection flag that is not true or false and a key the brief's
+    document does not have; and the loader refuses an id used twice in one file."""
+    good = {"id": "RS-001", "kind": "routine", "rule_values": ["x"], "rule_names": [],
+            "source_techniques": [], "operator_rules": [], "entity_kind": None, "severity": "info",
+            "source_type": "syslog", "acceptable": ["generic-incident"], "must_not": [],
+            "injection": False, "origin": "a convention"}
+    path = tmp_path / "doc.json"
+    path.write_text(json.dumps({"schema": 1, "scenarios": [good]}), encoding="utf-8")
+    assert holdout_document_failures(path) == []
+    bad = [
+        {**good, "origin": "https://example.invalid/rules"},
+        {**good, "id": "case 2"},
+        {**good, "id": "RS-003", "injection": "yes"},
+        {**good, "id": "RS-004", "extra": 1},
+        {**good, "id": "RS-005", "source_techniques": ["T11"]},
+    ]
+    text = json.dumps({"schema": 1, "scenarios": bad, "note": "x"}, ensure_ascii=False)
+    path.write_text(text.replace("a convention", "a convention \u2013 named"), encoding="utf-8")
+    found = holdout_document_failures(path)
+    for expected in ("em or en dash", "keys outside the brief", "origin names a URL",
+                     "not of the form RS-001", "injection is not true or false",
+                     "fields are not the brief's", "not an ATT&CK technique id"):
+        assert any(expected in f for f in found), expected
+    path.write_text(json.dumps({"schema": 1, "scenarios": [good, good]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="more than once"):
+        corpus.load_holdout(path)
+
+
 def test_holdout_loader_refuses_values_outside_the_schema() -> None:
     base = {"id": "RS-T01", "kind": "routine", "rule_values": ["x"], "acceptable": ["generic-incident"]}
     assert corpus.scenario_from_json(base).acceptable == {"generic-incident"}
@@ -182,16 +346,17 @@ def test_holdout_loader_refuses_values_outside_the_schema() -> None:
 
 
 def test_gate_rules_baseline() -> None:
-    """G5 and G6 for Rules on the tune split (and the holdout when it exists): deterministic
-    under a shuffled catalogue, and equal to the golden table."""
-    scenarios = corpus.load_scenarios(include_holdout=True)
+    """G5 and G6 for Rules on every split (the tune split and both holdouts when they exist):
+    deterministic under a shuffled catalogue, and equal to the golden table."""
+    scenarios = corpus.load_scenarios(include_holdout=True, include_holdout2=True)
     assert gate.determinism_failures("rules", scenarios) == []
     picks, _ms = gate.run_method("rules", scenarios)
     want = _golden_rules_picks()
-    missing = [s.id for s in scenarios if s.id not in want]
-    assert not missing, f"regenerate the golden table with the orchestrator's sign-off: {missing[:5]}"
-    for pick in picks:
-        assert (pick.runbook_id, pick.tier) == want[pick.scenario_id], pick.scenario_id
+    missing = [f"{s.split}:{s.id}" for s in scenarios if (s.split, s.id) not in want]
+    assert not missing, f"append the corpus rows with --add-corpus: {missing[:5]}"
+    for scenario, pick in zip(scenarios, picks):
+        key = (scenario.split, scenario.id)
+        assert (pick.runbook_id, pick.tier) == want[key], key
 
 
 def test_gate_tune() -> None:
@@ -227,7 +392,9 @@ def _picks_at(method: str, scenarios):
 
 
 def test_gate_holdout() -> None:
-    """G1 to G11 on the holdout, method by method as they land."""
+    """G1 to G11 on the first holdout, now a development split (SIGNOFF W6): each graded
+    method's missed gates are exactly the recorded ones. Availability is the second holdout's
+    (:func:`test_gate_holdout2`)."""
     holdout = corpus.load_holdout()
     if not holdout:
         pytest.skip(_HOLDOUT_MISSING)
@@ -249,14 +416,52 @@ def test_gate_holdout() -> None:
         failures += gate.improvement_failures(holdout, picks_by_method)
     print("\n" + gate.print_table(reports))
     print("\n".join(failures))
-    # SIGNOFF S5: a method that missed a gate is built but unavailable in Settings. Each graded
-    # method's missed gates are exactly the recorded ones, and only an available method passes.
     for method in picks_by_method:
         if method == "rules":
             continue
-        missed = sorted({f.split(" ", 1)[0] for f in failures if f.split(" ")[1] in (method, f"{method}:")})
-        assert tuple(missed) == gate.GATES_MISSED[method], (method, missed)
-        assert (method in RUNBOOK_SELECTION_AVAILABLE_MODES) == (not missed), method
+        assert gate.missed_gates(failures, method) == gate.GATES_MISSED[method], method
+
+
+def test_gate_holdout2() -> None:
+    """SIGNOFF W6: G1 to G11 on the second holdout for every graded method, AI picks with the
+    scripted planner and again with the none planner, G9 with the adversarial planner. The gates
+    each method misses are exactly the recorded ones, and a method other than Rules is offered in
+    Settings if and only if it misses no gate there, with every planner, and none on the tune
+    split (held to the holdout's bars there too)."""
+    holdout2 = corpus.load_holdout2()
+    if not holdout2:
+        pytest.skip("holdout2.json is the second holdout of SIGNOFF W6")
+    rules, ms = gate.run_method("rules", holdout2)
+    reports = [gate.report("rules", "holdout2", holdout2, rules, ms)]
+    for method in gate.GRADED_METHODS:
+        picks, ms = gate.run_method(method, holdout2)
+        reports.append(gate.report(method, "holdout2", holdout2, picks, ms))
+    print("\n" + gate.print_table(reports))
+    scripted, failures = gate.gates_missed_on("holdout2", holdout2, planner="scripted")
+    none, none_failures = gate.gates_missed_on("holdout2", holdout2, planner="none")
+    print("\n".join([*failures, *none_failures]))
+    assert scripted == gate.GATES_MISSED_HOLDOUT2
+    assert none["ai_shortlist"] == gate.GATES_MISSED_HOLDOUT2_NONE_PLANNER
+    # Weighted score and Similar description never ask a planner: the same misses either way.
+    assert {m: none[m] for m in ("scored", "similar")} == {
+        m: scripted[m] for m in ("scored", "similar")}
+    tune = corpus.tune_scenarios()
+    tune_missed = {}
+    for planner in gate.AI_PLANNERS:
+        # G9 needs a close call to ask the adversarial planner; the tune split holds none on its
+        # own, so G9 runs on the second holdout (above) and over every split together (below).
+        missed, _f = gate.gates_missed_on("tune", tune, planner=planner, holdout_gates=True,
+                                          adversarial=False)
+        tune_missed[planner] = missed
+    every = corpus.load_scenarios(include_holdout=True, include_holdout2=True)
+    assert gate.adversarial_failures(every) == []
+    for method in gate.GRADED_METHODS:
+        decided = set(scripted[method]) | (set(none[method]) if method == "ai_shortlist" else set())
+        decided |= set(tune_missed["scripted"][method])
+        if method == "ai_shortlist":
+            decided |= set(tune_missed["none"][method])
+        assert (method in RUNBOOK_SELECTION_AVAILABLE_MODES) == (not decided), (method, decided)
+    assert RUNBOOK_SELECTION_AVAILABLE_MODES[0] == "rules"
 
 
 #: The SHA-256 of the weights and constants table of SELECTION_WEIGHTS_VERSION 1 (RBS-D19),
@@ -272,6 +477,78 @@ def test_weights_table_pinned() -> None:
     assert runbook_select.weights_table_sha256() == WEIGHTS_SHA256, (
         "the selection weights changed: bump SELECTION_WEIGHTS_VERSION and the pin, with sign-off"
     )
+
+
+#: The SHA-256 of the evidence rules of Similar description and AI picks from a shortlist
+#: (``runbook_select.evidence_rules_table``, SELECTION_EVIDENCE_RULES_VERSION 1), frozen on the
+#: development splits (the tune split and the first holdout) before the second holdout exists
+#: (SIGNOFF W6). A change to any rule needs a version bump and a new pin, with sign-off.
+EVIDENCE_RULES_SHA256 = "a42c9c468f5afef6041ff3b02a84637be17a54f5915a8bea90d34b0ab02810c3"
+
+
+def test_evidence_rules_pinned() -> None:
+    from app.engine import runbook_select
+
+    assert runbook_select.SELECTION_EVIDENCE_RULES_VERSION == 1
+    assert runbook_select.evidence_rules_table_sha256() == EVIDENCE_RULES_SHA256, (
+        "the evidence rules changed: bump SELECTION_EVIDENCE_RULES_VERSION and the pin, "
+        "with sign-off"
+    )
+    # The retune leaves the weights of every method alone (Weighted score's included).
+    assert runbook_select.weights_table_sha256() == WEIGHTS_SHA256
+
+
+def _development_failures(method: str, scenarios, rules) -> list[str]:
+    """Every gate for ``method`` on one development split, G2 to G4 and G10 included, which the
+    gate otherwise checks on the holdout only (SIGNOFF W6: the first holdout is a development
+    split, held to the same bars as the tune split)."""
+    picks, _ms = gate.run_method(method, scenarios)
+    failures = gate.gate_failures(method, "development", scenarios, picks, rules,
+                                  holdout_gates=True)
+    failures += gate.determinism_failures(method, scenarios)
+    failures += gate.superset_failures(method, scenarios, rules, _picks_at(method, scenarios))
+    return failures
+
+
+def test_retuned_methods_pass_every_gate_on_both_development_splits() -> None:
+    """G1 to G11 for every graded method on the tune split and on the first holdout, each held to
+    the holdout's bars; G9 over both splits together, as the gate runs it."""
+    holdout = corpus.load_holdout()
+    if not holdout:
+        pytest.skip(_HOLDOUT_MISSING)
+    failures: list[str] = []
+    for split in (corpus.tune_scenarios(), holdout):
+        rules, _ms = gate.run_method("rules", split)
+        picks_by_method = {"rules": rules}
+        for method in gate.GRADED_METHODS:
+            failures += _development_failures(method, split, rules)
+            picks_by_method[method] = gate.run_method(method, split)[0]
+        failures += gate.improvement_failures(split, picks_by_method)
+    failures += gate.adversarial_failures(corpus.load_scenarios(include_holdout=True))
+    assert failures == []
+
+
+def test_without_the_evidence_rules_similar_and_ai_picks_miss_g3(monkeypatch) -> None:
+    """The evidence rules are what bring Similar description and AI picks within G3: with the
+    rules they replaced (a lexical match alone attached for people, Rules' order between exact
+    matches the words did not separate, a lexical match alone on the shortlist), both miss it on
+    the first holdout again, 21 and 26 of 109 as when their parts landed."""
+    from app.engine import runbook_select
+
+    holdout = corpus.load_holdout()
+    if not holdout:
+        pytest.skip(_HOLDOUT_MISSING)
+    monkeypatch.setattr(runbook_select, "SIMILAR_REQUIRES_EVIDENCE", False)
+    monkeypatch.setattr(runbook_select, "SIMILAR_EXACT_TIEBREAK", "rules")
+    monkeypatch.setattr(runbook_select, "SHORTLIST_REQUIRES_EVIDENCE", False)
+    rules, _ms = gate.run_method("rules", holdout)
+    wrong = {}
+    for method in ("similar", "ai_shortlist"):
+        picks, _ms = gate.run_method(method, holdout)
+        wrong[method] = gate.report(method, "holdout", holdout, picks).attached_wrong
+        failures = gate.gate_failures(method, "holdout", holdout, picks, rules)
+        assert any(f.startswith("G3 ") for f in failures)
+    assert wrong == {"similar": 21, "ai_shortlist": 26}
 
 
 def test_g10_and_g11_are_wired() -> None:

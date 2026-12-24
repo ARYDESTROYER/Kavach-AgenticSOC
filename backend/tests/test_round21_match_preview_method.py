@@ -21,6 +21,7 @@ from app.engine import runbook_select as RS
 from app.models import AppliesWhen, Case, CaseSelectionFacts, Entity
 from app.utils import now_utc
 
+from tests.test_round21_selection_contract import scored_available  # noqa: F401 (fixture)
 from tests.test_runbook_library_api import definition, make_app
 
 
@@ -59,6 +60,7 @@ def _preview(client: TestClient, **extra: Any) -> Any:
     return client.post("/api/runbooks/match-preview", json=_body(**extra))
 
 
+@pytest.mark.usefixtures("scored_available")
 def test_method_default_in_force(box) -> None:
     client, state = box["client"], box["state"]
     _seed(box)

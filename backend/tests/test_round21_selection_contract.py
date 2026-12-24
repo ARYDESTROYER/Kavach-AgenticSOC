@@ -12,6 +12,7 @@ import logging
 
 import pytest
 
+from app import config as config_module
 from app.api.runbook_selection_settings import (
     hold_selection_mode_in_demo,
     overlay_demo_selection_mode,
@@ -24,6 +25,21 @@ from app.config import (
     Preferences,
     RunbookSelectionConfig,
 )
+
+
+def make_selection_methods_available(monkeypatch: pytest.MonkeyPatch, *methods: str) -> None:
+    """Make built selection methods choosable for one test's run, beside Rules. SIGNOFF W6 holds
+    every method but Rules back in this release (it missed a gate on the second holdout); the
+    load repair, the settings check, the selection routes and the selector all read
+    ``config.RUNBOOK_SELECTION_AVAILABLE_MODES`` when asked, so a test of how a method behaves
+    once a person has chosen it sets it here, never in the shipped tuple."""
+    monkeypatch.setattr(config_module, "RUNBOOK_SELECTION_AVAILABLE_MODES", ("rules", *methods))
+
+
+@pytest.fixture
+def scored_available(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A release where Weighted score may be chosen (:func:`make_selection_methods_available`)."""
+    make_selection_methods_available(monkeypatch, "scored")
 
 
 # --------------------------------------------------------------------------- #
@@ -70,6 +86,7 @@ def test_defaults_and_repair(caplog: pytest.LogCaptureFixture) -> None:
     assert set(RUNBOOK_SELECTION_BOUNDS) == {"min_score", "similar_min_score", "similar_margin", "ai_shortlist_size"}
 
 
+@pytest.mark.usefixtures("scored_available")
 def test_selection_block_marks_a_current_runbooks_block() -> None:
     """A stored ``runbooks`` block that names only ``selection`` is in the current vocabulary:
     it is stamped, never remapped as a retired block."""
@@ -120,6 +137,7 @@ def test_settings_422_messages(client, block, detail) -> None:
     assert r.json()["detail"] == detail
 
 
+@pytest.mark.usefixtures("scored_available")
 def test_settings_accepts_every_valid_value(client) -> None:
     body = {"mode": "scored", "min_score": 0.2, "similar_min_score": 10, "similar_margin": 0.7,
             "ai_close_calls_only": False, "ai_shortlist_size": 5.0, "use_source_techniques": False}
@@ -143,6 +161,7 @@ def test_settings_body_only(client) -> None:
     assert r.json()["prefs"]["runbooks"]["selection"]["min_score"] == 0.9
 
 
+@pytest.mark.usefixtures("scored_available")
 def test_selection_null_means_no_change(client) -> None:
     r = client.put("/api/settings", json={"runbooks": {"selection": {"mode": "scored", "min_score": 0.55}}})
     assert r.status_code == 200, r.text
@@ -154,6 +173,7 @@ def test_selection_null_means_no_change(client) -> None:
     assert client.app.state.tlsoc.prefs.runbooks.selection.mode == "scored"
 
 
+@pytest.mark.usefixtures("scored_available")
 def test_mode_change_in_demo_is_held_not_stored_unit() -> None:
     """SIGNOFF S6: in Demo Mode the real save keeps the stored method and the method asked for
     is returned for the Demo run to hold; off Demo Mode nothing changes."""
@@ -180,6 +200,7 @@ def test_mode_change_in_demo_is_held_not_stored_unit() -> None:
         "selection"]["mode"] == "scored"
 
 
+@pytest.mark.usefixtures("scored_available")
 def test_mode_change_in_demo_is_held_in_the_demo(client) -> None:
     """SIGNOFF S6 (review RBS1-R2, RBS1-T1): a person evaluating in the seeded Demo can switch
     methods. The Demo run holds the method (its execution settings and the settings reads show

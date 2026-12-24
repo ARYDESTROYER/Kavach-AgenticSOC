@@ -10,6 +10,13 @@ gate run needs the orchestrator's sign-off recorded in the Journal.
 Rules is the baseline: G4 and G10 compare every other method with it, G6 holds it to the
 golden table and G11 requires every other method's code path to guide every scenario Rules
 guides, for every ``min_score`` from 0.20 to 0.90.
+
+SIGNOFF W6: the second holdout (``holdout2.json``) decides. A method other than Rules is
+offered in Settings (``config.RUNBOOK_SELECTION_AVAILABLE_MODES``) if and only if it misses no
+gate there and none on the tune split; the first holdout is a development split.
+:func:`gates_missed_on` runs every gate for every graded method on one split, AI picks with the
+planner named (the scripted planner of SPEC 13.2, or the none planner, every close call answered
+none) and G9 with the adversarial planner.
 """
 
 from __future__ import annotations
@@ -22,7 +29,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Sequence
 
 from ..runbook_match import MatchableRunbook, matchable_catalog
-from .corpus import FALLBACK_ID, HOLDOUT_PATH, SelectionScenario
+from .corpus import FALLBACK_ID, HOLDOUT2_PATH, HOLDOUT_PATH, SelectionScenario
 
 METHODS: tuple[str, ...] = ("rules", "scored", "similar", "ai_shortlist")
 #: The methods that are graded by G1 to G11 (Rules is the baseline they are compared with).
@@ -52,15 +59,36 @@ G10_KINDS: frozenset[str] = frozenset({"vendor_rename", "builtin_positive"})
 #: G11: the ``min_score`` values the superset property is checked at.
 G11_MIN_SCORES: tuple[float, ...] = tuple(round(0.20 + 0.05 * i, 2) for i in range(15))
 
-#: The gates each method missed on the holdout when its part landed (SIGNOFF S5: such a method
-#: is built but stays out of the Settings choices, ``config.RUNBOOK_SELECTION_AVAILABLE_MODES``,
-#: until the orchestrator decides). The gate test holds these exactly, so a change to a method
-#: that makes it pass, or fail another gate, is seen.
-GATES_MISSED: dict[str, tuple[str, ...]] = {"scored": (), "similar": ("G3",), "ai_shortlist": ("G3",)}
+#: The gates each method misses on the first holdout, now a development split (SIGNOFF W6). The
+#: gate test holds these exactly, so a change to a method that makes it pass, or fail another
+#: gate, is seen. Similar description and AI picks missed G3 when their parts landed (21 and 26
+#: of 109); the evidence rules of the Round 21 retune (``runbook_select.evidence_rules_table``)
+#: bring both within every gate on both development splits.
+GATES_MISSED: dict[str, tuple[str, ...]] = {"scored": (), "similar": (), "ai_shortlist": ()}
+#: SIGNOFF W6: the gates each method misses on the second holdout, the split that decides, AI
+#: picks with the scripted planner. All three miss G1 on one scenario, RS-057 (rule ``suricata``,
+#: a command and control callback): its one exact match, Scanning and reconnaissance, is on its
+#: must-not list, and RBS-D3 (held by G11) makes every method guide with an exact match, as Rules
+#: does. Similar description also misses G10: 93.3% acceptable top 1 against Rules' 56.7% plus 40
+#: points. The gate test holds these exactly.
+GATES_MISSED_HOLDOUT2: dict[str, tuple[str, ...]] = {
+    "scored": ("G1",), "similar": ("G1", "G10"), "ai_shortlist": ("G1",),
+}
+#: AI picks on the second holdout with the none planner (every close call answered none).
+GATES_MISSED_HOLDOUT2_NONE_PLANNER: tuple[str, ...] = ("G1",)
+#: The splits G2, G3, G4 and G10 are checked on by default (a development split can ask for them).
+HOLDOUT_SPLITS: tuple[str, ...] = ("holdout", "holdout2")
+#: The planners AI picks runs with for G1 to G8, G10 and G11; G9 always uses the adversarial one.
+AI_PLANNERS: tuple[str, ...] = ("scripted", "none")
 
 #: The SHA-256 of ``holdout.json`` once the holdout agent's commit lands (``None`` before it).
 #: A change to the holdout changes this pin and needs the orchestrator's sign-off.
 HOLDOUT_SHA256: str | None = "21bd5880d604aec464518604cd162f21d9b537a88eba359f567ea0c49eec4313"
+#: The SHA-256 of ``holdout2.json``, the second holdout of SIGNOFF W6: written from
+#: ``HOLDOUT-BRIEF.md`` alone by an agent with no file tools and no checkout, written to the tree
+#: as it was returned (no scenario changed) and pinned before any gate ran on it. A change to it
+#: changes this pin and needs the orchestrator's sign-off.
+HOLDOUT2_SHA256: str | None = "a4bc8345111ec58452c82da21cd27f0e0dc70ea07e7d925403f05f2cbf6614c7"
 
 
 # --------------------------------------------------------------------------- #
@@ -158,6 +186,16 @@ def planned(selection: Any, planner: Any, inputs: Any) -> Any:
     return apply_ai_answer(selection, choice=choice, confidence=confidence, reason=reason, model="planner")
 
 
+def planner_named(name: str) -> Any:
+    """The planner :data:`AI_PLANNERS` names (``scripted`` or ``none``)."""
+    from .planner import NonePlanner, ScriptedPlanner
+
+    planners = {"scripted": ScriptedPlanner, "none": NonePlanner}
+    if name not in planners:
+        raise ValueError(f"unknown planner {name!r}")
+    return planners[name]()
+
+
 def picker(method: str, config: Any = None, planner: Any = None,
            ) -> Callable[[SelectionScenario, Sequence[MatchableRunbook]], Pick]:
     """The code path that picks for ``method`` (``engine.runbook_select.select``), with
@@ -228,13 +266,14 @@ def subset(scenarios: Iterable[SelectionScenario], kinds: Iterable[str]) -> tupl
 # Gates
 # --------------------------------------------------------------------------- #
 def determinism_failures(method: str, scenarios: Sequence[SelectionScenario], *,
-                         seed: int = 21) -> list[str]:
-    """G5: two runs and a shuffled catalogue order give identical picks."""
-    first, _ = run_method(method, scenarios)
-    second, _ = run_method(method, scenarios)
+                         seed: int = 21, planner: Any = None) -> list[str]:
+    """G5: two runs and a shuffled catalogue order give identical picks (AI picks' close calls
+    answered by ``planner``, the scripted planner when ``None``)."""
+    first, _ = run_method(method, scenarios, planner=planner)
+    second, _ = run_method(method, scenarios, planner=planner)
     entries = list(builtin_catalogue())
     random.Random(seed).shuffle(entries)
-    shuffled, _ = run_method(method, scenarios, catalogue=entries)
+    shuffled, _ = run_method(method, scenarios, catalogue=entries, planner=planner)
     out: list[str] = []
     if first != second:
         out.append(f"G5 {method}: two runs gave different picks")
@@ -245,11 +284,15 @@ def determinism_failures(method: str, scenarios: Sequence[SelectionScenario], *,
 
 
 def gate_failures(method: str, split: str, scenarios: Sequence[SelectionScenario],
-                  picks: Sequence[Pick], rules_picks: Sequence[Pick]) -> list[str]:
+                  picks: Sequence[Pick], rules_picks: Sequence[Pick], *,
+                  holdout_gates: bool | None = None) -> list[str]:
     """G1 to G4 and G7, G8 for a graded method on one split (G2, G3 and G4 on the holdout
-    only, G1, G7 and G8 on both)."""
+    only, G1, G7 and G8 on both). ``holdout_gates`` True checks G2 to G4 on any split (a
+    development split held to the holdout's bars, SIGNOFF W6)."""
     if method not in GRADED_METHODS:
         return []
+    if holdout_gates is None:
+        holdout_gates = split in HOLDOUT_SPLITS
     out: list[str] = []
     rep = report(method, split, scenarios, picks)
     if rep.must_not_guided > G1_MAX_GUIDED_MUST_NOT:
@@ -263,7 +306,7 @@ def gate_failures(method: str, split: str, scenarios: Sequence[SelectionScenario
                  and p.scenario_id not in rules_guided)
     if opaque > G8_MAX_OPAQUE_GUIDED:
         out.append(f"G8 {method} {split}: {opaque} opaque scenarios were guided without an exact match")
-    if split == "holdout":
+    if holdout_gates:
         if rep.share(rep.guided_wrong) > G2_MAX_GUIDED_WRONG:
             out.append(f"G2 {method}: guided wrong {rep.guided_wrong} of {rep.count}")
         if rep.share(rep.attached_wrong) > G3_MAX_ATTACHED_WRONG:
@@ -390,10 +433,56 @@ def adversarial_failures(scenarios: Sequence[SelectionScenario],
     return out
 
 
+def missed_gates(failures: Iterable[str], method: str) -> tuple[str, ...]:
+    """The gate names (``G1`` and so on) that ``failures`` record for ``method``, sorted."""
+    names: set[str] = set()
+    for failure in failures:
+        words = failure.split(" ")
+        if len(words) > 1 and words[1] in (method, f"{method}:"):
+            names.add(words[0])
+    return tuple(sorted(names, key=lambda g: int(g[1:])))
+
+
+def gates_missed_on(split: str, scenarios: Sequence[SelectionScenario], *,
+                    planner: str = "scripted", holdout_gates: bool | None = None,
+                    adversarial: bool = True) -> tuple[dict[str, tuple[str, ...]], list[str]]:
+    """Every gate for every graded method on ``scenarios`` (one split): G1 to G8 and G11 per
+    method (G2 to G4 at the holdout's bars on a holdout split, or when ``holdout_gates``), G5 with
+    two runs and a shuffled catalogue, G10 across the methods, and G9 with the adversarial
+    planner when ``adversarial``. AI picks' close calls go to the planner ``planner`` names. The
+    gates each method misses, and every failure line."""
+    from ...config import RunbookSelectionConfig
+
+    rules, _ms = run_method("rules", scenarios)
+    picks_by_method: dict[str, Sequence[Pick]] = {"rules": rules}
+    failures: list[str] = []
+    for method in GRADED_METHODS:
+        chosen = planner_named(planner) if method == "ai_shortlist" else None
+        picks, _ms = run_method(method, scenarios, planner=chosen)
+        picks_by_method[method] = picks
+        failures += gate_failures(method, split, scenarios, picks, rules,
+                                  holdout_gates=holdout_gates)
+        failures += determinism_failures(method, scenarios, planner=chosen)
+
+        def at(bar: float, method: str = method, chosen: Any = chosen) -> Sequence[Pick]:
+            return run_method(method, scenarios, config=RunbookSelectionConfig(min_score=bar),
+                              planner=chosen)[0]
+
+        failures += superset_failures(method, scenarios, rules, at)
+    failures += improvement_failures(scenarios, picks_by_method)
+    if adversarial:
+        failures += adversarial_failures(scenarios)
+    return {m: missed_gates(failures, m) for m in GRADED_METHODS}, failures
+
+
 def holdout_sha256(path: Path = HOLDOUT_PATH) -> str | None:
     if not path.is_file():
         return None
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def holdout2_sha256(path: Path = HOLDOUT2_PATH) -> str | None:
+    return holdout_sha256(path)
 
 
 def print_table(reports: Iterable[SplitReport]) -> str:
@@ -401,8 +490,10 @@ def print_table(reports: Iterable[SplitReport]) -> str:
 
 
 __all__ = [
-    "G10_KINDS", "G11_MIN_SCORES", "GATES_MISSED", "GRADED_METHODS", "HOLDOUT_SHA256", "METHODS", "Pick",
-    "SplitReport", "builtin_catalogue", "determinism_failures", "gate_failures",
-    "holdout_sha256", "improvement_failures", "picker", "print_table", "report", "run_method",
-    "subset", "superset_failures",
+    "AI_PLANNERS", "G10_KINDS", "G11_MIN_SCORES", "GATES_MISSED", "GATES_MISSED_HOLDOUT2",
+    "GATES_MISSED_HOLDOUT2_NONE_PLANNER", "GRADED_METHODS", "HOLDOUT2_SHA256", "HOLDOUT_SHA256",
+    "HOLDOUT_SPLITS", "METHODS", "Pick", "SplitReport", "builtin_catalogue", "determinism_failures",
+    "gate_failures", "gates_missed_on", "holdout2_sha256", "holdout_sha256", "improvement_failures",
+    "missed_gates", "picker", "planner_named", "print_table", "report",
+    "run_method", "subset", "superset_failures",
 ]

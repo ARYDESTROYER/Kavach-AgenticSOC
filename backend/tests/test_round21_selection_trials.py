@@ -24,6 +24,7 @@ from app.engine.runbook_selection_eval import gate
 from app.engine.runbook_trial_running import method_in_force
 from app.models import AppliesWhen, RunbookDefinition, RunbookStep, RunbookTrialMeta
 
+from tests.test_round21_selection_contract import scored_available  # noqa: F401 (fixture)
 from tests.test_round21_start_runbook_trials import (  # noqa: F401 (fixtures)
     ADMIN,
     _app,
@@ -33,6 +34,10 @@ from tests.test_round21_start_runbook_trials import (  # noqa: F401 (fixtures)
     login,
     rbac_box,
 )
+
+#: These tests change the method in force and watch what follows, so Weighted score may be chosen
+#: for their run: SIGNOFF W6 holds every method but Rules back in this release.
+pytestmark = pytest.mark.usefixtures("scored_available")
 
 
 def _store(holder: dict[str, Any]) -> Any:

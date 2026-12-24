@@ -1,7 +1,10 @@
 """R21-RBS part 2: Similar description (SPEC 4.5), lexical BM25, exact matches first.
 
-Similar description missed gate G3 on the holdout (SIGNOFF S5), so it is built but not offered
-in Settings (``config.RUNBOOK_SELECTION_AVAILABLE_MODES``); these tests hold what it does.
+Similar description missed gate G3 on the first holdout (SIGNOFF S5). The Round 21 retune's
+evidence rules (``runbook_select.evidence_rules_table``) bring it within every gate on both
+development splits; on the second holdout, which decides (SIGNOFF W6), it misses G1 and G10, so
+it stays out of Settings (``config.RUNBOOK_SELECTION_AVAILABLE_MODES``). These tests hold what
+it does.
 """
 
 from __future__ import annotations
@@ -33,7 +36,8 @@ def _similar(inputs: SelectionInput, catalog, **config) -> rs.Selection:
 
 def test_similar_is_built_but_not_offered() -> None:
     assert "similar" not in RUNBOOK_SELECTION_AVAILABLE_MODES
-    assert gate.GATES_MISSED["similar"] == ("G3",)
+    assert gate.GATES_MISSED["similar"] == ()
+    assert gate.GATES_MISSED_HOLDOUT2["similar"] == ("G1", "G10")
 
 
 def test_tokeniser() -> None:
@@ -127,12 +131,54 @@ def test_lead_and_floor() -> None:
 
 
 def test_structure_required_to_guide() -> None:
-    # Not an exact match (its technique is not known before the verdict) and nothing structural
-    # agrees: words alone attach it for people only.
+    # Not an exact match, and only a shared tactic agrees (T1110.001 and T1003 are both
+    # Credential Access): evidence, not structure, so the words attach it for people only.
+    one = _rb("one", "Brute force against sign in", mitre=["T1003"])
+    inputs = SelectionInput(facts=CaseFacts(rule_values=("x",)),
+                            rule_names=("brute force sign in",), source_techniques=("T1110.001",))
+    picked = _similar(inputs, (one, *_FILLER))
+    assert picked.winner.id == "one" and picked.posture == "people_only"
+    assert picked.record.shared_terms
+
+
+def test_words_alone_never_attach() -> None:
+    # The evidence rules (Round 21 retune): no rule, technique, family or tactic points to the
+    # runbook, so however well the words match, it is not put forward, even for people.
     one = _rb("one", "Brute force against sign in", mitre=["T1110"])
     inputs = SelectionInput(facts=CaseFacts(rule_values=("x",)), rule_names=("brute force sign in",))
     picked = _similar(inputs, (one, *_FILLER))
-    assert picked.winner.id == "one" and picked.posture == "people_only"
+    # No fallback runbook in this catalogue, so nothing at all.
+    assert picked.posture == "none" and picked.winner is None
+    assert picked.ranked == ()
+
+
+def test_words_order_only_the_runbooks_evidence_points_to() -> None:
+    # Keyword stuffing: the rule name repeats one runbook's words, but the technique points to
+    # the other; the stuffed runbook is not ranked at all and the evidenced one is chosen.
+    stuffed = _rb("stuffed", "Approved vulnerability scan", "Nessus scanner sweep", mitre=["T1595"])
+    brute = _rb("brute", "Brute force against remote desktop", mitre=["T1110"])
+    inputs = SelectionInput(facts=CaseFacts(rule_values=("RDP-1",)),
+                            rule_names=("approved vulnerability scan nessus scanner sweep brute",),
+                            source_techniques=("T1110.001",))
+    picked = _similar(inputs, (stuffed, brute, *_FILLER))
+    assert picked.winner is not None and picked.winner.id == "brute"
+    assert "stuffed" not in [p.runbook.id for p in picked.ranked]
+
+
+def test_exact_matches_the_words_do_not_separate_follow_the_evidence() -> None:
+    # Two exact matches for one rule; their words are alike, so the lead fails. Weighted score's
+    # order of the exact matches decides (the case's technique backs "cloud"), not priority alone.
+    account = _rb("account", "Compromised account sign in", priority=84, rule_ids=["signin"],
+                  mitre=["T1078"])
+    cloud = _rb("cloud", "Compromised cloud account sign in", priority=82, rule_ids=["signin"],
+                mitre=["T1078.004"])
+    inputs = SelectionInput(facts=CaseFacts(rule_values=("signin",)),
+                            rule_names=("account sign in",), source_techniques=("T1078.004",))
+    picked = _similar(inputs, (account, cloud, *_FILLER))
+    assert picked.posture == "guides_agent" and picked.winner.id == "cloud"
+    context = SelectionContext(config=RunbookSelectionConfig(), method="rules")
+    rules = select(inputs, (account, cloud, *_FILLER), context)
+    assert rules.winner.id == "account"  # Rules ranks the exact matches by priority
 
 
 def test_shared_terms_and_names_used() -> None:
