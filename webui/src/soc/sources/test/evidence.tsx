@@ -430,10 +430,12 @@ function C16View({ ev }: { ev: Ev }) {
 }
 
 /**
- * Round 21 (FIX-X1): C24 Future-dated events, one row per feed: how many of its events are
- * dated more than a minute ahead of the test's time, and the latest. A feed reads by its name
- * on the page when the host passes the feeds, else by its id (plain text). A stored check (no
- * evidence) draws nothing; a pass (none ahead) draws its caption only.
+ * Round 21 (FIX-X1): C24 Future-dated events, one row per feed: how many of the events polling
+ * reads from it are dated more than a minute ahead of the test's time, so held until their
+ * time, and the latest (integration ruling I3: the server counts what polling holds back, each
+ * index once, with "at least" when more than 100 indices hold such events). A feed reads by its
+ * name on the page when the host passes the feeds, else by its id (plain text). A stored check
+ * (no evidence) draws nothing; a pass (none ahead) draws its caption only.
  */
 function C24View({ ev, feeds = [] }: { ev: Ev; feeds?: readonly { id: string; label: string }[] }) {
   const t = useTimeFormat();
@@ -445,13 +447,14 @@ function C24View({ ev, feeds = [] }: { ev: Ev; feeds?: readonly { id: string; la
   if (!Number(ev.future_total)) {
     return (
       <p className="text-xs text-muted-foreground" data-testid="c24-evidence">
-        Events dated in the future: <span className="tabular-nums text-foreground">0</span>
+        Events held back until their time: <span className="tabular-nums text-foreground">0</span>
       </p>
     );
   }
   const rows = arr(ev.feeds).map((f) => [
     feedName(text(f.feed_id)) || 'All data',
     <span key="n" className="tabular-nums">
+      {f.at_least ? 'at least ' : ''}
       {n(f.future)}
     </span>,
     f.latest ? t.dayTime(text(f.latest)) : 'none',
@@ -459,9 +462,13 @@ function C24View({ ev, feeds = [] }: { ev: Ev; feeds?: readonly { id: string; la
   return (
     <div className="space-y-1.5" data-testid="c24-evidence">
       <p className="text-xs text-muted-foreground">
-        Events dated in the future: <span className="tabular-nums text-foreground">{n(ev.future_total)}</span>
+        Events held back until their time:{' '}
+        <span className="tabular-nums text-foreground">
+          {ev.at_least ? 'at least ' : ''}
+          {n(ev.future_total)}
+        </span>
       </p>
-      <EvidenceTable caption="Events dated more than a minute ahead, per feed" head={['Feed', 'Events', 'Latest']} rows={rows} />
+      <EvidenceTable caption="Events polling holds back until their time, per feed" head={['Feed', 'Events', 'Latest']} rows={rows} />
     </div>
   );
 }
@@ -506,7 +513,7 @@ const EVIDENCE_LABELS: Record<string, string> = {
   events_24h: 'Events in 24 hours',
   auth_failures: 'Refused requests',
   path: 'Address',
-  future_total: 'Events dated in the future',
+  future_total: 'Events held back until their time',
 };
 const EVIDENCE_FLAGS: Record<string, string> = {
   port_defaulted: 'No port was given, so the default port is used.',
