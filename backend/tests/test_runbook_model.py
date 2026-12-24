@@ -1055,6 +1055,8 @@ def test_runbook_core_source_imports_only_pure_modules(module: str) -> None:
         "__future__", "difflib", "ipaddress", "re", "unicodedata", "dataclasses", "datetime", "typing", "hashlib",
         "json", "logging", "pathlib", "pydantic", "..constants", "..models", "..evidence_fields", "..utils", ".",
         ".runbook_lookup", ".runbook_model", ".priority",
+        # Round 21 (SIGNOFF I13): the matcher's per-definition cache holds its definitions weakly.
+        "weakref",
     }
     assert imported <= allowed, imported - allowed
 
