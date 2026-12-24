@@ -376,8 +376,8 @@ PRESETS: tuple[ConnectorPreset, ...] = (
         warnings=(
             ("Check Point sends its severity as a word, such as High or Very-High. Low, Medium and High "
              "read as those levels, Very-High and Critical as Critical, and Unknown and Informational as Low."),
-            ("The numbers 0 to 10 read as the CEF scale names them: 0 to 3 as Low, 4 to 6 as Medium, "
-             "7 and 8 as High, and 9 and 10 as Critical."),
+            ("The numbers 0 to 10 read by the CEF scale's names: 0 to 3 as Low, 4 to 6 as Medium, "
+             "7 and 8 as High, and 9 and 10, Very-High on the CEF scale, as Critical."),
         ),
         sample=("<134>1 2026-12-22T10:00:00Z cp-mgmt CheckPoint 1234 - - CEF:0|Check Point|"
                 "VPN-1 & FireWall-1|Check Point|Log|Drop|High|act=Drop rt=1797933600000 "

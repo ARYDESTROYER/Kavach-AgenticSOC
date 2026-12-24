@@ -205,3 +205,19 @@ def test_parse_preview_reads_the_same_band(preset_id: str) -> None:
             assert r.status_code == 200, r.text
             [event] = r.json()["events"]
             assert event.get("level") == band, (preset_id, value, event)
+
+
+def test_cef_numbers_name_their_own_scale_words() -> None:
+    """NP-3: the CEF scale names 9 and 10 Very-High; only the product reads them as Critical.
+    The Check Point warning and the presets page say which word is whose."""
+    from pathlib import Path
+
+    preset = find_preset("checkpoint-log-exporter-cef")
+    numbers = [w for w in preset.warnings if "0 to 10" in w]
+    assert len(numbers) == 1
+    assert "as the CEF scale names them" not in numbers[0]
+    assert "9 and 10, Very-High on the CEF scale, as Critical" in numbers[0]
+    page = (Path(__file__).resolve().parents[2] / "docs" / "sources" / "presets.md").read_text(encoding="utf-8")
+    flat = " ".join(page.split())
+    assert "as the CEF scale names them" not in flat
+    assert "9 and 10, Very-High on the CEF scale, Critical" in flat

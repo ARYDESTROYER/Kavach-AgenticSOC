@@ -168,7 +168,8 @@ priority 1 reads High, 2 Medium, and 3 or anything else Low. Google Cloud and Az
 Medium and Error High; Critical, and Google Cloud's Alert and Emergency, read Critical; Default,
 Debug, Info, Notice, Verbose and Informational read Low. Check Point's words read as their own
 levels, with Very-High and Critical as Critical and Unknown and Informational as Low, and its
-numbers as the CEF scale names them: 0 to 3 Low, 4 to 6 Medium, 7 and 8 High, 9 and 10 Critical.
+numbers by the CEF scale's names: 0 to 3 Low, 4 to 6 Medium, 7 and 8 High, and 9 and 10, Very-High
+on the CEF scale, Critical.
 These presets leave the ladder maximum blank, because a source never holds both (`422
 source_severity_map_invalid`). See [Feeds and field mapping](feeds-mapping.md#severity-values).
 
