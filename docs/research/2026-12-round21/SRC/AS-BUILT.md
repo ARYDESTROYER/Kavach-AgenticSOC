@@ -831,3 +831,21 @@ Severity section.
   one" (`INT.md` section 8) becomes: such a source reads by its severity values and ignores its
   ladder maximum, and the events it stored before this build keep the level they were stored at.
   The ROADMAP item for a repair on load (NP-1) is withdrawn: I12 rules it out.
+* **The verifier's two follow-ups.** NEW-SEV-1 (`engine/receiver_test.py`): a parse preview by
+  source id of a draft that removes the severity values from a source holding both read the stored
+  source's values, so the ladder was ignored for a draft that held none (Low where the saved draft
+  reads Critical). With no ladder maximum in the request, the preview now reads a copy of the saved
+  source carrying the draft's config, as it already did with a transient source when the request
+  names one, so `reads_by_severity_values` follows the draft. The API only; the Console previews by
+  source id in the Add flow alone. NEW-SEV-2 (`webui/src/soc/sources/page/ConfigurationTab.tsx`):
+  the source page resets the draft from the saved source at once but reads its source list again
+  only after the save, so until that read landed the Severity section read the source from before
+  the save (the cleared sentence and the live status after a successful clear, for good when the
+  reload failed). The tab now hands the section the source the save returned while the page's list
+  still shows the one from before it (the same object, or the same `updated_at`). Tests:
+  `test_source_upsert_presets.py` previews the values-removed draft and the saved draft and expects
+  both Critical (it read Low before the fix); `SeveritySection.test.tsx` holds the list reload as the
+  source page does, checks the I1 sentence straight after the save, after the reload and when
+  reopened, and when the reload fails (both cases fail before the fix). The source page's own
+  "Unsaved changes" line and leave guard read the same stale list in that window; they predate I11
+  and are left as they are.
