@@ -769,7 +769,8 @@ class CompiledCriteria:
     criterion's expected values in the form a comparison needs. :func:`_matches_tier` decides
     from these exactly what :func:`evaluate` decides; :func:`evaluate` still builds every
     explanation. A value only ever looked up (``value in``) is a dictionary of keys
-    (:func:`_keys`) and a set compared with ``isdisjoint`` a shared frozenset
+    (:func:`_keys`), or for a few literal rule ids the tuple of them, and the technique ids and
+    entity types are frozensets shared by every runbook that holds the same ones
     (:func:`_shared_set`), so the collector tracks as few objects per runbook as Python allows
     (SIGNOFF I22); none of them is written to after it is built."""
 
@@ -778,7 +779,7 @@ class CompiledCriteria:
     rule_literals: Collection[str]
     rule_literal_list: tuple[str, ...]
     rule_patterns: tuple[str, ...]
-    mitre_ids: Collection[str]
+    mitre_ids: frozenset[str]
     entity_types: frozenset[str]
     severity_rank: int
     source_ids: Collection[str]
@@ -790,20 +791,33 @@ class CompiledCriteria:
     has_rule_ids: bool
 
 
-def _compile_criteria(definition: Any) -> CompiledCriteria:
+#: Up to this many literal rule ids, all text, are looked up in the runbook's tuple of them (as
+#: fast as in a dictionary at this size, with the same answer for text) rather than in a
+#: dictionary of their own: one object fewer per runbook (SIGNOFF I22).
+_FEW_LITERALS = 4
+
+
+def _compile_criteria(definition: Any, snapshot: tuple[Any, ...] | None = None) -> CompiledCriteria:
+    """``snapshot``: ``definition``'s :func:`_criteria_snapshot` as the cache took it; when the
+    rule ids are all plain literals, the compiled form holds the snapshot's own tuple of them
+    rather than an equal copy (SIGNOFF I22)."""
     aw = definition.applies_when
     wanted = [r.strip() for r in aw.rule_ids if r and r.strip()]
     literals, patterns = split_rule_entries(wanted)
+    literal_list = tuple(literals)
+    if snapshot is not None and literal_list == snapshot[0]:
+        literal_list = snapshot[0]
+    texts = [v for v in literals if isinstance(v, str)]
     mitre_wanted = [t.strip().upper() for t in aw.mitre if t and t.strip()]
-    mitre_ids = _keys(t for t in (technique_id(w) for w in mitre_wanted) if t is not None)
     sources = [s.strip() for s in aw.sources]
     return CompiledCriteria(
         names=_shared(tuple(present_criteria(aw))),
         always=bool(aw.always),
-        rule_literals=_keys(v for v in literals if isinstance(v, str)),
-        rule_literal_list=tuple(literals),
+        rule_literals=(literal_list if len(texts) == len(literals) <= _FEW_LITERALS
+                       else _keys(texts)),
+        rule_literal_list=literal_list,
         rule_patterns=tuple(patterns),
-        mitre_ids=mitre_ids,
+        mitre_ids=_shared_set(t for t in (technique_id(w) for w in mitre_wanted) if t is not None),
         entity_types=_shared_set(aw.entity_types),
         severity_rank=(_SEVERITY_RANK[aw.severity_at_least or "info"]
                        if aw.severity_at_least is not None else 0),
@@ -818,7 +832,7 @@ def _compile_criteria(definition: Any) -> CompiledCriteria:
 
 
 _CRITERIA_CACHE: DefinitionCache[Any, CompiledCriteria] = DefinitionCache(
-    _compile_criteria, _criteria_snapshot, by_content=True)
+    _compile_criteria, _criteria_snapshot, by_content=True, with_snapshot=True)
 
 
 def compiled_criteria(definition: RunbookDefinition) -> CompiledCriteria:
