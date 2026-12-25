@@ -6,8 +6,9 @@
  *
  * Round 19 SRC (sources SPEC 5.2 Configuration, 5.5, F5, F6): a saved source's settings as
  * page sections with a sticky bar: "Discard changes", "Test changes" (a draft test, never
- * stored) and "Save". One atomic save with the `updated_at` the page opened; a change
- * someone else saved first answers 409 and the draft stays until "Reload"; a key with more
+ * stored) and "Save". One atomic save with the `updated_at` the draft started from (ruling
+ * I30); a change someone else saved first answers 409 and the draft stays until "Reload",
+ * which starts the draft again from their source; a key with more
  * access than Agentic SOC allows is refused in place with the server's findings (D9) and
  * nothing is saved. The draft lives in the page, so switching tabs keeps it and a fix from
  * the Test tab lands here unsaved.
@@ -54,6 +55,12 @@ export interface ConfigurationTabProps {
   draft: SourceDraft;
   setDraft: (next: SourceDraft) => void;
   dirty: boolean;
+  /**
+   * Ruling I30: the revision (`updated_at`) of the source the draft started from, read when Save
+   * is pressed and sent as `expected_updated_at`, so a change someone else saved while the draft
+   * was edited is refused as a conflict. Without it the save sends the revision of `source`.
+   */
+  expectedRevision?: () => string | null;
   onDiscard: () => void;
   /**
    * After a save: the source the save returned (`null` when the response did not carry it). The
@@ -80,6 +87,7 @@ export function ConfigurationTab({
   draft,
   setDraft,
   dirty,
+  expectedRevision,
   onDiscard,
   onSaved,
   onReload,
@@ -121,7 +129,10 @@ export function ConfigurationTab({
     }
     setSaving(true);
     try {
-      const response = await saveDraft(draft, manifest, { existing: source });
+      // The revision the draft started from (I30); the source the page reads otherwise.
+      const started = expectedRevision ? expectedRevision() : source.updated_at ?? null;
+      const existing = started === (source.updated_at ?? null) ? source : { ...source, updated_at: started ?? undefined };
+      const response = await saveDraft(draft, manifest, { existing });
       const updated = response.sources?.find((s) => s.id === source.id) ?? null;
       const label = source.display_name || source.id;
       toast.success(response.key_check?.sentence ? `'${label}' saved. ${response.key_check.sentence}` : `'${label}' saved`);
