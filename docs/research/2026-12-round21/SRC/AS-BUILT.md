@@ -1092,7 +1092,8 @@ VSRC2-2 (`INT.md` section 13.10), and the two source page observations of `INT.m
   stored the page's old name back with the source off, and the Configuration save after it was
   accepted (the header save was built on the draft's revision). I30 holds for every change the
   page has read; guarding the header saves (send the revision, and on `409` say so and read the
-  list again) changes Round 19 header behaviour beyond I30, so it is left for a ruling.
+  list again) changes Round 19 header behaviour beyond I30, so it is left for a ruling. The
+  verifier confirmed it as VSRC3-1, and the second round below guards the page's header saves.
 * **Seen on the way: a failed list reload after a save shows the Sources list's load error**
   (Round 19 behaviour). The page's reload is the list's non-quiet load, so when it fails, the
   Sources list shows its error with Retry; the source page itself keeps the saved reading, and
@@ -1102,3 +1103,50 @@ VSRC2-2 (`INT.md` section 13.10), and the two source page observations of `INT.m
   change elsewhere is refused (`409 source_changed`) and nothing is overwritten, which I30 now holds
   for an edited draft too; it is outside this track's files and unchanged. The knowledge corpus and
   the Console map are the merge step's (ruling I9).
+
+### I30 to I34, second round (VSRC3-1)
+
+The verifier of the first round (head `4a743df6`) found I30, I31, I32, I33 and I34 fixed and
+confirmed one new problem, VSRC3-1: the header's Turn on, Turn off and Make primary sent no
+revision, so a change someone else saved that the page had not read yet was written over, even
+while a draft was edited, and the Configuration save after it was accepted. That breaks I30's "a
+change anyone else makes while a draft is edited is refused" when a header action comes in
+between. Fixed in `063073af` (`SourcePage.tsx`).
+
+* **The header's saves send the revision the page reads.** They are built on the source the page
+  reads (straight after a save, the source that save returned, I19), so they send its
+  `updated_at` as `expected_updated_at`, as the Configuration save does; a source with no revision
+  sends none. A change someone else saved that the page has not read is refused (`409
+  source_changed`) and nothing is saved: the page says so in a toast ("Prod ES was not turned
+  off. Someone changed this source after you opened it, so nothing was saved. Their change is
+  loading now; check it and try again.", with "was not turned on" and "was not made the primary
+  source" for the other two) and reads the list again. An unedited draft then follows their change
+  (VSRC1-2); an edited one keeps its edits and the revision it started from, so its save shows the
+  existing alert and Reload re-seeds it. A header save built on their change once the page has read
+  it is accepted, and the I30 rule for the draft's revision is unchanged (it moves only when the
+  header save was built on it). Any other failure keeps "Could not change the source".
+* **Tests** (`SourcePage.test.tsx`; the mock server's header saves now keep the revision check
+  too, 50 cases). An edited draft, someone else's unread rename, then the page's own Turn off: the
+  header save carries the page's revision and is refused with the toast, their rename stands, the
+  list is read again, the field keeps the edit; once their change lands the Configuration save is
+  refused with the alert and Reload re-seeds the draft. An unedited draft and Make primary: refused
+  with its toast and no success toast, and once their change lands the draft follows it and the
+  next Make primary carries their revision and is accepted. Both fail on the first round's page:
+  the header body carries no revision, and with that assertion taken out the first case's server
+  holds the page's old name with the source off (their rename lost), the verifier's evidence.
+* **In the browser** (the seeded Demo's backend with Demo mode off, one webhook source, the page
+  served by the Demo's development server from this branch, 1440 by 900, Playwright, each case on
+  a page of its own). The verifier's case: an edited name, someone else's rename through the API,
+  the page's own Turn off answered `409 source_changed` with the revision the page read, the toast
+  showed above the save bar, their name stayed stored with the source on, and the header read
+  their name once the list landed while the field kept the edit; the Configuration save answered
+  `409` with the alert, and Reload showed their name with "No unsaved changes". With an unedited
+  draft, Turn off was refused, the field followed their name, and a second Turn off was accepted.
+  With no one else's change, Turn on was accepted with the revision it sent.
+* **Not changed: the Sources list's row toggles and bulk actions** (Round 19 behaviour) still save
+  without a revision. No draft is open while the list shows, so I30 holds; guarding them (and a
+  bulk action's partial refusals) is a list behaviour change outside I30, left for a ruling.
+* **Pages.** `sources/index.md` says a Configuration save after a change elsewhere is refused and
+  nothing is overwritten; that stays true, and a sentence that Make primary, Turn on and Turn off
+  are refused the same way would be new. The page is outside this track's files, so it is left
+  for the records step.
