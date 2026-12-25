@@ -19,7 +19,7 @@ Each release record holds the full notes and the known limits of that release.
 
 ## Agentic SOC 0.2.2
 
-Testing candidate, not yet released. The next 0.2 patch, in progress. Version 0.2.2 is being built on Testing. Its highlights are added here as the work lands.
+Testing candidate, not yet released. Why this runbook, vendor presets, key guides and guided tours. Version 0.2.2 explains how each case got its runbook, lists runbooks in trial in Start runbook, adds vendor presets and key guides to Add a source, calms loading and adds guided tours.
 
 Read the [Agentic SOC 0.2.2 release record](0.2.2.md).
 
@@ -27,9 +27,93 @@ What changed in this version, newest first.
 
 ### Not yet released
 
-Work in progress.
+Why this runbook, vendor presets, key guides and guided tours.
 
-- **Version 0.2.2 is in progress** (Improved, Platform). The next patch of the 0.2 line is being built. This note is replaced with its highlights before the release. [Read more](0.2.2.md).
+- **See why a case got its runbook** (New, Intelligence). A case's Response tab says how its runbook was chosen, and Compare methods shows what three other ways of choosing would pick on your recent cases, at no cost. [Read more](../intelligence/runbooks.md#selection-methods).
+    - **Rules**, the Applies when conditions, is the only way a runbook is chosen in this release, and it chooses as before. Settings, Integrations, Runbooks says so under **How a runbook is chosen**.
+    - **Compare methods** shows what Weighted score, Similar description and AI picks from a shortlist would choose over the cases of the last 30 days, at most 500. It never asks the AI and changes nothing.
+    - Those three cannot be chosen yet: in testing before release, each gave the investigator a runbook that would have misled it on one case, so they are held back.
+    - In Applies when, a rule that starts with `pattern:` matches rule names, with `*` for any text and `?` for one character.
+
+<figure markdown="span">
+[![Compare methods in the seeded Demo over the last 30 days, 77 cases: Rules, in use, guides the agent on none of them and gives Generic incident or none on all 77, while Weighted score, Similar description and AI picks from a shortlist, each marked Not available in this release, would guide the agent on 19, 18 and 19 cases, with no model calls.](../assets/releases/0.2.2/runbook-selection-light.webp#only-light) ](../assets/releases/0.2.2/runbook-selection-light.webp)
+[![Compare methods in the seeded Demo over the last 30 days, 77 cases: Rules, in use, guides the agent on none of them and gives Generic incident or none on all 77, while Weighted score, Similar description and AI picks from a shortlist, each marked Not available in this release, would guide the agent on 19, 18 and 19 cases, with no model calls.](../assets/releases/0.2.2/runbook-selection-dark.webp#only-dark) ](../assets/releases/0.2.2/runbook-selection-dark.webp)
+<figcaption>Compare methods on the Demo's cases, which compares on the built-in runbooks as they ship.</figcaption>
+</figure>
+
+- **Runbooks in trial show in Start runbook** (Fixed, Cases). Start runbook lists a runbook whose only version is in trial, with the reason it cannot be started by hand, and marks a published runbook whose next version is in trial. [Read more](../intelligence/runbooks.md#while-a-trial-runs).
+    - People who manage or publish runbooks see a runbook in trial with no published version under **In trial (not published yet)**, with **Open the trial**. It can be started on a case once a version is published.
+    - A published runbook whose next version is in trial starts its published version and says which version is in trial.
+    - Once a runbook is on the case, nothing is selected for you, and search also matches each runbook's rules and techniques.
+
+<figure markdown="span">
+[![Start a runbook on CASE-000045 in the seeded Demo, scrolled to the end of the list: the last published runbooks, then In trial (not published yet) with Scanner triage with the approved scanner list, the sentence Version 1 is in trial. It can be started on a case once it is published, and Open the trial; beside the list, the phases of Scanning and reconnaissance.](../assets/releases/0.2.2/start-runbook-in-trial-light.webp#only-light) ](../assets/releases/0.2.2/start-runbook-in-trial-light.webp)
+[![Start a runbook on CASE-000045 in the seeded Demo, scrolled to the end of the list: the last published runbooks, then In trial (not published yet) with Scanner triage with the approved scanner list, the sentence Version 1 is in trial. It can be started on a case once it is published, and Open the trial; beside the list, the phases of Scanning and reconnaissance.](../assets/releases/0.2.2/start-runbook-in-trial-dark.webp#only-dark) ](../assets/releases/0.2.2/start-runbook-in-trial-dark.webp)
+<figcaption>A runbook in trial listed with the reason it cannot be started yet.</figcaption>
+</figure>
+
+- **Where do I find this?** (New, Platform). Step-by-step guides under each key and address field show where to create it, with drawings of the vendor's screen and pictures of this Console. [Read more](../sources/keys.md).
+    - Guides sit under the key fields of a new source and of a source's Configuration tab, on the enrichment panels, in Settings, Secret keys, in the setup wizard's AI step and on the Teams channel.
+    - Each guide has numbered steps, drawings of where things are on the vendor's screen, never a screenshot of it, official links and the date it was checked.
+    - Webhook and HEC sources offer **Generate a token**. Where a connector has no guide, **How to connect** shows its setup steps.
+    - The Help Center has the same guides under **Where to find source keys** and **Where to find other keys**.
+
+<figure markdown="span">
+[![The Elasticsearch key guide on the Demo source's Configuration tab: Step 2, open API keys, Picture 1 of 4, a drawing of Kibana, Stack Management, API keys with callout 1 on API keys in the side menu and callout 2 on Create API key, the note A drawing of where things are, not a screenshot, and the Previous picture and Next picture buttons.](../assets/releases/0.2.2/key-guide-light.webp#only-light) ](../assets/releases/0.2.2/key-guide-light.webp)
+[![The Elasticsearch key guide on the Demo source's Configuration tab: Step 2, open API keys, Picture 1 of 4, a drawing of Kibana, Stack Management, API keys with callout 1 on API keys in the side menu and callout 2 on Create API key, the note A drawing of where things are, not a screenshot, and the Previous picture and Next picture buttons.](../assets/releases/0.2.2/key-guide-dark.webp#only-dark) ](../assets/releases/0.2.2/key-guide-dark.webp)
+<figcaption>A drawn step of the Elasticsearch key guide.</figcaption>
+</figure>
+
+- **Find your product in Add a source** (New, Platform). Sixteen vendor presets fill in the connector, the format, the field mapping and the severity, with the steps on the vendor's side and a sample you can preview. [Read more](../sources/presets.md).
+    - Search by vendor or product. Each card says how much it maps: **Fields mapped**, **Partly mapped** or **Message only**.
+    - In Demo mode, and for viewers who cannot add a source, **Browse connectors** shows the whole catalogue and each preset's steps.
+    - Source marks are original drawings of a category, such as a firewall or an endpoint, with the vendor's name in text. No vendor logo ships.
+    - Ten presets are held back with their reasons, among them Palo Alto Networks CEF and stock HTTP Event Collector senders.
+
+<figure markdown="span">
+[![Browse connectors in the seeded Demo: the Connectors sheet says Demo mode manages the sources, so nothing here can be connected now, then the product search and the Firewalls group with Fortinet FortiGate (CEF) and Check Point Log Exporter (CEF), syslog listeners that are partly mapped, and Cisco ASA (syslog), message only, each with a firewall mark.](../assets/releases/0.2.2/source-presets-light.webp#only-light) ](../assets/releases/0.2.2/source-presets-light.webp)
+[![Browse connectors in the seeded Demo: the Connectors sheet says Demo mode manages the sources, so nothing here can be connected now, then the product search and the Firewalls group with Fortinet FortiGate (CEF) and Check Point Log Exporter (CEF), syslog listeners that are partly mapped, and Cisco ASA (syslog), message only, each with a firewall mark.](../assets/releases/0.2.2/source-presets-dark.webp#only-dark) ](../assets/releases/0.2.2/source-presets-dark.webp)
+<figcaption>The product catalogue, which Browse connectors shows in Demo mode.</figcaption>
+</figure>
+
+- **Vendor severity reads as the band of its name** (Improved, Platform). The Suricata, Google Cloud, Azure and Check Point presets map each vendor level to the band of its own name, and a push source's severity ladder maximum is applied once. [Read more](../sources/feeds-mapping.md#severity-values).
+    - A vendor Medium reads Medium in Logs, Case Manager and event routing, and the parse preview shows the band each event will read.
+    - A source holds severity values or a severity ladder maximum, not both. A source an earlier version saved with both reads by its severity values, and its Configuration tab offers **Clear**.
+    - A push source's severity ladder maximum was applied twice, so its events read Critical. It is applied once now.
+    - A mapped value never reads Informational in this release: the lowest it reads is Low.
+
+<figure markdown="span">
+[![The Suricata alerts (EVE JSON over HTTP) preset in Browse connectors: HTTP push through Generic Webhook, Fields mapped, and What it maps, where Severity comes from alert.severity with the line Severity values: 1 reads as 50, 2 as 30, 3 as 10, anything else as 10, the stored scores of High, Medium and Low.](../assets/releases/0.2.2/severity-values-light.webp#only-light) ](../assets/releases/0.2.2/severity-values-light.webp)
+[![The Suricata alerts (EVE JSON over HTTP) preset in Browse connectors: HTTP push through Generic Webhook, Fields mapped, and What it maps, where Severity comes from alert.severity with the line Severity values: 1 reads as 50, 2 as 30, 3 as 10, anything else as 10, the stored scores of High, Medium and Low.](../assets/releases/0.2.2/severity-values-dark.webp#only-dark) ](../assets/releases/0.2.2/severity-values-dark.webp)
+<figcaption>A preset's severity values, written as the scores each level is stored at.</figcaption>
+</figure>
+
+- **Guided tours** (New, Help). Seven short tours show you around the Console, a case, chat, logs, sources, runbooks and hunts. Start one from the Help Center, search or a page's help. [Read more](../getting-started/tours.md).
+    - New accounts are offered the Console tour once. **Offer guided tours** in Settings, Account, Appearance turns the offer off.
+    - A tour never blocks the page: you can keep working, and Escape or **Close the tour** ends it. Tours work with the keyboard and on a phone.
+    - In Demo mode every tour runs on the sample cases, sources, runbooks and hunt reports.
+
+<figure markdown="span">
+[![The Triage a case tour in Case Manager: a ring around the queue scopes Active, Mine, Review and All, and the step card Triage a case, Step 1 of 6, Your queue, which says Active holds open cases that need work and All holds every case, with six step dots and Next.](../assets/releases/0.2.2/guided-tours-light.webp#only-light) ](../assets/releases/0.2.2/guided-tours-light.webp)
+[![The Triage a case tour in Case Manager: a ring around the queue scopes Active, Mine, Review and All, and the step card Triage a case, Step 1 of 6, Your queue, which says Active holds open cases that need work and All holds every case, with six step dots and Next.](../assets/releases/0.2.2/guided-tours-dark.webp#only-dark) ](../assets/releases/0.2.2/guided-tours-dark.webp)
+<figcaption>The first step of the Triage a case tour.</figcaption>
+</figure>
+
+- **Calmer loading** (Improved, Platform). Pages draw their own outline while they load, with one ring where your data is coming. A quick page shows no spinner at all, and nothing jumps when your data arrives.
+    - Every spinner is the same ring at the same speed, and a refresh button turns only when you press it.
+- **Calmer case facts** (Improved, Cases). Outcome, risk and the AI verdict read as a glyph and words on Cases, Standup and Case Manager, and a queue row's coloured bar marks only an urgent case nobody has responded to.
+    - The bar at a Case Manager row's edge marks a Critical or High case that nobody has responded to yet, and the queue footer counts those cases.
+    - Jobs, Auto-tuning, Approvals and Inbox show states as a dot and words.
+- **Cleaner Hunts and Logs** (Improved, Platform). The daily event review's reports and the Logs explorer use the Console's panels, a lead's actions are a grade rail, Promote and one menu, and source names show whole.
+    - Every time names its zone one way: a zero offset always reads UTC.
+    - Page headers have one primary action and one button or menu for the rest, labelled **Shortcuts** on Logs and Audit.
+- **abuse.ch needs a key** (Improved, Intelligence). URLhaus, ThreatFox and MalwareBazaar now ask for the free abuse.ch Auth-Key, which abuse.ch requires, and show Needs key until it is saved. [Read more](../intelligence/enrichment.md#abusech-needs-a-key).
+- **Steadier collection** (Fixed, Platform). Each poll reads up to this server's present time, so a sender whose clock runs ahead can no longer make later events skip, and Test connection counts the events held back. [Read more](../operations/troubleshooting.md#events-dated-in-the-future-are-not-in-cases-yet).
+    - On PostgreSQL, event investigations waiting for budget room start again.
+    - Logs, chat and investigations leave out ignored feeds on every read, and a rule filter matches a feed's own rule field.
+    - Health notes any background step that failed and was skipped.
+- **Source changes are no longer overwritten** (Fixed, Platform). A source's Configuration save no longer overwrites a change someone else saved meanwhile: it is refused, and Reload shows their change. Turn on, Turn off and Make primary do the same.
+    - Straight after a save the source page and the Sources list show what you saved, and toasts no longer cover the save bar.
 
 ## Agentic SOC 0.2.1
 
