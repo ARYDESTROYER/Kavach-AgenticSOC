@@ -2154,7 +2154,7 @@ Every gate below ran on `c6293fdc`, the merged head; this note's commit after it
 | `scripts/check_docs.py` | passed, 103 public pages |
 | `scripts/check_ci_contract.py` | passed, 3 workflows, 3 shipping Dockerfiles |
 | `build_app_knowledge.py --check`, `build_release_notes.py --check`, `build_key_guides.py --check`, `build_hunt_usecases.py --check` | current: 1,562 chunks with the five breadcrumb warnings; 4 releases, newest update `0.2.2.2026-12`; 12 ready guides, 2 held, 30 drawings; 18 use cases |
-| Dash check on every line added since `dfbcd6bf` and since `f61d4439`, images left out, and on every commit message since `dfbcd6bf` (390 commits, this note's included) | 0 em or en dashes |
+| Dash check on every line added since `dfbcd6bf` and since `f61d4439`, images left out, and on every commit message since `dfbcd6bf` (390 commits up to and including the records commit `2e1a4b59`, and the time correction after it) | 0 em or en dashes |
 | Commit identity since `f61d4439` | every commit authored and committed by Claude with both trailer lines, except Testing's `1d5362b2`, the maintainer's commit through GitHub, which carries the same trailers |
 | Spine check against `dfbcd6bf` (`engine/case_manager.py`, `engine/risk.py`, `engine/signatures.py`) | no change |
 
