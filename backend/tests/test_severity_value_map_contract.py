@@ -40,6 +40,8 @@ def test_the_table_covers_the_rule() -> None:
     assert any("map" in c and c["map"] == {} for c in CASES)
     # Ruling I33: a JSON integer too large for a float, unusable rather than an OverflowError.
     assert any(isinstance(v, int) and not isinstance(v, bool) and len(str(v)) == 400 for v in values)
+    # Ruling I32: a numeral key after a word key, whose place the table pins for the server only.
+    assert any(isinstance(c.get("map"), dict) and list(c["map"]) == ["high", "1"] for c in CASES)
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])

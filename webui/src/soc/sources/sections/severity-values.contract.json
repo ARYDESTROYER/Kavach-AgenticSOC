@@ -1,5 +1,5 @@
 {
-  "$comment": "Round 21 rulings I18 and I33: when a source holds usable severity values. Each case is one key and value (or a whole severity_value_map), whether the server finds a usable map in it, and the map it reads (null when none). Read by backend/tests/test_severity_value_map_contract.py against clean_severity_value_map and the I12 reading, and by the Console's severityValueMap test, so the two rules cannot drift. A JavaScript object lists keys that read as integers first, so no case mixes such a key with others where its place changes the answer (more than 32 entries, or two keys that read alike once stripped); a save refuses both, so only an earlier build or a direct config write can store such a map. A JSON integer too large for a float reads as unusable on both sides (I33): the server refuses it before converting it, and the Console reads it as Infinity.",
+  "$comment": "Round 21 rulings I18, I32 and I33: when a source holds usable severity values. Each case is one key and value (or a whole severity_value_map), whether the server finds a usable map in it, and the map it reads (null when none), in the order the server keeps it. Read by backend/tests/test_severity_value_map_contract.py against clean_severity_value_map and the I12 reading, which pins that order, and by the Console's severityValueMap test, so the two rules cannot drift. Numeral key order is not pinned on the Console side (I32): a parsed JSON object lists keys that read as integers first, whatever their place in the text, so the Console cannot know the stored order of such keys, and its test compares them without their place. Whether a map is usable, held or saved with both never depends on that order, and no case mixes such a key with others where its place changes the answer (more than 32 entries, or two keys that read alike once stripped); a save refuses both, so only an earlier build or a direct config write can store such a map. A JSON integer too large for a float reads as unusable on both sides (I33): the server refuses it before converting it, and the Console reads it as Infinity.",
   "cases": [
     {
       "name": "a numeral key",
@@ -317,6 +317,18 @@
       "usable": true,
       "cleaned": {
         "high": 30
+      }
+    },
+    {
+      "name": "a numeral key after a word key",
+      "map": {
+        "high": 50,
+        "1": 30
+      },
+      "usable": true,
+      "cleaned": {
+        "high": 50,
+        "1": 30
       }
     },
     {
