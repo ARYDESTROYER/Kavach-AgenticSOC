@@ -40,7 +40,8 @@ import type {
   SetupStatus,
   SourceInstance,
 } from '@/lib/types';
-import { api } from '@/lib/api';
+import type { SourceSaveRequest } from '@/lib/api-sources';
+import { ApiError, api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { properName } from '@/lib/proper-names';
 
@@ -1065,21 +1066,26 @@ function SourcesStep({
     setBusyId(source.id);
     setError(null);
     try {
-      // A failed write says the change was not applied; nothing was saved.
-      const saved = await api
-        .upsertSource({
-          id: source.id,
-          source_type: source.source_type,
-          display_name: source.display_name,
-          enabled: source.enabled,
-          is_primary: true,
-          ingest_mode: source.ingest_mode ?? null,
-          config: (source.config as Record<string, unknown>) || {},
-        })
-        .catch((nextError: unknown) => {
-          setError(nextError);
-          return null;
-        });
+      // Ruling I41: the write is built on the source as the list read it, so it sends that
+      // revision; a change someone else saved since is refused (409 `source_changed`) instead
+      // of written over.
+      const body: SourceSaveRequest = {
+        id: source.id,
+        source_type: source.source_type,
+        display_name: source.display_name,
+        enabled: source.enabled,
+        is_primary: true,
+        ingest_mode: source.ingest_mode ?? null,
+        config: (source.config as Record<string, unknown>) || {},
+        ...(source.updated_at ? { expected_updated_at: source.updated_at } : {}),
+      };
+      // A failed write says the change was not applied; nothing was saved. After a refusal
+      // the list is read again, so the row shows their change.
+      const saved = await api.upsertSource(body).catch((nextError: unknown) => {
+        setError(nextError);
+        if (nextError instanceof ApiError && nextError.status === 409) void refreshList().catch(() => undefined);
+        return null;
+      });
       if (!saved) return;
       // The server answers 200 even when it keeps the source non-primary (B46), so the
       // returned list decides what the toast says.
