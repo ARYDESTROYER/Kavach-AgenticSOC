@@ -1612,3 +1612,271 @@ seen twice.
 * I28 needs nothing more: the Knowledge route header reading is in sections 12.5 and 12.7.
 * **Backend duration.** CI allows the backend job 85 minutes; this run read 53 with lanes beside
   it.
+
+## 14. Browser recheck after I17 to I28
+
+These checks ran on 2026-12-25 between 00:23 and 01:02 UTC on the merged round tree at `eb219c52`
+(the section 13 records head, whose code is `229e66fd`'s: the two commits after it change only
+`INT.md` and `ENTRY-LEDGER.md`). They are the browser pass on the code the I17 to I28 tracks merged.
+They found no defect in Round 21 code, so this section changes no code. They saw two things that
+predate Round 21 on the source page (section 14.3) and one D-20 reading that differs from section
+13.8's (section 14.5).
+
+* **Machine.** Four CPUs, no other agent running: at 00:23 the only processes besides this
+  session were the system's own and the one-minute load average read 0.09 (the five and fifteen
+  minute averages, 2.04 and 3.28, were still falling from section 13's work). Before each browser
+  check it read 0.31 to 1.17, and 0.08 before the D-20 timing (section 14.5).
+* **Build.** `vite build` stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`,
+  `eb219c5292c6720d8229d91b9aa160066a43e1d0`, `2026-12-25T00:24:49Z`) into a scratch folder: 3,907
+  modules, no warnings, entry chunk **310,261 B** (section 13.7's figure). The Help Center bundle
+  in it is the worktree's, the same as the one the Demo's own bundling rebuilt from the round tree
+  (manifest app 0.2.2, docs 0.2, Testing; the same `0.2/index.html`).
+* **Demo.** A seeded Demo started from the round worktree (backend on 18791, its own development
+  server on 15791, unused), the build served by `vite preview` on 16791 against that backend,
+  signed in as the seeded Admin. Sections 14.1, 14.2 and 14.4 and the Demo half of 14.3 ran on it;
+  14.3 then turned Demo Mode off in the same backend. Every process this check started was stopped
+  at 00:45:46, before the D-20 timing. A second seeded Demo on the same ports (00:54 to 01:01:56,
+  stopped afterwards) reran the I19 window with every frame sampled (section 14.3). The scripts,
+  readings and screenshots are in the round's scratch folder, `p3/browser/`.
+
+### 14.1 Accessibility and reduced motion
+
+The Round 19 `measure-smoothness.mjs` with `--axe --reduced-motion --no-timing`, both themes
+(00:25:58 to 00:29:28 UTC): **axe 0 violations on 34 pages and 12 overlays in each theme, every
+page ready; reduced motion 0 non-identity samples and 0 CSS transform animations on 34 pages and 3
+overlays in each theme.** Section 12.1's reading, unchanged.
+
+### 14.2 Key guides
+
+`KGD/check-guides.mjs` against the stamped build, both themes (00:30:03 to 00:31:19): **22 of 22
+checks pass.** The one failed load is the Demo Elasticsearch source's never tested `GET
+/api/sources/demo-elastic/test` (`404`), which the check expects. With `--cls` (00:31:24 to
+00:32:07): worst **0.022** against 0.05 (Settings, Integrations, Enrichment, both themes); the
+source's Configuration tab, Secret keys and Alerting and notifications read 0.000. Section 12.2's
+reading, unchanged.
+
+### 14.3 The source page: the Severity states, I18 and the I19 save window
+
+The method is section 12.3's. A Demo receiver's Configuration tab is the read-only Demo summary,
+which draws no Severity section; the Demo's pull source draws the read-only ladder field. For the
+other states Demo Mode was turned off in the same backend (`POST /api/demo/disable`; the store is in
+memory and was discarded with the run) and one webhook source was added from the Suricata alerts
+(EVE JSON over HTTP) preset, with its severity values (`{"1": 50, "2": 30, "3": 10, "*": 10}`).
+Held both and the two I18 maps were drawn by rewriting the sources list read in the browser, as an
+earlier build or a direct config write would have stored them; every save went to the real server.
+1440 by 900, deviceScaleFactor 1, both themes, forced colours by Chromium's emulation with the
+palette matching the theme. Axe on the section is scoped to the section's own element: the region
+named Severity, which in every state below is the element `source-section-severity` (I17).
+
+| State | The section reads | Field | Axe: page / section / section in forced colours |
+|---|---|---|---|
+| Demo receiver (Syslog) | the Demo summary, no Severity section | none | 0 / none / none |
+| Demo pull source, Elasticsearch (ECS logs) | the help line alone, read only | empty, disabled | 0 / 0 / 0 |
+| Severity values, no ladder maximum (I1) | "Severity values already read on the 0 to 100 scale, so this source takes no ladder maximum. Remove them to set one." and Remove beside the values | empty, disabled | 0 / 0 / 0 |
+| Held both (I12) | "An earlier version saved this ladder maximum beside the severity values. It is ignored while severity values are set." with Clear | 10 | 0 / 0 / 0 |
+| Another value typed (I11) | "A source with severity values takes no ladder maximum, so saving this value is refused. Clear it, or remove the severity values." | 8 | 0 / 0 / 0 |
+| That value saved | the server answers `422`; the tab's alert reads "The source could not be saved. Severity values already read on the 0 to 100 scale, so this source cannot also have a severity ladder maximum. Remove the severity values or clear the ladder maximum."; the section keeps the I11 sentence | 8 | 1 (`heading-order`, I27) / 0 / 0 |
+| 10 typed again, then Clear | "Severity values already read on the 0 to 100 scale, so this field stays empty. Save to clear the ladder maximum saved before.", the status line "Ladder maximum cleared. Save to keep the change." | empty, enabled | 1 (the same alert) / 0 / 0 |
+| Saved (accepted) | the I1 sentence again, "No unsaved changes" | empty, disabled | 0 / 0 / 0 |
+| Remove the severity values | the help line alone, the status line "Severity values removed. Save to keep the change." | empty, enabled | 0 / 0 / 0 |
+| I18: a map with no usable key, `{"bad key!": 50}`, beside a ladder maximum of 10 | the help line alone: no values row, no held, refused or cleared sentence; "No unsaved changes" | 10, enabled | 0 / 0 / 0 |
+| I18: the same map with one usable key, `{"bad key!": 50, "high": 50}`, beside 10 | the I12 held sentence with Clear, and "Severity values: high reads as 50." with Remove | 10 | 0 / 0 / 0 |
+
+The readings are the same in both themes and match section 12.3's for every state it drew. In forced
+colours the field's edge, every sentence, Clear and Remove are drawn in the palette's system colours
+in every state, as the screenshots show; the whole-page forced colours axe reading section 12.3
+explains (Chromium's computed `-webkit-text-fill-color`) was not taken again.
+
+**I18 as the server reads it.** From the same page, the parse preview by source id with the draft's
+map and one Suricata EVE alert of severity 5 (`POST /api/sources/parse-preview`, both themes):
+`{"bad key!": 50}` with a ladder maximum of 10 answers `200` and reads **High** (5 of 10, stored at
+50); the same map with no ladder maximum reads **Low** (5 on the 0 to 100 scale), so the server
+applies the ladder and ignores the map, as the Console's enabled field and missing values row say;
+`{"bad key!": 50, "5": 90}` (one usable key) with 10 answers `422 source_severity_map_invalid`: a
+map with a usable key beside a ladder maximum holds both, as the Console's second I18 row reads. A
+save from the drawn I18 state could not be sent to the real server: no API write
+stores a map with no usable key (a changed map is validated on save), so the drawn map differs from
+the stored one and the server would refuse its shape. That save is held by the I18 case of
+`SeveritySection.test.tsx` against the mock server's shared rule (`SRC/AS-BUILT.md`, "I17 to I20").
+
+**I19: two saves in a row before the list reload lands.** Playwright held every `GET /api/sources`
+the page sent from before the first save until after the page was left (the check's own reads
+passed); each pass renamed the source and saved twice.
+
+* **Both saves are accepted.** Every first save answered `200`, and every second save answered
+  `200` carrying the first save's answer revision as `expected_updated_at` (for example, light:
+  the first answer `00:38:45.362225`, the second save sent `00:38:45.362225`), with no conflict
+  line. The second save came 0.5 to 61 seconds after the first, over three runs with two passes
+  in each theme, always with the reload held (one or two reads waiting); the server stored the
+  second save's name every time.
+* **No "Unsaved changes" straight after a save.** In the rerun that sampled the save bar's line on
+  every animation frame from the click to a second after the answer, every one of the eight saves
+  read "Unsaved changes" for 2 to 5 frames, then "No unsaved changes" from the frame the answer
+  landed in and on every frame after it (61 frames); the header and the name field read the saved
+  name.
+* **Leaving asks nothing.** Straight after the second save, with both reloads still held, All
+  sources opened the Sources list with no dialog, a route change to Overview did the same, and the
+  page's `beforeunload` handler did not ask; no browser dialog opened in any run. The control
+  shows the check can see the guard: with one more edit typed, the line read "Unsaved changes",
+  `beforeunload` asked, and All sources opened "Leave without saving?" (Keep editing, then Discard
+  changes, read "No unsaved changes" again).
+
+Seen in the window, neither a Round 21 defect:
+
+* **VSRC2-1** (open, section 13.10): the Sources list drawn straight after leaving shows the name
+  from before the window's saves until the held reload lands (`save-window-left-dark-1440.png`:
+  the list reads the light pass's name while the dark pass's is stored).
+* **The save toast names the source as it was before the save** (Round 19 code, `92ace0fe`;
+  predates Round 21). In `save-window-second-save-dark-1440.png` the header reads "Suricata EVE
+  dark two 412" and the two toasts read "'Suricata EVE light four 412' saved" and "'Suricata EVE
+  dark one 412' saved", the names before the renames to "dark one 412" and "dark two 412"
+  (`ConfigurationTab.tsx`, `const label = source.display_name || source.id`, read from the source
+  before the save; I19 did not change it, since before I19 the tab's `source` was the list's
+  stored copy, read the same way). Minor copy; for a ruling (the source the save returned names
+  it).
+* **The toasts overlap the source page's save bar** (Round 19 bar, Round 14 mechanism; predates
+  Round 21). The bar is not a `StickySaveBar` and does not register `useToastClearance`, so
+  `--soc-toast-clearance` stays unset on this page: the saved toast at rest
+  (`[1052, 815, 1408, 868]`) covers the top 15 px of Discard changes, Test changes and Save
+  (`853` to `889`), and Round 21's tour offer, when it shows, their top 5 px. The buttons' centres
+  stay uncovered (a pointer at Save's centre hit no toast from 0 to 6 seconds after a save), so
+  this is a visual overlap, not a blocked control. For a ruling (register the bar, as
+  every `StickySaveBar` does).
+
+The console errors in these runs were the expected ones: `404` from the never tested sources' last
+test reads and `422` from the refused save and the refused preview.
+
+**Screenshots for REC** (I29), deviceScaleFactor 1, in `p3/browser/shots/`:
+`severity-<state>-<theme>-1440.png` and `severity-<state>-<theme>-1440-forced.png` for the states
+`values`, `held-both`, `refused-typed`, `refused-save`, `cleared`, `after-save`, `values-removed`,
+`unusable-map`, `one-usable-beside` and `demo-pull`; `severity-refusal-page-<theme>-1440.png` (the
+alert and the Configuration form, cropped to the page content);
+`severity-demo-receiver-summary-<theme>-1440.png`; and `save-window-<step>-<theme>-1440.png` for
+`first-save`, `second-save`, `control-leave` and `left` (the viewport, which Playwright captures
+without browser chrome). Each one is of page content only and was refused by the check if any
+visible text or field value inside it read as an address, a port or a path (a scheme, `127.0.0.1`,
+`localhost`, a colon and four or five digits, `/tmp/`, `/home/`, `/root/` or `/api/`): **none of the
+52 was refused**, and the ones looked at by eye show none. REC can take them in place of section
+12.3's set.
+
+### 14.4 Loading language
+
+`UIL/measure-loading.mjs` on the Sources, source page and Settings routes (`--pages
+sources,source_page,settings`), every API response held 1,400 ms and every lazy chunk 700 ms, both
+themes at 1440 by 900 and 390 by 844 (00:32:18 to 00:33:41). Each cell is marks / words / page
+loaders / first-load CLS:
+
+| Page | 1440 light | 1440 dark | 390 light | 390 dark |
+|---|---|---|---|---|
+| sources | 1 / 2 / sources / 0.004 | 1 / 2 / sources / 0.004 | 1 / 1 / sources / 0.000 | 1 / 1 / sources / 0.000 |
+| source_page | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| settings | 1 / 1 / settings / 0.000 | 1 / 1 / settings / 0.000 | 1 / 1 / settings / 0.009 | 1 / 1 / settings / 0.009 |
+
+Every budget passes, with the same cells as sections 10.4 and 12.4.
+
+### 14.5 Runbook selection timings (RBS D-20)
+
+`scripts/measure_runbook_selection.py --rounds 3`, the committed script, run from `backend` with the
+backend interpreter and the proxy and AWS variables unset, between 00:46:20 and 00:47:22 UTC, with
+nothing else running (load average 0.08 before, 0.67 after): the 212-runbook catalogue, 120 inputs,
+the caches warmed on 10. CPU per call; wall time agrees within 0.07 ms on every per case row.
+
+| Measure | CPU p50 (ms), three rounds | CPU p95 (ms), three rounds | Target |
+|---|---|---|---|
+| Every method's code path (`select_all`, the case Compare) | 2.04, 2.51, 2.08 | 2.89, 3.30, 2.94 | 4 ms p95 for B, C and D; 10 ms for the case Compare |
+| Rules alone (`select`) | 0.22, 0.24, 0.43 | 0.32, 0.46, 0.58 | well under 1 ms |
+| Weighted score alone | 1.75, 1.75, 2.36 | 3.35, 2.52, 2.74 | 4 ms p95 |
+| Similar description alone | 2.37, 2.33, 2.34 | 2.76, 2.68, 2.75 | 4 ms p95 |
+| AI picks alone (its code path) | 2.89, 2.66, 2.08 | 3.43, 3.35, 2.99 | 4 ms p95 |
+| Every method's code path, decoded again each case, collector running | 3.44, 2.69, 2.61 | 4.82, 3.24, 3.04 | none; full collections in the timed calls 3, 3, 3 |
+| Rules alone, decoded again each case, collector running | 0.50, 0.51, 0.53 | 0.86, 0.87, 0.88 | none; 1, 0, 0 |
+| Every method's code path, decoded again each case, collector paused | 2.44, 2.45, 2.46 | 2.90, 2.83, 2.76 | none |
+| Rules alone, decoded again each case, collector paused | 0.44, 0.42, 0.42 | 0.52, 0.49, 0.53 | none |
+| Every method's code path, every runbook new each case, collector running | 12.17, 12.72, 12.39 | 14.39, 15.82, 14.83 | none; 3, 3, 1 |
+| Rules alone, every runbook new each case, collector running | 2.54, 2.56, 2.56 | 3.25, 3.23, 3.24 | none; 1, 0, 1 |
+| Every method's code path, every runbook new each case, collector paused | 11.86, 12.08, 12.02 | 12.51, 12.75, 12.66 | none |
+| Rules alone, every runbook new each case, collector paused | 2.50, 2.48, 2.49 | 2.83, 2.78, 2.78 | none |
+
+| Measure | Three rounds | Target |
+|---|---|---|
+| Settings Compare, 500 cases, four methods (`compare_cases`) | 1.55, 1.60, 1.48 s (CPU and wall) | 3 s |
+| Match preview, 500 cases, Weighted score (`_match_preview_cases`) | 1.21, 1.23, 1.24 s (CPU and wall) | 2.5 s |
+| Largest event loop gap during that preview | 141.4, 129.0, 136.9 ms | the script's 100 ms; not a SPEC 11 target |
+| Longest full garbage collection meanwhile | 129.7, 121.8, 126.7 ms over 362,696 tracked objects | none |
+
+**Every SPEC 11 target is met on the idle machine**, in every round of the three, as sections 11.7,
+12.6 and 13.8 found. The decoded again and every runbook new rows carry the collector running and
+paused readings beside each other, and the every runbook new rows change Applies when too (I22
+(a)).
+
+**Against `08248fa4` in the same hour.** The `git archive` copy of `08248fa4` holding the head's
+script (section 13.8's) and the head were run in turn right after, from 00:47:56 to 00:53:13 (base,
+head, base, head; load average 0.37 to 1.04, the running script's own process among it): three head
+runs (the one above and two more, nine rounds) and two base runs (six rounds). CPU per call, the
+median of the rounds and their range:
+
+| Every runbook new each case, released with its case (ms) | `08248fa4` | Merged head |
+|---|---|---|
+| Every method's code path, collector running, p50 | 13.06 (12.46 to 20.75) | 12.29 (11.19 to 19.29) |
+| Every method's code path, collector running, p95 | 15.05 (13.78 to 24.35) | 14.83 (12.71 to 23.91) |
+| Full collections in its timed calls, per run of three rounds | 6 in every run | 7 in every run |
+| Same, collector paused, p50 / p95 | 12.62 / 14.25 | 11.78 / 12.75 |
+| Rules alone, collector running, p50 | 2.56 (2.52 to 3.82) | 2.54 (2.35 to 4.09) |
+| Rules alone, collector running, p95 | 2.92 (2.66 to 4.10) | 3.23 (2.83 to 5.15) |
+| Full collections in its timed calls, per run | 0 | 2 in every run |
+| Same, collector paused, p50 / p95 | 2.58 / 2.77 | 2.48 / 2.77 |
+
+In this hour every method's code path reads no slower than at `08248fa4` under definition churn with
+the collector running, at p50 and at p95 (the medians 12.29 against 13.06 and 14.83 against 15.05
+ms; one full collection more in its calls per run), and Rules alone reads the same at p50 and about
+11 percent (0.31 ms) higher at p95, with 2 full collections in its calls per run against none.
+Section 13.8's idle reading (seven head runs against five base runs at 23:20 to 23:41 UTC) read
+every method's code path about 13 percent higher at p95 and Rules alone about 16 percent higher; the
+two readings overlap in their ranges (one head run here read 20.5 to 23.9 ms at p95, and one base
+run 21.0 and 24.4 ms in two of its rounds), so neither hour settles it alone. For the known
+limitation REC words (section 13.10), the honest statement covers both: under definition churn every
+method's code path reads about the same as before the selection caches at p50 and from about the
+same to about 13 percent higher at p95, and Rules alone about 11 to 16 percent higher at p95, with a
+few more full collections in the calls; warm and decoded again selection and every SPEC 11 target
+are unaffected.
+
+The warm rows on the head read as before (every method's code path 2.04 ms p50 and 2.57 ms p95,
+the largest of nine rounds 3.30 ms; Rules alone 0.21 and 0.32 ms; Settings Compare 1.39 to 1.60 s;
+the match preview 1.17 to 1.45 s); `08248fa4` read 6.54 and 6.88 ms, 2.34 and 2.42 ms, 3.64 to
+4.48 s and 3.29 to 4.63 s, so I13's gains hold. The decoded again rows with the collector running
+read 2.61 and 3.06 ms on the head against 7.07 and 8.21 ms at `08248fa4` (Rules alone 0.51 and 0.87
+against 2.57 and 3.21).
+
+The event loop row read 104.9 to 194.3 ms on the head (the longest full collection 103.5 to 183.1
+ms over 362,696 tracked objects) and 106.2 to 121.3 ms at `08248fa4` (100.8 to 111.8 ms over
+367,834); in six of the head's nine rounds it read above the base's highest, where section 13.8
+read the two alike (109.2 to 182.2 against 109.0 to 177.3 ms). It is a full pass of the cyclic
+collector over the measuring process's heap (sections 11.7 and 41), not a SPEC 11 target; the RBS
+note's `gc.freeze()` hand-off (ROADMAP, I22) is the measure for it.
+
+### 14.6 What this leaves
+
+| Check | Reading | Budget | Outcome |
+|---|---|---|---|
+| Event loop gap during a 500-case preview (D-20 script) | 104.9 to 194.3 ms on the head | 100 ms (the script's row, not a SPEC 11 target) | a full garbage collection over the measuring process's heap, as sections 11.7, 12.6 and 13.8 found |
+
+No browser budget read over. For the sign-off and REC:
+
+* **No defect in Round 21 code**, so no code change: I17 to I20 read in the browser as their
+  records say, and axe, reduced motion, the key guides and the loading language read as in section
+  12.
+* **The save toast naming the source as it was before the save** (section 14.3; Round 19,
+  predates Round 21): for a ruling.
+* **The toasts over the source page's save bar** (section 14.3; Round 19 bar, Round 14 mechanism,
+  predates Round 21; the buttons' centres stay clear): for a ruling.
+* **VSRC2-1** reads live as section 13.10 states.
+* **I18's save half against the real server** cannot be drawn in a browser, since no API write
+  stores a map with no usable key; the Vitest case holds it.
+* **I22 (c) known limitation**: cite both idle readings (section 14.5).
+* **Screenshots** of every Severity state, both I18 maps and the I19 window, both themes, normal
+  and forced colours, checked for any address, port or path (section 14.3), for REC under I29.
+* **Not run here**: the tours (`TOUR/measure-tours.mjs`; the Console files changed since section 12
+  are `InvestigationReads.tsx`, `SourcePage.tsx`, `ConfigurationTab.tsx`, `OtherSections.tsx` and
+  the golden table, none with a tour anchor), the smoothness script's timing half (not asked; those
+  changes sit on the source page and in the AI investigation tab's read list, neither of which it
+  times), and the image builds (the registries are blocked).
