@@ -1699,7 +1699,7 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
 
 **Round 21 is the newest work**: nine packages on branch `claude/round21` (from `dfbcd6bf`, the
 0.2.1 re-date on `Testing`; `origin/Testing` merged in at `c6293fdc` after the 0.2.1 records were
-re-dated to 2026-12-23, PR #164), folding into the untagged **0.2.2** Testing candidate on
+re-dated to 2026-12-23, PR #164). They fold into the untagged **0.2.2** Testing candidate on
 documentation line 0.2. Seven research notes and the round plan came first, then nine
 specifications, each critiqued independently and revised, and the sign-off (SIGNOFF S1 to S20);
 the packages were built in three waves, each part reviewed through two lenses and fixed, then an
@@ -1747,8 +1747,9 @@ check passed, but no tag was pushed on 2026-12-22 either, so the records were re
 2026-12-23 and `4ef76639` is never tagged. The 2026-12-23 re-date merged into `Testing` as
 `1d5362b2` (PR #164) and was promoted to `main` as `1212b34e` (PR #165) on 2026-12-23, whose tree
 equals `Testing`'s; the `main` CI and Documentation runs passed, and the browser check of a
-Stable-stamped build of `1212b34e` (`RECEIPT_STAGE=main`, What's new reading "Released 23 Dec
-2026") passed. No `v0.2.1` tag exists yet: the annotated tag is the maintainer's step (M4). The
+Stable-stamped build of the new `main` commit `1212b34e` (`RECEIPT_STAGE=main`, What's new
+reading "Released 23 Dec 2026") passed. The maintainer's annotated `v0.2.1` tag (M4) was due
+on 2026-12-23 UTC; no `v0.2.1` tag exists yet, and the tag is the maintainer's step. The
 tag, its runs and the published digests are recorded after they happen, in a
 records change on `Testing` (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the
 Console update from a bootstrapped 0.2.0 with the supervisor's self-replacement, and the
@@ -1844,7 +1845,7 @@ See the "Deep-audit hardening" bullet in the round summary and the 2026-07-15 `J
 entry. The product release is now Version **`0.2.1`** (documentation line 0.2), the first
 patch on top of 0.2.0, into which the never-tagged 0.1.13 candidate folded: changes must
 integrate and pass acceptance on `Testing`, then the exact accepted commit promotes to the
-Stable `main` branch and receives the immutable `v0.2.1` tag; version 0.2.2 (Round 21) is the
+Stable `main` branch and receives the immutable `v0.2.1` tag. Version 0.2.2 (Round 21) is the
 Testing candidate that follows it. Use `git log -1`, `VERSION`, and the latest `Journal.md` entry for the
 exact current snapshot rather than an embedded HEAD hash. Round 9c (`559ce88`, PR
 #27) is historical;

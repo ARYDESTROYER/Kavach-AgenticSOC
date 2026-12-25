@@ -9,8 +9,8 @@
 - **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-25
 - **Round 21 (newest, 2026-12-22 to 25, records in progress):** nine packages on
   `claude/round21` from `dfbcd6bf` (the 0.2.1 re-date on `Testing`), with `origin/Testing` merged
-  in at `c6293fdc` (the 0.2.1 records re-dated to 2026-12-23, PR #164), folding into the untagged
-  **0.2.2** Testing candidate on documentation line 0.2. **Where we are:** every package, the
+  in at `c6293fdc` (the 0.2.1 records re-dated to 2026-12-23, PR #164). It folds into the
+  untagged **0.2.2** Testing candidate on documentation line 0.2. **Where we are:** every package, the
   integration review's fix tracks and the rulings up to I37 are merged; the code head is
   `c6293fdc`, where every gate and offline lane passed (backend 19,002 passed and 42 skipped;
   Console 13,028 passed and 1 skipped over 1,081 files, three strict runs with no stderr; entry
@@ -66,8 +66,9 @@
   2026-12-23 (`4ef76639` is never tagged). That re-date merged into `Testing` as `1d5362b2` (PR
   #164) and was promoted to `main` as `1212b34e` (PR #165) on 2026-12-23, whose tree equals
   `Testing`'s; the `main` CI and Documentation runs passed, and the browser check of a
-  Stable-stamped build of `1212b34e` (`RECEIPT_STAGE=main`, What's new reading "Released 23 Dec
-  2026") passed. No `v0.2.1` tag exists yet: the annotated tag is the maintainer's step (M4). The
+  Stable-stamped build of the new `main` commit `1212b34e` (`RECEIPT_STAGE=main`, What's new
+  reading "Released 23 Dec 2026") passed. The maintainer's annotated `v0.2.1` tag (M4) was due
+  on 2026-12-23 UTC; no `v0.2.1` tag exists yet, and the tag is the maintainer's step. The
   tag itself, the runs and the published digests are
   recorded after they happen (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the
   Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0) is still open for 0.2.0
