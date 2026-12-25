@@ -2657,7 +2657,8 @@ a retelling — do not re-derive round detail from here.
   I40) until the user answers whether G1 should leave out a must-not pick that Rules makes too.
   The selection code meets every SPEC 11 target on an idle machine with every output
   byte-identical to the signed-off code (a pinned digest over 13,246 records, I13); under definition
-  churn it reads higher at p95 than before its caches (I22, I39). **Trial runbooks in Start
+  churn it reads from about the same to about 13 percent higher at p95 than before its caches, and
+  Rules alone about 11 to 16 percent higher (I22, I39). **Trial runbooks in Start
   runbook** (RBT): `engine/runbook_trial_running.py`; the In trial (not published yet) group with
   its reason for people who manage or publish runbooks; a Published version marked when its next
   version is in trial; `409 runbook_state` on a direct start, with the in-trial sentence for those
