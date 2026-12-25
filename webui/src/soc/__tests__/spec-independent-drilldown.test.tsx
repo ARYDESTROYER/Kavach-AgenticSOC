@@ -399,7 +399,8 @@ describe('KPI drill-down — spec-derived depth', () => {
     const ids = rowIds();
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toHaveLength(pageSize * 2 - 1);
-  });
+    // I43: all CPU (two full pages of rows); past 5 s under load it ran on into the next case.
+  }, 15_000);
 
   /* ===================================================================== */
   /* B33 — the completeness statement accounts for offset                  */
@@ -770,7 +771,8 @@ describe('KPI drill-down — spec-derived depth', () => {
     await waitFor(() => expect(rowIds().length).toBeGreaterThan(0));
     const afterSwap = (await optionsOf('kpi-drilldown-status')).join(' ').toLowerCase();
     expect(afterSwap).not.toContain(secondStatus);
-  });
+    // I43: all CPU (two pages, three menu reads, a swap); past 5 s under load it ran on into B34.
+  }, 15_000);
 
   /* ===================================================================== */
   /* B34 — the footer NAMES every narrowing it evaluated over rows read     */
