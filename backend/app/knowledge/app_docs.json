@@ -776,7 +776,7 @@
   },
   "releases/0.2.2.md": {
    "title": "Agentic SOC 0.2.2",
-   "description": "Testing candidate for the second patch of the 0.2 line. Work in progress.",
+   "description": "Testing candidate for the second patch of the 0.2 line, with Why this runbook and Compare methods, runbooks in trial in Start runbook, vendor presets and key guides for sources, severity values for push sources, one loading language, guided tours and fixes from a review of a fork.",
    "nav": [
     "Releases and versions",
     "Agentic SOC 0.2.2"
@@ -796,7 +796,7 @@
   },
   "releases/known-limitations.md": {
    "title": "Known limitations",
-   "description": "Release gates and explicit operating constraints for Agentic SOC 0.2.1.",
+   "description": "Release gates and explicit operating constraints for Agentic SOC 0.2.1, and for the 0.2.2 candidate in Testing.",
    "nav": [
     "Releases and versions",
     "Known limitations"
@@ -891,7 +891,7 @@
    "page": "index.md",
    "anchor": "release-status",
    "heading": "Release status",
-   "text": "Agentic SOC uses one promotion path: feature branches merge into **Testing**, and the\naccepted source tree promotes through a protected pull request to **`main` /\nStable**. The current release uses SemVer `0.2.1`, the first patch of the 0.2 line; the source\non `Testing` carries the next candidate, `0.2.2`, which is not tagged yet; compatible\ndocumentation uses the major.minor line `0.2`. The repository is `ARYDESTROYER/Kavach-AgenticSOC`,\nand the project is licensed under Apache-2.0.",
+   "text": "Agentic SOC uses one promotion path: feature branches merge into **Testing**, and the\naccepted source tree promotes through a protected pull request to **`main` / Stable**. The\ncurrent release uses SemVer `0.2.1`, the first patch of the 0.2 line; the source on `Testing`\ncarries the next candidate, `0.2.2`, which is not tagged yet. Compatible documentation uses\nthe major.minor line `0.2`. The repository is `ARYDESTROYER/Kavach-AgenticSOC`, and the\nproject is licensed under Apache-2.0.\n\n| Question | Where it stands |\n| --- | --- |\n| When is a release Stable? | When the exact accepted `main` commit carries its immutable tag (`v0.2.1` for 0.2.1) with matching signed public artifacts |\n| When is it installable? | Once its canonical runtime acceptance passes; for 0.2.1, the v0.1.1 bootstrap, the Console update from 0.2.0 and the rollback to 0.2.0 |\n| Which Stable release is verified as installable? | v0.1.1, until a later release passes that acceptance |\n| What about 0.2.0? | The `v0.2.0` tag and its signed release were published on 2026-12-02; its canonical runtime acceptance is still open |\n| What about the earlier tags? | The tags from 0.1.4 to 0.1.12 are failed or bootstrap-blocked records, never installation sources, and 0.1.13 was never tagged; the 0.1 line lists each with its own record |",
    "console": []
   },
   {
@@ -899,7 +899,7 @@
    "page": "index.md",
    "anchor": "release-status",
    "heading": "Release status",
-   "text": "The repository uses `main` for accepted source and retains `Testing` for\nintegration. Version 0.2.1 is Stable only when the exact accepted `main` commit has\nthe immutable `v0.2.1` tag and matching signed/public artifacts and every canonical\nruntime acceptance gate passes: the v0.1.1 bootstrap, the Console update from 0.2.0 and\nthe rollback to 0.2.0. Until then the last Stable release verified as installable is\nv0.1.1. Repository\nprotections and the native Pages deployment remain\nadministrator-controlled and must be verified independently before treating a\nbranch, workflow run, or public URL as accepted. The immutable `v0.1.4` and\n`v0.1.5` tags are failed, non-installable publication records. Version `v0.1.9`\nis also non-installable: its constrained signed-plan check failed before Release\npublication. Version `v0.1.10` is immutable and non-installable: its signed-release\nworkflow timed out during the emulated Web Console builder before the complete\nartifact set or GitHub Release existed. Version 0.1.11 completed image and plan\nverification but failed during post-verification cleanup before its GitHub Release\nor canonical assets were published. Version 0.1.12 completed the entire public,\nsigned publication, but canonical v0.1.1 bootstrap failed closed before application\nmutation because matching absent legacy state-schema labels were normalized\nasymmetrically. It is bootstrap-blocked and not an installation source. The 0.1.13\ncandidate was never tagged; its correction is folded into 0.2.0. The `v0.2.0` tag and its\nsigned release were published on 2026-12-02; its canonical runtime acceptance is still\nopen.\nRead Agentic SOC 0.2.2, Agentic SOC 0.2.1,\nAgentic SOC 0.2.0,\nthe unpublished 0.1.13 candidate,\nthe 0.1.12 bootstrap-blocked publication record,\nthe 0.1.11 failed-publication record,\nthe 0.1.10 failed-publication record,\nthe 0.1.9 failed-publication record,\nthe 0.1.8 bootstrap-blocked publication record,\nthe 0.1.7 bootstrap-blocked publication record,\nthe 0.1.6 bootstrap-blocked publication record,\nthe 0.1.5 failed-publication record,\nthe 0.1.4 failed-publication record,\nrelease channels and versioning, and\nknown limitations before deployment.",
+   "text": "Repository protections and the native Pages deployment remain administrator-controlled and\nmust be verified independently before treating a branch, workflow run, or public URL as\naccepted. Before deployment, read Agentic SOC 0.2.2,\nAgentic SOC 0.2.1, Agentic SOC 0.2.0,\nrelease channels and versioning and\nknown limitations.",
    "console": []
   },
   {
@@ -5960,7 +5960,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "selection-methods",
    "heading": "Selection methods",
-   "text": "**Compare methods** shows what each method would choose on your last 500 cases of 30 days, as\nthey stood before their verdict, with the method settings as the page holds them, saved or not\n(while Rules is the only method, the page has none to change, so these are the stored ones).\nIt changes nothing and calls no model.\n\nA change of method applies to new investigations and new attachments; runs already on a case keep\nthe reason they were attached. While Rules is the only method, as in this release, no save\nchanges the method: Settings says that Rules is the only method in this release and that\nCompare methods shows what the others would choose. Once a method other than the one in use\ncan be chosen, saving a different method ends the running trials, because a trial compares\nchoices made one way: the page lists them before you confirm, each keeps its reading so far,\nand the person who started it is told; and in Demo Mode the method you choose then lasts for\nthe Demo session and changes nothing stored.\n\n**Why this runbook**, on the Response tab, names the method, its score against the bar, whether\nthe choice was attached for people only, and whether it is the one that guided the\ninvestigation. **Details** opens the factors behind the score and what each method would choose\nnow.",
+   "text": "**Compare methods** shows what each method would choose on your last 500 cases of 30 days, as\nthey stood before their verdict, with the method settings as the page holds them, saved or not\n(while Rules is the only method, the page has none to change, so these are the stored ones).\nIt changes nothing and calls no model.\n\nA change of method applies to new investigations and new attachments; runs already on a case keep\nthe reason they were attached. While Rules is the only method, as in this release, no save\nchanges the method: Settings says that Rules is the only method in this release and that\nCompare methods shows what the others would choose. Once a method other than the one in use\ncan be chosen, saving a different method ends the running trials, because a trial compares\nchoices made one way: the page lists them before you confirm, each keeps its reading so far,\nand the person who started it is told; and in Demo Mode the method you choose then lasts for\nthe Demo session and changes nothing stored.",
    "console": []
   },
   {
@@ -5968,7 +5968,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "selection-methods",
    "heading": "Selection methods",
-   "text": "A runbook that guides the agent can change what it concludes. A runbook never closes or\nescalates a case: code decides that against your auto-close policy.",
+   "text": "For a runbook attached automatically, **Why this runbook**, on the Response tab, names the\nmethod that chose it (\"Chosen by Rules.\"), whether it was attached as a confident choice or for\npeople only, and, for a runbook attached after the verdict, whether it is the one that guided\nthe investigation; under a method that scores, it adds the score against the bar. Under Rules\nthe criteria that matched follow, as before this release; a run attached before this release\nhas no selection record and shows only those criteria. **Details** opens the criteria or the factors behind the choice and **Other\nmethods on this case**, what each method would choose on the case now, at no cost (that read\nneeds `cases:read` as well as `runbooks:read`). For people who can work runbooks, **Wrong\nrunbook? Start another runbook.** opens Start runbook.\n\nA runbook that guides the agent can change what it concludes. A runbook never closes or\nescalates a case: code decides that against your auto-close policy.",
    "console": []
   },
   {
@@ -6139,7 +6139,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "while-a-trial-runs",
    "heading": "While a trial runs",
-   "text": "trial too, and retiring a runbook in trial needs `runbooks:publish`.\n- When the normal investigation closed a case and the trial would not have, a person may be\n  asked to review it in the auto-close review queue,\n  without being told why.\n- **Start runbook** on a case lists the runbook as before and starts its published version,\n  marked \"v3 in trial\". To people who manage or publish runbooks, a runbook in trial with no\n  published version is listed last, under **In trial (not published yet)**, with \"Version 1 is\n  in trial. It can be started on a case once it is published.\" and **Open the trial**. It\n  cannot be started by hand, and an automation rule that names it is skipped, until a version\n  is published.\n- The person who started the trial gets an Inbox notice when sampling stops, one the\n  first time the trial would have closed a case people confirmed as a threat, and one when\n  the reading moves into **Trial ahead**, **Trial behind** or **No clear difference** from\n  a different reading. The reading is worked out when the trial is read, so that notice\n  follows the read that moved it. When the missed-threat notice has already said **Trial\n  behind**, no reading notice repeats it. Each notice follows what that person could open\n  now, checked as the Trial view checks them. When they could not open it (row-level data\n  scope applies, or the account is gone, disabled or without the view's permissions), the\n  first names no figure and does not invite a read of the trial, and the other two are not\n  sent, because they name the reading, and the second a case they may not read. When that\n  cannot be checked right now, the notice waits for the next read of the trial.",
+   "text": "trial too, and retiring a runbook in trial needs `runbooks:publish`.\n- A trial records the selection method in force when it starts, and the\n  Trial view and the Start trial dialog name it when it is not Rules. Once a method other than\n  the one in use can be chosen, saving a different method ends the running trials recorded\n  under another method, each keeping its reading so far, and the person who started each one\n  gets an Inbox notice when they can open the trial, as for the notices below. While Rules is\n  the only method, as in this release, no save does.\n- When the normal investigation closed a case and the trial would not have, a person may be\n  asked to review it in the auto-close review queue,\n  without being told why.\n- **Start runbook** on a case lists the runbook as before and starts its published version,\n  marked \"v3 in trial\". To people who manage or publish runbooks, a runbook in trial with no\n  published version is listed last, under **In trial (not published yet)**, with \"Version 1 is\n  in trial. It can be started on a case once it is published.\" and **Open the trial**. It\n  cannot be started by hand, and an automation rule that names it is skipped, until a version\n  is published.\n- The person who started the trial gets an Inbox notice when sampling stops, one the\n  first time the trial would have closed a case people confirmed as a threat, and one when\n  the reading moves into **Trial ahead**, **Trial behind** or **No clear difference** from\n  a different reading. The reading is worked out when the trial is read, so that notice\n  follows the read that moved it. When the missed-threat notice has already said **Trial\n  behind**, no reading notice repeats it. Each notice follows what that person could open\n  now, checked as the Trial view checks them. When they could not open it (row-level data\n  scope applies, or the account is gone, disabled or without the view's permissions), the\n  first names no figure and does not invite a read of the trial, and the other two are not\n  sent, because they name the reading, and the second a case they may not read. When that\n  cannot be checked right now, the notice waits for the next read of the trial.",
    "console": []
   },
   {
@@ -6623,7 +6623,7 @@
    "page": "administration/settings.md",
    "anchor": "sections-new-or-moved-in-this-release",
    "heading": "Sections new or moved in this release",
-   "text": "- **Integrations → Runbooks** holds every runbook setting: whether runbooks are on, a\n  link to the runbook library, attaching the matching runbook to a case and the\n  **Generic incident** fallback (a checklist for people, never given to the agent as\n  guidance), guiding the agent with the runbook that specifically matches a case, using\n  Published runbooks in retrieval, the two AI help offers (**Suggest a runbook** and\n  **Draft note** on Check steps, each one model call in the cost ledger), and the\n  publishing rules (the publisher must differ from the author, step approvals, and the\n  review interval for new runbooks, from 30 to 730 days). Only Published runbook text is\n  trusted, and a runbook never closes or escalates a case, although guidance can change\n  the verdict the agent returns. **Knowledge & threat context → Retrieval** shows\n  whether Published runbooks are in retrieval and links here. See Runbooks.\n- **Organization → Health** comes first in its group. It is a live reading of the\n  deployment: a Healthy, Degraded or Unhealthy verdict with its reasons and since when, a\n  state for each of its eight parts, and the figures behind each. Every built-in role can open it (`settings:read`);\n  the other Organization sections need the settings management permission, so an\n  analyst's Organization group holds Health alone. Health needs no preferences: when the",
+   "text": "- **Integrations → Runbooks** holds every runbook setting: whether runbooks are on, a\n  link to the runbook library, **How a runbook is chosen** (the selection method, where Rules\n  is the only method you can choose in this release, and **Compare methods**, which shows\n  what each method would choose on your recent cases at no cost; see\n  Selection methods), the **Trials** group\n  (`runbooks.trial`), attaching the matching runbook to a case and the\n  **Generic incident** fallback (a checklist for people, never given to the agent as\n  guidance), guiding the agent with the runbook that specifically matches a case, using\n  Published runbooks in retrieval, the two AI help offers (**Suggest a runbook** and\n  **Draft note** on Check steps, each one model call in the cost ledger), and the\n  publishing rules (the publisher must differ from the author, step approvals, and the\n  review interval for new runbooks, from 30 to 730 days). Only Published runbook text is\n  trusted, and a runbook never closes or escalates a case, although guidance can change\n  the verdict the agent returns. **Knowledge & threat context → Retrieval** shows\n  whether Published runbooks are in retrieval and links here. See Runbooks.\n- **Organization → Health** comes first in its group. It is a live reading of the\n  deployment: a Healthy, Degraded or Unhealthy verdict with its reasons and since when, a",
    "console": [
     "settings:runbooks",
     "settings:knowledge.knowledge-rag",
@@ -6645,7 +6645,7 @@
    "page": "administration/settings.md",
    "anchor": "sections-new-or-moved-in-this-release",
    "heading": "Sections new or moved in this release",
-   "text": "preferences cannot be loaded, opening Health still shows it under the load error, and\n  any other section offers **Open Health**. See\n  The Health page.\n- **General → Discounted inference** moved here from the Jobs page. It holds the live\n  Flex preference for compatible alert investigations, its standard fallback, and the\n  optional asynchronous Batch queue. Anyone who can read models can open it. It saves\n  with the rest of Settings, so changing it needs the settings management permission;\n  on the Jobs page it saved on its own and needed model management. Every built-in\n  role holds both permissions or neither, so only a custom role that holds one without\n  the other notices. Without settings management the section is read-only. The usage ledger\n  records the tier each call actually used, and neither path changes a verdict or a case\n  decision.\n- **General → Data scope** starts with **Connected sources**, one row that shows how\n  many sources are enabled (\"5 of 5 enabled\") and opens the Sources page.\n- **Account → Security & two-factor** is one row, **Two-factor authentication**, with\n  its state (On or Off) and a **Turn on** (or **Turn off**) button; the enrollment or\n  turn-off steps open under the row and **Cancel** closes them. The last enrollment step\n  is **Verify and turn on**. **Profile** shows the same state with a **Turn on** (or",
+   "text": "state for each of its eight parts, and the figures behind each. Every built-in role can open it (`settings:read`);\n  the other Organization sections need the settings management permission, so an\n  analyst's Organization group holds Health alone. Health needs no preferences: when the\n  preferences cannot be loaded, opening Health still shows it under the load error, and\n  any other section offers **Open Health**. See\n  The Health page.\n- **General → Discounted inference** moved here from the Jobs page. It holds the live\n  Flex preference for compatible alert investigations, its standard fallback, and the\n  optional asynchronous Batch queue. Anyone who can read models can open it. It saves\n  with the rest of Settings, so changing it needs the settings management permission;\n  on the Jobs page it saved on its own and needed model management. Every built-in\n  role holds both permissions or neither, so only a custom role that holds one without\n  the other notices. Without settings management the section is read-only. The usage ledger\n  records the tier each call actually used, and neither path changes a verdict or a case\n  decision.\n- **General → Data scope** starts with **Connected sources**, one row that shows how\n  many sources are enabled (\"5 of 5 enabled\") and opens the Sources page.\n- **Account → Security & two-factor** is one row, **Two-factor authentication**, with",
    "console": [
     "settings:runbooks",
     "settings:knowledge.knowledge-rag",
@@ -6667,7 +6667,7 @@
    "page": "administration/settings.md",
    "anchor": "sections-new-or-moved-in-this-release",
    "heading": "Sections new or moved in this release",
-   "text": "**Manage**) button that opens this section.\n- **General → SLA, priority & suppression** shows one row per priority in one panel,\n  each with its respond and resolve minutes and a plain reading (for example \"P1\n  Critical: respond within 15 minutes, resolve within 4 hours\"), followed by the clock\n  settings.\n- **Organization → All settings** shows every schema key with readable labels: group\n  titles in sentence case, and known acronyms stay in upper case (IP, URL, ID, TTL,\n  SLA, RAG).\n- **Security & access → Single sign-on & policy** lists each OIDC provider as a group\n  of labelled rows (display name, client ID, the client secret, allowed domains and\n  tenants, the group claim, the default role, the group to role map, account creation\n  and the callback URL to register). Allowed domains and tenants are lists: press Enter,\n  a comma or a space to add each one, and a pasted list becomes one entry per item. A\n  group to role map line that does not read as `group=role` with one of the six roles is\n  reported when you leave the field and is not saved; the text stays as you typed it. The\n  client secret is saved on its own with **Save secret**; only whether one is set ever\n  comes back, and a failed save keeps what you typed so you can try again. The session\n  policy ends with an\n  **Access tokens** group whose one value is not enforced in this version.",
+   "text": "its state (On or Off) and a **Turn on** (or **Turn off**) button; the enrollment or\n  turn-off steps open under the row and **Cancel** closes them. The last enrollment step\n  is **Verify and turn on**. **Profile** shows the same state with a **Turn on** (or\n  **Manage**) button that opens this section.\n- **General → SLA, priority & suppression** shows one row per priority in one panel,\n  each with its respond and resolve minutes and a plain reading (for example \"P1\n  Critical: respond within 15 minutes, resolve within 4 hours\"), followed by the clock\n  settings.\n- **Organization → All settings** shows every schema key with readable labels: group\n  titles in sentence case, and known acronyms stay in upper case (IP, URL, ID, TTL,\n  SLA, RAG).\n- **Security & access → Single sign-on & policy** lists each OIDC provider as a group\n  of labelled rows (display name, client ID, the client secret, allowed domains and\n  tenants, the group claim, the default role, the group to role map, account creation\n  and the callback URL to register). Allowed domains and tenants are lists: press Enter,\n  a comma or a space to add each one, and a pasted list becomes one entry per item. A\n  group to role map line that does not read as `group=role` with one of the six roles is\n  reported when you leave the field and is not saved; the text stays as you typed it. The",
    "console": [
     "settings:runbooks",
     "settings:knowledge.knowledge-rag",
@@ -6689,7 +6689,7 @@
    "page": "administration/settings.md",
    "anchor": "sections-new-or-moved-in-this-release",
    "heading": "Sections new or moved in this release",
-   "text": "- **Security & access → Roles & permissions** opens with a **Role-based access** group:\n  its **Enforcement** row shows **On** or **Off: every signed-in account is treated as\n  Super admin**, its caption lists the active accounts per role (for an account that may\n  manage users), and its button turns role-based access on or off after a confirmation.\n  Only an account whose stored role is Super admin can use it, after a recent sign-in;\n  otherwise the button is unavailable and the reason shows under the state. The change\n  is saved at once, not through the save bar, and is recorded in the audit log as a\n  settings change to **RBAC**. The **Role-based access** row in the Posture group of\n  **Single sign-on & policy** has a **Manage** button that opens it. The settings API no\n  longer changes `rbac.enabled` (`409 rbac_switch_moved`); use `PUT /api/rbac`. See\n  Turn on role-based access.\n- **Security & access → Single sign-on & policy** has a **Team activity** group after\n  Posture with one switch, **Team activity page** (on by default). Off, nobody can open\n  **Analytics → Team activity**, and its API answers `409 team_activity_off`. See\n  Team activity.\n- **General → Correlation, risk, auto-close** has an **Auto-close review** group beside\n  the auto-close controls: **Send automatic closes for review** (on by default), **Share\n  of automatic closes picked** (0 to 50%, default 5%), **Most picked in a day** (0 to\n  200, default 10, per day in the SLA time zone), **Most of one rule in a day** (1 to 50,\n  default 3) and **Days before a review expires** (1 to 30, default 7). A value outside\n  its range is refused when you save. See Auto-close review.\n- **Security & access → Users**: **Change roles** keeps only custom roles that still\n  exist. A custom role deleted after it was assigned grants nothing; the dialog names it\n  and removes it from the account when you save.",
+   "text": "client secret is saved on its own with **Save secret**; only whether one is set ever\n  comes back, and a failed save keeps what you typed so you can try again. The session\n  policy ends with an\n  **Access tokens** group whose one value is not enforced in this version.\n- **Security & access → Roles & permissions** opens with a **Role-based access** group:\n  its **Enforcement** row shows **On** or **Off: every signed-in account is treated as\n  Super admin**, its caption lists the active accounts per role (for an account that may\n  manage users), and its button turns role-based access on or off after a confirmation.\n  Only an account whose stored role is Super admin can use it, after a recent sign-in;\n  otherwise the button is unavailable and the reason shows under the state. The change\n  is saved at once, not through the save bar, and is recorded in the audit log as a\n  settings change to **RBAC**. The **Role-based access** row in the Posture group of\n  **Single sign-on & policy** has a **Manage** button that opens it. The settings API no\n  longer changes `rbac.enabled` (`409 rbac_switch_moved`); use `PUT /api/rbac`. See\n  Turn on role-based access.\n- **Security & access → Single sign-on & policy** has a **Team activity** group after\n  Posture with one switch, **Team activity page** (on by default). Off, nobody can open\n  **Analytics → Team activity**, and its API answers `409 team_activity_off`. See\n  Team activity.\n- **General → Correlation, risk, auto-close** has an **Auto-close review** group beside\n  the auto-close controls: **Send automatic closes for review** (on by default), **Share\n  of automatic closes picked** (0 to 50%, default 5%), **Most picked in a day** (0 to\n  200, default 10, per day in the SLA time zone), **Most of one rule in a day** (1 to 50,\n  default 3) and **Days before a review expires** (1 to 30, default 7). A value outside\n  its range is refused when you save. See Auto-close review.\n- **Security & access → Users**: **Change roles** keeps only custom roles that still\n  exist. A custom role deleted after it was assigned grants nothing; the dialog names it\n  and removes it from the account when you save.",
    "console": [
     "settings:runbooks",
     "settings:knowledge.knowledge-rag",
@@ -7893,7 +7893,15 @@
    "page": "sources/index.md",
    "anchor": "the-sources-page",
    "heading": "The Sources page",
-   "text": "The Overview starts with **About this source**: the status and its reason, the connector,\nthe preset it started from, how it ingests, whether it is the primary source, its role,\nand its last test. When a feed holds events dated in the future, **Held until their time**\nsays how many, and **Read position** says how far ahead a read position stands; both link\nto the Feeds tab, where each feed gives its own count, the latest such event and when it\nwas counted. Then come the figures for the last 24 hours against the usual band, volume,\npolls and cases. Chart labels are in your time zone, which each chart names once.\n\nWithout the Manage sources permission, or in Demo mode, the page offers **Browse\nconnectors** in place of **Add source**; see\nBrowse connectors. **Configuration** edits the source in sections\n(Connection, Feeds, Field mapping, Display, Correlation, Severity) and saves the\nsource and its key in one request; **Test changes** tests the unsaved settings first. If\nthe source was changed elsewhere since you opened it, the save is refused (`409\nsource_changed`) and nothing is overwritten.",
+   "text": "The Overview starts with **About this source**: the status and its reason, the connector,\nthe preset it started from, how it ingests, whether it is the primary source, its role,\nand its last test. When a feed holds events dated in the future, **Held until their time**\nsays how many, and **Read position** says how far ahead a read position stands; both link\nto the Feeds tab, where each feed gives its own count, the latest such event and when it\nwas counted. Then come the figures for the last 24 hours against the usual band, volume,\npolls and cases. Chart labels are in your time zone, which each chart names once.\n\nWithout the Manage sources permission, or in Demo mode, the page offers **Browse\nconnectors** in place of **Add source**; see\nBrowse connectors. **Configuration** edits the source in sections\n(Connection, Feeds, Field mapping, Display, Correlation, Severity) and saves the\nsource and its key in one request; **Test changes** tests the unsaved settings first. The\nsaved notice names the source by the name it was saved with, and notices stack above the save\nbar rather than over its buttons. Straight after a save the page and the Sources list read the\nsource that save returned, so a second save made before the list reloads is not refused.",
+   "console": []
+  },
+  {
+   "id": "sources/index#the-sources-page:3",
+   "page": "sources/index.md",
+   "anchor": "the-sources-page",
+   "heading": "The Sources page",
+   "text": "A save is checked against the version of the source your changes started from. If someone\nelse changed the source since then, the save is refused (`409 source_changed`) and nothing is\noverwritten: the tab says \"Someone changed this source after you opened it.\" and keeps your\nchanges until you choose **Reload**, which shows their changes and drops yours. **Turn on**,\n**Turn off** and **Make primary** in the page's header are refused the same way when the\nsource was changed elsewhere since the page last read it: nothing is saved, a notice says so,\nand the page loads their change. When one of them succeeds while you have unsaved changes on\n**Configuration**, the change is carried into them, so a later save keeps it.",
    "console": []
   },
   {
@@ -12024,7 +12032,7 @@
    "page": "releases/whats-new.md",
    "anchor": "agentic-soc-022",
    "heading": "Agentic SOC 0.2.2",
-   "text": "Testing candidate, not yet released. The next 0.2 patch, in progress. Version 0.2.2 is being built on Testing. Its highlights are added here as the work lands.\n\nRead the Agentic SOC 0.2.2 release record.\n\nWhat changed in this version, newest first.",
+   "text": "Testing candidate, not yet released. Why this runbook, vendor presets, key guides and guided tours. Version 0.2.2 explains how each case got its runbook, lists runbooks in trial in Start runbook, adds vendor presets and key guides to Add a source, calms loading and adds guided tours.\n\nRead the Agentic SOC 0.2.2 release record.\n\nWhat changed in this version, newest first.",
    "console": []
   },
   {
@@ -12032,7 +12040,63 @@
    "page": "releases/whats-new.md",
    "anchor": "not-yet-released",
    "heading": "Not yet released",
-   "text": "Work in progress.\n\n- **Version 0.2.2 is in progress** (Improved, Platform). The next patch of the 0.2 line is being built. This note is replaced with its highlights before the release. Read more.",
+   "text": "Why this runbook, vendor presets, key guides and guided tours.\n\n- **See why a case got its runbook** (New, Intelligence). A case's Response tab says how its runbook was chosen, and Compare methods shows what three other ways of choosing would pick on your recent cases, at no cost. Read more.\n    - **Rules**, the Applies when conditions, is the only way a runbook is chosen in this release, and it chooses as before. Settings, Integrations, Runbooks says so under **How a runbook is chosen**.\n    - **Compare methods** shows what Weighted score, Similar description and AI picks from a shortlist would choose over the cases of the last 30 days, at most 500. It never asks the AI and changes nothing.\n    - Those three cannot be chosen yet: in testing before release, each gave the investigator a runbook that would have misled it on one case, so they are held back.\n    - In Applies when, a rule that starts with `pattern:` matches rule names, with `*` for any text and `?` for one character.\n\nCompare methods on the Demo's cases, which compares on the built-in runbooks as they ship.",
+   "console": []
+  },
+  {
+   "id": "releases/whats-new#not-yet-released:1",
+   "page": "releases/whats-new.md",
+   "anchor": "not-yet-released",
+   "heading": "Not yet released",
+   "text": "- **Runbooks in trial show in Start runbook** (Fixed, Cases). Start runbook lists a runbook whose only version is in trial, with the reason it cannot be started by hand, and marks a published runbook whose next version is in trial. Read more.\n    - People who manage or publish runbooks see a runbook in trial with no published version under **In trial (not published yet)**, with **Open the trial**. It can be started on a case once a version is published.\n    - A published runbook whose next version is in trial uses its published version and says which version is in trial.\n    - Once a runbook is on the case, nothing is selected for you, and search also matches each runbook's rules and techniques.\n\nA runbook in trial listed with the reason it cannot be started yet.",
+   "console": []
+  },
+  {
+   "id": "releases/whats-new#not-yet-released:2",
+   "page": "releases/whats-new.md",
+   "anchor": "not-yet-released",
+   "heading": "Not yet released",
+   "text": "- **Where do I find this?** (New, Platform). Step-by-step guides under each key and address field show where to create it, with drawings of the vendor's screen and pictures of this Console. Read more.\n    - Guides sit under the key fields of a new source and of a source's Configuration tab, on the enrichment panels, in Settings, Secret keys, in the setup wizard's AI step and on the Teams channel.\n    - Each guide has numbered steps, drawings of where things are on the vendor's screen, never a screenshot of it, official links and the date it was checked.\n    - Webhook and HEC sources offer **Generate a token**. Where a connector has no guide, **How to connect** shows its setup steps.\n    - The Help Center has the same guides under **Where to find source keys** and **Where to find other keys**.\n\nA drawn step of the Elasticsearch key guide.",
+   "console": []
+  },
+  {
+   "id": "releases/whats-new#not-yet-released:3",
+   "page": "releases/whats-new.md",
+   "anchor": "not-yet-released",
+   "heading": "Not yet released",
+   "text": "- **Find your product in Add a source** (New, Platform). Sixteen vendor presets fill in the connector, the format, the field mapping and the severity, with the steps on the vendor's side and a sample you can preview. Read more.\n    - Search by vendor or product. Each card says how much it maps: **Fields mapped**, **Partly mapped** or **Message only**.\n    - In Demo mode, and for viewers who cannot add a source, **Browse connectors** shows the whole catalogue and each preset's steps.\n    - Source marks are original drawings of a category, such as a firewall or an endpoint, with the vendor's name in text. No vendor logo ships.\n    - Ten presets are held back with their reasons, among them Palo Alto Networks CEF and stock HTTP Event Collector senders.\n\nThe product catalogue, which Browse connectors shows in Demo mode.",
+   "console": []
+  },
+  {
+   "id": "releases/whats-new#not-yet-released:4",
+   "page": "releases/whats-new.md",
+   "anchor": "not-yet-released",
+   "heading": "Not yet released",
+   "text": "- **Vendor severity reads as the band of its name** (Improved, Platform). The Suricata, Google Cloud, Azure and Check Point presets map each vendor level to the band of its own name, and a push source's severity ladder maximum is applied once. Read more.\n    - A vendor Medium reads Medium in Logs, Case Manager and event routing, and the parse preview shows the band each event will read.\n    - A source holds severity values or a severity ladder maximum, not both. A source an earlier version saved with both reads by its severity values, and its Configuration tab offers **Clear**.\n    - A push source's severity ladder maximum was applied twice, so its events read Critical. It is applied once now.\n    - A mapped value never reads Informational in this release: the lowest it reads is Low.\n\nA preset's severity values, written as the scores each level is stored at.",
+   "console": []
+  },
+  {
+   "id": "releases/whats-new#not-yet-released:5",
+   "page": "releases/whats-new.md",
+   "anchor": "not-yet-released",
+   "heading": "Not yet released",
+   "text": "- **Guided tours** (New, Help). Seven short tours show you around the Console, a case, chat, logs, sources, runbooks and hunts. Start one from the Help Center, search or a page's help. Read more.\n    - New accounts are offered the Console tour once. **Offer guided tours** in Settings, Account, Appearance turns the offer off.\n    - A tour never blocks the page: you can keep working, and Escape or **Close the tour** ends it. Tours work with the keyboard and on a phone.\n    - In Demo mode every tour runs on the sample cases, sources, runbooks and hunt reports.\n\nThe first step of the Triage a case tour.",
+   "console": []
+  },
+  {
+   "id": "releases/whats-new#not-yet-released:6",
+   "page": "releases/whats-new.md",
+   "anchor": "not-yet-released",
+   "heading": "Not yet released",
+   "text": "- **Calmer loading** (Improved, Platform). Pages draw their own outline while they load, with one ring where your data is coming. A quick page shows no spinner at all, and nothing jumps when your data arrives.\n    - Every spinner is the same ring at the same speed, and a refresh button turns only when you press it.\n- **Calmer case facts** (Improved, Cases). Outcome, risk and the AI verdict read as a glyph and words on Cases, Standup and Case Manager, and a queue row's coloured bar marks only an urgent case nobody has responded to.\n    - The bar at a Case Manager row's edge marks a Critical or High case that nobody has responded to yet, and the queue footer counts those cases.\n    - Jobs, Auto-tuning, Approvals and Inbox show states as a dot and words.\n- **Cleaner Hunts and Logs** (Improved, Platform). The daily event review's reports and the Logs explorer use the Console's panels, a lead's actions are a grade rail, Promote and one menu, and source names show whole.\n    - Every time names its zone one way: a zero offset always reads UTC.\n    - Page headers have one primary action and one button or menu for the rest, labelled **Shortcuts** on Logs and Audit.\n- **abuse.ch needs a key** (Improved, Intelligence). URLhaus, ThreatFox and MalwareBazaar now ask for the free abuse.ch Auth-Key, which abuse.ch requires, and show Needs key until it is saved. Read more.",
+   "console": []
+  },
+  {
+   "id": "releases/whats-new#not-yet-released:7",
+   "page": "releases/whats-new.md",
+   "anchor": "not-yet-released",
+   "heading": "Not yet released",
+   "text": "- **Steadier collection** (Fixed, Platform). Each poll reads up to this server's present time, so a sender whose clock runs ahead can no longer make later events skip, and Test connection counts the events held back. Read more.\n    - On PostgreSQL, event investigations waiting for budget room start again.\n    - Logs, chat and investigations leave out ignored feeds on every read, and a rule filter matches a feed's own rule field.\n    - Health notes any background step that failed and was skipped.\n- **Source changes are no longer overwritten** (Fixed, Platform). A source's Configuration save no longer overwrites a change someone else saved meanwhile: it is refused, and Reload shows their change. Turn on, Turn off and Make primary do the same.\n    - Straight after a save the source page and the Sources list show what you saved, and toasts no longer cover the save bar.",
    "console": []
   },
   {
@@ -12448,23 +12512,123 @@
    "page": "releases/0.2.2.md",
    "anchor": "",
    "heading": "",
-   "text": "Agentic SOC **0.2.2** is the second patch release of documentation line **0.2**. It is a\n**Testing candidate**. It is not tagged and it is not an installable Stable release yet. This\npage is its release record so far. The work is in progress: the round's packages fill in what\nis new, what changes for scripts and operators and the upgrade from 0.2.1, and the frozen\nrelease preparation completes the record before the tag.\n\nWarning: A candidate is not an installable Stable release\n\nBranch content, a version string, an image tag or a signature alone is not update\nauthority. Version 0.2.2 is installable only after the exact accepted `main` commit\nhas the immutable annotated tag `v0.2.2`, the tag and release workflows pass, all\nthree public pinned images and signatures verify, the canonical plan and bundle\npublish, and canonical supervised-update plus browser acceptance succeeds. Never move\nor reuse the tag.",
+   "text": "Agentic SOC **0.2.2** is the second patch release of documentation line **0.2**. It is a\n**Testing candidate**: it carries the work built on `Testing` after 0.2.1, Round 21, and it is\nnot tagged and not an installable Stable release yet. This page is its release record: what is\nnew, what changes for scripts and operators, and the upgrade from 0.2.1 and the rollback from\nit. The frozen release preparation sets its date (the `[0.2.2]` heading of the changelog, the\nWhat's new notes and their update) and completes the evidence before the tag.\n\nWarning: A candidate is not an installable Stable release\n\nBranch content, a version string, an image tag or a signature alone is not update\nauthority. Version 0.2.2 is installable only after the exact accepted `main` commit\nhas the immutable annotated tag `v0.2.2`, the tag and release workflows pass, all\nthree public pinned images and signatures verify, the canonical plan and bundle\npublish, and canonical supervised-update plus browser acceptance succeeds. Never move\nor reuse the tag.",
    "console": []
   },
   {
-   "id": "releases/0.2.2#what-is-new:0",
+   "id": "releases/0.2.2#why-this-runbook-and-compare-methods:0",
    "page": "releases/0.2.2.md",
-   "anchor": "what-is-new",
-   "heading": "What is new",
-   "text": "Work in progress. The\nchangelog\nlists every change under `[Unreleased]` until the release is cut, and\nWhat's new shows the update as it is filled in.",
+   "anchor": "why-this-runbook-and-compare-methods",
+   "heading": "Why this runbook, and Compare methods",
+   "text": "A case's **Response** tab says how its runbook was chosen: the method, a summary sentence, the\nexact match where there is one, and whether the runbook guided the AI investigator or was\nattached for people only, with **Details** and an explanation behind each score.\n**Compare methods**, from **Settings → Integrations → Runbooks → How a runbook is chosen**,\nshows what each of four methods would choose over the cases of the last 30 days, at most 500:\nRules, Weighted score, Similar description and AI picks from a shortlist. It never asks the AI\nand costs nothing.\n\n**Rules is the only way a runbook is chosen in this release**, and it chooses as 0.2.1 did. The\nother three methods are built and shown, each marked **Not available in this release** with the\nreason: on a second, independent set of test cases, each gave the investigator a runbook that\nwould have misled it on one case, where the quality bar allows none. A rule in **Applies when**\ncan now be a rule name pattern (`pattern:` with `*` and `?`), and **Suggest a runbook** chooses\namong the eight published runbooks that fit the case best, ranked by code. See\nSelection methods and\nRule name patterns.",
+   "console": [
+    "settings:runbooks.runbooks-selection"
+   ]
+  },
+  {
+   "id": "releases/0.2.2#runbooks-in-trial-in-start-runbook:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "runbooks-in-trial-in-start-runbook",
+   "heading": "Runbooks in trial in Start runbook",
+   "text": "A runbook whose next version is in trial starts its published version, and **Start runbook**\nsays which version is in trial. People who manage or publish runbooks also see a runbook in\ntrial that has never been published, under **In trial (not published yet)**, with the reason it\ncannot be started yet and **Open the trial**. Search matches each runbook's rules and techniques\ntoo, and **Start runbook** no longer selects a runbook for you once one is on the case. See\nWhile a trial runs.",
    "console": []
   },
   {
-   "id": "releases/0.2.2#what-changes-for-scripts-and-operators:0",
+   "id": "releases/0.2.2#vendor-presets-and-browse-connectors:0",
    "page": "releases/0.2.2.md",
-   "anchor": "what-changes-for-scripts-and-operators",
-   "heading": "What changes for scripts and operators",
-   "text": "Nothing yet beyond the version: the source, package, image and OpenAPI version reads\n`0.2.2`, and the documentation line stays `0.2`.",
+   "anchor": "vendor-presets-and-browse-connectors",
+   "heading": "Vendor presets and Browse connectors",
+   "text": "**Add a source** opens on a product catalogue with vendor search. Sixteen presets (FortiGate,\nCheck Point, Cisco ASA, Defender XDR, Entra ID, GuardDuty, CloudTrail, Google Cloud audit, Azure\nresource and activity logs, Suricata, Zeek, Windows Security on Elasticsearch, generic CEF,\ngeneric LEEF, ECS JSON on Kafka and a log shipper over HTTP) fill in the connector, the format,\nthe field mapping and the severity, show the steps on the vendor's side and preview a synthetic\nsample before you save. Each card says how much it maps (**Fields mapped**, **Partly mapped** or\n**Message only**); ten more are held, each with its reason. **Browse connectors** shows the\ncatalogue and each preset's detail in Demo Mode and to a viewer who cannot add a source, and a\nsource started from a preset says so on its page. Ten category marks drawn for this product\n(firewall, endpoint, identity and sign-in, cloud audit and more) replace vendor-evocative marks;\nno vendor logo ships. See Vendor presets.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#severity-values-for-push-sources:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "severity-values-for-push-sources",
+   "heading": "Severity values for push sources",
+   "text": "A push source can carry **severity values**, a map from a vendor's levels to the stored\nscores, so each vendor level reads as the band of its own name: a vendor Medium reads Medium and\ndoes not fire the default routing severity signal. The four presets that need them (Check Point,\nGoogle Cloud, Azure and Suricata) set them, and the parse preview shows the band. A push\nsource's severity ladder maximum is applied once, where it used to be applied twice and read\nevery event as Critical. A source holds severity values or a ladder maximum, never both. See\nSeverity values.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#where-do-i-find-this-key-guides:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "where-do-i-find-this-key-guides",
+   "heading": "Where do I find this? Key guides",
+   "text": "Under the key and address fields of a new source, on the enrichment panels, in **Settings →\nSecret keys**, in the setup wizard's AI step and on the Teams channel, **Where do I find this?**\nopens numbered steps, drawings of where things are on the vendor's screen (never vendor\nscreenshots), this Console's own pictures, official links and the date each guide was checked.\nTwelve guides ship, with **Generate a token** for webhook and HTTP Event Collector sources and\n**How to connect** where no guide exists. Two Help Center pages hold them:\nWhere to find source keys and\nWhere to find other keys.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#guided-tours:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "guided-tours",
+   "heading": "Guided tours",
+   "text": "Seven short tours of the Console (Get to know the Console, Triage a case, Ask the assistant,\nSearch logs, Connect and test a source, Work with runbooks, and Hunts and the daily review)\nstart from the Help Center's tours panel, search, page help, Case Manager, the chat prompt\nlibrary or What's new. Each new account is offered the Console tour once, and **Offer guided\ntours** in **Settings → Account → Appearance** turns the offer off. Tours never block the page,\nand they work with the keyboard and on a phone. See Guided tours.",
+   "console": [
+    "settings:customization"
+   ]
+  },
+  {
+   "id": "releases/0.2.2#one-loading-language:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "one-loading-language",
+   "heading": "One loading language",
+   "text": "A page that is loading draws its own outline at once, with one turning ring in the place you\nare waiting for. The ring waits a fifth of a second before it shows, so a quick page never\nflashes a spinner; each wait says what it is loading once, and the page lands without moving.\nRefresh buttons turn only when you press them, and a reload you did not press shows a slim bar.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#case-facts-panels-and-one-zone-spelling:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "case-facts-panels-and-one-zone-spelling",
+   "heading": "Case facts, panels and one zone spelling",
+   "text": "The outcome, the risk with its band and the AI verdict read as a glyph and words on Cases,\nStandup, Case Manager, the dashboards and the case hover card. In the Case Manager queue the\ncoloured bar at a row's edge marks only a Critical or High case nobody has responded to yet, and\nthe queue footer counts them. Jobs, Auto-tuning, Approvals and Inbox show states as a dot and\nwords. Hunts and the Logs explorer sit on the Console's panels, page headers follow one rule for\ntheir actions, and every time names its zone one way: a zero offset is always \"UTC\".",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#steadier-collection-and-fixes-from-a-review-of-a-fork:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "steadier-collection-and-fixes-from-a-review-of-a-fork",
+   "heading": "Steadier collection, and fixes from a review of a fork",
+   "text": "A review of a fork's `Testing` branch (the PostgreSQL overflow was first reported in the Journal\nof the Nexus6926/Kavach-AgenticSOC fork) brought these fixes:\n\n- On PostgreSQL, event investigations held back for budget room start again: the queue read no\n  longer overflows a 32-bit integer.\n- A sender whose clock runs ahead no longer moves a feed's read position into the future and\n  makes later events skip: each poll reads up to this server's present time, such events wait\n  for their time, and Test connection's **Future-dated events** check counts them.\n- Logs, chat and investigation reads leave out ignored feeds natively, so a page is never emptied\n  by muted events, and a rule filter matches a feed's own rule field on that feed's indices.\n- Health notes background steps that failed and were skipped, a note that never changes the\n  verdict.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#also-in-this-release:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "also-in-this-release",
+   "heading": "Also in this release",
+   "text": "- **abuse.ch needs a key.** URLhaus, ThreatFox and MalwareBazaar show **Needs key** and send\n  nothing until the free abuse.ch key is saved; one key serves all three. See\n  abuse.ch needs a key.\n- **Teams Workflows.** A new Teams channel sends an Adaptive Card to a Workflows webhook; a\n  channel saved before keeps the older message card until its **Message format** is changed. See\n  Microsoft Teams.\n- **The source page's saves.** A Configuration save sends the revision its draft started from,\n  so a change someone else saved meanwhile is refused instead of overwritten; **Turn on**,\n  **Turn off** and **Make primary** do the same, and the saved source shows straight away.\n- **Pushed records without a readable time** take the time in the message, the queue's time or\n  the time they arrive, and a large pushed payload is turned into events in one pass.\n\nThe changelog\nlists every change under `[Unreleased]` until the release is cut, and\nWhat's new shows the update with its screenshots.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#compatibility-and-api-changes:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "compatibility-and-api-changes",
+   "heading": "Compatibility and API changes",
+   "text": "Scripts and integrations that call the API should check these before upgrading. Every new\nresponse field is additive.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#compatibility-and-api-changes:1",
+   "page": "releases/0.2.2.md",
+   "anchor": "compatibility-and-api-changes",
+   "heading": "Compatibility and API changes",
+   "text": "- **Runbook selection.** New settings block `runbooks.selection` (`mode` `rules` by default and\n  the only value this release accepts; `min_score` 0.40, `similar_min_score` 2.5,\n  `similar_margin` 0.40, `ai_close_calls_only` true, `ai_shortlist_size` 3,\n  `use_source_techniques` true), repaired on load, so a stored other `mode` reads `rules`; `PUT\n  /api/settings` answers `422` for another `mode`. New feature router\n  `api/routes_runbook_selection.py`, the 57th: `GET /api/cases/{case_id}/runbooks/selection`\n  (`runbooks:read` and `cases:read`), `POST /api/runbook-selection/compare` (`runbooks:read`\n  and `cases:read`; `429 runbook_compare_busy`; `409 runbook_scope_unsupported` under row-level\n  data scope) and `GET /api/runbook-selection/trials-affected` (`settings:read`; `422\n  runbook_selection_method_unavailable` for a method this release does not offer). `POST\n  /api/runbooks/match-preview` takes `method` (`429 runbook_preview_busy`). `runbook.selected`\n  audit rows gain `selection_method` and `selection`, a run its `attached_reason`, and the run\n  ledger its selection fields; cases gain `selection_facts`, stored and never indexed. The\n  audit action `runbook.selection_changed` and the usage surface `runbook_selection` exist but\n  are unused while Rules is the only method. Runbook validation returns `warnings`, which never\n  block a save or a publish.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#compatibility-and-api-changes:2",
+   "page": "releases/0.2.2.md",
+   "anchor": "compatibility-and-api-changes",
+   "heading": "Compatibility and API changes",
+   "text": "- **Starting runbooks.** `RunbookCandidate` gains `group` (`in_trial`), `startable`,\n  `unavailable_reason` and `trial` (`{version}`); `run.attached` records\n  `next_version_in_trial`. `POST /api/cases/{case_id}/runbooks` answers `409 runbook_state`\n  with the in-trial sentence for a runbook in trial with no published version.\n- **Sources.** `ConnectorManifest` gains `presets` and `read_support` (`supported` or\n  `not_yet`, the latter for OpenSearch and Wazuh), and `AuthField` gains `generate` (`token`).\n  A source created from a preset stores `preset_id` (`422 source_preset_unknown`); payload\n  receivers take `records_path` (`422 source_records_path_invalid`) and push sources\n  `severity_value_map`. Creating or updating a source, `PUT /api/settings` and the parse preview\n  answer `422 source_severity_map_invalid` for a source that would hold severity values and a\n  ladder maximum together, and for a severity value outside 0 to 1000. Test connection gains\n  **Future-dated events** (C24); `GET /api/sources/{id}/insights` adds `held_back` and\n  `cursor_ahead_seconds` to each feed. The webhook source's unused URL path field is gone.\n- **Health.** A 46th check, `steps_skipped`, a note that never changes the verdict.\n- **Notifications.** A Teams channel takes `payload_format` (`adaptive_card` for a Workflows\n  webhook; anything else sends the older message card).\n- **Enrichment.** URLhaus, ThreatFox and MalwareBazaar send nothing until the abuse.ch key is\n  saved, and a lookup abuse.ch did not answer is marked `no_answer`.\n- **Personal settings.** Three `UserPrefs.misc` keys: `tours_seen` (audited), `tours_offer`\n  (stamped on every new account and on the first setup completion) and `tours_auto`.\n- **Release notes.** A highlight takes an optional `tour` field (a tour id; not with `open`).",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#compatibility-and-api-changes:3",
+   "page": "releases/0.2.2.md",
+   "anchor": "compatibility-and-api-changes",
+   "heading": "Compatibility and API changes",
+   "text": "See the API reference and the\nconfiguration reference.",
    "console": []
   },
   {
@@ -12472,7 +12636,31 @@
    "page": "releases/0.2.2.md",
    "anchor": "upgrade-from-021",
    "heading": "Upgrade from 0.2.1",
-   "text": "So far the upgrade changes no state schema, updater protocol, signed plan schema or frozen\nCompose base, and the update repository stays `ARYDESTROYER/Kavach-AgenticSOC`. Back up the\nstate store and deployment secrets before changing versions, and read\nKnown limitations.",
+   "text": "Read Upgrade operations first. In order:",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#upgrade-from-021:1",
+   "page": "releases/0.2.2.md",
+   "anchor": "upgrade-from-021",
+   "heading": "Upgrade from 0.2.1",
+   "text": "1. **Back up** the state store and the deployment secrets, to a place outside the deployment\n   checkout. The update repository line in `.env`\n   (`AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC`) is unchanged since 0.2.0.\n2. **Storage.** There is no SQL migration and no new key-value namespace, index or table. On\n   Elasticsearch the existing cases mapping extension adds `selection_facts`, an object stored\n   and never indexed, which a case leaves out while the mapping cannot be proven to hold it;\n   `deploy/mappings/tlsoc-agent-cases.template.json` matches. A property that exists is never\n   changed. The upgrade changes no state schema, updater protocol, signed plan schema or frozen\n   Compose base.\n3. **abuse.ch.** Save the free abuse.ch key once, in any of the three panels or as\n   `TLSOC_ABUSECH_AUTH_KEY` in `.env`, or URLhaus, ThreatFox and MalwareBazaar send nothing.\n4. **Clocks.** Each Elasticsearch poll reads up to this server's present time, so keep its clock\n   synchronised. A read position an earlier version moved ahead is not rewound; that feed\n   resumes when the time passes it.\n5. **Push sources.** A push source's ladder maximum is applied once, so its events no longer\n   all read Critical; pushed records without a readable time are dated, so rule clusters of such\n   records that shared one bucket at epoch 0 start new cases.\n6. **Runbooks.** Rules chooses as 0.2.1 did. A stored rule id that starts with `pattern:` now\n   matches rule names by it, and the backend logs each such Published version at startup. A case\n   created before the upgrade has no selection facts, so Compare methods reads it as not\n   recorded.\n7. **Tell people what they will notice:** Why this runbook on the Response tab, the product\n   catalogue in Add a source, Where do I find this? under key fields, the new loading outline,\n   case facts as words, and the one tour offer to new accounts (existing accounts are not\n   offered one).",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#rollback:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "rollback",
+   "heading": "Rollback",
+   "text": "An image-only rollback is the documented recovery path, and the updater performs it\nautomatically when an update fails readiness. Every field 0.2.2 stores is additive.\n\nThe N to N-1 rollback lane (`scripts/rollback_lane.py`) pins `v0.2.0`\n(`57eab67601ea04d8fe21932cca55c2799530f169`). On the integrated Round 21 tree, on 2026-12-25,\nboth of its scenarios passed on a PostgreSQL 16 server: `pinned` (0.2.0 boots on this build's\ndata, then this build again) and `self-forward`. What it proves for this release:\n\n- 0.2.0's full save of a case drops its selection facts, and back on this build that case's\n  selection reads them as not recorded.\n- 0.2.0 keeps the `runbooks.selection` block, because it keeps preference keys it does not\n  model.\n- 0.2.0 compares a `pattern:` rule as a literal, so a runbook named by patterns does not match\n  there, and it matches again on the return.\n- A Teams channel keeps its `payload_format`.\n\nFrom 0.2.1's code, not from the lane, a rollback to 0.2.1 sends the older message card to every\nTeams channel, runs the abuse.ch lookups keyless again, stops applying a push source's records\nlist, severity values and the time chain (so a push source with a ladder maximum reads its\nevents as Critical again) and no longer bounds a poll at its start. See\nRolling back from 0.2.2.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#help-center-line-02:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "help-center-line-02",
+   "heading": "Help Center line 0.2",
+   "text": "The installed Help Center stays under `/docs/0.2/`; 0.2.2 updates the same documentation line,\nand the `/docs/0.1/` redirect pages stay.",
    "console": []
   },
   {
@@ -12488,7 +12676,31 @@
    "page": "releases/0.2.2.md",
    "anchor": "immutable-annotated-tag-checklist",
    "heading": "Immutable annotated-tag checklist",
-   "text": "1. Merge the exact candidate through protected `Testing` after its fail-closed\n   `CI passed` aggregate succeeds.\n2. Verify the resulting Testing push aggregate, then promote the content to protected\n   `main` through a pull request without release-content drift.\n3. Verify the exact `main` push aggregate.\n4. Create the annotated tag once from that accepted main commit:\n\n   ```bash\n   git tag -a v0.2.2 -m \"Agentic SOC v0.2.2\"\n   git show --no-patch --format=fuller v0.2.2\n   git push origin refs/tags/v0.2.2\n   ```\n\n5. Require exact-tag CI and the signed-release workflow to pass completely. Do not use\n   `continue-on-error`, move the tag, or republish altered artifacts.\n6. Verify public assets, anonymous digest reads, keyless signatures, supervised update,\n   application health and browser controls before declaring the release installable.\n\nSee Agentic SOC 0.2, Agentic SOC 0.2.1,\nKnown limitations, Upgrade operations\nand Release channels.",
+   "text": "1. Merge the exact candidate through protected `Testing` after its fail-closed\n   `CI passed` aggregate succeeds.\n2. Verify the resulting Testing push aggregate, then promote the content to protected\n   `main` through a pull request without release-content drift.\n3. Verify the exact `main` push aggregate.\n4. Create the annotated tag once from that accepted main commit:\n\n   ```bash\n   git tag -a v0.2.2 -m \"Agentic SOC v0.2.2\"\n   git show --no-patch --format=fuller v0.2.2\n   git push origin refs/tags/v0.2.2\n   ```\n\n5. Require exact-tag CI and the signed-release workflow to pass completely. Do not use\n   `continue-on-error`, move the tag, or republish altered artifacts.\n6. Verify public assets, anonymous digest reads, keyless signatures, supervised update,\n   application health and browser controls before declaring the release installable.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#verification-evidence:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "verification-evidence",
+   "heading": "Verification evidence",
+   "text": "Recorded on the integrated Round 21 head `c6293fdc` (2026-12-25), after the last fixes and the\nmerge of `Testing`; the records written after it change no shipped code. The evidence that only\nCI and the maintainer's steps can produce is listed as pending, never estimated.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#verification-evidence:1",
+   "page": "releases/0.2.2.md",
+   "anchor": "verification-evidence",
+   "heading": "Verification evidence",
+   "text": "- **Backend:** 19,044 tests collected, 19,002 passed and 42 skipped, 0 failed, with the proxy\n  and AWS variables unset as CI runs; the runbook selection gate 755 passed; the fatal static\n  checks clean.\n- **Console:** `npm run test:strict` three times in a row, each 13,028 passed and 1 skipped in\n  1,081 files with nothing on stderr; lint 0 errors and 0 warnings; the design gates pass (37\n  tokens, contrast on 430 axes in both themes, 365 login accent composites); types without\n  drift (358 paths); the entry chunk 310,337 B built as CI builds it, inside its 318,986 B\n  budget and under the 400,000 B ceiling; first-paint 43 of 43.\n- **Docs and records:** the version, docs (103 public pages), release notes, knowledge corpus,\n  key guides, hunt use cases and CI contract checks pass.\n- **Lanes:** the rollback lane, both scenarios, against the pinned `v0.2.0` (see\n  Rollback); the Hunt evaluation gate, 159 passed; the verdict stability gate; the\n  deploy and updater contracts; the backend package (494 files, 57 feature routers). The\n  PostgreSQL and Redis acceptance read 29 of 31 here: the two that fail assert the pgvector\n  extension, which this machine lacks and CI's PostgreSQL image carries.\n- **`decide()`, `engine/risk.py`, `engine/signatures.py` and `engine/case_manager.py`** are\n  unchanged from 0.2.1.\n- **Pending:** the round's pull request CI and the `Testing` push run, the release image builds\n  (the container registries are blocked where these figures were taken), the frozen release\n  preparation, the promotion to `main`, the tag, exact-tag CI and the signed-release run.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#known-limitations:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "known-limitations",
+   "heading": "Known limitations",
+   "text": "The full list is Known limitations, under Version 0.2.2.\nAmong them:\n\n- Rules is the only way a runbook is chosen; Compare methods shows what the others would\n  choose, and reads cases created before the upgrade as not recorded.\n- A pushed event or a mapped severity value never reads Informational, and on a ladder of 10\n  CEF 7 and 8 read Critical.\n- Ten vendor presets are held, the HTTP Event Collector connector has no `/services/collector`\n  address, and OpenSearch and the Wazuh indexer still cannot be read.\n- A tour cannot be opened from a link, accounts from before the upgrade are not offered one,\n  and the tours and key guides were not checked with a screen reader.\n\nSee Agentic SOC 0.2, Agentic SOC 0.2.1,\nUpgrade operations, Release channels and\nWhat's new.",
    "console": []
   },
   {
@@ -12720,7 +12932,7 @@
    "page": "releases/known-limitations.md",
    "anchor": "",
    "heading": "",
-   "text": "This list is part of the product contract for Agentic SOC `0.2.1` in Testing and,\nif the exact verified commit is published, its Stable artifacts. It distinguishes\nrelease gates from documented beta constraints so a green unit-test suite is never\nmistaken for release or production evidence.",
+   "text": "This list is part of the product contract for Agentic SOC `0.2.1` and, if the exact\nverified commit is published, its Stable artifacts, and for the `0.2.2` candidate in Testing,\nwhose entries are under Version 0.2.2. It distinguishes\nrelease gates from documented beta constraints so a green unit-test suite is never\nmistaken for release or production evidence.",
    "console": []
   },
   {
@@ -12817,6 +13029,166 @@
    "anchor": "open-case-identity-is-too-entity-centric",
    "heading": "Open-case identity is too entity-centric",
    "text": "Configured sources now scope the active signature by source, so the same entity from\nsource A and source B creates distinct cases that the related-case/campaign layer can\nlink. Within one source, however, identity is still essentially\n`(source_id, entity_type, entity_value)`. While a case remains open, a later and\npotentially unrelated rule family or distant episode on the same user, host, or\naddress can attach to it. The legacy unconfigured path remains entity-only. This can\nover-merge distinct stories and distort evidence, risk, ownership, and timing.\n\n**Required change:** version the case-signature policy and add a bounded incident\nepisode or strong native lineage within each source. Keep deterministic\nevent/detection idempotency separate from the decision to attach, relate, or open a\nnew case. Add tests for retries of one incident, distinct rules on the same entity,\nNAT/shared IPs, distant/reopened activity, legacy migration, and cross-source\nrelated-but-not-merged cases.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#version-022:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "version-022",
+   "heading": "Version 0.2.2",
+   "text": "These entries describe what the 0.2.2 Testing candidate changes, listed in the `[Unreleased]`\nsection of the changelog until the release is cut. The 0.2.1 entries below still hold unless an\nentry here says otherwise.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#rules-is-the-only-way-a-runbook-is-chosen:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "rules-is-the-only-way-a-runbook-is-chosen",
+   "heading": "Rules is the only way a runbook is chosen",
+   "text": "Weighted score, Similar description and AI picks from a shortlist are built and shown in\nSettings and in Compare methods, but none of them can be chosen in this release. On a second set\nof 103 test cases, written by an agent that saw only the test brief and none of the code, each\nof them gave the investigator a runbook that would have misled it on one case, where the quality\nbar allows none, and Similar description also fell short of the improvement over Rules it must\nshow. A stored choice of any of them reads Rules, a settings change that names one is refused,\nand Compare methods still shows what each would choose, at no cost. The case all three missed is\na Suricata alert for a command and control callback: the built-in Scanning and reconnaissance\nrunbook names the rule `suricata`, so Rules attaches it to that alert as well. A live comparison\nof the methods on your own cases, run beside the normal investigation as a runbook trial is, is\nnot built.\n\n**Required change:** none for operators. Before any other method ships, the roadmap asks for a\nruling on that built-in rule id and on whether the quality bar should exempt the exact matches\nRules makes too, and for a further independent set of test cases.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#compare-methods-reads-older-cases-as-not-recorded:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "compare-methods-reads-older-cases-as-not-recorded",
+   "heading": "Compare methods reads older cases as not recorded",
+   "text": "The selection facts a method compares (the rule names, techniques and description the selection\nread) are recorded for each case investigated from 0.2.2 on. A case created before the upgrade\nhas none, so Compare methods counts it as not recorded and **Why this runbook** says how its\nrunbook was chosen without them. A full save of a case by 0.2.0, after a rollback, drops them\ntoo. In Demo Mode, Compare methods compares on the built-in runbooks as they ship and says so.\n\n**Required change:** none; the facts fill in as new cases are investigated.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#runbook-selection-timings:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "runbook-selection-timings",
+   "heading": "Runbook selection timings",
+   "text": "Every design target of the runbook selection is met on an idle machine: a case's selection by\nevery method's code path reads about 2 ms at the median and about 3 ms at the 95th percentile\n(its target is 4 ms), Rules alone under 1 ms, Settings Compare over 500 cases about 1.5 s\nagainst its 3 s target and the match preview over 500 cases about 1.2 s against 2.5 s. Two\nreadings remain.\n\n- **Under definition churn**, when every runbook is new for each case (as when runbooks are\n  edited between cases), every method's code path reads about the same as before the selection\n  caches at the median and from about the same to about 13 percent higher at the 95th\n  percentile, and Rules alone about 11 to 16 percent higher at the 95th percentile, with a few\n  more full garbage collections in the calls. The range covers two idle hours whose readings\n  overlap, so neither settles it alone. Warm and decoded again selection and every design target\n  are unaffected, and no selection output changes.\n- **During a 500 case preview** the measuring process's event loop pauses for about 100 to 194\n  ms. The pause is one full pass of the garbage collector over the process heap, not the\n  selection's own work; the code before this release's selection caches read 106 to 177 ms in\n  the same hours.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#runbook-selection-timings:1",
+   "page": "releases/known-limitations.md",
+   "anchor": "runbook-selection-timings",
+   "heading": "Runbook selection timings",
+   "text": "Rules is the only method a person can choose, so the readings a person meets are Settings\nCompare and a match preview under another method.\n\n**Required change:** none; freezing the objects made at start-up, so that the collector skips\nthem, is on the roadmap.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#pushed-events-and-mapped-severity-values-never-read-informational:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "pushed-events-and-mapped-severity-values-never-read-informational",
+   "heading": "Pushed events and mapped severity values never read Informational",
+   "text": "A pushed event is stored at the score of its OCSF level, so the lowest it reads is Low, and a\nseverity value mapped below Low reads Low too. On a severity ladder of 10, CEF 0 and 1 read Low,\n2 and 3 Medium, 4 to 6 High and 7 to 10 Critical: CEF 7 and 8, High on the CEF scale, read\nCritical, and CEF 4 to 6 fire the default routing severity signal; on that ladder raw 0, 2, 4\nand 7 read one band higher than a pull source's same raw value. The Check Point preset reads its\nnumbers by the CEF scale's names, so 9 and 10, Very-High on that scale, read Critical. A push\nsource's ladder maximum is applied once, when the record is read, so a raw value above it is\nclamped there, with no \"out of range\" reading on the case and no log line (pull sources keep\nboth). See Severity is read once.\n\n**Required change:** none; storing a pushed event's projected value, so that a mapped value can\nread Informational, is on the roadmap.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#a-source-that-holds-both-severity-values-and-a-ladder-maximum:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "a-source-that-holds-both-severity-values-and-a-ladder-maximum",
+   "heading": "A source that holds both severity values and a ladder maximum",
+   "text": "This release refuses a source that would hold both (`422 source_severity_map_invalid`). A source\nan earlier version saved with both, such as one given a ladder maximum while rolled back to\n0.2.0, is left as it is and reads by its severity values: while it holds them its ladder maximum\nis ignored wherever a level is read, and the Severity section says so and offers **Clear**. The\nevents it stored before this build keep the level they were stored at (every event Critical on a\nsmall ladder), and nothing rewrites the stored pair or repairs it on load. There is no editor\nfor severity values in the Console: a preset sets them, and **Remove** clears them.\n\n**Required change:** clear the held ladder maximum, or remove the severity values, from the\nsource page.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#polling-trusts-this-servers-clock:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "polling-trusts-this-servers-clock",
+   "heading": "Polling trusts this server's clock",
+   "text": "Each poll of an Elasticsearch source reads up to this server's present time, so a server clock\nthat runs behind delays every event by as much. A read position an earlier version moved into\nthe future is not rewound: that feed resumes when the time passes it, and **Poll preview** warns\nmeanwhile. The counts of events polling holds back are process memory, empty after a restart\nuntil the next count. The source page's held-back row is drawn only when a poll counted more\nthan none, so when a count overflowed before it found one there is nothing on the page while\n**Future-dated events** (C24) says some may be held. A carve-out pattern an index wildcard\ncannot express is dropped after the read, so counts may include it, and a feed rule scope whose\npattern an index wildcard cannot express names its indices in the audited query text, which can\nthen be cut at 4,000 characters. Rows and rule breakdowns keep the rule the source's mapping\ngives, though a rule filter also matches a feed's own rule field.\n\n**Required change:** keep time synchronisation on for this server.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#a-background-step-that-keeps-failing-is-a-health-note:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "a-background-step-that-keeps-failing-is-a-health-note",
+   "heading": "A background step that keeps failing is a Health note",
+   "text": "A background step that fails on every attempt and is skipped reads as the Health note\n`steps_skipped`, the 46th check, which never changes the verdict: while the note is held the\nverdict can still read \"Every check passed\" and the Background work tile OK.\n\n**Required change:** read the Health notes as well as the verdict.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#presets-that-are-held-and-what-the-presets-map:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "presets-that-are-held-and-what-the-presets-map",
+   "heading": "Presets that are held, and what the presets map",
+   "text": "Ten presets are held, each with its reason in the catalogue: Palo Alto Networks CEF (the vendor\npublishes CEF formats only up to PAN-OS 10.0), the CrowdStrike Falcon SIEM Connector, GitHub\naudit log streaming, stock HTTP Event Collector senders, the OpenTelemetry Collector, AWS VPC\nFlow Logs, PAN-OS default CSV, CrowdStrike Falcon Data Replicator, Okta event hooks and Cisco\nASA with fields. The HTTP Event Collector connector has no `/services/collector` address, so\nSplunk forwarders and the Fluent Bit `splunk` output cannot send to it. Of the sixteen presets:\nS3 list mode can miss files a service names out of order; a CloudTrail `eventID` is not the\nevent's identity; a GuardDuty update adds nothing to its case; the Entra ID, Defender XDR and\nGuardDuty mappings cover common records only; Cisco ASA over UDP can lose messages while the\nbackend restarts and is message only; the Windows preset's evidence list is a copy of the global\nlist when the source is created. Suricata rates priority 1 as the most severe, so a Suricata\nsource reads its priority as the band of its name only with the preset's severity values. A\nsyslog preset needs its port published in a Compose override, applied again after each\nsupervised update. The Add flow with a preset cannot be tried in Demo Mode, where Browse\nconnectors shows the catalogue and each preset's preview. A connector manifest without\n`read_support` reads as readable.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#presets-that-are-held-and-what-the-presets-map:1",
+   "page": "releases/known-limitations.md",
+   "anchor": "presets-that-are-held-and-what-the-presets-map",
+   "heading": "Presets that are held, and what the presets map",
+   "text": "**Required change:** none; see Vendor presets. The held presets and\ntheir follow ups are on the roadmap.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#a-pushed-record-without-a-readable-time-is-dated-by-its-arrival:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "a-pushed-record-without-a-readable-time-is-dated-by-its-arrival",
+   "heading": "A pushed record without a readable time is dated by its arrival",
+   "text": "A pushed record whose own time cannot be read takes the time in the message, the queue's time or\nthe time it arrived, in that order, so a late delivery can be dated late. When a rule-only\nrecord (no address, user or host) is delivered again after the correlation look-back window or a\nrestart, the retry can fall into another five minute rule bucket and open a second case holding\nthe same event id (webhook, HTTP Event Collector, SQS raw, RabbitMQ, NATS, MQTT, Redis Streams,\nfile and syslog; queues that carry a transport time are not affected). Rule clusters of such\nrecords that shared one bucket at epoch 0 before the upgrade start new cases after it.\n\n**Required change:** none; an event id lookup before a case opens is on the roadmap.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#key-guides-are-drawings-checked-by-date:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "key-guides-are-drawings-checked-by-date",
+   "heading": "Key guides are drawings, checked by date",
+   "text": "The key guides draw where things are on the vendor's screen, never vendor screenshots, and each\nsays when it was checked; vendor screens change. No vendor logo ships either: the catalogue\nshows category marks drawn for this product. The OpenSearch and Wazuh guides wait for a read\npath (see [OpenSearch and the Wazuh indexer cannot be read\nyet](#opensearch-and-the-wazuh-indexer-cannot-be-read-yet)), and the single sign-on guides wait\nfor a later round. A guide's pictures show beside its steps from a 38rem panel and behind **See\nthe picture** below it (phones, narrow windows), and they come from the Help Center bundle, so a\ndeployment without the bundle shows the steps and a line for the missing picture. The guides,\nlike the tours, were not checked with a screen reader in the sandbox.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#abusech-teams-and-other-key-limits:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "abusech-teams-and-other-key-limits",
+   "heading": "abuse.ch, Teams and other key limits",
+   "text": "An abuse.ch lookup that gets no answer (a wrong or revoked key, an outage) is a neutral result\nmarked `no_answer` and is cached like any result, so a corrected key shows on new lookups first.\nThe frozen updater base's Compose file still calls the three abuse.ch lookups keyless in a\ncomment. Teams renders a Markdown subset in both message formats, so a log-derived value can\nshow as a link, as before this release, and the older Teams message card stays selectable until\na tenant check. A key saved in the Console lasts until the backend restarts, and while one\ndiffers from `.env` the Console installs no update. The queue consumer defaults keep their\ncompatibility names.\n\n**Required change:** none; save the abuse.ch key in `.env` (`TLSOC_ABUSECH_AUTH_KEY`) to keep it\nacross restarts.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-sources-lists-switches-save-without-a-revision-check:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-sources-lists-switches-save-without-a-revision-check",
+   "heading": "The Sources list's switches save without a revision check",
+   "text": "On a source's own page, a save sends the revision its draft started from, so a change someone\nelse saved meanwhile is refused. The Sources list's row switches and bulk actions still save\nwithout a revision, as in 0.2.1, so a change someone else saved to that source can be\noverwritten by them. No draft is open while the list shows.\n\n**Required change:** none; make a change on the source's page when others may be editing it.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#starting-a-runbook-in-trial:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "starting-a-runbook-in-trial",
+   "heading": "Starting a runbook in trial",
+   "text": "Start runbook starts a runbook's published version and says which version is in trial; the trial\nversion itself cannot be started by hand. A person without `runbooks:manage` or\n`runbooks:publish` does not see a runbook in trial that was never published. The seeded Demo has\nno published runbook with a later version in trial, so the line naming the version in trial does\nnot show there. A publisher's Start runbook list reads the stored document of each runbook in\ntrial with no published version once per call (about 20 ms for an 11.7 MB document); an\nanalyst's reads none.\n\n**Required change:** none; starting a trial version by hand is on the roadmap.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#guided-tours-have-bounds:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "guided-tours-have-bounds",
+   "heading": "Guided tours have bounds",
+   "text": "A tour cannot be opened from a link. On a phone a step whose target lives in the navigation menu\npoints at the menu button instead, or is left out. The triage tour opens the first case in the\nqueue when none is open. Accounts that existed before 0.2.2 are not offered a tour (every tour\nstays in the Help Center, search and page help); the offer shows at most three times, once per\nbrowser tab, and after the setup wizard it waits for the next page load. Two tabs finishing\ntours at the same instant can still race. The tours were not checked with a screen reader in the\nsandbox. The lazy chunk that holds the tour engine and the seven tours is 40,801 B on the\nintegrated build (40,626 B when the sign-off accepted it) against its 34,000 B design target; it\nloads only when a tour starts.\n\n**Required change:** none; tour links, a checklist for administrators and tours for Settings and\nAnalytics are on the roadmap.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#loading-has-a-few-bounds:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "loading-has-a-few-bounds",
+   "heading": "Loading has a few bounds",
+   "text": "Where a page's first waiting region starts below the fold (the Runbooks list on a phone), no\nring is on screen until it is scrolled to. The Cyber Defence Center counts as ready only when\nits posture figures land, so it reads ready later than before (209 ms against 148 ms in one\npaired run). The route outline has four shapes, so a page whose top band differs (Audit log's\nfilters, Metrics' tabs) draws its first frame a few pixels from where the page lands, and it\nshows a figures strip on the strip pages even for a viewer whose grants leave the strip out,\nuntil the page replaces it with its notice.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#case-facts-states-and-pages:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "case-facts-states-and-pages",
+   "heading": "Case facts, states and pages",
+   "text": "In the seeded Demo no open case has a human response, so every open Critical and High row in the\nCase Manager queue shows the edge bar until someone acknowledges it. Chat answer tables still\nshow a case's verdict as a chip. A process started without background work shows Not started on\nHealth and Stopped on Jobs and Auto-tuning for the same worker, and a worker error recorded\noutside a pass reads Running there, with the error text beside it. Below a 44rem case pane the\nheader's risk shows its figure without the band word. The chat catch-up label and the starter\ncards stay in the operator's zone, named, not the viewer's. A source name longer than the room\nleft still truncates in the Logs table, where its whole name is in the strip and the cell's\ntitle. Settings form sections keep the 44rem measure, so at 1920 px **Ask about this** and the\nsave bar end about 650 px past the form groups. On a 390 px phone the version badge takes about\na quarter of the top bar.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#rolling-back-after-022:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "rolling-back-after-022",
+   "heading": "Rolling back after 0.2.2",
+   "text": "Every field 0.2.2 stores is additive. The rollback lane boots the pinned 0.2.0 on data this\nbuild wrote: 0.2.0's full save of a case drops its selection facts, which then read not\nrecorded; it keeps the `runbooks.selection` block, compares a `pattern:` rule as a literal (so a\nrunbook named by patterns does not match there) and keeps a Teams channel's `payload_format`.\nFrom 0.2.1's code, a rollback to 0.2.1 sends the older message card to every Teams channel, runs\nthe abuse.ch lookups keyless again, stops applying a push source's records list, severity values\nand the time chain (so a push source with a ladder maximum reads its events as Critical again)\nand no longer bounds a poll at its start. See [Rolling back from\n0.2.2](../operations/upgrades.md#rolling-back-from-022).\n\n**Required change:** none; 0.2.0 and 0.2.1 cannot be changed.",
    "console": []
   },
   {
@@ -13242,7 +13614,7 @@
    "page": "releases/known-limitations.md",
    "anchor": "opensearch-and-the-wazuh-indexer-cannot-be-read-yet",
    "heading": "OpenSearch and the Wazuh indexer cannot be read yet",
-   "text": "OpenSearch and Wazuh indexer sources can be saved, but the bundled driver reads\nElasticsearch only: the source reads **Error** (\"this backend reads Elasticsearch only\"),\nand Test connection says the same at the identity check and runs no further checks.\n\n**Required change:** none; a read path for OpenSearch and the Wazuh indexer is on the\nroadmap.",
+   "text": "OpenSearch and Wazuh indexer sources can be saved, but the bundled driver reads\nElasticsearch only: the source reads **Error** (\"this backend reads Elasticsearch only\"),\nand Test connection says the same at the identity check and runs no further checks. Since\n0.2.2 the connector catalogue and the connection form say so before you add one,\n`GET /api/connectors` marks both with `read_support` `not_yet`, and their key guides wait for a\nread path.\n\n**Required change:** none; a read path for OpenSearch and the Wazuh indexer is on the\nroadmap.",
    "console": []
   },
   {
@@ -13330,7 +13702,7 @@
    "page": "releases/known-limitations.md",
    "anchor": "a-rows-role-comes-from-its-feeds-index-pattern",
    "heading": "A row's role comes from its feed's index pattern",
-   "text": "`@role`, `@feed` and a row's role come from the feed patterns matched against the concrete\nindex name, read within the last 60 seconds. Since Round 20, the read paths (Logs,\nchat, investigations, the event reads and the record kind) also match a data stream's backing\nindex (`.ds--...`) by its stream's name, so a feed pattern written for the stream\ngives its records the feed's role; the poll path, and so ingestion and event routing, still\nmatch the concrete index name. Aliased alert indices do not match a pattern written for the\nalias, and a feed's own query is not applied to the role, so those records read by the pattern\nthey match.\n\n**Required change:** write feed patterns that match the concrete index names or the stream.",
+   "text": "`@role`, `@feed` and a row's role come from the feed patterns matched against the concrete\nindex name, read within the last 60 seconds. Since Round 20, the read paths (Logs,\nchat, investigations, the event reads and the record kind) also match a data stream's backing\nindex (`.ds--...`) by its stream's name, so a feed pattern written for the stream\ngives its records the feed's role; the poll path, and so ingestion and event routing, still\nmatch the concrete index name. Aliased alert indices do not match a pattern written for the\nalias, and a feed's own query is not applied to the role, so those records read by the pattern\nthey match.\n\nOn a data stream the poll path therefore reads an ignored feed's carve-out too, because the\nbacking index's own name does not match a pattern written for the stream, and since 0.2.2 Test\nconnection's **Future-dated events** check (C24) counts those events as polling would.\n\n**Required change:** write feed patterns that match the concrete index names or the stream.",
    "console": []
   },
   {
