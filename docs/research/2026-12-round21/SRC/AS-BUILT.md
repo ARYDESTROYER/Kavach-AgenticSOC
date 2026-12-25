@@ -1224,3 +1224,69 @@ Sources list), `2561d7c0` (I41, the setup wizard), `b2cf2dfd` (I41, the pages) a
   no revision. The known limitation, the ROADMAP line, the HANDOFF line and `INT.md` sections 15.8
   and 16 that still say the list's switches save without a revision are the records step's (I45);
   the knowledge corpus and the Console map are the merge step's (ruling I9).
+
+### I41 and I42, second round (2026-12-25)
+
+The verifier of the first round (head `63af1841`) found I41 and I42 fixed and confirmed three new
+problems. Two are fixed here, `2d34481e` (NP-LIST-V1-2), and `2c8b6293` with a follow-up that keeps
+its entry bytes down (NP-LIST-V1-3); the third, NP-LIST-V1-1, is a server change outside these files
+and is left for a ruling.
+
+* **NP-LIST-V1-2, the list test waits for the list's sources**
+  (`pages/__tests__/Sources.list-revision.round21.test.tsx`). The list draws its table, with
+  loading rows, while the first list read is in flight, and `listed()` waited only for the table,
+  so a case could change a source elsewhere, or look its rows up, before the list had read the
+  sources (1 failure in 5 strict runs beside busy loops in the verifier's check). `listed()` now
+  waits for a source's row as well, and the mock list read takes 25 ms, as a real one takes a
+  moment, so the loading path runs in every case. With the old wait the four cases fail every time
+  ("Unable to find an accessible element with the role link and name Quiet ES", and for the other
+  three the row menu button or the first row's checkbox); with the new one they pass, with a 150 ms
+  read too.
+* **NP-LIST-V1-3, the wizard's refused Make primary** (`pages/Wizard.tsx`,
+  `pages/sources-primary.ts`, `pages/Sources.tsx`). A refusal left the step's "Couldn't update data
+  sources" error with the server's "Reload it to see their changes." after the list had already
+  read their change, and did not name the source. It now says the Sources list's sentence ("Lake
+  search was not made the primary source. Someone changed this source after the list loaded, so
+  nothing was saved. The list is reloading; check it and try again.") in a toast and reads the list
+  again, so nothing on the step asks for a reload that has happened; when that read fails, the step
+  says only "The list didn't refresh" with Reload list, as after a Make primary that went through.
+  Any other failure keeps the step's error. The refusal check (`changedElsewhere`, the
+  `source_changed` code of the 409 read from the error's body) and the sentence (`changedSentence`) move to the
+  source row rules the list and the wizard share, so the two lists say the same words; the Sources
+  list's own copies and its static import of `sourceRefusal` go (that module stays off the entry
+  chunk), and with them the 37 B preload map change of the first round. The first round's wizard
+  bullet above is replaced by this one.
+* **Tests.** `pages/__tests__/Wizard.sources-revision.round21.test.tsx`, 2 cases: the refused Make
+  primary (the toast, the list read again, their name kept, neither the step's error nor the
+  server's sentence left, the next Make primary accepted on their revision), and a refusal whose
+  list read then fails (the toast, "The list didn't refresh", no update error, Reload list reading
+  their change). On the first round's `Wizard.tsx` and `sources-primary.ts` both fail: the first at
+  the toast, and, with the toast assertion taken out, at the step's error still shown; the second
+  at the missing "The list didn't refresh". With `changedElsewhere` made never to match, the four
+  list cases and both wizard cases fail.
+* **Entry bytes.** The sentence and the check are now entry code, since the wizard is eager. Built
+  with `vite build` and the same stamps of CI's lengths, `2c8b6293` read 310,912 B. The follow-up
+  keeps the check to one optional chain on the error's body (the server sends `source_changed`
+  with no other status) and lets the refusal share the step's one list read after a save and the
+  one source name, with the same behaviour and tests. The entry then reads 310,763 B: +276 B over
+  the first round's head (310,487 B) and +422 B over the base's 310,341 B, all of it code (the
+  wizard's revision, the check, the sentence and the refusal path), with the same 285 chunks and
+  the base's preload map; `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`. W1 gives a
+  package no entry allowance and I41 names none, while the wizard's fix can only be entry code;
+  the ledger row, and whether the 422 B stand, are the merge step's.
+* **NP-LIST-V1-1, for a ruling (Round 19 server behaviour, outside these files): a source someone
+  else demoted from primary keeps its revision.** The upsert route clears the old primary with
+  `model_copy(update={"is_primary": False})`, which keeps that source's `updated_at`, so a list or
+  page save built on the reading from before someone else's Make primary carries a revision that
+  still matches: it is accepted with `is_primary` true from the stale reading, the old source is
+  made primary again and their choice is undone. The Console cannot see it, so the list's and the
+  page's saves (VSRC3-1) are not refused in this one case, and the sentences in
+  `sources/index.md` and `docs/USAGE.md` do not hold for it until the route changes. A fix was
+  tried on a copy of the backend and not kept here: give each source the route demotes a new
+  `updated_at` in the same write. A route test (Prod primary, Lake made primary through the route,
+  then a Turn off of Prod with the revision read before) answers 200 before the change and 409
+  `source_changed` after, with Lake still primary and Prod unchanged; with the change, the 14
+  backend files that save sources through the route and read the primary flag, with
+  `test_source_upsert_atomic.py` and the new test (270 tests), and the 4 that read source audit
+  rows or the revision refusal, with the Demo read-only file (261 tests), pass. Whether to make that change or record a
+  known limitation is a ruling's; the records step owns the known limitation.
