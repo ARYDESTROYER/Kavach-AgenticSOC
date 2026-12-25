@@ -989,3 +989,116 @@ fixed and are unchanged.
   conflict. The fix would keep the revision the draft was seeded from and send that; it is not one
   of the I17 to I20 rulings or the verifier's findings, so it is for a ruling.
 
+## I30 to I34 (2026-12-25)
+
+The sign-off's rulings on what the I17 to I28 tracks left open (`SIGNOFF.md`, I30 to I34) were
+built on `r21/p4-src` from `f61d4439`, one commit each: `28d8bb27` (I33), `cff3216f` (I32),
+`15c15acf` (I30), `d7f48e6c` (I31) and `25485198` (I34). They close the two "Left open" bullets of
+the second round above (VSRC1-3 and the edited draft and someone else's change) and VSRC2-1 and
+VSRC2-2 (`INT.md` section 13.10), and the two source page observations of `INT.md` section 14.3.
+
+* **I30, a Configuration save sends the revision its draft started from** (Round 19 behaviour;
+  `SourcePage.tsx`, `page/ConfigurationTab.tsx`). The page keeps where the draft started: the seed
+  it was last reset from and the `updated_at` of that source. The Configuration tab reads that
+  revision when Save is pressed (`expectedRevision`) and sends it as `expected_updated_at`; without
+  the prop (the Severity tests' harness) it sends the revision of the source it is given, as
+  before. The re-seed effect (VSRC1-2) moves both together: an unedited draft follows a fresh
+  read, revision too, and so does an edited one once it reads as the fresh source does (nothing of
+  theirs is left to write over); an edited draft otherwise keeps its edits and the revision it
+  started from, so a change someone else saved meanwhile is refused (`409 source_changed`) and the
+  existing alert shows. The alert's Reload, Discard changes and the leave confirmation start the
+  draft again from the source the page reads (and Reload again from the fresh one once the list
+  read lands). The header's Turn on, Turn off and Make primary carry their change into an edited
+  draft as VSRC1-1 made them, and move the draft's revision to the one they returned only when
+  they were built on the draft's own revision; after someone else's change has landed in the
+  page's list the draft keeps its older revision, so its save is still refused. Tests
+  (`SourcePage.test.tsx`, against the mock server that keeps the revision check): someone else's
+  change landing while the draft is edited is refused with the alert and Reload re-seeds the draft
+  (their name, Turned on off, "No unsaved changes"), the next save carrying their revision; an
+  edited draft through the page's own Turn off, and through Make primary, with their reloads
+  landing, saves with `enabled: false` or `is_primary: true` and is accepted; Turn off after
+  someone else's change is still refused; and a draft that comes to read as the fresh source takes
+  its revision. On the base page the two refusal cases fail (the save sent their revision and was
+  accepted); the Turn off and Make primary cases pass there, since the base save sent the page's
+  current revision, and fail on a scratch copy that sends the draft's revision without moving it
+  on a header save (with the existing VSRC1-1 Make primary case, 3 fail); moving it on every header
+  save fails the Turn off after someone else's change; the fresh revision case fails on the first
+  form of this change, which compared the draft with the previous seed only.
+* **I31, the saved reading survives a remount inside the save window** (VSRC2-1;
+  `pages/Sources.tsx`, `SourcePage.tsx`). The Sources route's list data (`useSourcesData`) gains
+  `patchSource`: a Configuration save and the header's three saves put the source they returned in
+  the list at once, before the list reload, keeping the list's `can_browse` (a save answer has
+  none, a save never changes it) and clearing another source's primary when the saved one is
+  primary, as the server does. A list read that lands still showing a revision a save replaced (a
+  read that started before the save) keeps the saved source in its place; the saved revision, or
+  any other (someone else's newer change), is read as it lands. So leaving the source page and
+  coming back before the reload lands, or after it failed, reads the saved source, the Sources list
+  shows the saved name in the window, and the next save carries the first save's revision. The
+  page's own saved reading (`useSavedSource`, I19) stays: the page also works without the route's
+  list, and the I19 and NEW-SEV-2 cases read it, so it is not redundant. Tests
+  (`pages/__tests__/Sources.save-window.round21.test.tsx`, the whole route under the real router
+  against the mock server): a remount between two saves with the reload pending (the list shows
+  the saved name, the reopened page reads it with "No unsaved changes" and Open in Logs, and the
+  second save carries the first save's revision and is accepted), and an earlier Refresh landing
+  after the save followed by a failed reload (the reopened page still reads the saved source and
+  the second save is accepted; a later read with someone else's change is read). Both fail on the
+  base route; the second also fails with the stale-read check removed.
+* **I32, numeral key order** (VSRC2-2; `sections/severity-values.contract.json`,
+  `severityValueMap.contract.test.ts`). No product change. The table's comment says the cleaned maps
+  are listed in the server's order, which the backend test pins, and that numeral key order is not
+  pinned on the Console side: a parsed JSON object lists keys that read as integers first, so the
+  Console cannot know the stored order of such keys; whether a map is usable, held or saved with
+  both never depends on it. The Console test compares the entries without the place of a numeral
+  key and every other key in the table's order (JavaScript keeps it), and a new case, a numeral key
+  after a word key, shows both readings: the backend reads `high` then `1`, the Console `1` then
+  `high`.
+* **I33, a severity value too large for a float** (VSRC1-3; `connectors/receivers/formats.py`).
+  `_map_value` refuses an integer outside 0 to 1000 before converting it, so a JSON integer of 400
+  digits reads as unusable instead of raising `OverflowError`: `POST /api/sources` and `PUT
+  /api/settings` answer `422 source_severity_map_invalid` with the shape sentence, and the parse
+  preview beside a ladder maximum answers (such a map holds nothing usable, so it is not both). The
+  golden table gains "an integer too large for a float", which the backend test reads against
+  `clean_severity_value_map` (it fails before with the `OverflowError`) and the Console test reads
+  as `Infinity` (unusable). `test_source_upsert_presets.py` adds the route case (it fails before
+  with the `OverflowError`, the 500).
+* **I34, the saved toast and the save bar** (Round 19 code; `page/ConfigurationTab.tsx`). The
+  saved toast names the source by the name the save returned (after a rename, the new one;
+  without it, the name the save sent). The save bar registers `useToastClearance` while it shows,
+  as every `StickySaveBar` does, so the bottom toaster, and the tour offer in it, is lifted above
+  Discard changes, Test changes and Save; a reader with no save bar adds no lift, and a bar in a
+  hidden tab measures nothing. Tests (`SourcePage.test.tsx`): the toast after one and two renames
+  in the save window, the clearance with the bar at the viewport's bottom edge (56 px in the
+  test) and its removal when the page goes, and no lift above the toasts or without the
+  bar. The toast case fails on the base tab, and the clearance case fails with the hook call
+  removed.
+* **In the browser** (the seeded Demo's backend with Demo mode off, one webhook source, the page
+  served by the Demo's development server from this branch, 1440 by 900, Playwright, each case on
+  a page of its own). Someone else renamed the source and turned it off through the API while the
+  name field was edited; after Test now the page's list read it (the header read their name, the
+  field kept the edit); Save sent the draft's revision and answered `409 source_changed` with the
+  alert, and their name and state stayed stored; Reload showed their name with Turned on off and
+  "No unsaved changes", and the next save was accepted. With their change landed and then the
+  page's own Turn on, the save was still refused. An edited draft through the page's own Turn on
+  saved and stayed on. The saved toast read "'Renamed for the toast' saved" and sat at 757 to 810
+  px with the save bar from 842 px (`--soc-toast-clearance` 58px). With every `GET /api/sources`
+  held, a rename saved, All sources showed the saved name, the reopened Configuration tab read it
+  with "No unsaved changes", and the second save carried the first save's answer revision and was
+  accepted.
+* **Seen on the way, for a ruling (Round 19 behaviour): the header's saves send no revision.**
+  Turn on, Turn off and Make primary save the whole source as the page reads it through
+  `api.upsertSource`, with no `expected_updated_at` (the Sources list's own toggles do the same), so
+  a change someone else saved that the page has not read yet is written over by them, draft or
+  not. In the browser: their rename through the API, then the page's Turn off with an edited name,
+  stored the page's old name back with the source off, and the Configuration save after it was
+  accepted (the header save was built on the draft's revision). I30 holds for every change the
+  page has read; guarding the header saves (send the revision, and on `409` say so and read the
+  list again) changes Round 19 header behaviour beyond I30, so it is left for a ruling.
+* **Seen on the way: a failed list reload after a save shows the Sources list's load error**
+  (Round 19 behaviour). The page's reload is the list's non-quiet load, so when it fails, the
+  Sources list shows its error with Retry; the source page itself keeps the saved reading, and
+  with I31 so does a remount. Unchanged.
+* **Pages.** `sources/feeds-mapping.md` states no behaviour these change: the severity values it
+  describes are refused outside 0 to 1000 as before. `sources/index.md` already says a save after a
+  change elsewhere is refused (`409 source_changed`) and nothing is overwritten, which I30 now holds
+  for an edited draft too; it is outside this track's files and unchanged. The knowledge corpus and
+  the Console map are the merge step's (ruling I9).
