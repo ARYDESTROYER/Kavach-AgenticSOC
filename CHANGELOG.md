@@ -285,7 +285,7 @@ mapping extension on Elasticsearch.
   and it keeps the `runbooks.selection` block, a `pattern:` rule (compared there as a literal)
   and a Teams channel's `payload_format`. See [Upgrade operations](docs/operations/upgrades.md).
 
-## [0.2.2] - 2026-12-22
+## [0.2.2] - 2026-12-25
 
 Testing candidate for the second 0.2 patch, not yet tagged. The frozen release preparation
 moves the `[Unreleased]` notes here and sets the tag date.
