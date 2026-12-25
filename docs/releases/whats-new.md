@@ -43,7 +43,7 @@ Why this runbook, vendor presets, key guides and guided tours.
 
 - **Runbooks in trial show in Start runbook** (Fixed, Cases). Start runbook lists a runbook whose only version is in trial, with the reason it cannot be started by hand, and marks a published runbook whose next version is in trial. [Read more](../intelligence/runbooks.md#while-a-trial-runs).
     - People who manage or publish runbooks see a runbook in trial with no published version under **In trial (not published yet)**, with **Open the trial**. It can be started on a case once a version is published.
-    - A published runbook whose next version is in trial starts its published version and says which version is in trial.
+    - A published runbook whose next version is in trial uses its published version and says which version is in trial.
     - Once a runbook is on the case, nothing is selected for you, and search also matches each runbook's rules and techniques.
 
 <figure markdown="span">
