@@ -12,7 +12,7 @@
  * - A finding's "Cites N events" opens Evidence with its events filtered.
  * - No axe violations on the Summary.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
@@ -129,12 +129,25 @@ const tab = (name: RegExp) => screen.getByRole('tab', { name });
 const pressAlt = (digit: number) =>
   fireEvent.keyDown(document.body, { key: String(digit), code: `Digit${digit}`, altKey: true });
 
+// I35 and I37: the case's runbook panel, screenshots, close screenshots and chat are lazy chunks.
+// Load them once before the file, so a case's first render never waits on a cold chunk that
+// finishes loading after the case has ended, outside act, and Alt+5 never waits on the chat chunk
+// the first case started loading.
+beforeAll(async () => {
+  await import('@/soc/pages/casedetail/RunbookPanel');
+  await import('@/soc/pages/casedetail/files/CaseFiles');
+  await import('@/soc/pages/casedetail/files/CloseScreenshots');
+  await import('@/soc/pages/casedetail/CaseChat');
+});
+
 beforeEach(() => {
   window.localStorage.clear();
 });
 
 describe('the six tabs', () => {
-  it('opens every tab on its first block, Summary first and Chat last', async () => {
+  // I37: six tabs render one after another, all CPU (their lazy chunks load before the file), so
+  // under load the case nears Vitest's 5 s limit; a timeout is not an assertion.
+  it('opens every tab on its first block, Summary first and Chat last', { timeout: 15_000 }, async () => {
     const user = userEvent.setup();
     await renderCase();
     const tabs = screen.getAllByRole('tab');
