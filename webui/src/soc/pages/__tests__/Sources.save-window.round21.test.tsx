@@ -208,8 +208,18 @@ describe('the Sources route inside the save window (I31)', () => {
     const field = await openConfiguration();
     expect(field).toHaveValue('Prod ES renamed');
     expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
-    // More actions keeps Open in Logs: the list's can_browse is kept.
-    expect(screen.getByRole('button', { name: 'More actions for Prod ES renamed' })).toBeInTheDocument();
+    // More actions keeps Open in Logs: the list's can_browse is kept (ruling I42, VSRC4-1). The
+    // button alone renders for any manager, so the menu is opened and its item read.
+    const more = screen.getByRole('button', { name: 'More actions for Prod ES renamed' });
+    await act(async () => {
+      fireEvent.keyDown(more, { key: 'Enter' });
+    });
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Open in Logs' })).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.keyDown(menu, { key: 'Escape' });
+    });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     // The second save carries the first save's revision and is accepted.
     await renameAndSave('Prod ES renamed again');
     await waitFor(() => expect(server.bodies).toHaveLength(2));
