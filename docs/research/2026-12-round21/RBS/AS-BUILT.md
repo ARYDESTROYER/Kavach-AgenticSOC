@@ -2244,8 +2244,11 @@ in the runs of the tables above; one in the verifier's tool). What is left is st
 alone: a runbook new to the process is compiled and kept where `08248fa4` evaluated it once and kept
 nothing, so Rules alone runs five times as many young collections in its calls (817 against 162 in
 960), about 0.13 ms of collection time a call on average, and in a process whose collections fall
-that way, a full one. Its code path is no slower (the paused readings); the collections are the cost
-of keeping what it compiled. The other p95 rows are within the spread between runs on this machine
+that way, a full one. Its code path is no slower (the paused readings); *Corrected under I39: on the
+idle machine the paused readings agree at p50, but at p95 Rules alone read 3.34 against 2.86 ms in
+one hour (`INT.md` section 13.8) and the same in another (2.77 against 2.77, section 14.5), so no
+slower holds for this round's loaded runs only.* The collections are the cost of keeping what it
+compiled. The other p95 rows are within the spread between runs on this machine
 (the two columns of the same code above differ by more), but they are not lower, so the aim is not
 met in full; no further change found keeps every output identical and closes them. One that might,
 for a later round: keep a compiled form only for content seen twice (a bounded table of content

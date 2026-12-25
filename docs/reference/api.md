@@ -327,7 +327,8 @@ calls are on the `runbook_trial` usage surface.
 ### How a runbook is chosen
 
 Round 21 adds the `runbooks.selection.mode` setting with four built methods; Rules is the only
-one that can be chosen in this release, and these reads show what the others would choose.
+one that can be chosen in this release. The case selection read and Compare show what the others
+would choose.
 These reads change nothing and call no model.
 
 | Operation | Contract |

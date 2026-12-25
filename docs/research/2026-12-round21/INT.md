@@ -2615,3 +2615,12 @@ images, the Journal, style and the generators. It found one blocker, one major a
 The known limitations changes made the knowledge corpus stale; it was regenerated in its own commit
 (1,608 chunks, the same five breadcrumb warnings). The Console map, the types, the release notes,
 the key guides and the hunt use cases did not change. Section 16.7's other items stand.
+
+A second records verifier checked the nine fixes on `995c54f7` and found each fixed, with three
+minor wording problems of its own, fixed in the records by the orchestrator:
+
+| Id | Record | Fix |
+|---|---|---|
+| REC-V2V-1 | `Journal.md`, the wave 3 retrospective | its Status line said INT sections 9 to 14 ran the image builds later; they ran the PostgreSQL lane, the rollback scenarios and the idle timings, and the image builds are still not run here |
+| REC-V2V-2 | `RBS/AS-BUILT.md` section 44 | a third note marked "Corrected under I39" after "Its code path is no slower (the paused readings)": at p95 Rules alone with the collector paused read 3.34 against 2.86 ms in one idle hour (section 13.8) and the same in the other (section 14.5) |
+| REC-V2V-3 | `docs/reference/api.md`, How a runbook is chosen | the trials-affected read does not show what another method would choose, so the sentence now names the case selection read and Compare |
