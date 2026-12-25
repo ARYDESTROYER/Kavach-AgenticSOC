@@ -183,7 +183,9 @@ bar allows none, and Similar description also fell short of the improvement over
 show. A stored choice of any of them reads Rules, a settings change that names one is refused,
 and Compare methods still shows what each would choose, at no cost. The case all three missed is
 a Suricata alert for a command and control callback: the built-in Scanning and reconnaissance
-runbook names the rule `suricata`, so Rules attaches it to that alert as well.
+runbook names the rule `suricata`, so Rules attaches it to that alert as well. A live comparison
+of the methods on your own cases, run beside the normal investigation as a runbook trial is, is
+not built.
 
 **Required change:** none for operators. Before any other method ships, the roadmap asks for a
 ruling on that built-in rule id and on whether the quality bar should exempt the exact matches
@@ -289,10 +291,12 @@ S3 list mode can miss files a service names out of order; a CloudTrail `eventID`
 event's identity; a GuardDuty update adds nothing to its case; the Entra ID, Defender XDR and
 GuardDuty mappings cover common records only; Cisco ASA over UDP can lose messages while the
 backend restarts and is message only; the Windows preset's evidence list is a copy of the global
-list when the source is created. A syslog preset needs its port published in a Compose override,
-applied again after each supervised update. The Add flow with a preset cannot be tried in Demo
-Mode, where Browse connectors shows the catalogue and each preset's preview. A connector
-manifest without `read_support` reads as readable.
+list when the source is created. Suricata rates priority 1 as the most severe, so a Suricata
+source reads its priority as the band of its name only with the preset's severity values. A
+syslog preset needs its port published in a Compose override, applied again after each
+supervised update. The Add flow with a preset cannot be tried in Demo Mode, where Browse
+connectors shows the catalogue and each preset's preview. A connector manifest without
+`read_support` reads as readable.
 
 **Required change:** none; see [Vendor presets](../sources/presets.md). The held presets and
 their follow ups are on the roadmap.
@@ -312,7 +316,8 @@ records that shared one bucket at epoch 0 before the upgrade start new cases aft
 ### Key guides are drawings, checked by date
 
 The key guides draw where things are on the vendor's screen, never vendor screenshots, and each
-says when it was checked; vendor screens change. The OpenSearch and Wazuh guides wait for a read
+says when it was checked; vendor screens change. No vendor logo ships either: the catalogue
+shows category marks drawn for this product. The OpenSearch and Wazuh guides wait for a read
 path (see [OpenSearch and the Wazuh indexer cannot be read
 yet](#opensearch-and-the-wazuh-indexer-cannot-be-read-yet)), and the single sign-on guides wait
 for a later round. A guide's pictures show beside its steps from a 38rem panel and behind **See
@@ -413,6 +418,7 @@ and no longer bounds a poll at its start. See [Rolling back from
 0.2.2](../operations/upgrades.md#rolling-back-from-022).
 
 **Required change:** none; 0.2.0 and 0.2.1 cannot be changed.
+
 ## Version 0.2.1
 
 These entries describe what 0.2.1 changes, listed in the `[0.2.1]` section of the
