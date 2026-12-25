@@ -2592,3 +2592,26 @@ without a revision, and the tours first-step Case Manager case under parallel lo
 * Pending, as `docs/releases/0.2.2.md` lists: the round's pull request CI and the `Testing` push
   run, the release image builds, the frozen release preparation, the promotion to `main`, the tag,
   exact-tag CI and the signed-release run.
+
+### 16.8 The records review
+
+A records verifier read the records added since `dfbcd6bf` on `96ee3524` and checked 51 claims (46
+held), the open items of sections 8, 11.8, 13.10, 14.6 and 15.8, PLAN 5.11's lists, the What's new
+images, the Journal, style and the generators. It found one blocker, one major and seven minors
+(REC-V1 to REC-V9). Each is fixed in the records; no code changed.
+
+| Id | Record | Fix |
+|---|---|---|
+| REC-V1 | `docs/reference/api.md`, How a runbook is chosen | it said Round 21 adds "a choice of method"; it now says the setting has four built methods, Rules is the only one that can be chosen in this release, and the reads show what the others would choose (I40) |
+| REC-V2 | `RBS/AS-BUILT.md` section 44 | notes marked "Corrected under I39" at *What the aim reads now* and at the fourth round's REC hand-off: on an idle machine every method's code path read about 13 percent higher at p95 than `08248fa4` in one hour (section 13.8) and no slower in another (section 14.5), and Rules alone 11 to 16 percent higher in both, so the I22 (c) aim is not met for every method's code path in every reading |
+| REC-V3 | `AGENTS.md`, the Round 21 bullet | the churn sentence reads from about the same to about 13 percent higher at p95, and Rules alone about 11 to 16 percent higher |
+| REC-V4 | known limitations, Loading has a few bounds | the Cyber Defence Center read ready later in one paired run (209 against 148 ms) while the medians of three runs overlap (168 against 180 ms, `UIL/MEASURE.md`) |
+| REC-V5 | known limitations, Runbook selection timings | the event loop clause names each idle hour: the code before the caches read about the same in one (109 to 177 ms) and lower in the other (106 to 121 ms, where this release read above it in six of nine rounds) |
+| REC-V6 | section 16.2 | before the seam fix the knowledge file read 3 failed and 225 passed (it holds 228 tests), not 261 passed |
+| REC-V7 | sections 9 and 13.6 | the loopback addresses and ports, the server binary and header paths and the startup smoke's Redis port are gone, worded as section 15.6 words them |
+| REC-V8 | `Journal.md` | a wave 3 retrospective entry from `WAVE3.md` and `W3FIX.md`, dated when it was written; this closes section 16.7's Journal item |
+| REC-V9 | `CHANGELOG.md` | the `[0.2.2]` placeholder heading reads 2026-12-25, no longer before 0.2.1's 2026-12-23; the frozen release preparation still sets the tag date (I40) |
+
+The known limitations changes made the knowledge corpus stale; it was regenerated in its own commit
+(1,608 chunks, the same five breadcrumb warnings). The Console map, the types, the release notes,
+the key guides and the hunt use cases did not change. Section 16.7's other items stand.
