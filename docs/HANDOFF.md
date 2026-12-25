@@ -7,15 +7,15 @@
 > Everything in here is verified against the repo as of the date below — not from memory.
 
 - **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-25
-- **Round 21 (newest, 2026-12-22 to 25, records in progress):** nine packages on
+- **Round 21 (newest, 2026-12-22 to 25, records written, closing gates passed):** nine packages on
   `claude/round21` from `dfbcd6bf` (the 0.2.1 re-date on `Testing`), with `origin/Testing` merged
   in at `c6293fdc` (the 0.2.1 records re-dated to 2026-12-23, PR #164). It folds into the
   untagged **0.2.2** Testing candidate on documentation line 0.2. **Where we are:** every package, the
-  integration review's fix tracks and the rulings up to I37 are merged; the code head is
-  `c6293fdc`, where every gate and offline lane passed (backend 19,002 passed and 42 skipped;
-  Console 13,028 passed and 1 skipped over 1,081 files, three strict runs with no stderr; entry
-  chunk 310,337 B against its 318,986 B budget; INT.md section 15). The records (PLAN 5.11) are
-  being written, then the branch heads for a pull request into `Testing`. **What shipped:**
+  integration review's fix tracks, the rulings up to I37 and the records (PLAN 5.11) are merged,
+  and the closing gates passed on `daa9a944` (backend 19,014 passed and 42 skipped; Console
+  13,028 passed and 1 skipped over 1,081 files, three strict runs with no stderr; entry chunk
+  310,341 B against its 318,986 B budget; INT.md section 16). The branch heads for a pull request
+  into `Testing`. **What shipped:**
   runbook selection with four methods built and a setting (`engine/runbook_select.py`,
   `runbooks.selection`, **How a runbook is chosen** and **Compare methods** in Settings, **Why this
   runbook** on each case), of which only **Rules** can be chosen in this release
@@ -39,9 +39,8 @@
   Help Center's Guided tours page or the palette for the tours; the selection gate runs offline
   (`tests/test_runbook_selection_gate.py`, the `test_round21_selection_*` files and
   `scripts/measure_runbook_selection.py` for the timings), and `python scripts/build_key_guides.py
-  --check` keeps the guides current. **What is next:** the closing step merges the three records
-  parts, regenerates the knowledge corpus and the Console map, runs the closing gates and a records
-  review, then the push and the pull request into `Testing` once they are authorised; the
+  --check` keeps the guides current. **What is next:** a records review, then the push and the pull
+  request into `Testing` once they are authorised; the
   What's new update id is `0.2.2.2026-12-r21` (I40). Read `docs/research/2026-12-round21/README.md`
   (it indexes the notes, PLAN, SIGNOFF, the wave and INT records and every package folder), the
   Round 21 bullet in `AGENTS.md` and the `[Unreleased]` changelog.
@@ -679,7 +678,7 @@ can never override.
 cd backend
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt        # greenlet is pinned, so a fresh install is green
-python -m pytest -q                         # latest recorded full run: 19,002 passed, 42 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
+python -m pytest -q                         # latest recorded full run: 19,014 passed, 42 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
 ```
 
 ### WebUI build + tests + lint

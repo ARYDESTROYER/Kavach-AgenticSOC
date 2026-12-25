@@ -1521,9 +1521,9 @@ See `docs/ENVIRONMENT.md` for the full detail. Summary:
 ## 7. Build / run / test cheatsheet
 
 ```bash
-# Backend tests (offline; MUST stay green). Latest recorded full run: 19,044 tests (see Journal for the exact current count)
+# Backend tests (offline; MUST stay green). Latest recorded full run: 19,056 tests (see Journal for the exact current count)
 cd backend && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
-python -m pytest -q                         # -> latest recorded full run: 19,002 passed, 42 skipped, 0 failed with proxy/AWS vars unset (see Journal)
+python -m pytest -q                         # -> latest recorded full run: 19,014 passed, 42 skipped, 0 failed with proxy/AWS vars unset (see Journal)
 
 # Backend run locally (in-memory store, mock LLM if no keys)
 uvicorn app.main:app --port 8088
@@ -1595,7 +1595,7 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
   `/api` proxy forwards arbitrary JSON). Keep `webui/src/lib/types.ts` in sync with
   `models.py`.
 - **Secrets:** env only; UI shows booleans (`configured ✓`) never values.
-- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 19,002 passed, 42 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
+- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 19,014 passed, 42 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
   `npm run build` clean + `npm run test:strict` (latest recorded full run: 13,028 passed, 1 skipped / 1,081 files with the stamped build in place) +
   `npm run lint` (0 errors, jsx-a11y at error) before
   every commit. (Counts rise each round — see `Journal.md` for the exact current totals.)
@@ -1954,26 +1954,28 @@ raw hex, chart ramps colour-vision separable, 364 login accent composites); `che
 drift (293 paths); `docs:check`, `check_version`, `check_ci_contract` (3 workflows, 3 shipping
 Dockerfiles), `check_docs` (84 pages) and `build_app_knowledge --check` (877 chunks) pass.
 
-**Round 21 baseline (2026-12-25, the closing merge of rulings I30 to I37 and `origin/Testing` on
-`claude/round21` at `c6293fdc`; `docs/research/2026-12-round21/INT.md` section 15):** backend
-**19,044 pytest** collected: 19,002 passed, 42 skipped, 0 failed and 0 errors with the sandbox's
-proxy and AWS variables unset as CI runs, in 2,598 s, with no test reaching the 900 s faulthandler
+**Round 21 baseline (2026-12-25, the closing gates on `claude/round21` at `daa9a944`, after the
+merges of rulings I30 to I37, `origin/Testing` and the three records parts;
+`docs/research/2026-12-round21/INT.md` section 16):** backend
+**19,056 pytest** collected: 19,014 passed, 42 skipped, 0 failed and 0 errors with the sandbox's
+proxy and AWS variables unset as CI runs, in 2,684 s, with no test reaching the 900 s faulthandler
 bound; the runbook selection gate (14 files) 755 passed; ruff fatal clean with 0.16.9 and with the
 CI pin 0.12.5. webui **13,028 Vitest** specs passed, 1 skipped / 1,081 files, in three `npm run
 test:strict` runs in a row with the stamped build in place, each with exit 0, 0 bytes of stderr and
 no captured console output; full docs+app build clean, stamped as CI builds it (3,907 modules, no
-warnings); entry chunk **310,337 B**, 8,649 B inside the 318,986 B budget (the
+warnings); entry chunk **310,341 B**, 8,645 B inside the 318,986 B budget (the
 `PRE_REVAMP_ENTRY_BYTES` baseline 317,962 B plus 1,024 B, which Round 21 did not change) and under
-the 400,000 B ceiling, 76 B more than the 310,261 B of its base `f61d4439`, all in the preload map
-naming the new shared toast clearance chunk; bundle-first-paint 43 of 43 with
+the 400,000 B ceiling, 80 B more than the 310,261 B of `f61d4439`: 76 B in the preload map naming
+the new shared toast clearance chunk and 4 B for the What's new update id `0.2.2.2026-12-r21` in
+place of its placeholder; bundle-first-paint 43 of 43 with
 `REQUIRE_DIST_BUILD=1`; eslint **0 errors, 0 warnings**; the design gates (37 tokens, contrast on
 430 axes, colour-vision checks for 3 dichromacies, 365 login accent composites), `check:types` (no
 drift, 358 paths), `docs:check` (app 0.2.2, docs 0.2), `check_version` (with and without the
 testing channel), `check_docs` (103 pages), `check_ci_contract` (3 workflows, 3 Dockerfiles) and
-every `--check` generator (the knowledge corpus, 1,562 chunks with the five breadcrumb warnings
-INT.md section 6 names; the release notes, 4 releases; the key guides, 12 ready, 2 held, 30
-drawings; the hunt use cases, 18) pass; the dash check over the round's diff and commit messages
-reads 0 and the spine diff against `dfbcd6bf` is empty. The lanes ran on `c6293fdc` the way INT.md
+every `--check` generator (the knowledge corpus, 1,608 chunks with the five breadcrumb warnings
+INT.md section 6 names; the release notes, 4 releases, newest update `0.2.2.2026-12-r21`; the key
+guides, 12 ready, 2 held, 30 drawings; the hunt use cases, 18) pass; the dash check over the
+round's diff and commit messages reads 0 and the spine diff against `dfbcd6bf` is empty. The lanes ran on `c6293fdc` the way INT.md
 section 9 records them, on a scratch PostgreSQL 16.15 and Redis 7.0.15: the PostgreSQL and Redis
 acceptance boot and 29 of its 31 tests (the two pgvector failures, and two pgvector tests that
 pass without reaching the database ranking, need CI's `pgvector/pgvector:pg16` image), the verdict
@@ -1981,9 +1983,10 @@ stability gate (7), the rollback lane's 64 unit tests and both scenarios (the pi
 `57eab676` and self-forward, 74 ok lines), the Hunt evaluation gate (159), the deploy and updater
 contracts (109 updater tests), the CI policy tests (84), actionlint and ShellCheck (nothing
 reported), the docs lane, the 0.2.2 wheel (494 files, 57 feature routers) and the SQLite smoke;
-Bootstrap portability (macOS Bash 3.2) and the image builds did not run here (the registries are
-blocked). Open at that merge: VSRC4-1 (a hollow test assertion) and NP-FLAKE-V2-1 (two Console
-cases that failed only under heavy load), INT.md section 15.8.
+the docs lane, the CI policy tests and the wheel ran again on the closing head, which changes no
+product code since `c6293fdc`; Bootstrap portability (macOS Bash 3.2) and the image builds did not
+run here (the registries are blocked). Open at the close: VSRC4-1 (a hollow test assertion) and NP-FLAKE-V2-1 (two Console
+cases that failed only under heavy load), INT.md sections 15.8 and 16.7.
 
 **Round 20 baseline (2026-12-17, Round 20 closing gates on `claude/round20` at `4d42bd53`, which
 holds every Round 20 change after the integration review fixes, the release records and the
