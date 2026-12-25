@@ -89,9 +89,19 @@ Without the Manage sources permission, or in Demo mode, the page offers **Browse
 connectors** in place of **Add source**; see
 [Browse connectors](presets.md#browse-connectors). **Configuration** edits the source in sections
 (Connection, Feeds, Field mapping, Display, Correlation, Severity) and saves the
-source and its key in one request; **Test changes** tests the unsaved settings first. If
-the source was changed elsewhere since you opened it, the save is refused (`409
-source_changed`) and nothing is overwritten.
+source and its key in one request; **Test changes** tests the unsaved settings first. The
+saved notice names the source by the name it was saved with, and notices stack above the save
+bar rather than over its buttons. Straight after a save the page and the Sources list read the
+source that save returned, so a second save made before the list reloads is not refused.
+
+A save is checked against the version of the source your changes started from. If someone
+else changed the source since then, the save is refused (`409 source_changed`) and nothing is
+overwritten: the tab says "Someone changed this source after you opened it." and keeps your
+changes until you choose **Reload**, which shows their changes and drops yours. **Turn on**,
+**Turn off** and **Make primary** in the page's header are refused the same way when the
+source was changed elsewhere since the page last read it: nothing is saved, a notice says so,
+and the page loads their change. When one of them succeeds while you have unsaved changes on
+**Configuration**, the change is carried into them, so a later save keeps it.
 
 ## Source lifecycle
 
