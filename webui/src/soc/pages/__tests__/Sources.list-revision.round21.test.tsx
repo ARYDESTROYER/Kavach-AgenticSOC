@@ -127,7 +127,12 @@ function revisionServer() {
     });
     return { ok: true, sources: [...stored.values()].map((s) => ({ ...s })) };
   });
-  h.listSources.mockImplementation(async () => ({ sources: [...stored.values()].map((s) => ({ ...s, can_browse: true })) }));
+  // A list read takes a moment, as a real one does, so the table is drawn (its loading rows)
+  // before the sources arrive; `listed` waits for the sources themselves (NP-LIST-V1-2).
+  h.listSources.mockImplementation(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    return { sources: [...stored.values()].map((s) => ({ ...s, can_browse: true })) };
+  });
   return {
     bodies,
     stored: (id: string) => stored.get(id) as SourceInstance,
@@ -159,8 +164,15 @@ function renderList() {
 const sentence = (refused: string) =>
   `${refused}. Someone changed this source after the list loaded, so nothing was saved. The list is reloading; check it and try again.`;
 
+/**
+ * The list once its first read has landed. The table is drawn while that read is in flight
+ * (its loading rows), so this waits for a source's row as well: only then has the list read the
+ * sources, and only then may a case change one elsewhere or look its rows up (NP-LIST-V1-2).
+ */
 async function listed() {
-  return screen.findByRole('table', { name: 'Sources' }, { timeout: 4000 });
+  const table = await screen.findByRole('table', { name: 'Sources' }, { timeout: 4000 });
+  await within(table).findByRole('link', { name: 'Prod ES' }, { timeout: 4000 });
+  return table;
 }
 
 async function bulk(label: 'Turn on' | 'Turn off', ids: string[]) {
