@@ -145,45 +145,23 @@ does not replace the version-matched Help Center bundled with the application.
 ## Release status
 
 Agentic SOC uses one promotion path: feature branches merge into **Testing**, and the
-accepted source tree promotes through a protected pull request to **`main` /
-Stable**. The current release uses SemVer `0.2.1`, the first patch of the 0.2 line; the source
-on `Testing` carries the next candidate, `0.2.2`, which is not tagged yet; compatible
-documentation uses the major.minor line `0.2`. The repository is `ARYDESTROYER/Kavach-AgenticSOC`,
-and the project is licensed under Apache-2.0.
+accepted source tree promotes through a protected pull request to **`main` / Stable**. The
+current release uses SemVer `0.2.1`, the first patch of the 0.2 line; the source on `Testing`
+carries the next candidate, `0.2.2`, which is not tagged yet. Compatible documentation uses
+the major.minor line `0.2`. The repository is `ARYDESTROYER/Kavach-AgenticSOC`, and the
+project is licensed under Apache-2.0.
 
-The repository uses `main` for accepted source and retains `Testing` for
-integration. Version 0.2.1 is Stable only when the exact accepted `main` commit has
-the immutable `v0.2.1` tag and matching signed/public artifacts and every canonical
-runtime acceptance gate passes: the v0.1.1 bootstrap, the Console update from 0.2.0 and
-the rollback to 0.2.0. Until then the last Stable release verified as installable is
-v0.1.1. Repository
-protections and the native Pages deployment remain
-administrator-controlled and must be verified independently before treating a
-branch, workflow run, or public URL as accepted. The immutable `v0.1.4` and
-`v0.1.5` tags are failed, non-installable publication records. Version `v0.1.9`
-is also non-installable: its constrained signed-plan check failed before Release
-publication. Version `v0.1.10` is immutable and non-installable: its signed-release
-workflow timed out during the emulated Web Console builder before the complete
-artifact set or GitHub Release existed. Version 0.1.11 completed image and plan
-verification but failed during post-verification cleanup before its GitHub Release
-or canonical assets were published. Version 0.1.12 completed the entire public,
-signed publication, but canonical v0.1.1 bootstrap failed closed before application
-mutation because matching absent legacy state-schema labels were normalized
-asymmetrically. It is bootstrap-blocked and not an installation source. The 0.1.13
-candidate was never tagged; its correction is folded into 0.2.0. The `v0.2.0` tag and its
-signed release were published on 2026-12-02; its canonical runtime acceptance is still
-open.
-Read [Agentic SOC 0.2.2](releases/0.2.2.md), [Agentic SOC 0.2.1](releases/0.2.1.md),
-[Agentic SOC 0.2.0](releases/0.2.0.md),
-[the unpublished 0.1.13 candidate](releases/0.1.13.md),
-[the 0.1.12 bootstrap-blocked publication record](releases/0.1.12.md),
-[the 0.1.11 failed-publication record](releases/0.1.11.md),
-[the 0.1.10 failed-publication record](releases/0.1.10.md),
-[the 0.1.9 failed-publication record](releases/0.1.9.md),
-[the 0.1.8 bootstrap-blocked publication record](releases/0.1.8.md),
-[the 0.1.7 bootstrap-blocked publication record](releases/0.1.7.md),
-[the 0.1.6 bootstrap-blocked publication record](releases/0.1.6.md),
-[the 0.1.5 failed-publication record](releases/0.1.5.md),
-[the 0.1.4 failed-publication record](releases/0.1.4.md),
-[release channels and versioning](releases/channels.md), and
-[known limitations](releases/known-limitations.md) before deployment.
+| Question | Where it stands |
+| --- | --- |
+| When is a release Stable? | When the exact accepted `main` commit carries its immutable tag (`v0.2.1` for 0.2.1) with matching signed public artifacts |
+| When is it installable? | Once its canonical runtime acceptance passes; for 0.2.1, the v0.1.1 bootstrap, the Console update from 0.2.0 and the rollback to 0.2.0 |
+| Which Stable release is verified as installable? | v0.1.1, until a later release passes that acceptance |
+| What about 0.2.0? | The `v0.2.0` tag and its signed release were published on 2026-12-02; its canonical runtime acceptance is still open |
+| What about the earlier tags? | The tags from 0.1.4 to 0.1.12 are failed or bootstrap-blocked records, never installation sources, and 0.1.13 was never tagged; [the 0.1 line](releases/0.1.md) lists each with its own record |
+
+Repository protections and the native Pages deployment remain administrator-controlled and
+must be verified independently before treating a branch, workflow run, or public URL as
+accepted. Before deployment, read [Agentic SOC 0.2.2](releases/0.2.2.md),
+[Agentic SOC 0.2.1](releases/0.2.1.md), [Agentic SOC 0.2.0](releases/0.2.0.md),
+[release channels and versioning](releases/channels.md) and
+[known limitations](releases/known-limitations.md).
