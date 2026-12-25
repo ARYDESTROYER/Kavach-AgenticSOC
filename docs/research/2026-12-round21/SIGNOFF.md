@@ -156,3 +156,24 @@ defect (`INT.md` sections 11 and 12). Rulings on what stayed open:
 | I27 | The `heading-order` reading on an open save-failure alert (`AlertTitle` is an `h5`) goes to ROADMAP, as I14 did. It is a best-practice rule, not a WCAG criterion, and the component predates Round 21. |
 | I28 | The Knowledge route header reading (104 and 112 ms against 100, where the section 10 build reads the same in that hour) stays in `INT.md` only, as I15 did. |
 | I29 | REC takes the Severity screenshots from the browser recheck only if they show no address, port or path, and it records the I11 to I28 outcomes. Rules stays the only method until the G1 question is answered. |
+
+## Rulings on what the I17 to I28 tracks left open (2026-12-25)
+
+The three tracks merged at `229e66fd` with every gate and lane green (19,039 backend tests with
+one clock-dependent Round 20 failure, `test:strict` three times with no stderr, both rollback
+scenarios), and the browser recheck on `eb219c52` found no Round 21 defect (`INT.md` sections 13
+and 14). Rulings on what stayed open:
+
+| Id | Ruling |
+|---|---|
+| I30 | The edited draft overwrite on the source page (Round 19, found by the I19 work) is fixed before release. A Configuration save sends the revision its draft started from. The page's own header saves (Turn on, Turn off, Make primary) move that revision forward and carry their own change into an edited draft, so a later Configuration save never undoes them. A change anyone else makes while a draft is edited is refused as a conflict with the existing alert, and that alert's Reload re-seeds the draft. A test covers each of the three paths. |
+| I31 | VSRC2-1. The saved reading survives a remount inside the save window: the sources list the page and the Sources list read is patched with the saved source (keeping `can_browse`) before the reload. A test remounts between two saves with the reload pending, and the Sources list shows the saved name in the window. |
+| I32 | VSRC2-2. The Console cannot know the stored order of numeral keys, because a parsed JSON object lists integer-like keys first. The golden table's comment says numeral key order is not pinned and why; the usable, held and savedBoth decisions do not depend on order. No code change. |
+| I33 | VSRC1-3. A severity value too large for a float answers `422 source_severity_map_invalid`, never 500: the value check refuses it before converting it. The golden table gains the case. |
+| I34 | The two Round 19 source page observations from the browser recheck are fixed: the saved toast names the source by its saved name, and the page's save bar takes the toast clearance, so toasts and the tour offer never cover its buttons. |
+| I35 | V2-FLAKE-1. The Runbooks trials cases wait inside each case for the lazy Trials panel, or load its chunk once before the file, and a sweep finds every other first-render lazy chunk of the same shape. `npm run test:strict` then reads no stderr in three runs in a row. V2-FLAKE-2: the FIX as-built paragraph says the no-drain results were taken one case at a time and names the cases that warn only without the drain. |
+| I36 | The clock-dependent Demo hunt test (Round 20) reads the same at every hour: it turns the Demo on at a fixed instant or picks a lead that kept its events. A run with the clock set at every half hour of a day proves it. The product is not changed unless it is wrong. |
+| I37 | The three Console cases that run close to Vitest's 5 s limit under load (the Hunts Schedule axe case, and CaseDetail structure's "opens every tab" and "Alt+5 opens Activity") are made faster where a cheap cause exists; otherwise each gets an explicit 15 s timeout with a comment saying why. A timeout is not an assertion. |
+| I38 | The tests that fail only under the flake worker's scheduler accelerant stay recorded in `INT.md`. The accelerant is not a CI condition, and none of them failed in a strict run. |
+| I39 | I22 (c) is met in part. REC adds the known limitation in words that hold for both idle readings (`INT.md` sections 13.8 and 14), and `RBS/AS-BUILT.md` section 44 is corrected to claim no more than those readings show. ROADMAP gains `gc.freeze()` after start-up, compiled forms kept only for content seen twice, the `AlertTitle` heading level (I27) and the Explain hover line region (I14). |
+| I40 | REC follows I30 to I37. It first merges `origin/Testing` (0.2.1 re-dated to 2026-12-23, #164) into the round branch and takes Testing's 0.2.1 records. It then writes the records PLAN 5.11 lists, with I16, I29 and `INT.md` sections 8, 11.8, 13.10 and 14. The What's new update id is `0.2.2.2026-12-r21`, after `0.2.1.2026-12-r20`. Rules stays the only method that can be chosen until the G1 question is answered, and no record says otherwise. |
