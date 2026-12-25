@@ -21,6 +21,7 @@ import { sourceRefusal } from '@/lib/api-sources';
 import type { ConnectorManifest, SourceHealthRow, SourceInstance } from '@/lib/types';
 import { LoadingGlyph } from '@/design-system/loading';
 import { DemoNotice } from '@/soc/components/DemoNotice';
+import { useToastClearance } from '@/soc/hooks/useToastClearance';
 import { canBePrimary } from '@/soc/pages/sources-primary';
 import { Alert, AlertDescription, AlertTitle } from '@/ui/alert';
 import { Button } from '@/ui/button';
@@ -111,6 +112,10 @@ export function ConfigurationTab({
   const [refusal, setRefusal] = React.useState<{ message: string; findings: string[]; remediation: string | null } | null>(null);
   const [failure, setFailure] = React.useState<string | null>(null);
   const [testOpen, setTestOpen] = React.useState(false);
+  // Ruling I34: the bottom toasts (and the tour offer, a toast too) stack above the save bar
+  // instead of covering Discard changes, Test changes and Save, as every StickySaveBar does.
+  const saveBarRef = React.useRef<HTMLDivElement>(null);
+  useToastClearance(saveBarRef, !readOnly);
   const problems = draftProblems(draft, manifest, source.configured_secrets ?? [], source.config, sources);
   const portError = showValidation ? problems.find((p) => p.field === 'port')?.sentence ?? null : null;
   const primaryAllowed = canBePrimary(source, manifest);
@@ -134,7 +139,8 @@ export function ConfigurationTab({
       const existing = started === (source.updated_at ?? null) ? source : { ...source, updated_at: started ?? undefined };
       const response = await saveDraft(draft, manifest, { existing });
       const updated = response.sources?.find((s) => s.id === source.id) ?? null;
-      const label = source.display_name || source.id;
+      // Ruling I34: the name the source was saved with (after a rename, the new one).
+      const label = updated?.display_name || draft.displayName.trim() || manifest.display_name || source.id;
       toast.success(response.key_check?.sentence ? `'${label}' saved. ${response.key_check.sentence}` : `'${label}' saved`);
       setShowValidation(false);
       onSaved(updated);
@@ -259,7 +265,11 @@ export function ConfigurationTab({
 
       {!readOnly ? (
         // The save bar is one sticky, opaque hairline bar (ui-standard "Forms"), as Settings' is.
-        <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-2 rounded-lg border border-border bg-card px-3 py-2.5 shadow-sm">
+        <div
+          ref={saveBarRef}
+          data-testid="source-save-bar"
+          className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-2 rounded-lg border border-border bg-card px-3 py-2.5 shadow-sm"
+        >
           <p className="mr-auto text-sm text-muted-foreground" aria-live="polite">
             {dirty ? 'Unsaved changes' : 'No unsaved changes'}
           </p>

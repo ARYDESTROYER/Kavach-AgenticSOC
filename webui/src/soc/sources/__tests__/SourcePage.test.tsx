@@ -52,6 +52,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
+import { TOAST_CLEARANCE_VAR } from '@/soc/hooks/useToastClearance';
 import { RouterProvider } from '@/soc/router';
 import SourcePage from '../SourcePage';
 import { ELASTIC, SYSLOG, WINDOWS } from './preset-fixtures';
@@ -936,5 +937,78 @@ describe('SourcePage, straight after a save (I19)', () => {
     expect(server.bodies[0]).toHaveProperty('expected_updated_at', PULL.updated_at);
     expect(await screen.findByText('Someone changed this source after you opened it.')).toBeInTheDocument();
     expect(server.current()).toMatchObject({ display_name: 'Renamed by someone else', enabled: false });
+  });
+});
+
+describe('SourcePage, the saved toast and the save bar (I34)', () => {
+  afterEach(() => {
+    vi.mocked(api.upsertSource).mockReset();
+    document.documentElement.style.removeProperty(TOAST_CLEARANCE_VAR);
+  });
+
+  it('names the source by the name it was saved with', async () => {
+    saveMock.mockImplementation(async (body: Record<string, unknown>) => ({
+      ok: true,
+      sources: [{ ...PULL, display_name: body.display_name as string, updated_at: '2026-12-24T10:00:01.000001+00:00' }],
+    }));
+    await renderPage({ tab: 'configuration', reload: vi.fn(() => new Promise<void>(() => undefined)) });
+    vi.mocked(toast.success).mockClear();
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Prod ES renamed' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    expect(toast.success).toHaveBeenCalledWith("'Prod ES renamed' saved");
+    // A second rename in the save window: the toast names the newest name, never the one before.
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Prod ES renamed again' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+    expect(toast.success).toHaveBeenLastCalledWith("'Prod ES renamed again' saved");
+  });
+
+  /** Places the source page's save bar at `top`, `height` px tall (jsdom has no layout). */
+  function placeSaveBar(top: number, height: number) {
+    const base = HTMLElement.prototype.getBoundingClientRect;
+    return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.matches('[data-testid="source-save-bar"]')) return DOMRect.fromRect({ x: 0, y: top, width: 1000, height });
+      return base.call(this);
+    });
+  }
+
+  it('lifts the bottom toasts above the save bar while it sits where they are, and drops the lift when the page goes', async () => {
+    const spy = placeSaveBar(window.innerHeight - 56, 56);
+    try {
+      const { unmount } = await renderPage({ tab: 'configuration' });
+      expect(screen.getByTestId('source-save-bar')).toContainElement(screen.getByRole('button', { name: 'Save' }));
+      // The toaster (and the tour offer, a toast in it) is lifted by the bar's height.
+      expect(document.documentElement.style.getPropertyValue(TOAST_CLEARANCE_VAR)).toBe('56px');
+      unmount();
+      expect(document.documentElement.style.getPropertyValue(TOAST_CLEARANCE_VAR)).toBe('');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('adds no lift while the bar sits above the toasts, and none for a reader with no save bar', async () => {
+    const spy = placeSaveBar(200, 56);
+    try {
+      const { unmount } = await renderPage({ tab: 'configuration' });
+      expect(screen.getByTestId('source-save-bar')).toBeInTheDocument();
+      expect(document.documentElement.style.getPropertyValue(TOAST_CLEARANCE_VAR)).toBe('');
+      unmount();
+    } finally {
+      spy.mockRestore();
+    }
+    const low = placeSaveBar(window.innerHeight - 56, 56);
+    try {
+      perms.current = new Set(['sources:read', 'cases:read']);
+      await renderPage({ tab: 'configuration' });
+      expect(screen.queryByTestId('source-save-bar')).toBeNull();
+      expect(document.documentElement.style.getPropertyValue(TOAST_CLEARANCE_VAR)).toBe('');
+    } finally {
+      low.mockRestore();
+    }
   });
 });
