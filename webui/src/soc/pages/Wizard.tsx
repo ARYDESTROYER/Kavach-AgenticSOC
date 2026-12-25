@@ -1086,7 +1086,8 @@ function SourcesStep({
         config: (source.config as Record<string, unknown>) || {},
         ...(source.updated_at ? { expected_updated_at: source.updated_at } : {}),
       };
-      let saved: Awaited<ReturnType<typeof api.upsertSource>>;
+      const name = source.display_name || properName(source.source_type);
+      let saved: Awaited<ReturnType<typeof api.upsertSource>> | null = null;
       try {
         saved = await api.upsertSource(body);
       } catch (nextError) {
@@ -1096,31 +1097,21 @@ function SourcesStep({
           return;
         }
         // Ruling I41 (NP-LIST-V1-3): nothing was saved. The Sources list's sentence names the
-        // source, and the list is read again, so the row shows their change and the next Make
-        // primary is built on it. No error stays on the step asking for a reload already done.
-        const name = source.display_name || properName(source.source_type);
+        // source, and the list is read again below, so the row shows their change and the next
+        // Make primary is built on it. No error stays on the step asking for a reload already done.
         toast.error(changedSentence(`${name} was not made the primary source`));
-        try {
-          await refreshList();
-        } catch (listError) {
-          setChangedListTitle('The list didn’t refresh');
-          setChangedListError(listError);
-        }
-        return;
       }
       // The server answers 200 even when it keeps the source non-primary (B46), so the
       // returned list decides what the toast says.
-      if (primaryConfirmed(saved, source.id)) {
-        toast.success(
-          `${source.display_name || properName(source.source_type)} is now the primary source`,
-        );
-      } else {
-        toast.warning(PRIMARY_PULL_ONLY);
+      if (saved) {
+        if (primaryConfirmed(saved, source.id)) toast.success(`${name} is now the primary source`);
+        else toast.warning(PRIMARY_PULL_ONLY);
       }
       try {
         await refreshList();
       } catch (nextError) {
-        // The write went through: say only that the list did not reload.
+        // The write went through, or was refused and saved nothing: say only that the list did
+        // not reload.
         setChangedListTitle('The list didn’t refresh');
         setChangedListError(nextError);
       }

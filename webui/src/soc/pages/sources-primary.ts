@@ -43,16 +43,13 @@ export function primaryConfirmed(
 
 /**
  * Ruling I41: true when a list's save of a source was refused because someone changed the
- * source after the list read it (`409 source_changed`). The code is read here rather than with
- * `sourceRefusal` (`@/lib/api-sources`), which stays off the entry chunk; the wizard is an entry
- * module.
+ * source after the list read it (`409 source_changed`; the server sends that code with no other
+ * status). The code is read here rather than with `sourceRefusal` (`@/lib/api-sources`), which
+ * stays off the entry chunk; the wizard is an entry module, so the check is kept short.
  */
-export function changedElsewhere(error: unknown): boolean {
-  if (!(error instanceof ApiError) || error.status !== 409) return false;
-  const body = error.body as { detail?: unknown } | undefined;
-  const detail = body && typeof body === 'object' ? body.detail : undefined;
-  return Boolean(detail && typeof detail === 'object' && (detail as { code?: unknown }).code === 'source_changed');
-}
+export const changedElsewhere = (error: unknown): boolean =>
+  error instanceof ApiError &&
+  (error.body as { detail?: { code?: unknown } | null } | null | undefined)?.detail?.code === 'source_changed';
 
 /**
  * Ruling I41: what a list says of a save it refused that way, in the source page's words for its
