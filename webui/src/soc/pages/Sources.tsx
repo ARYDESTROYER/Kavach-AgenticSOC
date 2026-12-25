@@ -142,12 +142,32 @@ export default function Sources(props: SourcesProps) {
   );
 }
 
+/** A saved source put in the list before its reload lands, and the revisions it replaced. */
+interface PatchedSource {
+  source: SourceInstance;
+  replaced: Set<string>;
+}
+
+/** The list with each patched source in place, and no other source still marked primary. */
+function withPatched(list: SourceInstance[], kept: SourceInstance[]): SourceInstance[] {
+  if (!kept.length) return list;
+  const byId = new Map(kept.map((s) => [s.id, s]));
+  const primary = kept.some((s) => s.is_primary);
+  return list.map((s) => byId.get(s.id) ?? (primary && s.is_primary ? { ...s, is_primary: false } : s));
+}
+
 /** The list data, loaded once for the list and the source page alike. */
 function useSourcesData() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<unknown>(null);
   const [connectors, setConnectors] = React.useState<ConnectorManifest[]>([]);
   const [sources, setSources] = React.useState<SourceInstance[]>([]);
+  // Ruling I31: a source a save returned is put in the list at once, before the save's list
+  // reload lands, so a source page opened again in that window (or after the reload failed)
+  // and this list read the saved source. A read that lands still showing a revision a save
+  // replaced (one that started before the save) keeps the saved source in its place; any
+  // other revision (the saved one, or someone else's newer change) is read as it is.
+  const patched = React.useRef(new Map<string, PatchedSource>());
   const [health, setHealth] = React.useState<Record<string, SourceHealthRow>>({});
   const [coverage, setCoverage] = React.useState<SourceCoverage | null>(null);
   const [undeclared, setUndeclared] = React.useState<Set<string>>(() => new Set());
@@ -174,9 +194,15 @@ function useSourcesData() {
       ]);
       const map: Record<string, SourceHealthRow> = {};
       for (const row of healthRes.sources) map[row.source_id] = row;
+      const kept: SourceInstance[] = [];
+      for (const [id, entry] of patched.current) {
+        const listed = src.sources.find((s) => s.id === id);
+        if (listed?.updated_at && entry.replaced.has(listed.updated_at)) kept.push(entry.source);
+        else patched.current.delete(id);
+      }
       // One frame: everything the list shows lands together.
       setConnectors(conns.connectors);
-      setSources(src.sources);
+      setSources(withPatched(src.sources, kept));
       setHealth(map);
       setCoverage(coverageRes);
       setUndeclared(new Set((routing?.undeclared ?? []).map((u) => u.source_id)));
@@ -190,7 +216,20 @@ function useSourcesData() {
   React.useEffect(() => {
     void load();
   }, [load]);
-  return { loading, error, connectors, sources, setSources, health, coverage, undeclared, routingMode, load };
+  /** Puts the source a save returned in the list (keeping the list's `can_browse`, which a save
+   * answer does not carry and a save never changes), before the reload that follows the save. */
+  const patchSource = React.useCallback((saved: SourceInstance) => {
+    setSources((prev) => {
+      const listed = prev.find((s) => s.id === saved.id);
+      if (!listed) return prev;
+      const replaced = new Set(patched.current.get(saved.id)?.replaced ?? []);
+      if (listed.updated_at && listed.updated_at !== saved.updated_at) replaced.add(listed.updated_at);
+      const next = saved.can_browse === undefined && listed.can_browse !== undefined ? { ...saved, can_browse: listed.can_browse } : saved;
+      patched.current.set(saved.id, { source: next, replaced });
+      return withPatched(prev, [next]);
+    });
+  }, []);
+  return { loading, error, connectors, sources, setSources, health, coverage, undeclared, routingMode, load, patchSource };
 }
 
 /**
@@ -224,6 +263,7 @@ function SourcesRoute(props: SourcesProps) {
           connectors={data.connectors}
           health={data.health}
           reload={data.load}
+          onSourceSaved={data.patchSource}
           loading={data.loading && data.sources.length === 0}
         />
       </React.Suspense>

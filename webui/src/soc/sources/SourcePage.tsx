@@ -20,7 +20,7 @@ import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
 import { getEventsRouting } from '@/lib/api-events-routing';
-import { getSourceInsights, getSourceTestReport, runSourceTestGroup } from '@/lib/api-sources';
+import { getSourceInsights, getSourceTestReport, runSourceTestGroup, sourceRefusal, type SourceSaveRequest } from '@/lib/api-sources';
 import type { ConnectorManifest, EventsRoutingSummary, SourceHealthRow, SourceInstance } from '@/lib/types';
 import type { SourceInsights, SourceTestReport } from '@/lib/types-sources';
 import { StatusDot } from '@/design-system/status-dot';
@@ -70,6 +70,11 @@ export interface SourcePageProps {
   health: Record<string, SourceHealthRow>;
   /** Reload the list data (sources and health) after a change. */
   reload: () => Promise<void> | void;
+  /**
+   * Ruling I31: puts the source a save returned in the list the page and the Sources list read,
+   * before the reload, so the saved reading survives the page being opened again in that window.
+   */
+  onSourceSaved?: (saved: SourceInstance) => void;
   loading: boolean;
 }
 
@@ -80,7 +85,7 @@ const LEAVE = {
   cancelLabel: 'Keep editing',
 };
 
-export default function SourcePage({ sourceId, tab, sources, connectors, health, reload, loading }: SourcePageProps) {
+export default function SourcePage({ sourceId, tab, sources, connectors, health, reload, onSourceSaved, loading }: SourcePageProps) {
   const source = sources.find((s) => s.id === sourceId) ?? null;
   const navigate = useNavigateOptional();
   if (!source) {
@@ -118,6 +123,7 @@ export default function SourcePage({ sourceId, tab, sources, connectors, health,
       health={health[source.id]}
       tabWord={tab}
       reload={reload}
+      patchList={onSourceSaved}
       sources={sources}
     />
   );
@@ -142,9 +148,9 @@ function listedIsOlder(listed: SourceInstance, reading: SavedReading): boolean {
  * Ruling I19: the source the page reads. The page reads its list of sources again after a save,
  * so until that read lands (or when it fails, or when a slower earlier read lands after it) the
  * list still shows the source the save replaced. Straight after a save the page reads the source
- * the save returned instead, so "Unsaved changes", the leave guard and the next save's expected
- * revision (`expected_updated_at`) read it and a second save in that window is not refused as a
- * conflict. Once the list shows any other source (the saved one, or a newer change someone else
+ * the save returned instead, so "Unsaved changes", the leave guard and the draft's seed (with the
+ * revision the next save sends as `expected_updated_at`, ruling I30) read it and a second save in
+ * that window is not refused as a conflict. Once the list shows any other source (the saved one, or a newer change someone else
  * made) the list is read again. `saved` takes what a save returned (`null` when the response did
  * not carry the source, which leaves the list to be read).
  */
@@ -173,6 +179,7 @@ function SourcePageBody({
   health,
   tabWord,
   reload,
+  patchList,
   sources,
 }: {
   source: SourceInstance;
@@ -180,6 +187,7 @@ function SourcePageBody({
   health?: SourceHealthRow;
   tabWord?: string;
   reload: () => Promise<void> | void;
+  patchList?: (saved: SourceInstance) => void;
   sources: SourceInstance[];
 }) {
   // Ruling I19: straight after a save, the source the save returned until the list reload lands.
@@ -236,20 +244,36 @@ function SourcePageBody({
   const seed = React.useMemo(() => (manifest ? draftFrom(manifest, source) : null), [manifest, source]);
   const [draft, setDraft] = React.useState<SourceDraft | null>(seed);
   const seedKey = draftKey(seed);
-  // The seed the draft was last reset from: a draft that still reads it is unedited.
-  const lastSeed = React.useRef(seedKey);
+  const revision = source.updated_at ?? null;
+  // Where the draft started: the seed it was last reset from (a draft that still reads it is
+  // unedited) and the revision of that source, which a Configuration save sends as
+  // `expected_updated_at` (ruling I30), so a change someone else saved while the draft was
+  // edited is refused as a conflict instead of written over.
+  const base = React.useRef<{ key: string; revision: string | null }>({ key: seedKey, revision });
   const dirty = Boolean(draft && seed) && draftKey(draft) !== seedKey;
   // A fresh read of the source re-seeds the draft unless someone has edited it since the last
   // seed (VSRC1-2). The draft is compared with that previous seed, not the new one, so an
-  // unedited draft follows the list: after a header save, someone else's change, or a
-  // conflict's Reload, the fields read the source the header reads and a later save never
-  // writes the old values back. A layout effect, so "Unsaved changes" never flashes in between.
+  // unedited draft follows the list, its revision too: after a header save, someone else's
+  // change, or a conflict's Reload, the fields read the source the header reads and a later
+  // save never writes the old values back. An edited draft keeps its edits and the revision it
+  // started from, until it reads as the fresh source does (nothing of theirs left to write
+  // over). A layout effect, so "Unsaved changes" never flashes in between.
   React.useLayoutEffect(() => {
-    if (seedKey === lastSeed.current) return;
-    const previous = lastSeed.current;
-    lastSeed.current = seedKey;
-    setDraft((current) => (draftKey(current) === previous ? seed : current));
-  }, [seedKey, seed]);
+    const was = base.current;
+    if (seedKey === was.key && revision === was.revision) return;
+    const current = draftKey(draft);
+    if (current === was.key || current === seedKey) {
+      base.current = { key: seedKey, revision };
+      if (current !== seedKey) setDraft(seed);
+    } else {
+      base.current = { key: seedKey, revision: was.revision };
+    }
+  }, [seedKey, seed, revision, draft]);
+  /** The draft starts again from the source the page reads (Discard, Reload, Leave). */
+  const reseed = () => {
+    base.current = { key: seedKey, revision };
+    setDraft(seed);
+  };
   useUnsavedChanges(dirty && canManage && !demo);
   useNavigationBlocker(dirty && canManage && !demo, LEAVE);
   // The page header's back link stays on this route (`#/sources`), which the router's guard
@@ -299,10 +323,11 @@ function SourcePageBody({
   // Header actions.
   const [busy, setBusy] = React.useState(false);
   const [confirmRemove, setConfirmRemove] = React.useState(false);
-  const upsert = async (patch: Partial<SourceInstance>, ok: string) => {
+  /** `refused` begins the sentence a refusal shows ("Prod ES was not turned off"). */
+  const upsert = async (patch: Partial<SourceInstance>, ok: string, refused: string) => {
     setBusy(true);
     try {
-      const saved = await api.upsertSource({
+      const body: SourceSaveRequest = {
         id: source.id,
         source_type: source.source_type,
         display_name: source.display_name,
@@ -310,26 +335,49 @@ function SourcePageBody({
         is_primary: patch.is_primary ?? source.is_primary,
         ingest_mode: source.ingest_mode ?? null,
         config: (source.config as Record<string, unknown>) || {},
-      });
+        // VSRC3-1 (ruling I30): the save is built on the source the page reads, so it sends that
+        // revision; a change someone else saved that the page has not read yet is refused
+        // (409 `source_changed`) instead of written over.
+        ...(source.updated_at ? { expected_updated_at: source.updated_at } : {}),
+      };
+      const saved = await api.upsertSource(body);
       if (patch.is_primary && !primaryConfirmed(saved, source.id)) toast.warning(PRIMARY_PULL_ONLY);
       else toast.success(ok);
       // Ruling I19 for the header's saves too (VSRC1-1): the page reads the source this save
-      // returned until the list reload lands, so the next Configuration save carries its
-      // revision. An unedited draft takes the saved source; an edited one keeps its edits and
-      // takes what this action saved (Turned on, Primary source), so a later save never undoes it.
+      // returned until the list reload lands. An unedited draft takes the saved source; an
+      // edited one keeps its edits and takes what this action saved (Turned on, Primary
+      // source), so a later save never undoes it. Ruling I30: the draft's revision moves to the
+      // one this save returned only when the save was built on the source the draft started
+      // from; after someone else's change the draft keeps its older revision, so its save is
+      // still refused as a conflict.
       const updated = saved.sources?.find((s) => s.id === source.id) ?? null;
       rememberSaved(updated);
+      // Ruling I31: the list holds the saved source before its reload lands.
+      if (updated) patchList?.(updated);
       if (updated && manifest) {
         const fresh = draftFrom(manifest, updated);
-        const base = lastSeed.current;
-        lastSeed.current = draftKey(fresh);
+        const was = base.current;
+        const builtOn = (source.updated_at ?? null) === was.revision;
+        base.current = { key: draftKey(fresh), revision: builtOn ? (updated.updated_at ?? null) : was.revision };
         setDraft((current) =>
-          !current || draftKey(current) === base ? fresh : { ...current, enabled: fresh.enabled, isPrimary: fresh.isPrimary },
+          !current || draftKey(current) === was.key ? fresh : { ...current, enabled: fresh.enabled, isPrimary: fresh.isPrimary },
         );
       }
       await reload();
-    } catch {
-      toast.error('Could not change the source');
+    } catch (error) {
+      if (sourceRefusal(error)?.code !== 'source_changed') {
+        toast.error('Could not change the source');
+        return;
+      }
+      // Nothing was saved. The page reads the list again: an unedited draft follows their
+      // change (VSRC1-2), an edited one keeps its edits and the revision it started from, so its
+      // save shows the conflict alert.
+      toast.error(`${refused}. Someone changed this source after you opened it, so nothing was saved. Their change is loading now; check it and try again.`);
+      try {
+        await reload();
+      } catch {
+        // The list shows its own load error.
+      }
     } finally {
       setBusy(false);
     }
@@ -376,7 +424,10 @@ function SourcePageBody({
   if (canManage && !demo) {
     if (!source.is_primary && manifest && canBePrimary(source, manifest)) {
       menuItems.push(
-        <DropdownMenuItem key="primary" onSelect={() => void upsert({ is_primary: true }, `${name} is now the primary source`)}>
+        <DropdownMenuItem
+          key="primary"
+          onSelect={() => void upsert({ is_primary: true }, `${name} is now the primary source`, `${name} was not made the primary source`)}
+        >
           <Star className="size-4" aria-hidden /> Make primary
         </DropdownMenuItem>,
       );
@@ -391,7 +442,8 @@ function SourcePageBody({
             toast.error(`${name} was not turned on. ${conflict.sentence}`);
             return;
           }
-          void upsert({ enabled: source.enabled === false }, source.enabled === false ? `${name} turned on` : `${name} turned off`);
+          const on = source.enabled === false;
+          void upsert({ enabled: on }, on ? `${name} turned on` : `${name} turned off`, on ? `${name} was not turned on` : `${name} was not turned off`);
         }}
       >
         <Power className="size-4" aria-hidden /> {source.enabled === false ? 'Turn on' : 'Turn off'}
@@ -540,19 +592,23 @@ function SourcePageBody({
                       draft={draft}
                       setDraft={setDraft}
                       dirty={dirty}
-                      onDiscard={() => setDraft(seed)}
+                      expectedRevision={() => base.current.revision}
+                      onDiscard={reseed}
                       onSaved={(updated) => {
                         rememberSaved(updated);
+                        if (updated) patchList?.(updated);
                         if (updated && manifest) {
                           const fresh = draftFrom(manifest, updated);
-                          lastSeed.current = draftKey(fresh);
+                          base.current = { key: draftKey(fresh), revision: updated.updated_at ?? null };
                           setDraft(fresh);
                         }
                         void reload();
                         void loadInsights();
                       }}
                       onReload={() => {
-                        setDraft(seed);
+                        // The conflict's Reload: the draft starts again from the source the page
+                        // reads now, and again from the fresh one once the list reload lands.
+                        reseed();
                         void reload();
                       }}
                       canManage={canManage}
@@ -585,7 +641,7 @@ function SourcePageBody({
         cancelLabel={LEAVE.cancelLabel}
         onConfirm={() => {
           setPendingBack(false);
-          setDraft(seed);
+          reseed();
           navigate('sources');
         }}
       />

@@ -800,6 +800,10 @@ def severity_key(value: Any) -> str | None:
 def _map_value(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
+    # Ruling I33: an integer outside 0 to 1000 is refused before it is converted, so a JSON
+    # integer too large for a float (400 digits) reads as unusable, never an OverflowError.
+    if isinstance(value, int) and not 0 <= value <= SEVERITY_MAP_MAX_VALUE:
+        return None
     number = float(value)
     if number != number or not 0.0 <= number <= SEVERITY_MAP_MAX_VALUE:
         return None

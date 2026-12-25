@@ -52,6 +52,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
+import { TOAST_CLEARANCE_VAR } from '@/soc/hooks/useToastClearance';
 import { RouterProvider } from '@/soc/router';
 import SourcePage from '../SourcePage';
 import { ELASTIC, SYSLOG, WINDOWS } from './preset-fixtures';
@@ -554,10 +555,11 @@ describe('SourcePage, straight after a save (I19)', () => {
 
   /**
    * The Configuration tab saves through `saveSourceAtomic` (`bodies`), the header's Turn on,
-   * Turn off and Make primary through `api.upsertSource` (`headerBodies`, which sends no
-   * revision). Both store the source and give it a new revision, and answer as
-   * `POST /api/sources` does, without the server-computed `can_browse` that `GET /api/sources`
-   * adds; `current()` is the source as the list reads it, and `change` is someone else's save.
+   * Turn off and Make primary through `api.upsertSource` (`headerBodies`). Both keep the revision
+   * check (a sent `expected_updated_at` other than the stored one answers 409), store the source
+   * and give it a new revision, and answer as `POST /api/sources` does, without the
+   * server-computed `can_browse` that `GET /api/sources` adds; `current()` is the source as the
+   * list reads it, and `change` is someone else's save.
    */
   function revisionServer(initial: SourceInstance) {
     const { can_browse: browse, ...first } = initial;
@@ -588,8 +590,12 @@ describe('SourcePage, straight after a save (I19)', () => {
       return store(body);
     });
     vi.mocked(api.upsertSource).mockImplementation(async (body) => {
-      headerBodies.push(body as unknown as Record<string, unknown>);
-      return store(body as unknown as Record<string, unknown>);
+      const sent = body as unknown as Record<string, unknown>;
+      headerBodies.push(sent);
+      if (sent.expected_updated_at !== undefined && sent.expected_updated_at !== stored.updated_at) {
+        throw new ApiError(409, 'changed', { detail: { code: 'source_changed', message: CHANGED, updated_at: stored.updated_at } });
+      }
+      return store(sent);
     });
     const change = (patch: Partial<SourceInstance>) => {
       stored = { ...stored, ...patch, updated_at: '2026-12-24T11:00:00.000001+00:00' };
@@ -803,5 +809,296 @@ describe('SourcePage, straight after a save (I19)', () => {
     expect(server.bodies[1]).toHaveProperty('expected_updated_at', '2026-12-24T11:00:00.000001+00:00');
     expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
     expect(server.current().display_name).toBe('Mine after reload');
+  });
+
+  /* Ruling I30: a Configuration save sends the revision its draft started from. */
+
+  it("refuses a save after someone else's change lands while the draft is edited, and Reload re-seeds the draft (I30)", async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn().mockResolvedValue(undefined);
+    const props = { sourceId: 'es-1', tab: 'configuration', connectors: [ES, HOOK], health: HEALTH, reload, loading: false };
+    const { rerender } = await renderPage({ ...props, sources: [PULL, PUSH] });
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Mine' } });
+    // Someone else renames the source and turns it off; the list read lands while the draft is edited.
+    const theirs = server.change({ display_name: 'Renamed by someone else', enabled: false });
+    await act(async () => {
+      rerender(<SourcePage {...props} sources={[{ ...theirs }, PUSH]} />);
+    });
+    expect(screen.getByLabelText('Display name')).toHaveValue('Mine');
+    expect(within(screen.getByTestId('source-page-header')).getByRole('heading', { level: 1 })).toHaveTextContent('Renamed by someone else');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    // The revision the draft started from, not theirs: the server refuses it.
+    expect(server.bodies[0]).toHaveProperty('expected_updated_at', PULL.updated_at);
+    expect(await screen.findByText('Someone changed this source after you opened it.')).toBeInTheDocument();
+    expect(server.current()).toMatchObject({ display_name: 'Renamed by someone else', enabled: false });
+    expect(screen.getByLabelText('Display name')).toHaveValue('Mine');
+    // Reload re-seeds the draft from the fresh source.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    });
+    expect(reload).toHaveBeenCalled();
+    expect(screen.getByLabelText('Display name')).toHaveValue('Renamed by someone else');
+    expect(toggle('Turned on')).not.toBeChecked();
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
+    await rename('Mine after reload');
+    await waitFor(() => expect(server.bodies).toHaveLength(2));
+    expect(server.bodies[1]).toMatchObject({ expected_updated_at: theirs.updated_at, enabled: false, display_name: 'Mine after reload' });
+    expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
+    expect(server.current()).toMatchObject({ display_name: 'Mine after reload', enabled: false });
+  });
+
+  it('keeps Turn off through an edited draft once its reload lands: the Configuration save stays off and is accepted (I30)', async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn().mockResolvedValue(undefined);
+    const props = { sourceId: 'es-1', tab: 'configuration', connectors: [ES, HOOK], health: HEALTH, reload, loading: false };
+    const { rerender } = await renderPage({ ...props, sources: [PULL, PUSH] });
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Prod ES renamed' } });
+    await headerAction('Turn off');
+    await waitFor(() => expect(server.headerBodies).toHaveLength(1));
+    expect(server.headerBodies[0]).toMatchObject({ enabled: false, display_name: 'Prod ES' });
+    // The header save's own reload lands with the source it saved.
+    await act(async () => {
+      rerender(<SourcePage {...props} sources={[{ ...server.current() }, PUSH]} />);
+    });
+    expect(screen.getByTestId('source-page-status')).toHaveTextContent('Disabled');
+    expect(toggle('Turned on')).not.toBeChecked();
+    expect(screen.getByLabelText('Display name')).toHaveValue('Prod ES renamed');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toMatchObject({ expected_updated_at: '2026-12-24T10:00:01.000001+00:00', enabled: false, display_name: 'Prod ES renamed' });
+    expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
+    expect(server.current()).toMatchObject({ display_name: 'Prod ES renamed', enabled: false });
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+  });
+
+  it('keeps Make primary through an edited draft once its reload lands: the Configuration save stays primary and is accepted (I30)', async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn().mockResolvedValue(undefined);
+    const props = { sourceId: 'es-1', tab: 'configuration', connectors: [ES, HOOK], health: HEALTH, reload, loading: false };
+    const { rerender } = await renderPage({ ...props, sources: [PULL, PUSH] });
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Prod ES renamed' } });
+    await headerAction('Make primary');
+    await waitFor(() => expect(server.headerBodies).toHaveLength(1));
+    await act(async () => {
+      rerender(<SourcePage {...props} sources={[{ ...server.current() }, PUSH]} />);
+    });
+    expect(toggle('Primary source')).toBeChecked();
+    expect(screen.getByLabelText('Display name')).toHaveValue('Prod ES renamed');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toMatchObject({ expected_updated_at: '2026-12-24T10:00:01.000001+00:00', is_primary: true, display_name: 'Prod ES renamed' });
+    expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
+    expect(server.current()).toMatchObject({ display_name: 'Prod ES renamed', is_primary: true });
+  });
+
+  it('takes the fresh revision once an edited draft reads as the fresh source does (I30)', async () => {
+    const server = revisionServer(PULL);
+    const props = { sourceId: 'es-1', tab: 'configuration', connectors: [ES, HOOK], health: HEALTH, reload: vi.fn(), loading: false };
+    const { rerender } = await renderPage({ ...props, sources: [PULL, PUSH] });
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Mine' } });
+    // Someone else saves the same name: nothing of theirs is left for the draft to write over.
+    const theirs = server.change({ display_name: 'Mine' });
+    await act(async () => {
+      rerender(<SourcePage {...props} sources={[{ ...theirs }, PUSH]} />);
+    });
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    await rename('Mine again');
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toHaveProperty('expected_updated_at', theirs.updated_at);
+    expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
+    expect(server.current().display_name).toBe('Mine again');
+  });
+
+  it("still refuses the save when the page's own Turn off follows someone else's change to an edited draft (I30)", async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn(() => new Promise<void>(() => undefined));
+    const props = { sourceId: 'es-1', tab: 'configuration', connectors: [ES, HOOK], health: HEALTH, reload, loading: false };
+    const { rerender } = await renderPage({ ...props, sources: [PULL, PUSH] });
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Mine' } });
+    const theirs = server.change({ display_name: 'Renamed by someone else' });
+    await act(async () => {
+      rerender(<SourcePage {...props} sources={[{ ...theirs }, PUSH]} />);
+    });
+    // Turn off is built on their source; it does not make the draft's older fields current.
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'More actions for Renamed by someone else' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Turn off' }));
+    await waitFor(() => expect(server.headerBodies).toHaveLength(1));
+    await waitFor(() => expect(toggle('Turned on')).not.toBeChecked());
+    expect(screen.getByLabelText('Display name')).toHaveValue('Mine');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toHaveProperty('expected_updated_at', PULL.updated_at);
+    expect(await screen.findByText('Someone changed this source after you opened it.')).toBeInTheDocument();
+    expect(server.current()).toMatchObject({ display_name: 'Renamed by someone else', enabled: false });
+  });
+
+  /*
+   * VSRC3-1 (ruling I30): the header's Turn on, Turn off and Make primary send the revision the
+   * page reads, so a change someone else saved that the page has not read yet is refused, never
+   * written over, and the page says so and reads the list again; an edited draft keeps its edits.
+   */
+
+  const REFUSED_OFF =
+    'Prod ES was not turned off. Someone changed this source after you opened it, so nothing was saved. Their change is loading now; check it and try again.';
+
+  it("refuses the page's own Turn off after someone else's unread change, keeps the edited draft, and the Configuration save is refused too (VSRC3-1)", async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn().mockResolvedValue(undefined);
+    const props = { sourceId: 'es-1', tab: 'configuration', connectors: [ES, HOOK], health: HEALTH, reload, loading: false };
+    const { rerender } = await renderPage({ ...props, sources: [PULL, PUSH] });
+    vi.mocked(toast.error).mockClear();
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Mine' } });
+    // Someone else renames the source; the page has not read it.
+    server.change({ display_name: 'Renamed by someone else' });
+    await headerAction('Turn off');
+    await waitFor(() => expect(server.headerBodies).toHaveLength(1));
+    expect(server.headerBodies[0]).toMatchObject({ expected_updated_at: PULL.updated_at, enabled: false, display_name: 'Prod ES' });
+    // Refused: their change stands, the page says so and reads the list again.
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(REFUSED_OFF));
+    expect(server.current()).toMatchObject({ display_name: 'Renamed by someone else', enabled: true });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Display name')).toHaveValue('Mine');
+    expect(toggle('Turned on')).toBeChecked();
+    // The list read lands with their change; the edited draft keeps its edits.
+    await act(async () => {
+      rerender(<SourcePage {...props} sources={[{ ...server.current() }, PUSH]} />);
+    });
+    expect(within(screen.getByTestId('source-page-header')).getByRole('heading', { level: 1 })).toHaveTextContent('Renamed by someone else');
+    expect(screen.getByLabelText('Display name')).toHaveValue('Mine');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    // The Configuration save still carries the revision the draft started from and is refused.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toHaveProperty('expected_updated_at', PULL.updated_at);
+    expect(await screen.findByText('Someone changed this source after you opened it.')).toBeInTheDocument();
+    expect(server.current()).toMatchObject({ display_name: 'Renamed by someone else', enabled: true });
+    // Reload re-seeds the draft from their source.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    });
+    expect(screen.getByLabelText('Display name')).toHaveValue('Renamed by someone else');
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+  });
+
+  it("refuses Make primary after someone else's unread change; once their change is read, the page's next Make primary is accepted (VSRC3-1)", async () => {
+    const server = revisionServer(PULL);
+    const reload = vi.fn().mockResolvedValue(undefined);
+    const props = { sourceId: 'es-1', tab: 'configuration', connectors: [ES, HOOK], health: HEALTH, reload, loading: false };
+    const { rerender } = await renderPage({ ...props, sources: [PULL, PUSH] });
+    vi.mocked(toast.error).mockClear();
+    vi.mocked(toast.success).mockClear();
+    server.change({ display_name: 'Renamed by someone else' });
+    await headerAction('Make primary');
+    await waitFor(() => expect(server.headerBodies).toHaveLength(1));
+    expect(server.headerBodies[0]).toMatchObject({ expected_updated_at: PULL.updated_at, is_primary: true });
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Prod ES was not made the primary source. Someone changed this source after you opened it, so nothing was saved. Their change is loading now; check it and try again.',
+      ),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(server.current().display_name).toBe('Renamed by someone else');
+    expect(server.current().is_primary).not.toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+    // Their change lands: the unedited draft follows it, and Make primary is built on their revision.
+    await act(async () => {
+      rerender(<SourcePage {...props} sources={[{ ...server.current() }, PUSH]} />);
+    });
+    expect(screen.getByLabelText('Display name')).toHaveValue('Renamed by someone else');
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'More actions for Renamed by someone else' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Make primary' }));
+    await waitFor(() => expect(server.headerBodies).toHaveLength(2));
+    expect(server.headerBodies[1]).toMatchObject({ expected_updated_at: '2026-12-24T11:00:00.000001+00:00', is_primary: true, display_name: 'Renamed by someone else' });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Renamed by someone else is now the primary source'));
+    expect(server.current()).toMatchObject({ display_name: 'Renamed by someone else', is_primary: true });
+  });
+});
+
+describe('SourcePage, the saved toast and the save bar (I34)', () => {
+  afterEach(() => {
+    vi.mocked(api.upsertSource).mockReset();
+    document.documentElement.style.removeProperty(TOAST_CLEARANCE_VAR);
+  });
+
+  it('names the source by the name it was saved with', async () => {
+    saveMock.mockImplementation(async (body: Record<string, unknown>) => ({
+      ok: true,
+      sources: [{ ...PULL, display_name: body.display_name as string, updated_at: '2026-12-24T10:00:01.000001+00:00' }],
+    }));
+    await renderPage({ tab: 'configuration', reload: vi.fn(() => new Promise<void>(() => undefined)) });
+    vi.mocked(toast.success).mockClear();
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Prod ES renamed' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    expect(toast.success).toHaveBeenCalledWith("'Prod ES renamed' saved");
+    // A second rename in the save window: the toast names the newest name, never the one before.
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Prod ES renamed again' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+    expect(toast.success).toHaveBeenLastCalledWith("'Prod ES renamed again' saved");
+  });
+
+  /** Places the source page's save bar at `top`, `height` px tall (jsdom has no layout). */
+  function placeSaveBar(top: number, height: number) {
+    const base = HTMLElement.prototype.getBoundingClientRect;
+    return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.matches('[data-testid="source-save-bar"]')) return DOMRect.fromRect({ x: 0, y: top, width: 1000, height });
+      return base.call(this);
+    });
+  }
+
+  it('lifts the bottom toasts above the save bar while it sits where they are, and drops the lift when the page goes', async () => {
+    const spy = placeSaveBar(window.innerHeight - 56, 56);
+    try {
+      const { unmount } = await renderPage({ tab: 'configuration' });
+      expect(screen.getByTestId('source-save-bar')).toContainElement(screen.getByRole('button', { name: 'Save' }));
+      // The toaster (and the tour offer, a toast in it) is lifted by the bar's height.
+      expect(document.documentElement.style.getPropertyValue(TOAST_CLEARANCE_VAR)).toBe('56px');
+      unmount();
+      expect(document.documentElement.style.getPropertyValue(TOAST_CLEARANCE_VAR)).toBe('');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('adds no lift while the bar sits above the toasts, and none for a reader with no save bar', async () => {
+    const spy = placeSaveBar(200, 56);
+    try {
+      const { unmount } = await renderPage({ tab: 'configuration' });
+      expect(screen.getByTestId('source-save-bar')).toBeInTheDocument();
+      expect(document.documentElement.style.getPropertyValue(TOAST_CLEARANCE_VAR)).toBe('');
+      unmount();
+    } finally {
+      spy.mockRestore();
+    }
+    const low = placeSaveBar(window.innerHeight - 56, 56);
+    try {
+      perms.current = new Set(['sources:read', 'cases:read']);
+      await renderPage({ tab: 'configuration' });
+      expect(screen.queryByTestId('source-save-bar')).toBeNull();
+      expect(document.documentElement.style.getPropertyValue(TOAST_CLEARANCE_VAR)).toBe('');
+    } finally {
+      low.mockRestore();
+    }
   });
 });
