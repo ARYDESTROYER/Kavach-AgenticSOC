@@ -1179,3 +1179,436 @@ For the sign-off and REC:
 * **Not run here**: the tours (`TOUR/measure-tours.mjs`; the only Console files changed since
   section 10 are the source page's Configuration tab and Severity section, where no tour step has
   an anchor) and the image builds (the registries are blocked).
+
+## 13. Rulings I17 to I28
+
+SIGNOFF's last table (I17 to I29) sent what the I11 to I13 tracks left open to three tracks: the
+source page and the Severity section (I17 to I20), the selection caches under definition churn
+(I21 to I23) and three flakes (I24 to I26). I27 (the `heading-order` reading to ROADMAP) and I28
+(the Knowledge route header reading stays here, sections 12.5 and 12.7) need no code, and I29 is
+REC's. This section records the tracks, their verifiers, the merge on `fcefb16b`, the gates and
+lanes on the merged head and what REC still has. It ran from 22:22 UTC on 2026-12-24 to 00:30
+UTC on 2026-12-25.
+
+### 13.1 The three tracks
+
+| Track | Rulings | Branch, head | Commits, in order |
+|---|---|---|---|
+| perf | I21, I22, I23 | `r21/p3-perf`, `22defeed` | `47700f03` I21 PERF2-V1, the reloaded catalogue test empties the shared caches first; `bbaf0521` I22 (a), the every runbook new rows run with the collector on; `6cf48b5e` I22 (b), six tracked objects per runbook, not 44; `6545f01a` I22 (b), one entry per runbook for selection and shared small values; `123ac203` Rules alone reads an edit made after selection compiled the runbook; `0d45d867` I22 (b), the compiled Applies when shares its rule ids and techniques; `ee9b1c79` its test; `e5e9106d` and `495ae11f` RBS AS-BUILT section 44 (I21 to I23) and section 43's rows corrected; `f00bf8a8` PERF3-V2; `5b9f2173` PERF3-V3 and PERF3-V4; `45db7487` and `beda5357` PERF3-V1; `22defeed` section 44's fourth round |
+| flake | I24, I25, I26 | `r21/p3-flake`, `81af6392` | `b8c2f13d` I24, a cached index list fetched in the window end's millisecond is read again; `f5b75e08` I25, the investigator reads reset their rows in the render that shows a run; `b5df8002` I26, a background lookup stranded on a closed loop is never waited for; `00a34559` FIX AS-BUILT section 7; `3139e1fb` V-FLAKE-1, the Event activity axe case waits for the first case to open; `6c55c782`, `9212a518`, `e368d30b` and `332f2137` the I25 sweep's other siblings (the drill-down trend case, B23, the Start runbook axe case, the Hunts Metrics axe cases); `81af6392` the note names the five siblings and the hunt read |
+| src | I17, I18, I19, I20 | `r21/p3-src`, `7fbc737f` | `849d6e89` I17 (VSEV2-1), the Severity tests scope to the section's region; `db03e329` I18 (VSEV2-2), the Console reads severity values by the server's usable-map rule; `ac4d21a0` I19, the source page reads the saved source until the list catches up; `d951d4ad` I20, a parse preview by source id reads the draft's type; `894c2211` SRC AS-BUILT; `9dd504ff` VSRC1-2, an unedited draft follows a fresh read; `d45ab8c6` VSRC1-1, the header's saves feed the saved reading; `d3f2cfe1` the saved reading keeps the list's `can_browse`; `7fbc737f` SRC AS-BUILT, second round |
+
+* **perf.** `DefinitionCache` entries are one `weakref.ref` subclass each with tuple snapshots,
+  the selection cache takes the compiled Applies when from the criteria cache's content table,
+  small values are shared and the compiled forms hold dictionaries of keys the collector leaves
+  alone: about four tracked objects per runbook where `fcefb16b` left 44. A full selection
+  content table now drops its oldest content (`evict_oldest`, D-64) and the text token table
+  keeps only texts of 128 characters or fewer (D-65). The measuring script's every runbook new
+  rows change Applies when too, run with the collector on beside a paused reading, and release
+  each catalogue with its case (D-63, D-66). No output moved: the pinned digest (`8623d544...`,
+  13,246 records), the differentials and G1 to G11 read as before. The record is
+  `RBS/AS-BUILT.md` section 44.
+* **flake.** The record is `FIX/AS-BUILT.md` section 7; the causes are in section 13.9.
+* **src.** `SourcePage` holds the source a save returned (`useSavedSource`), from the
+  Configuration tab and from the header's Turn on, Turn off and Make primary, while the list
+  still shows a source that save replaced, keeping the list's `can_browse`; an unedited draft
+  follows a fresh read (the re-seed effect compares the draft with the previous seed); the
+  Configuration tab's `storedNow` work is gone. `severityValueMap` copies
+  `clean_severity_value_map`, held together by `sections/severity-values.contract.json` (40
+  cases) and two tests, one per side. The parse preview reads a type-changing draft with the
+  draft's type and that type's first ingest mode. The record is `SRC/AS-BUILT.md`, "I17 to I20"
+  and its second round.
+
+### 13.2 The verifiers' verdicts
+
+The workflow record handed to this step holds the source track's two verdicts, the perf track's
+first verdict and the start of its final one; it stops inside the final verdict's I22, and it
+holds nothing from the flake track's verifiers. What follows copies what arrived and names what
+did not, with what each verifier's scratch folder shows; REC copies the missing text from the
+workflow record, as section 11.2 asked before.
+
+**Source page, first verifier** (on `894c2211`): I17, I18 and I20 **fixed**, I19 **partly**.
+
+* I17: the Severity tests' helper finds the section by the region named Severity, with no
+  fallback, and a new case appends a decoy paragraph with the refused sentence outside the
+  section, which a page query finds and a section query does not. With the old helper put back
+  that case fails ("expected `<p></p>` to be null", 1 failed and 13 passed); restored, 14 of 14
+  pass.
+* I18: the Console's rule copies the server's (keys stripped by Python's whitespace set, then
+  lower-cased and matched against the key pattern; values numbers from 0 to 1000, never a
+  boolean or a numeral in text; a later key that reads alike replaces the earlier value; at
+  most 32 usable entries), and the golden table is read by both sides (81 backend, 41 Console).
+  With the old Console rule, 25 fail. The verifier's own differential of 256,993 inputs, with
+  the expected answers computed by the server function, found no usable or cleaned-map
+  mismatch; the one divergence, JavaScript listing integer keys first, changes display order
+  only. The `{"bad key!": 50}` case with a ladder of 10 reads as the server reads it.
+* I19 partly: saves from the Configuration tab are fixed (three more window cases of its own
+  fail on the base page and pass on the track), and live, with the list read held 12 s or
+  aborted, the second save carried the first save's revision. The header's Turn on, Turn off and
+  Make primary did not feed the saved reading: live, after Turn off with the list read aborted,
+  the header still read Listening and a rename sent the revision from before Turn off and got
+  `409 source_changed`.
+* I20: a preview by source id of a type-changing draft reads the draft's type and its first
+  ingest mode; with the base `receiver_test.py` the new test reads `('critical', 3)` against
+  `('high', 3)`. 701 tests pass over the track's 27 source, receiver, preset and severity files.
+* New: **VSRC1-1** (major), the header's saves bypass the saved reading: fixed in `d45ab8c6`.
+  **VSRC1-2** (major, predates Round 21), the re-seed effect compares the draft with the new
+  seed, so the header's Turn off is silently undone by the next Configuration save once its
+  reload lands, and the conflict alert's Reload leaves the stale fields: fixed in `9dd504ff`,
+  and the SRC note's bullet now names that reach (`7fbc737f`). **VSRC1-3** (minor, predates,
+  outside the track's files), a severity value that is a JSON integer too large for a float (a
+  1 followed by 400 zeros) answers `500` from `_map_value`'s `OverflowError` where `1e400`
+  answers `422 source_severity_map_invalid`: open (section 13.10).
+
+**Source page, final verifier** (on `7fbc737f`): I17, I18, I19 and I20 **fixed**.
+
+* I17: the decoy case fails with the old helper in a scratch copy (1 failed, 13 passed).
+* I18: with the base rule in a scratch copy 25 fail. Its own differential over 274,494 maps
+  (every BMP code point as the key and around it, astral samples, 484 whitespace pairs, value
+  edge cases, 20,000 random maps) matched the usable decision in every case; the cleaned map
+  differed only through integer-index key order (5 content and 139 order-only differences),
+  which the SRC note records. VSRC1-3 still reproduces.
+* I19: the nine I19 tests fail on the older builds (9 on `fcefb16b`, 6 on `894c2211`, 3 on
+  `9dd504ff`, 1 on `d45ab8c6`) and pass at the head, 475 of 475 over five repeats at load 10.
+  Its own route harness (two renames, a header Turn off and a third rename, with reloads landing
+  newest first, then the oldest, one failing, then the middle one) stayed on the newest save,
+  and a fourth save carried the newest revision with `enabled: false`; an edit typed while
+  older reloads land is kept; someone else's save in the window still gets `409`. Against the
+  real `POST /api/sources`, the save answer's revision is the one the next save must carry.
+* I20: fixed; `ReceiverParseRequest` has no ingest mode, so a mode change within one type
+  cannot reach the preview.
+* New: **VSRC2-1** (minor), the saved reading lives in a component keyed by source id, so a
+  remount inside the window (leaving the source page and coming back before the reload lands,
+  or after it failed) reads the source from before the save, and the next save sends the old
+  revision and is refused as a conflict; the Sources list shows the old name in the same window:
+  open (section 13.10). **VSRC2-2** (minor), the golden table cannot pin the server's entry
+  order for numeral keys (the Vitest builds its expected list with `Object.entries`, which
+  reorders them as the Console does); it never changes whether a map is usable: open, a ruling
+  or a `map_entries` form of the table.
+
+**Selection caches, first verifier** (on `495ae11f`; PERF3 in the RBS note): I21 and I23
+**fixed**, I22 **partly**.
+
+* I21: with a 905-runbook prefill before the cache file, the reloaded catalogue test fails on
+  `fcefb16b` (`(1350, 1236) == (1350, 1139)`) and passes on `47700f03` (27) and the head (42);
+  the head's engine with the old test body still fails, so the fix is the test emptying both
+  caches, as its siblings do, with no retry or looser assertion.
+* I22 partly: (a) done (the script's copies add `never_<marker>` to Applies when, one marker per
+  copy, time with the collector running beside the paused reading and count full collections;
+  the new script test fails against `fcefb16b`'s script). (b) done (about 3.9 tracked objects per
+  runbook against 43.91 at `bbaf0521`; its own differential of 3,893 lines, 56,720,764 B, was
+  byte-identical on `08248fa4`, `fcefb16b` and the head, and not blind: a dropped
+  parent-technique check changes 67 records; `diff2.py`, the gates and the thread stress tools
+  read 0 mismatches). (c) not met, and less met than section 44 recorded: with each case's
+  catalogue released right after the case, full collections landed in every method's calls 4 to
+  5 times per 120 cases against 0 to 1 at `08248fa4`, every method's mean read 19.76 against
+  14.31 ms and 19.13 against 17.89 ms, and Rules alone's 32 to 34 percent higher; warm, decoded
+  again and every SPEC 11 target still held.
+* I23: section 44 records D-52 and D-56 as ratified for the CPython the backend ships, the
+  `DefinitionCache` argument extended to the new tables, section 43's lock steps as the
+  free-threaded hand-off and `3a4f3f3c` red for the purity guard alone.
+* New: **PERF3-V1** (major), section 44's reading of the I22 (c) aim held only when the old
+  catalogue lives until the next is built: fixed in code by `45db7487` (a full selection content
+  table drops its oldest content, so frees keep pace with new compiled forms) and `beda5357`
+  (the script releases each catalogue with its case), and the record corrected in `22defeed`.
+  **PERF3-V2** (minor), the snapshot test could not see two of the four always-empty lists trade
+  places: fixed in `f00bf8a8` (a distinct value per field; it catches all 45 swaps). **PERF3-V3**
+  (minor), the text token table was bounded by count, not size (283 MB for 4,096 long texts):
+  fixed in `5b9f2173` (texts of 128 characters or fewer only; 17.1 MB at worst). **PERF3-V4**
+  (minor), the American spelling of "tokenises" in new text: fixed in `5b9f2173` and section
+  44; commit `6545f01a`'s message keeps it, as history is not rewritten.
+
+**Selection caches, final verifier** (on `22defeed`): I21 **fixed**; I22 **partly**.
+
+* I21: with a 900-runbook prefill before the reloaded catalogue test, it fails on `fcefb16b`
+  (`(1236, 1236) == (1112, 1112)`), and on a copy of the head with only the two new `clear()`
+  lines removed it still fails (`1114 == 1113` on the criteria build count), so the clears still
+  matter now that the selection table evicts its oldest content; on the head 2 pass, and the
+  whole cache file after the prefill 46.
+* I22: "partly"; the text that arrived stops at "Parts (a) and". Its I23 verdict and its new
+  problems did not reach this step. Its scratch folder shows its differential (3,319 records,
+  67,702,276 B) byte-identical on `08248fa4`, `fcefb16b` and `22defeed`, at the normal and the
+  tiny bounds; a swap mutation that differs; its two gate scripts printing the same on `08248fa4`
+  and `22defeed`; and the committed script on `22defeed` at load 4.5 to 5.6 reading every
+  method's code path warm at 3.85 and 4.07 ms p95 (over the 4 ms target in one round), Rules
+  alone 0.54 and 0.58 ms, Settings Compare 1.46 and 1.53 s, the match preview 1.11 and 1.17 s,
+  and every method's code path every runbook new at 17.95 and 18.55 ms p95 with 2 and 1 full
+  collections in the calls.
+
+**Flakes, both verifiers**: their verdicts did not reach this step. From the track's record
+(`FIX/AS-BUILT.md` section 7): the first verifier found **V-FLAKE-1** (the Case Manager Event
+activity axe case ran axe while the side-by-side queue was still opening its first case) and a
+second sibling with an accelerant that moves the clock 6 ms on every read, and set
+`overview.trends.test.tsx` aside as a clock artefact; the track's second round fixed V-FLAKE-1
+(`3139e1fb`), showed with a scheduler-only accelerant that the trend case is a sibling, and fixed
+the five siblings (`3139e1fb` to `332f2137`). The final verifier's scratch folder (on
+`81af6392`, after the track's last commit) shows: I24's file 80 of 80 alone and 30 of 30 with its
+neighbours; two strict runs, the first failing the stderr rule on one act warning in
+`Runbooks.trials.test.tsx` ("the state cell > reads a running trial under its state": "A
+suspended resource finished loading inside a test, but the event was not wrapped in act"), the
+second clean, each 12,931 passed and 29 skipped over 1,079 files; and the whole suite under the
+scheduler-only accelerant reading 26 failed in 24 files, where the track's report counted 22 or
+23 in 19. Whether that verifier raised the `Runbooks.trials` warning as a new problem, and the
+track's list of accelerant failures, did not reach this step (section 13.10).
+
+### 13.3 The merge
+
+Each track merged with `git merge --no-ff`, in the order the task sets, one merge commit each:
+
+| Step | Track | Branch head | Merge commit | Conflicts |
+|---|---|---|---|---|
+| 1 | perf | `22defeed` | `223bd85f` | none |
+| 2 | flake | `81af6392` | `368623e1` | none |
+| 3 | src | `7fbc737f` | `229e66fd` | none |
+
+The three tracks touch disjoint files: perf the selection engine (`runbook_match.py`,
+`runbook_select.py`), `test_round21_selection_cache.py`, the measuring script and
+`RBS/AS-BUILT.md`; flake `connectors/elastic.py`, `engine/log_explore.py`, `hunt_targets.py`,
+`record_kind.py`, `runbook_runs.py`, six backend test files, six Console test files,
+`InvestigationReads.tsx` and `FIX/AS-BUILT.md`; src `engine/receiver_test.py`, the source page,
+Configuration tab and Severity section, their tests, the golden table, two backend test files
+and `SRC/AS-BUILT.md`. The flake track's edits beside the perf track's area (`runbook_runs.py`'s
+background lookups, bounded waits in `test_runbook_model.py`, `test_runbook_stores.py` and
+`test_runbook_trial_shadow.py`) touch nothing the selection caches read. The generators ran from
+the round worktree after the three merges and changed nothing, so there is no regeneration
+commit:
+
+| Generator | Result |
+|---|---|
+| `scripts/build_app_knowledge.py`, then `--check` | no change; current, 1,562 chunks, with the five breadcrumb warnings section 11 records |
+| `npm run gen:console-map` | no change |
+| `npm run check:types` (`TLSOC_PYTHON` set to the backend interpreter) | no drift, 358 paths |
+| `scripts/build_release_notes.py --check` | current, 4 releases, newest update `0.2.2.2026-12` |
+
+No seam needed a code change: the gates found none, and section 13.5 explains the one backend
+failure and the one act warning a verifier saw.
+
+### 13.4 Gates on the merged head
+
+Every gate below ran on `229e66fd`, the merged head; this note's commit after it changes no code.
+
+| Gate | Result |
+|---|---|
+| Backend, the full suite with the proxy and AWS variables unset (`-o addopts="" -q -p no:cacheprovider -o faulthandler_timeout=900 --durations=40`, in the background, 22:24:46 to 23:18:11 UTC, with the lanes of section 13.6 beside it from 22:27 to 22:38) | 19,039 collected: 18,996 passed, 42 skipped, 1 failed, 0 errors, in 3,188 s; 105 more collected than section 11.4's 18,934, all the tracks' new tests (19 in `test_round21_selection_cache.py`, 2 each in `test_rule_filter_feed_fields.py` and `test_runbook_lookups_exec.py`, 81 in `test_severity_value_map_contract.py`, 1 in `test_source_upsert_presets.py`), with the same 42 skips. The failure is `test_hunt_demo.py::test_the_demo_reads_serve_the_seven_reports`, which depends on the clock and is not a merge seam (section 13.5). No test reached the 900 s faulthandler bound; the slowest was a 118 s setup (`test_investigator_logs_corpus.py`), and the I24 and I26 tests passed |
+| Runbook selection gate (`test_runbook_selection_gate.py`, the 12 `test_round21_selection_*` files and `test_runbook_selection_verdict_pressure.py`) | 14 files, 755 passed: section 11.4's 736 and the cache file's 19 new tests |
+| The perf track's named set (the above, `test_runbook_match.py`, `test_runbook_match_preview.py` and `test_runbook_model.py`) | 1,103 passed, as `RBS/AS-BUILT.md` section 44 records |
+| Ruff fatal set (`E9,F63,F7,F82`) over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`, `scripts` | clean (ruff 0.16.9); clean with the CI pin too (section 13.6) |
+| `npm run build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, `229e66fd1ab71b105cc76f449a1d764307237d21`, `2026-12-24T23:44:47Z`) | clean, 3,907 modules, no warnings |
+| `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` | 43 of 43 |
+| `npm run test:strict` three times in a row (stamped build in place) | three runs (23:46 to 00:18 UTC): each 1,080 files, 13,012 passed, 1 skipped (the built `dist/` lets the first-paint cases run), 0 failed, nothing on stderr, exit 0, in 661, 620 and 662 s |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run gates` | all passed: 37 tokens, contrast on 430 axes in both themes, no new arbitrary text size or raw hex, chart ramps separable for 3 dichromacies, 365 login accent composites |
+| `npm run check:types` | no drift (358 paths) |
+| `npm run docs:check` | consistent, app 0.2.2, docs 0.2 |
+| `scripts/check_version.py` | consistent, app 0.2.2, docs 0.2 (with and without `TLSOC_RELEASE_CHANNEL=testing`) |
+| `scripts/check_docs.py` | passed, 103 public pages |
+| `scripts/check_ci_contract.py` | passed, 3 workflows, 3 shipping Dockerfiles |
+| `build_app_knowledge.py --check` | current, 1,562 chunks, with the five breadcrumb warnings |
+| `build_release_notes.py --check` | current, 4 releases, newest update `0.2.2.2026-12` |
+| `build_key_guides.py --check` | current, 12 ready guides, 2 held, 30 drawings |
+| `build_hunt_usecases.py --check` | current, 18 use cases |
+| Dash check on every line added since `dfbcd6bf` and since `fcefb16b`, images left out, and on every commit message since `dfbcd6bf` (365, this note's commit included commits) | 0 em or en dashes |
+| Commit identity since `fcefb16b` | every commit authored and committed by Claude with both trailer lines |
+| Spine check against `dfbcd6bf` (`engine/case_manager.py`, `engine/risk.py`, `engine/signatures.py`) | no change |
+
+### 13.5 Failures and readings that are not merge seams
+
+* **`test_hunt_demo.py::test_the_demo_reads_serve_the_seven_reports` depends on the time of
+  day.** Its `demo_box` fixture turns the Demo on at the real clock (the pinned `weekly` fixture
+  uses 09:00 UTC), and the case takes the first lead of the newest report that has one and
+  expects its events: `rows.json()["rows"]` read `[]` with `total` 0. A first-seen lead keeps no
+  event references by design (`hunt_primitives.FirstSeen` builds its candidates from
+  aggregations; `docs/analyst/daily-event-review.md` says a first-seen pair counted without its
+  events opens in Logs instead), so the case fails whenever that first lead is a first-seen
+  lead. A scratch probe (`p3/merge/probe/`, not committed) computing the seven reports for
+  Demo starts on 2026-12-24 found the picked lead to be a random-review lead with its one event
+  at 09:45, 12:45, 18:45, 21:45, 22:00, 22:15, 23:00 and 23:45 UTC, and a first-seen lead with
+  none at 22:30, 22:40, 22:45 and 22:50; starts at 22:45 on 2026-12-23 and 2026-12-25 picked a
+  random-review lead. The full run reached the case at about 22:44 UTC. Alone it failed at 22:47
+  on the head, on a `git archive` copy of `fcefb16b` and on the flake head `81af6392` (so neither
+  the merge nor a track caused it), and its file failed 1 of 38; after 23:00 it passed alone on
+  the head and on `fcefb16b`, and its file 38 of 38. Every first-seen lead of every probed start
+  carries no references (4 to 6 a report), so the product reads as documented and the fault is
+  the case's assumption. It is a Round 20 (HUNT) test, outside this step's scope: the fix is for
+  its owner (pick a lead that kept events, or turn the Demo on at a fixed instant), section
+  13.10. CI would read it red in such a window.
+* **I24 and I26 did not recur.** `test_rule_filter_feed_fields.py` (32 tests, the two new I24
+  cases among them), the two new I26 cases in `test_runbook_lookups_exec.py` and
+  `test_stale_nrt_ledger_total_never_erases_current_run_cost` passed in the full run. The run
+  took 53 minutes with the lanes beside it for its first 14 (section 11.4's pair read 47 and 48
+  minutes on an otherwise idle machine); its durations table holds no idle stretch (the longest
+  call 34 s, the longest setup 118 s, both known heavy cases), and no faulthandler dump was
+  printed.
+* **The act warning a verifier saw.** The final flake verifier's first strict run (21:37 UTC,
+  other agents' work on the machine) failed the stderr rule on one act warning in
+  `Runbooks.trials.test.tsx` ("the state cell > reads a running trial under its state": a
+  suspended resource finished loading outside act), a sibling the I25 sweep did not reach; its
+  second run was clean. It did not show in this step's three strict runs, which had the
+  machine to themselves, and the strict output holds no act warning on stdout either. As
+  section 11.5 found for `InvestigationReads`, a clean run on a quiet machine proves little for
+  a warning that needs a yield under load, so it stays open for its owner (section 13.10).
+
+### 13.6 Lanes
+
+These ran on 2026-12-24 between 22:27 and 22:38 UTC on the merged head `229e66fd`, the way
+section 9 records them: the backend interpreter (Python 3.11.18) with the proxy and AWS
+variables unset, a fresh scratch PostgreSQL 16.15 cluster on `127.0.0.1:55432` (run as the
+mapped unprivileged user, as section 9 describes) and Redis 7.0.15 on `127.0.0.1:56379` with no
+persistence, both stopped afterwards. No lane exposed a defect.
+
+| Lane | What ran | Result |
+|---|---|---|
+| PostgreSQL and Redis acceptance: boot and verify | `STATE_BACKEND=postgres`, `REDIS_URL` set, auth off, Elasticsearch store off | `/api/health/ready` answered exactly the job's document (`ready`, version 0.2.2, `PostgresStateStore`, `state_store` true); the readiness sentinel count is 1 and Redis answers `PING`; the pgvector extension count reads 0, the one assertion that fails, as in section 9 (no `vector.control` and no server headers here) |
+| PostgreSQL and Redis acceptance: the five modules with `POSTGRES_TEST_DB_URL`, `-rs` and `--junit-xml` | the job's modules | 31 tests: 29 passed, 2 failed, 0 skipped, in 21 s (`test_postgres_state_acceptance` 7 of 9, `test_postgres_json_nul` 14, `test_postgres_rollback_compat` 3, `test_postgres_runbook_fallback` 1, `test_postgres_case_json_casts` 4). The two failures are the ones section 9 names, both asserting the extension is installed (`test_pgvector_ranking_matches_the_matrix_and_python_paths`, `test_without_numpy_postgresql_ranks_in_the_database`); they and the two vector tests section 9 says prove less here need CI's `pgvector/pgvector:pg16` image |
+| The job's report check | on that report, and on a rerun with the two deselected | fails on the two failures; with them deselected, 29 passed, 0 skipped, and the check passes |
+| Verdict stability gate | `tests/test_verdict_stability_gate.py`, `-rs` | 7 passed, 0 skipped, in 8 s |
+| Rollback lane: unit tests | `python -m unittest scripts.test_rollback_lane -v` from the root | 64 ran, OK |
+| Rollback lane: both scenarios | `scripts/rollback_lane.py --database-url ... --work-dir ...` against the cluster | passed in 49 s with 74 ok lines, 37 for each scenario; the pinned v0.2.0 (`57eab676`) and self-forward scenarios read as section 9 records (0.2.0's saves drop the Round 19 case fields and the selection facts, which read not recorded; the pattern rule and `runbooks.selection.min_score` survive; self-forward keeps every field). `backend/requirements.txt` is the same at the pin; the lane dropped its scratch databases |
+| Hunt evaluation gate | `HUNT_CANARY_SEEDS=50`, `HUNT_REQUIRE_LOGS_LANE=1`, the four hunt modules and `test_investigator_logs_corpus.py` | 159 passed, 0 skipped (tool gate 28, planner gate 49, canaries 57, scenario contract 9, investigator logs corpus 16), in 4 min 7 s beside the backend suite |
+| Deploy and updater contracts | the invalid `DEMO_MODE` start; `docker compose config` on the standalone file (quiet, JSON with the `jq` check, the service list); `python -m unittest discover -s updater/tests -v` in a fresh venv with pydantic 2.6.4 and httpx 0.27.0; `py_compile` of the updater, `build_upgrade_plan.py` and `compose_lifecycle_guard.py` | exit 2 with the expected message; the file is valid, the backend does not depend on the updater and the five services match; 109 tests OK, none skipped; compiles clean |
+| Workflow and shell contracts | `check_ci_contract.py` and its unit tests with PyYAML 6.0.2; ShellCheck 0.10.0 (checksum `6c881ab0...` verified) under actionlint v1.7.7 from section 9's module cache, built with Go 1.24.7 where the job pins 1.23.6; `bash -n` on every tracked `*.sh` | policy passed for 3 workflows and 3 shipping Dockerfiles, 84 tests OK; actionlint reports nothing; 4 scripts, 0 failed |
+| Python static correctness | ruff 0.12.5, the job's pin, `--select E9,F63,F7,F82` over the four trees | all checks passed; with `--no-cache` it prints section 9's 12 warnings for the `E704` codes in `noqa` comments of `test_round15_wp4_es_mapping.py` |
+| Help Center and docs | with the pinned MkDocs toolchain: `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `--check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,562 chunks; 4 releases; 18 use cases; 12 ready guides, 2 held, 30 drawings; the bundle built at `/docs/0.2/` and is consistent (app 0.2.2, docs 0.2) |
+| Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1, isolated as the job builds) on a `git archive` of `HEAD`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers |
+| Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable on port 1, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
+
+Not run here, as in section 9: Bootstrap portability (macOS Bash 3.2; no track touches
+`scripts/bootstrap-updater.sh`) and the release image builds (the container registries are
+blocked).
+
+### 13.7 Entry chunk
+
+Stamped as CI builds it, with the full `npm run build`: **310,261 B** on `229e66fd`, the same as
+`0a87e300` and `89b8aeba`, 8,725 B inside the 318,986 B budget and under the 400,000 B ceiling.
+The perf and flake tracks change no entry code (the flake track's one Console source change,
+`InvestigationReads.tsx`, is in the lazy case detail chunk) and the src track's changes are in
+the lazy source page chunk. The row is in `ENTRY-LEDGER.md`.
+
+### 13.8 I22: selection under definition churn
+
+**The track's readings** (`RBS/AS-BUILT.md` section 44, fourth round, other agents' work on the
+machine, one minute load 3.8 to 8.3 on 4 CPUs, eight runs with the start shifted 0 to 21 cases,
+each catalogue released with its case): every method's code path p50 / p95 / mean 13.57 / 20.39
+/ 17.07 ms at `08248fa4`, 15.00 / 19.23 / 18.09 on `495ae11f` and 13.86 / 19.08 / 15.97 on the
+track head, with 10, 26 and 10 full collections in the calls (young collections in 960 calls
+2,038, 3,296 and 1,924); Rules alone 2.75 / 3.82 / 3.02, 2.26 / 3.63 / 2.70 and 2.90 / 4.08 /
+2.94, none in the calls on any tree, 162, 817 and 817 young collections. Each method alone,
+four runs: lower in the mean in three of four, Weighted score 0.06 ms higher; at p95 Weighted
+score 1.85 ms (10 percent) and Rules alone 0.25 ms (6 percent) higher. The track's conclusion:
+the I22 (c) aim is met for every method's code path and not in full for each method alone.
+
+**The merge's idle reading.** `scripts/measure_runbook_selection.py --rounds 3` from `backend`
+between 23:20 and 23:41 UTC, nothing else running (one minute load 0.61 to 1.07 on 4 CPUs),
+on the merged head and on `git archive` copies of `08248fa4` and `fcefb16b` holding the head's
+script, in turn: seven head runs, five `08248fa4` runs and two `fcefb16b` runs, 21, 15 and 6
+rounds of 120 cases. CPU per call, the median of the rounds and their range (raw output in
+`p3/merge/d20/`):
+
+| Every runbook new each case, collector running, released with its case (ms) | `08248fa4` | `fcefb16b` (I13 as merged) | Merged head |
+|---|---|---|---|
+| Every method's code path, p50 | 13.46 (12.57 to 17.43) | 18.98 (18.27 to 21.69) | 13.94 (11.08 to 19.80) |
+| Every method's code path, p95 | 16.49 (14.36 to 20.96) | 156.13 (140.92 to 197.95) | 18.58 (12.61 to 23.19) |
+| Full collections in its timed calls, per run of three rounds | 4 or 6 | 42 | 7 in every run |
+| Same, collector paused, p50 / p95 | 12.89 / 14.63 | 15.12 / 22.43 | 11.75 / 16.77 |
+| Rules alone, p50 | 2.68 (2.57 to 2.74) | 4.74 (4.55 to 5.80) | 2.51 (2.27 to 4.32) |
+| Rules alone, p95 | 2.96 (2.72 to 3.53) | 7.49 (6.52 to 8.82) | 3.42 (2.70 to 5.54) |
+| Full collections in its timed calls, per run | 0 | 15 | 2 in every run |
+| Same, collector paused, p50 / p95 | 2.68 / 2.86 | 3.17 / 4.44 | 2.49 / 3.34 |
+
+So on the idle machine the track takes the churn cost of `fcefb16b` away (p95 156 ms to 19 ms,
+42 full collections in the calls to 7), and against `08248fa4` every method's code path reads
+about the same at p50 (13.94 against 13.46, 4 percent) and about 13 percent higher at p95 (18.58
+against 16.49), with 7 full collections in its calls per run against 4 or 6; Rules alone reads
+lower at p50 and about 16 percent (0.46 ms) higher at p95, with 2 full collections per run
+against none. The paired runs differ: in the first pair the head read 22.26 to 23.19 ms at p95
+against 14.62 to 16.10, and in the last three pairs 13.25 to 22.68 against 14.36 to 20.96. The
+script runs one fixed sequence per process, so where the collections fall is the same in every
+run (7 and 2); the track's readings shift the start to move them. This reading is narrower than
+the track's ("every method's code path is no slower ... at p95"): with the committed script on
+an idle machine, the head is no slower at p50 and slower at p95 for every method's code path
+too. No output differs (the pinned digest passes in the full run), and no SPEC 11 target covers
+churn.
+
+The warm and decoded again rows and the SPEC 11 targets hold at the median on the head: every
+method's code path 2.06 ms p50 and 2.88 ms p95 (1.88 to 3.35 and 2.22 to 4.06; one round of 21
+read 4.06 ms against the 4 ms target, in a slower stretch where `08248fa4` read 6.89 to 7.01),
+Rules alone 0.22 and 0.31 ms, Settings Compare 1.50 s (1.28 to 2.39) and the match preview 1.23
+s (1.06 to 1.95); `08248fa4` read 6.60 and 6.90 ms, 2.37 and 2.55 ms, 4.09 s and 4.05 s, and
+`fcefb16b` 2.15 and 3.27 ms, 0.26 and 0.33 ms, 1.58 s and 1.41 s, so the warm path reads as it
+did before this track. The event loop row (a full collection over the measuring process's heap,
+sections 11.7 and 41) read 109.2 to 182.2 ms on the head, 109.0 to 177.3 at `08248fa4` and 114.8
+to 174.5 on `fcefb16b`.
+
+### 13.9 The flake causes
+
+* **I24** (`test_rule_filter_feed_fields.py`, FIX wave 1 code). The second search's window
+  ended in the millisecond the first search's index list was fetched in, and
+  `log_explore.index_list_with_time` kept a cached list unless it was fetched before the
+  window's end, so in that millisecond it served a list read before the new index existed: a
+  real, narrow stale read. A cached list now answers only when it was fetched in a later
+  millisecond than the window's end, and a list the call has just read still answers at once;
+  the hunt path reads the list once more when it was read in that millisecond. Two tests hold
+  the clock on one millisecond.
+* **I25** (`InvestigationReads`). An effect closed every disclosure when a run's reads arrived,
+  leaving one render for after the rows were on screen; under load it landed after the test's
+  last wait, while axe ran, and the run picker's item text updated outside act. The reset now
+  happens in the render that draws the run. The sweep found five siblings that moved on, or
+  paused outside act, before a later render had landed (V-FLAKE-1 and four more), which only
+  show when React's scheduler yields after each task, as on a loaded machine.
+* **I26** (the idle half hour). `runbook_runs`' registry of background lookups is process wide,
+  and a lookup left pending when its test's event loop closed (pytest-asyncio closes the loop
+  without cancelling tasks) can never finish, so every later `wait_for_background_lookups` sat
+  out its whole timeout on it: 70 calls, 1,640 s in the stretch, the run's extra time to within a
+  minute. The wait now covers only lookups of the running loop and forgets any whose loop has
+  closed, and the tests that awaited an event, a lock or a semaphore without a bound now wait
+  at most 10 s (the one subprocess without a timeout has 120 s). The likeliest source of the
+  stranded lookup was the first run's one failure, which shut its state down after the
+  assertion that failed.
+
+### 13.10 Open for REC
+
+**For a ruling or an owner**
+
+* **The Demo hunt case that depends on the clock** (section 13.5, HUNT, Round 20 test): pick a
+  lead that kept events, or turn the Demo on at a fixed instant. Until then the full suite reads
+  red when the case runs in such a window.
+* **VSRC1-3** (`connectors/receivers/formats.py`, predates Round 21): catch the `OverflowError` in
+  `_map_value`, or refuse an integer outside 0 to 1000 before `float()`, and add the case to the
+  golden table, which the backend contract test cannot hold until then.
+* **VSRC2-1**: the saved reading is lost when the source page remounts inside the window (patch
+  the sources list with the saved source in `Sources.tsx`, or keep the reading at route level).
+* **VSRC2-2**: the golden table cannot pin numeral-key order; a `map_entries` form, or a ruling
+  that the Console's order stands, noted in the table's `$comment`.
+* **The edited draft and someone else's change** (Round 19 behaviour, the SRC note): a
+  Configuration save sends the revision of the source the page reads at save time, not the one
+  the draft was seeded from, so an edited draft saved after someone else's change overwrites it
+  with no conflict.
+* **The `Runbooks.trials` act warning** (section 13.5): a sibling the I25 sweep did not reach,
+  seen once on a loaded machine; for the flake owner, the I25 way (wait inside the async wrapper
+  for the settled cell before the case ends).
+* **The flake verifiers' verdicts and the accelerant list**: they did not reach this step
+  (section 13.2); REC copies them from the workflow record.
+
+**Known limitations** (`docs/releases/known-limitations.md`, Version 0.2.2)
+
+* **I22 (c)**: the track's proposed wording (section 44's fourth-round hand-off) and this
+  section's idle reading: under definition churn every method's code path reads about the same as
+  before the selection caches at p50 and about 13 percent higher at p95 with the committed
+  script, Rules alone about 16 percent higher at p95, and a few more full collections land in the
+  calls; warm and decoded again selection and every SPEC 11 target are unaffected.
+* **D-20** stands as section 11.8 rewords it (the event loop row is a full collection over the
+  process heap), and the I4 limitation stands.
+
+**ROADMAP**: `gc.freeze()` after start-up (I22, the RBS note's hand-off); the `heading-order`
+reading on an Alert title (I27); and, from section 44, keeping a compiled form only for content
+seen twice.
+
+**Records**
+
+* Copy the missing verdict text (the perf track's final verdict from its I22 on, both flake
+  verdicts) from the workflow record into this section's 13.2.
+* `AGENTS.md`: the tests line can name `severity-values.contract.json` beside
+  `runbook_selection_digest.py`.
+* I28 needs nothing more: the Knowledge route header reading is in sections 12.5 and 12.7.
+* **Backend duration.** CI allows the backend job 85 minutes; this run read 53 with lanes beside
+  it.
