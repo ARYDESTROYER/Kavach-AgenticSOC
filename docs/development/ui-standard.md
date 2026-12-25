@@ -3011,7 +3011,17 @@ admin cards:
   in one sticky, opaque hairline action bar (`StickySaveBar width="form"` under a form
   section), with 72px of room under the last row so the bar never covers a control.
   Nothing in the section header says "Modified". Never introduce a second
-  section-local preference save path.
+  section-local preference save path. A sticky save bar registers the toast clearance
+  (`soc/hooks/useToastClearance.ts`) while it shows, so toasts stack above it and never cover
+  its buttons: every `StickySaveBar` does, and so does the source page's Configuration bar
+  (Round 21, ruling I34).
+- **Connector field help** (Round 21, KGD-D4). A connector field never has a (?) help popover.
+  Its help line stays under the field; a `help_link` is an inline **Learn more** link under that
+  line (a new tab, with "opens in a new tab" for screen readers), and a `help_code` is a closed
+  **Show an example** disclosure with **Copy** after it. A field with a ready key guide shows
+  **Where do I find this?** in the example's place. A field with a guide or an example spans
+  the Connection grid and stops at 46rem. Nothing sits beside a label or a switch. The key guide's rules are in the design system's Key guides
+  section.
 - `SectionTitle`, `SectionShell`, `SettingsCard` and in-section anchor rails are the
   pre-Round-14 grammar, kept only until every section has moved; a new section never
   uses them.

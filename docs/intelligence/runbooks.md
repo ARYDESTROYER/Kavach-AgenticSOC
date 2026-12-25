@@ -183,10 +183,15 @@ choices made one way: the page lists them before you confirm, each keeps its rea
 and the person who started it is told; and in Demo Mode the method you choose then lasts for
 the Demo session and changes nothing stored.
 
-**Why this runbook**, on the Response tab, names the method, its score against the bar, whether
-the choice was attached for people only, and whether it is the one that guided the
-investigation. **Details** opens the factors behind the score and what each method would choose
-now.
+For a runbook attached automatically, **Why this runbook**, on the Response tab, names the
+method that chose it ("Chosen by Rules."), whether it was attached as a confident choice or for
+people only, and, for a runbook attached after the verdict, whether it is the one that guided
+the investigation; under a method that scores, it adds the score against the bar. Under Rules
+the criteria that matched follow, as before this release; a run attached before this release
+has no selection record and shows only those criteria. **Details** opens the criteria or the factors behind the choice and **Other
+methods on this case**, what each method would choose on the case now, at no cost (that read
+needs `cases:read` as well as `runbooks:read`). For people who can work runbooks, **Wrong
+runbook? Start another runbook.** opens Start runbook.
 
 A runbook that guides the agent can change what it concludes. A runbook never closes or
 escalates a case: code decides that against your auto-close policy.
@@ -478,6 +483,12 @@ Draft, then In review, then In trial, then Published; Move back to trial takes a
   reading changed, the dialog asks for the reason then. A publisher under row-level data
   scope cannot read the trial, so the dialog says so and always asks for the reason. Sending the version back or retiring the runbook ends the
   trial too, and retiring a runbook in trial needs `runbooks:publish`.
+- A trial records the [selection method](#selection-methods) in force when it starts, and the
+  Trial view and the Start trial dialog name it when it is not Rules. Once a method other than
+  the one in use can be chosen, saving a different method ends the running trials recorded
+  under another method, each keeping its reading so far, and the person who started each one
+  gets an Inbox notice when they can open the trial, as for the notices below. While Rules is
+  the only method, as in this release, no save does.
 - When the normal investigation closed a case and the trial would not have, a person may be
   asked to review it in the [auto-close review](../automation/auto-close-review.md) queue,
   without being told why.

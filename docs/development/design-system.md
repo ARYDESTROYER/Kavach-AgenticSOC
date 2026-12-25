@@ -350,6 +350,43 @@ both catalogues with the Round 21 source records, which shows every mark at 16 a
 both themes; open it with forced colours on for the third reading. Regenerate and review it
 whenever a mark is added or redrawn.
 
+## Key guides (Round 21)
+
+The key guides ("Where do I find this?") are a Console module, `webui/src/soc/key-guides/`,
+built on these layers like the tour engine: they are not exported from `@/design-system` and
+are not in `DESIGN_SYSTEM_CATALOG`. The guide data is generated, never written by hand:
+`scripts/build_key_guides.py` reads `docs/guides/keys/*.toml` and writes the drawings under
+`docs/assets/guides/`, the two Help Center pages and the Console's `guides.gen.json` and
+`guide-index.gen.json` (run it with `--check` in CI).
+
+- **Text first.** The numbered steps are complete on their own. Pictures are supplementary:
+  each picture says whether it is a drawing of the vendor's screen or a picture of this
+  Console, and a picture that cannot load is replaced by "The picture is not available here.
+  The steps are complete without it."
+- **No vendor artwork.** A drawing is a schematic generated from frame data in both themes,
+  never a vendor screenshot, logo or brand colour. Console pictures are crops of this Console
+  from the screenshot pipeline's fresh scene.
+- **A picture never shows wider than its own width.** Width and height come from the data, so
+  a picture never shifts the layout. From a 38rem panel the pictures sit in one viewer under the
+  steps; narrower, each step with a picture offers **See the picture**, which opens it full size.
+- **Official links only.** A guide links only to `https` pages on the hosts the generator
+  allows, each opening in a new tab, and every guide shows the date its steps were checked
+  ("Checked on ... against ...").
+- **Help, not a call.** A guide needs no grant, calls no API and records nothing. Pictures are
+  same-origin files of the bundled Help Center, never part of a chunk.
+- **Lazy, at no entry cost.** The trigger and the small guide index live in the credential
+  field's chunk (`soc/components/SecretField.tsx` re-exports `core.ts`); the panel with the
+  steps and pictures is its own lazy chunk behind the trigger. A closed panel is `inert` and
+  hidden, so Tab never enters it, and its collapse is instant under reduced motion.
+- **Plain setup text.** A connector's `setup_help` is shown by `SetupHelpText` as paragraphs
+  and numbered lists, with the two inline marks (`**UI name**` and `` `code` ``) and every other
+  character as text; it is never rendered as HTML.
+- **Generate a token.** Under a receiver's token or shared secret, **Generate a token** writes
+  32 random bytes from `crypto.getRandomValues` into the field as base64url; the value is never
+  logged, stored or sent anywhere else.
+
+The field help grammar these sit in is in the UI standard's Forms section.
+
 ## Catalog and future agent tooling
 
 `DESIGN_SYSTEM_CATALOG` is a source-level discovery contract with stable ids,
