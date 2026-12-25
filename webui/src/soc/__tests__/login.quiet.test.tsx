@@ -114,10 +114,11 @@ function typeCode(field: HTMLInputElement, code: string) {
 }
 
 // I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
-// login-chunks.ts). Load them once before the file, so a case's one second wait for the form
-// never covers their first, cold load.
+// login-chunks.ts), and the code step is a chunk too, which a sign-in starts loading and the
+// R10 cases wait for (NP-FLAKE-V1-R2). Load them once before the file, so a case's one second
+// wait for the form or the code field never covers their first, cold load.
 beforeAll(async () => {
-  await loadSignInChunks();
+  await Promise.all([loadSignInChunks(), import('@/soc/components/auth/CodeStep')]);
 });
 
 beforeEach(() => {
