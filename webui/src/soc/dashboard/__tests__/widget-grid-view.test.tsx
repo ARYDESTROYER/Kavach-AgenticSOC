@@ -48,7 +48,7 @@ import { WidgetGrid, viewGridPlacement, type WidgetEditActions } from '@/soc/das
 import type { DashboardWidget } from '@/lib/types';
 
 import { COVERAGE, USAGE, fixtureBreakdown, fixtureGet, noise, posture, trends } from './dashboard-fixtures';
-import { loadWidgetBodies } from './widget-chunks';
+import { editableGridLoaded, loadWidgetBodies } from './widget-chunks';
 
 // I35: the widget bodies are lazy chunks. Load them once before the file (see widget-chunks.ts);
 // not the editable grid, which the edit mode case checks is loaded only when a board is edited.
@@ -195,6 +195,7 @@ describe('edit mode', () => {
         <WidgetGrid widgets={widgets} editing onLayoutChange={vi.fn()} editActions={actions} />
       </DashboardDataProvider>,
     );
+    await editableGridLoaded();
     await waitFor(() => expect(screen.getByTestId('rgl-mock')).toBeInTheDocument());
     await waitFor(() => expect(screen.getAllByText('demo_noisy_scanner').length).toBeGreaterThan(0));
     const cell = document.querySelector('[data-widget-type="table.top_rules"]')!;

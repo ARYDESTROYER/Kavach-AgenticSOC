@@ -116,9 +116,11 @@ function renderShell(onNavigate = vi.fn(), page: PageId = 'overview') {
 }
 
 // I35: the palette's search is a lazy chunk. Load it once before the file, so a case's first render
-// never waits on a cold chunk that finishes loading after the case has ended, outside act.
+// never waits on a cold chunk that finishes loading after the case has ended, outside act. I43: the
+// palette is a lazy chunk of the shell too, so a case's one second wait for it never covers its
+// first, cold load.
 beforeAll(async () => {
-  await import('@/soc/chat/report/PaletteSearch');
+  await Promise.all([import('@/soc/chat/report/PaletteSearch'), import('@/soc/components/CommandPalette')]);
 });
 
 describe('AppShell top-nav search (W0.10)', () => {

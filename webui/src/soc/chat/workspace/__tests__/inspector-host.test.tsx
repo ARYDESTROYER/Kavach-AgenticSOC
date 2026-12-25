@@ -10,7 +10,7 @@
 import * as React from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   announce: vi.fn(),
@@ -77,6 +77,12 @@ async function openRunLogs(user: ReturnType<typeof userEvent.setup>) {
     await user.click(lead);
   }
 }
+
+// I43: the step inspector is a lazy chunk. Load it once before the file, so a case's one second
+// wait for it never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/chat/message/StepInspector');
+});
 
 describe('inspectorBeside (5.7)', () => {
   it('is non-modal only when 640px stay uncovered beside the 560px sheet', () => {

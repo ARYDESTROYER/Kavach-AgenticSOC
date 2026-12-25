@@ -3,7 +3,7 @@
  * names the finding it holds.
  */
 import * as React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -64,6 +64,12 @@ function renderCards(over: Partial<React.ComponentProps<typeof SelectionCards>> 
   );
   return { onChange, ...utils };
 }
+
+// I43: How a runbook is chosen is a lazy chunk of the Runbooks section. Load it once before the
+// file, so a case's one second wait for its rows never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/pages/settings/runbooks-selection');
+});
 
 describe('the method cards', () => {
   it('names each radio once, by the method (RBS-X2)', () => {

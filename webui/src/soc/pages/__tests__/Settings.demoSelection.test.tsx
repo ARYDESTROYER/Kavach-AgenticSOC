@@ -5,7 +5,7 @@
  * setting never sends the selection block, so the Demo method is never stored and no real
  * trial ends.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const { settingsMock, putMock, demo } = vi.hoisted(() => ({
@@ -100,6 +100,12 @@ beforeEach(() => {
 
 afterEach(() => {
   window.location.hash = '';
+});
+
+// I43: How a runbook is chosen is a lazy chunk of the Runbooks section. Load it once before the
+// file, so a case's one second wait for its rows never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/pages/settings/runbooks-selection');
 });
 
 describe('Settings after Demo Mode ends (RBS-A1)', () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 vi.mock('@/soc/theme', () => ({ useTheme: () => ({ isDark: false }) }));
@@ -8,6 +8,12 @@ import { TooltipProvider } from '@/ui/tooltip';
 import { KeysSection, deploymentPatterns } from '../keys';
 import { SettingsSectionContext } from '../primitives';
 import { SECTION_META_BY_ID } from '../settings-sections-meta';
+
+// I43: the key guide panel is a lazy chunk. Load it once before the file, so a case's one second
+// wait for the guide never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/key-guides/KeyGuidePanel');
+});
 
 describe('KeysSection composition', () => {
   it('groups write-only credentials under the one Settings-wide save contract', () => {

@@ -20,7 +20,7 @@
  * `useCan` is mocked to grant manage (auth-off back-compat) so the table and actions
  * render; one test turns it off for the read-only viewer.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { TooltipProvider } from '@/ui/tooltip';
 
@@ -129,6 +129,12 @@ function renderHome(prefs: Preferences = PREFS) {
   );
   return { update };
 }
+
+// I43: the rule sheet's preview panel is a lazy chunk. Load it once before the file, so a case's
+// one second wait for it never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/rules/lifecycle/RulePreviewPanel');
+});
 
 describe('DetectionRulesHome', () => {
   it('lists both rule families in one table (plain text), with no explanation box above it', () => {

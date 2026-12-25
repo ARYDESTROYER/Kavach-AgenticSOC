@@ -49,6 +49,7 @@ import { resetRuleSheetStoreForTests } from '@/soc/components/rule-sheet-store';
 import { latestFixture, summaryFixture } from '@/soc/components/__tests__/rule-sheet.fixtures';
 
 import { TUNING, breakdown, fixtureGet, group } from './dashboard-fixtures';
+import { loadWidgetBodies } from './widget-chunks';
 
 function w(type: string, i: string, x: number): DashboardWidget {
   return { i, type, x, y: 0, w: 6, h: 6, options: {} } as unknown as DashboardWidget;
@@ -86,8 +87,10 @@ function renderBoard(widgets: DashboardWidget[]) {
 }
 
 beforeAll(async () => {
-  // The sheet is lazy; load its chunk once so a click opens it in the same tick.
-  await import('@/soc/components/RuleSheet');
+  // The sheet is lazy; load its chunk once so a click opens it in the same tick. I43: the widget
+  // bodies are lazy chunks too, so a case's one second wait for a row never covers their first,
+  // cold load (see widget-chunks.ts).
+  await Promise.all([import('@/soc/components/RuleSheet'), loadWidgetBodies()]);
 });
 
 beforeEach(() => {

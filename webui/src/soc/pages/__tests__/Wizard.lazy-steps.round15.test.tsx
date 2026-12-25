@@ -19,7 +19,7 @@
  */
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -165,6 +165,14 @@ async function pressContinue(user: ReturnType<typeof userEvent.setup>, name: Reg
 function stripComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 }
+
+// I43: the first case to reach a stage paid the stage chunk's first, cold load (its transform),
+// which a loaded machine stretched past the case's one second wait. Load the module once before
+// the file: each case still resets the module registry, so its stages start unloaded and load
+// again when reached, but no longer cold.
+beforeAll(async () => {
+  await import('../wizard/RuntimeReviewSteps');
+});
 
 beforeEach(() => {
   gate.ready = Promise.resolve();

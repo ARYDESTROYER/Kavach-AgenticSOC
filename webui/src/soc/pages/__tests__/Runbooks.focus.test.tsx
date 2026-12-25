@@ -8,7 +8,7 @@
  * (else the library heading). The first view (a fresh load, a link from another page) moves
  * nothing. The editor is a stub here; RunbookEditor.test.tsx covers its half.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
@@ -89,6 +89,12 @@ beforeEach(() => {
 
 afterEach(() => {
   window.location.hash = '';
+});
+
+// I43: the library's Trials panel is a lazy chunk. Load it once before the file, so a case's one
+// second wait for the library never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/runbooks/library/TrialsPanel');
 });
 
 describe('Runbooks focus on a view switch (B77)', () => {

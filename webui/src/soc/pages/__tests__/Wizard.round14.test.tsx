@@ -22,7 +22,7 @@
  *  - a row's Remove waits while that row's Make primary runs (that write would re-create a
  *    removed source).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -119,6 +119,12 @@ async function openDataSources() {
   const heading = await screen.findByRole('heading', { level: 1, name: /Connect the systems you already use/i });
   return { user, heading };
 }
+
+// I43: the AI runtime and review stages are a lazy chunk. Load it once before the file, so a
+// case's one second wait for a stage never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/pages/wizard/RuntimeReviewSteps');
+});
 
 describe('Wizard on the Round 14 console grammar', () => {
   beforeEach(() => {

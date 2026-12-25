@@ -4,7 +4,7 @@
  * the tour's state, and choosing one closes the palette before it starts the tour.
  */
 import * as React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 const { searchMock, startTourMock } = vi.hoisted(() => ({ searchMock: vi.fn(), startTourMock: vi.fn() }));
@@ -80,6 +80,12 @@ async function renderPalette(onNavigate = vi.fn(), onOpenChange = vi.fn()) {
 
 
 const tourItems = () => Array.from(document.querySelectorAll('[cmdk-item][data-value^="tour-"]'));
+
+// I43: the palette's chat and report search is a lazy chunk. Load it once before the file, so the
+// first wait for its entries never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/chat/report/PaletteSearch');
+});
 
 describe('CommandPalette guided tours', () => {
   beforeEach(() => {

@@ -6,7 +6,7 @@
  * the strip's Why button.
  */
 import * as React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -31,6 +31,12 @@ function runWith(selection: unknown, over: Partial<RunbookRun> = {}): RunbookRun
 
 beforeEach(() => {
   h.getCaseRunbookSelection.mockReset().mockResolvedValue(CASE_SELECTION);
+});
+
+// I43: the selection details sheet is a lazy chunk. Load it once before the file, so a case's one
+// second wait for the sheet never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/runbooks/selection/SelectionDetailsSheet');
 });
 
 describe('WhySelection', () => {

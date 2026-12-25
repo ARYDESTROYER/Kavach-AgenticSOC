@@ -8,7 +8,7 @@
  * theme/demo/router) with mocked load-time api calls.
  */
 import * as React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 const { searchMock } = vi.hoisted(() => ({ searchMock: vi.fn() }));
@@ -74,6 +74,12 @@ async function renderPalette(onNavigate = vi.fn()) {
   );
   return { onNavigate, ...utils };
 }
+
+// I43: the palette's chat and report search is a lazy chunk. Load it once before the file, so the
+// first wait for its entries never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/chat/report/PaletteSearch');
+});
 
 describe('CommandPalette (W7c)', () => {
   beforeEach(() => {
