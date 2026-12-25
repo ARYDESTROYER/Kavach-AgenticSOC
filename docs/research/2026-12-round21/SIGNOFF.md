@@ -177,3 +177,19 @@ and 14). Rulings on what stayed open:
 | I38 | The tests that fail only under the flake worker's scheduler accelerant stay recorded in `INT.md`. The accelerant is not a CI condition, and none of them failed in a strict run. |
 | I39 | I22 (c) is met in part. REC adds the known limitation in words that hold for both idle readings (`INT.md` sections 13.8 and 14), and `RBS/AS-BUILT.md` section 44 is corrected to claim no more than those readings show. ROADMAP gains `gc.freeze()` after start-up, compiled forms kept only for content seen twice, the `AlertTitle` heading level (I27) and the Explain hover line region (I14). |
 | I40 | REC follows I30 to I37. It first merges `origin/Testing` (0.2.1 re-dated to 2026-12-23, #164) into the round branch and takes Testing's 0.2.1 records. It then writes the records PLAN 5.11 lists, with I16, I29 and `INT.md` sections 8, 11.8, 13.10 and 14. The What's new update id is `0.2.2.2026-12-r21`, after `0.2.1.2026-12-r20`. Rules stays the only method that can be chosen until the G1 question is answered, and no record says otherwise. |
+
+## Rulings on what the I30 to I37 tracks and the records review left open (2026-12-25)
+
+The two tracks merged at `c6293fdc` with `origin/Testing` (#164) and every gate and lane green
+(19,002 backend tests passed, `test:strict` three times with no stderr, both rollback scenarios),
+the records were written and merged, and the closing gates passed on `daa9a944` (`INT.md` sections
+15 and 16). Two records reviews found twelve wording problems, all fixed (section 16.8). Rulings on
+what stayed open:
+
+| Id | Ruling |
+|---|---|
+| I41 | The Sources list's row switches and bulk actions (Round 19) send the revision the list reads, as the page's header saves do since VSRC3-1. A refusal saves nothing for that source, says it changed elsewhere and reloads the list; a bulk action counts its refusals apart from its failures and names one. Every other Console caller that rewrites an existing source is checked for the same gap and fixed or recorded. A test covers a row switch and a bulk action after someone else's change, each failing before. The known limitation and ROADMAP line for the list switches go, and the Help Center and `docs/USAGE.md` say the list's switches are refused the same way. |
+| I42 | VSRC4-1. The I31 save window test asserts that the reopened page's More actions still lists Open in Logs, and fails when `patchSource` drops `can_browse`. |
+| I43 | NP-FLAKE-V2-1. The Settings Health case loads its lazy section once before the file, and the KpiDrilldownPanel act warning in the independent drill-down spec (B34) is fixed at its root. A sweep finds the other cases whose default one second wait covers a cold lazy chunk, and fixes them the same way. Shown under load (busy loops beside the run), fail before and pass after. No retry, skip or loosened assertion. |
+| I44 | The tours first-step Case Manager and Chat cases that time out under parallel load are made robust at their root, or get an explicit timeout with a comment saying why. |
+| I45 | REC copies into `INT.md` section 15.2 the flake final verifier's I37 verdict and the NP-FLAKE-V2-1 text, and into section 3 the second verdicts of the ingest, docs and console tracks, from the workflow records that hold them, and records I41 to I44 in the CHANGELOG, known limitations, ROADMAP, `INT.md` and the Journal. Rules stays the only method that can be chosen until the G1 question is answered. |
