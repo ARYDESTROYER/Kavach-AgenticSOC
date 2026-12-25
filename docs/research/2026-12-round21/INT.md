@@ -1889,7 +1889,7 @@ I37). I38 needs no code (the accelerant failures stay in section 13), and I39 an
 I40's first step, merging `origin/Testing` into the round branch, ran here after the two tracks.
 This section records the tracks, their verifiers, the three merges and their conflicts, the
 gates and lanes on the merged head `c6293fdc` and what is still open for the records. It ran on
-2026-12-25 from 09:01 to 10:40 UTC.
+2026-12-25 from 09:01 to 10:27 UTC.
 
 ### 15.1 The two tracks
 
