@@ -1150,3 +1150,77 @@ between. Fixed in `063073af` (`SourcePage.tsx`).
   nothing is overwritten; that stays true, and a sentence that Make primary, Turn on and Turn off
   are refused the same way would be new. The page is outside this track's files, so it is left
   for the records step.
+
+## I41 and I42 (2026-12-25)
+
+The sign-off's rulings on what the I30 to I37 tracks left open for this package (`SIGNOFF.md`,
+I41 and I42) were built on `r21/p5-list` from `8789c1c7`: `3a4eb530` (I42), `11501b25` (I41, the
+Sources list), `2561d7c0` (I41, the setup wizard), `b2cf2dfd` (I41, the pages) and this note.
+
+* **I42, the save window test reads Open in Logs** (VSRC4-1;
+  `pages/__tests__/Sources.save-window.round21.test.tsx`). After the remount the first case opens
+  the reopened page's More actions, asserts its Open in Logs item and closes the menu with Escape
+  before the second save. With `patchSource` changed to drop the list's `can_browse` (`const next
+  = saved;`) the base file still passes 2 of 2, and the new file fails 1 of 2 ("Unable to find an
+  accessible element with the role menuitem and name Open in Logs"); at the head it passes 2 of 2.
+* **I41, the Sources list's own saves send the revision** (Round 19 behaviour;
+  `pages/Sources.tsx`). A row's Enabled switch, Make primary from the row menu (and the phone
+  rows, which share it) and the bulk Turn on and Turn off build their save on the source as the
+  list read it and send its `updated_at` as `expected_updated_at`, as the page's header saves do
+  since VSRC3-1; a source with no revision sends none. A refusal is read with the shared
+  `sourceRefusal` (`409 source_changed`): nothing is saved for that source, the switch goes back,
+  and a toast in the source page's words names it ("Quiet ES was not turned off. Someone changed
+  this source after the list loaded, so nothing was saved. The list is reloading; check it and try
+  again.", with "was not turned on" and "was not made the primary source"), then the list is read
+  again. Any other failure keeps "Could not update the source" and "Could not change the primary
+  source". A bulk action counts its refusals apart from its port conflicts and failures and names
+  one ("1 turned off, 1 not. Quiet ES changed after the list loaded, so nothing was saved for
+  it."; with more, "Broken ES and 1 more changed after the list loaded, so nothing was saved for
+  them. 1 failed."), then reloads as before; a bulk action with failures only keeps "N updated, M
+  failed", and the port conflict wording is unchanged. Demo rows still save nothing.
+* **I41, the setup wizard's Make primary** (`pages/Wizard.tsx`). It was the one other Console
+  caller of `api.upsertSource` that rewrites an existing source, and it sent no revision. It now
+  sends the revision of the source as its list read it; a refusal shows the step's existing error
+  ("Couldn't update data sources" with the server's sentence) and reads the list again, so the row
+  shows their change and the next Make primary is built on it.
+* **The other writers, checked.** The source page's header saves send the page's revision
+  (VSRC3-1) and the Configuration tab the revision its draft started from (I30), both through the
+  same route. The Add flow's save (`saveDraft`) sends the revision of the source it was opened
+  with, and none for a new source, which the server creates; its refusal says "Someone changed
+  this source after you opened it. Close this and open it again." The Settings save leaves
+  `sources` out of its patch (`changedPatch`), and no Console code calls `setSourceSecrets`.
+* **Tests** (against mock servers that keep the revision check and list what they store).
+  `pages/__tests__/Sources.list-revision.round21.test.tsx`, 4 cases: a row switch after someone
+  else's rename (refused, the toast, the list read again, their name and state kept, and the next
+  switch built on their revision accepted), Make primary from the row menu the same way (the
+  primary source unchanged), a bulk Turn off with one source changed elsewhere and one not (the
+  counts and the named source), and one with two refusals and a failure counted apart.
+  `pages/__tests__/Wizard.sources-revision.round21.test.tsx`, 1 case: the wizard's Make primary
+  after someone else's rename. On the base files all five fail at the body's missing revision;
+  with that assertion taken out, the base list and wizard write the list's older name back over
+  their rename (`display_name` "Quiet ES" with `enabled` false, and "Lake search"), which is the
+  overwrite the ruling closes. At the head the 22 `Sources.test.tsx` cases (the port conflict and
+  Demo cases among them), the 50 `SourcePage` cases, both route files and the 84 wizard cases
+  pass.
+* **Entry bytes.** The wizard is eager, so its change is entry code: 109 B. The Sources route
+  chunk now imports `api-sources` statically, so the entry's preload map lists that chunk for the
+  route: 37 B. Built with `vite build` and fixed stamps of CI's lengths, the entry reads 310,341 B
+  on the base (the closing figure of `INT.md` section 16) and 310,487 B at the head, +146 B, with
+  the same chunk set; `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`. The ledger row is
+  the merge step's.
+* **Seen on the way, for a ruling (Round 19 server behaviour): a save with a revision for a source
+  someone else removed re-creates it.** The route checks `expected_updated_at` only against a
+  stored source, so when the source is gone the save goes on and adds it (`200`, the source back
+  in the list, shown with a throwaway route test that was not kept). A row switch, Make primary or
+  bulk action on a list read before someone removed the source, or a page header save on a page
+  read before it, brings it back with the config the list read. Refusing it (a revision for a
+  source that is not stored) is a server change outside these files.
+* **Seen on the way, for a ruling (Round 19 behaviour): the Add flow's Save mappings reads the
+  list just before it saves** (`add/AddSourceSteps.tsx`, outside these files) and sends that
+  revision, so a change someone else saved to the new source after the flow's own save is written
+  over by the flow's draft. Sending the revision the flow's own save returned would close it.
+* **Pages.** `sources/index.md` and `docs/USAGE.md` say the list's Enabled switch, Make primary
+  and the bulk Turn on and Turn off are refused the same way, and USAGE no longer says they send
+  no revision. The known limitation, the ROADMAP line, the HANDOFF line and `INT.md` sections 15.8
+  and 16 that still say the list's switches save without a revision are the records step's (I45);
+  the knowledge corpus and the Console map are the merge step's (ruling I9).
