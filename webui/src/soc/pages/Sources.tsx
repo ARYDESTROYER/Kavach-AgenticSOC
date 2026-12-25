@@ -17,6 +17,10 @@
  * dialog is gone. Security: connector and source text is plain text; secrets are never
  * shown (#10); reasons and findings are server sentences rendered as text (#9). Manage
  * affordances need `sources:manage`.
+ *
+ * Ruling I41: a row's switch, its Make primary and the bulk Turn on and Turn off send the
+ * revision of the source as the list read it. A source someone else changed since is refused
+ * (409 `source_changed`): nothing is saved for it, a notice names it and the list reloads.
  */
 import * as React from 'react';
 import { ArrowUpRight, Blocks, Check, Database, KeyRound, Link2, MoreHorizontal, Pencil, Play, Plug, Plus, Star, Trash2, X } from 'lucide-react';
@@ -87,6 +91,7 @@ import {
 } from '@/soc/sources/status';
 import { requestTestRun } from '@/soc/sources/test-request';
 import { getEventsRouting } from '@/lib/api-events-routing';
+import { sourceRefusal, type SourceSaveRequest } from '@/lib/api-sources';
 
 const SourcePage = React.lazy(() => import('@/soc/sources/SourcePage'));
 const AddSourceFlow = React.lazy(() => import('@/soc/sources/add/AddSourceFlow'));
@@ -119,6 +124,27 @@ function sourceLabel(s: SourceInstance, meta?: ConnectorManifest): string {
 function sourceProtocol(s: SourceInstance): string {
   const v = s.config?.protocol;
   return (typeof v === 'string' && v.trim()) || properName(s.ingest_mode);
+}
+
+/** Ruling I41: a list save refused because someone changed the source after the list read it. */
+function changedElsewhere(error: unknown): boolean {
+  return sourceRefusal(error)?.code === 'source_changed';
+}
+
+/**
+ * Ruling I41: what a refused row save says, in the source page's words for its header saves
+ * (VSRC3-1). `refused` begins it ("Prod ES was not turned off").
+ */
+function changedSentence(refused: string): string {
+  return `${refused}. Someone changed this source after the list loaded, so nothing was saved. The list is reloading; check it and try again.`;
+}
+
+/** Ruling I41: what a bulk action says of the sources it left alone because they changed. */
+function changedInBulk(changed: readonly SourceInstance[]): string {
+  const first = sourceLabel(changed[0]);
+  return changed.length === 1
+    ? `${first} changed after the list loaded, so nothing was saved for it.`
+    : `${first} and ${changed.length - 1} more changed after the list loaded, so nothing was saved for them.`;
 }
 
 const LAST_TEST_TONE: Record<LastTestReading['kind'], string> = {
@@ -325,8 +351,8 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
 
   const open = (s: SourceInstance, tab?: string) => navigate('sources', { sourceId: s.id, ...(tab ? { tab } : {}) });
 
-  const upsert = async (s: SourceInstance, patch: { enabled?: boolean; is_primary?: boolean }) =>
-    api.upsertSource({
+  const upsert = async (s: SourceInstance, patch: { enabled?: boolean; is_primary?: boolean }) => {
+    const body: SourceSaveRequest = {
       id: s.id,
       source_type: s.source_type,
       display_name: s.display_name,
@@ -334,7 +360,13 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       is_primary: patch.is_primary ?? s.is_primary,
       ingest_mode: s.ingest_mode ?? null,
       config: (s.config as Record<string, unknown>) || {},
-    });
+      // Ruling I41 (as VSRC3-1 on the source page): the save is built on the source as the list
+      // read it, so it sends that revision; a change someone else saved since is refused (409
+      // `source_changed`) instead of written over.
+      ...(s.updated_at ? { expected_updated_at: s.updated_at } : {}),
+    };
+    return api.upsertSource(body);
+  };
 
   const setPrimary = async (s: SourceInstance) => {
     if (s.demo) return;
@@ -344,8 +376,12 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       if (primaryConfirmed(saved, s.id)) toast.success(`${sourceLabel(s)} is now the primary source`);
       else toast.warning(PRIMARY_PULL_ONLY);
       await load();
-    } catch {
-      toast.error('Could not change the primary source');
+    } catch (error) {
+      if (changedElsewhere(error)) {
+        // Nothing was saved: the list reads their change.
+        toast.error(changedSentence(`${sourceLabel(s)} was not made the primary source`));
+        await load();
+      } else toast.error('Could not change the primary source');
     } finally {
       setBusyId(null);
       setPendingPrimary(null);
@@ -389,9 +425,13 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       await upsert(s, { enabled: next });
       toast.success(`${sourceLabel(s)} ${next ? 'turned on' : 'turned off'}`);
       await load();
-    } catch {
+    } catch (error) {
       setSources((prev) => prev.map((x) => (x.id === s.id ? { ...x, enabled: s.enabled } : x)));
-      toast.error('Could not update the source');
+      if (changedElsewhere(error)) {
+        // Nothing was saved: the list reads their change.
+        toast.error(changedSentence(`${sourceLabel(s)} was not ${next ? 'turned on' : 'turned off'}`));
+        await load();
+      } else toast.error('Could not update the source');
     } finally {
       setBusyId(null);
     }
@@ -522,6 +562,9 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     // The sources as they will be: each one turned on here counts for the next (SRC-D6).
     let pool: SourceInstance[] = sources.slice();
     const refused: string[] = [];
+    // Ruling I41: sources someone else changed after the list loaded (nothing saved for them),
+    // counted apart from the port conflicts and the failures.
+    const changed: SourceInstance[] = [];
     for (const s of targets) {
       const conflict = next ? await portConflict(s, pool) : null;
       if (conflict) {
@@ -532,13 +575,20 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
         await upsert(s, { enabled: next });
         ok += 1;
         pool = pool.map((x) => (x.id === s.id ? { ...x, enabled: next } : x));
-      } catch {
-        failed += 1;
+      } catch (error) {
+        if (changedElsewhere(error)) changed.push(s);
+        else failed += 1;
       }
     }
-    if (refused.length) toast.warning(`${ok} turned on, ${refused.length + failed} not. ${refused[0]}`);
-    else if (failed) toast.warning(`${ok} updated, ${failed} failed`);
-    else toast.success(`${ok} source${ok === 1 ? '' : 's'} ${next ? 'turned on' : 'turned off'}`);
+    const verb = next ? 'turned on' : 'turned off';
+    if (refused.length || changed.length) {
+      const said = [`${ok} ${verb}, ${refused.length + changed.length + failed} not.`];
+      if (changed.length) said.push(changedInBulk(changed));
+      if (refused.length) said.push(refused[0]);
+      if (failed) said.push(`${failed} failed.`);
+      toast.warning(said.join(' '));
+    } else if (failed) toast.warning(`${ok} updated, ${failed} failed`);
+    else toast.success(`${ok} source${ok === 1 ? '' : 's'} ${verb}`);
     setSelected([]);
     await load();
     setBulkBusy(false);
