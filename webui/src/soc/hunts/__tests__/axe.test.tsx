@@ -4,7 +4,7 @@
  * and roles; colour contrast is the design gates' job and the measurement script's).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
 const { api, grants, demo, stream } = vi.hoisted(() => ({
@@ -132,11 +132,18 @@ describe.each([
     expect(await axe(document.body)).toHaveNoViolations();
   });
 
-  it('Schedule has no violations', async () => {
+  // I37: the whole Schedule form renders and axe reads its 480 nodes twice a file, all CPU, so
+  // under load the case nears Vitest's 5 s limit; a timeout is not an assertion.
+  it('Schedule has no violations', { timeout: 15_000 }, async () => {
     const { container } = renderPage('#/hunts?tab=schedule');
     await within(await screen.findByTestId('hunt-library')).findByText('Password spraying from one source');
-    // The expected reads are read again 400 ms after the form settles.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+    // The expected reads are read again 400 ms after the form settles: wait for that answer to
+    // draw (the preview reads "0 of 60" where the schedule read "10 of 60") inside the async
+    // wrapper, rather than sleep a fixed 500 ms, so it never lands while axe runs (I37).
+    const { needed, cap } = previewSample().plan_reads;
+    await waitFor(() => expect(within(screen.getByTestId('hunt-expected-reads')).getByText(`${needed} of ${cap}`)).toBeInTheDocument(), {
+      timeout: 5_000,
+    });
     expect(await axe(container)).toHaveNoViolations();
   });
 

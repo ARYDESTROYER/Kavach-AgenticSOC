@@ -10,7 +10,7 @@
  *    a fixed sentence and spends no attempt.
  *  - The mandated setup heading keeps "two-factor" on one line.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const { brandingMock, setupStatusMock, ssoMock, loginMock, verifyMock, enrollSetupMock } = vi.hoisted(() => ({
@@ -82,6 +82,13 @@ async function toCodeStep(name = 'alice') {
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
   return (await screen.findByLabelText('Authentication code')) as HTMLInputElement;
 }
+
+// I35: the two-factor setup's QR code is a lazy chunk. Load it once before the file, so a case's
+// first render never waits on a cold chunk that finishes loading after the case has ended, outside
+// act.
+beforeAll(async () => {
+  await import('@/soc/components/QRCode');
+});
 
 beforeEach(() => {
   window.localStorage.clear();

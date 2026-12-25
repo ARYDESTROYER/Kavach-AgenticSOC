@@ -9,8 +9,8 @@
  * latency/context envelope as product policy and would fight the configuration of any
  * deployer already above it.
  */
-import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeAll, describe, it, expect, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import { AdvancedSection } from '../advanced';
 import { TooltipProvider } from '@/ui/tooltip';
@@ -31,6 +31,20 @@ function renderSection() {
   );
   return update;
 }
+
+/**
+ * I35: Advanced draws the investigator log comparison, its own lazy chunk (loaded before the
+ * file). A case that renders the section lets the panel draw, and its read settle, inside the
+ * case's own act, so it never lands after the case has ended.
+ */
+async function comparisonDrawn() {
+  await act(async () => {});
+  expect(screen.getByTestId('investigator-logs-comparison')).toBeInTheDocument();
+}
+
+beforeAll(async () => {
+  await import('@/soc/pages/settings/investigator-logs-comparison');
+});
 
 /** Type a value into a field and leave it, as an operator would. */
 function commit(input: HTMLInputElement, value: string) {
@@ -53,8 +67,9 @@ describe('Advanced → per-case caps bounds', () => {
     ['Tool calls per case', '8', 'max_tool_calls'],
     ['Tokens per case', '20000', 'max_tokens'],
     ['Timeout', '120', 'timeout_seconds'],
-  ])('%s enforces the backend floor and has no ceiling', (label, value, key) => {
+  ])('%s enforces the backend floor and has no ceiling', async (label, value, key) => {
     const update = renderSection();
+    await comparisonDrawn();
     const input = screen.getByLabelText(label) as HTMLInputElement;
     expect(input.value).toBe(value);
     // The floor: 0 is a broken configuration, so it commits the minimum, 1.
@@ -70,22 +85,24 @@ describe('Advanced → kill switch warning states the saved setting', () => {
   const withSwitch = (on: boolean) =>
     ({ ...PREFS, caps: { ...(PREFS.caps as object), kill_switch: on } }) as unknown as Preferences;
 
-  it('warns while the saved switch is on, even when the draft turns it off', () => {
+  it('warns while the saved switch is on, even when the draft turns it off', async () => {
     render(
       <TooltipProvider>
         <AdvancedSection prefs={withSwitch(false)} persistedPrefs={withSwitch(true)} update={vi.fn()} />
       </TooltipProvider>,
     );
+    await comparisonDrawn();
     // Automation stays stopped on the server until the change is saved.
     expect(screen.getByText('The kill switch is on')).toBeInTheDocument();
   });
 
-  it('does not warn when only the draft turns it on', () => {
+  it('does not warn when only the draft turns it on', async () => {
     render(
       <TooltipProvider>
         <AdvancedSection prefs={withSwitch(true)} persistedPrefs={withSwitch(false)} update={vi.fn()} />
       </TooltipProvider>,
     );
+    await comparisonDrawn();
     expect(screen.queryByText('The kill switch is on')).not.toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Kill switch' })).toBeChecked();
   });

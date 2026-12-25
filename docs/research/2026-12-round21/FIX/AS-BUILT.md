@@ -453,18 +453,24 @@ while Leads per day drew its axes from the reports read. Each case now waits ins
 wrapper for its settled page: the opened case, the three rows, the completeness badge and the
 announcement, the Phases list and the tab stop, the drawn axis. With the scheduler's clock moved
 and three busy processes the old cases warned in 5, 3, 1, 1 and 4 runs of 10 and the new ones in
-none of 10; with Testing Library's drain removed every old case warned in 3 of 3 and no new one
-did (the trend case, run on its own, prints one notice that a lazy chunk of the tiles finished
-loading, which the earlier cases load when the file runs whole). Without the drain, four other
-Event activity cases and the first trend case also warn: they end on their last wait, so the
-late render meets the teardown; with the drain kept they printed nothing in any loaded run, and
-they were left as they are. The whole suite under the scheduler-only accelerant then printed no
+none of 10; with Testing Library's drain removed, and each case run on its own (one case at a
+time, never a whole file), every old case warned in 3 of 3 and no new one did (the trend case,
+run on its own, prints one notice that a lazy chunk of the tiles finished loading, which the
+earlier cases load when the file runs whole). Without the drain, run one case at a time, other
+cases warn too: four other Event activity cases, the first trend case, the other Start runbook
+dialog cases, the Hunts Leads case, the InvestigationReads run picker and Retry cases, and the
+Hunts Metrics case whose router update lands late. They end on their last wait, so the late
+render meets the teardown; with the drain kept they printed nothing in any loaded run, and they
+were left as they are. The whole suite under the scheduler-only accelerant then printed no
 act warning (12,909 passed). Under it 22 or 23 tests in 19 files fail instead, most on a lookup
 or an assertion that reads what has not been drawn yet, a set that shifts a little from run to
 run; none has failed in a strict run, none is in a file this track touched, and they are left
 for the integrator as a list in the track's report. `npm run test:strict` then passed three
 times in a row with no byte on stderr, 12,931 passed and 29 skipped in 1,079 files each time, in
-735, 626 and 692 s.
+735, 626 and 692 s. That did not make the stderr rule hold: the final flake verifier's first
+strict run (INT section 13.5) failed it on an act warning in `Runbooks.trials.test.tsx`, a lazy
+chunk that finished loading after its case had ended, which this sweep did not reach. A strict
+run could fail there until I35 (section 8).
 
 **I26**. The idle half hour sat in the files that call
 `runbook_runs.wait_for_background_lookups` and ended when the last of them did. Its registry of
@@ -482,3 +488,195 @@ first slow file) shuts its state down, which cancels its lookups, only after the
 failed; a scratch test that ends its work there makes the next 30 s wait take 30.0 s before the
 fix and 0.0 s after. Why its 1 s cap fired early in that run was not found; it passed in every
 rerun, and no rerun stranded a lookup.
+
+## 8. I35 to I37
+
+Rulings I35 to I37 of `../SIGNOFF.md` (track `r21/p4-flake`). No product code changed; each
+change is in a test or a test helper. Section 7's I25 paragraph is corrected for V2-FLAKE-2: its
+results without Testing Library's drain were read one case at a time, it names the cases that
+warn only without the drain, and it says a strict run could fail on `Runbooks.trials.test.tsx`
+until I35.
+
+**I35**. React prints "A suspended resource finished loading inside a test, but the event was
+not wrapped in act" when a `React.lazy` chunk finishes loading while the act environment is on
+and no act scope is open, and it does so after the case's tree is unmounted too, since the
+listener stays on the chunk's promise. A case that renders a page with a lazy child on its first
+render and ends on a wait that does not include that child warns whenever the chunk is cold and
+slower than the rest of the case: the first case of a file to need it, on a loaded machine. That
+failed the strict run in `Runbooks.trials.test.tsx`, whose cases end on the trial view while the
+library's Trials panel (lazy in `Runbooks.tsx`) is still loading. Each case there that renders
+Runbooks with `cases:read` now waits inside the case for the panel to draw, and the file loads
+the panel's chunk once in a `beforeAll`.
+
+To show the warning on demand, a scratch Vite plugin (never committed) put a gate at the top of
+each of the Console's 121 dynamic import targets: a target first evaluated inside a case is held
+until that case has ended or a limit has passed (400 ms unless said otherwise), then released
+with the act environment still on, and the case's teardown waits 250 ms for what it released.
+Under it the old `Runbooks.trials.test.tsx` printed the warning three times in each of three runs
+and the new one none in three; without it the file passes 13 of 13 with nothing on stderr.
+
+The sweep. A first pass that released each held target after 400 ms, with no wait at teardown,
+over the whole suite on the base (1,080 files), found the warning in 32 files. Those files, and the
+files of the same shape beside them, now load the lazy child's chunk once in a `beforeAll`, with a
+comment naming I35. The first round claimed this covered every such file; it did not, and the second
+round below names the eleven files it missed:
+
+| Chunks loaded | Files |
+|---|---|
+| The Trials panel | `Runbooks.trials`, `Runbooks.management`, `tours/first-step.render`, `loading-language.round21` (also the two below) |
+| The auto-close review module and the Trials link row | `analytics-consolidation`, `nav-current-title.dom`; `AgentEffectiveness.fold` the link row only |
+| The palette's report search | `appshell.search`, `registry-router-round6` |
+| The QR code | `login.fxc`, `login.render`, `login.r17-review`, `security-mfa.embedded`, `MfaSetupCard.code-entry` |
+| The KPI numerals | `metrics-posture`, `overview.drilldown`, `overview.drilldown.depth`, `overview.deepinspection`, `overview.kpimodal.a11y`, `spec-independent-drilldown`, `standup-explain.fxd2`, `standup-report` |
+| The Advanced settings' comparison and events share, and the numerals | `settings.render` |
+| Notification times | `NotificationBell.severity` |
+| The board grid and the twelve widgets, through the new helper `dashboard/__tests__/widget-chunks.ts` | `dashboard-builder`, `dashboards-routes`, `dashboard-provider-requests`, `edit-list`, `widget-grid-a11y` |
+| The case's runbook panel, screenshots and close screenshots | the seven `CaseDetail` files `header-actions`, `keyboard`, `requested-tab`, `resolved`, `runbook-close`, `collaboration-errors` and `grading`, and `structure` (also the chat, I37) |
+| The Reports library and the answer blocks | `Reports` |
+| The rule sheet | `Tuning.render` |
+| The runbook selection cards | `SelectionCards`, `settings/runbooks.guidance` |
+| The trial panel | `RunbookEditor` |
+| The Wizard's review steps | `Wizard.one-primary.round20` |
+| The Wizard's source steps and review steps, the landing page (Home, the Dashboards library and its board), the shell's extras loaded after first paint, times and numerals | `auth-boot-gates` (in a hook with a 30 s timeout, since loading them takes a few seconds) |
+
+A chunk loaded first still makes the first render suspend; it only resolves in microtasks, so a
+case that ended synchronously after its render then warned every time. Those cases now wait
+inside the case: the Tuning case that opens a rule sheet waits for its dialog (the file's
+`@/soc/auth` mock gains `useOptionalAuth`, which the sheet reads), the three runbook guidance
+settings cases wait for the selection cards (the file runs on fake timers, so the wait is one
+empty async act), and the failed setup status case of `auth-boot-gates` waits for the console's
+landing page to draw. `AgentEffectiveness.fold` loads only the Trials link row: the file mocks
+the review module with a chunk it holds open, and loading that one in the hook timed out.
+
+With the gate held for 3 s, over the 45 test files this track changed: on the base 37 printed the
+warning in a passing case (among them `Runbooks.trials` and `CaseDetail.structure`) and 3 more
+only in a failing one; on the head none prints it in a passing case, in two runs. The router and
+Wizard files showed it only in a head sweep of the whole suite and are fixed the same way. Under
+the 3 s gate 20 cases of those files fail on the head, each waiting a second for a lazy child that
+the gate holds three: an artefact of the gate, left as it is, as are its two others (a held
+target inside an import cycle evaluates half built, which throws unhandled rejections in
+`NavSidebar`, and a static import of a held target adds its hold to the importer's, so the Case
+Manager first tour step times out and the rule editor's preview never goes idle). Without the
+gate the 45 files pass, 915 of 915, with nothing on stderr.
+
+**I36**. `test_the_demo_reads_serve_the_seven_reports` took the newest report's first lead and
+asserted its rows. Which lead comes first follows the hour the Demo was turned on, and from about
+22:30 to 22:50 UTC it is a first-seen lead, which keeps no event references by design (its pairs
+are counted from aggregations and open in Logs instead), so its rows read empty. The product is
+right and is unchanged; the test now takes the newest lead that kept its events and checks the
+rows' total against its references. With a scratch pytest plugin that moves the clock
+(`time.time`, `time.time_ns` and `datetime` and `date` reads), the old test failed at 22:30 and
+22:40 UTC and passed at 23:00; the new one passed at every one of the 48 half hours of a day, and
+the whole file (38 tests) passed at 22:40 and at the real time.
+
+**I37**. Timed with a profile under load, each case's cost was:
+
+- Hunts Schedule axe: finding the library 0.8 to 1.2 s, then a fixed 500 ms sleep inside act for
+  the expected reads, which are read again 400 ms after the form settles, then axe over the
+  form's 481 nodes, 0.55 to 0.73 s (twice a file, once a theme). The sleep is now a wait, inside the async wrapper, for the
+  second answer to draw (its "0 of 60" where the first read "10 of 60"), so that read can no
+  longer land while axe runs. The rest is CPU, so the case has a 15 s timeout and a one-line
+  comment.
+- Case page "opens every tab": the render, 350 to 400 ms, then six tabs drawn in turn, 50 to
+  220 ms each, all CPU; its lazy chunks load before the file (I35). A 15 s timeout and a comment.
+- Case page "Alt+5 opens Activity": up to 5 s waiting on the chat tab's chunk, which the first
+  case had started loading. The file now loads it before its cases, so the case needs no timeout.
+
+Before and after, three runs each, in ms, while another Vitest run used the machine (one-minute
+load average 2.7 to 7.7 on four processors):
+
+| Case | Before | After |
+|---|---|---|
+| Hunts Schedule axe, light | 2,598, 2,579, 2,767 | 1,595, 2,021, 1,874 |
+| Hunts Schedule axe, dark | 2,045, 2,227, 1,813 | 1,474, 1,837, 1,582 |
+| Opens every tab | 1,574, 1,281, 1,527 | 1,533, 1,651, 1,373 |
+| Alt+5 opens Activity | 3,203, 4,250, 3,836 | 832, 950, 798 |
+
+The ruling's 3.8 to 4.0 s were read under a heavier load than these runs had.
+
+Checks. `npm run test:strict` then passed three times in a row with no byte on stderr, 12,985
+passed and 29 skipped in 1,080 files each time, in 642, 631 and 636 s. `tsc --noEmit` and eslint
+over the changed files are clean, the backend change passes ruff, and the spine is untouched.
+
+### Second round
+
+The verifier of the first round found the sweep incomplete (NP-FLAKE-V1-1) and a first-load wait
+that the page's own frame satisfies (NP-FLAKE-V1-2). Again no product code changed.
+
+**NP-FLAKE-V1-1**. `settings/__tests__/advanced-caps-bounds` and `pages/__tests__/icon-hit-targets`
+render the Advanced section, whose investigator log comparison is a lazy chunk on the first render,
+and their cases end at once. Both files now load that chunk in a `beforeAll`, and each case that
+renders the section lets the comparison draw, and its read settle, in one empty async act before it
+goes on: a chunk loaded first still makes the first render suspend for a moment, so loading it alone
+would move the warning into every run.
+
+The two gates of the first round each held or delayed a lazy target for a set time, so a chunk that
+happened to resolve inside a later case's act went unseen. A third scratch plugin (never committed)
+delays nothing: it counts every dynamic import the product code starts during a case, and when a case
+ends with any still loading, it waits, outside act with the act environment on, until they settle. A
+lazy child that a case did not wait for then always finishes after the case, where React warns. Over
+the whole suite, with the two files above already fixed, it found the warning in nine more files, 13
+warnings, every case passing. Over the sixteen test files this round changed, at the first round's
+head, it shows the warning in eleven files (15 warnings); after this round, in none, in two runs, and
+none in the whole suite again. The nine, and what each now does:
+
+| Lazy child | Files | Fix |
+|---|---|---|
+| The rolling KPI numeral | `KpiTile.hero-bound`, `KpiTile.round12` | The cases end as soon as they render, so a `beforeAll` draws one tile and waits for the spring to replace the count-up; the helper is `components/__tests__/kpi-chunks.tsx` |
+| The KPI sparkline | `KpiTile.round7` | The same helper draws a tile with a sparkline in the file's `beforeAll` |
+| The rolling KPI numeral | `LoadingNumeral` | The case reads the count-up on the first render, so the file loads the chunk and the two count cases end on an empty async act |
+| The budget's events share | `BudgetCard` | The chunk loads in a `beforeAll`; the cases already wait |
+| A report item's answer blocks | `chat/report/__tests__/investigation-brief-advisory` | The chunk loads in a `beforeAll`; the case lets the blocks land before it unmounts the first document |
+| The widget bodies | `dashboard/__tests__/widget-grid-view` | The new `loadWidgetBodies` in `widget-chunks.ts` loads the bodies without the editable grid, since the edit mode case checks the drag library loads only on editing; the view mode case waits for a body |
+| How a runbook is chosen | `settings/__tests__/runbooks` | Most cases end as soon as they render, so a `beforeAll` draws the section once and waits for the selection rows to replace their frame |
+| How a runbook is chosen, and the comparison | `settings/__tests__/settings-rows.round14` | Both chunks load in a `beforeAll`; each case lets them land in one empty async act after it mounts its section |
+
+A file that draws the lazy child in its `beforeAll` leaves `React.lazy` resolved for the rest of the
+file, so no case's first render suspends on it, whatever order the cases run in.
+
+**NP-FLAKE-V1-2**. In `Models.tab` the case "opens Cost & budget when the route names cost" waited for
+the Cost & budget tab, selected, which the page's first-load frame already draws; the budget card only
+the loaded page draws was then read before the catalogue's answer had landed. The same file's Catalog
+case waited for the Catalog tab and then picked Providers, which the frame keeps disabled. Both now
+wait for what only the loaded page draws: the budget card, and the catalogue's summary strip.
+
+The sweep. A fourth scratch setup (never committed) delivers every mock's async answer 150 ms later
+than it would, so a case that waits for something the page draws before its data, then reads or uses
+what only the loaded page draws, fails every time. It ran over the 24 test files of the pages that draw
+a first-load frame (Models, Cost, Standup, Auto-tuning, the Reports library and the Metrics Operational
+strip). At the first round's head 22 cases failed in five files; 20 are this pattern and now wait for
+the loaded page:
+
+- `Models.tab`: the two cases above.
+- `Models.custom`: three cases waited for the Providers tab or the "Model summary" group, both drawn by
+  the frame; they now wait for the loaded summary strip.
+- `Reports`: three cases waited for the "Saved reports" panel, which holds the table's loading rows
+  from the first paint; they now wait for the first-use state or the loaded table.
+- `Tuning.render`: two cases waited for the page title, drawn over the frame; they now wait for the
+  rule rows.
+- `analytics-consolidation`: ten cases. Nine waited for the Operational strip, which the first load
+  draws busy with static numerals; they now wait for the loaded strip, which is a new element and not
+  busy. Two, one of those nine and the Agent health case, pressed Refresh straight after a range
+  change, while it is disabled for the read in flight; they now wait for Refresh to be enabled.
+
+The other two, the Reports rename and delete case and the Auto-tuning refresh case, wait for the loaded
+page and then depend on a mock's answer that, undelayed, always lands in the same microtask checkpoint
+(the delete's announcement, the first load's two follow-up reads); only the delay breaks them, so they
+are left as they are. After this round the same run fails only those two.
+
+Before and after, the changed files: without either scratch setup they pass, 243 of 243, with nothing
+on stderr.
+
+Checks, rerun on this round's head. The import tracker over the eleven files shows the warning 15
+times, in all eleven, at the first round's head and nothing at this head. The verifier's own gate (a
+400 ms wait at the top of each dynamic import target, drained after each case with the act
+environment on) shows it three times in the two Advanced files in each of two runs before and in
+neither run after; over the whole suite at this head it prints no act warning, 12,985 passed and 29
+skipped in 1,080 files, and its six unhandled rejections in the `NavSidebar` files are the import
+cycle artefact described in the first round. The slow answer setup fails 22 cases in the five files
+before and only the two named above after. The I36 case passed again at all 48 half hours, and the
+old one failed again at 22:30 and 22:40 UTC and passed at 23:00. The 58 Console test files this track
+changed pass, 1,054 of 1,054, with nothing on stderr; `tsc --noEmit`, eslint over the 60 changed
+files, ruff, the backend file (38 passed) and the spine check are clean. `npm run test:strict` then
+passed three times in a row with no byte on stderr, 12,985 passed and 29 skipped in 1,080 files each
+time, in 701, 621 and 583 s.

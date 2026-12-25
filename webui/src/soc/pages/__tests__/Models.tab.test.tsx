@@ -48,10 +48,12 @@ describe('Models: the route tab', () => {
     expect(modelsTab('anything')).toBe('catalog');
   });
 
+  // The first-load frame already draws the route's tab, selected, so a wait on the tab alone
+  // ends before the catalogue answers. Each case waits for what only the loaded page draws.
   it('opens Cost & budget when the route names cost', async () => {
     renderPage('cost');
-    expect(await screen.findByRole('tab', { name: 'Cost & budget' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('budget-card')).toBeInTheDocument();
+    expect(await screen.findByTestId('budget-card')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Cost & budget' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('the first-load frame is the tab the route names (Round 21, UIL L2)', () => {
@@ -75,7 +77,9 @@ describe('Models: the route tab', () => {
   it('opens Catalog by default, and a new route request wins over the picked tab', async () => {
     const user = userEvent.setup();
     const view = renderPage();
-    expect(await screen.findByRole('tab', { name: 'Catalog' })).toHaveAttribute('aria-selected', 'true');
+    // The frame's other tabs are disabled, so the pick needs the loaded tab list.
+    expect(await screen.findByTestId('models-summary')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Catalog' })).toHaveAttribute('aria-selected', 'true');
     await user.click(screen.getByRole('tab', { name: 'Providers' }));
     expect(screen.getByRole('tab', { name: 'Providers' })).toHaveAttribute('aria-selected', 'true');
     view.rerender(

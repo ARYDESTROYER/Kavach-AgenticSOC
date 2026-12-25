@@ -8,7 +8,7 @@
  */
 import * as React from 'react';
 import { act, render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** Every read the page made: its key (an `api` path or a fetched URL) and its settlers. */
 const reads = vi.hoisted(() => ({
@@ -188,6 +188,15 @@ const PAGES: Array<[string, PageId, () => React.ReactElement]> = [
     ),
   ],
 ];
+
+// I35: Runbooks and Agent effectiveness draw lazy chunks on a first load (the Trials panel, the
+// auto-close review and the trials link). Load them once before the file, so a case's first render
+// never waits on a cold chunk that finishes loading after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/runbooks/library/TrialsPanel');
+  await import('@/soc/pages/effectiveness/AutoCloseReviewModule');
+  await import('@/soc/runbooks/shared/TrialsLinkRow');
+});
 
 describe('one loading language on a first load (UIL F11)', () => {
   beforeEach(() => {

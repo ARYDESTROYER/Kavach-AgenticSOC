@@ -21,7 +21,7 @@
  *   B36      the server's rate and the panel's predicate answer different questions; a
  *            footer that claims they match is a lie with a number attached.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -275,6 +275,13 @@ const pageRequests = () =>
   listCasesMock.mock.calls
     .map(([params]) => params as Record<string, unknown>)
     .filter((p) => p && 'offset' in p);
+
+// I35: a KPI tile's rolling numeral is a lazy chunk. Load it once before the file, so a case's
+// first render never waits on a cold chunk that finishes loading after the case has ended, outside
+// act.
+beforeAll(async () => {
+  await import('@/soc/components/motion/AnimatedNumber');
+});
 
 describe('KPI drill-down — spec-derived depth', () => {
   beforeEach(() => {

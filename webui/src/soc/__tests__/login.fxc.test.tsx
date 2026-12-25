@@ -14,7 +14,7 @@
  * Round 17 restored the Round 15 slab and its 48px fields and buttons, so the heights
  * and the logo size below follow it; every behaviour above is unchanged.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const { brandingMock, setupStatusMock, ssoMock, loginMock, verifyMock, changeMock, enrollSetupMock, enrollConfirmMock } =
@@ -119,6 +119,13 @@ async function toEnrollStep() {
   await signIn();
   return (await screen.findByLabelText('3. Enter the 6-digit code to finish')) as HTMLInputElement;
 }
+
+// I35: the two-factor setup's QR code is a lazy chunk. Load it once before the file, so a case's
+// first render never waits on a cold chunk that finishes loading after the case has ended, outside
+// act.
+beforeAll(async () => {
+  await import('@/soc/components/QRCode');
+});
 
 beforeEach(() => {
   window.localStorage.clear();

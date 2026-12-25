@@ -8,7 +8,7 @@
  *     plain <Input type="number"> bound to the parsed value stripped a trailing dot/zero
  *     and made decimals unenterable.
  */
-import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, type Mock } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 vi.mock('@/soc/pages/Models.api', () => ({
@@ -21,6 +21,13 @@ vi.mock('@/soc/pages/Models.api', () => ({
 
 import { BudgetCard, parseCeiling, SPEND_WITHHELD } from '../BudgetCard';
 import { modelsApi } from '@/soc/pages/Models.api';
+
+// I35: the budget's events share is a lazy chunk the loaded card draws. Load it once before the
+// file, so a case's render never waits on a cold chunk that finishes loading after the case has
+// ended, outside act.
+beforeAll(async () => {
+  await import('../BudgetEventsShare');
+});
 
 describe('parseCeiling', () => {
   it('maps empty / whitespace to null (no limit)', () => {

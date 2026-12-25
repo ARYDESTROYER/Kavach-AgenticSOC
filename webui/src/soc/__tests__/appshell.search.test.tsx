@@ -14,7 +14,7 @@
  * The api client + every provider the shell consumes (theme/prefs/auth/demo/router)
  * are supplied with mocked load-time calls so the test is fully offline.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 vi.mock('@/lib/api', () => {
@@ -114,6 +114,12 @@ function renderShell(onNavigate = vi.fn(), page: PageId = 'overview') {
   );
   return { ...result, onNavigate };
 }
+
+// I35: the palette's search is a lazy chunk. Load it once before the file, so a case's first render
+// never waits on a cold chunk that finishes loading after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/chat/report/PaletteSearch');
+});
 
 describe('AppShell top-nav search (W0.10)', () => {
   beforeEach(() => {

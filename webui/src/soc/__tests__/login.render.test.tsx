@@ -17,7 +17,7 @@
  *   4. change: driving the password form (must_change_password) reveals the form.
  */
 import * as React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 // ---- Mock the typed api client BEFORE importing the component ------------- //
@@ -134,6 +134,13 @@ async function advanceSigninToPassword(username = 'alice') {
   expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
   return { usernameInput, passwordInput };
 }
+
+// I35: the two-factor setup's QR code is a lazy chunk. Load it once before the file, so a case's
+// first render never waits on a cold chunk that finishes loading after the case has ended, outside
+// act.
+beforeAll(async () => {
+  await import('@/soc/components/QRCode');
+});
 
 describe('Login — four-mode render', () => {
   beforeEach(() => {

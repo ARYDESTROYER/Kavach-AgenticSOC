@@ -8,7 +8,7 @@
  * offer there too, without reopening the case.
  */
 import * as React from 'react';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, beforeAll } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { actionPlanForStatus, planCloseAction } from '../casedetail/shared';
@@ -58,6 +58,15 @@ async function renderResolved() {
   render(<CaseDetail caseId={RESOLVED.case_id} presentation="embedded" onClose={() => undefined} />);
   await waitFor(() => expect(document.querySelector('[data-case-title]')).toHaveTextContent(/password spray/));
 }
+
+// I35: the case's runbook panel, screenshots and close screenshots are lazy chunks. Load them once
+// before the file, so a case's first render never waits on a cold chunk that finishes loading after
+// the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/pages/casedetail/RunbookPanel');
+  await import('@/soc/pages/casedetail/files/CaseFiles');
+  await import('@/soc/pages/casedetail/files/CloseScreenshots');
+});
 
 describe('actionPlanForStatus: terminal states mirror the server guard', () => {
   it('resolved: Close is the primary, Set disposition and Reopen are in the overflow', () => {

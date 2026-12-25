@@ -12,7 +12,7 @@
  *
  * Fully offline: no network, no real providers beyond the mocked auth.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest';
 import { render, screen, waitFor, fireEvent, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -147,6 +147,13 @@ function queueRow(n: number) {
     title: `Queued case ${n}`,
   };
 }
+
+// I35: a KPI tile's rolling numeral is a lazy chunk. Load it once before the file, so a case's
+// first render never waits on a cold chunk that finishes loading after the case has ended, outside
+// act.
+beforeAll(async () => {
+  await import('@/soc/components/motion/AnimatedNumber');
+});
 
 describe('Standup shift handoff (Round 3 / F11)', () => {
   beforeEach(() => {
