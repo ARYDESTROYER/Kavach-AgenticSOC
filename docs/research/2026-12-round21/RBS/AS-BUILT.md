@@ -2214,7 +2214,14 @@ at 16.71 to 18.93 ms at p50 and 19.44 to 22.96 at p95 at `08248fa4`, 11.40 to 15
 18.38 now, with 0 full collections in its calls there and 1 or 2 now (the largest call 124 to 197
 ms); Rules alone 3.34 to 3.61 and 3.83 to 4.55 there, 2.29 to 3.25 and 2.58 to 3.98 now.
 
-*What the aim reads now.* Under definition churn with the collector running, every method's code
+*What the aim reads now.* *Corrected under I39: on an idle machine with the committed script,
+every method's code path read about 13 percent higher at p95 than `08248fa4` in one hour
+(`INT.md` section 13.8, 18.58 against 16.49 ms) and no slower in another (section 14.5, 14.83
+against 15.05 ms), and Rules alone read 11 to 16 percent higher at p95 in both, so the "no slower
+... at p95" reading below holds only for the loaded runs of this round, and the I22 (c) aim is not
+met for every method's code path in every reading. The known limitation REC added (Version 0.2.2,
+"Runbook selection timings") is worded to hold for both idle readings.* As first written: under
+definition churn with the collector running, every method's code
 path is no slower than at `08248fa4` in the mean, at p95 and over the whole case, both when the
 catalogue is released with its case and when it is kept until the next, and as many full collections
 land in its calls as there (10 against 10 over eight runs, from 26); its p50 reads 0.29 ms (2
@@ -2330,7 +2337,12 @@ engine:
 
 **Hand-offs (fourth round).** These replace the third round's REC bullet.
 
-* **REC, known limitations.** The aim of SIGNOFF I22 (c) is met for every method's code path and not
+* **REC, known limitations.** *Corrected under I39: the idle readings of `INT.md` sections 13.8
+  and 14.5 read every method's code path about 13 percent higher at p95 than `08248fa4` in one hour
+  and no slower in another, and Rules alone 11 to 16 percent higher at p95 in both, so the I22 (c)
+  aim is not met for every method's code path in every reading; REC worded the known limitation
+  ("Runbook selection timings", Version 0.2.2) from those readings, not from the example below.*
+  As first written: the aim of SIGNOFF I22 (c) is met for every method's code path and not
   in full for each method alone, so REC adds a known limitation, for example: "When every runbook's
   definition changes on every case (no SPEC 11 target covers it), choosing a runbook reads about as
   fast as before the selection caches, but not faster in every reading: on a loaded machine, at the
