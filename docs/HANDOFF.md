@@ -6,32 +6,35 @@
 > source of truth for *where we are*, *how to run it*, *what's done*, and *what's next*.
 > Everything in here is verified against the repo as of the date below — not from memory.
 
-- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-22
+- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-23
 - **Round 21 (newest, 2026-12, in progress):** on `claude/round21` from `dfbcd6bf`, the 0.2.1
   re-date on `Testing`. Its first commit moves the source version to 0.2.2 on documentation line
   0.2 (What's new notes `docs/releases/notes/0.2.2.json` reading testing, with one placeholder
   update) and adds the research notes, the round plan and the entry chunk ledger in
   `docs/research/2026-12-round21/`. Package work follows the plan there.
-- **0.2.1 release preparation (2026-12-21, re-dated 2026-12-22, after Round 20):** the user
+- **0.2.1 release preparation (2026-12-21, re-dated 2026-12-22 and 2026-12-23, after Round 20):** the user
   approved the 0.2.1 release. Round 20 merged into `Testing` as `6a2bd975` (PR #159,
   2026-12-17), whose push run passed every CI lane and the `CI passed` aggregate. The frozen
   release preparation, on branch `claude/release-0.2.1-prep` from that commit (REL SPEC section
   5.5, `docs/research/2026-12-round20/rel/SPEC.md`), moves the `[Unreleased]` notes under `##
-  [0.2.1] - 2026-12-22` and opens an empty `[Unreleased]`, marks the What's new notes released
-  on the **intended tag date 2026-12-22** (re-dated from 2026-12-21 when the tag slipped,
+  [0.2.1] - 2026-12-23` and opens an empty `[Unreleased]`, marks the What's new notes released
+  on the **intended tag date 2026-12-23** (re-dated from 2026-12-21, then 2026-12-22, when the tag slipped,
   REL-D25; the Round 20 update `0.2.1.2026-12-r20` takes that date; the three earlier updates
   keep 2026-12-03, 2026-12-09 and 2026-12-14), finalises [Agentic SOC 0.2.1](releases/0.2.1.md)
   with the evidence that exists and the pending list, and flips every release-status statement
   to 0.2.1 as the current release. If the tag slips past the intended date, a change through
   `Testing` re-dates the heading, the notes, the Round 20 update and the release page first
-  (REL-D25). That happened once: after the browser matrix on a Stable-stamped build of the
+  (REL-D25). That happened twice: after the browser matrix on a Stable-stamped build of the
   prepared head, the preparation merged into `Testing` as `92ff4810` (PR #160) and was promoted
   to `main` as `1575c0d2` (PR #161) on 2026-12-21, but the tag was not pushed that day, so the
-  records were re-dated to 2026-12-22 (`1575c0d2` is never tagged). Next, in order: the
+  records were re-dated to 2026-12-22 (`1575c0d2` is never tagged); the re-dated records merged as
+  `dfbcd6bf` (PR #162) and were promoted as `4ef76639` (PR #163), whose `main` run and browser
+  check passed, but no tag was pushed on 2026-12-22 either, so the records were re-dated to
+  2026-12-23 (`4ef76639` is never tagged). Next, in order: the
   re-date's pull request into `Testing` and its push run, a fresh tree-replacement promotion to
   `main` (REL-D13) and its `main` push run, the browser check of a Stable-stamped build of the
-  new `main` commit (`RECEIPT_STAGE=main`, What's new reading "Released 22 Dec 2026"; REL SPEC
-  sections 5.6 step 6 and 5.9), the maintainer's annotated `v0.2.1` tag (M4) on 2026-12-22 UTC,
+  new `main` commit (`RECEIPT_STAGE=main`, What's new reading "Released 23 Dec 2026"; REL SPEC
+  sections 5.6 step 6 and 5.9), the maintainer's annotated `v0.2.1` tag (M4) on 2026-12-23 UTC,
   and the release and Documentation workflows. A tag not pushed on that UTC day means another
   re-date through `Testing` first. The tag itself, the runs and the published digests are
   recorded after they happen (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the
@@ -292,7 +295,7 @@
   co-author**, on `Testing` (`c5516e5`→`abd0385`).
   The current release is **`0.2.1`** (documentation line 0.2), the first patch of the 0.2
   line on top of 0.2.0, into which the never-tagged 0.1.13 candidate folded; its frozen
-  release preparation names the intended tag date 2026-12-22 (re-dated from 2026-12-21 when
+  release preparation names the intended tag date 2026-12-23 (re-dated from 2026-12-21, then 2026-12-22, when
   the tag slipped). It is a Stable
   release only when the exact accepted `main` commit has the immutable `v0.2.1` tag and
   matching artifacts, and installable only after its canonical acceptance (M5). `Testing` is the permanent integration and acceptance branch;

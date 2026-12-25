@@ -19,7 +19,7 @@ No changes yet.
 Testing candidate for the second 0.2 patch, not yet tagged. The frozen release preparation
 moves the `[Unreleased]` notes here and sets the tag date.
 
-## [0.2.1] - 2026-12-22
+## [0.2.1] - 2026-12-23
 
 The first patch of the 0.2 line, carrying Rounds 17 to 20 as built on `Testing` after the
 `v0.2.0` tag. It brings, from Round 20, investigations that can read every log source (opt-in,

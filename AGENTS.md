@@ -1574,13 +1574,13 @@ seven research notes, the round plan and the entry chunk ledger are in
 `docs/research/2026-12-round21/`; the packages, their specifications and the records follow
 there, in `CHANGELOG.md` and in the Journal.
 
-**The 0.2.1 release preparation is the newest release work** (2026-12-21, re-dated 2026-12-22): the
+**The 0.2.1 release preparation is the newest release work** (2026-12-21, re-dated 2026-12-22 and 2026-12-23): the
 user approved the 0.2.1 release. Round 20 merged into `Testing` as `6a2bd975` (PR #159,
 2026-12-17), and that push run passed every CI lane and the `CI passed` aggregate. The frozen
 release preparation (REL SPEC section 5.5, `docs/research/2026-12-round20/rel/SPEC.md`), on
 branch `claude/release-0.2.1-prep` from that commit, moves the `[Unreleased]` notes under
-`## [0.2.1] - 2026-12-22` and opens an empty `[Unreleased]`; marks the What's new notes
-released on the **intended tag date 2026-12-22** (re-dated from 2026-12-21 when the tag slipped,
+`## [0.2.1] - 2026-12-23` and opens an empty `[Unreleased]`; marks the What's new notes
+released on the **intended tag date 2026-12-23** (re-dated from 2026-12-21, then 2026-12-22, when the tag slipped,
 REL-D25; the Round 20 update `0.2.1.2026-12-r20` takes that date, the three earlier updates keep
 2026-12-03, 2026-12-09 and 2026-12-14, and no update id changes); finalises
 `docs/releases/0.2.1.md` (the evidence that exists, the pending list and the maintainer actions
@@ -1590,11 +1590,14 @@ and flips every release-status statement to 0.2.1 as the current release (SPEC s
 After the browser matrix on a Stable-stamped build of the prepared head, the preparation merged
 into `Testing` as `92ff4810` (PR #160) and was promoted to `main` as `1575c0d2` (PR #161) on
 2026-12-21, but the tag was not pushed that day, so the records were re-dated to 2026-12-22
-through `Testing` (REL-D25) and `1575c0d2` is never tagged. Next, in order: the re-date's pull
+through `Testing` (REL-D25) and `1575c0d2` is never tagged; the re-dated records merged as
+`dfbcd6bf` (PR #162) and were promoted as `4ef76639` (PR #163), whose `main` run and browser
+check passed, but no tag was pushed on 2026-12-22 either, so the records were re-dated to
+2026-12-23 and `4ef76639` is never tagged. Next, in order: the re-date's pull
 request into `Testing` and its push run, a fresh tree-replacement promotion to `main` and its
 `main` push run, the browser check of a Stable-stamped build of the new `main` commit
-(`RECEIPT_STAGE=main`, What's new reading "Released 22 Dec 2026"; REL SPEC sections 5.6 step 6
-and 5.9), the maintainer's annotated `v0.2.1` tag (M4) on 2026-12-22 UTC, and the release and
+(`RECEIPT_STAGE=main`, What's new reading "Released 23 Dec 2026"; REL SPEC sections 5.6 step 6
+and 5.9), the maintainer's annotated `v0.2.1` tag (M4) on 2026-12-23 UTC, and the release and
 Documentation workflows. A tag not pushed on that UTC day re-dates the records through `Testing`
 again first. The tag, its runs and the published digests are recorded after they happen, in a
 records change on `Testing` (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the
@@ -1746,8 +1749,8 @@ protection, required-check, and `github-pages` environment policy remain adminis
 controls and must be verified independently of source changes; SPEC §4.11 lists the
 maintainer actions M1 to M7 the 0.2.0 release depends on (among them the default branch back
 to `main`, done, and a required dress rehearsal in a disposable repository). Version 0.2.1 is the
-current release, in its frozen release preparation with the intended tag date 2026-12-22
-(re-dated from 2026-12-21 when the tag slipped) and canonical acceptance (M5) open; it changes
+current release, in its frozen release preparation with the intended tag date 2026-12-23
+(re-dated from 2026-12-21, then 2026-12-22, when the tag slipped) and canonical acceptance (M5) open; it changes
 no state schema, updater protocol, signed-plan schema, process privilege or frozen-base bytes,
 keeps the `ARYDESTROYER/Kavach-AgenticSOC` update repository, and adds three key-value
 namespaces: `runbook_trials` (Round 17), which a cases reset clears, `source_tests` (Round 19),

@@ -27,18 +27,20 @@ log read and one read limit per source, alerts, event logs and undeclared record
 everywhere chat and the investigator look, threat hunting in chat and the daily event review
 at 06:00 (off by default) with the Hunts page, the rebuilt chat page and a Health page in
 Settings. See the `[0.2.1]` section of `CHANGELOG.md` and `Journal.md`. It is the first patch
-of the 0.2 line on top of 0.2.0. ◐ **Release preparation (2026-12-21, re-dated 2026-12-22):**
+of the 0.2 line on top of 0.2.0. ◐ **Release preparation (2026-12-21, re-dated 2026-12-22 and 2026-12-23):**
 Round 20 merged into `Testing` as `6a2bd975` (PR #159) with every CI lane green; the frozen
 release preparation (REL SPEC section 5.5) dates the `[0.2.1]` heading, the What's new notes and
-the Round 20 update 2026-12-22, the **intended tag date** (re-dated from 2026-12-21 when the tag
+the Round 20 update 2026-12-23, the **intended tag date** (re-dated from 2026-12-21, then 2026-12-22, when the tag
 slipped, REL-D25), finalises `docs/releases/0.2.1.md` and flips the release-status statements.
 The preparation merged into `Testing` as `92ff4810` (PR #160) after the browser matrix on a
 Stable-stamped build of the prepared head; the first promotion, `1575c0d2` (PR #161,
 2026-12-21), passed its `main` run but the tag was not pushed that day, so the records were
-re-dated and `1575c0d2` is never tagged. Still to come: the re-date's pull request into
+re-dated and `1575c0d2` is never tagged; the second promotion, `4ef76639` (PR #163,
+2026-12-22), also passed its `main` run and browser check without a tag that day, so the records
+were re-dated again to 2026-12-23 and `4ef76639` is never tagged. Still to come: the re-date's pull request into
 `Testing` and its push run, a fresh tree-replacement promotion to `main` and its `main` push
 run, the browser check of a Stable-stamped build of the new `main` commit (What's new reading
-"Released 22 Dec 2026"), the maintainer's annotated `v0.2.1` tag (M4) on 2026-12-22 UTC and the
+"Released 23 Dec 2026"), the maintainer's annotated `v0.2.1` tag (M4) on 2026-12-23 UTC and the
 release and Documentation workflows; the tag and its runs are recorded after they happen.
 Canonical acceptance (M5: the v0.1.1 bootstrap, the Console update from a bootstrapped 0.2.0 and
 the rollback to 0.2.0) is open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release

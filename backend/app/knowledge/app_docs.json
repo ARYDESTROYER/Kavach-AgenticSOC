@@ -12040,46 +12040,46 @@
    "page": "releases/whats-new.md",
    "anchor": "agentic-soc-021",
    "heading": "Agentic SOC 0.2.1",
-   "text": "Released 22 December 2026. A rebuilt chat page, event logs, a daily review and a Health page. Event logs beside alerts and a Logs explorer, investigations that can read your log sources, an opt-in daily event review, a rebuilt chat page and a Health page in Settings.\n\nRead the Agentic SOC 0.2.1 release record.\n\nWhat changed in this version, newest first.",
+   "text": "Released 23 December 2026. A rebuilt chat page, event logs, a daily review and a Health page. Event logs beside alerts and a Logs explorer, investigations that can read your log sources, an opt-in daily event review, a rebuilt chat page and a Health page in Settings.\n\nRead the Agentic SOC 0.2.1 release record.\n\nWhat changed in this version, newest first.",
    "console": []
   },
   {
-   "id": "releases/whats-new#22-december-2026:0",
+   "id": "releases/whats-new#23-december-2026:0",
    "page": "releases/whats-new.md",
-   "anchor": "22-december-2026",
-   "heading": "22 December 2026",
+   "anchor": "23-december-2026",
+   "heading": "23 December 2026",
    "text": "A rebuilt chat page, the investigator's reads, a daily review and a Health page.\n\n- **A calmer, sharper chat** (Improved, Chat). Chat has a new look: one centred column, a start screen that puts the message box first, answers that open with what the assistant did, and charts on the dashboards' panels. Read more.\n    - Everything you could do before is where you expect it.\n    - Answers open with one line saying what the assistant did and a larger first sentence; charts and tables sit on soft panels like your dashboards, and log tables tell alerts from event logs.\n    - A new chat puts the message box in the middle of the page, with the suggestions under it. When you send the first question, the box moves to the foot of the page.\n    - **Comfortable** width now keeps charts and tables at the column's width; before, it allowed about 1,000 px.\n\nAn answer on the rebuilt chat page.",
    "console": []
   },
   {
-   "id": "releases/whats-new#22-december-2026:1",
+   "id": "releases/whats-new#23-december-2026:1",
    "page": "releases/whats-new.md",
-   "anchor": "22-december-2026",
-   "heading": "22 December 2026",
+   "anchor": "23-december-2026",
+   "heading": "23 December 2026",
    "text": "- **See everything the investigator read** (New, Cases). The AI investigation tab lists each log read the investigator made, with the source, the query it ran, the window and the events it returned. Read more.\n    - Each row is one read on one source: what it did and the entity it searched, the kinds and the window it asked for, and the result with its counts by kind. A read the AI cited is marked **Cited**.\n    - **Query** shows the query a read ran, **View events** opens its events, and **Open in Logs** opens its source and window, or the source's alerts for a read filtered to alerts. A read of event logs offers its query instead.\n    - A finding names the events it cites on each source, and each opens in the event sheet.\n    - Every log read is written to the audit log before it is sent. In Demo mode investigations read every Demo source, so you can see how it works.\n\nEach log read the investigator made, with its query.",
    "console": []
   },
   {
-   "id": "releases/whats-new#22-december-2026:2",
+   "id": "releases/whats-new#23-december-2026:2",
    "page": "releases/whats-new.md",
-   "anchor": "22-december-2026",
-   "heading": "22 December 2026",
+   "anchor": "23-december-2026",
+   "heading": "23 December 2026",
    "text": "- **A daily event review at 06:00** (New, Detection). Every morning the review reads yesterday's event logs, not the alerts, and writes a report of leads found by code, each with its exact query. It is off until you turn it on. Read more.\n    - Turn it on from the Hunts page after a passing source test.\n    - Each lead can be promoted to a case for a person, investigated, or marked benign for a set time.\n    - The report lists the reads it made and why it found no leads, which never means no threat.\n    - Grade a lead **Useful**, **Benign** or **Not enough information**. Lead precision is measured from a random sample of graded leads, from 30 of them.\n\nA morning report and its first lead.\n\n- **A Health page in Settings** (New, Administration). Open Settings, Health to see whether this deployment is healthy and why: a verdict with its reasons, then the server, store, sources, AI, background work and audit trail. Read more.\n    - Short trends for the last hour and day.\n    - **Copy diagnostics** gives support a summary with no keys, addresses or names.\n\nSettings, Health: the verdict and its reasons come first.",
    "console": []
   },
   {
-   "id": "releases/whats-new#22-december-2026:3",
+   "id": "releases/whats-new#23-december-2026:3",
    "page": "releases/whats-new.md",
-   "anchor": "22-december-2026",
-   "heading": "22 December 2026",
+   "anchor": "23-december-2026",
+   "heading": "23 December 2026",
    "text": "- **Chat and investigations tell alerts from event logs** (Improved, Chat). Every row and count says whether it came from an alert, an event log or a feed with no declared role, and chat can filter by it. Read more.\n    - A count over more than one kind says **records**; it says alerts or events only when every record it counts is of that kind.\n    - An answer about alerts opens those alerts in Logs. An answer about event logs offers **Copy query** instead, because in Logs a link to event logs would also show records whose feed declares no role.\n    - On the Logs page **Columns** adds a **Kind** column, and the event sheet is titled by the kind, with one glyph for each kind across the Console.\n\nMatching records told apart by kind.\n\n- **Hunt from chat** (New, Chat). Chat can run code-built hunts: distinct values, sequences, first seen, rare values and samples, six library hunts, and the morning's review, saying whether it read alerts or events. Read more.\n    - A hunt answer opens with its outcome, marked as the assistant's reading: Validated, Invalidated, Inconclusive or Failed (no data). No candidates never means no threat.\n    - The **Hunt** category of the prompt library holds six hunt promptbooks.\n\nA library hunt run from chat.",
    "console": []
   },
   {
-   "id": "releases/whats-new#22-december-2026:4",
+   "id": "releases/whats-new#23-december-2026:4",
    "page": "releases/whats-new.md",
-   "anchor": "22-december-2026",
-   "heading": "22 December 2026",
+   "anchor": "23-december-2026",
+   "heading": "23 December 2026",
    "text": "- **Let investigations read your log sources** (New, Automation). Off by default. Turn it on in Settings after comparing it with your analysts' classifications; reads share a per-source limit that keeps chat ahead. Read more.\n    - **Settings**, **Advanced**, **Investigator log access** turns on reading all log sources. An investigation then reads every source you can browse from the case window, and widens a read only with a reason.\n    - **Compare with your analysts' classifications** runs a separate investigation beside the original access on a sample of new cases. It needs about 100 classified pairs and 14 days before it reads anything.",
    "console": []
   },
