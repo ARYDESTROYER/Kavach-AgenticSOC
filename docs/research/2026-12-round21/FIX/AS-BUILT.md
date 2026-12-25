@@ -516,9 +516,10 @@ Under it the old `Runbooks.trials.test.tsx` printed the warning three times in e
 and the new one none in three; without it the file passes 13 of 13 with nothing on stderr.
 
 The sweep. A first pass that released each held target after 400 ms, with no wait at teardown,
-over the whole suite on the base (1,080 files), found the warning in 32 files. Every file whose cases render a page or a component with a lazy child
-on the first render and end before that child draws now loads the child's chunk once in a
-`beforeAll`, with a comment naming I35:
+over the whole suite on the base (1,080 files), found the warning in 32 files. Those files, and the
+files of the same shape beside them, now load the lazy child's chunk once in a `beforeAll`, with a
+comment naming I35. The first round claimed this covered every such file; it did not, and the second
+round below names the eleven files it missed:
 
 | Chunks loaded | Files |
 |---|---|
@@ -596,3 +597,86 @@ The ruling's 3.8 to 4.0 s were read under a heavier load than these runs had.
 Checks. `npm run test:strict` then passed three times in a row with no byte on stderr, 12,985
 passed and 29 skipped in 1,080 files each time, in 642, 631 and 636 s. `tsc --noEmit` and eslint
 over the changed files are clean, the backend change passes ruff, and the spine is untouched.
+
+### Second round
+
+The verifier of the first round found the sweep incomplete (NP-FLAKE-V1-1) and a first-load wait
+that the page's own frame satisfies (NP-FLAKE-V1-2). Again no product code changed.
+
+**NP-FLAKE-V1-1**. `settings/__tests__/advanced-caps-bounds` and `pages/__tests__/icon-hit-targets`
+render the Advanced section, whose investigator log comparison is a lazy chunk on the first render,
+and their cases end at once. Both files now load that chunk in a `beforeAll`, and each case that
+renders the section lets the comparison draw, and its read settle, in one empty async act before it
+goes on: a chunk loaded first still makes the first render suspend for a moment, so loading it alone
+would move the warning into every run.
+
+The two gates of the first round each held or delayed a lazy target for a set time, so a chunk that
+happened to resolve inside a later case's act went unseen. A third scratch plugin (never committed)
+delays nothing: it counts every dynamic import the product code starts during a case, and when a case
+ends with any still loading, it waits, outside act with the act environment on, until they settle. A
+lazy child that a case did not wait for then always finishes after the case, where React warns. Over
+the whole suite, with the two files above already fixed, it found the warning in nine more files, 13
+warnings, every case passing. Over the sixteen test files this round changed, at the first round's
+head, it shows the warning in eleven files (15 warnings); after this round, in none, in two runs, and
+none in the whole suite again. The nine, and what each now does:
+
+| Lazy child | Files | Fix |
+|---|---|---|
+| The rolling KPI numeral | `KpiTile.hero-bound`, `KpiTile.round12` | The cases end as soon as they render, so a `beforeAll` draws one tile and waits for the spring to replace the count-up; the helper is `components/__tests__/kpi-chunks.tsx` |
+| The KPI sparkline | `KpiTile.round7` | The same helper draws a tile with a sparkline in the file's `beforeAll` |
+| The rolling KPI numeral | `LoadingNumeral` | The case reads the count-up on the first render, so the file loads the chunk and the two count cases end on an empty async act |
+| The budget's events share | `BudgetCard` | The chunk loads in a `beforeAll`; the cases already wait |
+| A report item's answer blocks | `chat/report/__tests__/investigation-brief-advisory` | The chunk loads in a `beforeAll`; the case lets the blocks land before it unmounts the first document |
+| The widget bodies | `dashboard/__tests__/widget-grid-view` | The new `loadWidgetBodies` in `widget-chunks.ts` loads the bodies without the editable grid, since the edit mode case checks the drag library loads only on editing; the view mode case waits for a body |
+| How a runbook is chosen | `settings/__tests__/runbooks` | Most cases end as soon as they render, so a `beforeAll` draws the section once and waits for the selection rows to replace their frame |
+| How a runbook is chosen, and the comparison | `settings/__tests__/settings-rows.round14` | Both chunks load in a `beforeAll`; each case lets them land in one empty async act after it mounts its section |
+
+A file that draws the lazy child in its `beforeAll` leaves `React.lazy` resolved for the rest of the
+file, so no case's first render suspends on it, whatever order the cases run in.
+
+**NP-FLAKE-V1-2**. In `Models.tab` the case "opens Cost & budget when the route names cost" waited for
+the Cost & budget tab, selected, which the page's first-load frame already draws; the budget card only
+the loaded page draws was then read before the catalogue's answer had landed. The same file's Catalog
+case waited for the Catalog tab and then picked Providers, which the frame keeps disabled. Both now
+wait for what only the loaded page draws: the budget card, and the catalogue's summary strip.
+
+The sweep. A fourth scratch setup (never committed) delivers every mock's async answer 150 ms later
+than it would, so a case that waits for something the page draws before its data, then reads or uses
+what only the loaded page draws, fails every time. It ran over the 24 test files of the pages that draw
+a first-load frame (Models, Cost, Standup, Auto-tuning, the Reports library and the Metrics Operational
+strip). At the first round's head 22 cases failed in five files; 20 are this pattern and now wait for
+the loaded page:
+
+- `Models.tab`: the two cases above.
+- `Models.custom`: three cases waited for the Providers tab or the "Model summary" group, both drawn by
+  the frame; they now wait for the loaded summary strip.
+- `Reports`: three cases waited for the "Saved reports" panel, which holds the table's loading rows
+  from the first paint; they now wait for the first-use state or the loaded table.
+- `Tuning.render`: two cases waited for the page title, drawn over the frame; they now wait for the
+  rule rows.
+- `analytics-consolidation`: ten cases. Nine waited for the Operational strip, which the first load
+  draws busy with static numerals; they now wait for the loaded strip, which is a new element and not
+  busy. Two, one of those nine and the Agent health case, pressed Refresh straight after a range
+  change, while it is disabled for the read in flight; they now wait for Refresh to be enabled.
+
+The other two, the Reports rename and delete case and the Auto-tuning refresh case, wait for the loaded
+page and then depend on a mock's answer that, undelayed, always lands in the same microtask checkpoint
+(the delete's announcement, the first load's two follow-up reads); only the delay breaks them, so they
+are left as they are. After this round the same run fails only those two.
+
+Before and after, the changed files: without either scratch setup they pass, 243 of 243, with nothing
+on stderr.
+
+Checks, rerun on this round's head. The import tracker over the eleven files shows the warning 15
+times, in all eleven, at the first round's head and nothing at this head. The verifier's own gate (a
+400 ms wait at the top of each dynamic import target, drained after each case with the act
+environment on) shows it three times in the two Advanced files in each of two runs before and in
+neither run after; over the whole suite at this head it prints no act warning, 12,985 passed and 29
+skipped in 1,080 files, and its six unhandled rejections in the `NavSidebar` files are the import
+cycle artefact described in the first round. The slow answer setup fails 22 cases in the five files
+before and only the two named above after. The I36 case passed again at all 48 half hours, and the
+old one failed again at 22:30 and 22:40 UTC and passed at 23:00. The 58 Console test files this track
+changed pass, 1,054 of 1,054, with nothing on stderr; `tsc --noEmit`, eslint over the 60 changed
+files, ruff, the backend file (38 passed) and the spine check are clean. `npm run test:strict` then
+passed three times in a row with no byte on stderr, 12,985 passed and 29 skipped in 1,080 files each
+time, in 701, 621 and 583 s.
