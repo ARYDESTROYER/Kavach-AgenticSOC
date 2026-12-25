@@ -1880,3 +1880,366 @@ No browser budget read over. For the sign-off and REC:
   the golden table, none with a tour anchor), the smoothness script's timing half (not asked; those
   changes sit on the source page and in the AI investigation tab's read list, neither of which it
   times), and the image builds (the registries are blocked).
+
+## 15. Rulings I30 to I37 and the Testing merge
+
+SIGNOFF's last table (I30 to I40) sent what the I17 to I28 tracks left open to two tracks: the
+source page and the severity table (I30 to I34) and the Console and Demo hunt flakes (I35 to
+I37). I38 needs no code (the accelerant failures stay in section 13), and I39 and I40 are REC's;
+I40's first step, merging `origin/Testing` into the round branch, ran here after the two tracks.
+This section records the tracks, their verifiers, the three merges and their conflicts, the
+gates and lanes on the merged head `c6293fdc` and what is still open for the records. It ran on
+2026-12-25 from 09:01 to 10:40 UTC.
+
+### 15.1 The two tracks
+
+| Track | Rulings | Branch, head | Commits, in order |
+|---|---|---|---|
+| src | I30 to I34 | `r21/p4-src`, `47595b5e` | `28d8bb27` I33 (VSRC1-3), a severity value too large for a float answers 422, never 500; `cff3216f` I32 (VSRC2-2), the golden table does not pin numeral key order on the Console side; `15c15acf` I30, a Configuration save sends the revision its draft started from; `d7f48e6c` I31 (VSRC2-1), a save puts the saved source in the list before its reload; `25485198` I34, the saved toast names the saved name and the save bar takes the toast clearance; `4a743df6` SRC notes; `063073af` VSRC3-1 (I30), Turn on, Turn off and Make primary send the revision the page reads; `47595b5e` SRC notes, second round |
+| flake | I35 to I37 | `r21/p4-flake`, `37ff6ca9` | `495a3ca7` I36, the Demo hunt reads case picks a lead that kept its events; `ab22493f` I35, the Runbooks trials cases wait for the lazy Trials panel; `dea20290` I35, first-render lazy chunks load before the Console files that end early; `0c889c13` I37, the slow Hunts Schedule and case structure cases; `0896f62e` FIX notes and the I25 correction (V2-FLAKE-2); `cd15cb9f` NP-FLAKE-V1-1, the Advanced caps and icon target files; `3963fc33` NP-FLAKE-V1-1, the nine lazy children the first sweep missed; `1709d2cc` NP-FLAKE-V1-2, waits for the loaded page, not its first-load frame; `37ff6ca9` FIX notes, second round |
+
+* **src.** `SourcePage` keeps the seed the draft was last reset from and that source's
+  `updated_at`, and the Configuration tab sends that revision as `expected_updated_at`. An
+  unedited draft follows a fresh read, and so does an edited draft that comes to read as the
+  fresh source; any other edited draft keeps its starting revision, so someone else's change is
+  refused with the existing alert, and Reload, Discard changes and Leave re-seed it. The header's
+  Turn on, Turn off and Make primary send the revision of the source the page reads, carry their
+  change into an edited draft and move the draft's revision forward only when they were built on
+  it; a `409 source_changed` on one of them saves nothing, says so in a toast and reloads the
+  list. `useSourcesData` gains `patchSource`, which puts the saved source into the Sources list
+  before the reload (keeping `can_browse`, clearing another source's primary flag) and keeps it
+  while a read that started before the save lands. `_map_value` refuses an integer outside 0 to
+  1000 before `float()`. The golden table's comment says numeral key order is not pinned on the
+  Console side, with a mixed-order case. The saved toast uses the returned name, and the save
+  bar registers `useToastClearance`. The record is `SRC/AS-BUILT.md`, "I30 to I34" and its
+  second round.
+* **flake.** No product code changed. Every Console test file whose first render draws a
+  `React.lazy` chunk and ends before the chunk lands now loads the chunk in a `beforeAll`, draws
+  it once there, or waits inside the case for what it draws, and the cases a first-load frame
+  satisfied wait for what only the loaded page draws (20 cases in five files): 58 Console test
+  files and two new test helpers in all. The Demo hunt reads case takes the newest lead that kept
+  its events and checks the rows' total against its references. The Hunts Schedule axe case waits
+  for the second answer instead of sleeping, and it and "opens every tab" carry an explicit 15 s
+  timeout with a comment, since what remains is CPU. The record is `FIX/AS-BUILT.md` section 8
+  and its second round.
+
+### 15.2 The verifiers' verdicts
+
+The workflow record handed to this step holds both source verdicts in full and the flake track's
+first verdict in full. It stops inside the flake track's final verdict, in the reasoning for I36,
+so that verdict's I37 and the text of the new problem it names did not arrive; what follows
+copies what arrived and names what did not, with what that verifier's scratch folder shows.
+
+**Source page, first verifier** (on `4a743df6`): I30, I31, I32, I33 and I34 **fixed**.
+
+* I30: with the base page, tab and route in a scratch copy, (a) someone else's change landing
+  while the draft is edited and (d) the page's own Turn off after their change both fail, since
+  the save sent their revision and was accepted; at the head both pass. (b) Turn off and (c) Make
+  primary pass on the base too, because the base save already sent the page's current revision
+  (VSRC1-1), so the brief's "each fails before" is not literally met, as the worker recorded; a
+  variant that sends the draft's revision without the header move fails three cases, one that
+  always moves it fails (d), and dropping the "reads as the fresh source" branch fails (e). In
+  the browser, on the verifier's own seeded Demo with Demo Mode off: their rename and Turn off
+  read through Test now, then Save, got `409` with the alert, and their name and state stayed
+  stored; Reload showed their name, Turned on off and "No unsaved changes", and the next save was
+  accepted with their revision. The same with their change not yet read got `409`, and Reload
+  re-seeded the draft once the list landed. An edited draft then the page's own Turn off, then
+  Save, was accepted with `enabled` false; Turn off then Turn on saved and stayed on; Make primary
+  on a pull source then Save was accepted with `is_primary` true and the edited name; their change
+  then the page's own Turn off was still refused.
+* I31: both route tests fail with the base `Sources.tsx` (the list has no "Prod ES renamed" link,
+  and the reopened field reads the old value) and pass at the head; case 2 fails again without the
+  stale-read guard. In the browser, with every `GET /api/sources` held from before the first save,
+  All sources opened with no dialog and listed the saved name, the reopened tab read it with "No
+  unsaved changes" and More actions still listed Open in Logs, and the second save carried the
+  first save's revision and was accepted.
+* I32: no product change. The Vitest compares entries without the place of array-index keys and
+  keeps every other key in table order; the new case is pinned as `high` then `1` by the backend
+  test and `1` then `high` by the Console test. The old Vitest compared JavaScript order with
+  JavaScript order, so there is no fail-before for this ruling; the contract test passes 45 of 45.
+* I33: with the base `formats.py`, the golden case and the new route test fail with
+  `OverflowError: int too large to convert to float`; at the head both pass. Against the real
+  Demo server a 400-digit integer and its negative answered `422 source_severity_map_invalid`, and
+  the parse preview with that map beside a ladder maximum answered `200`. Outside scope, a
+  400-digit `severity_scale_max` answers a validation `422`, not a `500`.
+* I34: the toast case fails on the base tab and the clearance case without the hook call. At
+  1440 by 900 the toasts named the saved names, sat at 757 to 810 px with the bar from 842 px
+  (`--soc-toast-clearance` 58px) and covered no button in 24 samples per theme; at 390 by 844 the
+  clearance was 102px. Sampled every frame, a toast reached the buttons only in the first 5 to 9
+  frames of the entrance slide, at opacity 0 to 0.41, never at rest.
+* New: **VSRC3-1** (minor, Round 19 code): the header saves sent the whole source with no
+  `expected_updated_at`, so a change someone else saved that the page had not read was
+  overwritten, even while a draft was edited, and the Configuration save after it was accepted.
+  In the browser the page's own Turn off stored the page's stale name with `enabled` false, and
+  their rename was lost with no alert. **Fixed** in `063073af` (the header saves send the page's
+  revision; a `409` saves nothing, says so and reloads the list).
+
+**Source page, final verifier** (on `47595b5e`): I30, I31, I32, I33 and I34 **fixed**.
+
+* I30: with the base page and tab in a scratch copy 7 of the 50 `SourcePage` cases fail (the I30
+  refusal case, the Turn off after someone else's change, the two VSRC3-1 cases and the three I34
+  cases). A header save that never moves the revision fails 3, one that always moves it fails 1,
+  dropping `expected_updated_at` from the header body fails both VSRC3-1 cases, and re-seeding only
+  when the draft equals the previous seed fails 1; at the head all 50 pass, and 52 of 52 twice more
+  with the save-window file. In the browser, with a second signed-in context as someone else: (a)
+  refused with the alert and Reload re-seeded; (b) and (c) accepted with `enabled` false and
+  `is_primary` true; and VSRC3-1: an edited draft, someone else's unread rename, then the page's
+  Turn off got `409` with the toast ("Hook vv was not turned off. Someone changed this source after
+  you opened it, so nothing was saved. Their change is loading now; check it and try again."),
+  shown above the save bar; their name stayed stored with the source on, the Configuration save got
+  `409` with the alert, and Reload re-seeded the draft.
+* I31: with the base `Sources.tsx` both route cases fail; at the head both pass. In the browser,
+  with every `GET /api/sources` held after the first save, the list showed the saved name, the
+  reopened page read it with "No unsaved changes" and its menu listed Open in Logs, Turn off and
+  Remove source, the second save carried the first save's answer revision, and a header save in
+  the window behaved the same way.
+* I32: the entries are compared sorted by key and the order of the non-index keys separately;
+  `indexKey` matches JavaScript's array-index rule, so a wrong value or key set still fails. 45 of
+  45 in Vitest, and the backend contract passes.
+* I33: with the base `formats.py` the golden case and the route test fail with `OverflowError`;
+  at the head 167 pass across the contract, presets, severity map, parse preview and atomic upsert
+  files, and 494 across the track's 15 files. Live, both 400-digit integers answered `422` with
+  the shape sentence and nothing was stored; the parse preview answered `200`.
+* I34: the toasts named the saved names; at 1440 by 900 the clearance was 58px and no toast or
+  the stacked second toast covered a button in 25 samples over 5 s or on a scrolled page; at 390
+  by 844 the clearance was 102px; the tour offer rested above the bar on both. Only the first frame
+  of the slide-in reached the bar, as under every `StickySaveBar`.
+* New: **VSRC4-1** (minor): the I31 route test's check that the saved source keeps the list's
+  `can_browse` is hollow, since it only asserts that the More actions button exists, which renders
+  for any manager. With `patchSource` changed to drop `can_browse` in a scratch copy the four
+  source files still pass, 76 of 76; an added assertion that opens More actions and expects the
+  Open in Logs item fails with the mutation and passes at the head. The product is right (the
+  browser showed Open in Logs). **Open** (section 15.8): a test change for the track's owner, not a
+  merge seam.
+
+**Flakes, first verifier** (on `0896f62e`): I35 **partly**, I36 and I37 **fixed**.
+
+* I35: its own scratch Vite plugin added a 400 ms top-level wait to each of the Console's 120
+  dynamic import targets and drained the waits after each case with the act environment on.
+  `Runbooks.trials` warned in 3 of 3 base runs (3, 3 and 4 warnings) and in none of 3 head runs,
+  13 of 13 passing with no stderr. The 45 changed test files: on the base 39 warned and
+  `SelectionCards` failed one case on a lookup made before the lazy cards drew; at the head none
+  warned, 915 of 915 passing with no stderr. Each fix is at the root (no retry, sleep, skip or
+  loosened assertion; the 29 modules the new hooks load are real dynamic import targets; each
+  in-case wait is on a real element). The whole head suite under the gate (1,080 files, 12,985
+  passed, 29 skipped) printed act warnings in exactly two files, the Advanced caps bounds and icon
+  hit target files, both rendering the Advanced section's lazy investigator logs comparison and
+  ending synchronously; they warned in 3 of 3 head runs and 2 of 2 base runs, so they predate the
+  track. The six unhandled rejections in the `NavSidebar` files are the import cycle artefact the
+  worker described. Strict runs 2, 3 and 4 in a row read 0 bytes of stderr (12,985 passed, 29
+  skipped, 1,080 files, in 768, 604 and 660 s); run 1 failed on an older `Models.tab` flake while
+  the verifier's other runs loaded the machine. The V2-FLAKE-2 correction says what the verifier
+  asked.
+* I36: with a scratch clock plugin, the old test failed at 22:30 and 22:40 UTC and passed at the
+  other 47 half hours (the base file at 22:40 read 1 failed and 37 passed); the new test passed at
+  all 48 half hours of 2026-12-24, and the whole head file 38 of 38 at 22:30, 22:40, 23:55 and the
+  real time. The product is unchanged; the new assertion is stricter and fails loudly if no lead
+  has references.
+* I37: under a one-minute load of 6.5 to 7.6, three runs each, base then head, in ms: the Hunts
+  Schedule axe case light 2,084, 1,921, 1,726 then 1,352, 1,505, 1,313, dark 1,263, 1,449, 1,367
+  then 907, 821, 966; "opens every tab" 976, 936, 892 then 1,246, 1,115, 1,038; "Alt+5 opens
+  Activity" 2,290, 2,344, 2,393 then 680, 519, 604. The fixed 500 ms sleep is now a real wait (a
+  copy whose preview never answers fails it at 5 s), and the 15 s timeouts stay only where the
+  rest is CPU.
+* New: **NP-FLAKE-V1-1** (major): the sweep missed the Advanced caps bounds and icon hit target
+  files, and FIX section 8 said it covered every such file. **Fixed** in `cd15cb9f` (the
+  comparison chunk loads in a `beforeAll` and each case lets it draw in one empty async act); the
+  worker's own import tracker then found nine more files of the same shape, **fixed** in
+  `3963fc33`, and the FIX note was corrected in `37ff6ca9`. **NP-FLAKE-V1-2** (major): the
+  `Models.tab` cost case waited on a tab the first-load frame already draws, then read the budget
+  card before the catalogue answer landed. **Fixed** in `1709d2cc`, 20 cases in all in
+  `Models.tab`, `Models.custom`, `Reports`, `Tuning.render` and `analytics-consolidation`, found
+  with a setup that answers every mock 150 ms late; two cases that wait for the loaded page and
+  then rely on mock answers settling in one microtask checkpoint stay as they are, since only the
+  delay breaks them.
+
+**Flakes, final verifier** (on `37ff6ca9`): I35 and I36 **fixed**; its I37 verdict did not reach
+this step.
+
+* I35: its own gate held every cold lazy chunk 400 ms longer and, after each case, waited outside
+  act for every lazy load the case left pending. The whole suite on the base `f61d4439` printed 88
+  suspended-resource warnings in 45 files; at the head 2, in two files the track did not touch
+  (`KeyGuideTrigger`, `Standup.facts.round21`), both artefacts of the gate (each case releases or
+  awaits that chunk inside act and the extra hold pulls it apart; with the hold off, and in four
+  plain runs under six busy loops at a load of 6 to 8, they print nothing). Every other base file
+  is one the track changed, and none warns at the head. `Runbooks.trials` warned in 3 of 3 base
+  runs on "reads a running trial under its state" and in 0 of 3 at the head; the first round's head
+  against the head over the eleven files the second round changed read 15 warnings in 11 files
+  before and none after, with and without the hold. Its setup that answers every mock 150 ms late
+  over the five NP-FLAKE-V1-2 files failed 21 cases on the base and 1 at the head (the Reports
+  rename and delete case, which does not depend on load without the delay). Every fix is at the
+  root, and every removed line is replaced by an equal or stronger check. Three quiet strict runs
+  in a row read exit 0 and 0 bytes of stderr, 12,985 passed and 29 skipped in 1,080 files each, in
+  676, 614 and 634 s. The FIX note's I25 paragraph meets V2-FLAKE-2.
+* I36: its own clock plugin, run from archive copies of the base and the head on 2026-12-24 at
+  all 48 half hours plus 22:40, 22:45 and 22:50: the head passed 51 of 51; the base failed at
+  22:30, 22:40, 22:45 and 22:50 with `{"rows":[],"total":0}` at the rows assertion and passed at
+  the other 47. The whole head file passed 38 of 38 at 22:40 and at the real time. The product is
+  unchanged; the record stops in the reasoning that follows.
+* I37: did not reach this step.
+* New: **NP-FLAKE-V2-1**, named in that verifier's I35 reasoning: one strict run it loaded heavily
+  (a load of about 11) failed on a different kind of flake outside the sweep. Its text did not
+  reach this step. Its scratch folder holds that run (07:19 to 07:34 UTC): exit 1, one failed case,
+  `Settings.health.test.tsx` "with the grant, the section renders Health" (the Health verdict was
+  not found), 15,068 B of stderr; a second loaded run, stopped part way, whose stderr holds an act
+  warning from `spec-independent-drilldown.test.tsx` B34 ("An update to KpiDrilldownPanel inside a
+  test was not wrapped in act"), a state update outside act rather than the suspended resource kind
+  I35 swept; and the Health case timed at 705 to 952 ms at loads of 2.1 to 4.7. **Open** (section
+  15.8). This step's three strict runs (section 15.4) did not show it.
+
+### 15.3 The merges
+
+Each merge used `git merge --no-ff`, in the order the task sets, one merge commit each:
+
+| Step | Branch | Head | Merge commit | Conflicts |
+|---|---|---|---|---|
+| 1 | `r21/p4-src` | `47595b5e` | `4efb35c6` | none |
+| 2 | `r21/p4-flake` | `37ff6ca9` | `4226e0c8` | none |
+| 3 | `origin/Testing` | `1d5362b2` | `c6293fdc` | five files, below |
+
+The two tracks touch disjoint files: src eleven (`formats.py`, two backend test files, the source
+page, Configuration tab, `Sources.tsx`, their tests, the golden table and its Vitest, and
+`SRC/AS-BUILT.md`), flake 62 (58 Console test files, two test helpers, one backend test
+file and `FIX/AS-BUILT.md`).
+
+**The Testing merge.** `origin/Testing` holds one commit on this round's base `dfbcd6bf`,
+`1d5362b2` (PR #164), which re-dates the 0.2.1 records to 2026-12-23 in 13 files. The merge takes
+Testing's 0.2.1 records: the CHANGELOG `[0.2.1]` heading dated 2026-12-23 (its body is the same on
+both sides), `docs/releases/0.2.1.md`, `docs/releases/notes/0.2.1.json`, the generated What's new
+page and Console notes (which `build_release_notes.py --check` reads as current after the merge),
+the Round 20 REL note and release walk, ROADMAP, and its three Journal entries (2026-12-22 19:40Z
+and 19:45Z, 2026-12-23 17:05Z). The round had changed none of those files except CHANGELOG, so
+they merged without a conflict and now read exactly as on Testing. The five conflicts, each read on
+both sides:
+
+| File | This round | Testing | Resolution |
+|---|---|---|---|
+| `CHANGELOG.md` | the `[0.2.2]` Testing candidate placeholder above `## [0.2.1] - 2026-12-22` | `## [0.2.1] - 2026-12-23` | both: the `[0.2.2]` placeholder, then Testing's heading |
+| `AGENTS.md`, section 10 | the Round 21 paragraph, then "The 0.2.1 release preparation is the newest release work (2026-12-21, re-dated 2026-12-22)" | "is the newest work (2026-12-21, re-dated 2026-12-22 and 2026-12-23)" | the Round 21 paragraph kept; the 0.2.1 paragraph keeps "newest release work" with Testing's dates; Testing's other re-date wording in the file merged cleanly |
+| `docs/HANDOFF.md` | the date line 2026-12-22, the Round 21 bullet, the 0.2.1 bullet re-dated 2026-12-22 | the date line 2026-12-23 and the 0.2.1 bullet re-dated 2026-12-22 and 2026-12-23 | Testing's date line and 0.2.1 bullet, with the Round 21 bullet kept between them |
+| `backend/app/knowledge/app_docs.json` and `manifest.json` | generated from this round's docs | generated from Testing's | regenerated with `build_app_knowledge.py` on the merged docs (1,562 chunks, Testing's 0.2.1 dates), never edited by hand |
+
+After the merge the tree differs from Testing only by this round's work: the 0.2.1 records are
+Testing's byte for byte. The generators then ran on the merged head and changed nothing, so there
+is no regeneration commit:
+
+| Generator | Result |
+|---|---|
+| `scripts/build_app_knowledge.py`, then `--check` | no change; current, 1,562 chunks, with the five breadcrumb warnings section 11 records |
+| `npm run gen:console-map` | no change |
+| `npm run check:types` (`TLSOC_PYTHON` set to the backend interpreter) | no drift, 358 paths |
+| `scripts/build_release_notes.py`, then `--check` | no change; current, 4 releases, newest update `0.2.2.2026-12` |
+| `scripts/build_key_guides.py --check` | current, 12 ready guides, 2 held, 30 drawings |
+| `scripts/build_hunt_usecases.py --check` | current, 18 use cases |
+
+No seam needed a code change: every gate and lane below passed.
+
+### 15.4 Gates on the merged head
+
+Every gate below ran on `c6293fdc`, the merged head; this note's commit after it changes no code.
+
+| Gate | Result |
+|---|---|
+| Backend, the full suite with the proxy and AWS variables unset (`-o addopts="" -q -p no:cacheprovider -o faulthandler_timeout=900 --durations=40`, in the background, 09:04:15 to 09:47:50 UTC, with the lanes of section 15.6 beside it from 09:05 to 09:15) | **19,044 collected: 19,002 passed, 42 skipped, 0 failed, 0 errors**, in 2,598 s; 5 more than section 13.4's 19,039, all the src track's (four golden cases in `test_severity_value_map_contract.py`, one route test in `test_source_upsert_presets.py`), with the same 42 skips. The Demo hunt reads case (I36) passed; no test reached the 900 s faulthandler bound, and the slowest were a 71 s setup (`test_investigator_logs_corpus.py`) and a 34 s call (`test_chat_golden_set.py`) |
+| Runbook selection gate (`test_runbook_selection_gate.py`, the 12 `test_round21_selection_*` files and `test_runbook_selection_verdict_pressure.py`) | 14 files, 755 passed in 81 s, as section 13.4 |
+| Ruff fatal set (`E9,F63,F7,F82`) over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`, `scripts` | clean (ruff 0.16.9); clean with the CI pin too (section 15.6) |
+| `npm run build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, `c6293fdca3827afa9948b2cd67fc3950cd47d83f`, `2026-12-25T09:15:16Z`) | clean, 3,907 modules, no warnings; entry chunk 310,337 B (section 15.7) |
+| `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` | 43 of 43 |
+| `npm run test:strict` three times in a row (stamped build in place) | three runs (09:49 to 10:24 UTC): each 1,081 files, 13,028 passed, 1 skipped (the built `dist/` lets the first-paint cases run), 0 failed, nothing on stderr and no captured console output, exit 0, in 722, 695 and 668 s; one file and 16 tests more than section 13.4's 1,080 and 13,012, all the src track's (`SourcePage.test.tsx` 40 to 50, the new save window file's 2, the golden table's Vitest 41 to 45) |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run gates` | all passed: 37 tokens, contrast on 430 axes in both themes, no new arbitrary text size or raw hex, chart ramps separable for 3 dichromacies, 365 login accent composites |
+| `npm run check:types` | no drift (358 paths) |
+| `npm run docs:check` | consistent, app 0.2.2, docs 0.2 |
+| `scripts/check_version.py` | consistent, app 0.2.2, docs 0.2 (with and without `TLSOC_RELEASE_CHANNEL=testing`) |
+| `scripts/check_docs.py` | passed, 103 public pages |
+| `scripts/check_ci_contract.py` | passed, 3 workflows, 3 shipping Dockerfiles |
+| `build_app_knowledge.py --check`, `build_release_notes.py --check`, `build_key_guides.py --check`, `build_hunt_usecases.py --check` | current: 1,562 chunks with the five breadcrumb warnings; 4 releases, newest update `0.2.2.2026-12`; 12 ready guides, 2 held, 30 drawings; 18 use cases |
+| Dash check on every line added since `dfbcd6bf` and since `f61d4439`, images left out, and on every commit message since `dfbcd6bf` (390 commits, this note's included) | 0 em or en dashes |
+| Commit identity since `f61d4439` | every commit authored and committed by Claude with both trailer lines, except Testing's `1d5362b2`, the maintainer's commit through GitHub, which carries the same trailers |
+| Spine check against `dfbcd6bf` (`engine/case_manager.py`, `engine/risk.py`, `engine/signatures.py`) | no change |
+
+### 15.5 Failures and readings that are not merge seams
+
+* **The backend suite read green.** Section 13.5's one failure, the Demo hunt reads case that
+  depended on the time of day, is I36's. It passed here, though this run fell outside the 22:30 to
+  22:50 UTC window in which the old form failed; the clock sweeps of both flake verifiers (section
+  15.2) show the new form passing at every half hour.
+* **No flake showed in the three strict runs.** They had the machine to themselves (a one-minute
+  load of about 4, from Vitest alone), and none showed the `Settings.health` failure or the
+  drill-down act warning NP-FLAKE-V2-1 names, nor the tours first-step Case Manager timeout the src
+  track saw under parallel load. As sections 11.5 and 13.5 found, a clean run on a quiet machine
+  proves little for a case that fails only under heavy load, so they stay open (section 15.8).
+* **The entry chunk grew by 76 B** without an entry code change; section 15.7 traces it to the
+  preload map.
+
+### 15.6 Lanes
+
+These ran on 2026-12-25 between 09:05 and 09:15 UTC on the merged head `c6293fdc`, the way section
+9 records them: the backend interpreter (Python 3.11.18) with the proxy and AWS variables unset, a
+fresh scratch PostgreSQL 16.15 cluster on a loopback port (run as the mapped unprivileged user, as
+section 9 describes) and Redis 7.0.15 on another with no persistence, both stopped afterwards.
+No lane exposed a defect.
+
+| Lane | What ran | Result |
+|---|---|---|
+| PostgreSQL and Redis acceptance: boot and verify | `STATE_BACKEND=postgres`, `REDIS_URL` set, auth off, Elasticsearch store off | `/api/health/ready` answered exactly the job's document (`ready`, version 0.2.2, `PostgresStateStore`, `state_store` true); the readiness sentinel count is 1 and Redis answers `PING`; the pgvector extension count reads 0, the one assertion that fails, as in section 9 (no `vector.control` and no server headers here; the backend logged its one "RAG uses JSON cosine" warning) |
+| PostgreSQL and Redis acceptance: the five modules with `POSTGRES_TEST_DB_URL`, `-rs` and `--junit-xml` | the job's modules | 31 tests: 29 passed, 2 failed, 0 skipped, in 16 s (`test_postgres_state_acceptance` 7 of 9, `test_postgres_json_nul` 14, `test_postgres_rollback_compat` 3, `test_postgres_runbook_fallback` 1, `test_postgres_case_json_casts` 4). The two failures are the ones section 9 names, both asserting the extension is installed (`test_pgvector_ranking_matches_the_matrix_and_python_paths`, `test_without_numpy_postgresql_ranks_in_the_database`); they and the two vector tests section 9 says prove less here (`test_a_float_near_tie_never_hides_the_best_chunk_on_any_path`, `test_pgvector_ranking_still_refuses_another_embedding_space`) need CI's `pgvector/pgvector:pg16` image |
+| The job's report check | on that report, and on a rerun with the two deselected | fails on the two failures; with them deselected, 29 passed, 0 skipped, and the check passes |
+| Verdict stability gate | `tests/test_verdict_stability_gate.py`, `-rs` | 7 passed, 0 skipped, in 8 s |
+| Rollback lane: unit tests | `python -m unittest scripts.test_rollback_lane -v` from the root | 64 ran, OK, none skipped |
+| Rollback lane: both scenarios | `scripts/rollback_lane.py --database-url ... --work-dir ...` against the cluster | passed in 46 s with 74 ok lines, 37 for each scenario; the pinned v0.2.0 (`57eab676`) and self-forward scenarios read as section 9 records (0.2.0's saves drop the Round 19 case fields and the selection facts, which read not recorded; the pattern rule, `runbooks.selection.min_score` and the Teams channel's `adaptive_card` format survive; self-forward keeps every field). `backend/requirements.txt` is the same at the pin; the lane dropped its scratch databases |
+| Hunt evaluation gate | `HUNT_CANARY_SEEDS=50`, `HUNT_REQUIRE_LOGS_LANE=1`, the four hunt modules and `test_investigator_logs_corpus.py` | 159 passed, 0 skipped (tool gate 28, planner gate 49, canaries 57, scenario contract 9, investigator logs corpus 16), in 3 min 50 s beside the backend suite |
+| Deploy and updater contracts | the invalid `DEMO_MODE` start; `docker compose config` on the standalone file (Docker Compose v5.7.1: quiet, JSON with the `jq` check, the service list); `python -m unittest discover -s updater/tests -v` in a fresh venv with pydantic 2.6.4 and httpx 0.27.0; `py_compile` of the updater, `build_upgrade_plan.py` and `compose_lifecycle_guard.py` | exit 2 with the expected message; the file is valid, the backend does not depend on the updater and the five services match; 109 tests OK, none skipped; compiles clean |
+| Workflow and shell contracts | `check_ci_contract.py` and its unit tests in a fresh venv with PyYAML 6.0.2; ShellCheck 0.10.0 (checksum `6c881ab0...` verified) under actionlint v1.7.7, built with Go 1.24.7 (the job pins 1.23.6) from section 9's module downloads served as a local module proxy with the checksum database off; `bash -n` on every tracked `*.sh` | policy passed for 3 workflows and 3 shipping Dockerfiles, 84 tests OK; actionlint reports nothing; 4 scripts, 0 failed |
+| Python static correctness | ruff 0.12.5, the job's pin, `--no-cache --select E9,F63,F7,F82` over the four trees | all checks passed; it prints section 9's 12 warnings for the `E704` codes in `noqa` comments of `test_round15_wp4_es_mapping.py` |
+| Help Center and docs | with the pinned MkDocs toolchain: `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `--check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,562 chunks; 4 releases; 18 use cases; 12 ready guides, 2 held, 30 drawings; the bundle built at `/docs/0.2/` and is consistent (app 0.2.2, docs 0.2) |
+| Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1, isolated as the job builds) on a `git archive` of `HEAD`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers |
+| Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
+
+Not run here, as in section 9: Bootstrap portability (macOS Bash 3.2; neither track touches
+`scripts/bootstrap-updater.sh`) and the release image builds (the container registries are
+blocked).
+
+### 15.7 Entry chunk
+
+Stamped as CI builds it, with the full `npm run build`: **310,337 B** on `c6293fdc`, 76 B more than
+section 13.7's 310,261 B, 8,649 B inside the 318,986 B budget and under the 400,000 B ceiling. The
+base `f61d4439` built with the same stamp reads 310,261 B. With the chunk hashes taken out, the two
+entry chunks differ only in the preload map (`__vite__mapDeps`): it lists one more file, the new
+shared chunk `useToastClearance` (1,308 B), and the indexes after it move up by one. I34's save bar
+on the source page registers the toast clearance hook, whose module until now only the Settings
+grid and the dashboard grid imported and Rollup kept in the Settings grid chunk; with a third, lazy
+importer Rollup gives it a chunk of its own. The entry's own code is unchanged. The flake track
+changes no product file, and the Testing merge changes only the 0.2.1 date in the generated Console
+notes, which are not in the entry. `bundle-first-paint` reads 43 of 43. The row is in
+`ENTRY-LEDGER.md`.
+
+### 15.8 Open for the records
+
+**For a ruling or an owner**
+
+* **VSRC4-1** (section 15.2): the I31 route test's `can_browse` assertion is hollow; the verifier's
+  fix is to open More actions after the remount and assert the Open in Logs item, then press
+  Escape. A test change only.
+* **NP-FLAKE-V2-1** (section 15.2): the Settings Health case failed once in a strict run at a load
+  of about 11, and a second loaded run printed a `KpiDrilldownPanel` act warning in the drill-down
+  depth file; the verifier's text did not reach this step.
+* **The Sources list's row toggles and bulk actions** (Round 19 behaviour, the SRC note): they still
+  save without a revision. No draft is open while the list shows, so I30 holds; guarding them,
+  with a bulk action's partial refusals, changes the list beyond I30.
+* **The tours first-step Case Manager case** (seen by the src worker and its first verifier): it
+  times out at 5 s under parallel load on the base and the head alike, the I37 kind; it passed in
+  the strict runs here.
+
+**Records**
+
+* Copy the missing verdict text from the workflow record: the flake track's final verdict from its
+  I36 reasoning on, its I37 verdict and NP-FLAKE-V2-1; and, as section 13.10 still asks, the perf
+  track's final verdict from its I22 on and both I24 to I26 flake verdicts.
+* `docs/sources/index.md`: a sentence that Make primary, Turn on and Turn off are refused the same
+  way when the source changed elsewhere (the src track left it to the records step).
+* The `CHANGELOG.md` `[0.2.2]` placeholder heading still reads 2026-12-22, above `[0.2.1]` dated
+  2026-12-23; the frozen release preparation sets its date (I40). `docs/HANDOFF.md`'s date line
+  now reads Testing's 2026-12-23.
+* I38 needs nothing more: the accelerant failures stay in section 13.2.
+* I39 and I40 are unchanged by this step, beyond I40's Testing merge, done here.
