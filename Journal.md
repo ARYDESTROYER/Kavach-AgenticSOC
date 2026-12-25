@@ -16918,3 +16918,63 @@
 - Tests: Backend full suite: 19,044 collected, 19,002 passed, 42 skipped, 0 failed, in 2,598 s. Selection gate 755 passed. Ruff clean. Build clean with 3,907 modules; entry 310,337 B, 76 B more, all in the preload map for the new toast clearance chunk. First paint 43 of 43. test:strict three times: each 1,081 files, 13,028 passed, 1 skipped, no stderr. Lint, design gates, type drift, docs, version, CI contract and every generator check pass. No dashes; spine unchanged. Lanes: PostgreSQL boot and 29 of 31, with the 2 pgvector tests needing CI; verdict stability 7; rollback 64 unit tests plus both scenarios; Hunt gate 159; updater 109; CI policy 84; actionlint and ShellCheck clean; docs lane; wheel; SQLite smoke.
 - Status: done; not pushed; worktree clean; every process started was stopped.
 - Next: REC copies the missing verifier text from the workflow record and writes the PLAN 5.11 records with the I40 date. A ruling is needed on VSRC4-1, NP-FLAKE-V2-1 and the Sources list row toggles.
+
+### 2026-12-25 10:46Z, REC part B (Help Center), Round 21 Help Center audit and gaps
+- Context: Part B of Round 21's records was to audit PLAN 5.11's Help Center list against what the packages wrote, then fill each gap so every page matches the code. It followed SIGNOFF I4, I16, I29, I39, I40 and W19 and INT sections 8, 11.8, 13.10, 14 and 15.
+- Did:
+  - Runbooks page: rewrote Why this runbook for Rules, the only method that can be chosen in this release. Added a qualified bullet on a trial's selection method.
+  - Settings page: listed How a runbook is chosen and the Trials group.
+  - Connect sources page: described the source save rules of I19, I30, I31 and I34, including the header actions being refused.
+  - USAGE: added vendor presets, source saves and the selection method.
+  - Design system page: added a Key guides section.
+  - UI standard: added the connector field help grammar and the toast clearance on save bars.
+  - Help Center home: condensed the release status (EXT D1).
+  - Audited and left unchanged: the tours, pull, HTTP and syslog, presets, health, troubleshooting, ui-standard loading and fact grammar pages, and the generated key pages.
+  - Left case-manager.md unchanged, because any addition to its runbook section fails three knowledge-corpus routing tests.
+- Tests:
+  - check_docs (103 pages), check_version, the key guides check and a strict MkDocs build all pass.
+  - The round 21, version guard and hidden character docs tests: 156 passed. The other docs record tests: 472 passed.
+  - test_app_knowledge on a corpus regenerated locally and not committed: 228 passed.
+  - Ruff fatal set clean. The dash check over the diff and the commit messages printed nothing, and the spine diff is empty.
+- Status: done, five commits on r21/rec-b, not merged and not pushed.
+- Next: the closing agent merges r21/rec-b into claude/round21, regenerates the knowledge corpus and Console map, and runs test_app_knowledge again.
+
+### 2026-12-25 10:55Z, REC part C (records), INT verdicts, research index, AGENTS, HANDOFF and the Round 21 Journal
+- Context: PLAN 5.11 records for Round 21, the 0.2.2 Testing candidate on documentation line 0.2, part C, on r21/rec-c from bb070af5, under SIGNOFF I16, I29, I39 and I40 and INT sections 8, 11.8, 13.10, 14 and 15.
+- Did: reconciled INT section 6 with the five breadcrumb warnings the knowledge check prints (the base prints a sixth from the 0.2.1 release page, which left the corpus at 0.2.2); copied the missing verifier verdicts into INT 11.2 and 13.2 from the workflow records, with the accelerant-only failures I38 keeps; pointed the UIL Chat at phone width note to INT 10.4; indexed the research folder in its README; appended 77 Journal entries in timestamp order, with six wave 1 dates corrected to their commits and two headings without dashes; added the Round 21 layout lines, settings, the Rules-only selection default, the baseline from c6293fdc, the round summary and the 0.2.1 status (promoted to main as 1212b34e on 2026-12-23, no tag yet) to AGENTS; brought HANDOFF to where Round 21 stands, how to run it and what is next.
+- Tests: check_docs 103 pages; records and docs tests 699 passed and 7 skipped across 16 files, 430 passed across 5 more; the knowledge check current with five warnings; dash, path, email and spine checks clean.
+- Status: done; six commits on r21/rec-c, not merged, not pushed.
+- Next: the closing step merges parts A to C, regenerates the knowledge corpus and the Console map and runs the closing gates; INT 15.2 still lacks the flake final verifier's I37 verdict and NP-FLAKE-V2-1 text, INT 3 the three second verdicts, and INT 9 reads stale on section 6; the Journal has no entries for the wave 3 work.
+
+### 2026-12-25 11:13Z, REC-A records agent, Round 21 release records for 0.2.2
+- Context: PLAN 5.11 part A records for the 0.2.2 Testing candidate, with SIGNOFF I16, I29, I39, I40 and INT sections 8, 11.8, 13.10, 14 and 15. Branch r21/rec-a from claude/round21 at bb070af5.
+- Did:
+  - Wrote the CHANGELOG [Unreleased] section for Round 21, by package and then contracts.
+  - What's new 0.2.2 is one update, 0.2.2.2026-12-r21, Testing and undated, with twelve highlights. Six are featured with light and dark figures and three link a tour.
+  - Six screenshot steps and twelve targets were added to the documentation screenshot pipeline. The figures were taken from a seeded Demo and hold no address, port or path.
+  - Rewrote docs/releases/0.2.2.md: what is new, API and settings changes (the 57th feature router, Rules as the only selection mode, preset and severity codes, the Health note, the Teams format, the tour keys), the upgrade from 0.2.1, the rollback lane against the pinned v0.2.0, and the closing gates on the integrated head c6293fdc.
+  - The 0.2 line page now summarises the candidate.
+  - Known limitations gained a Version 0.2.2 section of 17 entries, worded as I12, I16, I39 and W21 ask. The data stream carve-out and OpenSearch entries were widened.
+  - ROADMAP gained a 0.2.2 candidate line and section M, Round 21 follow-ups; the NP-1 repair on load is withdrawn by I12.
+- Tests:
+  - Release notes, version (both channels), docs (103 pages), screenshot manifest (89 targets, 60 steps), ruff fatal set: pass.
+  - Records, docs and release backend tests: 1,041 passed and 7 skipped; screenshot and notes tests: 355 and 24 passed.
+  - Console Vitest over What's new and pages: 1,362 passed.
+  - No dashes in added lines or commit messages; spine unchanged.
+- Status: done on the branch, not merged. The knowledge corpus is stale by design and waits for the merge step's regeneration.
+- Next: the merge step regenerates the knowledge corpus. The frozen preparation dates the [0.2.2] heading, the notes and the update.
+
+### 2026-12-25 12:47Z, closing agent (Round 21 records merge and closing gates), three records parts merged, one seam fixed, closing gates green
+- Context: Close Round 21 for the 0.2.2 Testing candidate under SIGNOFF I30 to I40: merge r21/rec-a, r21/rec-b and r21/rec-c into claude/round21 with no-ff merges, regenerate what they made stale, run the closing gates in full on the head and bring the records' figures to it.
+- Did:
+  - Merged at 66af2732, 5f873caf and 6dddeb7b with no conflicts; the three parts touch disjoint files.
+  - The regenerated knowledge corpus (1,562 to 1,608 chunks) failed three routing cases for How do I start a runbook on a case?, because the new What's new trial highlight outranked Case Manager (7.749 against 7.659). One word of that highlight changed, starts to uses its published version, and the notes were regenerated (3220abbd), then the corpus (daa9a944). The Console map, types, key guides and hunt use cases did not change.
+  - Brought AGENTS, HANDOFF and the 0.2.2 release page to the closing figures (7addc952) and regenerated the corpus after it (8b8b139e).
+  - Wrote INT section 16 and an ENTRY-LEDGER row, corrected INT section 9's breadcrumb phrase, appended the three record writers' entries and this one, and removed the three record worktrees.
+- Tests:
+  - On daa9a944: backend 19,056 collected, 19,014 passed, 42 skipped, 0 failed in 2,684 s (12 more, the new screenshot targets); selection gate 755 passed; ruff clean with 0.16.9 and 0.12.5.
+  - Stamped build clean, 3,907 modules; entry 310,341 B, 4 B more for the update id; bundle-first-paint 43 of 43.
+  - test:strict three times in a row, each 13,028 passed and 1 skipped in 1,081 files with no stderr; lint, design gates, check:types (358 paths), docs:check, check_version, check_docs (103 pages), check_ci_contract and every check generator pass.
+  - On the final tree: the docs lane, the CI policy tests (84), the backend package (494 files, 57 routers) and 49 record and docs test files (1,900 passed, 7 skipped). Dash, identity and spine checks clean.
+- Status: done; not pushed; the round worktree is clean.
+- Next: a records review, then the push and the pull request into Testing once authorised. Open: VSRC4-1, NP-FLAKE-V2-1, the Sources list row toggles, the tours first-step case under load, the verdict text INT 15.2 and INT 3 lack, and the dates the frozen preparation sets.

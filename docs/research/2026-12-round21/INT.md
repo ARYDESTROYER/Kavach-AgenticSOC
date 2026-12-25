@@ -435,7 +435,7 @@ The job's command, `python -m pytest -q -rs tests/test_verdict_stability_gate.py
 | Workflow and shell contracts | `check_ci_contract.py` and its unit tests with the pinned PyYAML 6.0.2; ShellCheck 0.10.0 (the job's checksum verified) under actionlint v1.7.7, built with Go 1.24.7 where the job pins 1.23.6; `bash -n` on every tracked `*.sh` | policy passed for 3 workflows and 3 shipping Dockerfiles, 84 tests OK; actionlint reports nothing; 4 scripts, 0 failed |
 | Python static correctness | ruff 0.12.5, the job's pin, `--select E9,F63,F7,F82` over `backend/app`, `backend/tests`, `updater/agentic_soc_updater` and `scripts` | all checks passed; its 12 warnings name an `E704` code in `noqa` comments of `backend/tests/test_round15_wp4_es_mapping.py`, which Round 21 does not touch |
 | Repository and version contracts | `check_version.py` with `TLSOC_RELEASE_CHANNEL=testing` | consistent, app 0.2.2, docs 0.2 |
-| Help Center and docs | with the pinned MkDocs toolchain: `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `build_key_guides.py --check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,562 chunks, with five breadcrumb warnings that `89b8aeba` prints too (section 6 names one of them); 4 releases, newest update `0.2.2.2026-12`; 18 use cases; 12 ready guides, 2 held, 30 drawings; the bundle built at `/docs/0.2/` and is consistent (app 0.2.2, docs 0.2) |
+| Help Center and docs | with the pinned MkDocs toolchain: `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `build_key_guides.py --check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,562 chunks, with five breadcrumb warnings that `89b8aeba` prints too (section 6 lists all five); 4 releases, newest update `0.2.2.2026-12`; 18 use cases; 12 ready guides, 2 held, 30 drawings; the bundle built at `/docs/0.2/` and is consistent (app 0.2.2, docs 0.2) |
 | Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1) on a `git archive` of `HEAD`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers |
 | Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable on port 1, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
 
@@ -2448,3 +2448,147 @@ notes, which are not in the entry. `bundle-first-paint` reads 43 of 43. The row 
   now reads Testing's 2026-12-23.
 * I38 needs nothing more: the accelerant failures stay in section 13.2.
 * I39 and I40 are unchanged by this step, beyond I40's Testing merge, done here.
+
+## 16. Closing gates
+
+This step merged the three records parts into the round branch, regenerated what they made stale,
+fixed the one seam the merge produced, and ran the closing gates in full on the head that holds
+all of it, `daa9a944`. It then brought the figures in `AGENTS.md`, `docs/HANDOFF.md` and the 0.2.2
+release page to that head and ran again the lanes and tests that read records or documentation.
+It ran on 2026-12-25 from 11:14 to 12:47 UTC.
+
+### 16.1 The merges
+
+Each merge used `git merge --no-ff`, in the order the task sets, one merge commit each:
+
+| Step | Branch | Head | Merge commit | Conflicts |
+|---|---|---|---|---|
+| 1 | `r21/rec-a` | `768c4667` | `66af2732` | none |
+| 2 | `r21/rec-b` | `d12f657f` | `5f873caf` | none |
+| 3 | `r21/rec-c` | `6e3fe321` | `6dddeb7b` | none |
+
+All three started from `bb070af5` and touch disjoint files: rec-a 27 (`CHANGELOG.md`, `ROADMAP.md`,
+the 0.2.2 What's new notes and the three files generated from them, the 0.2.2 and 0.2 release
+pages, the known limitations, twelve screenshots, the screenshot pipeline's manifest, steps,
+capture and take scripts, its record test and `docs/development/screenshots.md`), rec-b 7 (the
+Runbooks, Settings, Connect sources, Help Center home, design system and UI standard pages and
+`docs/USAGE.md`) and rec-c 6 (`AGENTS.md`, `Journal.md`, `docs/HANDOFF.md`, this file's sections 6,
+11.2 and 13.2, the research README and one line in `UIL/AS-BUILT.md`). The three worktrees were
+clean and are removed.
+
+### 16.2 Regeneration and the one seam
+
+| Generator | Result |
+|---|---|
+| `npm run gen:console-map` | no change |
+| `scripts/build_app_knowledge.py`, then `--check` | 1,562 to 1,608 chunks (rec-a's 0.2.2 release page, known limitations and What's new page, rec-b's pages), with the same five breadcrumb warnings section 6 lists; committed in `daa9a944`, after the seam fix below |
+| `npm run gen:types`, then `npm run check:types` | no change; no drift (358 paths) |
+| `scripts/build_release_notes.py`, then `--check` | current: 4 releases, newest update `0.2.2.2026-12-r21`; rewritten once by the seam fix |
+| `scripts/build_key_guides.py`, then `--check` | no change; 12 ready guides, 2 held, 30 drawings |
+| `scripts/build_hunt_usecases.py`, then `--check` | no change; 18 use cases |
+
+**The seam.** On the regenerated corpus, `test_app_knowledge.py` failed three cases, all for "How
+do I start a runbook on a case?" asked by a Tier 1 analyst:
+`test_start_runbook_answer_names_case_manager_take_action` (the answer opened with **What's new ›
+Not yet released** instead of **Case Manager › Work the runbook**),
+`test_round14_tasks_link_the_destination_they_reach` and
+`test_app_help_tool_links_the_round14_destination` (both gained a second link, Settings ›
+Integrations › Runbooks › Runbooks on cases). Neither records part could see it: rec-b ran these
+tests on a corpus built from its own pages (1,563 chunks, passing), and rec-a's pages reached the
+corpus only here. rec-a's highlight **Runbooks in trial show in Start runbook** scored 7.749 against
+Case Manager's 7.659 in the index: it holds "start" three times (Start runbook twice and "starts its
+published version") and "case" three times. The fix changes one word of the highlight's second
+detail in `docs/releases/notes/0.2.2.json`, "starts its published version" to "uses its published
+version", which says the same thing, and regenerates the What's new page and the Console notes from
+it (`3220abbd`). Case Manager then scores 7.659 against 7.371. Before the fix the knowledge file
+read 3 failed and 261 passed; after it, that file with the What's new, release notes and shipped
+content tests reads 285 passed, and `scripts/test_build_release_notes.py` 24. The product's own
+sentence ("It can be started on a case once it is published.", in `engine/runbook_runs.py` and the
+Start runbook picker) is unchanged.
+
+### 16.3 Gates on the closing head
+
+Every gate below ran on `daa9a944`, the head after the merges, the seam fix and the regeneration.
+The commits after it change records and documentation only (section 16.6).
+
+| Gate | Result |
+|---|---|
+| Backend, the full suite with the proxy and AWS variables unset (`-o addopts="" -q -p no:cacheprovider -o faulthandler_timeout=900 --durations=40`, in the background, 11:17:47 to 12:02:49 UTC, with the build and the shorter checks beside it) | **19,056 collected: 19,014 passed, 42 skipped, 0 failed, 0 errors**, in 2,684 s; 12 more than section 15.4's 19,044, all of them `test_round20_rel_screenshots.py`'s cases for rec-a's twelve new screenshot targets (145 to 157 in that file), with the same 42 skips; one warning, the `SecurityWarning` that `test_round4_wave2_poller_manager.py` prints on `c6293fdc` too; no test reached the 900 s faulthandler bound, and the slowest were an 81 s setup (`test_investigator_logs_corpus.py`) and a 43 s call (`test_round12_case_aggregate.py`) |
+| Runbook selection gate (`test_runbook_selection_gate.py`, the 12 `test_round21_selection_*` files and `test_runbook_selection_verdict_pressure.py`) | 14 files, 755 passed in 74 s, as section 15.4 |
+| Ruff fatal set (`E9,F63,F7,F82`) over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`, `scripts` | clean with ruff 0.16.9, and with the CI pin 0.12.5 (`--no-cache`), which prints section 9's 12 warnings for the `E704` codes in `noqa` comments |
+| `npm run build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, `daa9a944332682aa7f8b2016812c0ed3d5945fc3`, `2026-12-25T11:18:02Z`) | clean, 3,907 modules, no warnings; entry chunk 310,341 B (section 16.5) |
+| `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` | 43 of 43 |
+| `npm run test:strict` three times in a row (stamped build in place) | three runs (12:05 to 12:41 UTC): each 1,081 files, 13,028 passed, 1 skipped (the built `dist/` lets the first-paint cases run), 0 failed, nothing on stderr and no captured console output, exit 0, in 717, 712 and 726 s, at a one-minute load of 4 to 5 from Vitest alone; the same counts as section 15.4, since the records change no Console test |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run gates` | all passed: 37 tokens, contrast on 430 axes in both themes, no new arbitrary text size or raw hex, chart ramps separable for 3 dichromacies, 365 login accent composites |
+| `npm run check:types` | no drift (358 paths) |
+| `npm run docs:check` | consistent, app 0.2.2, docs 0.2 |
+| `scripts/check_version.py` | consistent, app 0.2.2, docs 0.2 (with and without `TLSOC_RELEASE_CHANNEL=testing`) |
+| `scripts/check_docs.py` | passed, 103 public pages |
+| `scripts/check_ci_contract.py` | passed, 3 workflows, 3 shipping Dockerfiles |
+| `build_app_knowledge.py --check`, `build_release_notes.py --check`, `build_key_guides.py --check`, `build_hunt_usecases.py --check` | current: 1,608 chunks with the five breadcrumb warnings; 4 releases, newest update `0.2.2.2026-12-r21`; 12 ready guides, 2 held, 30 drawings; 18 use cases |
+| Dash check on every line added since `dfbcd6bf` and since `bb070af5`, images left out, and on every commit message since `dfbcd6bf` | 0 em or en dashes (415 commits up to `daa9a944`, and the records commits after it) |
+| Commit identity since `bb070af5` | every commit authored and committed by Claude with both trailer lines, a blank line before them |
+| Spine check against `dfbcd6bf` (`engine/case_manager.py`, `engine/risk.py`, `engine/signatures.py`) | no change |
+
+### 16.4 Lanes
+
+Since `c6293fdc` the tree changes records, documentation, screenshots, the screenshot pipeline, the
+release notes and the knowledge corpus generated from them, and one count pin in
+`test_round20_rel_screenshots.py`; no backend or Console source, workflow, shell script, deploy
+file, updater file or requirements file changed. So the lanes that read records, documentation or
+the shipped data ran again on the closing head, and the others stand as section 15.6 records them.
+
+| Lane | What ran | Result |
+|---|---|---|
+| Help Center and docs | with the pinned MkDocs toolchain: `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `--check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,608 chunks; 4 releases, newest update `0.2.2.2026-12-r21`; 18 use cases; 12 ready guides, 2 held, 30 drawings; the strict bundle built at `/docs/0.2/` with no warning and is consistent (app 0.2.2, docs 0.2) |
+| Workflow and shell contracts, policy part | `check_ci_contract.py` and its unit tests in a fresh venv from `.ci/requirements.txt` (PyYAML 6.0.2, ruff 0.12.5); `bash -n` on every tracked `*.sh` | policy passed for 3 workflows and 3 shipping Dockerfiles, 84 tests OK; 4 scripts, 0 failed |
+| Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1, isolated) on a `git archive` of `daa9a944`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers and names `0.2.2.2026-12-r21` as its newest update |
+| Record and docs tests on the final head | the backend record, docs and release tests: every `tests/test_*` file whose name names records, docs, a release, What's new, the Help Center, shipped content, the knowledge corpus or screenshots, with `test_round16_xfr.py`, `test_runbook_model.py` and `test_runbooks_everywhere.py`, which read the docs too, on the tree this note is committed in | 49 files: 1,900 passed, 7 skipped, in 144 s |
+
+Not run again, with section 15.6's readings standing: the PostgreSQL and Redis acceptance, the
+verdict stability gate, the rollback lane and its unit tests, the Hunt evaluation gate, the deploy
+and updater contracts, actionlint and ShellCheck, and the backend startup smoke. Not run here, as
+in section 9: Bootstrap portability and the release image builds.
+
+### 16.5 Entry chunk
+
+Stamped as CI builds it, with the full `npm run build`: **310,341 B** on `daa9a944`, 4 B more than
+section 15.7's 310,337 B, 8,645 B inside the 318,986 B budget and under the 400,000 B ceiling.
+`c6293fdc`, built in a scratch copy with a stamp of the same lengths, reads 310,337 B again. With
+the chunk hashes and the build SHA taken out, the two entry chunks differ in one constant, the
+newest What's new update id: `0.2.2.2026-12`, the placeholder, became `0.2.2.2026-12-r21` (I40),
+the four characters the ledger's allocation kept for the 17-character id. No entry code changed.
+`bundle-first-paint` reads 43 of 43. The row is in `ENTRY-LEDGER.md`.
+
+### 16.6 Records brought to the closing head
+
+* One figures commit brings `AGENTS.md` (the section 7 and 8 counts and the Round 21 baseline),
+  `docs/HANDOFF.md` (the Round 21 bullet's status and figures, and the quick start counts) and
+  `docs/releases/0.2.2.md` (Verification evidence) to the figures above; the edited release page is in the knowledge corpus, so the corpus was regenerated after it in its own commit (`7addc952`, then `8b8b139e`; still 1,608 chunks, and `test_app_knowledge.py` 228 passed).
+* Section 9's Help Center row said section 6 names one of the five breadcrumb warnings; it now
+  says section 6 lists all five.
+* The record writers' Journal entries (REC part B at 10:46Z, REC part C at 10:55Z, REC-A at
+  11:13Z) and this step's entry follow the 10:27Z entry, in timestamp order.
+
+### 16.7 Open after the close
+
+**For a ruling or an owner**, unchanged from section 15.8: VSRC4-1 (the hollow `can_browse`
+assertion), NP-FLAKE-V2-1 (the Settings Health case and the drill-down act warning, seen only
+under heavy load; neither showed in this step's three strict runs, at a load of 4 to 5), the Sources list's row toggles and bulk actions, which still save
+without a revision, and the tours first-step Case Manager case under parallel load.
+
+**Records**
+
+* Section 15.2 still lacks the flake final verifier's I37 verdict and the text of NP-FLAKE-V2-1,
+  and section 3 the three fix tracks' second verdicts: the workflow records that hold them were not
+  handed to the records step.
+* The Journal has no entries for the wave 3 work (REC part C's note).
+* `docs/analyst/case-manager.md` has no Why this runbook paragraph: any addition to its Work the
+  runbook section fails the knowledge routing cases of section 16.2, so the detail lives on the
+  Runbooks page (REC part B).
+* The `CHANGELOG.md` `[0.2.2]` placeholder heading, the notes' release date, the update's date and
+  `docs/releases/0.2.2.md` are dated by the frozen release preparation (I40).
+* Pending, as `docs/releases/0.2.2.md` lists: the round's pull request CI and the `Testing` push
+  run, the release image builds, the frozen release preparation, the promotion to `main`, the tag,
+  exact-tag CI and the signed-release run.
