@@ -213,6 +213,7 @@ to 109 ms.
 * **Chat at phone width** (CHATUI's start layout): the suggestion grid's reserved box is shorter
   than the cards at 390 px, so the column grows by about 380 px when the starters land (CLS 0.24,
   unchanged by UIL: 0.247 on the base, 0.244 and 0.257 after the review).
+  *Superseded by `INT.md` section 10.4: the cause was the missing reserve while the list is unread.*
 * **Plain first-load `LoadingState`s with a description** (review, UIL-R4): the regions of SPEC
   section 3 carry none now, and `RegionLoadingState` refuses one, but first loads outside that
   sweep still pass a description line: the branding editor, the session policy editor, Security's
