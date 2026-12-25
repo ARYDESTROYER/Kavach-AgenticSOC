@@ -211,6 +211,21 @@ data, Map fields and Review and save; a push source through Configure, Field map
 Review and save, then Check delivery. A feed's role (Alerts, Events or Ignore) is a required
 choice, with the suggested role pre-selected and its reason.
 
+Since 0.2.2 the catalogue lists **vendor presets** first: 16 named starting points for
+products (FortiGate, Check Point, Cisco ASA, Microsoft Defender XDR, Microsoft Entra ID,
+Amazon GuardDuty, AWS CloudTrail, Google Cloud audit logs, Azure resource and activity logs,
+Suricata, Zeek, Windows Security events in Elasticsearch, generic CEF and LEEF, ECS JSON over
+Kafka and HTTP log shippers) over the connectors that already ship (`GET /api/connectors`
+lists them on each manifest's `presets`).
+A preset fills in the connector, the message format, the field mapping and the severity ladder
+or severity values, shows the vendor's setup steps and a synthetic sample for the parse
+preview, and is remembered as `config.preset_id` when the source is created; nothing reads it
+to route or decide. Product names appear in text only, with category marks and a trademark
+notice, never a vendor logo. Where **Add source** is not offered (Demo Mode, or a viewer
+without `sources:manage`), **Browse connectors** opens the same catalogue read only. Each
+credential field also offers **Where do I find this?** where a key guide exists. See the Help
+Center's Vendor presets and Where to find source keys pages.
+
 - **Pull sources** (Elasticsearch / OpenSearch / Wazuh): supply the cluster URL,
   a **read-only** API key, an optional CA cert, and the **field mapping**
   (`data_view_pattern`, `time_field`, `source_ip_field`, `user_field`,
@@ -349,6 +364,18 @@ a push source has no Feeds or Fields tab:
   changes** in a side sheet, and a prompt before unsaved changes are left; read only in
   Demo Mode.
 - **History**: configuration changes, tests, key checks and polls, newest first.
+
+**Saving a source and someone else's change.** A Configuration save sends, as
+`expected_updated_at`, the revision of the source its draft started from, so a change someone
+else saved meanwhile is refused (`409 source_changed`) and nothing is overwritten; the tab keeps
+the edits until **Reload**, which shows the other change and drops them. The header's **Turn
+on**, **Turn off** and **Make primary** send the revision of the source the page reads and are
+refused the same way (nothing saved, a notice, the list loaded again); when one succeeds while
+the draft is edited, its change is carried into the draft, so a later Configuration save never
+undoes it. Straight after any save the page and the Sources list read the source the save
+returned until the list reload lands, so a second save in that window is not refused. The saved
+notice names the source by its saved name, and toasts stack above the save bar. The Sources
+list's row toggles and bulk actions send no revision.
 
 | Action | Endpoint |
 |---|---|
@@ -1564,6 +1591,25 @@ published version answers `409 runbook_state`: "Version 1 is in trial. It can be
 case once it is published." to people who manage or publish runbooks, and "Only a published
 runbook can be started." to everyone else. Working a run needs `runbooks:run`; reading it
 needs `runbooks:read`.
+
+**How a runbook is chosen (0.2.2).** `runbooks.selection.mode` names the selection method
+(`engine/runbook_select.py`). Four are built: `rules` (the matching above, the default),
+`scored` (Weighted score), `similar` (Similar description) and `ai_shortlist` (AI picks from a
+shortlist). Rules is the only method that can be chosen in this release
+(`RUNBOOK_SELECTION_AVAILABLE_MODES`): a write naming another answers `422`, and a stored
+value is repaired to `rules` on load, because on test cases written apart from the code each
+of the other three gave the investigator a runbook that would have misled it. Settings →
+Integrations → Runbooks shows all four under **How a runbook is chosen**, the other three
+marked "Not available in this release". **Compare methods** (`POST
+/api/runbook-selection/compare`, `runbooks:read` and `cases:read`) shows what each method
+would choose on the last 500 cases of 30 days, before their verdict, at no cost; a case's
+**Why this runbook** names the method that chose its runbook, and its **Details** read what
+each method would choose on that case now (`GET /api/cases/{case_id}/runbooks/selection`). A
+case created before this release has no recorded selection facts (rule names and techniques),
+so on it the other three methods see only rule values; Compare counts those cases
+(`facts_missing`) and says so. A runbook that guides the agent can change what it concludes,
+but no runbook closes or escalates a case: `decide()` does that against the auto-close policy
+(#3). See the Help Center's Runbooks page, Selection methods.
 
 **Trials.** A version in review can run **In trial** beside the normal investigation on a
 sample of the cases it matches, and then be published (Round 17). Since Round 19 a publisher
