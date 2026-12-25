@@ -70,6 +70,11 @@ export interface SourcePageProps {
   health: Record<string, SourceHealthRow>;
   /** Reload the list data (sources and health) after a change. */
   reload: () => Promise<void> | void;
+  /**
+   * Ruling I31: puts the source a save returned in the list the page and the Sources list read,
+   * before the reload, so the saved reading survives the page being opened again in that window.
+   */
+  onSourceSaved?: (saved: SourceInstance) => void;
   loading: boolean;
 }
 
@@ -80,7 +85,7 @@ const LEAVE = {
   cancelLabel: 'Keep editing',
 };
 
-export default function SourcePage({ sourceId, tab, sources, connectors, health, reload, loading }: SourcePageProps) {
+export default function SourcePage({ sourceId, tab, sources, connectors, health, reload, onSourceSaved, loading }: SourcePageProps) {
   const source = sources.find((s) => s.id === sourceId) ?? null;
   const navigate = useNavigateOptional();
   if (!source) {
@@ -118,6 +123,7 @@ export default function SourcePage({ sourceId, tab, sources, connectors, health,
       health={health[source.id]}
       tabWord={tab}
       reload={reload}
+      patchList={onSourceSaved}
       sources={sources}
     />
   );
@@ -173,6 +179,7 @@ function SourcePageBody({
   health,
   tabWord,
   reload,
+  patchList,
   sources,
 }: {
   source: SourceInstance;
@@ -180,6 +187,7 @@ function SourcePageBody({
   health?: SourceHealthRow;
   tabWord?: string;
   reload: () => Promise<void> | void;
+  patchList?: (saved: SourceInstance) => void;
   sources: SourceInstance[];
 }) {
   // Ruling I19: straight after a save, the source the save returned until the list reload lands.
@@ -338,6 +346,8 @@ function SourcePageBody({
       // still refused as a conflict.
       const updated = saved.sources?.find((s) => s.id === source.id) ?? null;
       rememberSaved(updated);
+      // Ruling I31: the list holds the saved source before its reload lands.
+      if (updated) patchList?.(updated);
       if (updated && manifest) {
         const fresh = draftFrom(manifest, updated);
         const was = base.current;
@@ -564,6 +574,7 @@ function SourcePageBody({
                       onDiscard={reseed}
                       onSaved={(updated) => {
                         rememberSaved(updated);
+                        if (updated) patchList?.(updated);
                         if (updated && manifest) {
                           const fresh = draftFrom(manifest, updated);
                           base.current = { key: draftKey(fresh), revision: updated.updated_at ?? null };
