@@ -372,17 +372,17 @@ still not run here.
 
 ### PostgreSQL and Redis acceptance (`postgres-redis`)
 
-* **Server.** PostgreSQL 16.15 (the Ubuntu `16.15-0ubuntu0.24.04.1` binaries in
-  `/usr/lib/postgresql/16/bin`): a scratch cluster made with `initdb` in the round's scratch
-  folder, started with `pg_ctl` on `127.0.0.1:55432`, with the job's role `tlsoc` (superuser, the
+* **Server.** PostgreSQL 16.15 (the distribution's PostgreSQL 16 binaries, Ubuntu
+  `16.15-0ubuntu0.24.04.1`): a scratch cluster made with `initdb` in the round's scratch
+  folder, started with `pg_ctl` on a loopback port, with the job's role `tlsoc` (superuser, the
   job's password, SCRAM) and database `tlsoc`, and stopped with `pg_ctl stop -m fast` afterwards.
   The sandbox runs as root and PostgreSQL refuses root, so the server ran as a mapped unprivileged
   user (`unshare --user --map-user=1000`); nothing outside the scratch folder changed.
 * **pgvector** is absent and cannot be built here: there is no `vector.control` and there are no
-  server headers (`/usr/include/postgresql/16/server`), so `CREATE EXTENSION vector` answers
-  `extension "vector" is not available`. CI's `pgvector/pgvector:pg16` service image has it.
-* **Redis** 7.0.15 (`/usr/bin/redis-server`) on `127.0.0.1:56379` with no persistence, stopped
-  afterwards.
+  server headers, so `CREATE EXTENSION vector` answers `extension "vector" is not available`.
+  CI's `pgvector/pgvector:pg16` service image has it.
+* **Redis** 7.0.15 (the distribution's `redis-server`) on another loopback port with no
+  persistence, stopped afterwards.
 
 | Step | Result |
 |---|---|
@@ -437,7 +437,7 @@ The job's command, `python -m pytest -q -rs tests/test_verdict_stability_gate.py
 | Repository and version contracts | `check_version.py` with `TLSOC_RELEASE_CHANNEL=testing` | consistent, app 0.2.2, docs 0.2 |
 | Help Center and docs | with the pinned MkDocs toolchain: `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `build_key_guides.py --check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,562 chunks, with five breadcrumb warnings that `89b8aeba` prints too (section 6 lists all five); 4 releases, newest update `0.2.2.2026-12`; 18 use cases; 12 ready guides, 2 held, 30 drawings; the bundle built at `/docs/0.2/` and is consistent (app 0.2.2, docs 0.2) |
 | Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1) on a `git archive` of `HEAD`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers |
-| Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable on port 1, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
+| Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
 
 Not run here: Bootstrap portability needs macOS Bash 3.2, which this sandbox lacks, and Round 21
 does not touch `scripts/bootstrap-updater.sh` or its test; the release image builds need the
@@ -1657,8 +1657,8 @@ Every gate below ran on `229e66fd`, the merged head; this note's commit after it
 
 These ran on 2026-12-24 between 22:27 and 22:38 UTC on the merged head `229e66fd`, the way
 section 9 records them: the backend interpreter (Python 3.11.18) with the proxy and AWS
-variables unset, a fresh scratch PostgreSQL 16.15 cluster on `127.0.0.1:55432` (run as the
-mapped unprivileged user, as section 9 describes) and Redis 7.0.15 on `127.0.0.1:56379` with no
+variables unset, a fresh scratch PostgreSQL 16.15 cluster on a loopback port (run as the
+mapped unprivileged user, as section 9 describes) and Redis 7.0.15 on another with no
 persistence, both stopped afterwards. No lane exposed a defect.
 
 | Lane | What ran | Result |
@@ -1675,7 +1675,7 @@ persistence, both stopped afterwards. No lane exposed a defect.
 | Python static correctness | ruff 0.12.5, the job's pin, `--select E9,F63,F7,F82` over the four trees | all checks passed; with `--no-cache` it prints section 9's 12 warnings for the `E704` codes in `noqa` comments of `test_round15_wp4_es_mapping.py` |
 | Help Center and docs | with the pinned MkDocs toolchain: `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `--check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,562 chunks; 4 releases; 18 use cases; 12 ready guides, 2 held, 30 drawings; the bundle built at `/docs/0.2/` and is consistent (app 0.2.2, docs 0.2) |
 | Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1, isolated as the job builds) on a `git archive` of `HEAD`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers |
-| Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable on port 1, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
+| Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
 
 Not run here, as in section 9: Bootstrap portability (macOS Bash 3.2; no track touches
 `scripts/bootstrap-updater.sh`) and the release image builds (the container registries are
@@ -2501,7 +2501,7 @@ published version") and "case" three times. The fix changes one word of the high
 detail in `docs/releases/notes/0.2.2.json`, "starts its published version" to "uses its published
 version", which says the same thing, and regenerates the What's new page and the Console notes from
 it (`3220abbd`). Case Manager then scores 7.659 against 7.371. Before the fix the knowledge file
-read 3 failed and 261 passed; after it, that file with the What's new, release notes and shipped
+read 3 failed and 225 passed; after it, that file with the What's new, release notes and shipped
 content tests reads 285 passed, and `scripts/test_build_release_notes.py` 24. The product's own
 sentence ("It can be started on a case once it is published.", in `engine/runbook_runs.py` and the
 Start runbook picker) is unchanged.
