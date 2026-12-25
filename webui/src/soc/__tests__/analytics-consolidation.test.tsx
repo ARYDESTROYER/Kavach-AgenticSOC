@@ -244,6 +244,19 @@ function readableText(root: HTMLElement): string {
   return `${root.textContent ?? ''} ${attrs}`;
 }
 
+/**
+ * The Operational strip once the figures are in. The first load draws the same strip, busy, with
+ * a static numeral in each tile (Round 19 UIX 5.5), so a wait on the strip alone ends before the
+ * metrics answer; the loaded strip is a new element that is not busy.
+ */
+function loadedStrip(): Promise<HTMLElement> {
+  return waitFor(() => {
+    const strip = screen.getByTestId('analytics-kpi-strip');
+    expect(strip).not.toHaveAttribute('aria-busy');
+    return strip;
+  });
+}
+
 /** Pick a range in the page header's Overview pill. */
 async function pickRange(label: string) {
   await userEvent.click(screen.getByRole('button', { name: /, time range$/ }));
@@ -354,7 +367,7 @@ describe('Metrics page header', () => {
   // windowed tabs.
   it('on Operational: an icon refresh and no range in the header, the range on LLM spend', async () => {
     render(<Metrics />);
-    await screen.findByTestId('analytics-kpi-strip');
+    await loadedStrip();
     const header = document.querySelector('[data-page-header="page"]') as HTMLElement;
     expect(header).not.toBeNull();
     const controls = header.querySelector('[data-page-header-controls]') as HTMLElement;
@@ -380,7 +393,7 @@ describe('Metrics page header', () => {
 
   it('carries an icon refresh and no sort control', async () => {
     render(<Metrics />);
-    await screen.findByTestId('analytics-kpi-strip');
+    await loadedStrip();
     const header = document.querySelector('[data-page-header="page"]') as HTMLElement;
     expect(header).not.toBeNull();
     const controls = header.querySelector('[data-page-header-controls]') as HTMLElement;
@@ -394,7 +407,7 @@ describe('Metrics page header', () => {
 
   it('reads the metrics again for a new range and on refresh', async () => {
     render(<Metrics />);
-    await screen.findByTestId('analytics-kpi-strip');
+    await loadedStrip();
     expect(apiMock.getMetrics).toHaveBeenLastCalledWith(168);
     expect(fetchPostureMock).toHaveBeenLastCalledWith(168, 'prev');
     await pickRange('Last 24 hours');
@@ -402,8 +415,11 @@ describe('Metrics page header', () => {
     expect(fetchPostureMock).toHaveBeenLastCalledWith(24, 'prev');
     // MITRE coverage spans every case, whatever the range.
     expect(fetchMitreMock).toHaveBeenLastCalledWith(0);
+    // Refresh is disabled while a read is in flight: wait for the new range's read to land.
+    const refresh = screen.getByRole('button', { name: 'Refresh metrics' });
+    await waitFor(() => expect(refresh).toBeEnabled());
     const calls = apiMock.getMetrics.mock.calls.length;
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh metrics' }));
+    await userEvent.click(refresh);
     await waitFor(() => expect(apiMock.getMetrics.mock.calls.length).toBe(calls + 1));
   });
 
@@ -439,7 +455,7 @@ describe('Metrics Operational tab (§4.9.4)', () => {
 
   it('captions every summary tile with its window and counts from the server split', async () => {
     render(<Metrics />);
-    const strip = await screen.findByTestId('analytics-kpi-strip');
+    const strip = await loadedStrip();
     // Needs human is the OPEN cases whose AI verdict is Needs human (the Standup and
     // dashboard figure), read from the open-by-verdict breakdown: 2, never the all-time
     // by_verdict count (1 here), which also counts cases an analyst already closed.
@@ -478,7 +494,7 @@ describe('Metrics Operational tab (§4.9.4)', () => {
   it('shows a dash, not a count, when the open-by-verdict read is refused', async () => {
     breakdownMock.mockRejectedValue(new Error('row-level scope'));
     render(<Metrics />);
-    const strip = await screen.findByTestId('analytics-kpi-strip');
+    const strip = await loadedStrip();
     const needsHuman = within(strip).getByTestId('kpi-needs_human');
     expect(needsHuman).toHaveTextContent('—');
     expect(needsHuman).toHaveTextContent('open now, not available');
@@ -488,20 +504,20 @@ describe('Metrics Operational tab (§4.9.4)', () => {
   it('says "status split not reported" rather than inventing the split', async () => {
     apiMock.getMetrics.mockResolvedValue({ ...METRICS, by_status: {} });
     render(<Metrics />);
-    const strip = await screen.findByTestId('analytics-kpi-strip');
+    const strip = await loadedStrip();
     expect(within(strip).getByTestId('kpi-closed')).toHaveTextContent('status split not reported');
   });
 
   it('captions figures over a truncated read with the population they cover', async () => {
     apiMock.getMetrics.mockResolvedValue({ ...METRICS, truncated: true, fetched: 5000, store_total: 12000 });
     render(<Metrics />);
-    const strip = await screen.findByTestId('analytics-kpi-strip');
+    const strip = await loadedStrip();
     expect(within(strip).getByTestId('kpi-mttr')).toHaveTextContent('newest 5,000 of 12,000 cases');
   });
 
   it('shows each bar as a share of the total, never of the largest bar', async () => {
     render(<Metrics />);
-    await screen.findByTestId('analytics-kpi-strip');
+    await loadedStrip();
     // network 3 and identity 1 of 4 routed cases.
     expect(screen.getAllByText('75% of 4').length).toBeGreaterThan(0);
     expect(screen.getAllByText('25% of 4').length).toBeGreaterThan(0);
@@ -781,8 +797,11 @@ describe('Agent effectiveness page', () => {
     expect(await screen.findByTestId('analytics-health-diagnostics')).toHaveTextContent('health:168 refresh:0');
     await pickRange('Last 24 hours');
     expect(await screen.findByTestId('analytics-health-diagnostics')).toHaveTextContent('health:24');
+    // Refresh is disabled while a read is in flight: wait for the new range's read to land.
+    const refresh = screen.getByRole('button', { name: 'Refresh agent effectiveness' });
+    await waitFor(() => expect(refresh).toBeEnabled());
     const reads = apiMock.getAgentImprovement.mock.calls.length;
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh agent effectiveness' }));
+    await userEvent.click(refresh);
     await waitFor(() => expect(apiMock.getAgentImprovement.mock.calls.length).toBe(reads + 1));
     expect(screen.getByTestId('analytics-health-diagnostics')).toHaveTextContent('refresh:1');
   });
@@ -861,7 +880,7 @@ describe('Cost page', () => {
 describe('the Analytics range is shared for the session', () => {
   it('carries a range picked on Metrics to the Cost page', async () => {
     const first = render(<Metrics />);
-    await screen.findByTestId('analytics-kpi-strip');
+    await loadedStrip();
     await pickRange('Last 30 days');
     await waitFor(() => expect(apiMock.getMetrics).toHaveBeenLastCalledWith(720));
     first.unmount();

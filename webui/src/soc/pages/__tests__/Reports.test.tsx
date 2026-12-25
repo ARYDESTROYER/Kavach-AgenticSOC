@@ -391,8 +391,9 @@ describe('Reports library on the Round 14 grammar (SPEC §4.9.1, §4.9.3)', () =
   it('shows the first-use state on the panel with no column header row and no search', async () => {
     api.listReports.mockResolvedValue([]);
     show();
+    // The panel is on screen from the first paint, holding the table's loading rows.
     const panel = await screen.findByRole('region', { name: 'Saved reports' });
-    expect(within(panel).getByText('No reports yet')).toBeInTheDocument();
+    expect(await within(panel).findByText('No reports yet')).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: 'Open Chat' })).toBeInTheDocument();
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.queryByRole('columnheader')).toBeNull();
@@ -404,7 +405,8 @@ describe('Reports library on the Round 14 grammar (SPEC §4.9.1, §4.9.3)', () =
     const user = userEvent.setup();
     api.listReports.mockResolvedValue(many(100));
     show();
-    const panel = await screen.findByRole('region', { name: 'Saved reports' });
+    await findLoadedTable();
+    const panel = screen.getByRole('region', { name: 'Saved reports' });
     expect(within(panel).getByText('Limit of 100 reached. Delete a report to save a new one.')).toBeInTheDocument();
     expect(panel.querySelector('[data-panel-count]')).toHaveTextContent(/^100$/);
 
@@ -462,7 +464,8 @@ describe('Reports library on the Round 14 grammar (SPEC §4.9.1, §4.9.3)', () =
   it('counts the matches while a search narrows the list', async () => {
     const user = userEvent.setup();
     show();
-    const panel = await screen.findByRole('region', { name: 'Saved reports' });
+    await findLoadedTable();
+    const panel = screen.getByRole('region', { name: 'Saved reports' });
     await user.type(within(panel).getByRole('textbox', { name: 'Search reports' }), 'night');
     expect(panel.querySelector('[data-panel-count]')).toHaveTextContent(/^1 of 2$/);
     expect(screen.queryByText(/limit/i)).toBeNull();

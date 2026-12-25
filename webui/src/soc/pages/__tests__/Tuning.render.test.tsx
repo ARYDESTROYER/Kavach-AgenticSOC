@@ -259,9 +259,10 @@ describe('Tuning page', () => {
     renderTuning();
     await waitFor(() => expect(recsMock).toHaveBeenCalled());
 
-    expect(await screen.findByText('Auto-tuning')).toBeInTheDocument();
+    // The header is drawn over the first-load frame too, so wait for the rows themselves.
     // Rule id renders as escaped plain text in the review workspace.
-    expect(screen.getAllByText('auth-brute').length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('auth-brute')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Auto-tuning')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Inspect rule auth-brute' }));
     // The focused inspector names conservative evidence and compares it with policy.
     expect(
@@ -779,8 +780,9 @@ describe('Tuning page', () => {
     );
     renderTuning();
 
-    expect(await screen.findByText('Auto-tuning')).toBeInTheDocument();
-    expect(screen.getAllByText('auth-brute').length).toBeGreaterThan(0);
+    // The header is drawn over the first-load frame too, so wait for the rows themselves.
+    expect((await screen.findAllByText('auth-brute')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Auto-tuning')).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Outcomes' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Observed outcomes' })).not.toBeInTheDocument();
   });
