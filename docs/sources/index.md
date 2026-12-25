@@ -101,7 +101,11 @@ changes until you choose **Reload**, which shows their changes and drops yours. 
 **Turn off** and **Make primary** in the page's header are refused the same way when the
 source was changed elsewhere since the page last read it: nothing is saved, a notice says so,
 and the page loads their change. When one of them succeeds while you have unsaved changes on
-**Configuration**, the change is carried into them, so a later save keeps it.
+**Configuration**, the change is carried into them, so a later save keeps it. On the Sources
+list, a row's **Enabled** switch, **Make primary** in its row menu and the bulk **Turn on** and
+**Turn off** are refused the same way when the source was changed elsewhere after the list
+loaded: nothing is saved for that source, a notice names it, and the list reloads with their
+change. A bulk action counts those sources apart from any that failed and names one of them.
 
 ## Source lifecycle
 
