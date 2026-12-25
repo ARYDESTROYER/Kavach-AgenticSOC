@@ -15827,3 +15827,1094 @@
 - Did: on `claude/release-0.2.1-redate2` from `dfbcd6bf`, re-dated the `[0.2.1]` heading, the notes date and the Round 20 update's date to 2026-12-23 (earlier updates and every id unchanged), the release page's intended date and its slip sentence (both earlier dates passed without a tag), the status blocks in `AGENTS.md`, `docs/HANDOFF.md` and `ROADMAP.md` (both superseded promotions, the check of the new `main` commit reading "Released 23 Dec 2026", the tag on 2026-12-23 UTC), the browser walk's default expected date, and a second re-date section in the REL AS-BUILT; regenerated the What's new outputs and the knowledge corpus. `4ef76639` is superseded and never tagged.
 - Tests: `check_version.py` passes as the branch, a PR into `main`, `main` Stable and the `v0.2.1` tag; notes and knowledge checks current; `check_docs` 98 pages; 909 records, docs, release and knowledge backend tests and 80 What's new Vitest specs pass; no dashes in added lines.
 - Next: the pull request into `Testing` and its run, a fresh promotion to `main` and its run, the browser check of the new `main` commit, then the maintainer's tag on 2026-12-23 UTC.
+
+### 2026-12-22 21:06Z, orchestrator, Round 21 started: seven research notes, the plan, nine specifications with critiques, sign-off
+- Context: the user's Round 21 asks (runbook selection methods with a setting, trial runbooks missing from Start runbook, research on learning from runbook overrides, interface standardisation with more sources and marks and calmer loading, screenshot key guides, a guided tour, a review of a fork's Testing branch, highest quality throughout), built on Testing after the 0.2.1 re-date.
+- Did: research notes RBSEL, TRBUG, RBOVR, UIX, KEYGUIDE, TOUR and EXT; PLAN with the completeness critique; specifications FIX, RBT, UIL, RBS, KGD, SRC, UIG1, UIG2 and TOUR, each critiqued independently and revised; SIGNOFF with the defaults for the four open questions (a trial version cannot be started by hand and is listed with its reason; no vendor logos or vendor screenshots; more sources as presets over the existing receivers; the fork's autorun not built).
+- Tests: none (research and specifications only).
+- Status: done.
+- Next: wave 1 builds.
+
+### 2026-12-22 21:56Z, R21-KGD builder, key guides part 1: data, generator, pages, honest manifests, abuse.ch keys, Teams Workflows
+- Context: Round 21 package KGD part 1 (SPEC section 15 steps 1 to 6), on branch r21/kgd from 05583ede; no Console work in this part.
+- Did: AuthField.generate and ConnectorManifest.read_support; honest connector manifests (Elasticsearch READ_ONLY_KEY_REQUEST named agentic-soc-read with read and view_index_metadata only, OpenSearch and Wazuh marked not_yet, webhook and HEC token generation and the Splunk header, the unused webhook path field removed, plain numbered setup steps); the abuse.ch trio key-gated on one shared Auth-Key with unanswered lookups marked no_answer; Teams payload_format adaptive_card with the MessageCard unchanged otherwise, plus a rollback lane scenario; 12 ready and 2 held guides in docs/guides/keys, the stdlib generator scripts/build_key_guides.py with --check, 30 drawings, the Help Center pages Where to find source keys and Where to find other keys, the generated Console data, a link checker run by hand, the docs lane step and the bundle picture check; records in SECURITY, DEPLOY, the env example, ENVIRONMENT, USAGE, TROUBLESHOOTING, the enrichment, notifications, HTTP and syslog, pull and support matrix pages (each connector's guide linked, sign-off S8); knowledge regenerated; KGD/AS-BUILT.md written.
+- Tests: four new backend test files 69 passed, 1 skipped (FIX guard not yet merged); the pinned backend files and the verdict stability gate green; script tests green (key guides 38, docs bundle 17, CI contract 84, rollback lane 53); rollback lane green on both scenarios; check_docs 101 pages, knowledge 1,510 chunks, version, release notes, hunt use cases, key guides, CI contract and ruff fatal clean; links 19 of 19; Console typecheck, check:types and the source tree guards green; entry chunk unchanged at 318,013 B unstamped; spine check empty; no dashes added.
+- Status: done (part 1).
+- Next: INT adds the key_guides CONTENT_SETS line to FIX's guard, keeps both rollback lane scenarios (RBT then KGD) and resolves elastic.py around FIX's changes; SRC rebases presets, _with_browse and the Syslog subsection on KGD; part 2 builds the Console module, Generate a token and the Teams Message format select (the docs already name both, so both parts ship together), captures the Console figures and runs the Console gates; REC takes the CHANGELOG, What's new, known limitations and ROADMAP text from KGD/AS-BUILT.md.
+
+### 2026-12-22 22:05Z, R21-RBT builder, trial runbooks in Start runbook (parts 1 and 2)
+- Context: R21-RBT parts 1 and 2 of the RBT SPEC (user ask 2, plan D9). Part 3 (starting a trial version by hand) is not built: PLAN question 1 keeps its default (no). The sandbox clock read 2026-12-22 at the time of writing.
+- Did: Added engine/runbook_trial_running.py, the one read only and fail soft reader of running runbook trials, shared by Start runbook, the attach path and the library's trial chips (trial_summaries now uses it with the same behaviour). RunbookCatalog gained manual, published_docs and startable(); load_catalog reads the active library view, so the Demo's two display only runbooks start by hand while matching, guidance and the suggestion pool are unchanged. candidates_for_case got the explicit best slot rule (_ranked_groups), the trial version mark on a Published entry whose next version is in trial, in_trial entries listed last to holders of runbooks:manage or runbooks:publish, and search over rules and techniques one value at a time. attach_by_person answers 409 runbook_state with "Version N is in trial. It can be started on a case once it is published." to manage or publish holders and the old sentence to everyone else, and run.attached records next_version_in_trial. RunbookCandidate gained group in_trial, startable, unavailable_reason and trial {version}; the TypeScript mirror, contract pin and generated types are updated. Console: run/picker.ts holds the one pre-selection rule (nothing selected once any run is on the case; otherwise the Best match; otherwise the fallback, only when no AI suggestion is listed). StartRunbookDialog shows In trial (not published yet) outside the radio group, with Open the trial, which closes the dialog, opens the Trial view and focuses the main landmark. It also shows the v3 in trial mark, a footer naming both versions, and the shared loading state. The rule editor says when a rule's runbook is in trial with no published version, and its select shows the loading ring followed by its words. Help Center (runbooks, case manager, automation rules, usage, API reference) and the knowledge corpus are updated; the case manager paragraph became its own paragraph so the knowledge answers stay unchanged. AS-BUILT.md and HANDOFF-part2.md are in docs/research/2026-12-round21/RBT/.
+- Tests: Backend: 38 new tests pass, and 2,823 passed with 0 failed across the related runbook, trial, Demo, contract, knowledge, spine and verdict stability suites; ruff fatal clean. Console: tsc and eslint clean; 444 Vitest tests in 29 files pass under the strict runner with no stderr; design gates, check:types, docs:check and check_docs pass. Stamped build: entry 318,059 B (0 B used); the RunbookPanel chunk grew by 2,870 B. bundle-first-paint 35 of 35. Live seeded Demo check: axe 0 in light and dark at desktop and phone widths. Dash check 0; decide(), engine/risk.py and engine/signatures.py unchanged against the Round 19 merge.
+- Status: done (parts 1 and 2); part 3 waits on PLAN question 1.
+- Next: The merge step appends the ENTRY-LEDGER row (RBT, 318,059 B, 0 B). RBS parts 2 to 4 rebase on r21/rbt and keep the SPEC 4.3 invariants and the RBT tests green. UIL needs no RBT allow file and may move RuleEditor's LoadingGlyph to its xs slot. REC takes the CHANGELOG lines, the What's new highlight, the known limitations, the ROADMAP item and the AGENTS layout line from AS-BUILT.md section 6.
+
+### 2026-12-22 22:06Z, R21-RBS builder, Runbook selection part 1 foundation with no behaviour change
+- Context: Round 21 package RBS (runbook selection), part 1 of four per its SPEC 16.1: backend foundation, Rules stays the only method that runs, no Console work.
+- Did: Golden Rules table of 264 rows from the unchanged matcher (95 seeded Demo cases at both moments plus 74 tune scenarios, frozen facts, catalogue fingerprints). Tune corpus and gate module with Rules only, thresholds fixed, G10 and G11 wired. Holdout brief for a separate agent; the holdout itself is not written (RBS-D25). Preferences.runbooks.selection with load repair, the 422 messages, null keeps the block, and 409 runbook_selection_demo. engine/runbook_select.py with fact extraction, the Rules selection, the selection record and the legacy pattern scan. The part 1 record models. Case.selection_facts written by the four pipeline builders, with an additive cases mapping property stored and never indexed and left out of a case while it cannot be proven. A Demo stamp read through each case's own Demo source. The runbook.selected row records selection_method and the selection record. guidance_from_selection and the people_only status (unused). Rule name patterns (pattern: entries) as a bounded glob that agrees with the two-pointer reference, at most 20 per runbook, with validation messages and a startup warning for legacy literal ids. Non-blocking validation warnings (shared_rule, duplicates_builtin). The Console hand mirror for warnings and people_only, which the contract pins require. AS-BUILT.md with deviations, measurements and the STEP-1 hand-off.
+- Tests: package tests pass (contract 50, golden 264 rows, gate with the holdout tests skipped until it lands); every related backend test file passes; ruff fatal clean; check:types no drift; tsc clean; round14-client Vitest 84 of 84; rollback lane passes both scenarios (58 checks) and its 49 unit tests; spine diff against 92ace0fe empty; no dashes added. Rules on tune: top1 34 of 74, guided 25, must_not 0; whole-catalogue pattern worst case 0.74 to 0.84 s against 2 s.
+- Status: done for part 1. Blocked for part 2 until the holdout agent writes holdout.json and the orchestrator pins its SHA-256.
+- Next: Orchestrator commissions the holdout agent with HOLDOUT-BRIEF.md only, pins the SHA-256 in gate.HOLDOUT_SHA256, regenerates the golden table for holdout rows and confirms the G10 numbers (plus 25 and plus 40 points, within 5, at least 30 percent guided acceptable) before part 2 adds Weighted score and Similar description. The PLAN 5.3 rows are listed in AS-BUILT section 5.
+
+### 2026-12-22 22:13Z, R21-SRC builder, vendor presets, records lists, severity read once and the push time chain (SRC part 1)
+- Context: Round 21 wave 1, package SRC part 1 (backend), on branch r21/src from 05583ede, under SIGNOFF S7, S9, S10, S11 and S18.
+- Did: Added connectors/presets.py, holding 16 validated vendor presets and 10 held rows (Palo Alto Networks CEF is held per S11, and CrowdStrike SIEM Connector stays held), with text and link rules and deep copies on read. Listed the presets on the built-in connector manifests and added the Records list field to the payload receivers. Split the severity ceiling resolver (priority.declared_severity_scale_max and is_push_source), so a push source's ceiling is applied once and its events no longer all read Critical. Added records list unwrapping, severity value maps and the time chain (record, then message, then queue transport, then receipt) through fallback_clock, the queue and S3 transport times, decoded S3 notification keys and the syslog Message format options; the Demo's seeded history keeps its times. Parse preview now reads a draft's ceiling and reports a time source per event. Both save routes check preset_id, records_path and severity_value_map, with three new 422 codes, and the Windows preset seeds a source's evidence list. Synced the Console types, regenerated the API types and the knowledge corpus (1,507 chunks), and wrote the Vendor presets Help Center page with edits to four source pages and DEPLOY.md 3.6. Wrote AS-BUILT.md with the build check results of 22 December, the deviations and the hand-off to part 2 and REC.
+- Tests: The 168 backend test files that touch the changed modules read 5,566 passed, 9 skipped, 0 failed, with 145 of those tests new. Verdict stability gate 7 of 7. ruff fatal clean. Rollback lane passed in both scenarios. check:types no drift, lint 0 errors and 0 warnings, build:app clean (entry 318,013 bytes unstamped). check_docs, docs:check, the knowledge check, check_version, the release notes check and the CI contract all pass. Dash check 0. Spine unchanged.
+- Status: done; part 1 is committed on r21/src, not pushed and not merged.
+- Next: The merge step rebases onto the KGD part 1 and RBS part 1 edits to base.py, registry.py, routes.py, routes_source_test.py, the receivers, types.ts and http-syslog.md, then regenerates the API types and knowledge and runs the full suite. SRC part 2 builds the Console from AS-BUILT section 6 and walks FortiGate in the Demo in place of Palo Alto. REC takes section 8 (CHANGELOG lines, What's new with 16 presets, known limitations, ROADMAP).
+
+### 2026-12-22 22:16Z, R21-FIX builder, fork review fixes
+- Context: Round 21 item 7; PLAN D19; SPEC R21-FIX with its critique resolutions and the sign-off (S1, S7, S18).
+- Did:
+  - A1: drain and member_count sort casts read JSON as text and cast once to BIGINT; a new PostgreSQL lane module is in ci.yml.
+  - A2: polls bounded at this server's clock at the read's start. Background held-back counts on owned indices, one in flight per source, once per five minutes per feed, kept in process memory. Test connection gains C24 Future-dated events; C8 freshness reads the newest event at or before now; C16 is bounded with a read-position-ahead warning. Source insights feeds gain held_back and cursor_ahead_seconds.
+  - A3: the carve-out mute applies to every read.
+  - A4: feed rule scopes in rule filters across the connector, @rule, the Logs explorer, chat and hunts.
+  - A5: the updater drops client disconnects quietly.
+  - B3: engine/fail_open.py and Health's 46th check, steps_skipped, a note that never changes the verdict, with Console mirrors.
+  - B8: shipped content portability guard, plus one Help Center example fix.
+  - README, the legacy route docstring, Help Center pages and the knowledge corpus.
+  - AS-BUILT note with eight recorded deviations. Spine untouched.
+- Tests:
+  - Backend, FIX test files: 691 passed, 4 skipped. PostgreSQL module on PostgreSQL 16: 4 passed.
+  - Broad related sets: 379, then 2,854 passed with 2 skipped, then 886 passed.
+  - Updater lane 109 OK. Ruff fatal clean.
+  - Console: tsc clean, eslint clean, check:types no drift, touched Vitest folders pass.
+  - Stamped entry 318,059 B (0 B change); bundle-first-paint 34 of 34; docs, knowledge, version, release notes, hunt use cases and CI contract gates pass.
+- Status: done on branch r21/fix (four commits from 05583ede), not pushed or merged.
+- Next:
+  - SRC part 2 adds the C24 reserved row and shows held_back and cursor_ahead_seconds.
+  - UIL changes the four Wizard strings.
+  - KGD guide data joins the portability guard as a strict set.
+  - INT reviews the mute, scope, bound and count seams; the merged backend suite should watch for tests that poll events dated after the present (freeze_poll_until is the fix).
+  - REC takes the CHANGELOG, What's new, known limitations, ROADMAP and AGENTS.md lines from the AS-BUILT.
+
+### 2026-12-22 22:35Z, R21-KGD fixer, key guides part 1 review fixes: generator rules, tree dates, link checks, held Console labels
+- Context: Round 21 KGD part 1. Two independent reviews of 51131f55 on r21/kgd raised 17 findings. All were verified and fixed, or handed on where KGD does not own the file. (The workflow's template dated this heading 2026-12-23, but the work and the commits are on 2026-12-22 UTC, as both reviews noted.)
+- Did:
+  - Generator (scripts/build_key_guides.py):
+    - Refuses American spelling in our own words, using the Console guard's list. Code, vendor labels and drawing words keep their spelling.
+    - Drops the unused import.
+    - Names single sign-on in the administration page description only while a ready guide targets it.
+    - The age warning says what to do and annotates the guide file in GitHub Actions.
+    - Names each stale drawing it removes.
+  - Generator tests: use the newest verified_on, so a re-checked guide no longer breaks the docs lane. New cases cover brackets, padded marks, spelling, the description, the annotation and a re-checked guide (46 cases).
+  - check_guide_links.py now also checks the vendor addresses named in step text, plus --extra. A backend test lists the manifest links. The wider check found the GreyNoise manifest docs link returning 404; it now points to the page the guide cites, pinned by a test.
+  - test_key_guides.py: the forbidden-import check reads dotted names. A new test holds the Console labels the docs already name for KGD part 2.
+  - Copy: the abuse.ch guide, setup step, enrichment page and TROUBLESHOOTING say where no_answer shows. The new HEC heading and support matrix rows say Splunk HEC (HTTP Event Collector). The support matrix says Add a source. The conftest docstring no longer calls abuse.ch keyless. Guides and the knowledge corpus are regenerated.
+  - KGD/AS-BUILT.md: a corrected commit count, a fuller deviation 13, updated measurements, and a review section with one line per finding. Hand-offs: the channels.md release gate bullet and the HEC wording elsewhere go to REC, the corpus comment strip goes to INT, and the no_answer Console line goes to part 2.
+- Tests:
+  - Package backend files 72 passed, 2 skipped; a related set of 19 files 596 passed, 2 skipped.
+  - Script tests: key guides 46, docs bundle, CI contract and rollback lane 53, all OK.
+  - Checks: key guides, check_docs (101 pages), knowledge (1,510 chunks), version, release notes, hunt use cases and the CI contract pass. The strict docs bundle built and passed --check-only.
+  - ruff at the CI pin is clean and tsc is clean.
+  - Link check by hand: 26 of 31 answered; the other 5 refuse automated clients.
+  - Spine check empty; no dashes added.
+- Status: done (part 1 review fixes). Head 7b0a7e37.
+- Next:
+  - INT: add the key_guides CONTENT_SETS entry, keep both rollback lane scenarios, and strip HTML comments in build_app_knowledge.py (or add a ROADMAP line).
+  - REC: the channels.md release gate bullet and the HEC wording in README, COMPATIBILITY, INGESTION.md, reference/compatibility.md and sources/index.md.
+  - KGD part 2: build everything deviation 13 lists (test_console_shows_what_the_docs_name switches on with key-guides/lookup.ts) and the no_answer line in Try a lookup, and check the GreyNoise key page move at capture time.
+  - Wave 1 is not released or promoted without KGD part 2.
+
+### 2026-12-22 23:21Z, R21-RBS fixer, Runbook selection part 1 review fixes and the Demo-held selection method
+- Context: Fix the two independent reviews of R21-RBS part 1 on branch r21/rbs (builder head a967f144). There were 12 contract findings and 14 test, docs and operability findings, with SIGNOFF.md overriding the SPEC.
+- Did:
+  - Verified every finding; all were confirmed. R12/T14 is the Journal date: the clock read 2026-12-22, but the orchestrator assigned 2026-12-23, so it needed no repository change.
+  - Committed 11 focused fixes (aaf0f387 to c48365ff):
+    - LOGS' v1 golden strips the runbook.selected selection keys as a named addition.
+    - SIGNOFF S6 is built: in Demo Mode a change of selection method is held on the Demo stack and audited in the Demo audit log. Settings reads show it, it is never stored, no real trial ends, and the 409 is removed.
+    - Stored patterns that validation refuses never match and are never truncated.
+    - One guarded extraction per investigation is shared by the selection and the case. The pipeline names method="rules", and list depth is capped at 8.
+    - The Demo Event activity cases carry their facts.
+    - The golden table is append-only (--add-corpus, refusing on drift); --write refuses an existing table.
+    - G5 and G11, including the exact-match check, run on landed methods. The holdout acceptance checks cover every rule of the brief, and the strict scenario loader refuses values outside the schema.
+    - The older reader is built with create_model, and a SQLite round trip is tested.
+    - The worst-case timing allows up to three cold runs.
+    - Doc comments and version strings are fixed, and the singular overflow warning is added.
+    - The holdout agent is commissioned without a checkout.
+    - STEP-1.md is added, and AS-BUILT gains D-14 to D-17, the PLAN 5.3 rows, the part 2 hand-off and a review section.
+- Tests: 2,732 passed and 3 skipped in the package and related backend files; the Demo settings files pass. Ruff fatal clean. check:types shows no drift, tsc is clean, and round14-client passed 84 of 84. The rollback lane's 49 unit tests pass, and both scenarios pass (58 checks) on a private PostgreSQL 16 that was stopped and removed afterwards. The spine diff against 92ace0fe is empty, and no dashes were added.
+- Status: done for the part 1 review. Part 2 is still blocked on the holdout.
+- Next: the orchestrator commissions the holdout agent with the text of HOLDOUT-BRIEF.md in a session with no checkout and writes holdout.json. It then pins HOLDOUT_SHA256, runs `python tests/runbook_selection_golden.py --add-corpus` from backend/, runs the gate and golden tests, and confirms the G10 numbers before part 2. The orchestrator should also rule on D-14 (S6 built as a Demo-held method) and add the new PLAN 5.3 rows from AS-BUILT section 5.
+
+### 2026-12-22 23:31Z, R21-SRC fixer, review findings on SRC part 1 verified and fixed
+- Context: Two independent reviews of R21-SRC part 1 (r21/src at e69618a5) raised R1 to R4 and T1 to T12. I verified each one, fixed the confirmed ones on r21/src, and recorded the result in AS-BUILT section 9.
+- Did: All 16 findings confirmed.
+  - Code fixes:
+    - A source type change now checks records_path and severity_value_map again, on both write routes, and a syslog receiver ignores a stored records_path (R1, T2).
+    - PUT /api/settings reconciles running receivers when its sources change. This bug predates the package (R3).
+    - The preset link rule now matches the key guides' check_href exactly, and the seam test calls check_href the way it is declared (T1).
+  - Tests:
+    - The receiver corpus is pinned to its reading at 05583ede (T6).
+    - The parse table applies a preset as the Console does, with mappings as top-level keys and role in config.role (R4).
+    - A test pins the push severity clamp (T3).
+    - A test checks the syslog ports written in DEPLOY.md and the docs (T4).
+    - Dead code and a wrong comment removed (T11).
+  - Docs:
+    - USAGE.md and presets.md: "out of range" applies to pull sources only (T3).
+    - docs/reference/api.md: the three 422 codes, presets on manifests, how to apply a preset, and the parse preview fields (T5).
+    - The presets table has a Syslog port column, Help Center dates and a regenerate command; the page's banner, description and the Kafka summary are fixed (T4, T7, T8, T9).
+    - Knowledge corpus regenerated (1,507 chunks).
+  - AS-BUILT:
+    - Part 2 hand-off: where role and mapping go, the docs part 2 must add, and a copy note (R4, T7, T12).
+    - For REC: two known limitations (the push clamp; a retried record with no time opening a second case) and three ROADMAP items (R2, T3, T10).
+- Tests: 126 backend files: 4,526 passed, 11 skipped, 0 failed.
+  - ruff 0.12.5 fatal set clean.
+  - check:types no drift; lint 0 errors and 0 warnings; build:app clean, entry 318,013 bytes unchanged.
+  - check_docs (100 pages), knowledge check (1,507 chunks), docs:bundle and docs:check, check_version, release notes check and CI contract all pass.
+  - Dash check 0. Spine diff against 92ace0fe empty.
+- Status: done. 6 commits on r21/src, head 3dc69f18. Not pushed, not merged.
+- Next:
+  - The merge step rebases onto KGD part 1 and RBS part 1 (routes.py also has the put_settings reconcile lines), then runs test_connector_presets.py so the KGD link test runs. It is expected to pass.
+  - SRC part 2 follows AS-BUILT section 6.
+  - REC takes section 8, including the new limitations and ROADMAP items.
+
+### 2026-12-22 23:40Z, R21-RBT fixer, Start runbook review fixes (twelve findings)
+- Context: Fixed the two independent reviews of R21-RBT parts 1 and 2 (contract and correctness; experience, copy and accessibility) on r21/rbt. The task named the heading date 2026-12-23; the sandbox clock read 2026-12-22.
+- Did: Verified all twelve findings. Each test gap was checked with a mutation that the HEAD tests survive and the new test catches. Each Console defect was measured on a local seeded Demo before and after.
+  - Backend tests:
+    - R1: B13's older-build edit keeps version 1 in review with other text, so the content hash check is pinned.
+    - R2: Demo automation naming the Demo runbook in trial reads "The runbook is not published." and writes only the Demo audit.
+    - R3: a runbook in trial that is already on the case is left out of the In trial group.
+    - R6: a runbook started by hand only never shadows a built-in or a Published runbook in load_catalog.
+  - Console tests:
+    - R4: V10 fails without the navigating flag.
+    - R5: V9 fails when attachedIds is an effect dependency.
+    - R7: the doc comment sits on RunbookCandidate again.
+  - StartRunbookDialog:
+    - X1: Suggest a runbook reapplies the one pre-selection rule unless the person has chosen, so the fallback is never left selected beside a suggestion.
+    - X2: the dialog holds one height (42rem, or the full height on a phone) and the list's 24rem cap is gone.
+    - X3: below 32rem of viewport height the dialog scrolls as one. This was pre-existing; SPEC 9's 400% zoom claim now holds.
+    - X4: the footer keeps one height when an entry carries a trial mark, using an invisible pseudo-element sizer.
+  - Rule editor, X5: the in-trial sentence now ends "until a version is published or you choose another runbook". SPEC C9 and the REC line follow.
+  - AS-BUILT.md has a new section 7 with one line per finding and the before and after figures.
+- Tests:
+  - Backend: 41 passed in the two RBT files. Ruff fatal clean.
+  - Console: strict runner 72 files, 956 tests; one case timed out under load and passes alone. tsc and eslint clean. Design gates and check:types (no drift) pass, and so does docs:check.
+  - Stamped build: entry 318,059 B (0 B used), RunbookPanel chunk 99,049 B (+519 B), bundle-first-paint 35 of 35.
+  - Seeded Demo: X2 held at 672, 812 and 900 px. X3 list at full height at 320 by 256. X4 footer held at 48 and 64 px. axe 0 in light and dark at 1440 and 390.
+  - check_docs, build_app_knowledge --check, check_version, build_release_notes --check and check_ci_contract pass. Dash check 0; spine untouched.
+- Status: done; head 88665435, four commits, not pushed.
+- Next: The merge step uses the same ENTRY-LEDGER row (RBT, 318,059 B, 0 B). REC uses the updated rule editor line in AS-BUILT section 6. RBS rebases on r21/rbt and keeps the RBT tests green, including the four new backend tests and the two new dialog cases.
+
+### 2026-12-22 23:50Z, R21-FIX fixer, review findings verified and fixed
+- Context: R21-FIX at 6a10ded2, two independent reviews (contract and correctness; experience, copy and accessibility), 13 findings.
+- Did:
+  - FIX-R1: Python rule re-checks now read a feed's own rule fields through feed_rule_fields in engine/log_rows.py. This covers pull_filtered_reader, the Demo native read, the rule summary sample and fallback reads, and chat _rule_rechecked. GET /api/logs?rule=, the rule sheet and chat search_logs are exact again and agree with log_stats. Route tests added.
+  - FIX-R2: future_dated.cancel and cancel_and_wait. The poller rebuild cancels held-back counts before closing clients, and stop cancels and waits, so no spurious steps_skipped note.
+  - FIX-R3: a feed whose rule fields add nothing is no longer an override. No index list read, body unchanged.
+  - FIX-X3: Health titles group counts as the Console does.
+  - FIX-X4 and X5: Health and troubleshooting wording.
+  - FIX-X10: README without dashes, colours, Behaviour, with a guard.
+  - Knowledge corpus regenerated.
+  - AS-BUILT gains section 5 (one line per finding), the R1 to R3 descriptions, the X9 figure and hand-offs:
+    - SRC part 2: the required C24 evidence view, C16 wording, focus after a re-run, and the sticky toolbar scroll margin (X1, X2, X7, X8).
+    - REC: the verdict wording limitation (X6), and the What's new figure waits for the C24 view.
+- Tests:
+  - 129 related backend files: 6,322 passed, 4 skipped, 0 failed.
+  - Updater 109 OK. Ruff 0.12.5 fatal clean.
+  - check_docs 99, knowledge 1,494, version, release notes, hunt use cases and CI contract all pass.
+  - Stamped build 3,828 modules, entry 318,059 B (0 B change). docs:check passes. bundle-first-paint 34 of 34.
+  - Health Vitest 162 of 162. check:types no drift.
+  - Spine diff empty. No dashes.
+- Status: done on r21/fix at e2685399 (six commits after 6a10ded2). Not pushed, merged or tagged.
+- Next:
+  - SRC part 2: take the C24 evidence view, C16 words, re-run focus and scroll margin from AS-BUILT section 4.
+  - REC: take the X6 limitation and the What's new figure dependency.
+  - INT: the merged backend suite still watches for tests that poll future-dated events (freeze_poll_until).
+
+### 2026-12-23 00:30Z, R21-UIL builder, one loading language across the Console
+- Context: Round 21 package UIL, parts A and B of the UIL SPEC with SIGNOFF S3 and S4, on branch r21/uil from the round base 05583ede.
+- Did: Part A built the loading language. LoadingState became a static frame with one status element that waits 200 ms in CSS. PageSkeleton draws route outlines and keeps the navigation's wait clock. New lazy RegionLoadingState and PageBodyFrame modules. KPI tiles and strips take loading, DataTable gets frame rows, RefreshButton turns only after its own press. useDelayedFlag, SkeletonCard and Stagger were removed. Four grammar guard rules were added with the UIL allow file, plus the docs and the catalogue. S4 imports went into the setup wizard and the notification bell. Part B swept every page: inner page loaders, regions, fixed heights on the Trials panel and library, the 31 text-only Loading sites, every lucide spinner, live markers, static pulses, reload bars on mounted content, and the SPEC copy, with the usage guide, the analyst overview and the knowledge corpus regenerated. All four runbook editor placeholders were done under S3. Records: AS-BUILT, MEASURE and the measure-loading script. No backend change.
+- Tests: Whole Vitest suite once before the last fixes: 974 files, 11,976 passed, 1 skipped, 37 failed in 27 files. All 27 pass after the fixes or when rerun alone; the suite was not rerun on the final tree. F11 harness 55 of 55, grammar guard 39 of 39. tsc and eslint clean, design gates pass, build clean, bundle first paint 35 of 35. Docs, knowledge, version, release notes, hunt use cases and CI contract checks pass. Stamped entry 310,055 B, 8,004 B below the base 318,059 B. The S4 imports save 8,602 B and UIL's own code adds 598 B. Loading measurement: every page meets every budget at desktop width in both themes, and at phone width all pass except Chat at CLS 0.24, which read the same before. axe and reduced motion read 0 on all 28 pages. Spine diff empty, dash check 0.
+- Status: done. Not pushed, not merged, not tagged.
+- Next: After RBT merges, rebase, set the RuleEditor select glyph to size xs, and empty the two RBT entries from the UIL allow file. RBS part 4 owns the runbook editor next. REC takes the CHANGELOG lines, the What's new Calmer loading entry, the known limitations (Chat at phone width, the four route outline shapes, the strip outline for viewers without the strip grant) and the AGENTS lines given in AS-BUILT. When attributing the entry ledger, note that UIL's own code is 598 B against the 300 B allowance, measured apart from the S4 saving.
+
+### 2026-12-23 03:20Z, R21-UIL fixer, the 20 review findings on the loading language
+- Context: fixer for package R21-UIL on branch r21/uil (from 8c203c31), against two reviews: contract and correctness (R1 to R8); experience, copy and accessibility (X1 to X12).
+- Did:
+  - Checked all 20 findings; all are confirmed. 17 are fixed with tests that fail before and pass after where a test can hold it. R6 and R7 are records; X12 is pre-existing and handed on.
+  - Turn machinery: regions now settle before paint (layout-phase listener, R1). The navigation mark is kept apart from a region's wait (openRouteWait, R2). The hand-over test now catches a restarted start (R3).
+  - Copy and docs: first-load regions carry no description, and RegionLoadingState refuses one at the type level (R4, X7). The misplaced doc comments are restored (R8).
+  - Chat: the hidden restoring loader is a frame, and one visible region holds the wait while the chat layout is unseen. The suggestions continue the same wait (X1, X9). Showing the frames at once was tried and reverted (desktop CLS 0.089).
+  - Tables: the ring sits under the header, near the top of the rows, on a backing, and goes inline for 2 rows or fewer. Frame rows leave the actions column empty (X2, X3, X10).
+  - Pages: Cases phone frame rows (X5). Models frame follows the opened tab (X6). Settings outline matches the page grid (X8). Audit label matches the route fallback (X11).
+  - Harness: F11 now covers Chat and Logs (R5).
+  - Measurement: the script now draws the theme requested (X4). Both builds were measured again on a fresh Demo, with a ring-in-view probe and a same-session 10 ms timing table (R6).
+  - Records: UIL's own entry code is now 634 B for the orchestrator's ruling (R7). AS-BUILT has a review section and hand-offs; MEASURE has the review rerun.
+- Tests:
+  - Whole Console suite: 976 files, 12,031 passed, 1 skipped, 0 failed, no stderr.
+  - tsc and eslint clean; design gates pass; build clean; bundle first paint 35 of 35; stamped entry 310,091 B.
+  - docs, knowledge, version, release notes, hunt use cases and CI contract checks pass; backend knowledge tests pass. Dash check 0; spine empty.
+  - Measure-loading: every page meets every budget at 1440x900 in both themes, and at 390x844 except Chat CLS 0.244 and 0.257 (0.247 on the base).
+  - axe 0 on 46 surfaces and reduced motion 0 on 37, both themes.
+- Status: done. Not pushed, not merged, not tagged.
+- Next: the orchestrator rules on UIL's 634 B of entry code against the 300 B ledger allowance. REC takes the new known limitations: the first waiting region below the fold, the Overview route ready waiting for its posture figures, and Chat's phone CLS. A later sweep drops the description from the plain first-load LoadingStates that remain. UIG2 or a UIX pass takes the RefreshButton and Load more focus drop. The Catalog tab name is a copy decision. The RBT rebase items from the builder's hand-off still stand.
+
+### 2026-12-23 04:15Z, wave 1 integrator, Round 21 wave 1 merged into claude/round21 with full gates
+- Context: merge the six wave 1 packages (FIX, RBT, RBS part 1, KGD part 1, SRC part 1, UIL) into `claude/round21` from `05583ede`, in SIGNOFF order with `--no-ff`. Then fix any merge seams and run the full gates once on the merged wave.
+- Did:
+  - All six merged: `04514228`, `de65f87b`, `7ccb3ebd`, `9a9d3847`, `d74d275c`, `65add67c`. The knowledge manifest conflicted four times; each time I regenerated it with `build_app_knowledge.py` after `gen:console-map` (1,530 chunks at the end).
+  - SRC conflicts were resolved by keeping both sides:
+    - `connectors/base.py` and `lib/types.ts`: KGD's `read_support` plus SRC's `presets` and preset types.
+    - `feeds-mapping.md`: FIX's feed rule field paragraph, then SRC's Severity values section.
+    - `reference/api.md`: SRC's parse preview row and FIX's insights row.
+  - `gen:types` showed no drift after any merge.
+  - Two seam fixes:
+    - `5616538d`: UIL's rebase items on RBT's tree (SIGNOFF S3). The RuleEditor glyph is now `xs`, and the two stale RBT entries are gone from `guard-allow/UIL.json`, which the guard's stale check required. The Start runbook loading test now reads `aria-busy` from UIL's loading box.
+    - `e5fe9315`: KGD contract C6. The key guide TOML joins FIX's B8 `CONTENT_SETS` as a strict set, scanning every string value, with two tests.
+  - Wrote `docs/research/2026-12-round21/WAVE1.md`, added ledger rows to `ENTRY-LEDGER.md` and a row to the round README (`5d356963`).
+- Tests:
+  - Backend: 18,320 collected at the suite's start, 18,275 passed and 45 skipped, 0 failed (56 minutes). The head collects 18,322: 18,277 passed, 45 skipped.
+  - Ruff fatal: clean.
+  - Console: stamped build clean, 3,831 modules. Entry 310,091 B against the 318,986 B budget, 7,968 B below R21-BASE. bundle-first-paint 36 of 36.
+  - test:strict: 978 files, 12,067 passed, 1 skipped, no stderr. Lint 0/0; gates pass; check:types shows no drift; docs:check passes.
+  - Repository checks: check_version, check_docs (102 pages) and check_ci_contract pass; every generator `--check` is current.
+  - Rollback lane: both scenarios passed, 64 checks. Dash check 0; spine unchanged since `92ace0fe`.
+- Status: done. Not pushed, not merged elsewhere, not tagged.
+- Next:
+  - Orchestrator rulings: UIL-R7 (634 B of own entry code against a 300 B allowance; the branch nets 8,004 B below base through the S4 imports); RBS D-14 (the Demo-held selection method and its consequences for parts 2 and 4); whether to keep RBT-X5.
+  - Wave 2 hand-offs, by package:
+    - SRC part 2: FIX X1, X2, X7, X8 and C24; SRC R1, which affects type-change config.
+    - RBS part 2: the rollback step and the Demo method read.
+    - RBS: the holdout.
+    - KGD part 2: T8, the GreyNoise check and the Console half of the docs test.
+  - REC: FIX X6; KGD-T4 and T6; SRC R2; RBS D-15; the update id placeholder.
+
+### 2026-12-23 05:39Z, R21-TOUR builder, guided tour engine, preference keys and switch (part 1)
+- Context: Round 21 TOUR part 1 (SPEC sections 4.1, 5, 12.1, 12.2 and 14 with sign-off rulings S17 and S19), on the wave 1 tree, branch r21/tour.
+- Did:
+  - Backend: three personal preference keys in UserPrefs.misc, cleaned up when loaded. tours_seen is audited as a personal preference change. tours_offer and tours_auto are not audited.
+  - The offer is stamped on every new account and on the first setup completion. Existing accounts are never stamped. prefs_bucket_id is now public. New test file test_round21_tour_prefs.py includes a parity test against the Console catalogue.
+  - Console: a lazy, non-modal tour engine in webui/src/soc/tours: catalogue of seven tours, planner, runner, placement, anchor resolver, modal check, marker, host, desktop card, phone sheet, spotlight, offer toast, start control and entry helpers.
+  - onboarding.ts takes the helpers shared with What's new. The tour request store sits in the What's new gate module and is unused by the entry until part 2.
+  - New switch: Offer guided tours, in Settings, Appearance. Configuration and settings docs updated; console map and knowledge corpus regenerated.
+  - Two fixes from the screenshot pass: a starting tour dismisses the offer toast, and the phone sheet close button no longer covers the heading.
+  - Record: docs/research/2026-12-round21/TOUR/AS-BUILT.md.
+- Tests:
+  - Backend: 501 passed across the tour and preference files. Ruff clean.
+  - Console: 131 tour cases pass, 196 with the What's new suite, zero stderr. tsc, eslint, design gates, check:types, docs and knowledge checks and the CI contract all pass.
+  - Stamped entry 310,091 B, 0 B added. bundle-first-paint 36 of 36. No dashes in added lines; spine diff empty.
+- Status: done. No tour content, anchors or entry gate yet (part 2).
+- Next: TOUR part 2 must solve the entry allowance. The spec gate measures 499 B on this tree against 350 B. A lazy hosts module measured 351 B, and adding the counter fallback should bring it near 336 B. Part 2 also writes the seven definitions, aliases and anchors (the queue row must carry data-case-id), adds the entry points and the remaining docs. REC takes the CHANGELOG, What's new, known limitations, ROADMAP and AGENTS lines listed in the record.
+
+### 2026-12-23 05:43Z, R21-SRC builder, SRC part 2: catalogue, presets in the Add flow, Browse connectors, source page
+- Context: Round 21 SRC part 2 (Console), from the SRC SPEC part 2 and its critique, SIGNOFF S9 to S11 and S19, the FIX hand-offs (X1, X2, X7, X8, the reserved C24 row, held_back and cursor_ahead_seconds), SRC R1, and KGD C1 and C2.
+- Did: redrew ten source marks under their ids and added ten category marks on their own subpath, with the logo policy, the trademark notice, a policy test and a reviewed mark sheet. Rewrote the connector catalogue: products in groups, vendor search with a counted status line, capability words, full sentences, no chips, read_support, Not built yet. In Add a source, a preset fills Configure and says so, shows the sender steps, the publish-port line and a port conflict check, and offers the push role choice, a severity values line with Remove and a sample parse preview. The three new refusals land on their fields, Review lists what the preset set, and a type change drops refused keys. Added Browse connectors for Demo mode and for viewers without Manage sources, with a detail view, a disabled Connect and the GuideSlot place for KGD. The source page now has the page header with one primary action and a menu, the About this source panel with Started from and the held and read position rows, Feeds tab rows, and chart times without the zone. The Test panel got the C24 view and reserved row, read position words, a focusable Re-run, rows kept clear of the pinned bar and one width for Run and Stop. Help Center pages updated and the knowledge corpus regenerated. The entry chunk is kept at zero added bytes.
+- Tests: entry chunk 310,091 B stamped, the same as before. First paint with a dist build 38 passed. Vitest 50 files, 615 passed, no stderr. tsc, eslint, design gates, docs checks and the knowledge check pass. axe 0 violations in both themes. Layout shift of a test run 0.019 at 1440 px and 0.032 at 390 px. Spine unchanged; no dashes.
+- Status: done on branch r21/src, not merged or pushed.
+- Next: UIG2 moves the source page menu into the PageHeader menu slot; TOUR part 2 adds the sources-browse and catalogue-search anchors; KGD part 2 fills GuideSlot and updates the Browse test's empty-slot assertion; REC takes the CHANGELOG lines, the What's new highlight with the Browse preview screenshot, the known limitations and the ROADMAP items in the SRC as-built note, section 13.
+
+### 2026-12-23 06:24Z, R21-UIG2 builder, one header grammar, Hunts and Logs on panels, one zone spelling
+- Context: Round 21 package UIG2, parts 1 to 3 of UIG2/SPEC.md with SIGNOFF S14, S15 and S16, on the wave 1 base e5109aaf, branch r21/uig2.
+- Did: part 1, every zero offset prints UTC; the stamp density (formatStamp, stampIsClock, TimeText kind stamp); the PageHeader menu slot with the H1 to H6 rules; KpiStrip phone collapse (kpi-strip-phone.ts, phoneCollapse opt-out); Live off trigger names; the release badge keeps its version and its name gains the channel (15.3). Part 2, Hunts and Logs on panels, the lead Grade rail, Promote and More actions, the run line, no Demo chip, Schedule tab actions in its bar, whole source names and the fitted Source column (source-width.ts), Shortcuts in the menu slot on Logs and Audit, size sm pickers on Logs and Team. Part 3, Settings caps form groups not chrome, Runbooks and Inbox header grammar, Dashboards limit title removed, Baseline full width, Entity investigation idle panel removed, Personas and Models rows, Knowledge empty titles, Health stamps, chat catch-up names the operator zone. The Hunts Leads tab first-load shift (0.08, pre-existing) is now 0. The Investigate fact words wait for UIG1 as a checked merge patch in docs/research/2026-12-round21/UIG2/, and RUNNING_TONE (info, SIGNOFF S13) is to be swapped for jobState('running').tone at merge. measure-uig2.mjs and AS-BUILT.md added.
+- Tests: tsc clean; eslint clean on changed files; 83 Vitest files and 1,156 tests on the touched surfaces pass; npm run gates, docs:check, console map contract, check_version, release notes, hunt use cases, check_docs, CI contract, knowledge corpus and key guides checks pass; stamped entry +24 B (310,115 B), unstamped +24 B, bundle-first-paint 36 of 36; seeded Demo before and after: layout shift never above before, Settings edges equal in all 32 sections, title at 89px, no Logs table overflow, axe 0 and reduced motion clean in both themes.
+- Status: done; dash check and spine check clean.
+- Next: the merge step applies the Investigate patch after UIG1, swaps RUNNING_TONE, runs test:strict and reruns measure-uig2.mjs on the merged tree; REC writes the CHANGELOG, What's new, Help Center, ui-standard, AGENTS, known limitations and ROADMAP text from UIG2/AS-BUILT.md.
+
+### 2026-12-23 06:26Z, R21-KGD builder, key guides in the Console (part 2)
+- Context: Round 21 package KGD part 2 (SPEC sections 5.9, 5.10, 10 to 13), wave 2, on r21/kgd from e5109aaf.
+- Did:
+  - Added the lazy key guides module, webui/src/soc/key-guides. The trigger shares the SecretField chunk and the panel is its own chunk.
+  - Retired the field popover for Learn more, Show an example and Where do I find this?, with Generate a token for receiver tokens.
+  - Added the not-read-yet copy, How to connect, the GuideSlot body, the enrichment wide panel with the shared abuse.ch key and the no_answer line, Secret keys and AI step triggers, and the Teams Workflows label and Message format.
+  - Made the part 2 doc edits and regenerated the knowledge corpus.
+  - Added six fresh screenshot steps and eight crop pairs, and set ten guides to end with a crop of this Console.
+  - Added the Demo visibility check script with a layout shift mode.
+  - Appended the as-built note: deviations, measurements and hand-offs to SRC, TOUR, UIG2 and REC.
+- Tests:
+  - Backend key guide, presets, screenshot pipeline and knowledge tests: 479 passed. Generator tests: 46 OK.
+  - Console: key-guides Vitest 51 of 51, the host suites 738 tests, the top-level suites 2,009 tests. Two failures under parallel load passed when rerun alone.
+  - ESLint and tsc clean. bundle-first-paint 37 of 37 on the stamped build.
+  - Entry chunk 310,091 B, equal to the base.
+  - Demo check 22 of 22. Worst first-load layout shift 0.022.
+  - Dash and spine checks clean.
+- Status: done.
+- Next:
+  - The merge keeps the GuideSlot body over SRC part 2's file.
+  - TOUR part 2 adds the trigger anchor.
+  - REC recaptures install-04b-connect and install-05-setup-ai-runtime and writes the CHANGELOG, What's new, known limitations and ROADMAP lines from the as-built note.
+  - Someone checks the GreyNoise key page and the OpenAI permission names in a real browser.
+
+### 2026-12-23 06:35Z, R21-RBS builder, runbook selection parts 2 and 3 (Weighted score, Similar description, AI picks, Suggest on the code shortlist)
+- Context: R21-RBS parts 2 and 3 (backend) on branch r21/rbs from the Round 21 sign-off: methods B and C, integration through the selector, method D with one gateway call, Suggest a runbook on the code shortlist, the Demo paths, holdout first and weights frozen after the corpus gate (SIGNOFF S5).
+- Did:
+  - Wrote the 109-scenario holdout before any B or C code existed and pinned it.
+  - Built Weighted score (three stages, exact matches first) and lexical Similar description. Weights version 1 is pinned by hash after the gate.
+  - Routed attachment, re-evaluation, the Start runbook picker, trials, the match preview, Compare and the trials-affected read through the selector, with a new feature router (routes_runbook_selection, three read routes).
+  - Bounded selection over many cases off the event loop (two slots, 429 when busy).
+  - Trials record their method. A method change ends them after the save, audited first, with a notice to the starter. New audit action runbook.selection_changed.
+  - Built AI picks from a shortlist: router role, the rule's own model, the runbook_selection usage surface, inside the budget, 20 seconds, fenced facts, an enum answer and a fallback chain. It writes a PROMPT row by runbook_selector, adds its cost to the run's cost, and keeps the answer on the case for reuse.
+  - The trial, mode comparison and replay pipelines never ask the model. The comparison is pinned to the live run's pick. Replay records the method.
+  - The Demo answers at $0. Suggest a runbook offers the top 8 of the code ranking.
+  - The pipeline's select_investigator_runbook seam is kept.
+  - Gate: Weighted score passes all gates (holdout top 1 92 of 109 against Rules' 53; G10 73.2% against 23.2%). Similar description and AI picks miss G3 (21 and 26 of 109 attached wrong), so both are built but unavailable in config and on write.
+  - AS-BUILT sections 10 to 16, STEP-2.md and STEP-3.md. Seeded Demo captures, light and dark, at 1440 and 390.
+- Tests: package tests pass. 193 pinned files (8,906 tests): 4 failures from a removed seam, fixed, and 1 timing flake that passes when run again. 35 pipeline-related files (1,274 tests) pass after the fix. Ruff clean, check:types no drift, tsc clean, spine diff empty, no em or en dashes.
+- Status: done for parts 2 and 3. The holdout was written by the same builder that wrote the weights (D-18). The design timing target is not met on a busy machine; the CI bounds pass (D-20).
+- Next:
+  - Part 4 (Console): method cards with the two unavailable methods marked, Compare, Why this runbook, the confirm dialog, the trial view method.
+  - Merge step: the rollback lane step for Case.selection_facts and pattern rules, timings on an idle machine, the full suite.
+  - Orchestrator: decide on a second, independent holdout for Similar description and AI picks.
+  - REC: the CHANGELOG, What's new, Help Center, known limitations and ROADMAP lines in AS-BUILT section 16.
+
+### 2026-12-23 06:58Z, R21-TOUR fixer, part 1 review: verify and fix 21 findings
+- Context: two reviews of TOUR part 1 (r21/tour at 6b112d1d): contract and correctness (TOUR1-R1 to R7), and experience, copy and accessibility (TX-1 to TX-14).
+- Did:
+  - Verified every finding against the code; 14 fixed with tests that fail on the old tree.
+  - Backend: a linear, bounded tours_seen normaliser. Before, 100,000 items took about 60 s; now it takes milliseconds.
+  - Docs: configuration rows without angle-bracket placeholders; knowledge corpus regenerated.
+  - Host:
+    - A refused request now closes a running tour.
+    - The focus holder is taken when the first step opens.
+    - A pause records the paused tour's step.
+    - A navigation that already landed no longer counts as pending, so leaving soon after pauses instead of blocking.
+    - A step with no anchor shows centred, without the missing line.
+    - The opening line shows only while a page or case the tour opened is loading.
+    - A missing step re-checks once after a modal closes, without the 4 s wait.
+    - The ring follows an anchor that moves.
+    - Sign-out dismisses a pending offer.
+  - Offer toast: one 10 px frame; closes itself on Chat and on sign-out.
+  - Step: inert busy buttons and an offset focus ring on the heading. The sheet keeps the card's width on short windows. The Settings anchor now has a scroll margin.
+  - TX-8, TX-9, TX-10 and TX-11 are left for a ruling, TX-13 is kept as the spec says, and TX-14 is handed to UIG1 or UIG2.
+  - Record: a review section in docs/research/2026-12-round21/TOUR/AS-BUILT.md.
+- Tests:
+  - Backend: 502 passed.
+  - Console: 144 tour tests, 237 across the pinned suites with zero stderr; guards pass.
+  - tsc, eslint, gates, check:types, docs and knowledge checks all pass.
+  - Stamped entry 310,091 B (0 B added); bundle-first-paint 36 of 36.
+  - Browser check on scratch wiring confirmed the visual fixes.
+  - No dashes in added lines or commit messages; spine diff empty.
+- Status: done, head c3ee6aac.
+- Next: the orchestrator rules on TX-8, TX-9, TX-10 and TX-11, and on the part 2 entry allowance (best measured +351 B against 350 B). TOUR part 2 must not merge the gate without the Help Center panel and the palette group.
+
+### 2026-12-23 17:16Z, R21-SRC fixer, SRC part 2 review fixes (C1 to C6, T1 to T3, X1 to X17)
+- Context: fixer for R21-SRC part 2, resumed after the first fixer stopped at a usage limit with its work uncommitted. The inputs were the builder report and the two reviews: SRC-review-A (C1 to C6, T1 to T3) and SRC-review-B (X1 to X17).
+- Did:
+  - Confirmed all 26 findings against bd124d04.
+  - Kept the first fixer's uncommitted work and finished it: the routing mode in the wizard, a quiet list refresh when Add a source closes, the Feeds tab half of the held-back sentence, a stronger focus test, a guard in the presets validator, the Parquet format word, and the routing-mode tests.
+  - Committed in six focused commits: marks, preset stamp text, Add a source and Browse, Sources list and source page, Help Center and knowledge, and the AS-BUILT section 14.
+  - Main changes: Turn on is refused while another enabled syslog source listens on the same port; the catalogue stays honest when no manifests load; unknown preset categories fall back; the port error is accessible; What it maps shows what each preset actually maps; card copy is plain; Demo-simulated types are marked; the menu rule follows UIG2 H3; C24 shows feed names; two marks are redrawn.
+- Tests:
+  - tsc, eslint, design gates and check:types are clean.
+  - Vitest: 50 files, 631 tests, no stderr. 46 mutations: 45 killed, 1 equivalent.
+  - Stamped entry chunk 310,091 B, the same as at e5109aaf. bundle-first-paint 38 passed.
+  - docs:check, check_docs (102 pages) and the knowledge check (1,536 chunks) pass.
+  - Backend: 406 passed, 8 skipped.
+  - In the seeded Demo, axe reported 0 violations.
+  - Spine diff empty; no dashes.
+- Status: done on r21/src at 902127cd. Not merged or pushed.
+- Next:
+  - UIG2 keeps the one-secondary-action rule when it moves the source page menu into the menu slot.
+  - SRC part 1 could return the rule id beside the rule name in the parse preview.
+  - REC adds the review fixes to the CHANGELOG part 2 lines.
+
+### 2026-12-23 17:21Z, UIG1 builder (resumed), fact grammar finished: entry at 0 B, after captures, measurements, as-built
+- Context: R21-UIG1. Resumed after a usage limit stopped the previous agent once part 3, the docs and the header fallback were committed (20 commits on r21/uig1 from e5109aaf, clean tree). SIGNOFF S12 (part 2a not built) and S13 apply.
+- Did:
+  - Checked every SPEC item against the commits. The one gap was the stamped entry at 310,126 B, 35 B over base, from new preload indices.
+  - Folded `SeverityWord` into the `badges` chunk: a re-export in `badges.tsx`, kept by `lazyHomeEdgesPlugin` in `webui/vite.config.ts`. The entry is now 310,070 B (-21 B).
+  - Added a bundle-first-paint check that no fact-words, system-states or SeverityWord chunk is emitted.
+  - Fixed two load-sensitive tests (`Cases.facts`, `Standup.facts`).
+  - `capture-facts.mjs` now captures the Recent cases widget (temporary board) and an automatic-close hover card.
+  - Took the after captures on the final stamped build, all SPEC 10.1 pages and widths, both themes, Otherwise branch (five held cases acknowledged first). Took the missing before pictures on the base build.
+  - Measured:
+    - Header strip at risk 100: status words whole once the 44rem fallback is in.
+    - Lazy chunk sizes.
+    - axe 0 and reduced motion 0 on 9 pages and 12 overlays.
+    - Smoothness A/B: too noisy at load average about 13 to judge the 5 ms bound; rerun handed to the merge.
+  - Wrote `docs/research/2026-12-round21/UIG1/AS-BUILT.md`: review evidence, deviations, measurements, hand-offs to the merge, UIG2, TOUR and REC.
+- Tests:
+  - tsc clean; eslint 0/0; gates pass (contrast 430 axes); check:types no drift; stamped build clean; bundle-first-paint 37/37 with the dist.
+  - Related Vitest: 130 files, 1757 passed; the 5 files with a load timeout or act warning pass 178/178 alone with no stderr.
+  - docs:check, check_docs (102 pages), knowledge (1,530 chunks), check_version, release notes and CI contract pass; backend knowledge tests 239 passed.
+  - Dash check 0; spine unchanged.
+- Status: done; awaiting the two review lenses (SPEC 10.2 questions 3 and 5 are open calls).
+- Next:
+  - Orchestrator: add the ENTRY-LEDGER row (310,070 B, -21 B).
+  - After merging: apply UIG2's `merge-followup-investigate-facts.patch` and the RUNNING_TONE swap, then re-measure the entry.
+  - Rerun the Case Manager smoothness A/B on an idle machine.
+  - REC takes the CHANGELOG, What's new, known limitations, ROADMAP and AGENTS lines from AS-BUILT 6.2.
+
+### 2026-12-23 17:33Z, R21-KGD fixer, key guides part 2 review fixes
+- Context: Round 21 package KGD part 2, wave 2. Fix the two reviews of 929d7c4d (A: 9 findings, B: 17), resuming after a fixer that stopped with all its work uncommitted.
+- Did:
+  - Checked and kept the uncommitted panel, trigger and host fixes. Completed a missing test import and added the promised disclosure parity test.
+  - Committed the panel and trigger fixes in a279ff05 and the host fixes in b40810a4.
+  - 85eeb065:
+    - Step 2 of the VirusTotal and AbuseIPDB guides now names both the enrichment panel and Secret keys (KX-8).
+    - Console figures have step-numbered titles the generator checks (KX-15).
+    - A compact guide index, schema 2, read through named imports (C1).
+  - 0ecd0c2d:
+    - A fit crop option in the screenshot pipeline, and all 16 Console crops recaptured with none cut at the right (KX-1).
+    - The webhook crop now shows an https documentation host (C4).
+  - f82f806b: the AS-BUILT review section, with verdicts, the host chunk table, gates and hand-offs.
+- Tests:
+  - Console: Vitest 385 files with 4,406 passed and 1 skipped, plus 806 in the touched suites and guards. tsc and ESLint clean. bundle-first-paint 37 of 37 on the stamped build.
+  - Entry 310,091 B, the same as the base.
+  - Backend: 445 passed. test_build_key_guides 46 OK. Generator, pipeline, docs, knowledge and version checks pass.
+  - Demo visibility check 22 of 22.
+  - Dash and spine checks clean.
+- Status: done. All 26 findings confirmed and fixed or recorded.
+- Next:
+  - The orchestrator rules on C1: the SecretField chunk grows 6,470 B against SPEC 10's 4,000 B. The entry is unchanged.
+  - After SRC part 2 merges: keep GuideSlot's body as `<ConnectorGuideList manifest={manifest} />`, then run check-guides.mjs step 6.
+  - Later packages: a closed guide region has no name, so find guides by data-key-guide.
+
+### 2026-12-23 18:02Z, R21-UIG2 fixer, review fixes for Logs, Hunts and Baseline
+- Context: R21-UIG2 fixer on r21/uig2 at 43efcc2f, which was clean (no unfinished work from the stopped agent). Input was review A (R1 to R10) and review B (UX-1 to UX-13).
+- Did:
+  - b21db775: fixed the failing chat starters pin (R1). Suppressions now stays through filter changes (R2). Logs Shortcuts gets the phone query, its aria attributes and focus return (R6, UX-1). Fixed the Logs Source column font read, added 1px of slack, and made the column grow only to a width the room can hold (R3, R9, UX-7). The Logs phone list sits flush in its panel via an additive `flush` prop on EventPhoneList (UX-4). One FieldSidebar props object (R8). Fixed the By day forced-colours rule (UX-2), the pressed grade fill (UX-5), the phone Leads count (UX-8), the Sample column width (UX-11) and the Demo Schedule bar (UX-9). One rule on the Baseline panel (UX-3). Doc comments fixed (R5, R7, UX-12).
+  - 7ef0e481: builds the cell font from its longhands, because Chromium reads the shorthand as empty (found in a seeded Demo check).
+  - 238bbba2: AS-BUILT review section (verdicts, gates, Demo check) and the UX-13 wording fix.
+  - Not changed: R10 (TOUR part 2 hand-off), UX-6 (waits for the user under SIGNOFF S15), UX-10 (SPEC 6.1 keeps the rule).
+- Tests: tsc and eslint clean. test:strict: 997 files, 12,192 passed, 1 skipped. Logs suites rerun: 149 pass. Gates, console map contract, docs:check and check_docs pass. Stamped entry 310,115 B, the same as before the fixes. bundle-first-paint 36 of 36. Dash check and spine check clean. Seeded Demo check confirmed the fixes.
+- Status: done.
+- Next:
+  - Orchestrator: decide UX-6 (with the user) and UX-10, accept the EventPhoneList edit outside SPEC 4.1, and pass R10 to TOUR part 2.
+  - Merge step: apply the Investigate patch, swap RUNNING_TONE, then rerun measure-uig2.mjs on the merged tree.
+
+### 2026-12-23 18:14Z, RBS part 4 builder, runbook selection Console
+- Context: R21-RBS part 4 (SPEC 16.4), resumed after a usage limit stopped the build. Kept and finished the previous builder's uncommitted work; nothing discarded.
+- Did:
+  - **Settings, How a runbook is chosen:** four radio cards. Similar description and AI picks are disabled with "Not available in this release." and the reason (S5). Conditional fields. Compare row gated on runbooks:read and cases:read. Settings search anchor runbooks-selection.
+  - **Confirm dialog** listing the running trials a change ends, from GET /api/runbook-selection/trials-affected.
+  - **Demo:** the W2 notice; the method is held in the Demo session and the confirm never shows.
+  - **Compare methods sheet** as its own chunk.
+  - **Why this runbook** per method.
+  - **Details sheet:**
+    - Weighted score factor bars, with the Explain kit on the score (lib/explain/selection.ts, round4 half up).
+    - Similar description shared words.
+    - AI picks reason marked as AI text.
+    - Other methods on this case.
+  - **On a case:** the Response strip line, the Summary chip, the people-only line in Investigation inputs and in Performance.
+  - **Start runbook:** "Best match by {method}".
+  - **Editor:**
+    - "Preview with" on the match preview (MatchPreviewBody.method).
+    - "Worth checking" warnings.
+    - The pattern: rule hint and the technique hint.
+  - **Trials:** method lines in the trial view and the Start trial preview (RunbookTrialPreview.selection_method).
+  - **Help Center:** runbooks.md "Selection methods", configuration.md, case-manager.md. Console map and knowledge corpus regenerated (1,534 chunks).
+  - **Entry chunk:** words split into method-words, case-line and config, and the Settings selection rows made lazy behind a measured frame, so the stamped entry is unchanged.
+  - **Demo check fixes:** the details sheet says the score sentence once; Compare's phone labels and table cells wrap cleanly.
+  - **Records:** AS-BUILT sections 17 to 22 (deviations D-30 to D-38) and STEP-4.md.
+  - Commits 3d203b2e, 754e0af0, 5ac40ed1, b16d7552, a48efa12, 527cda18, ac0582d8, 981035f4.
+- Tests:
+  - tsc clean; full eslint 0 errors and 0 warnings; design gates pass; check:types no drift.
+  - Vitest 86 files, 1,460 tests passed (selection 7 files, 64 tests).
+  - bundle-first-paint 37/37 with REQUIRE_DIST_BUILD=1 on the stamped build. Entry 310,091 B, equal to base 768b6bab.
+  - Backend selection, trial, explain and knowledge tests pass; check_docs passes (102 pages).
+  - axe 0 on six surfaces in both themes; layout shift 0 on Settings Runbooks.
+  - 40 Demo screenshots taken.
+  - Spine diff empty; no dashes added.
+- Status: done.
+- Next:
+  - Merge step: the full npm run build, docs:check and test:strict, and smoothness on an idle machine, plus the section 15 items (rollback lane step, selection timings, full backend suite).
+  - REC: CHANGELOG, What's new with light-1440-01-settings-scored.png, docs/reference/api.md, docs/intelligence/runbook-trials.md, known limitations (D-34: the editor hint needs cases:read).
+  - TOUR: may use the runbooks-selection anchor.
+
+### 2026-12-23 18:37Z, R21-UIG1 fixer, the two review lenses verified and fixed, smoothness measured quiet
+- Context: R21-UIG1 fixer on r21/uig1. The tree was clean at c00646e3 with no uncommitted work. Two lenses: contract (L1-1 to L1-9) and experience (X1 to X9).
+- Did:
+  - Checked every finding in the code: 17 of 18 confirmed; X9 is a records gap.
+  - Fixed and tested:
+    - The guard now counts aliased imports (L1-4).
+    - The Cases verdict title is the verdict words (L1-9).
+    - The plugin is renamed lazy-home-edges (L1-3); the catalogue text and the gate comment are fixed (L1-6, L1-7).
+    - The capture script checks for a seeded Demo before writing (L1-8) and audits Auto-tuning rows (X4).
+    - Standup workload reads "2 escalated · 3 open" (X1).
+    - The hover card's confidence rides with the verdict (X2); the analyst-close card is 12px shorter than at base.
+    - The Case Manager footer shows a swatch and "N awaiting response", and the rails are read once per change of the rows (X3, L1-1).
+    - The Approvals tooltips open on keyboard focus (X6).
+    - An empty urgency is read as "Not urgent" (X7).
+    - Two doc sentences fixed and the corpus regenerated (X5).
+  - Re-cut UIG2's guard hunk as UIG1/merge-followup-guard.patch (L1-2) and trial-applied it: guard 5/5.
+  - Left the L1-5 Console as built (matches Health, UIG1-D12); a backend follow-up and a known-limitations line are handed to REC. X8 stays with the shared ExplainTrigger and is listed for ROADMAP.
+  - Smoothness at the 2,000-case scale on a quiet machine, five alternating pairs: median longest task 0 vs 0, mean 17.0 base vs 11.7 fixed, worst INP 88 base vs 72 fixed. The bound holds.
+  - Auto-tuning: boxes per row 2 to 0, rows 4px shorter.
+  - AS-BUILT updated, with a new section 7 (verdicts, captures, smoothness, gates).
+- Tests:
+  - tsc clean; eslint 0/0 on 53 files; gates pass (430 axes); check:types no drift.
+  - Strict Vitest: 131 related files, 1,773 passed, 1 skipped, no stderr.
+  - Stamped build: entry 310,070 B; bundle-first-paint 37/37.
+  - axe 0 on 21 surfaces in both themes; reduced motion 0.
+  - Knowledge current (1,530 chunks); backend knowledge tests 239 passed.
+  - Dash check 0; spine unchanged.
+- Status: done. Head 2f4fd153, 13 fixer commits, not pushed.
+- Next:
+  - Merge: add the ENTRY-LEDGER row (310,070 B); apply UIG2's patch without its guard hunk, plus UIG1's re-cut; swap RUNNING_TONE and measure the entry again.
+  - REC: take the AS-BUILT 6.2 lines.
+  - Open separate tasks for the backend scheduler-attempt follow-up (L1-5), the Cases search case_number gap, and the Jobs/Inbox progress-bar names.
+
+### 2026-12-23 19:12Z, release browser acceptance agent, 0.2.1 main commit browser receipt (1212b34)
+- Context: REL SPEC section 5.6 step 6 on the third promotion of 0.2.1 into main (`1212b34e`, PR #165, records re-dated to 2026-12-23).
+- Did: built a Stable-stamped Console of the main commit and walked it with `release-walk.mjs` (RECEIPT_STAGE=main, all phases, full sweep) against the seeded Demo and an empty backend; the receipt stays outside the repository.
+- Tests: 44 of 44 interaction checks; 632 sweep loads with 0 overflow, 0 blank, 0 serious or critical axe findings and 0 unexplained errors; badge "v0.2.1 · Stable"; What's new "Released 23 Dec 2026"; entry chunk 318,067 B; Chat route 326,139 B; first paint 34 of 34. An independent verifier gave PASS. Main CI run 51407110385 succeeded (22 of 22 jobs) and Documentation run 51407110356 succeeded.
+- Status: done; the M5 rows stay deferred.
+- Next: the maintainer pushes the annotated `v0.2.1` tag from `1212b34e`.
+
+### 2026-12-23 19:20Z, orchestrator, 0.2.1 promoted a third time to main as 1212b34e; tag commands handed over
+- Context: the 0.2.1 release after the second re-date (REL-D25).
+- Did: #164 (re-date to 2026-12-23) passed CI and merged into Testing as `1d5362b2`; the promotion #165 (head `4432ed09`, tree `16fe06bd`, equal to Testing) passed CI and merged into main as `1212b34e`, whose tree equals Testing's. Main CI and Documentation passed, the browser check passed with an independent verifier, and the tag commands went to the maintainer. An independent records verifier gave PASS on #164, with one optional wording fix ("the re-dates above") carried into the records change after the tag.
+- Tests: `check_version.py` passes in four contexts on the promotion tree; `CI passed` green on #164, #165 and main.
+- Status: waiting on the tag (M4), to be pushed before 24:00 UTC on 2026-12-23.
+- Next: exact-tag CI, the release workflow and Documentation; then the REL-D26 records change on Testing.
+
+### 2026-12-23 19:32Z, R21-RBS fixer, the review of runbook selection parts 2 to 4
+- Context: fix the two reviews of R21-RBS parts 2 to 4 (e5109aaf..981035f4) in the r21-rbs worktree. On resuming, the work tree was clean at 981035f4, so no unfinished work was found.
+- Did:
+  - **Verdicts:** checked all 29 findings; all confirmed.
+  - **Backend:**
+    - Trial eligibility under the other methods: entity-only versions stay trialable (A2); same-family operator techniques count (A9).
+    - The settings save ends trials after the secret clean-up, inside a guard (A6).
+    - AI picks' fact sheet honours the source-techniques switch (A4).
+    - A selection work slot is held until its thread returns (A5).
+    - trials-affected takes ?to= and leaves out trials under that method (A7).
+    - The trial sampler reads the live selection's facts (A8).
+    - No release numbers in comments (A10).
+  - **Console:**
+    - Settings reads the settings again on a confirmed Demo change, and the save patch leaves out an unchanged runbooks.selection (A1).
+    - X1 to X19: focus returns from the details sheet; radios named once; caption and Compare name the saved method; the anchor sits outside the lazy rows; the popover explains the method that chose; the preview marks held-back methods; Compare table layout; forced-colours edge; no ring on sheet titles; edge hover; the checking line; Demo skips the confirm; singular close call; plainer reason; two-decimal plain scores; spoken chip; DemoNotice; plain formula; Other methods frame, no runner-up line and titles.
+  - **Entry chunk:** kept at 310,091 B by reading the editor's method list from method-words instead of config.ts.
+  - **Records:** AS-BUILT section 10 holdout row corrected (A3); section 23 records the review, D-39 to D-42 and the hand-offs.
+  - **Commits:** acab75b2, 76f7ba97, 7c398503, 12c91322, e40994b7, 427751b6, feb0f912, cc0cdf2e, 8afe41ea.
+- Tests:
+  - Backend: the selection, trial, preview, settings and source files all pass; ruff fatal clean.
+  - Console: tsc clean; eslint on changed files clean; gates pass; check:types no drift.
+  - Vitest 275 files, 3,458 tests; the new review-fixes and Settings.demoSelection tests fail on the old code.
+  - bundle-first-paint 37/37 with REQUIRE_DIST_BUILD=1; stamped entry 310,091 B.
+  - Seeded Demo: axe 0 in both themes at both widths; X1, X2, X4 and X5 confirmed live.
+  - Console map unchanged; knowledge current (1,534 chunks); check_docs 102 pages.
+  - Spine diff empty; no dashes added.
+- Status: done.
+- Next:
+  - Orchestrator: rule on RBS-A3 under S5. Either keep Weighted score selectable on the non-independent holdout, or hold it back until a fresh agent writes a second holdout from HOLDOUT-BRIEF.md.
+  - REC: known-limitations line on the holdout; api.md entry for trials-affected ?to= and its 422.
+  - Merge step: full build with docs, docs:check, test:strict and the backend suite.
+
+### 2026-12-23 20:45Z, R21 wave 2 integrator, merge and full gates
+- Context: Round 21 wave 2. Merge SRC part 2, KGD part 2, UIG1, UIG2, RBS parts 2 to 4 and TOUR part 1 into claude/round21 from e5109aaf, apply the merge follow-ups and run the full gates.
+- Did:
+  - Merged all six branches with --no-ff in the set order; every fixer had finished and every worktree was clean.
+  - Resolved the conflicts by keeping both sides' behaviour:
+    - GuideSlot.tsx takes KGD's body (contract C1).
+    - fields.tsx and ConnectionSection.tsx carry SRC's error prop and data-field-key beside KGD's sourceType, patterns and wide span. The field order follows KX-9.
+    - bundle-first-paint keeps all five new cases.
+    - The knowledge manifest was regenerated after each merge.
+  - Applied UIG2's Investigate patch without its guard hunk, then UIG1's re-cut guard patch (5621a122). Swapped RUNNING_TONE for jobState('running').tone (2164c040).
+  - Seam fixes:
+    - bd75d18c: the Browse slot test reads KGD's guides.
+    - 0ed91412: RBS's CaseSelectionFacts pin and the rationale's conditional spread.
+    - 12de7044: AGENTS and HANDOFF count 57 feature routers and name routes_runbook_selection; api.md counts 358 paths and lists the three selection routes.
+  - Measured the entry at every merge step. Wrote docs/research/2026-12-round21/WAVE2.md and the ENTRY-LEDGER rows (6ab6f00a).
+- Tests:
+  - Backend: 18,587 passed, 42 skipped, 0 failed on the merged head. The first run on be88461d had 3 record pin failures, fixed in 12de7044.
+  - test:strict: 12,771 passed, 1 skipped, 1,056 files, 0 failed, no stderr.
+  - bundle-first-paint 41 of 41 on the stamped build (3,897 modules). Stamped entry 309,954 B, 137 B below wave 1.
+  - lint, gates, check:types, docs:check, check_version, check_docs (102 pages), check_ci_contract and every --check generator pass. Corpus at 1,540 chunks.
+  - Ruff fatal set clean. Dash check and spine check clean.
+  - Demo browser checks: KGD 22 of 22 plus the Browse slot by hand; UIG2 readings within budget; axe and reduced motion 0 on every page and overlay.
+- Status: done.
+- Next:
+  - The orchestrator rules on KGD C1, RBS-A3 (S5), UIG2 UX-4, UX-10 and UX-6, and TOUR TX-8 to TX-11.
+  - TOUR part 2 adds the anchors and its gate within 350 B.
+  - RBS's rollback lane step, its idle-machine timings and the forced colours pass are still to do.
+  - REC takes the records hand-offs listed in WAVE2.md section 6.
+
+### 2026-12-23 23:01Z, orchestrator, the 0.2.1 tag was not pushed before the deadline
+- Context: the 0.2.1 promotion to main (1212b34e, #165) waited for the maintainer's annotated v0.2.1 tag before 24:00 UTC on 2026-12-23; the session's proxy refuses tag pushes, so the commands were handed over (REL-D14).
+- Did: checked the remote at 21:00Z and at 23:00Z; no v0.2.1 tag existed. Under REL-D25 the release needs a fresh re-date through Testing and a new promotion; asked the user whether to re-date to 24 December. No tag push was attempted.
+- Tests: none.
+- Status: blocked on the user's decision.
+- Next: on the user's word, re-date through Testing and promote again; after a tag exists, verify it and follow the REL-D26 records.
+
+### 2026-12-24 02:52Z, integration fix track ingest, PERF-1, SEAM-2, SEAM-1 docstring, TST-1 and TST-2
+- Context: Round 21 integration review findings for the ingest track, under SIGNOFF rulings I2 (PERF-1), I3 (SEAM-2, plus the docstring for the refuted SEAM-1) and I8 (TST-1, TST-2), worked on branch r21/int-ingest from f408c29e.
+- Did: Push receivers now normalise each record into its event in one pass through the private generator PayloadReceiver._iter_normalised; the public normalise_ocsf still returns a list. Output is byte-identical on 3,000 records, and per-record CPU at batch 10,000 fell from 72 to 86 us to 42 to 43 us. Test connection C24 now counts what polling holds back. Its profile aggregation is the poll's own held-back count (future_dated_query, per index), each feed keeps only the indices it owns under the poll's rule (ElasticConnector._counts_index), the total sums distinct indices, and overflowed buckets read "at least". The C24 sentences, the Console C24 view, docs/sources/pull.md and docs/operations/troubleshooting.md now say only that. The _count_future docstring now names the poll's concrete-index rule, including what it means on data streams. New pins: the real poll bound is this server's present, and the shipped COUNT_ON_POLL is True, read from a fresh module copy. FIX AS-BUILT gains section 6, "Integration fixes". Commits are 57acc7eb to 0232b78c.
+- Tests: Every new test failed before its fix and passes after it. The liveness peak was 500 before and is at most 2 now. On the three-feed fixture C24 read logs 9 and a total of 12 before; it now reads logs 2, logs-alerts 3 and a total of 5, equal to the poll's count. TST-1 fails with the bound moved 6 h or 30 s later, and TST-2 fails with COUNT_ON_POLL set to False. Targeted backend runs: 464 passed. Ruff fatal checks pass. Console: tsc and eslint are clean, Vitest passes 217 of 217 in src/soc/sources, check_docs passes on 103 pages, the spine diff is empty, and the dash check is clean. build_app_knowledge --check reports drift in the two edited pages, as expected under ruling I9.
+- Status: done.
+- Next: The merge step regenerates the knowledge corpus for the edited docs/sources/pull.md and docs/operations/troubleshooting.md. Optional follow-ups, not taken here: stop parsing the record time twice in generic_to_ocsf, and add a throughput guard test.
+
+### 2026-12-24 02:54Z, Round 21 integration docs track (subagent), Help Center fixes CON-2, CON-3, REC-4, SEC-1, REC-5 and the I4 Help Center half
+- Context: Fix the confirmed Help Center findings of the Round 21 integration review under rulings I7 and I4, on branch r21/int-docs from f408c29e.
+- Did:
+  - CON-2: docs/intelligence/runbooks.md gains a Rule name patterns section (lower-case pattern: prefix, * and ?, case ignored, the first 512 characters, a pattern counts as a rule match, 1 to 200 characters, at most 3 *, at least 4 letters or digits, 20 per runbook, invalid stored patterns never match and are logged at startup, and the 0.2.1 rollback note), a limits row and the Worth checking warnings. docs/reference/api.md's validate row names warnings with shared_rule and duplicates_builtin.
+  - I4 (CON-4, EXP-3, REC-2): runbooks.md and configuration.md say that while Rules is the only method no save changes it. The trial-ending save and the Demo session sentence apply only once another method can be chosen, and Settings shows a method's fields only under a method that uses them.
+  - SEC-1 and REC-5: tours.md and USAGE.md say the offer and its switch are saved without an audit row, a tour sends no query of its own, and the pages it opens read what they always read (case events, the Logs search).
+  - REC-4: seven sentences that follow the source version now name 0.2.2, and test_release_version_guards.py guards them and the TLSOC_VERSION defaults.
+  - CON-3: docs/operations/upgrades.md gains "Changes made for 0.2.2" (selection_facts, the abuse.ch key, the poll bound, the PostgreSQL drain, push severity read once, time-less push records, OpenSearch and Wazuh not readable yet, Teams format, runbooks.selection and pattern rules, tours) and "Rolling back from 0.2.2".
+  - New backend/tests/test_round21_help_center_docs.py (18 tests) ties each page to the code constants and behaviour it states.
+- Tests: Each new test failed on the old pages and passed on the new ones. 661 docs-reading backend tests passed. Ruff fatal set clean. check_docs passed (103 pages), check_version passed, the MkDocs bundle built and checked clean, and 11 Vitest tests passed. Spine diff and dash check empty. The knowledge corpus is stale and left for the merge step under I9.
+- Status: done; five commits, bcf87297 to 884a7a79.
+- Next:
+  - The merge step regenerates the knowledge corpus.
+  - The Console track lands I4 in SelectionCards and method-words and adds CONTROL_HELP and DEMO_NOTICE to the RBS section 39 list.
+  - The records step updates the bootstrap rehearsal lines of docs/development/testing.md for 0.2.2 and adds the sev track's 422 rule to the 0.2.2 upgrade section if it merges.
+  - Triage the case-insensitive pattern chip seam in AppliesWhenEditor.tsx.
+
+### 2026-12-24 03:00Z, INT track sev fixer, preset severity bands, never both, and the TST-4 skips
+- Context: Integration ruling I1 (CON-1, SAFE-1, REC-1 as one cluster) and I8 (TST-4) on the Round 21 tree, worktree r21-int-sev from f408c29e.
+- Did:
+  - Re-based the Suricata, Google Cloud, Azure and Check Point severity value maps onto the scores a push event is stored at (10 Low, 30 Medium, 50 High, 75 and 90 Critical). Check Point's CEF numbers follow the CEF scale's names. Each vendor level now reads as the band of its own name, and a vendor Medium no longer fires the default routing severity signal.
+  - Corrected the Suricata and Check Point warnings to what is read.
+  - Gave each parse preview event the product `level` from its stored score, and made Check the mapping show that band, with a stored-score fallback for an older server.
+  - Added refuse_severity_map_with_ladder: create, update, PUT /api/settings and the parse preview answer 422 source_severity_map_invalid with a plain sentence when a source would hold severity values and a ladder maximum together.
+  - The Severity section disables the ladder field beside severity values, with one sentence saying why, and Remove enables it.
+  - Corrected feeds-mapping, presets, http-syslog and the API error row, including that nothing pushed reads Info and that a ladder of 10 reads CEF 7 and 8 as Critical; "so High reads as High" is gone. Added an Integration fixes note and a corrected known limitation to SRC AS-BUILT.
+  - Replaced TST-4's three presence-keyed skips with hard assertions.
+- Tests:
+  - New test_preset_severity_bands: 45 tests, 30 failing before and all passing after.
+  - Six new refuse-both upsert tests: 5 failing before, all passing after.
+  - Two new Vitest files: 8 and 1 failing before, all passing after.
+  - TST-4: with the files moved, the old tests report 3 skipped and the new ones 3 failed.
+  - Targeted backend run: 598 passed. Ruff fatal clean. check_docs passed (103 pages).
+  - Console: tsc clean, eslint 0 problems, sources Vitest 249 passed, guard tests 74 passed.
+  - Spine diff empty. Dash check clean.
+  - The knowledge corpus check is stale only from the docs edits, as ruling I9 expects.
+- Status: done; five commits on r21/int-sev, head 53ae3a5a, not pushed.
+- Next:
+  - The merge step regenerates the knowledge corpus and Console map.
+  - The docs track adds `level` to the parse-preview row of reference/api.md and scopes the USAGE.md ladder paragraph to sources without severity values.
+  - S20 (storing a push event's projected value) stays in ROADMAP for the CEF ladder readings.
+
+### 2026-12-24 03:14Z, ingest track second-round fixer, C24 overflow wording, C8 pointer and data stream docs
+- Context: Round 21 integration fixes, track ingest (rulings I2, I3 and I8). The verifier confirmed PERF-1, SEAM-2, SEAM-1, TST-1 and TST-2 fixed, and raised three new problems in the C24 change: V-INGEST-1, V-INGEST-2 and V-INGEST-3.
+- Did:
+  - V-INGEST-1 (9fcc6598): C24's overflow branch now says the 100 indices counted all belong to another feed or to an ignored one, so polling may hold back events that are not counted here. The Console's C24 view reads "none counted, some may be held" and draws the per-feed table instead of a flat 0 when at_least is set.
+  - V-INGEST-2 (6d231018): C8 now says "Future-dated events counts the ones polling holds back", which stays true when C24 counts only what polling reads.
+  - V-INGEST-3 (09825060): docs/sources/pull.md and docs/operations/troubleshooting.md now say that on a data stream polling reads an ignored feed's carve-out and C24 counts it, with links to the known limitation and to Polling and cursors.
+  - d4ce9265: FIX AS-BUILT section 6 gains a "Second round" subsection.
+  - Each fix has a test that failed before it: the backend overflow fixture, the Console zero with at_least case, the C8 and C24 pair on scope and carve-out fixtures, and the Help Center paragraph pin.
+- Tests:
+  - test_source_test_checks: 109 passed.
+  - Track set of 22 files: 463 passed.
+  - Other referencing files: 117 passed, 7 skipped.
+  - test_app_knowledge: 228 passed.
+  - Ruff fatal set clean. Spine diff against dfbcd6bf is empty, and the dash grep is empty.
+  - Console: tsc 0, eslint 0, Vitest on sources/test plus 8 copy and grammar guards 163 of 163.
+  - check_docs passed (103 pages). build_app_knowledge --check shows the expected I9 drift on the two edited pages.
+- Status: done; worktree clean at d4ce9265 on r21/int-ingest, not pushed.
+- Next: the merge step regenerates the knowledge corpus and manifest (I9). Optionally decide whether the source page's held-back row should mention a poll count of 0 with at_least set, which it currently does not draw.
+
+### 2026-12-24 03:21Z, Round 21 integration docs track second-round fixer, REC-4 remainder and the second review's copy fixes
+- Context: The verifier of the docs track (I7) marked REC-4 partly fixed and raised V-DOCS-1 (more Help Center sentences still named 0.2.1 as the source version), V-DOCS-2 (the similarity fields also show under AI picks; the startup log counts only patterns outside the bounds) and the SEC-1 copy nits (the Search logs tour; the events read needs sources:read).
+- Did:
+  - Three commits on r21/int-docs: 33fa4f08, 2b416212 and 52c3b648.
+  - runbooks.md now names the methods that show the similarity fields, and says what matching keeps and what the startup log counts.
+  - tours.md and USAGE.md name the Search logs tour, and say an opened case reads its events only with sources:read.
+  - These pages now name 0.2.2: configuration, api, compatibility, deployment, screenshots, and the health examples in TROUBLESHOOTING, RUNBOOK and USAGE. The glossary gains a 0.2.2 row for this source and keeps 0.2.1 as the current release.
+  - test_release_version_guards.py: SOURCE_VERSION_SENTENCES gains 15 sentences, plus a shape scan over docs/ and a glossary test. test_round21_help_center_docs.py gains or rewrites three tests that read fieldsFor, the tour catalogue and CaseDetail.
+- Tests:
+  - Each new test failed on the old pages and passes now.
+  - help_center_docs 20 passed; version_guards 121 passed; the 32 docs-reading files 987 passed, 7 skipped; 4 round 21 tour and selection files 122 passed.
+  - ruff clean, check_docs passed (103 pages), check_version consistent, strict MkDocs bundle built.
+  - The knowledge --check is stale only from the doc edits, as expected under I9. The spine diff and the dash check are empty.
+- Status: done for this track's scope.
+- Next:
+  - The merge step regenerates the knowledge corpus.
+  - The records step updates docs/HANDOFF.md:365.
+  - Someone assigns the root README.md:651 and INSTALL.md:685, :1216 and :1220 version lines.
+  - Decide whether compatibility.md's "three pull connectors" sentence should say that OpenSearch and Wazuh cannot be read yet.
+
+### 2026-12-24 03:29Z, INT console track (Claude), integration review fixes CON-4, EXP-3, REC-2, EXP-1, EXP-2, EXP-4, TST-3 and W22
+- Context: Round 21 integration review, console track under rulings I4 (Console half), I5 and I6, plus SIGNOFF W22, in worktree r21-int-console from f408c29e.
+- Did:
+  - I4: Settings shows the trial-ending sentence and the Demo notice only while another selection method can be chosen. With Rules alone it says "Rules is the only method in this release, and Compare methods shows what the others would choose." CONTROL_HELP was split; RBS AS-BUILT section 39 lists the strings.
+  - EXP-1: a source field's key guide is titled one level under its section (h3 on the source page).
+  - EXP-2: a source page opened by its address continues the route wait through a page outline (RegionLoadingState in the Suspense fallback and the loading branch); measure-loading.mjs gains the source page route.
+  - EXP-4: the open Case Manager row's edge is 4px Highlight in forced colours.
+  - W22: the bell popover's job bars are named like their status and its title is an h2.
+  - I5: the chat tour's first step points at the conversation title band, which is drawn visible while the chat layout is pending. The composer anchor was dropped, since the dock moves 444 px at 1440 when the layout resolves. A rendered first-step test now holds W10 on Case Manager, Chat, Logs, Sources, Runbooks and Hunts.
+  - Records: TOUR AS-BUILT Integration fixes note and an ENTRY-LEDGER INT row.
+- Tests:
+  - Every fix failed before and passed after in targeted vitest.
+  - Strict runner over the touched areas: 973 files, 11,514 passed, 1 skipped. Its one stderr block is a pre-existing flaky act() warning in InvestigationReads.test.tsx, an untouched file.
+  - tsc and eslint clean; npm run gates passed (contrast on 430 axes).
+  - Stamped entry 310,261 B against 310,220 B (+41 B, W22's, inside 96 B); bundle-first-paint 43/43.
+  - Seeded Demo axe 0 on every fixed surface in light and dark (bell checked with Demo off); forced colours checked; ruff clean.
+  - Dash and spine checks clean.
+- Status: done; 7 commits on r21/int-console, not pushed.
+- Next:
+  - The merge step regenerates the knowledge corpus and the Console map.
+  - The docs track qualifies runbooks.md and configuration.md (I4).
+  - Optional: swap OverviewTab's "Loading insights" to RegionLoadingState.
+  - Someone owning casedetail/reads should settle the flaky InvestigationReads act() warning.
+
+### 2026-12-24 03:33Z, integration fixer (track sev, second round), a source already holding both severity values and a ladder maximum is left as it is
+
+- Context: The verifier confirmed CON-1, SAFE-1, REC-1 and TST-4 fixed on r21/int-sev at 53ae3a5a. It found three new problems under ruling I1:
+  - NP-1: the strict never-both rule blocked every settings save, toggle and preview of a source that already held both, which a rollback to 0.2.0 can write.
+  - NP-2: pages outside the track disagree with the new API.
+  - NP-3: the Check Point CEF wording gave the product's word to the CEF scale.
+- Did:
+  - 9254395a (NP-1): the refusal now applies only to a write that gives a source both, or that changes either value or the type, against the stored copy. On PUT /api/settings it names the source. The parse preview reads a saved source as it stands. The Severity section keeps a held-over ladder enabled, with one sentence, so it can be cleared.
+  - f56183bf (NP-3): the warning and the presets page say 9 and 10 are Very-High on the CEF scale and read Critical.
+  - 07d12291: updated feeds-mapping.md, the api.md 422 row and the SRC AS-BUILT (second-round fix, known limitation, what is left).
+- Tests:
+  - Fail-before then pass-after: NP-1 server 4 failed, then 42 passed; NP-1 Console 1 failed, then 4 passed; NP-3 1 failed, then passing.
+  - Backend: 203 and 624 passed.
+  - Vitest: 316 and 75 passed. tsc and eslint clean.
+  - Ruff and check_docs pass. The spine and dash checks are empty.
+  - The knowledge corpus is stale only for the three source pages, as expected under I9.
+- Status: done within scope.
+- Next: the merge step regenerates the corpus and Console map. The docs track or the merge step adds `level` to the api.md parse-preview row and limits the USAGE.md ladder advice to sources without severity values. A later ruling can add a repair on load (config.py or ocsf/ecs.py) for a source already holding both.
+
+### 2026-12-24 04:10Z, INT console track second fixer, chat tour rings what its copy says (V-CON-1)
+- Context: Second round fixer for the INT console track. The verifier marked CON-4, EXP-3, REC-2, EXP-1, EXP-2, EXP-4, TST-3 and W22 fixed. It confirmed two new problems: V-CON-1 (the chat tour's "Ask in plain language" ringed the title band, not the composer) and V-CON-2 (two "Pictures" regions in KeyGuidePanel give axe landmark-unique, a problem that predates the track).
+- Did: Commit 74e55f4b splits the chat tour's first step.
+  - A new step chat.conversation stays on chat.title ("This conversation", plus the read-only sentence). It is drawn visible while the chat layout is pending, so I5 and W10 hold.
+  - chat.ask goes back to chat.composer ("Ask in plain language", plus the evidence sentence), with data-tour back on the composer frame. The anchor contract test lists chat.composer again.
+  - A fallback was rejected: fallbacks start 300 ms into the wait, so the first step would not resolve at once.
+  - A rendered case in first-step.render.test.tsx lets the layout settle and asserts each ring matches its copy.
+  - TOUR AS-BUILT Integration fixes and the ENTRY-LEDGER INT row are updated.
+  - V-CON-2 is reported, not fixed: KeyGuidePanel.tsx is outside the track's scope.
+- Tests:
+  - The new case failed before the fix (1 failed, 8 passed) and passes after (9/9, stable over 3 runs).
+  - Tours: 234 passed.
+  - Strict runner: 92 files with 954 passed, and 28 files with 415 passed, no stderr.
+  - tsc and eslint clean.
+  - Full stamped build: entry 310,261 B unchanged; TourHost 40,626 B to 40,801 B.
+  - bundle-first-paint with REQUIRE_DIST_BUILD=1: 43/43.
+  - Ruff clean, spine diff empty, dash check empty.
+  - Seeded Demo, 1440 and 390, light and dark (theme set explicitly): step 1 at 298 to 321 ms while pending with one ring position; step 2 ringed the composer; axe 0.
+- Status: done for V-CON-1; V-CON-2 left for the key guides owner.
+- Next: The merge step regenerates the Console map and knowledge corpus if needed (I9; the tour copy is not in them). REC updates the W21 known limitation figure to 40,801 B and notes the six-step chat tour. Someone who owns key-guides fixes V-CON-2 with unique region names and an axe test with two guides open.
+
+### 2026-12-24 04:29Z, INT console track verifier round 2, chat tour split and track findings verified
+- Context: Adversarial verification of r21/int-console at 74e55f4b, covering CON-4, EXP-3, REC-2, EXP-1, EXP-2, EXP-4, TST-3, W22, V-CON-1 and V-CON-2.
+- Did:
+  - Checked the full diff f408c29e..HEAD.
+  - Ran every new test with its fix reverted, then restored the fix.
+  - Ran a stamped build and bundle-first-paint.
+  - Ran seeded Demo checks in both themes, including Next pressed while the chat layout is pending and the tour with a conversation open.
+- Tests:
+  - 97 targeted plus 1,123 strict Vitest passed; tsc, eslint and ruff clean.
+  - Entry 310,261 B; TourHost 40,801 B; bundle-first-paint 43/43.
+  - Spine and dash checks empty.
+- Status:
+  - Fixed: CON-4, EXP-3, REC-2, EXP-1, EXP-2, EXP-4, TST-3, W22, V-CON-1.
+  - V-CON-2 not fixed: it predates this work and is outside the track's scope.
+  - One minor records item: the W21 TourHost figure is now 40,801 B.
+- Next:
+  - REC records 40,801 B, or the merged figure, for TourHost.
+  - A key-guides owner fixes V-CON-2 (landmark-unique on two Pictures regions) or it goes to ROADMAP.
+  - The merge step regenerates the knowledge corpus, the Console map and the generated types per I9.
+
+### 2026-12-24 05:58Z, INT integrator, four fix tracks merged into claude/round21, full gates and the integration note
+
+- Context: Merge the INT fix tracks (ingest, sev, docs, console) into claude/round21 from f408c29e, regenerate the generated files, run the full gates on the merged head, and write INT.md and the entry ledger row. An earlier attempt was interrupted after the merges, the corpus regeneration and both seam fixes. I checked each of those commits before relying on it and did not repeat them.
+- Did:
+  - Merges, with no conflicts: b7b6a7bc (ingest), 801e494f (sev), bf001327 (docs), bfaa69e1 (console).
+  - b3afd4da: knowledge corpus regenerated (1,562 chunks). The Console map, generated types and release notes needed no change.
+  - Seam a82d9b16: the API reference and the usage guide now say what the severity API does (NP-2's leftovers and NEW-2).
+  - Seam 89b8aeba: the Runbooks settings axe case waits for its lazy rows, which removed the act warnings from the strict run's stderr.
+  - Reran the full backend suite on 89b8aeba after the first run was cut off at 89 percent.
+  - Reran lint, gates, check:types, docs:check and bundle-first-paint on the head.
+  - Corrected the INT.md draft: the tally is 4 major and 16 minor, the gate provenance is stated, and the ingest verdict wording says what this step actually had.
+  - Committed INT.md and the ENTRY-LEDGER row in 4fca531d.
+- Tests:
+  - Backend: 18,815 passed, 42 skipped of 18,857, 0 failed.
+  - Selection gate: 707 passed. Rollback lane: 64 passed. Ruff: clean.
+  - Console: test:strict 12,950 passed in 1,078 files, nothing on stderr. Lint 0. All design gates passed. check:types no drift (358 paths). bundle-first-paint 43 of 43.
+  - Stamped entry: 310,261 B.
+  - check_version, check_docs (103 pages), check_ci_contract and every --check generator pass.
+  - Dash check 0. Spine diff empty.
+- Status: done. Not pushed.
+- Next: REC writes the release records from INT.md section 8. Rulings are needed on NEW-1 and on the NP-1 repair on load. REC also copies the ingest, docs and console second verifiers' verdicts, adds the listed known limitations and ROADMAP items, and indexes the research folder's README (I10).
+
+### 2026-12-24 06:16Z, INT lanes runner, the W23 lanes on the merged Round 21 tree
+- Context: SIGNOFF W23 asks INT to run the lanes wave 3 did not: the PostgreSQL acceptance lane against a local PostgreSQL 16, the verdict stability gate, the rollback lane's two scenarios, and any other offline ci.yml lane Round 21 touched. They ran on the merged tree at 4fca531d.
+- Did: Started a scratch PostgreSQL 16.15 cluster on a loopback port with the job's role and database, run as a mapped unprivileged user, plus a scratch Redis on another port, and stopped both afterwards. Ran the postgres-redis boot step and its five acceptance modules with POSTGRES_TEST_DB_URL, the verdict stability gate, the rollback lane's unit tests and both scenarios, the hunt evaluation gate, the deploy and updater contracts, the workflow and shell contracts (ShellCheck 0.10.0, actionlint v1.7.7), ruff 0.12.5, the version contract, the docs lane with the pinned MkDocs toolchain, the backend package build with its install check, and the SQLite startup smoke. Added section 9 "Lanes" to docs/research/2026-12-round21/INT.md and committed it as a20b149a; no code changed.
+- Tests: PostgreSQL boot ready with the expected document, failing only on the pgvector extension count; acceptance 29 of 31 passed with 0 skipped, both failures asserting pgvector, which this sandbox lacks; with those two deselected the job's report check passes (29 tests). Verdict gate 7 passed. Rollback unit tests 64 OK; both scenarios passed with 74 ok lines (pinned v0.2.0 and self-forward). Hunt gate 159 passed, 0 skipped. Updater 109 OK. CI policy check passed and its 84 tests OK; actionlint reports nothing; bash -n clean on 4 scripts; ruff 0.12.5 clean. check_version consistent. Docs: 103 pages; 17, 5, 24 and 46 tests OK; corpus, release notes, hunt use cases and key guides current; bundle built and checked. Wheel holds 494 files and imports as 0.2.2 with 57 feature routers; smoke ready. Dash check clean; spine unchanged since dfbcd6bf.
+- Status: done; no lane exposed a defect. Not green here: the four pgvector-dependent tests (two fail, two pass without reaching the pgvector query), which CI's pgvector image must cover. Not run: Bash 3.2 bootstrap, the image builds, the idle-machine timings, the browser checks.
+- Next: CI on the pull request is the binding evidence for the pgvector tests and the image builds. REC should reconcile INT.md section 6, which records one breadcrumb warning from the knowledge check where five print, and should index section 9.
+
+### 2026-12-24 07:31Z, INT browser track, browser checks and idle timings on the merged Round 21 tree
+- Context: SIGNOFF W23 asks INT to run what wave 3 did not. This track ran the browser checks and the idle-machine timings on the merged round tree `a20b149a`, on a stamped build served with vite preview beside a seeded Demo started from the round worktree.
+- Did: Built the Console with vite build, stamped as CI builds it (3,907 modules, entry 310,261 B). Ran measure-smoothness for axe and reduced motion in both themes, measure-tours at 1440 and 390 in both themes, check-guides in both themes and with --cls, measure-loading at 1440 and 390 in both themes, and measure-smoothness with five runs in both themes plus the 2,000-case scale column. Measured RBS D-20 again on the idle machine with a scratch script on the CI test's 212-runbook catalogue. Found and fixed Chat's first-load layout shift at phone width: while the conversation list is unread, the start stack's body now lays out the hidden grid reserve and the two-line capability line, so the greeting does not jump 376 px when the cards' read starts (`3d125c18`, with start-reserve.read-pending.test.tsx). Recorded every figure and every budget that reads over in INT.md section 10 and a 0 B ledger row (`f07c089d`).
+- Tests: axe 0 on 34 pages and 12 overlays and reduced motion 0 on 34 pages and 3 overlays, both themes. Tours 28 runs, 144 steps, 0 failures, all extra checks passing. Key guides 22 of 22, worst layout shift 0.022. Loading language: every budget passes at 1440; at 390 Chat read 0.248 and 0.244, now 0.002 after the fix. Timing: one reading over, Cases light route header 104 against 100, then 90, 84 and 83 on repeats; the scale column passes. D-20: per case p95 6.7 ms against 4 ms, Settings Compare 3.6 to 3.7 s against 3 s, match preview 3.3 s against 2.5 s; the four CI perf tests pass. New Vitest case fails before the fix and passes after. The chat folder (173 files, 2,549 tests), the copy guards, tsc and eslint pass. Spine diff against dfbcd6bf empty, dash check clean.
+- Status: done. Image builds not run (registries blocked). All processes I started are stopped. Nothing pushed.
+- Next: REC should reword the D-20 known limitation to say the targets are missed on an idle machine too, rule on the Explain hover card's axe region finding (known limitation or ROADMAP), and treat UIL AS-BUILT's Chat at phone width note as superseded by INT.md section 10.4.
+
+### 2026-12-24 07:56Z, sev2 track (rulings I11 and I12), a source holding severity values reads by them and the Severity section reads the stored source
+- Context: SIGNOFF rulings I11 (NEW-1) and I12 (NP-1) on what INT.md section 8 left open. A source an earlier build, or 0.2.0 after a rollback, saved with both severity values and a ladder maximum had its events stored Critical. The Severity section latched its held-both state for the section's life and kept it through a save.
+- Did:
+  - engine/priority.py: added reads_by_severity_values (a receiver type holding a usable severity value map). declared_severity_scale_max, the native-ladder half of the one resolver severity_scale_max_for_source, returns the default ceiling for such a source. That half is where the normaliser reads a pushed value, so every reader of the stored score now reads each value's own band. No stored configuration is rewritten and nothing is repaired on load. Every caller of the resolver was checked and is recorded in SRC/AS-BUILT.md.
+  - SeveritySection takes the stored source and reads its ladder and values on every render. It shows the held sentence ("ignored while severity values are set") with one Clear control only while the field holds the stored value, says any other value is refused at save, and reads an empty field as it should.
+  - docs/sources/feeds-mapping.md and SRC/AS-BUILT.md (section 8 limitation and an I11 and I12 note) updated.
+  - Commits 992d2331, dd18d41d, 46a411ec, 55de3bd0 on r21/p2-sev.
+- Tests:
+  - Held-both probe: 30 of 38 preset keys read another band before, 0 after.
+  - New backend cases: 42 fail before and pass after. test_preset_severity_bands 93 passed; related backend batches 1072, 331 and 399 passed. Pull and unusable-map pins are unchanged.
+  - Vitest SeveritySection: 9 passed, of which 6 new fail on the old section. Strict sources suite 262 passed; guards 74 passed.
+  - tsc, eslint and ruff clean. Spine diff empty. Dash check empty.
+  - The knowledge check reports a stale corpus only because the feeds page changed (left for the merge step, I9).
+- Status: done
+- Next:
+  - The merge step regenerates the knowledge corpus and Console map.
+  - REC rewords the held-both known limitation (the source reads by its severity values; only events it stored before keep their level) and drops the repair-on-load ROADMAP item, which I12 rules out.
+
+### 2026-12-24 08:12Z, verifier sev round 1 (rulings I11 and I12), a source holding both reads by its values and the Severity section reads the stored source
+- Context: adversarial verification of track sev2 (r21/p2-sev, commits 992d2331, dd18d41d, 46a411ec, 55de3bd0) against SIGNOFF rulings I11 and I12.
+- Did: re-ran the new tests and checked the fail-before both with the gate alone reverted and with the old Console section. Checked every caller of the ceiling resolver, the push normalisation paths, the save and preview rules, the Console copy against the API and the Help Center, and the pins for pull sources and receivers without a map. Found two minor new problems: the parse preview of a draft that removes the values from a held-both source now reads the ladder as ignored (API only), and a stale Severity sentence between a save and the source list reload.
+- Tests: backend 135, 908, 396 and 260 passed; gate-only revert 43 failed. Vitest 9 passed, old section 6 failed; sources 238 and guards 74 passed. tsc, eslint and ruff clean. Dash and spine checks empty.
+- Status: I11 fixed, I12 fixed; NEW-SEV-1 and NEW-SEV-2 are open, both minor.
+- Next: fix NEW-SEV-1 in receiver_test.parse_preview (read the saved source with the merged draft config) with a test. Fix NEW-SEV-2 by passing the saved response to the section until the list reload lands, and make PageHarness defer the stored update.
+
+### 2026-12-24 08:22Z, sev2 second-round worker (r21/p2-sev), NEW-SEV-1 and NEW-SEV-2 after rulings I11 and I12
+- Context: the verifier confirmed I11 and I12 fixed on r21/p2-sev and found two minor new problems. NEW-SEV-1: a parse preview by source id of a draft that removes the severity values from a source holding both ignored the ladder (Low where the saved draft reads Critical). NEW-SEV-2: between a save and the source list reload, the Severity section read the source from before the save.
+- Did: engine/receiver_test.parse_preview now reads a copy of the saved source carrying the draft's config when the request names no ladder maximum, so reads_by_severity_values follows the draft (f2e1686e). ConfigurationTab hands the Severity section the source the save returned while the page's list still shows the one from before it, the same object or the same updated_at, which also covers a failed reload (9ceecced). SRC AS-BUILT gains a bullet on both follow-ups (4d0bbb67). No stored configuration is rewritten and the spine is untouched.
+- Tests: the new backend test failed before (('low', 1) against ('critical', 4)) and passes after. The preview and preset files read 153 passed. The track's 52-file backend batch reads 1282 passed and the docs tests 306 passed. Vitest SeveritySection had 2 failed before and 10 passed after; src/soc/sources reads 239 passed and the guards 74 passed. tsc, eslint and ruff are clean, check_docs passes 103 pages, and the knowledge check is stale only from the feeds-mapping change (I9). The dash and spine checks are clean.
+- Status: done; I11, I12, NEW-SEV-1 and NEW-SEV-2 fixed on r21/p2-sev at 4d0bbb67, not pushed.
+- Next: merge r21/p2-sev and regenerate the knowledge corpus. The source page's "Unsaved changes" line in the same reload window predates I11 and is left as it is (recorded in SRC AS-BUILT).
+
+### 2026-12-24 08:42Z, sev adversarial verifier round 2 (r21/p2-sev), I11 and I12 at 4d0bbb67
+- Context: verified the sev track's rulings I11 and I12 and the follow-ups NEW-SEV-1 and NEW-SEV-2 on r21/p2-sev against 08248fa4.
+- Did: read the full diff and checked every caller of the per-source ceiling resolver and its alias. Re-ran the worker's tests and reverted each fix in a scratch copy to confirm its tests fail. Wrote my own behaviour-only probes: 30 of 38 preset keys read the wrong band before and none after; pull sources and receivers without a usable map are unchanged; through the ingest route a held-both Suricata source stored 90/90/90 before and 50/30/10 after; a draft preview matches real ingest after the save. Checked the Severity section in a real browser against a held-both source written into Preferences.
+- Tests: backend 153, 1282 and 306 passed; the behaviour probe failed 34 before and passed 45 after; the NEW-SEV-1 test failed before and passes after. Vitest SeveritySection had 10 passed, 7 failed against the old section and 2 failed against the old tab; src/soc/sources read 239 passed and the guards 74 passed. tsc, eslint, ruff and check_docs are clean; knowledge is stale only from the feeds-mapping change (I9). The spine and dash checks are clean.
+- Status: I11 fixed, I12 fixed. Two minor new problems: the tab tests' section() helper scopes to document.body because the section id is source-section-severity; the Console reads any numeric map as severity values where the server needs a usable map.
+- Next: fix the two minors or record them, then merge r21/p2-sev and regenerate the knowledge corpus; REC rewords the INT.md section 8 NP-1 limitation and withdraws the repair-on-load ROADMAP item as the SRC AS-BUILT note says.
+
+### 2026-12-24 08:45Z, I13 performance track, runbook selection within SPEC 11 targets with no output changed
+- Context: SIGNOFF I13 (RBS D-20) asked to bring the selection code within SPEC 11's design targets on an idle machine without moving any pick, score, explanation, reason, record, ordering, Compare row or match preview count, and to commit the measuring script.
+- Did: Pinned a SHA-256 digest of 13,246 selection outputs computed from the 08248fa4 code (runbook_selection_digest.py, test_round21_selection_identity.py), then optimised the engine. A weakly keyed DefinitionCache in runbook_match holds each runbook's CompiledCriteria; Rules decides from it and evaluates in full only the runbooks that match. _SelectionRunbook in runbook_select holds what B, C and D read. _prepare looks each runbook up once, leaves members that cannot be gated unscored, searches technique factors only when a base or tactic is shared, and scores BM25 by set intersection for gated members only. select_all shares B and C with D. Added test_round21_selection_cache.py (11 tests), scripts/measure_runbook_selection.py, the weakref entry in the matcher's purity guard (D-52), and RBS AS-BUILT sections 40 to 42. No change to the routes or the catalogue.
+- Tests: digest unchanged on every commit; scratch differential against the 08248fa4 code showed 0 differences in 13,246 records and in 1,324 internal views; G1 to G11 read exactly as AS-BUILT sections 33 and 34. 795 passed in the named selection files; 3,241 passed and 3 skipped in every file touching selection; 1,333 passed in the other runbook, pipeline, trial and Demo files; ruff clean; spine unchanged; no dashes. Idle machine, load 0.46 to 0.88: select_all p95 6.77 to 6.80 ms became 2.22 to 2.27 ms; Rules 2.38 to 2.41 ms became 0.23 to 0.24 ms; Settings Compare 3.47 to 3.56 s became 1.21 to 1.30 s; match preview 3.14 to 3.28 s became 1.01 to 1.03 s. Every target is met.
+- Status: done on r21/p2-perf at 966a459b.
+- Next: the merge step runs the full backend suite. REC removes the D-20 known limitation and can list the new script and digest helper in AGENTS.md. The orchestrator decides whether gc.freeze() after start-up goes to ROADMAP; the event loop gap on a large heap is the garbage collector's full pass, the same before and after.
+
+### 2026-12-24 09:11Z, I13 perf verifier round 1, selection performance holds with outputs identical
+- Context: adversarial verification of track perf (SIGNOFF I13, RBS D-20) at r21/p2-perf 966a459b.
+- Did: confirmed the pinned digest comes from the 08248fa4 code and moves under a one-character tie-break change; ran an independent 11,807-record differential (other seeds, operator copies replacing built-ins, trial catalogues, odd patterns, the Demo overlay, empty inputs, ungated members through ai_structural, previews and Compare, cache reassignment, version, removal and churn scenarios), byte-identical old and new; ran a thread stress with tiny cache bounds (0 mismatches); reran G1 to G11 on both trees (identical, equal to AS-BUILT section 33); measured before and after on an idle machine.
+- Tests: 1069 passed in the named selection files; 3169 passed and 1 skipped in 85 broader files; cache tests 9 of 11 fail on 08248fa4 and 11 pass on HEAD; ruff clean; spine unchanged; no dashes. Warm select_all p95 6.64 to 6.69 ms became 2.19 to 2.22 ms; Settings Compare 3.45 to 3.70 s became 1.21 to 1.23 s; match preview 3.24 to 3.30 s became 1.02 to 1.12 s.
+- Status: I13 outputs identical, targets and gate unchanged: all fixed. Three minor findings: the cold-cache select_all is 9.6 ms against 6.7 ms before; the in-place mutation invariant is unrecorded in AS-BUILT; D-52 scope, the red intermediate commit and the lock-free design need the orchestrator's ruling.
+- Next: the orchestrator rules on PERF-V3 (D-52 and the lock) and decides whether AS-BUILT records the cold figure and the immutability invariant before merge.
+
+### 2026-12-24 09:50Z, perf track second-round worker, I13 verifier findings PERF-V1 to PERF-V3
+- Context: Ruling I13 (RBS D-20) second round on r21/p2-perf. The verifier marked the three I13 items fixed and raised PERF-V1 (cold cache slower than before, because the compiled caches were keyed by object only), PERF-V2 (an in-place list edit served a stale compiled form) and PERF-V3 (process: D-52 out of scope, a red intermediate commit, lock-free caches).
+- Did: 964700a1 makes DefinitionCache keep copies of the lists it read and compare by value (PERF-V2). 2da68502 adds a bounded content-keyed table (by_content, 1,024 contents) to both production caches, read-only shared document counts, guard tests that hold each build's reads to its snapshot, and four decoded-again and first-sight rows in scripts/measure_runbook_selection.py (PERF-V1). 9cb7290b adds RBS AS-BUILT section 43 with D-56 (caches stay lock-free, because a lock needs threading in the matcher's purity guard, outside this track) and D-57 (equal content shares one compiled form). No change to the corpus, holdouts, pins, thresholds, routes, catalogue or test_runbook_model.py.
+- Tests: Named selection files 1,084 passed. Broad 85-file set plus route auth 3,184 passed, 1 skipped. The 15 new cache tests fail before their fixes (11 in-place cases on 966a459b; the reload test on 964700a1 with (705, 493) == (493, 281)) and pass after. Digest 8623d544 unchanged. The verifier's differential (11,807 records) is byte-identical to 08248fa4. The gate script output is unchanged. Thread stress shows 0 mismatches. A catalogue decoded again now reads select_all 2.70 to 2.78 ms p50 (7.0 before I13, 9.2 in the first round), and every SPEC 11 target still holds. Ruff fatal rules clean, spine diff empty, no dashes.
+- Status: done for PERF-V1 and PERF-V2. PERF-V3 is reported for the orchestrator.
+- Next: The orchestrator ratifies D-52 and D-56, or allows threading in the purity guard and adds the lock as section 43 describes, and optionally squashes ba014fd9 into 3a4f3f3c at merge. REC: section 42's hand-offs stand.
+
+### 2026-12-24 10:33Z, perf verifier round 2, I13 second-round verification on r21/p2-perf
+- Context: verified the perf track's second round (964700a1, 2da68502, 9cb7290b) against ruling I13 and the first verifier's PERF-V1 to PERF-V3.
+- Did: ran my own differential on 08248fa4 and HEAD over new inputs: content twins, one-field variants, trial catalogues, empty inputs, in-place edits, decodes, versions, removals, address reuse, floods, Compare and the preview, plus 4,812 live runbooks. Ran a thread stress at normal and tiny bounds, my own G1 to G11 script, and my own timings with and without the collector. Reproduced fail-before and pass-after for the new tests on 966a459b and 964700a1.
+- Tests: 1,084 named passed. 2,674 passed and 1 skipped in the realistic order. Differential 7,149 records identical, big catalogue identical, stress 0 mismatches. Gates identical to section 33. Targets met (select_all p95 2.33 to 2.43 ms, Rules 0.20 ms, Compare 1.49 to 1.59 s, preview 1.27 to 1.61 s). Ruff clean, spine empty, no dashes.
+- Status: I13 outputs, targets and gates fixed; PERF-V1 and PERF-V2 fixed; PERF-V3 partly (orchestrator's call). Two minor new problems: PERF2-V1, the reload test is order dependent on the shared caches; PERF2-V2, the 'every runbook new' measurement and record understate cold cost under the running collector.
+- Next: the fixer clears the caches at the start of the reload test, and corrects the new rows and AS-BUILT section 43, or records the collector pressure. The orchestrator ratifies D-52 and D-56 and decides the squash.
+
+### 2026-12-24 13:10Z, integrator (claude/round21), rulings I11 to I13 merged with full gates
+- Context: merge r21/p2-perf (I13, RBS D-20) and r21/p2-sev (I11, I12) into claude/round21 at 08248fa4, regenerate, run the full gates, and write INT.md section 11 and the ENTRY-LEDGER row.
+- Did: two --no-ff merges with no conflicts (762c00b5 perf, c1d13137 sev). Regenerated the knowledge corpus (0a87e300: two feeds-mapping chunks, still 1,562). Console map, generated types and release notes needed no change. Added INT.md section 11 (tracks, verdicts as they reached the merge, merge, gates, failures that are not seams, entry, D-20 before and after, open items for REC) and the ledger row (b8928f15, c586b5f4). No seam needed a code change; the red intermediate commit and D-52 and D-56 are kept as built for the sign-off.
+- Tests: first full backend run 18,891 passed, 42 skipped, 1 failed (a 1 s timing test; it passes alone). Second run green: 18,892 passed, 42 skipped, 0 failed in 2,805 s, run beside a base copy that took 2,882 s and failed the I13 performance bound. Selection gate 736 passed; perf set 1,084; sev set 153; ruff clean; rollback units 64 OK. Stamped build clean with entry 310,261 B; bundle-first-paint 43 of 43. Strict suite 12,957 passed: the first run failed on stderr (InvestigationReads act warning), the second was clean. Lint, gates, check:types, docs:check, check_version, check_docs, CI contract and every --check generator pass. Dash and spine checks are empty. D-20 now meets every SPEC 11 target on an idle machine (per case p95 2.25 to 2.29 ms; Settings Compare 1.41 to 1.54 s; preview 1.21 to 1.28 s).
+- Status: done; claude/round21 at c586b5f4, not pushed.
+- Next: REC copies the perf verdicts and the full VSEV2-2 text from the workflow record and rules on VSEV2-1 and VSEV2-2. It rewords the D-20 and held-both limitations per I16 and the SRC note, and finds owners for the rule_filter_feed_fields flake and the InvestigationReads act warning before release.
+
+### 2026-12-24 14:01Z, INT browser recheck agent, Browser recheck on the merged head after I11 to I13
+- Context: SIGNOFF I11 to I13 left a browser pass on the merged head and the idle machine timings (INT 11.4 and 11.8 listed them as not run).
+- Did: stamped build of c586b5f4 (entry 310,261 B) served against a seeded Demo; axe and reduced motion on every page and overlay in both themes; key guides check and its CLS check; the Severity section states (I1, I11, I12) in both themes and forced colours, on the Demo pull source and on a real Suricata webhook source with Demo Mode off in the same in-memory run; loading language on Sources, a source page and Settings; Settings, Settings Runbooks (scratch copy of the smoothness script) and Runbooks timing with A/B runs across builds and backends; D-20 with the committed script; recorded everything in INT.md section 12 (commit f54a6824).
+- Tests: axe 0 on 34 pages and 12 overlays each theme; reduced motion 0; key guides 22 of 22, CLS worst 0.022; Severity section axe 0 in every state; UIL every budget passes; timing inside its budgets except the Knowledge route header (104 and 112 ms against 100), which section 10's build reads the same; D-20 every SPEC 11 target met; spine diff empty; dash check 0.
+- Status: done; no code change, no defect in Round 21 code.
+- Next: rulings on the Knowledge route header (as I15) and on the heading-order reading of Alert titles (as I14); REC takes the Severity screenshots from the scratch shots folder and the D-20 figures for the known limitation.
+
+### 2026-12-24 14:03Z, orchestrator, Round 21 rulings I11 to I29 after the integration
+- Context: the integration review of the merged round (eight lenses, each verified) and its four fix tracks left a held-both severity reading, a Severity section latch and the runbook selection timings over SPEC 11.
+- Did: SIGNOFF rulings I11 to I16 (07:34Z) and I17 to I29 (14:03Z); two fix workflows ran with an adversarial verifier per track. The selection code now meets every SPEC 11 target with its outputs byte-identical to the signed-off code (pinned digest over 13,246 records, independent differentials, G1 to G11 unchanged); a source holding both severity values and a ladder maximum reads by its values; three flaky tests were fixed at their roots.
+- Tests: full backend suite, test:strict, lint, design gates, generators, both rollback scenarios, the PostgreSQL lane (pgvector tests need CI), browser rechecks with axe 0 on 34 pages in both themes.
+- Status: done.
+- Next: rulings I30 to I40, then the records.
+
+### 2026-12-24 14:37Z, Round 21 SRC track (r21/p3-src), rulings I17 to I20
+- Context: SIGNOFF rulings I17 to I20 on what the I11 to I13 tracks left open: VSEV2-1 (Severity test scope), VSEV2-2 (Console usable-map rule), the reload window after a source save, and a type-changing parse preview.
+- Did: I17 scopes the Severity tests to the region named Severity with no fallback, and a decoy case proves the scope. I18 makes severityValueMap mirror clean_severity_value_map (Python strip set, lower-casing, key pattern, 0 to 1000, no booleans or numerals in text, later key wins, 32 entries), adds the shared golden table severity-values.contract.json (40 cases) read by a backend test and a Vitest, and adds the bad-key cases. I19 adds useSavedSource in SourcePage, so the page reads the saved source until the list shows a newer one, and removes ConfigurationTab's storedNow work. I20 makes parse_preview read a type-changing draft with the draft's type and first ingest mode. SRC AS-BUILT has a note "I17 to I20". A Round 19 re-seed issue found on the way is recorded there for a ruling.
+- Tests: backend 81, 235 and 701 passed; ruff clean; tsc clean; eslint clean on changed files; Vitest 1554 passed over sources and pages, and 144 passed with zero stderr on the changed suites. Each fix failed before and passed after. A browser check of I19 on a seeded-Demo backend gave a conflict on the base page and none on this build. Dash and spine checks are clean.
+- Status: done. Five commits on r21/p3-src, not pushed.
+- Next: merge r21/p3-src. Rule on the SourcePage re-seed effect, where a newer list from someone else does not re-seed an unedited draft (Round 19 code). REC records I17 to I20.
+
+### 2026-12-24 14:58Z, Round 21 SRC verifier (round 1), I17 to I20 verdicts
+- Context: adversarial verification of track src (r21/p3-src, five commits) against SIGNOFF rulings I17 to I20.
+- Did: Re-ran the worker's tests and checked each one fails without its change. Ran a 256,993-case differential of the Console usable-map rule against clean_severity_value_map. Tested the save window with stale, slow and failed reloads, both in unit tests and live against the real server. Checked the parse preview type change. Verdicts: I17 fixed, I18 fixed, I20 fixed, I19 partly. The header's Turn on, Turn off and Make primary saves still open the reload window. New problems: VSRC1-1 (header saves bypass the saved reading), VSRC1-2 (the pre-existing re-seed effect also reverts a header Turn off on the next Configuration save, and leaves a stale draft after the conflict Reload; the SRC note understates this), VSRC1-3 (a huge integer severity value answers 500, pre-existing in formats.py).
+- Tests: backend 139 and 701 passed; ruff clean; tsc clean; eslint clean; Vitest 89 on the changed suites and 1554 over sources and pages, 0 stderr; fail-before confirmed for I17, I18, I19 and I20; differential 0 mismatches; spine and dash checks clean.
+- Status: done. Nothing committed, worktree clean, my Demo stopped.
+- Next: route VSRC1-1 to the src track to finish I19. Rule on VSRC1-2, and correct the SRC note's description of its reach. Decide whether VSRC1-3 is fixed now or recorded.
+
+### 2026-12-24 15:37Z, Round 21 SRC worker (round 2), I19 header saves and the re-seed effect
+- Context: The SRC verifier found ruling I19 only partly met. It reported VSRC1-1 (the header's Turn on, Turn off and Make primary did not feed the saved reading) and VSRC1-2 (the re-seed effect compared the draft with the new seed, so an unedited draft never followed a fresh read). It also confirmed VSRC1-3, an overflow in formats.py. I17, I18 and I20 were confirmed fixed.
+- Did:
+  - SourcePage now re-seeds an unedited draft by comparing it with the previous seed, in a layout effect (VSRC1-2).
+  - The header save hands the source it returned to the saved reading before its reload. An edited draft keeps its edits and takes the saved Turned on and Primary source values (VSRC1-1).
+  - The saved reading keeps the list's can_browse, which the save answer lacks, so Open in Logs stays straight after a save. This was an I19 regression found on the way.
+  - Six new tests run against a mock server that checks revisions and answers like POST /api/sources. All six fail on the first worker's page.
+  - The SRC as-built note records the second round, the browser check before and after, and two items for a ruling.
+- Tests:
+  - SourcePage, Severity and the contract suites: 95 passed.
+  - Sources plus pages suites: 1558 of 1560 passed. The 2 failures are load-timing flakes in Settings tests, which pass on their own and do not import the source page.
+  - The 27 backend source, receiver and preset files: 701 passed.
+  - tsc, eslint, ruff, the spine diff and the dash check are clean.
+  - Browser check on a seeded Demo with Demo mode off: header saves and a conflict's Reload now read the saved source, and no save is refused or silently undone.
+- Status: VSRC1-1 and VSRC1-2 are done, which completes I19 for the source page. VSRC1-3 is left open because formats.py is outside this track.
+- Next: Rulings are needed on two items. VSRC1-3: catch the overflow in formats.py _map_value and add the golden-table case. The edited-draft lost update: a Configuration save should send the revision the draft started from. Then merge r21/p3-src into the round branch with the other tracks and regenerate the corpus there.
+
+### 2026-12-24 15:53Z, Round 21 SRC verifier (round 2), I17 to I20 rechecked
+- Context: Adversarial recheck of track src round 2 (r21/p3-src at 7fbc737f) for rulings I17, I18, I19 and I20, after the worker fixed VSRC1-1 and VSRC1-2 and kept can_browse in the saved reading.
+- Did: Re-ran every new test and showed each fails without its change, in a scratch copy, commit by commit. Ran a 274,494-map differential of the Console usable-map rule against clean_severity_value_map. Built a route harness with reloads that land out of order and fail. Checked the real POST /api/sources revision contract with TestClient. Probed a remount inside the save window.
+- Tests: Console suites 95 passed, five repeats 475 of 475. Track backend files 701 passed. tsc, eslint, ruff, the spine diff and the dash check are clean. The usable decision matched in every differential case.
+- Status: I17, I18, I19 and I20 are fixed. Two minor findings: VSRC2-1, the saved reading is lost on a remount inside the window, and VSRC2-2, the golden table cannot pin numeral-key order (a recorded limit, confirmed). VSRC1-3 in formats.py is still open for a ruling.
+- Next: A ruling on VSRC2-1 (patch the sources list in Sources.tsx, or keep the reading at route level), VSRC1-3 and the edited-draft revision item. Then merge r21/p3-src and regenerate the corpus on the round branch.
+
+### 2026-12-24 16:33Z, perf track (Round 21 rulings I21 to I23), selection cache churn and test isolation
+- Context: SIGNOFF I21 to I23 on PERF2-V1, PERF2-V2 and PERF-V3: a reloaded catalogue test that read caches its siblings had filled, the cost of the selection caches when runbook definitions churn with the collector running, and the process items of RBS AS-BUILT section 43.
+- Did: The reloaded catalogue test empties both shared caches first (I21). The measuring script's every runbook new rows now change Applies when too, use one marker per copy, and are timed with the collector running, with paused beside and the full collections counted (I22 a). Cache entries and compiled forms now leave about four tracked objects per runbook instead of 44: snapshots are tuples used as content keys, one weakref entry per runbook with one shared callback, selection takes the compiled Applies when from the criteria content table, lookup values are untracked dictionaries of keys, and small values and priority factors are shared (I22 b). Recorded D-52 and D-56 as ratified for the shipped CPython and kept the lock steps as the free-threaded hand-off (I23). Corrected section 43's every runbook new rows and wrote section 44 with the figures and deviations D-58 to D-63. gc.freeze() was not done.
+- Tests: Named selection set 1,099 passed; selection cache file 41 passed (15 new, each shown failing before and passing after); broad runbook set 3,198 passed and 1 skipped on the last engine commit; ruff fatal clean; spine diff empty; no dashes. Pinned digest passes; the four differentials are byte-identical against the pre-cache baseline; gates G1 to G11 unchanged; thread stress shows 0 mismatches.
+- Status: done; the aim of I22 (c) is only partly met. Every method's code path is no slower at p50, p95 and in the mean, and Rules alone is no slower at p50 and in the mean. Rules alone at p95 reads about 7 percent higher under churn, and full collections land about twice as often. No output changed.
+- Next: REC adds the known limitation proposed in section 44. ROADMAP gains gc.freeze() after start-up. The merge step reruns the full suites and, if it can, measures again on an idle machine.
+
+### 2026-12-24 17:27Z, flake track (rulings I24 to I26), three intermittent test failures fixed at their roots
+- Context: SIGNOFF rulings I24, I25 and I26 on branch r21/p3-flake: the intermittent index list scope failure in test_rule_filter_feed_fields.py, the InvestigationReads act warning with a sweep of the Console tests that render lazy or async rows, and the idle half hour in the merge step's first full backend run (INT.md section 11.5).
+- Did: I24: log_explore.index_list_with_time served a cached index list fetched in the same millisecond as a later search's window end, so it missed a new index. A cached list now answers only when it was fetched in a later millisecond than the window end. Two tests hold the clock on one millisecond. I25: InvestigationReads reset its open rows in an effect, which left a render after the rows appeared. The reset now happens in the render that draws the run, the same pattern as 89b8aeba, and a Profiler test checks every commit. The sweep found no other file that warns without a timed-out test before it. I26: a background runbook lookup left pending on a closed test loop made every later wait_for_background_lookups sit out its 30 s timeout (70 waits, 1,640 s). The wait now covers only the running loop's lookups and forgets any whose loop has closed, and the queue bound ignores them. Two tests cover this. Unbounded event, lock and subprocess waits in five test files now have bounds. The as-built note is section 7 of the FIX package's AS-BUILT.md. Commits b8c2f13d, f5b75e08, b5df8002 and 00a34559.
+- Tests: I24 file 50/50 alone and 50/50 with its neighbours. 21 reader files 706/706 three times. Changed and neighbouring backend files 586 passed. Stretch reruns 2,958 passed three times with no faulthandler dump. Ruff fatal clean. npm run test:strict three times in a row: 12,931 passed, 29 skipped, 1,079 files, 0 bytes of stderr each time. tsc and eslint clean. Spine untouched. Dash check clean.
+- Status: done. The early time cap in the merge run's one failing test is unexplained, and two Console test files run near the 5 s limit on a loaded machine.
+- Next: merge r21/p3-flake with the other I17 to I28 tracks and run the full gates on the merged head.
+
+### 2026-12-24 18:22Z, flake track verifier (round 1), I24 to I26 checked against the base
+- Context: adversarial check of r21/p3-flake (rulings I24, I25, I26) at 00a34559 against fcefb16b.
+- Did: reproduced each flake on the base and showed it gone at HEAD. I24: same millisecond stale index list, 891 of 2,000 failures to 0. I25: the scheduler-yield accelerant reproduced the four SelectItemText warnings on the base and none at HEAD. I26: a stranded lookup made each later wait sit out its timeout, 138 s to 9 s. Confirmed each new test fails before and passes after. The sweep check found that the CaseManager.events axe case still warns under the accelerant (pre-existing, not fixed).
+- Tests: I24 file 70 of 70 alone and 50 of 50 with neighbours at HEAD; new I24 tests 300 of 300 both ways; I26 files 610 of 610 in the worktree; ruff, tsc and eslint clean; dash and spine checks clean.
+- Status: I24 fixed, I25 partly (sweep misses one sibling), I26 fixed.
+- Next: fix the CaseManager.events axe case the 89b8aeba way and amend the FIX AS-BUILT section 7 sentence, then merge.
+
+### 2026-12-24 19:34Z, perf track second-round worker, I22 PERF3-V1 to PERF3-V4
+- Context: The third perf verifier found I21 and I23 fixed, I22 met only in part, and four new problems (PERF3-V1 to PERF3-V4). Fix them on r21/p3-perf within SIGNOFF I21 to I23.
+- Did: PERF3-V1: a churn run held as many full collections as at 08248fa4; they had moved into the selection calls, because the full content table was emptied whole. The selection cache now evicts its oldest content through a ring (DefinitionCache evict_oldest); the criteria cache still empties when full, as measured. The measuring script now releases each catalogue with its case. PERF3-V2: the snapshot test gives each field a distinct value. PERF3-V3: the text token table keeps only texts of 128 characters or fewer, about 17 MB at worst. PERF3-V4: British spelling. RBS AS-BUILT section 44 gains a fourth-round part with readings on three trees; correction notes in sections 43 and 44; the REC limitation is replaced. Commits f00bf8a8, 5b9f2173, 45db7487, beda5357 and 22defeed.
+- Tests: Named selection set 1,103 passed; cache file 45 passed; broad set of 115 files 4,712 passed, 1 skipped. Ruff fatal rules clean. Pinned digest passes. Five differentials and both gate scripts are byte-identical to 08248fa4. Thread stress shows 0 mismatches. Spine diff empty, no dashes. Each new test fails before its fix and passes after.
+- Status: Done, except that the I22 (c) aim is met for every method's code path but not in full for each method alone (Weighted score and Rules alone p95, and Rules alone young collections). Recorded as a known limitation for REC.
+- Next: The merge step merges r21/p3-perf and runs the full suite. REC takes the known limitation text from section 44's fourth-round hand-off. Remeasure on an idle machine if possible. A later round could keep compiled forms only for content seen twice.
+
+### 2026-12-24 20:24Z, perf track third adversarial verifier, I21 to I23 round two
+- Context: Verify r21/p3-perf at 22defeed against SIGNOFF I21 to I23 after the fourth-round fixes for PERF3-V1 to PERF3-V4.
+- Did: Reproduced PERF2-V1 with a 900-runbook prefill; it fails on fcefb16b and without the new clears, and passes on the head. Wrote my own differential with new inputs, byte-identical on 08248fa4, fcefb16b, the head and the head at tiny bounds, which catches a swap mutant. Ran my own thread stress (0 mismatches; catches a stale mutant) and stress2. Ran the gate scripts (identical). Took fail-before runs for every new test. Counted tracked objects per runbook (2.24, 42.25 and 4.25). Measured churn in 48 interleaved runs against 08248fa4 on two churn shapes, and measured warm against fcefb16b.
+- Tests: Named selection set 1,103 passed; cache file 45 passed repeatedly; ruff fatal clean; spine diff empty; no dashes.
+- Status: I21 fixed, I23 fixed, I22 partly. Outputs are identical and warm and SPEC 11 hold, but under churn each method alone (Similar description and AI picks as well as Weighted score and Rules alone), and in one pattern every method's code path at p95, can read higher than at 08248fa4. NP-1 asks for the section 44 wording and the REC limitation to be widened.
+- Next: REC widens the known limitation per NP-1. The merge step runs the full suite and, if it can, remeasures on an idle machine.
+
+### 2026-12-24 20:49Z, flake track worker (round 2), I25 sweep completed and V-FLAKE-1 fixed
+- Context: second round on r21/p3-flake for rulings I24 to I26. The verifier marked I24 and I26 fixed and I25 partly, and raised V-FLAKE-1 (the Case Manager Event activity axe case still warns under load).
+- Did: built a narrower accelerant that moves only React's scheduler clock, so no timing test breaks. With it, and with a Profiler probe, found why each case warned: it moved on, or paused outside act, before a second read or a follow-up render landed. Fixed five Console tests by waiting inside the async wrapper for the settled page: V-FLAKE-1 (the auto-opened first case), the overview.trends drill-down (its rows; the verifier had wrongly set this file aside as a clock artefact), B23 (the swapped metric's page and its announcement), the Start runbook axe case (the phases list and the radio group's tab stop) and the Hunts Metrics axe cases (the drawn chart axis). Amended the FIX as-built section 7: the I25 sweep paragraph, and the I24 hunt path's one extra index read. No product code changed.
+- Tests: under the scheduler-only accelerant with three busy processes, the old cases warned in 5, 3, 1, 1 and 4 of 10 runs and the new ones in none of 10; with Testing Library's drain removed, every old case warned in 3 of 3 and no new one did. The whole suite under that accelerant gave 0 act warnings. npm run test:strict passed three times with 0 bytes of stderr, 12,931 passed and 29 skipped in 1,079 files each. Backend reruns all passed: the I24 file 50 of 50 runs alone and 50 of 50 with its suite neighbours; 46 related files, 2,036 passed; the runbook files, 656 passed; the slow stretch, 2,958 passed with no faulthandler dump. Ruff fatal, tsc and eslint are clean; the spine diff is empty; the dash check printed nothing.
+- Status: done. I24 and I26 unchanged; I25 complete.
+- Next: the merge step takes the six commits. The 22 or 23 tests in 19 files that fail only under the scheduler-only accelerant (listed in the track report) are left for the integrator as possible future flakes.
+
+### 2026-12-24 22:21Z, flake track verifier (round 2), I24 to I26 rechecked on base and HEAD
+- Context: adversarial check of r21/p3-flake round 2 (rulings I24, I25 and I26, and V-FLAKE-1) against base fcefb16b.
+- Did: reproduced each flake on base and reran it at HEAD over at least as many runs, with an accelerant of my own that moves only the scheduler's clock, plus no drain runs and probes. Checked that every new test fails on base code and that the fixes are waits for settled pages or root fixes in product code. Ran two strict runs and one accelerated whole suite.
+- Tests: I24 base 7 of 40 alone and 3 of 25 with neighbours; HEAD 0 of 80 and 0 of 30. I26 probe waited 15.0 s on base and 0.0 s at HEAD. InvestigationReads base 6 of 30, HEAD 0 of 40. The five siblings base 11 of 12, HEAD 0 of 15. Whole suite accelerated: 0 act warnings. Strict at HEAD: run 1 failed on a Runbooks.trials lazy chunk warning, run 2 clean.
+- Status: I24 fixed, I25 partly, I26 fixed. Two new problems: V2-FLAKE-1 (major, Runbooks.trials first render case) and V2-FLAKE-2 (minor, the as-built's no-drain wording).
+- Next: wait for the lazy Trials panel in Runbooks.trials, look for other first-render lazy cases of the same shape, correct the as-built's no-drain wording, and run strict several times before the merge.
+
+### 2026-12-25 00:21Z, Round 21 integrator (I17 to I28 merge), three tracks merged with gates and lanes
+- Context: SIGNOFF rulings I17 to I28. Merged r21/p3-perf (I21 to I23), r21/p3-flake (I24 to I26) and r21/p3-src (I17 to I20) into claude/round21 from fcefb16b, then ran the full gates and the INT section 9 lanes and recorded them in INT.md section 13.
+- Did: Three no-ff merges (223bd85f, 368623e1, 229e66fd), no conflicts and no shared files. The generators changed nothing, so there is no regeneration commit, and no seam needed code. Added INT.md section 13 (tracks, verdicts that reached this step, merge, gates, lanes, entry, I22 churn figures, flake causes, open items) and the ENTRY-LEDGER row (de1c3f4e), then corrected its end time (eb219c52). Found that test_the_demo_reads_serve_the_seven_reports depends on the time of day. The case takes the first lead of the newest Demo report, and first-seen leads keep no events by design, so for Demo starts around 22:30 to 22:50 UTC it fails. It fails the same on fcefb16b, so it is not a merge seam; it is left to its owner.
+- Tests:
+  - Backend: 19,039 collected, 18,996 passed, 42 skipped, 1 failed (the clock-dependent case above), 3,188 s. The I24 and I26 tests passed and no faulthandler dump appeared.
+  - Selection: gate 755 passed, named set 1,103 passed.
+  - Console: stamped build clean, entry 310,261 B, first paint 43 of 43. Strict three times: 13,012 passed and 1 skipped each, 0 bytes of stderr. Lint 0 errors and 0 warnings; gates, types and docs:check all pass.
+  - Scripts: version, docs, CI contract and every check generator pass.
+  - Dash checks are 0 and the spine diff is empty.
+  - Lanes: PostgreSQL acceptance 29 of 31, the 2 failures needing pgvector. Verdict stability 7 passed. Rollback unit tests 64 OK and both scenarios passed. Hunt gate 159 passed. Updater 109 OK. CI policy 84 OK, actionlint clean. Wheel and SQLite smoke pass.
+  - The idle D-20 reading meets every SPEC 11 target at the median.
+- Status: done. Not pushed.
+- Next:
+  - Before release, the HUNT owner fixes the clock-dependent Demo hunt case, and rulings are needed on VSRC1-3, VSRC2-1, VSRC2-2 and the edited draft lost update.
+  - The flake owner looks at the Runbooks.trials act warning.
+  - REC copies the missing verifier text, writes the I22 limitation from both readings, adds the ROADMAP items and records the I11 to I28 outcomes under I29.
+
+### 2026-12-25 01:06Z, browser recheck agent, Round 21 browser recheck after I17 to I28
+- Context: Browser recheck of the merged round tree (eb219c52, code of 229e66fd) after rulings I17 to I28, per SIGNOFF's last table and INT sections 12 and 13.
+- Did: Built the Console stamped as CI builds it (entry 310,261 B) and served it against a seeded Demo. Ran the smoothness axe and reduced motion pass, the key guides check (with and without layout shift), the Severity states on a real webhook source from the Suricata preset, both I18 maps with the server's parse preview reading, the I19 save window (list reloads held by route interception, every frame sampled), the loading language measure on Sources, the source page and Settings, and the D-20 timing on the idle machine, with alternating runs against 08248fa4. Wrote INT section 14. No code change.
+- Tests: axe 0 on 34 pages and 12 overlays and reduced motion 0 in both themes. Key guides 22 of 22, worst shift 0.022. Severity section axe 0 in every state, normal and forced colours. Every second save in the window accepted with the first save's revision; no Unsaved changes frame after an answer; leaving asks nothing. Every loading budget passes. Every SPEC 11 selection target met. Dash and spine checks clean.
+- Status: done. No Round 21 defect. Two Round 19 observations on the source page (the save toast names the old name; toasts overlap the save bar) are recorded for a ruling.
+- Next: REC takes the section 14 screenshots under I29, words the I22 (c) known limitation from both idle readings (INT sections 13.8 and 14.5), and asks for rulings on the two source page observations.
+
+### 2026-12-25 01:15Z, orchestrator, Round 21 rulings I30 to I40 before the records
+- Context: the I17 to I28 tracks and the browser recheck left a Round 19 source page overwrite, small source page and severity value fixes, one Console act warning, a clock-dependent Round 20 test, three slow Console cases and the selection cache cost under churn.
+- Did: SIGNOFF rulings I30 to I40; one workflow fixes I30 to I37 with verifiers, merges Testing (0.2.1 re-dated to 2026-12-23) into the round branch, writes the records (PLAN 5.11) and runs the closing gates. Rules stays the only selection method that can be chosen until the user answers whether gate G1 should ignore misleading picks that Rules itself makes.
+- Tests: to follow on the merged head.
+- Status: in progress.
+- Next: records verifier, push claude/round21 and open the pull request into Testing.
+
+### 2026-12-25 01:54Z, SRC track (rulings I30 to I34), source page revisions, save window remount, severity table, toast clearance
+- Context: Round 21 sign-off rulings I30 to I34 on branch r21/p4-src from f61d4439: the edited draft overwrite, VSRC2-1, VSRC2-2, VSRC1-3 and the two source page observations from INT section 14.3.
+- Did: I30: a Configuration save sends the revision its draft started from (SourcePage keeps seed and revision; ConfigurationTab expectedRevision). An unedited draft follows a fresh read, and so does an edited draft that comes to read as the fresh source. Otherwise an edited draft keeps its revision, so someone else's change gets 409 and the alert, and Reload, Discard and Leave re-seed. Header saves carry their change into the draft and move the revision forward only when they were built on the draft's revision. I31: the Sources route list data takes the saved source before the reload (can_browse kept, other primary cleared), and a stale earlier read keeps it, so a remount in the save window reads the saved source; useSavedSource stays. I32: the golden table comment and the Console test no longer pin numeral key order, with a mixed-order case added; no product change. I33: the severity value check refuses an integer outside 0 to 1000 before float(), so a 400-digit integer answers 422 source_severity_map_invalid, never 500; golden case and route test added. I34: the saved toast names the saved name, and the source page save bar registers the toast clearance. SRC AS-BUILT note "I30 to I34" added, with a browser check on the seeded Demo's backend.
+- Tests: backend 509 passed over 15 source and severity files; ruff clean. Console: tsc and eslint clean; Vitest 355 of 357 over the source, Sources and save bar suites, the 2 being tours first-step Case Manager and Chat timeouts under parallel load (9 of 9 alone). Each change shown failing before (base or scratch copy) and passing after. Spine untouched, dash check clean.
+- Status: done; six commits, not pushed.
+- Next: rule on header saves sending no revision (they overwrite an unseen change from someone else, seen in the browser). REC records I30 to I34 from the SRC note; the merge step regenerates knowledge and the Console map.
+
+### 2026-12-25 02:22Z, SRC verifier round 1 (rulings I30 to I34), source page revisions, save window, severity table and toast checked
+- Context: Adversarial verification of track src on r21/p4-src (base f61d4439, head 4a743df6) against sign-off rulings I30 to I34, with INT sections 13.10 and 14.3 and the SRC AS-BUILT note.
+- Did: Read the full diff and re-ran every new test. Checked fail-before in scratch copies with the base files swapped in, plus targeted variants: header saves that never move the revision or always move it, no equality branch, no stale-read guard, no clearance hook. Drove the real source page against a seeded Demo with Demo Mode off, a webhook source and an Elasticsearch pull source. The cases were: someone else's change while a draft is edited, read and unread, refused with the alert, with Reload re-seeding; the page's own Turn off and Turn on, and Make primary, then a Configuration save, accepted and kept; a remount inside the save window with every list read held, where the list showed the saved name and the second save carried the first save's revision; the toast naming the saved name, and the toasts clear of the save bar at rest in both themes and at phone width; and a 400-digit severity value answering 422 on the real server. Verdicts: I30, I31, I32, I33 and I34 fixed. One residual, VSRC3-1, minor and predating Round 21, already recorded by the track: the header saves send no revision, so they overwrite a change the page has not read.
+- Tests: Console 342 of 342 across 27 source and Sources files; the new files 50 of 50 three runs in a row with no stderr; tsc and eslint clean. Backend 509 passed over 15 files; ruff clean; knowledge corpus current; spine diff empty; no dashes. The tours first-step Case Manager case times out under load on base and head alike.
+- Status: done; worktree left clean, Demo stopped.
+- Next: The integrator copies the verdicts. The sign-off rules on VSRC3-1: send the revision on header saves and say so on 409.
+
+### 2026-12-25 02:36Z, SRC worker round 2 (rulings I30 to I34), header saves send the revision (VSRC3-1)
+- Context: Second round of track src on r21/p4-src after the verifier found I30, I31, I32, I33 and I34 fixed and confirmed one new problem, VSRC3-1. The source page's Turn on, Turn off and Make primary sent no revision, so a change someone else saved that the page had not read was overwritten, even with a draft edited, and the Configuration save after it was accepted. That broke I30's rule that such a change is refused.
+- Did: The header saves on the source page now send the revision of the source the page reads, as the Configuration save does. On 409 source_changed nothing is saved: a toast says the action was not done because someone changed the source, and the page reads the list again. An unedited draft follows their change; an edited draft keeps its edits and its starting revision, so its save shows the existing alert and Reload re-seeds it. The mock server's header saves now enforce the revision check, and two new cases cover Turn off with an edited draft and Make primary with an unedited one. Both fail on the first round's page, and with the body assertion removed the old page lost their rename. Checked in the seeded Demo with Demo mode off: the refused Turn off, the refused Configuration save, Reload re-seeding the draft, an unedited draft's second Turn off accepted, and Turn on accepted when no one else had changed the source. Added a second round section to the SRC AS-BUILT note. The Sources list's row toggles and the sources page sentence in the Help Center are left for a ruling and the records step.
+- Tests: Console 360 of 360 across 28 source, Sources, Wizard sources and PageAccess files; the two changed files 52 of 52 twice in a row; tsc and eslint clean. Backend 494 passed over 15 severity, receiver, preset and source save files. Ruff clean, knowledge corpus current, spine diff empty, no dashes.
+- Status: done; worktree clean, Demo stopped.
+- Next: The integrator merges r21/p4-src. The sign-off may rule on guarding the Sources list's row toggles, and the records step may add to the sources page that the header actions are refused the same way.
+
+### 2026-12-25 02:58Z, SRC verifier round 2 (rulings I30 to I34), verdicts on r21/p4-src at 47595b5e
+- Context: Adversarial check of track src after its second round. The second round added VSRC3-1: the source page's header saves now send the revision the page reads. The checks covered the diff from f61d4439, failing-before evidence and a real browser pass.
+- Did: Read the full diff. Re-ran every new test at HEAD, then checked each one fails without its change: base files and targeted mutations in a scratch copy, with the worktree untouched. Drove the source page on my own seeded Demo with Demo Mode off and webhook sources, using a second signed-in context for someone else's changes. Covered: their change while a draft is edited, both read and unread; the page's Turn off and Make primary through an edited draft; a header save refused after an unread change; a remount inside the save window with every list read held, for a Configuration save and a header save; the toast name after renames; toast and tour offer geometry against the save bar on desktop and phone; and a 400-digit severity value through the save and the parse preview.
+- Tests: Console 97 of 97 on the changed files, and 52 of 52 twice more. 360 of 360 across 28 source, Sources, Wizard and PageAccess files with no stderr. tsc and eslint clean. Backend 494 passed over the track's 15 files, and the base formats.py fails the golden case and the route test with OverflowError. Ruff clean, knowledge corpus current, spine diff empty, no dashes.
+- Status: done. I30, I31, I32, I33 and I34 are fixed. One new minor problem, VSRC4-1: the I31 route test's can_browse assertion is hollow, because removing the can_browse keep fails no test, although the product keeps it and the browser showed Open in Logs. Demo stopped, worktree clean.
+- Next: The integrator may merge r21/p4-src. Strengthen the first case of the save-window test so it asserts the Open in Logs menu item (VSRC4-1). The Sources list's row toggles and the Help Center sentence stay with the sign-off and the records step, as the track recorded.
+
+### 2026-12-25 04:00Z, flake track (rulings I35 to I37), lazy chunk act warnings, a clock independent hunt test, two slow cases
+- Context: rulings I35 to I37 of the Round 21 sign off. A strict Console run failed on an act warning in the Runbooks trials file. The Demo hunt reads test failed near 22:40 UTC. The Hunts Schedule axe case and two case page structure cases ran close to the 5 s limit under load. V2-FLAKE-2 asked for a correction to the I25 note.
+- Did: the Runbooks trials cases now wait inside the case for the lazy Trials panel, and the file loads its chunk first. A scratch gate that holds each lazy chunk until its case has ended showed the same warning in other files. Those files now load the lazy chunks of their first render before their cases: one shared helper for the dashboard widgets, and in case waits where a case ended synchronously (the Tuning rule sheet, the runbook guidance cards, the failed setup status case). The Demo hunt reads test takes the newest lead that kept its events; the product was right and is unchanged. The Hunts Schedule axe case waits for the second expected reads answer instead of a fixed sleep. The case structure file loads the chat chunk first. Two CPU bound cases carry an explicit 15 s timeout with a one line comment. FIX AS-BUILT section 7 is corrected and section 8 records I35 to I37.
+- Tests: three strict Console runs in a row, each 12,985 passed and 29 skipped in 1,080 files, nothing on stderr. 45 changed files 915 of 915. tsc and eslint clean. Under the gate, 37 of the 45 changed files warned on the base and none on the head. The hunt test passed at all 48 half hours of a day; the old one failed at 22:30 and 22:40. The hunt demo file 38 passed. ruff clean, spine untouched, no dashes.
+- Status: done.
+- Next: merge the track. The gate's own artefacts and the two explicit 15 s timeouts are recorded in FIX AS-BUILT section 8.
+
+### 2026-12-25 05:17Z, flake verifier round 1 (rulings I35 to I37), lazy chunk sweep checked, clock test proved, slow cases timed
+- Context: adversarial verification of the flake track (rulings I35 to I37, five commits on its base). I re-ran the reproductions, the new tests and three strict runs in a row.
+- Did:
+  - Built my own scratch lazy gate: a delay on every dynamic import target, drained after each case with the act environment on. Under it the Runbooks trials warning showed in 3 of 3 base runs and none at the head. The 45 changed files warned in 39 files on the base and none at the head.
+  - Ran the whole head suite under the gate. It found two missed files of the same shape: the Advanced caps bounds file and the icon hit target file. Both render the Advanced section, whose investigator logs comparison is lazy, and both end synchronously. A tested fix: preload the chunk, then flush act inside each case.
+  - Proved I36 with a scratch clock plugin: the old case failed at 22:30 and 22:40, the new one passed at all 48 half hours, and the whole file passed at four times.
+  - Timed I37 under load. Alt+5 went from about 2.3 s to 0.6 s. The Schedule wait is real: it fails without the second answer. The two 15 s timeouts cover CPU only.
+  - Found an older Models tab case whose wait the first-load frame satisfies. It failed one strict run under load.
+- Tests: strict runs 2, 3 and 4 in a row had 0 bytes of stderr, each 12,985 passed and 29 skipped in 1,080 files. Run 1 failed on the Models tab case. tsc, eslint, ruff, the spine diff and the dash check are all clean.
+- Status: I36 and I37 fixed. I35 partly: two files of the same shape missed. Two new problems (NP-FLAKE-V1-1, NP-FLAKE-V1-2).
+- Next: fix the two missed files and the Models tab wait, correct the FIX AS-BUILT section 8 sweep claim, then run strict three times again.
+
+### 2026-12-25 07:17Z, flake worker round 2 (rulings I35 to I37), missed lazy files settled, first-load waits fixed, records corrected
+- Context: verifier round 1 marked I35 partly fixed: two files rendering the Advanced section were missed (NP-FLAKE-V1-1). It also found a Models tab wait that the page's first-load frame already satisfies (NP-FLAKE-V1-2). I continued an interrupted attempt whose three fix commits were already in place, and checked them before going on.
+- Did:
+  - The Advanced caps bounds and icon target files load the comparison chunk first and let it draw inside each case.
+  - An import tracker found nine more files of the same shape: KPI tiles, the loading numeral, the budget card, a report advisory, the widget grid view, and two runbook settings files. Each now settles its lazy child inside the case or in a beforeAll.
+  - A slow-answer setup found 20 first-load frame cases in the Models, Reports, Auto-tuning and Metrics files. They now wait for the loaded page, or for Refresh to be enabled.
+  - Corrected the FIX as-built sweep claim and added a second round section with the checks. No product code changed.
+- Tests:
+  - Before and after: tracker 15 warnings to none; verifier gate 3 to none, in each of two runs; slow setup 22 failures to the two known deterministic ones. The verifier's gate over the whole suite printed no act warning.
+  - The Demo hunt case passed at all 48 half hours; the old one failed at 22:30 and 22:40.
+  - 58 changed Console files passed with no stderr. tsc, eslint, ruff, the spine diff and the dash check are clean.
+  - Three strict runs in a row read no byte on stderr, each 12,985 passed and 29 skipped in 1,080 files.
+- Status: I35, I36 and I37 fixed; NP-FLAKE-V1-1 and NP-FLAKE-V1-2 fixed.
+- Next: merge the flake track into the Round 21 branch with the other close tracks and run the closing gates.
+
+### 2026-12-25 09:00Z, flake verifier round 2 (rulings I35 to I37), lazy chunks, clock and slow cases checked at the root
+- Context: adversarial check of the flake track (I35 to I37 and NP-FLAKE-V1-1 and V1-2) against its base, using my own gates and timings, not the worker's.
+- Did: built a lazy gate that holds cold chunks 400 ms longer and drains them after each case, a slow-answer setup, a clock-moving pytest plugin and timing runs under load. Reviewed the whole diff; every fix is a preload, a warm render, a wait for the loaded page or an empty act after a preload, with two 15 s timeouts on the I37 terms.
+- Tests: gate over the whole suite: 88 warnings in 45 files on the base, and 2 artefacts at the head. Runbooks.trials: 3 of 3 runs warn on the base, 0 of 3 at the head. Slow answers: 21 failures to 1. The I36 case: 51 of 51 instants pass at the head, and the old case fails at 22:30 to 22:50. Alt+5 under load: 4.1 to 5.1 s on the base, one timeout, against 1.1 to 1.3 s at the head. Three quiet strict runs: no stderr, 12,985 passed and 29 skipped each. tsc, eslint, ruff, the spine diff and the dash check are clean.
+- Status: I35, I36 and I37 fixed. New: the Settings Health case fails under heavy load because its 1 s wait covers a cold lazy chunk. The problem was there before the track, and it failed one heavily loaded strict run.
+- Next: the integrator merges the track. The Health test should load its chunk in a beforeAll before the closing gates run on a busy machine.
+
+### 2026-12-25 10:27Z, integrator (rulings I30 to I37 and the Testing merge), src, flake and Testing merged, gates and lanes green
+- Context: Merge the I30 to I37 tracks into claude/round21 from f61d4439 with no-ff merges in this order: r21/p4-src (I30 to I34, VSRC3-1), then r21/p4-flake (I35 to I37, V2-FLAKE-2, NP-FLAKE-V1-1, NP-FLAKE-V1-2), then origin/Testing (the 0.2.1 re-date, PR #164, I40). Regenerate, run the full gates and the INT section 9 lanes, and record it all in INT section 15 and the entry ledger.
+- Did: Merged at 4efb35c6, 4226e0c8 and c6293fdc. The two tracks did not conflict. The Testing merge took Testing's 0.2.1 records, Round 20 note, ROADMAP and three Journal entries, and resolved five conflicts. CHANGELOG keeps the 0.2.2 placeholder above Testing's 0.2.1 heading. AGENTS keeps the Round 21 paragraph with Testing's dates. HANDOFF takes Testing's date line and bullet and keeps the Round 21 bullet. The knowledge corpus and manifest were regenerated. Afterwards every generator was current, so there is no regeneration commit. No seam needed a fix. INT section 15 records the tracks, both verifiers' first and final verdicts, the new problems and their fate, the merges, gates, lanes, entry figure and open items. VSRC3-1 and both NP-FLAKE-V1 problems are fixed; VSRC4-1 and NP-FLAKE-V2-1 are open. The flake final verifier's I37 verdict did not reach this step. The entry ledger gains a row.
+- Tests: Backend full suite: 19,044 collected, 19,002 passed, 42 skipped, 0 failed, in 2,598 s. Selection gate 755 passed. Ruff clean. Build clean with 3,907 modules; entry 310,337 B, 76 B more, all in the preload map for the new toast clearance chunk. First paint 43 of 43. test:strict three times: each 1,081 files, 13,028 passed, 1 skipped, no stderr. Lint, design gates, type drift, docs, version, CI contract and every generator check pass. No dashes; spine unchanged. Lanes: PostgreSQL boot and 29 of 31, with the 2 pgvector tests needing CI; verdict stability 7; rollback 64 unit tests plus both scenarios; Hunt gate 159; updater 109; CI policy 84; actionlint and ShellCheck clean; docs lane; wheel; SQLite smoke.
+- Status: done; not pushed; worktree clean; every process started was stopped.
+- Next: REC copies the missing verifier text from the workflow record and writes the PLAN 5.11 records with the I40 date. A ruling is needed on VSRC4-1, NP-FLAKE-V2-1 and the Sources list row toggles.
