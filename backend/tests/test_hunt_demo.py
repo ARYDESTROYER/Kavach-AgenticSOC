@@ -558,10 +558,15 @@ def test_the_demo_reads_serve_the_seven_reports(demo_box) -> None:
     newest = items[0]
     report = client.get(f"/api/hunts/reports/{newest['run_id']}")
     assert report.status_code == 200 and report.json()["demo"] is True and report.json()["owner"] == "Demo"
+    # I36: the newest lead that kept its events. A first-seen lead keeps none by design (its pairs
+    # are counted from aggregations and open in Logs instead), and which lead comes first follows
+    # the hour the Demo was turned on, so taking the first lead read red in some windows of the day.
     run_id, lead = next((i["run_id"], lead) for i in items
-                        for lead in client.get(f"/api/hunts/reports/{i['run_id']}").json()["leads"])
+                        for lead in client.get(f"/api/hunts/reports/{i['run_id']}").json()["leads"]
+                        if lead["event_refs"])
     rows = client.get(f"/api/hunts/reports/{run_id}/rows", params={"lead": lead["lead_id"].split(".", 1)[1]})
     assert rows.status_code == 200 and rows.json()["rows"], rows.text
+    assert rows.json()["total"] == len(lead["event_refs"])
     download = client.get(f"/api/hunts/reports/{newest['run_id']}/download", params={"format": "csv"})
     assert download.status_code == 200 and "attachment" in download.headers["content-disposition"]
     leads = client.get("/api/hunts/leads", params={"from": (s_day - timedelta(days=7)).isoformat(),
