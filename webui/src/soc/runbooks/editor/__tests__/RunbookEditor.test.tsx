@@ -7,7 +7,7 @@
  * outline is a keyboard tree; the match preview says when cases cannot be shown.
  */
 import * as React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
@@ -156,6 +156,12 @@ async function letAnnouncerSpeak() {
     await new Promise((resolve) => setTimeout(resolve, 120));
   });
 }
+
+// I35: the Trial view is a lazy chunk. Load it once before the file, so a case's first render never
+// waits on a cold chunk that finishes loading after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/runbooks/trial/TrialPanel');
+});
 
 beforeEach(() => {
   mocks.grants = new Set(DEFAULT_GRANTS);

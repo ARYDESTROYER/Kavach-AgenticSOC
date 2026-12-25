@@ -11,7 +11,7 @@
  *     nav rows with the `group` class the selected-arrow affordance needs.
  */
 import * as React from 'react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest';
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 
 import { ROUTES, renderRoute, FEATURES, type FeatureChild } from '../registry';
@@ -54,6 +54,12 @@ vi.mock('@/lib/api', () => {
 /* -------------------------------------------------------------------------- */
 /* Host-tab children route THROUGH their host with a forced tab (index 0/4).   */
 /* -------------------------------------------------------------------------- */
+
+// I35: the palette's search is a lazy chunk. Load it once before the file, so a case's first render
+// never waits on a cold chunk that finishes loading after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/chat/report/PaletteSearch');
+});
 
 describe('ROUTES — host-tab children route through their host with a forced tab', () => {
   const ctx = { onRerunWizard: () => undefined };

@@ -8,7 +8,7 @@
  *  - A refused code shows under the entry, clears it and keeps the focus there.
  *  - The API calls are unchanged.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const { setupMock, confirmMock, enrollSetupMock, enrollConfirmMock, disableMock } = vi.hoisted(() => ({
@@ -53,6 +53,13 @@ const SETUP = {
   otpauth_uri: 'otpauth://totp/Acme:alice?secret=CODESECRET23456789&issuer=Acme&algorithm=SHA1&digits=6&period=30',
   recovery_codes: ['AAAA-1111', 'BBBB-2222'],
 };
+
+// I35: the two-factor setup's QR code is a lazy chunk. Load it once before the file, so a case's
+// first render never waits on a cold chunk that finishes loading after the case has ended, outside
+// act.
+beforeAll(async () => {
+  await import('@/soc/components/QRCode');
+});
 
 beforeEach(() => {
   setupMock.mockReset().mockResolvedValue({ ...SETUP });

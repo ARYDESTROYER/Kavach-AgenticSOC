@@ -15,7 +15,7 @@
  * calls are mocked offline.
  */
 import * as React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 vi.mock('sonner', () => ({
@@ -82,6 +82,7 @@ import { DashboardBuilder, type DashboardBuilderProps } from '@/soc/dashboard/Da
 import type { DashboardLayout, DashboardWidget } from '@/lib/types';
 
 import { OPEN_BY_VERDICT } from '../dashboard/__tests__/dashboard-fixtures';
+import { loadWidgetChunks } from '@/soc/dashboard/__tests__/widget-chunks';
 
 function w(partial: Record<string, unknown>): DashboardWidget {
   return partial as unknown as DashboardWidget;
@@ -109,6 +110,13 @@ function Harness(props: Partial<DashboardBuilderProps> & { dashboard: DashboardL
     </>
   );
 }
+
+// I35: a board's widget bodies and its editable grid are lazy chunks. Load them once before the
+// file, so a case's first render never waits on a cold chunk that finishes loading after the case
+// has ended, outside act.
+beforeAll(async () => {
+  await loadWidgetChunks();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();

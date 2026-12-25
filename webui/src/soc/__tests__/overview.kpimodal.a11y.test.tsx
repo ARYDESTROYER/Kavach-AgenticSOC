@@ -35,7 +35,7 @@
  *
  * Offline: api + posture mocked. Read-only; nothing here reaches #3.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest';
 import { render, screen, waitFor, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
@@ -276,6 +276,13 @@ async function axeInAct(node: Element) {
   });
   return results as Awaited<ReturnType<typeof axe>>;
 }
+
+// I35: a KPI tile's rolling numeral is a lazy chunk. Load it once before the file, so a case's
+// first render never waits on a cold chunk that finishes loading after the case has ended, outside
+// act.
+beforeAll(async () => {
+  await import('@/soc/components/motion/AnimatedNumber');
+});
 
 describe('KPI deep-inspection modal', () => {
   beforeEach(() => {

@@ -17,7 +17,7 @@
  * at the end so the loading→ready transition is exercised there too.
  */
 import type * as React from 'react';
-import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -134,6 +134,16 @@ function LeaveSettingsProbe() {
   const navigate = useNavigate();
   return <button onClick={() => navigate('overview')}>Go to Overview</button>;
 }
+
+// I35: Settings > Advanced draws the investigator log comparison and the budget's events share
+// as lazy chunks, and the Overview's KPI tiles roll their numerals from one. Load them once before
+// the file, so a case's first render never waits on a cold chunk that finishes loading after the
+// case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/pages/settings/investigator-logs-comparison');
+  await import('@/soc/components/BudgetEventsShare');
+  await import('@/soc/components/motion/AnimatedNumber');
+});
 
 beforeEach(() => {
   vi.mocked(api.putSettings).mockClear();

@@ -8,7 +8,7 @@
  * focus to the action. Enrollment behaviour is identical in both contexts.
  */
 import * as React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const refresh = vi.fn().mockResolvedValue(undefined);
@@ -50,6 +50,13 @@ import { SecurityMfaInner } from '../pages/Security';
 
 const TURN_ON = 'Turn on two-factor authentication';
 const TURN_OFF = 'Turn off two-factor authentication';
+
+// I35: the two-factor setup's QR code is a lazy chunk. Load it once before the file, so a case's
+// first render never waits on a cold chunk that finishes loading after the case has ended, outside
+// act.
+beforeAll(async () => {
+  await import('@/soc/components/QRCode');
+});
 
 beforeEach(() => {
   vi.mocked(api.auth.me).mockReset();

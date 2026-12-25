@@ -10,7 +10,7 @@
  */
 import * as React from 'react';
 import { act, cleanup, render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ demo: false }));
 
@@ -123,6 +123,13 @@ function expectDrawnWhileLoading(tour: TourId, demo: boolean) {
   giveBoxes();
   expect(findVisible(id!, false), `${tour}: ${id} resolves`).toBe(el);
 }
+
+// I35: the Runbooks page's Trials panel is a lazy chunk. Load it once before the file, so a case's
+// first render never waits on a cold chunk that finishes loading after the case has ended, outside
+// act.
+beforeAll(async () => {
+  await import('@/soc/runbooks/library/TrialsPanel');
+});
 
 beforeEach(() => {
   h.demo = false;

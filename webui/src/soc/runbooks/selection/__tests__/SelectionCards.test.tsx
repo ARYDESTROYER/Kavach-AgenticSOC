@@ -7,7 +7,7 @@
  * theme. An older server without the selection block renders the defaults.
  */
 import * as React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
@@ -44,6 +44,12 @@ import { TooltipProvider } from '@/ui/tooltip';
 import { SELECTION_METHODS_AVAILABLE_FALLBACK } from '../config';
 import { SelectionCards } from '../SelectionCards';
 import { affected, OFFERED_WITH_WEIGHTED_SCORE } from './fixtures';
+
+// I35: how a runbook is chosen is a lazy chunk. Load it once before the file, so a case's first
+// render never waits on a cold chunk that finishes loading after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/pages/settings/runbooks-selection');
+});
 
 beforeEach(() => {
   h.demo = false;

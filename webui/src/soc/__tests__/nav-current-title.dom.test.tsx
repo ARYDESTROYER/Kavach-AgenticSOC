@@ -9,7 +9,7 @@
  * stay pending, so only their headers render; the titles are the pages' own.
  */
 import * as React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 
 vi.mock('@/lib/api', () => {
@@ -91,6 +91,14 @@ function renderPage(page: PageId) {
 }
 
 const text = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+// I35: Agent effectiveness draws the auto-close review and the trials link as lazy chunks. Load
+// them once before the file, so a case's first render never waits on a cold chunk that finishes
+// loading after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/pages/effectiveness/AutoCloseReviewModule');
+  await import('@/soc/runbooks/shared/TrialsLinkRow');
+});
 
 beforeEach(() => {
   window.localStorage.clear();

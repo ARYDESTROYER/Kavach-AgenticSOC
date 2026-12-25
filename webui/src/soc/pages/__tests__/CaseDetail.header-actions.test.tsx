@@ -18,7 +18,7 @@
  * assertion (the never-invent-a-verb #3 guarantee) and the pure plan table.
  */
 import type * as React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
@@ -84,6 +84,15 @@ function renderWithProviders(node: React.ReactNode) {
 // `CaseDetail.tsx`. Read both so the never-invent-a-verb #3 guarantee is pinned.
 const src = readFileSync(path.resolve(__dirname, '..', 'CaseDetail.tsx'), 'utf8');
 const sharedSrc = readFileSync(path.resolve(__dirname, '..', 'casedetail', 'shared.tsx'), 'utf8');
+
+// I35: the case's runbook panel, screenshots and close screenshots are lazy chunks. Load them once
+// before the file, so a case's first render never waits on a cold chunk that finishes loading after
+// the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/pages/casedetail/RunbookPanel');
+  await import('@/soc/pages/casedetail/files/CaseFiles');
+  await import('@/soc/pages/casedetail/files/CloseScreenshots');
+});
 
 describe('actionPlanForStatus: the D8.2 primary-action table', () => {
   it.each([

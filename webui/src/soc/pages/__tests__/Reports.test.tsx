@@ -7,7 +7,7 @@
  */
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api';
 import type { ReportListEntry } from '@/lib/types';
@@ -65,6 +65,14 @@ async function findLoadedTable(): Promise<HTMLElement> {
   await waitFor(() => expect(table.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'false'));
   return table;
 }
+
+// I35: the library and the blocks a report item draws are lazy chunks. Load them once before the
+// file, so a case's first render never waits on a cold chunk that finishes loading after the case
+// has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/chat/report/ReportsLibrary');
+  await import('@/soc/chat/blocks/AnswerBlocks');
+});
 
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();

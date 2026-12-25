@@ -15,7 +15,7 @@
  * the next case and nothing stays loading.
  */
 import * as React from 'react';
-import { describe, expect, it, vi, beforeEach, afterEach, type Mock } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach, beforeAll, type Mock } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const { permissions } = vi.hoisted(() => ({ permissions: { runbooks: true } }));
@@ -103,6 +103,15 @@ async function loaded() {
 
 const scrolled: Element[] = [];
 const originalScrollIntoView = Element.prototype.scrollIntoView;
+
+// I35: the case's runbook panel, screenshots and close screenshots are lazy chunks. Load them once
+// before the file, so a case's first render never waits on a cold chunk that finishes loading after
+// the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/pages/casedetail/RunbookPanel');
+  await import('@/soc/pages/casedetail/files/CaseFiles');
+  await import('@/soc/pages/casedetail/files/CloseScreenshots');
+});
 
 beforeEach(() => {
   permissions.runbooks = true;

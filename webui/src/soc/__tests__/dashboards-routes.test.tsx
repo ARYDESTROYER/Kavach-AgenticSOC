@@ -88,6 +88,7 @@ import { boardAlias } from '@/soc/dashboard/builtins';
 import { canUseWidget, getWidgetDef } from '@/soc/dashboard/registry';
 import { BUILTIN_BOARDS } from '@/soc/dashboard/builtins';
 import type { DashboardLayout, DashboardWidget } from '@/lib/types';
+import { loadWidgetChunks } from '@/soc/dashboard/__tests__/widget-chunks';
 
 import {
   AGENT_IMPROVEMENT,
@@ -171,6 +172,9 @@ const boardTitle = (name: string) => screen.findByRole('heading', { level: 1, na
 
 beforeAll(async () => {
   await import('@/soc/dashboard/BoardView');
+  // I35: a board's widget bodies and its editable grid are lazy chunks too. Loaded here, a case's
+  // first render never waits on a cold chunk that finishes loading after the case has ended.
+  await loadWidgetChunks();
 });
 
 function authOff() {

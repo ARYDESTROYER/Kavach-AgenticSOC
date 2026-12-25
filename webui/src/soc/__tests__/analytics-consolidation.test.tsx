@@ -19,7 +19,7 @@
  *
  * Fully offline: only the data calls are mocked.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -250,6 +250,14 @@ async function pickRange(label: string) {
   const group = await screen.findByRole('group', { name: 'Quick ranges' });
   await userEvent.click(within(group).getByRole('button', { name: new RegExp(`^${label}`) }));
 }
+
+// I35: Agent effectiveness draws the auto-close review and the trials link as lazy chunks. Load
+// them once before the file, so a case's first render never waits on a cold chunk that finishes
+// loading after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/pages/effectiveness/AutoCloseReviewModule');
+  await import('@/soc/runbooks/shared/TrialsLinkRow');
+});
 
 beforeEach(() => {
   resetAnalyticsWindow();

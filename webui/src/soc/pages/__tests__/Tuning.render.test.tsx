@@ -14,7 +14,7 @@
  * The api module is fully mocked; the config-save path is exercised via the apply
  * button (a full StickySaveBar flow is left to manual QA).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 const {
@@ -55,13 +55,15 @@ vi.mock('@/soc/pages/Tuning.api', async (importOriginal) => {
   };
 });
 
-vi.mock('@/soc/auth', () => ({
-  useAuth: () => ({
+vi.mock('@/soc/auth', () => {
+  const auth = () => ({
     username: 'tester',
     hasPermission: hasPermissionMock,
     authEnabled: false,
-  }),
-}));
+  });
+  // The rule sheet a RuleLink opens reads the optional hook (I35: the cases wait for it to draw).
+  return { useAuth: auth, useOptionalAuth: auth };
+});
 
 vi.mock('@/soc/hooks/useMediaQuery', () => ({
   useMediaQuery: mediaQueryMock,
@@ -163,6 +165,12 @@ function renderTuning(onNavigate = vi.fn()) {
 function DirtyProbe() {
   return <output data-testid="tuning-dirty-probe">{useHasUnsavedChanges() ? 'dirty' : 'clean'}</output>;
 }
+
+// I35: the rule sheet is a lazy chunk. Load it once before the file, so a case's first render never
+// waits on a cold chunk that finishes loading after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/components/RuleSheet');
+});
 
 describe('Tuning page', () => {
   beforeEach(() => {
@@ -488,6 +496,9 @@ describe('Tuning page', () => {
     fireEvent.click(inspect);
     expect(inspect).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('complementary', { name: 'Detail for rule auth-brute' })).toBeInTheDocument();
+    // I35: the rule sheet the link opened is a lazy chunk: wait inside the case for it to draw,
+    // so it never lands after the case has ended, outside act.
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
   it('draws the selection accent on the inspect control, never on a divided row', async () => {
