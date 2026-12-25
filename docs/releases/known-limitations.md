@@ -218,8 +218,9 @@ readings remain.
   are unaffected, and no selection output changes.
 - **During a 500 case preview** the measuring process's event loop pauses for about 100 to 194
   ms. The pause is one full pass of the garbage collector over the process heap, not the
-  selection's own work; the code before this release's selection caches read 106 to 177 ms in
-  the same hours.
+  selection's own work; the code before this release's selection caches read about the same in
+  one idle hour (109 to 177 ms) and lower in another (106 to 121 ms, where this release read
+  above it in six of nine rounds).
 
 Rules is the only method a person can choose, so the readings a person meets are Settings
 Compare and a match preview under another method.
@@ -381,8 +382,8 @@ Analytics are on the roadmap.
 
 Where a page's first waiting region starts below the fold (the Runbooks list on a phone), no
 ring is on screen until it is scrolled to. The Cyber Defence Center counts as ready only when
-its posture figures land, so it reads ready later than before (209 ms against 148 ms in one
-paired run). The route outline has four shapes, so a page whose top band differs (Audit log's
+its posture figures land; in one paired run it read ready later than before (209 against 148
+ms), while the medians of three runs overlap (168 against 180 ms). The route outline has four shapes, so a page whose top band differs (Audit log's
 filters, Metrics' tabs) draws its first frame a few pixels from where the page lands, and it
 shows a figures strip on the strip pages even for a viewer whose grants leave the strip out,
 until the page replaces it with its notice.
