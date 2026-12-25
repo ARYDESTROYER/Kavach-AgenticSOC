@@ -2,8 +2,9 @@
  * Ruling I41: the setup wizard's Data sources step rewrites an existing source in one place,
  * Make primary. It sends the revision of the source as the list read it, so a change someone
  * else saved after the list loaded is refused (`409 source_changed`) instead of written over:
- * nothing is saved, the step's error says so, and the list is read again, so the row shows
- * their change and the next Make primary is built on it.
+ * nothing is saved, a notice names the source in the Sources list's words, and the list is read
+ * again, so the row shows their change and the next Make primary is built on it. No error stays
+ * on the step asking for a reload that has already happened (NP-LIST-V1-3).
  *
  * The step against a mock server that keeps the revision check (`expected_updated_at`), as
  * `POST /api/sources` does, and lists what it stores.
@@ -78,11 +79,14 @@ const PULL_ES: SourceInstance = {
 };
 
 const CHANGED = 'Someone changed this source after you opened it. Reload it to see their changes.';
+const REFUSED =
+  'Lake search was not made the primary source. Someone changed this source after the list loaded, so nothing was saved. The list is reloading; check it and try again.';
 
 /** The server: the upsert keeps the revision check; the list reads what it stores. */
 function revisionServer() {
   let stored: SourceInstance = { ...PULL_ES };
   let n = 0;
+  let listFails = false;
   const bodies: Record<string, unknown>[] = [];
   h.upsertSource.mockImplementation(async (body: Record<string, unknown>) => {
     bodies.push(body);
@@ -99,10 +103,20 @@ function revisionServer() {
     };
     return { ok: true, sources: [{ ...stored }] };
   });
-  h.listSources.mockImplementation(async () => ({ sources: [{ ...stored }] }));
+  h.listSources.mockImplementation(async () => {
+    if (listFails) {
+      listFails = false;
+      throw new ApiError(503, 'The sources could not be read.', { detail: 'The sources could not be read.' });
+    }
+    return { sources: [{ ...stored }] };
+  });
   return {
     bodies,
     stored: () => stored,
+    /** The next list read fails. */
+    failNextList() {
+      listFails = true;
+    },
     changeElsewhere(patch: Partial<SourceInstance>) {
       stored = { ...stored, ...patch, updated_at: '2026-12-25T09:30:00.000001+00:00' };
     },
@@ -151,19 +165,42 @@ describe('Wizard Data sources step: Make primary sends the revision (I41)', () =
     await user.click(within(rowOf('Lake search')).getByRole('button', { name: 'Make primary' }));
     await waitFor(() => expect(server.bodies).toHaveLength(1));
     expect(server.bodies[0]).toMatchObject({ id: 'es-2', is_primary: true, expected_updated_at: PULL_ES.updated_at });
-    // Nothing was saved: their change stands and the step says the change was not applied.
+    // Nothing was saved: their change stands, and the notice names the source in the Sources
+    // list's words (NP-LIST-V1-3).
     expect(server.stored()).toMatchObject({ display_name: 'Lake search renamed elsewhere', is_primary: false });
-    expect(await screen.findByText('Couldn’t update data sources')).toBeInTheDocument();
-    expect(screen.getByText(CHANGED)).toBeInTheDocument();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(REFUSED));
     expect(toast.success).not.toHaveBeenCalled();
-    // The list is read again and shows their change.
+    // The list is read again and shows their change, and nothing on the step still asks for a
+    // reload: neither the update error nor the server's "Reload it" sentence stays.
     await waitFor(() => expect(h.listSources.mock.calls.length).toBeGreaterThan(reads));
     expect(await screen.findByText('Lake search renamed elsewhere')).toBeInTheDocument();
+    expect(screen.queryByText('Couldn’t update data sources')).not.toBeInTheDocument();
+    expect(screen.queryByText(CHANGED)).not.toBeInTheDocument();
+    expect(screen.queryByText('The list didn’t refresh')).not.toBeInTheDocument();
 
     // Built on their change, the next Make primary is accepted.
     await user.click(within(rowOf('Lake search renamed elsewhere')).getByRole('button', { name: 'Make primary' }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lake search renamed elsewhere is now the primary source'));
     expect(server.bodies[1]).toHaveProperty('expected_updated_at', '2026-12-25T09:30:00.000001+00:00');
     expect(server.stored()).toMatchObject({ display_name: 'Lake search renamed elsewhere', is_primary: true });
+  });
+
+  it('says the list did not refresh, never that the change was not applied, when the read after a refusal fails', async () => {
+    const server = revisionServer();
+    const { user } = await openDataSources();
+    await screen.findByText('Lake search');
+    server.changeElsewhere({ display_name: 'Lake search renamed elsewhere' });
+    server.failNextList();
+
+    await user.click(within(rowOf('Lake search')).getByRole('button', { name: 'Make primary' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(REFUSED));
+    // Nothing was saved and the list read after the refusal failed: the step says only that the
+    // list did not refresh, and its Reload list reads their change.
+    expect(await screen.findByText('The list didn’t refresh')).toBeInTheDocument();
+    expect(screen.queryByText('Couldn’t update data sources')).not.toBeInTheDocument();
+    expect(server.stored()).toMatchObject({ display_name: 'Lake search renamed elsewhere', is_primary: false });
+    await user.click(screen.getByRole('button', { name: 'Reload list' }));
+    expect(await screen.findByText('Lake search renamed elsewhere')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('The list didn’t refresh')).not.toBeInTheDocument());
   });
 });

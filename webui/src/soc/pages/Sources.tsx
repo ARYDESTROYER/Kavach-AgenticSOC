@@ -70,7 +70,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 // Before the status and explain helpers: their shared chunk keeps its name (SRC SPEC 12).
 import { SourceOrPresetMark } from '@/soc/sources/PresetMark';
 import { PageAccess } from './PageAccess';
-import { canBePrimary, DEMO_MANAGED_REASON, PRIMARY_PULL_ONLY, primaryConfirmed } from './sources-primary';
+import {
+  canBePrimary,
+  changedElsewhere,
+  changedSentence,
+  DEMO_MANAGED_REASON,
+  PRIMARY_PULL_ONLY,
+  primaryConfirmed,
+} from './sources-primary';
 import {
   explainCasesOpened,
   explainEvents24h,
@@ -91,7 +98,7 @@ import {
 } from '@/soc/sources/status';
 import { requestTestRun } from '@/soc/sources/test-request';
 import { getEventsRouting } from '@/lib/api-events-routing';
-import { sourceRefusal, type SourceSaveRequest } from '@/lib/api-sources';
+import type { SourceSaveRequest } from '@/lib/api-sources';
 
 const SourcePage = React.lazy(() => import('@/soc/sources/SourcePage'));
 const AddSourceFlow = React.lazy(() => import('@/soc/sources/add/AddSourceFlow'));
@@ -124,19 +131,6 @@ function sourceLabel(s: SourceInstance, meta?: ConnectorManifest): string {
 function sourceProtocol(s: SourceInstance): string {
   const v = s.config?.protocol;
   return (typeof v === 'string' && v.trim()) || properName(s.ingest_mode);
-}
-
-/** Ruling I41: a list save refused because someone changed the source after the list read it. */
-function changedElsewhere(error: unknown): boolean {
-  return sourceRefusal(error)?.code === 'source_changed';
-}
-
-/**
- * Ruling I41: what a refused row save says, in the source page's words for its header saves
- * (VSRC3-1). `refused` begins it ("Prod ES was not turned off").
- */
-function changedSentence(refused: string): string {
-  return `${refused}. Someone changed this source after the list loaded, so nothing was saved. The list is reloading; check it and try again.`;
 }
 
 /** Ruling I41: what a bulk action says of the sources it left alone because they changed. */

@@ -41,7 +41,7 @@ import type {
   SourceInstance,
 } from '@/lib/types';
 import type { SourceSaveRequest } from '@/lib/api-sources';
-import { ApiError, api } from '@/lib/api';
+import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { properName } from '@/lib/proper-names';
 
@@ -62,7 +62,14 @@ import { headingOf, useReturnFocus } from '@/soc/hooks/useReturnFocus';
 import { prefetchChunks, retryingLoader } from '@/soc/lazy-retry';
 import { skipToTarget } from '@/soc/skip-link';
 
-import { canBePrimary, DEMO_MANAGED_REASON, PRIMARY_PULL_ONLY, primaryConfirmed } from './sources-primary';
+import {
+  canBePrimary,
+  changedElsewhere,
+  changedSentence,
+  DEMO_MANAGED_REASON,
+  PRIMARY_PULL_ONLY,
+  primaryConfirmed,
+} from './sources-primary';
 import type { RuntimeReviewStageProps } from './wizard/RuntimeReviewSteps';
 import { StepHeading } from './wizard/StepHeading';
 
@@ -1079,14 +1086,28 @@ function SourcesStep({
         config: (source.config as Record<string, unknown>) || {},
         ...(source.updated_at ? { expected_updated_at: source.updated_at } : {}),
       };
-      // A failed write says the change was not applied; nothing was saved. After a refusal
-      // the list is read again, so the row shows their change.
-      const saved = await api.upsertSource(body).catch((nextError: unknown) => {
-        setError(nextError);
-        if (nextError instanceof ApiError && nextError.status === 409) void refreshList().catch(() => undefined);
-        return null;
-      });
-      if (!saved) return;
+      let saved: Awaited<ReturnType<typeof api.upsertSource>>;
+      try {
+        saved = await api.upsertSource(body);
+      } catch (nextError) {
+        if (!changedElsewhere(nextError)) {
+          // A failed write says the change was not applied; nothing was saved.
+          setError(nextError);
+          return;
+        }
+        // Ruling I41 (NP-LIST-V1-3): nothing was saved. The Sources list's sentence names the
+        // source, and the list is read again, so the row shows their change and the next Make
+        // primary is built on it. No error stays on the step asking for a reload already done.
+        const name = source.display_name || properName(source.source_type);
+        toast.error(changedSentence(`${name} was not made the primary source`));
+        try {
+          await refreshList();
+        } catch (listError) {
+          setChangedListTitle('The list didn’t refresh');
+          setChangedListError(listError);
+        }
+        return;
+      }
       // The server answers 200 even when it keeps the source non-primary (B46), so the
       // returned list decides what the toast says.
       if (primaryConfirmed(saved, source.id)) {
