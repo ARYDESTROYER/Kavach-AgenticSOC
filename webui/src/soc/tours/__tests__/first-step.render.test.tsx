@@ -126,10 +126,21 @@ function expectDrawnWhileLoading(tour: TourId, demo: boolean) {
 
 // I35: the Runbooks page's Trials panel is a lazy chunk. Load it once before the file, so a case's
 // first render never waits on a cold chunk that finishes loading after the case has ended, outside
-// act.
+// act. I44: each case's page is a cold module graph the first time it is imported, and importing
+// it was most of the case (under parallel load the Case Manager and Chat imports alone passed the
+// 5 s limit), so the pages load here too and a case only renders. Loading them takes several
+// seconds, more under load, so the hook has 60 s.
 beforeAll(async () => {
-  await import('@/soc/runbooks/library/TrialsPanel');
-});
+  await Promise.all([
+    import('@/soc/runbooks/library/TrialsPanel'),
+    import('@/soc/pages/CaseManager'),
+    import('@/soc/pages/Chat'),
+    import('@/soc/pages/UnifiedLogs'),
+    import('@/soc/pages/Sources'),
+    import('@/soc/pages/Runbooks'),
+    import('@/soc/hunts/HuntsPage'),
+  ]);
+}, 60_000);
 
 beforeEach(() => {
   h.demo = false;
