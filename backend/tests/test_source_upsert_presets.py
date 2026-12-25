@@ -285,6 +285,37 @@ def test_severity_map_validation_and_lower_casing(client) -> None:
             "Severity values must map up to 32 values to numbers from 0 to 1000.")
 
 
+def test_severity_value_too_large_for_a_float_is_refused_never_500(client) -> None:
+    """Ruling I33 (VSRC1-3): a JSON integer too large for a float (here 400 digits) is a value
+    outside 0 to 1000, refused like ``1e400``, on both write routes and in the parse preview's
+    check beside a ladder maximum, never an ``OverflowError`` (500)."""
+    from app.api import routes_source_test
+
+    huge = int("1" + "0" * 399)
+    assert len(str(huge)) == 400
+    for value in (huge, -huge):
+        r = _post(client, id="wh", source_type="webhook", config={"severity_value_map": {"high": value}})
+        assert r.status_code == 422 and _code(r) == "source_severity_map_invalid", r.text
+        assert r.json()["detail"]["message"] == (
+            "Severity values must map up to 32 values to numbers from 0 to 1000.")
+    assert client.app.state.tlsoc.prefs.source_by_id("wh") is None
+    # The settings write holds the same check.
+    assert _post(client, id="az", source_type="azure_event_hub", config={}).status_code == 200
+    sources = _settings_sources(client)
+    sources[-1]["config"]["severity_value_map"] = {"high": huge}
+    r = client.put("/api/settings", json={"sources": sources})
+    assert r.status_code == 422 and _code(r) == "source_severity_map_invalid", r.text
+    assert "severity_value_map" not in _stored(client, "az")
+    # Beside a ladder maximum such a map holds no usable value, so it is not "both": the preview
+    # answers rather than raising.
+    routes_source_test.LIMITER.reset()
+    r = client.post("/api/sources/parse-preview", json={
+        "source_type": "webhook", "config": {"auth_mode": "none", "severity_value_map": {"high": huge}},
+        "severity_scale_max": 10, "payload": '{"message": "x", "severity": 5}'})
+    assert r.status_code != 500, r.text
+    routes_source_test.LIMITER.reset()
+
+
 def test_null_removes_map(client) -> None:
     assert _post(client, id="wh", source_type="webhook", config={"severity_value_map": {"high": 75}}).status_code == 200
     assert _post(client, id="wh", source_type="webhook", config={"severity_value_map": None}).status_code == 200

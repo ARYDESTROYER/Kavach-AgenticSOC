@@ -1,5 +1,5 @@
 {
-  "$comment": "Round 21 ruling I18: when a source holds usable severity values. Each case is one key and value (or a whole severity_value_map), whether the server finds a usable map in it, and the map it reads (null when none). Read by backend/tests/test_severity_value_map_contract.py against clean_severity_value_map and the I12 reading, and by the Console's severityValueMap test, so the two rules cannot drift. A JavaScript object lists keys that read as integers first, so no case mixes such a key with others where its place changes the answer (more than 32 entries, or two keys that read alike once stripped); a save refuses both, so only an earlier build or a direct config write can store such a map.",
+  "$comment": "Round 21 rulings I18 and I33: when a source holds usable severity values. Each case is one key and value (or a whole severity_value_map), whether the server finds a usable map in it, and the map it reads (null when none). Read by backend/tests/test_severity_value_map_contract.py against clean_severity_value_map and the I12 reading, and by the Console's severityValueMap test, so the two rules cannot drift. A JavaScript object lists keys that read as integers first, so no case mixes such a key with others where its place changes the answer (more than 32 entries, or two keys that read alike once stripped); a save refuses both, so only an earlier build or a direct config write can store such a map. A JSON integer too large for a float reads as unusable on both sides (I33): the server refuses it before converting it, and the Console reads it as Infinity.",
   "cases": [
     {
       "name": "a numeral key",
@@ -210,6 +210,13 @@
       "name": "a negative value",
       "key": "x",
       "value": -1,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "an integer too large for a float",
+      "key": "x",
+      "value": 1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000,
       "usable": false,
       "cleaned": null
     },

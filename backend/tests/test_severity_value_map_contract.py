@@ -38,6 +38,8 @@ def test_the_table_covers_the_rule() -> None:
     values = [c.get("value") for c in CASES if "value" in c]
     assert True in values and "50" in values and 1000.5 in values and -1 in values
     assert any("map" in c and c["map"] == {} for c in CASES)
+    # Ruling I33: a JSON integer too large for a float, unusable rather than an OverflowError.
+    assert any(isinstance(v, int) and not isinstance(v, bool) and len(str(v)) == 400 for v in values)
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])

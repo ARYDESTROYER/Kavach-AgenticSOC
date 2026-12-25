@@ -33,6 +33,12 @@ describe('severityValueMap: the golden table (I18)', () => {
     expect(CASES.some((c) => c.value === '50' && !c.usable)).toBe(true);
   });
 
+  it('reads an integer too large for a float as Infinity, so it is unusable (I33)', () => {
+    const huge = CASES.find((c) => c.name === 'an integer too large for a float');
+    expect(huge?.value).toBe(Infinity);
+    expect(huge?.usable).toBe(false);
+  });
+
   it.each(CASES.map((c) => [c.name, c] as const))('%s', (_name, c) => {
     const entries = severityValueMap({ severity_value_map: raw(c) });
     expect(entries.length > 0).toBe(c.usable);
