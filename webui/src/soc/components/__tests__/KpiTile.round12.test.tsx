@@ -13,10 +13,15 @@
  *  - A hero tile's corner icons sit in the label row's corner, which reserves them, so
  *    they can never cover the numeral.
  */
-import { afterEach, describe, it, expect } from 'vitest';
+import { afterEach, beforeAll, describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 
 import { KpiTile, KpiTileGrid, kpiGridColumns, numeralSize } from '../KpiTile';
+import { warmKpiNumeral } from './kpi-chunks';
+
+// I35: the rolling numeral is a lazy chunk and these cases end as soon as they render, so the
+// file resolves it once first; no case's tile then suspends on it.
+beforeAll(warmKpiNumeral);
 
 function numeral(tile: HTMLElement): HTMLElement {
   const span = tile.querySelector('.items-end > span');

@@ -15,7 +15,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
@@ -57,6 +57,16 @@ function renderSection(runbooks?: Record<string, unknown>) {
   const lastPatch = () => (update.mock.calls.at(-1)?.[0] as { runbooks: Record<string, unknown> }).runbooks;
   return { update, lastPatch, ...utils };
 }
+
+// I35: how a runbook is chosen is its own lazy chunk, and most cases here end as soon as they
+// render the section. Draw the section once before the file and wait for those rows to replace
+// their frame, so the lazy rows are resolved before any case renders them.
+beforeAll(async () => {
+  await import('@/soc/pages/settings/runbooks-selection');
+  const { unmount } = renderSection();
+  await waitFor(() => expect(document.querySelector('[data-selection-frame]')).toBeNull());
+  unmount();
+});
 
 describe('runbooksConfig mirrors the backend RunbookConfig', () => {
   it('uses the backend default for every switch and the review cadence', () => {

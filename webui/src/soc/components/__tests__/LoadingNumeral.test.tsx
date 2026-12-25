@@ -3,11 +3,18 @@
  * static frame drawn by `KpiTile loading`, no caption under it, and a figure that lands
  * at its value without counting.
  */
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
 
 import { LoadingNumeral } from '../LoadingNumeral';
 import { KpiTile } from '../KpiTile';
+
+// I35: the rolling numeral is a lazy chunk. Load it once before the file; a case that draws a
+// count still sees the count-up on its first render (the lazy tile suspends for a moment), and
+// lets the spring land inside the case's own act before it ends.
+beforeAll(async () => {
+  await import('../motion/AnimatedNumber');
+});
 
 describe('LoadingNumeral', () => {
   it('is a static decorative bar', () => {
@@ -37,7 +44,7 @@ describe('LoadingNumeral', () => {
     expect(slot).toBeEmptyDOMElement();
   });
 
-  it('a tile that loads and then gets countTo shows the number without counting', () => {
+  it('a tile that loads and then gets countTo shows the number without counting', async () => {
     const { rerender } = render(<KpiTile label="Open" loading />);
     rerender(<KpiTile label="Open" value="42" countTo={42} />);
     // The count-up node renders the final value on its first render (no roll from 0).
@@ -46,10 +53,12 @@ describe('LoadingNumeral', () => {
     expect(tile).not.toHaveAttribute('data-kpi-loading');
     // The numeral lands with the quiet fade, once.
     expect(tile.querySelector('[data-kpi-numeral]')).toHaveClass('loading-land');
+    await act(async () => {});
   });
 
-  it('a tile that never loaded does not land', () => {
+  it('a tile that never loaded does not land', async () => {
     render(<KpiTile label="Open" value="42" countTo={42} />);
     expect(screen.getByTestId('kpi-open').querySelector('[data-kpi-numeral]')).not.toHaveClass('loading-land');
+    await act(async () => {});
   });
 });

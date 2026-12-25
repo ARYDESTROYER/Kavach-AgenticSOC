@@ -5,8 +5,15 @@
  * finishes loading after the case has ended, outside act.
  */
 export async function loadWidgetChunks(): Promise<void> {
+  await Promise.all([import('@/soc/dashboard/EditableGrid'), loadWidgetBodies()]);
+}
+
+/**
+ * The widget bodies only, for a file that checks the editable grid (and the drag library under
+ * it) is loaded only when a board is edited.
+ */
+export async function loadWidgetBodies(): Promise<void> {
   await Promise.all([
-    import('@/soc/dashboard/EditableGrid'),
     import('@/soc/dashboard/widgets/breakdown'),
     import('@/soc/dashboard/widgets/detection'),
     import('@/soc/dashboard/widgets/executive'),

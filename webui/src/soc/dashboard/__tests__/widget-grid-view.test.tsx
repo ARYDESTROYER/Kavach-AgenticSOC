@@ -4,7 +4,7 @@
  * on its own panel with no card around it; one column in reading order below `xl`.
  * Edit mode keeps fixed RGL cells, so there a tall body scrolls inside its panel.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 
 const rgl = vi.hoisted(() => ({ evaluated: 0 }));
@@ -48,6 +48,11 @@ import { WidgetGrid, viewGridPlacement, type WidgetEditActions } from '@/soc/das
 import type { DashboardWidget } from '@/lib/types';
 
 import { COVERAGE, USAGE, fixtureBreakdown, fixtureGet, noise, posture, trends } from './dashboard-fixtures';
+import { loadWidgetBodies } from './widget-chunks';
+
+// I35: the widget bodies are lazy chunks. Load them once before the file (see widget-chunks.ts);
+// not the editable grid, which the edit mode case checks is loaded only when a board is edited.
+beforeAll(loadWidgetBodies);
 
 function w(i: string, type: string, x: number, y: number, width: number, h: number, options: Record<string, unknown> = {}): DashboardWidget {
   return { i, type, x, y, w: width, h, options } as unknown as DashboardWidget;
@@ -124,7 +129,7 @@ describe('view mode (F3)', () => {
     w('load', 'table.workload', 8, 2, 4, 6),
   ];
 
-  it('has no fixed row height and sizes every row to its content', () => {
+  it('has no fixed row height and sizes every row to its content', async () => {
     render(
       <DashboardDataProvider objectScoped={false} widgets={BOARD}>
         <WidgetGrid widgets={BOARD} />
@@ -142,6 +147,8 @@ describe('view mode (F3)', () => {
     expect(cells.map((c) => c.style.getPropertyValue('--wg-row'))).toEqual(['1 / 2', '2 / 3', '2 / 3']);
     // No inline placement a narrow screen could not undo.
     for (const c of cells) expect(c.style.gridColumn).toBe('');
+    // The bodies draw inside the case, never after it.
+    await waitFor(() => expect(screen.getAllByText('Needs attention now').length).toBeGreaterThan(0));
   });
 
   it('never clips a body: no overflow-hidden and no inner scroll in view mode', async () => {
