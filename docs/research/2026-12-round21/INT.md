@@ -1187,7 +1187,7 @@ source page and the Severity section (I17 to I20), the selection caches under de
 (I21 to I23) and three flakes (I24 to I26). I27 (the `heading-order` reading to ROADMAP) and I28
 (the Knowledge route header reading stays here, sections 12.5 and 12.7) need no code, and I29 is
 REC's. This section records the tracks, their verifiers, the merge on `fcefb16b`, the gates and
-lanes on the merged head and what REC still has. It ran from 22:22 UTC on 2026-12-24 to 00:30
+lanes on the merged head and what REC still has. It ran from 22:22 UTC on 2026-12-24 to 00:21
 UTC on 2026-12-25.
 
 ### 13.1 The three tracks
