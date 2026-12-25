@@ -11,6 +11,16 @@ Vitest clean, **#3 `decide()` byte-identical**, and
 docs + Journal updated. Commit or publish only after the user or maintainer
 intentionally authorizes that repository mutation.
 
+**Testing candidate (Version `0.2.2`, documentation line 0.2; Round 21):** Why this runbook
+and Compare methods (Rules stays the only way a runbook is chosen; Weighted score, Similar
+description and AI picks from a shortlist are built and shown), rule name patterns, runbooks in
+trial in Start runbook, sixteen vendor presets with Browse connectors and category marks,
+severity values for push sources, key guides under every credential field of the source flow,
+one loading language, case facts and system states as words, Hunts and Logs on the Console's
+panels, one zone spelling, seven guided tours, and the fixes from a review of a fork's
+`Testing` branch. Not tagged; the frozen release preparation dates it. See the `[Unreleased]`
+section of `CHANGELOG.md`, `docs/releases/0.2.2.md`, section M below and `Journal.md`.
+
 **Current release (Version `0.2.1`, documentation line 0.2; Rounds 17 to 20):** runbook
 trials ("In trial", then "Published"), the case Summary in place of the Brief, the restored
 sign-in page with an Enter your code step, and most runbook text fields and lists ten times
@@ -906,6 +916,103 @@ Round 19 follow-ups (from the packages' reports and known limitations; see
   Round 19 build reads about the same; at 2,000 cases the Cases route is ready about 24 ms
   later than on the Round 19 build (196 to 226 ms against 200), a second reason for the compact
   row projection.
+
+**M. Round 21 follow-ups** (the 0.2.2 Testing candidate; see `docs/research/2026-12-round21/`,
+`PLAN.md` section 5.11, `SIGNOFF.md`, `INT.md` and each package's `AS-BUILT.md`, and
+`docs/releases/known-limitations.md`, Version 0.2.2; sizes as in L where a package gave one):
+
+Runbook selection and runbooks (RBS, RBT, RBOVR):
+
+- ☐ **Before any method other than Rules ships** (SIGNOFF I29, I40): a ruling on the built-in
+  Scanning and reconnaissance runbook naming the generic rule id `suricata` (every method, Rules
+  included, attaches it to a Suricata callback alert), the G1 exemption question (whether the
+  quality bar exempts the exact matches Rules makes too, as G8 does for opaque scenarios), and a
+  further independent holdout; then the method change on the development splits only, frozen and
+  hashed, and `test_gate_holdout2` (or the new holdout) read with no miss. Rules stays the only
+  method until then.
+- ☐ **Method E** and the **live comparison of methods** on the trial machinery (the reserved
+  `@runbook-selection` comparison, L); dense similarity for Similar description; asking the AI
+  from the case's Compare view.
+- ☐ **Overrides** (RBOVR, research only this round): phase 0, the override telemetry; phase 1,
+  Replace runbook with the override ledger and a blind "which runbook fits?" review sample; phase
+  2, a selection observer with `runbook_selection` proposals; phase 3, optional, a bounded
+  preference prior within a tier. Never approach E, a contextual bandit. The selection record
+  already carries `selection_method` and `alternatives` in the shape the ledger needs.
+- ☐ **Start a runbook's trial version by hand** (RBT F2: off by default, publishers only, the
+  case left out of the trial's figures).
+- ☐ A narrow **AI assists the run**; observed events in runbook AI prompts (B4); hardened
+  built-in runbook wording with version bumps and a measured replay (B7).
+- ☐ **Selection performance** (SIGNOFF I39): `gc.freeze()` after start-up, so the full garbage
+  collections that read as the 100 to 194 ms event loop pause during a 500 case preview skip the
+  objects made at start-up; compiled forms kept only for content seen twice, for definition
+  churn.
+
+Sources, presets and ingestion (SRC, KGD, FIX):
+
+- ☐ **The held presets** with their follow ups: a delimited parser (AWS VPC Flow Logs, PAN-OS
+  CSV, Palo Alto Networks), an HTTP Event Collector alias path `/services/collector` (stock HEC
+  senders, GitHub audit log streaming), an OTLP envelope, webhook verification (Okta), an ASA
+  message ID parser, the Data Replicator message shape, a tenant check of the CrowdStrike SIEM
+  Connector; then the preset wave 2 remainder, and native pull connectors after OpenSearch and the
+  Wazuh indexer can be read.
+- ☐ **Severity**: storing a push event's projected value, so a mapped value can read Informational
+  (S20, integration ruling I1); a severity values editor in the Console; an ingest time notice when
+  a push value is above its declared ceiling (review T3). The repair on load for a source holding
+  both severity values and a ladder maximum (NP-1) is **withdrawn**: ruling I12 reads such a
+  source by its severity values instead.
+- ☐ **Event identity**: a lookup of open cases of the same source and rule for an event id already
+  held, before a rule-grouped cluster of arrival-dated events opens a new case (review R2);
+  `eventID` and other vendor ids as event identity; GuardDuty updates as new activity on a case;
+  LEEF `devTime` and CEF `rt` forms without a zone; `event.code` in the global evidence fields
+  (B6).
+- ☐ **Presets as data**: re-verify every preset's vendor pages each release, with an age warning
+  at 180 days like the key guides' (review T10); readable option labels for manifest selects; a
+  server-side preset application for API clients if asked for; operator source icons; a legal
+  review before any vendor screenshot reaches the Help Center.
+- ☐ **Key guides**: guides for Kafka, AWS, Google Cloud and the other queues; the single sign-on
+  guides and their callback crop; the OpenSearch and Wazuh guides once those can be read; the
+  link checker in a scheduled job with egress; the GreyNoise key page address and the OpenAI
+  restricted permission names checked by hand; a versioned migration of the queue consumer
+  defaults that keeps committed offsets; escaping Markdown in Teams fact values and text; the
+  frozen Compose comment on abuse.ch with the next updater base version.
+- ☐ **Collection**: project union-read rows and rule breakdowns by the owning feed's mapping; a
+  per-source "read this window again" action; attempt counts and a degraded Health reading for a
+  step that fails on every attempt, with the verdict sentence naming the notes it holds; a
+  reading of this server's clock against its sources' clocks; the record kind filter's indices by
+  feed pattern in the audited query text; HUC-17 per-host silence (B2); an AD identity content
+  pack (B9).
+
+Interface and tours (UIL, UIG1, UIG2, TOUR):
+
+- ☐ **Tours**: tour links (a tour opened from an address or the installed Help Center); a
+  getting-started checklist for administrators; hotspots for new features; tours for Settings and
+  Analytics; a key guide step on a source's Configuration tab; per-tour definition chunks if the
+  host chunk grows past its 40,801 B (SIGNOFF W21).
+- ☐ **Fact grammar**: chat answer blocks onto the fact grammar (with the BLOCKS amendments);
+  whether an open case's AI-mapped disposition should read muted; a Demo seed that records the
+  seeded analysts' holds; `_scheduler_failure` stamping `last_attempt_at`, so a recorded worker
+  error always reads Failing; removing the deprecated chips after one release.
+- ☐ **Pages**: the Baseline policy moved into Settings; chat starter labels and cards in the
+  viewer's zone; page-scoped actions in the command palette; the board view's menu in the `menu`
+  slot; the Cases table's 8 px of sideways scroll at 1440 px with the navigation docked and bulk
+  actions.
+- ☐ **Accessibility readings that predate Round 21** (SIGNOFF I14, I27): the Explain hover line
+  sits outside the page's landmarks (axe's best-practice `region` rule), and an open save-failure
+  alert's `AlertTitle` is an `h5` (`heading-order`); give the hover card's content a landmark or
+  role and the alert title a heading level that follows its place.
+
+Quality lanes and open test items:
+
+- ☐ mypy as a ratcheted lane (B10); a split backend lane (C1); Dependabot pull requests with their
+  guard edits (C2, needs the maintainer).
+- ☐ **VSRC4-1**: the I31 route test's `can_browse` assertion is hollow; open More actions after
+  the remount and assert the Open in Logs item (a test change only).
+- ☐ **NP-FLAKE-V2-1**: the Settings Health case failed once in a strict run at a load of about
+  11, and a loaded run printed a `KpiDrilldownPanel` act warning in the drill-down depth file;
+  and the tours first-step Case Manager case times out at 5 s under parallel load. None showed in
+  the closing strict runs.
+- ☐ **The Sources list's row switches and bulk actions** save without a revision (Round 19
+  behaviour); guard them, with a bulk action's partial refusals.
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps

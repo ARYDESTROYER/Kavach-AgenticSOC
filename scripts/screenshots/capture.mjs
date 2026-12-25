@@ -1454,6 +1454,107 @@ Object.assign(STEPS, {
     await sleep(2000);
     return {};
   },
+  // 0.2.2 What's new figures.
+  async 'demo.runbook-selection'(s) {
+    // Settings, Runbooks, How a runbook is chosen, then Compare methods over the Demo's cases.
+    const { page } = s;
+    const compare = () => page.getByRole('button', { name: 'Compare', exact: true }).first();
+    await go(page, '#/settings?s=runbooks', page.getByText('How a runbook is chosen', { exact: true }).first());
+    await compare().waitFor({ timeout: WAIT });
+    await compare().click();
+    const sheet = page.locator('[data-testid="compare-methods-sheet"]');
+    await sheet.getByText('What each method would choose', { exact: true }).first().waitFor({ timeout: WAIT });
+    await sleep(1500);
+    s.facts['demo.runbook-selection'] = { window: await textOf(sheet.locator('p', { hasText: 'Last 30 days' }).first()) };
+    return {};
+  },
+  async 'demo.start-runbook-in-trial'(s) {
+    // The scanning case with no runbook on it: Start runbook lists the Demo's runbook in trial
+    // under "In trial (not published yet)" with its reason (seed 1337, RBT's REC hand-off).
+    const { page } = s;
+    const id = await caseByNumber(page, 'CASE-000045');
+    await page.evaluate(() => window.localStorage.setItem('soc.caseManager.inspector', 'closed'));
+    const start = () => page.getByRole('button', { name: /^Start runbook/ }).first();
+    await go(page, `#/case_manager?caseId=${encodeURIComponent(id)}&tab=runbook`, start());
+    await start().click();
+    await page.locator('[data-testid="start-runbook-dialog"]').waitFor({ timeout: WAIT });
+    const group = page.locator('[data-start-in-trial]').first();
+    await group.waitFor({ timeout: WAIT });
+    await group.scrollIntoViewIfNeeded();
+    await sleep(1200);
+    s.facts['demo.start-runbook-in-trial'] = { in_trial: await textOf(group) };
+    return {};
+  },
+  async 'demo.key-guide'(s) {
+    // The Elasticsearch key guide under the API key field of the Demo source's Configuration tab.
+    const { page } = s;
+    const field = page.locator('[data-guide-field="es_api_key"]').first();
+    await go(page, '#/sources?sourceId=demo-elastic&tab=configuration', field.locator('[data-testid="key-guide-trigger"]').first());
+    const trigger = field.locator('[data-testid="key-guide-trigger"]').first();
+    await trigger.scrollIntoViewIfNeeded();
+    await trigger.click();
+    await field.locator('[data-testid="key-guide-stamp"]').first().waitFor({ timeout: WAIT });
+    const viewer = field.locator('[data-testid="key-guide-viewer"]').first();
+    await viewer.waitFor({ timeout: WAIT });
+    // The drawing below the top bar, so the crop's top edge is the viewer's own.
+    await viewer.evaluate((el) => {
+      const before = el.style.scrollMarginTop;
+      el.style.scrollMarginTop = '120px';
+      el.scrollIntoView({ block: 'start' });
+      el.style.scrollMarginTop = before;
+    });
+    await sleep(1500);
+    s.facts['demo.key-guide'] = { stamp: await textOf(field.locator('[data-testid="key-guide-stamp"]').first()) };
+    return {};
+  },
+  async 'demo.browse-connectors'(s) {
+    // Browse connectors from Sources: the product catalogue with its category marks.
+    const { page } = s;
+    const browse = () => page.getByRole('button', { name: 'Browse connectors', exact: true }).first();
+    await go(page, '#/sources', browse());
+    await browse().click();
+    await page.locator('[data-testid="browse-connectors"]').getByText('Firewalls', { exact: true }).first().waitFor({ timeout: WAIT });
+    await sleep(1500);
+    return {};
+  },
+  async 'demo.severity-values'(s) {
+    // A preset's detail in Browse connectors: Suricata's severity values and its warning.
+    const { page } = s;
+    const browse = () => page.getByRole('button', { name: 'Browse connectors', exact: true }).first();
+    await go(page, '#/sources', browse());
+    await browse().click();
+    const sheet = page.locator('[data-testid="browse-connectors"]');
+    await sheet.getByText('Firewalls', { exact: true }).first().waitFor({ timeout: WAIT });
+    await sheet.getByPlaceholder(/Search/).first().fill('Suricata');
+    await sleep(800);
+    await sheet.getByText(/^Suricata alerts/).first().click();
+    const detail = page.locator('[data-testid="connector-detail"]');
+    await detail.waitFor({ timeout: WAIT });
+    await detail.getByText(/^Severity values:/).first().waitFor({ timeout: WAIT });
+    await sleep(1500);
+    s.facts['demo.severity-values'] = { values: await textOf(detail.getByText(/^Severity values:/).first()) };
+    return {};
+  },
+  async 'demo.guided-tour'(s) {
+    // The triage tour's first step, Your queue, started from the Help Center's tours panel. The
+    // account's tour keys go back to a new account's first, so each take starts the same way.
+    const { page } = s;
+    const res = await api(page, 'PUT', '/api/prefs/user', { misc: { tours_seen: [], tours_offer: null, tours_auto: true } });
+    if (res.status >= 300) throw new Error(`resetting the tour keys answered ${res.status}`);
+    await page.evaluate(() => {
+      for (const key of Object.keys(window.localStorage)) if (key.startsWith('soc.tour')) window.localStorage.removeItem(key);
+      window.sessionStorage.clear();
+    });
+    const row = () => page.locator('[data-tour-row="case-manager"] button').first();
+    await go(page, '#/docs', row());
+    await row().click();
+    const step = page.locator('[data-tour-step]').first();
+    await step.waitFor({ timeout: WAIT });
+    await step.getByText('Your queue', { exact: true }).first().waitFor({ timeout: WAIT });
+    await sleep(1500);
+    s.facts['demo.guided-tour'] = { step: await textOf(step.locator('h2').first()) };
+    return {};
+  },
 });
 
 // --------------------------------------------------------------------------------------------- //

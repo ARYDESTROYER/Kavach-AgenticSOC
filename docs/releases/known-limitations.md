@@ -1,12 +1,13 @@
 ---
 title: Known limitations
-description: Release gates and explicit operating constraints for Agentic SOC 0.2.1.
+description: Release gates and explicit operating constraints for Agentic SOC 0.2.1, and for the 0.2.2 candidate in Testing.
 ---
 
 # Known limitations
 
-This list is part of the product contract for Agentic SOC `0.2.1` in Testing and,
-if the exact verified commit is published, its Stable artifacts. It distinguishes
+This list is part of the product contract for Agentic SOC `0.2.1` and, if the exact
+verified commit is published, its Stable artifacts, and for the `0.2.2` candidate in Testing,
+whose entries are under [Version 0.2.2](#version-022). It distinguishes
 release gates from documented beta constraints so a green unit-test suite is never
 mistaken for release or production evidence.
 
@@ -165,6 +166,258 @@ event/detection idempotency separate from the decision to attach, relate, or ope
 new case. Add tests for retries of one incident, distinct rules on the same entity,
 NAT/shared IPs, distant/reopened activity, legacy migration, and cross-source
 related-but-not-merged cases.
+
+## Version 0.2.2
+
+These entries describe what the 0.2.2 Testing candidate changes, listed in the `[Unreleased]`
+section of the changelog until the release is cut. The 0.2.1 entries below still hold unless an
+entry here says otherwise.
+
+### Rules is the only way a runbook is chosen
+
+Weighted score, Similar description and AI picks from a shortlist are built and shown in
+Settings and in Compare methods, but none of them can be chosen in this release. On a second set
+of 103 test cases, written by an agent that saw only the test brief and none of the code, each
+of them gave the investigator a runbook that would have misled it on one case, where the quality
+bar allows none, and Similar description also fell short of the improvement over Rules it must
+show. A stored choice of any of them reads Rules, a settings change that names one is refused,
+and Compare methods still shows what each would choose, at no cost. The case all three missed is
+a Suricata alert for a command and control callback: the built-in Scanning and reconnaissance
+runbook names the rule `suricata`, so Rules attaches it to that alert as well. A live comparison
+of the methods on your own cases, run beside the normal investigation as a runbook trial is, is
+not built.
+
+**Required change:** none for operators. Before any other method ships, the roadmap asks for a
+ruling on that built-in rule id and on whether the quality bar should exempt the exact matches
+Rules makes too, and for a further independent set of test cases.
+
+### Compare methods reads older cases as not recorded
+
+The selection facts a method compares (the rule names, techniques and description the selection
+read) are recorded for each case investigated from 0.2.2 on. A case created before the upgrade
+has none, so Compare methods counts it as not recorded and **Why this runbook** says how its
+runbook was chosen without them. A full save of a case by 0.2.0, after a rollback, drops them
+too. In Demo Mode, Compare methods compares on the built-in runbooks as they ship and says so.
+
+**Required change:** none; the facts fill in as new cases are investigated.
+
+### Runbook selection timings
+
+Every design target of the runbook selection is met on an idle machine: a case's selection by
+every method's code path reads about 2 ms at the median and about 3 ms at the 95th percentile
+(its target is 4 ms), Rules alone under 1 ms, Settings Compare over 500 cases about 1.5 s
+against its 3 s target and the match preview over 500 cases about 1.2 s against 2.5 s. Two
+readings remain.
+
+- **Under definition churn**, when every runbook is new for each case (as when runbooks are
+  edited between cases), every method's code path reads about the same as before the selection
+  caches at the median and from about the same to about 13 percent higher at the 95th
+  percentile, and Rules alone about 11 to 16 percent higher at the 95th percentile, with a few
+  more full garbage collections in the calls. The range covers two idle hours whose readings
+  overlap, so neither settles it alone. Warm and decoded again selection and every design target
+  are unaffected, and no selection output changes.
+- **During a 500 case preview** the measuring process's event loop pauses for about 100 to 194
+  ms. The pause is one full pass of the garbage collector over the process heap, not the
+  selection's own work; the code before this release's selection caches read 106 to 177 ms in
+  the same hours.
+
+Rules is the only method a person can choose, so the readings a person meets are Settings
+Compare and a match preview under another method.
+
+**Required change:** none; freezing the objects made at start-up, so that the collector skips
+them, is on the roadmap.
+
+### Pushed events and mapped severity values never read Informational
+
+A pushed event is stored at the score of its OCSF level, so the lowest it reads is Low, and a
+severity value mapped below Low reads Low too. On a severity ladder of 10, CEF 0 and 1 read Low,
+2 and 3 Medium, 4 to 6 High and 7 to 10 Critical: CEF 7 and 8, High on the CEF scale, read
+Critical, and CEF 4 to 6 fire the default routing severity signal; on that ladder raw 0, 2, 4
+and 7 read one band higher than a pull source's same raw value. The Check Point preset reads its
+numbers by the CEF scale's names, so 9 and 10, Very-High on that scale, read Critical. A push
+source's ladder maximum is applied once, when the record is read, so a raw value above it is
+clamped there, with no "out of range" reading on the case and no log line (pull sources keep
+both). See [Severity is read once](../sources/presets.md#severity-is-read-once).
+
+**Required change:** none; storing a pushed event's projected value, so that a mapped value can
+read Informational, is on the roadmap.
+
+### A source that holds both severity values and a ladder maximum
+
+This release refuses a source that would hold both (`422 source_severity_map_invalid`). A source
+an earlier version saved with both, such as one given a ladder maximum while rolled back to
+0.2.0, is left as it is and reads by its severity values: while it holds them its ladder maximum
+is ignored wherever a level is read, and the Severity section says so and offers **Clear**. The
+events it stored before this build keep the level they were stored at (every event Critical on a
+small ladder), and nothing rewrites the stored pair or repairs it on load. There is no editor
+for severity values in the Console: a preset sets them, and **Remove** clears them.
+
+**Required change:** clear the held ladder maximum, or remove the severity values, from the
+source page.
+
+### Polling trusts this server's clock
+
+Each poll of an Elasticsearch source reads up to this server's present time, so a server clock
+that runs behind delays every event by as much. A read position an earlier version moved into
+the future is not rewound: that feed resumes when the time passes it, and **Poll preview** warns
+meanwhile. The counts of events polling holds back are process memory, empty after a restart
+until the next count. The source page's held-back row is drawn only when a poll counted more
+than none, so when a count overflowed before it found one there is nothing on the page while
+**Future-dated events** (C24) says some may be held. A carve-out pattern an index wildcard
+cannot express is dropped after the read, so counts may include it, and a feed rule scope whose
+pattern an index wildcard cannot express names its indices in the audited query text, which can
+then be cut at 4,000 characters. Rows and rule breakdowns keep the rule the source's mapping
+gives, though a rule filter also matches a feed's own rule field.
+
+**Required change:** keep time synchronisation on for this server.
+
+### A background step that keeps failing is a Health note
+
+A background step that fails on every attempt and is skipped reads as the Health note
+`steps_skipped`, the 46th check, which never changes the verdict: while the note is held the
+verdict can still read "Every check passed" and the Background work tile OK.
+
+**Required change:** read the Health notes as well as the verdict.
+
+### Presets that are held, and what the presets map
+
+Ten presets are held, each with its reason in the catalogue: Palo Alto Networks CEF (the vendor
+publishes CEF formats only up to PAN-OS 10.0), the CrowdStrike Falcon SIEM Connector, GitHub
+audit log streaming, stock HTTP Event Collector senders, the OpenTelemetry Collector, AWS VPC
+Flow Logs, PAN-OS default CSV, CrowdStrike Falcon Data Replicator, Okta event hooks and Cisco
+ASA with fields. The HTTP Event Collector connector has no `/services/collector` address, so
+Splunk forwarders and the Fluent Bit `splunk` output cannot send to it. Of the sixteen presets:
+S3 list mode can miss files a service names out of order; a CloudTrail `eventID` is not the
+event's identity; a GuardDuty update adds nothing to its case; the Entra ID, Defender XDR and
+GuardDuty mappings cover common records only; Cisco ASA over UDP can lose messages while the
+backend restarts and is message only; the Windows preset's evidence list is a copy of the global
+list when the source is created. Suricata rates priority 1 as the most severe, so a Suricata
+source reads its priority as the band of its name only with the preset's severity values. A
+syslog preset needs its port published in a Compose override, applied again after each
+supervised update. The Add flow with a preset cannot be tried in Demo Mode, where Browse
+connectors shows the catalogue and each preset's preview. A connector manifest without
+`read_support` reads as readable.
+
+**Required change:** none; see [Vendor presets](../sources/presets.md). The held presets and
+their follow ups are on the roadmap.
+
+### A pushed record without a readable time is dated by its arrival
+
+A pushed record whose own time cannot be read takes the time in the message, the queue's time or
+the time it arrived, in that order, so a late delivery can be dated late. When a rule-only
+record (no address, user or host) is delivered again after the correlation look-back window or a
+restart, the retry can fall into another five minute rule bucket and open a second case holding
+the same event id (webhook, HTTP Event Collector, SQS raw, RabbitMQ, NATS, MQTT, Redis Streams,
+file and syslog; queues that carry a transport time are not affected). Rule clusters of such
+records that shared one bucket at epoch 0 before the upgrade start new cases after it.
+
+**Required change:** none; an event id lookup before a case opens is on the roadmap.
+
+### Key guides are drawings, checked by date
+
+The key guides draw where things are on the vendor's screen, never vendor screenshots, and each
+says when it was checked; vendor screens change. No vendor logo ships either: the catalogue
+shows category marks drawn for this product. The OpenSearch and Wazuh guides wait for a read
+path (see [OpenSearch and the Wazuh indexer cannot be read
+yet](#opensearch-and-the-wazuh-indexer-cannot-be-read-yet)), and the single sign-on guides wait
+for a later round. A guide's pictures show beside its steps from a 38rem panel and behind **See
+the picture** below it (phones, narrow windows), and they come from the Help Center bundle, so a
+deployment without the bundle shows the steps and a line for the missing picture. The guides,
+like the tours, were not checked with a screen reader in the sandbox.
+
+**Required change:** none.
+
+### abuse.ch, Teams and other key limits
+
+An abuse.ch lookup that gets no answer (a wrong or revoked key, an outage) is a neutral result
+marked `no_answer` and is cached like any result, so a corrected key shows on new lookups first.
+The frozen updater base's Compose file still calls the three abuse.ch lookups keyless in a
+comment. Teams renders a Markdown subset in both message formats, so a log-derived value can
+show as a link, as before this release, and the older Teams message card stays selectable until
+a tenant check. A key saved in the Console lasts until the backend restarts, and while one
+differs from `.env` the Console installs no update. The queue consumer defaults keep their
+compatibility names.
+
+**Required change:** none; save the abuse.ch key in `.env` (`TLSOC_ABUSECH_AUTH_KEY`) to keep it
+across restarts.
+
+### The Sources list's switches save without a revision check
+
+On a source's own page, a save sends the revision its draft started from, so a change someone
+else saved meanwhile is refused. The Sources list's row switches and bulk actions still save
+without a revision, as in 0.2.1, so a change someone else saved to that source can be
+overwritten by them. No draft is open while the list shows.
+
+**Required change:** none; make a change on the source's page when others may be editing it.
+
+### Starting a runbook in trial
+
+Start runbook starts a runbook's published version and says which version is in trial; the trial
+version itself cannot be started by hand. A person without `runbooks:manage` or
+`runbooks:publish` does not see a runbook in trial that was never published. The seeded Demo has
+no published runbook with a later version in trial, so the line naming the version in trial does
+not show there. A publisher's Start runbook list reads the stored document of each runbook in
+trial with no published version once per call (about 20 ms for an 11.7 MB document); an
+analyst's reads none.
+
+**Required change:** none; starting a trial version by hand is on the roadmap.
+
+### Guided tours have bounds
+
+A tour cannot be opened from a link. On a phone a step whose target lives in the navigation menu
+points at the menu button instead, or is left out. The triage tour opens the first case in the
+queue when none is open. Accounts that existed before 0.2.2 are not offered a tour (every tour
+stays in the Help Center, search and page help); the offer shows at most three times, once per
+browser tab, and after the setup wizard it waits for the next page load. Two tabs finishing
+tours at the same instant can still race. The tours were not checked with a screen reader in the
+sandbox. The lazy chunk that holds the tour engine and the seven tours is 40,801 B on the
+integrated build (40,626 B when the sign-off accepted it) against its 34,000 B design target; it
+loads only when a tour starts.
+
+**Required change:** none; tour links, a checklist for administrators and tours for Settings and
+Analytics are on the roadmap.
+
+### Loading has a few bounds
+
+Where a page's first waiting region starts below the fold (the Runbooks list on a phone), no
+ring is on screen until it is scrolled to. The Cyber Defence Center counts as ready only when
+its posture figures land, so it reads ready later than before (209 ms against 148 ms in one
+paired run). The route outline has four shapes, so a page whose top band differs (Audit log's
+filters, Metrics' tabs) draws its first frame a few pixels from where the page lands, and it
+shows a figures strip on the strip pages even for a viewer whose grants leave the strip out,
+until the page replaces it with its notice.
+
+**Required change:** none.
+
+### Case facts, states and pages
+
+In the seeded Demo no open case has a human response, so every open Critical and High row in the
+Case Manager queue shows the edge bar until someone acknowledges it. Chat answer tables still
+show a case's verdict as a chip. A process started without background work shows Not started on
+Health and Stopped on Jobs and Auto-tuning for the same worker, and a worker error recorded
+outside a pass reads Running there, with the error text beside it. Below a 44rem case pane the
+header's risk shows its figure without the band word. The chat catch-up label and the starter
+cards stay in the operator's zone, named, not the viewer's. A source name longer than the room
+left still truncates in the Logs table, where its whole name is in the strip and the cell's
+title. Settings form sections keep the 44rem measure, so at 1920 px **Ask about this** and the
+save bar end about 650 px past the form groups. On a 390 px phone the version badge takes about
+a quarter of the top bar.
+
+**Required change:** none.
+
+### Rolling back after 0.2.2
+
+Every field 0.2.2 stores is additive. The rollback lane boots the pinned 0.2.0 on data this
+build wrote: 0.2.0's full save of a case drops its selection facts, which then read not
+recorded; it keeps the `runbooks.selection` block, compares a `pattern:` rule as a literal (so a
+runbook named by patterns does not match there) and keeps a Teams channel's `payload_format`.
+From 0.2.1's code, a rollback to 0.2.1 sends the older message card to every Teams channel, runs
+the abuse.ch lookups keyless again, stops applying a push source's records list, severity values
+and the time chain (so a push source with a ladder maximum reads its events as Critical again)
+and no longer bounds a poll at its start. See [Rolling back from
+0.2.2](../operations/upgrades.md#rolling-back-from-022).
+
+**Required change:** none; 0.2.0 and 0.2.1 cannot be changed.
 
 ## Version 0.2.1
 
@@ -741,7 +994,10 @@ keeps the request open after the browser leaves lets it be stored.
 
 OpenSearch and Wazuh indexer sources can be saved, but the bundled driver reads
 Elasticsearch only: the source reads **Error** ("this backend reads Elasticsearch only"),
-and Test connection says the same at the identity check and runs no further checks.
+and Test connection says the same at the identity check and runs no further checks. Since
+0.2.2 the connector catalogue and the connection form say so before you add one,
+`GET /api/connectors` marks both with `read_support` `not_yet`, and their key guides wait for a
+read path.
 
 **Required change:** none; a read path for OpenSearch and the Wazuh indexer is on the
 roadmap.
@@ -864,6 +1120,10 @@ gives its records the feed's role; the poll path, and so ingestion and event rou
 match the concrete index name. Aliased alert indices do not match a pattern written for the
 alias, and a feed's own query is not applied to the role, so those records read by the pattern
 they match.
+
+On a data stream the poll path therefore reads an ignored feed's carve-out too, because the
+backing index's own name does not match a pattern written for the stream, and since 0.2.2 Test
+connection's **Future-dated events** check (C24) counts those events as polling would.
 
 **Required change:** write feed patterns that match the concrete index names or the stream.
 

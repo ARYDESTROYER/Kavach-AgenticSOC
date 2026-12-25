@@ -56,7 +56,7 @@ TARGETS = MANIFEST["targets"]
 # --------------------------------------------------------------------------- #
 def test_check_only_passes_the_manifest_and_step_table() -> None:
     assert take.validate(MANIFEST, STEPS, ROOT, outputs_exist=True) == []
-    assert len(TARGETS) == 77
+    assert len(TARGETS) == 89
 
 
 def test_capture_defines_exactly_the_steps_the_table_declares() -> None:
