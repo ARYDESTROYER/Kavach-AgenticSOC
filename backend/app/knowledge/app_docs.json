@@ -13060,7 +13060,7 @@
    "page": "releases/known-limitations.md",
    "anchor": "runbook-selection-timings",
    "heading": "Runbook selection timings",
-   "text": "Every design target of the runbook selection is met on an idle machine: a case's selection by\nevery method's code path reads about 2 ms at the median and about 3 ms at the 95th percentile\n(its target is 4 ms), Rules alone under 1 ms, Settings Compare over 500 cases about 1.5 s\nagainst its 3 s target and the match preview over 500 cases about 1.2 s against 2.5 s. Two\nreadings remain.\n\n- **Under definition churn**, when every runbook is new for each case (as when runbooks are\n  edited between cases), every method's code path reads about the same as before the selection\n  caches at the median and from about the same to about 13 percent higher at the 95th\n  percentile, and Rules alone about 11 to 16 percent higher at the 95th percentile, with a few\n  more full garbage collections in the calls. The range covers two idle hours whose readings\n  overlap, so neither settles it alone. Warm and decoded again selection and every design target\n  are unaffected, and no selection output changes.\n- **During a 500 case preview** the measuring process's event loop pauses for about 100 to 194\n  ms. The pause is one full pass of the garbage collector over the process heap, not the\n  selection's own work; the code before this release's selection caches read 106 to 177 ms in\n  the same hours.",
+   "text": "Every design target of the runbook selection is met on an idle machine: a case's selection by\nevery method's code path reads about 2 ms at the median and about 3 ms at the 95th percentile\n(its target is 4 ms), Rules alone under 1 ms, Settings Compare over 500 cases about 1.5 s\nagainst its 3 s target and the match preview over 500 cases about 1.2 s against 2.5 s. Two\nreadings remain.",
    "console": []
   },
   {
@@ -13068,7 +13068,7 @@
    "page": "releases/known-limitations.md",
    "anchor": "runbook-selection-timings",
    "heading": "Runbook selection timings",
-   "text": "Rules is the only method a person can choose, so the readings a person meets are Settings\nCompare and a match preview under another method.\n\n**Required change:** none; freezing the objects made at start-up, so that the collector skips\nthem, is on the roadmap.",
+   "text": "- **Under definition churn**, when every runbook is new for each case (as when runbooks are\n  edited between cases), every method's code path reads about the same as before the selection\n  caches at the median and from about the same to about 13 percent higher at the 95th\n  percentile, and Rules alone about 11 to 16 percent higher at the 95th percentile, with a few\n  more full garbage collections in the calls. The range covers two idle hours whose readings\n  overlap, so neither settles it alone. Warm and decoded again selection and every design target\n  are unaffected, and no selection output changes.\n- **During a 500 case preview** the measuring process's event loop pauses for about 100 to 194\n  ms. The pause is one full pass of the garbage collector over the process heap, not the\n  selection's own work; the code before this release's selection caches read about the same in\n  one idle hour (109 to 177 ms) and lower in another (106 to 121 ms, where this release read\n  above it in six of nine rounds).\n\nRules is the only method a person can choose, so the readings a person meets are Settings\nCompare and a match preview under another method.\n\n**Required change:** none; freezing the objects made at start-up, so that the collector skips\nthem, is on the roadmap.",
    "console": []
   },
   {
@@ -13172,7 +13172,7 @@
    "page": "releases/known-limitations.md",
    "anchor": "loading-has-a-few-bounds",
    "heading": "Loading has a few bounds",
-   "text": "Where a page's first waiting region starts below the fold (the Runbooks list on a phone), no\nring is on screen until it is scrolled to. The Cyber Defence Center counts as ready only when\nits posture figures land, so it reads ready later than before (209 ms against 148 ms in one\npaired run). The route outline has four shapes, so a page whose top band differs (Audit log's\nfilters, Metrics' tabs) draws its first frame a few pixels from where the page lands, and it\nshows a figures strip on the strip pages even for a viewer whose grants leave the strip out,\nuntil the page replaces it with its notice.\n\n**Required change:** none.",
+   "text": "Where a page's first waiting region starts below the fold (the Runbooks list on a phone), no\nring is on screen until it is scrolled to. The Cyber Defence Center counts as ready only when\nits posture figures land; in one paired run it read ready later than before (209 against 148\nms), while the medians of three runs overlap (168 against 180 ms). The route outline has four shapes, so a page whose top band differs (Audit log's\nfilters, Metrics' tabs) draws its first frame a few pixels from where the page lands, and it\nshows a figures strip on the strip pages even for a viewer whose grants leave the strip out,\nuntil the page replaces it with its notice.\n\n**Required change:** none.",
    "console": []
   },
   {
