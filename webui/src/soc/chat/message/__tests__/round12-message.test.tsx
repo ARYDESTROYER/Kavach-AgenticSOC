@@ -17,7 +17,7 @@
  *  - "Add to case" (human-confirmed preview, the analyst's own comment, mentions defanged);
  *  - long answers (contents for ≥ 4 headings, Jump to end) and Ctrl/⌘+Shift+C.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
@@ -147,6 +147,19 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+// I43: the step inspector, the Add to case dialog, an answer's blocks, each block's card and its
+// times are lazy chunks. Load them once before the file, so a case's one second wait for any of
+// them never covers its first, cold load.
+beforeAll(async () => {
+  await Promise.all([
+    import('@/soc/chat/message/StepInspector'),
+    import('@/soc/chat/message/AddToCaseDialog'),
+    import('@/soc/chat/blocks/AnswerBlocks'),
+    import('@/soc/chat/blocks/BlockCard'),
+    import('@/soc/components/TimeText'),
+  ]);
 });
 
 describe('clarify', () => {

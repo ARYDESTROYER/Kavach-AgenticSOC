@@ -8,7 +8,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const announce = vi.fn();
 vi.mock('@/soc/components/announcer', () => ({ useAnnouncer: () => announce }));
@@ -58,6 +58,12 @@ function captureDownloads() {
   });
   return { blobs, names };
 }
+
+// I43: the chart image export is a lazy chunk, loaded on the first download. Load it once before
+// the file, so a case's one second wait for the saved file never covers its first, cold load.
+beforeAll(async () => {
+  await import('@/soc/chat/blocks/charts/export-image');
+});
 
 beforeEach(() => {
   announce.mockClear();

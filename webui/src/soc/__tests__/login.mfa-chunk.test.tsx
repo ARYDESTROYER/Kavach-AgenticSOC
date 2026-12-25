@@ -10,7 +10,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 
 const { brandingMock, setupStatusMock, ssoMock, loginMock, enrollSetupMock } = vi.hoisted(() => ({
@@ -59,8 +59,16 @@ vi.mock('@/soc/components/MfaSetupCard', () => {
 import { ThemeProvider } from '../theme';
 import { TooltipProvider } from '@/ui/tooltip';
 import Login from '../pages/Login';
+import { loadSignInChunks } from './login-chunks';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+// I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
+// login-chunks.ts). Load them once before the file, so a case's one second wait for the form
+// never covers their first, cold load. Not the setup card, which this file replaces.
+beforeAll(async () => {
+  await loadSignInChunks();
+});
 
 beforeEach(() => {
   window.localStorage.clear();

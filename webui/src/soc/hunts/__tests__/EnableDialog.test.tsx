@@ -5,7 +5,7 @@
  * Ready" or links to its Test tab with the confirm off and its reason; "Turn on" is one click
  * with both revisions; "Run once now (optional)" starts a manual run; focus returns on close.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const { api, grants, report, navigate } = vi.hoisted(() => ({
@@ -50,6 +50,13 @@ function renderDialog(schedule: HuntScheduleState) {
   render(<EnableDialog open schedule={schedule} onEnabled={onEnabled} onOpenChange={onOpenChange} returnFocusRef={{ current: opener }} />);
   return { onEnabled, onOpenChange, opener };
 }
+
+// I43: the dialog reads each source's last test through a lazily loaded module. Load it once
+// before the file, so a case's one second wait for the test line never covers its first, cold
+// load.
+beforeAll(async () => {
+  await import('@/lib/api-sources');
+});
 
 beforeEach(() => {
   grants.current = null;

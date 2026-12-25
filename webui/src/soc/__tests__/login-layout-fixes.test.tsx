@@ -7,7 +7,7 @@
  *    so a first-run install doesn't flash the 'signin' form before 'setup'.
  */
 import * as React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 
 const { brandingMock, setupStatusMock, ssoMock, loginMock } = vi.hoisted(() => ({
@@ -64,6 +64,7 @@ const BASE_BRANDING = {
 import { ThemeProvider } from '../theme';
 import { TooltipProvider } from '@/ui/tooltip';
 import Login from '../pages/Login';
+import { loadSignInChunks } from './login-chunks';
 
 function renderLogin() {
   return render(
@@ -74,6 +75,13 @@ function renderLogin() {
     </ThemeProvider>,
   );
 }
+
+// I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
+// login-chunks.ts). Load them once before the file, so a case's one second wait for the form
+// never covers their first, cold load.
+beforeAll(async () => {
+  await loadSignInChunks();
+});
 
 beforeEach(() => {
   brandingMock.mockReset();

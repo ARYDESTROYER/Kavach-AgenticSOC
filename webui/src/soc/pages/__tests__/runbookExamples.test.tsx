@@ -3,7 +3,7 @@
  * retired page are replaced by "Export all as Markdown", one `<id>.md` per runbook in a
  * single archive, each file the server's own export (which reads back to the same runbook).
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
@@ -34,6 +34,13 @@ import { exportRunbookMarkdown as exportLocally, parseRunbookMarkdown } from '@/
 import { makeDefinition } from '@/soc/runbooks/editor/__tests__/fixtures';
 
 const IDS = ['brute-force-password-spray', 'phishing-triage'];
+
+// I43: the library's Trials panel and the archive writer behind Export all are lazy chunks.
+// Load them once before the file, so a case's one second wait for the download never covers
+// their first, cold load.
+beforeAll(async () => {
+  await Promise.all([import('@/soc/runbooks/library/TrialsPanel'), import('@/soc/chat/report/export/zip')]);
+});
 
 beforeEach(() => {
   mocks.listRunbookLibrary.mockReset().mockResolvedValue({

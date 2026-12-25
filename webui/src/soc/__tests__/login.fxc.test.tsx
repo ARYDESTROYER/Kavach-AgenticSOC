@@ -70,6 +70,7 @@ import { ThemeProvider } from '../theme';
 import { TooltipProvider } from '@/ui/tooltip';
 import Login from '../pages/Login';
 import { ApiError as MockApiError } from '@/lib/api';
+import { loadSignInChunks } from './login-chunks';
 
 const BRANDING = { org_name: 'Acme SOC', product_name: 'Triage', login_subtitle: '' };
 
@@ -123,6 +124,18 @@ async function toEnrollStep() {
 // I35: the two-factor setup's QR code is a lazy chunk. Load it once before the file, so a case's
 // first render never waits on a cold chunk that finishes loading after the case has ended, outside
 // act.
+// I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
+// login-chunks.ts), and the code step and the two-factor setup card are chunks too. Load them
+// once before the file, so a case's one second wait for the form or a step never covers their
+// first, cold load.
+beforeAll(async () => {
+  await Promise.all([
+    loadSignInChunks(),
+    import('@/soc/components/auth/CodeStep'),
+    import('@/soc/components/MfaSetupCard'),
+  ]);
+});
+
 beforeAll(async () => {
   await import('@/soc/components/QRCode');
 });

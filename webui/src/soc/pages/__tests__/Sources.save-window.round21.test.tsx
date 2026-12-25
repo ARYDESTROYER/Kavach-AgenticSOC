@@ -11,7 +11,7 @@
  */
 import * as React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ConnectorManifest, SourceInstance } from '@/lib/types';
 
@@ -174,6 +174,12 @@ async function leaveToList() {
   await leave();
   return screen.findByRole('table', { name: 'Sources' });
 }
+
+// I43: a source's page is a lazy chunk. Load it once before the file, so a case's one second
+// wait for its form never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/sources/SourcePage');
+});
 
 beforeEach(() => {
   window.location.hash = '#/sources';

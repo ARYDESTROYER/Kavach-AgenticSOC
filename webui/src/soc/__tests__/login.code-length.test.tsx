@@ -12,7 +12,7 @@
  * Without `mfa_digits` (an older server) both keep six digits.
  */
 import * as React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const { brandingMock, setupStatusMock, ssoMock, loginMock, verifyMock, reauthMock, authState } = vi.hoisted(() => ({
@@ -72,6 +72,19 @@ import { TooltipProvider } from '@/ui/tooltip';
 import { ReauthDialog } from '../components/ReauthDialog';
 import Login from '../pages/Login';
 import { ThemeProvider } from '../theme';
+import { loadSignInChunks } from './login-chunks';
+
+// I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
+// login-chunks.ts), and the code step and the fresh sign-in code entry are chunks too. Load them
+// once before the file, so a case's one second wait for the form or a code field never covers
+// their first, cold load.
+beforeAll(async () => {
+  await Promise.all([
+    loadSignInChunks(),
+    import('@/soc/components/auth/CodeStep'),
+    import('@/soc/components/auth/ReauthCode'),
+  ]);
+});
 
 beforeEach(() => {
   window.localStorage.clear();
