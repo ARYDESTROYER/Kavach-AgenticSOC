@@ -5,10 +5,11 @@ description: Retake every README, install guide, Help Center and What's new scre
 
 # Documentation screenshots
 
-Every image under `docs/assets/screenshots/` and `docs/assets/releases/0.2.1/` is a target of
-one pipeline, `scripts/screenshots/`. One command retakes them all from the build in the
-checkout, so the images match the release that ships them. The 0.2.0 and earlier release images
-are history and are not retaken.
+Every image under `docs/assets/screenshots/`, `docs/assets/releases/0.2.1/`,
+`docs/assets/releases/0.2.2/` and `docs/assets/guides/console/` is a target of one pipeline,
+`scripts/screenshots/`. One command retakes them all from the build in the checkout, so the
+images match the release that ships them. The 0.2.0 and earlier release images are history and
+are not retaken.
 
 ```bash
 backend/.venv/bin/python scripts/screenshots/take.py

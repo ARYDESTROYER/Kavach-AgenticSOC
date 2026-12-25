@@ -57,8 +57,13 @@ SCENES = ("fresh", "demo")
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 #: The screenshot folders. ``docs/assets/guides/console/`` holds the key guides' Console crops
 #: (Round 21 KGD SPEC 12), which ``scripts/build_key_guides.py`` reads and the generated key
-#: pages show.
-OUT_PREFIXES = ("docs/assets/screenshots/", "docs/assets/releases/0.2.1/", "docs/assets/guides/console/")
+#: pages show; ``docs/assets/releases/0.2.2/`` holds the 0.2.2 What's new figures.
+OUT_PREFIXES = (
+    "docs/assets/screenshots/",
+    "docs/assets/releases/0.2.1/",
+    "docs/assets/releases/0.2.2/",
+    "docs/assets/guides/console/",
+)
 VIEWPORTS = {"desktop": (1440, 900), "phone": (390, 844)}
 SCALE = 2
 MIN_HEIGHT, MAX_HEIGHT = 900, 1600
@@ -231,7 +236,7 @@ def _crop_ok(crop: Any) -> bool:
 
 #: Where an image may be referenced from (REL acceptance 2): the two root guides, every
 #: Help Center page (the generated What's new page included) and the release notes.
-IMAGE_REF_RE = re.compile(r"assets/(?:screenshots|releases/0\.2\.1|guides/console)/[A-Za-z0-9._-]+\.webp")
+IMAGE_REF_RE = re.compile(r"assets/(?:screenshots|releases/0\.2\.[12]|guides/console)/[A-Za-z0-9._-]+\.webp")
 MD_ALT_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s#]+)")
 HTML_IMG_RE = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
 ATTR_RE = re.compile(r'(\w[\w-]*)="([^"]*)"')
