@@ -20,7 +20,7 @@ import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
 import { getEventsRouting } from '@/lib/api-events-routing';
-import { getSourceInsights, getSourceTestReport, runSourceTestGroup } from '@/lib/api-sources';
+import { getSourceInsights, getSourceTestReport, runSourceTestGroup, sourceRefusal, type SourceSaveRequest } from '@/lib/api-sources';
 import type { ConnectorManifest, EventsRoutingSummary, SourceHealthRow, SourceInstance } from '@/lib/types';
 import type { SourceInsights, SourceTestReport } from '@/lib/types-sources';
 import { StatusDot } from '@/design-system/status-dot';
@@ -323,10 +323,11 @@ function SourcePageBody({
   // Header actions.
   const [busy, setBusy] = React.useState(false);
   const [confirmRemove, setConfirmRemove] = React.useState(false);
-  const upsert = async (patch: Partial<SourceInstance>, ok: string) => {
+  /** `refused` begins the sentence a refusal shows ("Prod ES was not turned off"). */
+  const upsert = async (patch: Partial<SourceInstance>, ok: string, refused: string) => {
     setBusy(true);
     try {
-      const saved = await api.upsertSource({
+      const body: SourceSaveRequest = {
         id: source.id,
         source_type: source.source_type,
         display_name: source.display_name,
@@ -334,7 +335,12 @@ function SourcePageBody({
         is_primary: patch.is_primary ?? source.is_primary,
         ingest_mode: source.ingest_mode ?? null,
         config: (source.config as Record<string, unknown>) || {},
-      });
+        // VSRC3-1 (ruling I30): the save is built on the source the page reads, so it sends that
+        // revision; a change someone else saved that the page has not read yet is refused
+        // (409 `source_changed`) instead of written over.
+        ...(source.updated_at ? { expected_updated_at: source.updated_at } : {}),
+      };
+      const saved = await api.upsertSource(body);
       if (patch.is_primary && !primaryConfirmed(saved, source.id)) toast.warning(PRIMARY_PULL_ONLY);
       else toast.success(ok);
       // Ruling I19 for the header's saves too (VSRC1-1): the page reads the source this save
@@ -358,8 +364,20 @@ function SourcePageBody({
         );
       }
       await reload();
-    } catch {
-      toast.error('Could not change the source');
+    } catch (error) {
+      if (sourceRefusal(error)?.code !== 'source_changed') {
+        toast.error('Could not change the source');
+        return;
+      }
+      // Nothing was saved. The page reads the list again: an unedited draft follows their
+      // change (VSRC1-2), an edited one keeps its edits and the revision it started from, so its
+      // save shows the conflict alert.
+      toast.error(`${refused}. Someone changed this source after you opened it, so nothing was saved. Their change is loading now; check it and try again.`);
+      try {
+        await reload();
+      } catch {
+        // The list shows its own load error.
+      }
     } finally {
       setBusy(false);
     }
@@ -406,7 +424,10 @@ function SourcePageBody({
   if (canManage && !demo) {
     if (!source.is_primary && manifest && canBePrimary(source, manifest)) {
       menuItems.push(
-        <DropdownMenuItem key="primary" onSelect={() => void upsert({ is_primary: true }, `${name} is now the primary source`)}>
+        <DropdownMenuItem
+          key="primary"
+          onSelect={() => void upsert({ is_primary: true }, `${name} is now the primary source`, `${name} was not made the primary source`)}
+        >
           <Star className="size-4" aria-hidden /> Make primary
         </DropdownMenuItem>,
       );
@@ -421,7 +442,8 @@ function SourcePageBody({
             toast.error(`${name} was not turned on. ${conflict.sentence}`);
             return;
           }
-          void upsert({ enabled: source.enabled === false }, source.enabled === false ? `${name} turned on` : `${name} turned off`);
+          const on = source.enabled === false;
+          void upsert({ enabled: on }, on ? `${name} turned on` : `${name} turned off`, on ? `${name} was not turned on` : `${name} was not turned off`);
         }}
       >
         <Power className="size-4" aria-hidden /> {source.enabled === false ? 'Turn on' : 'Turn off'}
