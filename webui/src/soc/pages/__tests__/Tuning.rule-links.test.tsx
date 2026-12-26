@@ -50,6 +50,7 @@ vi.mock('@/soc/pages/AgentEffectiveness', () => ({
 import { TooltipProvider } from '@/ui/tooltip';
 import { resetRuleSheetStoreForTests } from '@/soc/components/rule-sheet-store';
 import { latestFixture, summaryFixture } from '@/soc/components/__tests__/rule-sheet.fixtures';
+import { layerReady } from '@/test/radix-layer';
 import Tuning from '../Tuning';
 import type { TuningRecommendationsResponse } from '../Tuning.api';
 
@@ -124,7 +125,9 @@ describe('Auto-tuning rule list: every rule name is a RuleLink', () => {
     const link = await within(list).findByRole('button', { name: 'Open rule demo_noisy_scanner' });
     const inspect = within(list).getByRole('button', { name: 'Inspect rule demo_noisy_scanner' });
     fireEvent.click(link);
-    const dialog = await screen.findByRole('dialog');
+    // I52: the sheet draws once its chunk has loaded, outside act; Escape waits until it is the
+    // top layer.
+    const dialog = await layerReady(await screen.findByRole('dialog'));
     expect(within(dialog).getByRole('heading', { name: 'demo_noisy_scanner' })).toBeInTheDocument();
     expect(dialog).toHaveAccessibleDescription('From Auto-tuning');
     expect(link).toHaveAttribute('aria-current', 'true');

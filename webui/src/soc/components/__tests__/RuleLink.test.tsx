@@ -35,6 +35,7 @@ import {
   resetRuleSheetStoreForTests,
 } from '../rule-sheet-store';
 import { latestFixture, summaryFixture } from './rule-sheet.fixtures';
+import { layerReady } from '@/test/radix-layer';
 
 // The sheet is loaded on the first click; load its chunk up front, as the app has it
 // cached after the first open, so a test waits on the sheet, not on module evaluation.
@@ -331,7 +332,9 @@ describe('a sheet chunk that cannot be fetched', () => {
       );
       const link = screen.getByRole('button', { name: 'Open rule ssh_bruteforce' });
       await user.click(link);
-      const dialog = await screen.findByRole('dialog');
+      // I52: the sheet opens once its chunk has failed to load, outside act, so Escape waits
+      // until Radix has made it the top layer.
+      const dialog = await layerReady(await screen.findByRole('dialog'));
       expect(within(dialog).getByRole('heading', { name: 'ssh_bruteforce' })).toBeInTheDocument();
       expect(dialog).toHaveTextContent('The rule view could not be loaded. Reload the page to try again.');
       expect(within(dialog).getByRole('button', { name: 'Reload page' })).toBeInTheDocument();

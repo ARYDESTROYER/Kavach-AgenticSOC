@@ -79,6 +79,7 @@ import { resetZeroChipCacheForTests } from '../ZeroResultChips';
 import { NEEDS_INPUT_ANNOUNCEMENT, useTurnAnnouncer } from '../useTurnAnnouncer';
 import type { ChatAssistantItem } from '../../useChatEngine';
 import { assistantItem, response, runningItem, step, stubEngine, userItem } from './fixtures';
+import { layerReady } from '@/test/radix-layer';
 
 const CONV = 'conv-1';
 
@@ -441,7 +442,9 @@ describe('step inspector', () => {
     await user.click(screen.getByTestId('process-lead'));
     const inspect = screen.getByRole('button', { name: 'Inspect step 2: Counted cases' });
     await user.click(inspect);
-    const sheet = await screen.findByTestId('step-inspector');
+    // I52: the inspector is a lazy chunk that draws outside act; a click inside it waits until
+    // it is the top layer (before that it inherits the page's pointer-events none).
+    const sheet = await layerReady(await screen.findByTestId('step-inspector'));
     expect(within(sheet).getByText('Step 2: Counted cases')).toBeInTheDocument();
     expect(within(sheet).getByText('brute force')).toBeInTheDocument();
     expect(within(sheet).getByText('untrusted')).toBeInTheDocument();
@@ -856,7 +859,9 @@ describe('add to case', () => {
     const user = userEvent.setup();
     renderMessage({ item: assistantItem({ response: response({ answer: 'Ask @soc-lead about **10.0.0.5**.' }) }) });
     const open = await openAddToCase(user);
-    const dialog = await screen.findByRole('dialog', { name: 'Add this answer to a case' });
+    // I52: Add to case is a lazy chunk that draws outside act; a click inside it waits until it
+    // is the top layer.
+    const dialog = await layerReady(await screen.findByRole('dialog', { name: 'Add this answer to a case' }));
     const preview = within(dialog).getByTestId('add-to-case-preview');
     expect(preview).toHaveTextContent('Question: How many critical false positives this week?');
     // Plain text, as the case thread shows a human comment: no Markdown syntax.
