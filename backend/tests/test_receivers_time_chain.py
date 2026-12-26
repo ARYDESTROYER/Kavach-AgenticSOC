@@ -152,7 +152,7 @@ def test_rule_clusters_no_longer_share_bucket_zero() -> None:
     assert not first.entity_value(EntityType.RULE).endswith("|0")
 
 
-def test_fallback_clock_context() -> None:
+def test_fallback_clock_context(earlier_heap_frozen) -> None:
     received_ms, source = _fallback_time()
     assert source == "received" and abs(received_ms - time.time() * 1000) < 5_000
     with fallback_clock(T0, "transport"):

@@ -780,7 +780,7 @@ async def test_ten_feeds_test_five(es) -> None:
     assert [f.feed_id for f in one] == [tested[2].feed_id]
 
 
-async def test_stalled_cluster_hits_the_deadline(es, monkeypatch) -> None:
+async def test_stalled_cluster_hits_the_deadline(earlier_heap_frozen, es, monkeypatch) -> None:
     monkeypatch.setitem(st.GROUP_DEADLINE_S, "indices", 0.2)
     monkeypatch.setattr(st, "CALL_TIMEOUT_S", 0.1)
     original = es.search_logs
