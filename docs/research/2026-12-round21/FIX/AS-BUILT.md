@@ -1738,15 +1738,17 @@ pause only makes it look again.
 `earlier_heap_frozen` used to unfreeze after its test, and `gc.unfreeze()` releases every frozen
 object, the session's too; the collector cannot release a part. While the session freeze is on, the
 fixture now leaves its own freeze in place and marks the file, and when the file ends
-`_refreeze_session_heap` unfreezes, collects and freezes again. So what the fixture froze and the
-file then dropped (a file's module fixtures, cycles among its app objects) is collected once, at
-the file's end, and is not kept to the end of the run. Without the session freeze the fixture
-unfreezes as before. `test_conftest_heap_freeze.py` holds both: the session freeze is in place, the
-fixture keeps it and marks the file, a cycle the fixture froze and the test dropped is out of every
-collection's reach until the refreeze and gone after it, and a cycle a test makes is still
-collected. Before the refreeze (the first design, which only skipped the unfreeze), a scratch pair
-of files showed the cycle the first file froze and dropped still alive in the second: 1 failed;
-with it, 3 passed.
+`_refreeze_session_heap` unfreezes, collects and freezes again. It runs from a
+`pytest_runtest_protocol` wrapper once the file's last test has let go of its fixture values
+(`00b72cda`); in `ce577bfa` it ran inside that test's teardown, which still held them, and froze
+them again (13.5). So what the fixture froze and the file then dropped (a file's module fixtures,
+cycles among its app objects) is collected once, at the file's end, and is not kept to the end of
+the run. Without the session freeze the fixture unfreezes as before.
+`test_conftest_heap_freeze.py` holds both: the session freeze is in place, the fixture keeps it
+and marks the file, a cycle the fixture froze and the test dropped is out of every collection's
+reach until the refreeze and gone after it, and a cycle a test makes is still collected. Before
+the refreeze (the first design, which only skipped the unfreeze), a scratch pair of files showed
+the cycle the first file froze and dropped still alive in the second: 1 failed; with it, 3 passed.
 
 **The full runs.** Two pairs, each run at the same time on this machine (four shared processors,
 other agents' runs beside them), in the CI order (`python -m pytest -q` from `backend`, with the
@@ -1845,3 +1847,56 @@ lives as long as its app state, so this holds the Demo's store and data after De
 or reset until the process ends (one more for each Demo start). A `WeakKeyDictionary` whose value
 does not hold its key, or a value that holds the store weakly, would let them go. That is product
 code outside this track and is not changed here.
+
+### 13.5 Second round
+
+The first round's verifier confirmed I66 to I69 as fixed and found two new problems. This round
+changes no product code. Commits: `00b72cda` (NP-BTIMING-V1-1) and this record.
+
+**NP-BTIMING-V1-1: the refreeze ran too early.** In `ce577bfa` the refreeze ran in the teardown of
+`_release_what_the_file_kept`, inside the teardown phase of the file's last test. pytest clears a
+test's fixture values (`item.funcargs`) only after that whole phase, so what the last test took,
+its module fixtures among them, was still referenced there and was frozen again: garbage that no
+later collection reached until a later file that froze its earlier heap refroze, or the run
+ended. The refreeze now runs from a `pytest_runtest_protocol` wrapper in `conftest.py`, after the
+test's protocol, when the next test is in another file or there is none; the cache release stays
+in the module fixture's teardown. pytest's warnings wrapper for the test is outside it (it is
+`tryfirst`), so a warning a collected object raises is still recorded against that test; an
+exception raised in a `__del__` during the refreeze now reaches Python's own hook instead of
+pytest's per phase catcher, as one raised in any automatic collection between phases does.
+
+A scratch probe file run after a target file (it collects, unfreezes, collects again and counts
+what it found) read 26,592 frozen unreachable objects after `test_source_insights.py` and 26,315
+after `test_demo_api_integration.py` with the `ce577bfa` conftest put back in place, as the
+verifier found, and 0 and 0 with `00b72cda`. The new
+`test_a_file_s_frozen_heap_is_collected_once_its_last_test_lets_go` runs the wiring in a pytest run
+of its own, in a subprocess with this conftest, over three files: the first file's last test holds a
+module fixture's cycle beside `earlier_heap_frozen`, the second file checks that the cycle is
+collected, and a plugin checks at the end of the run that the third file's cycle is gone too. With
+the `ce577bfa` conftest put back: 1 failed, the inner run reading `(1, {'a': True, 'c': False})`
+(the second file found the first file's cycle alive, and the third file's was alive at the end);
+with `00b72cda`: the file's 6 passed.
+
+**The full runs.** The first round's head `6a65f2ae` and `00b72cda`, each from `git archive` (with
+no `.git`, so five more tests skip than in a checkout), ran at the same time in the CI order with
+the collection probe, beside other agents' work: 19,036 passed and 47 skipped, against 19,037 passed
+(the new test) and 47 skipped, none failed in either; 3,142 s against 3,145 s; the collections
+604.5 s against 602.4 s, the longest 1.94 s against 1.84 s, none of 2 s or more in either; peak
+memory 1,952 MB against 1,942 MB. The 54 refreezes took 61.6 s inside teardown before and 62.5 s
+between tests now, and the collections in teardown fell from 63.8 s to 2.8 s. At each run's end one
+collection after unfreezing found 474,584 and 474,373 unreachable objects: before, what a file's
+last test held stayed frozen only until the next file that froze its earlier heap refroze, so the
+run as a whole barely changes; what changes is that it goes at its own file's end, as the probe
+above shows. The track's tests, the 14 test files this track changed and the 49 realtime, SSE and
+receiver files (60 files, as three are both), passed 2,001 of 2,001 at `00b72cda` while both runs
+went on.
+
+**NP-BTIMING-V1-2: the store registries.** Confirmed again with a scratch script: for each of
+`chat_feedback`, `chat_starters`, `hunts` and `source_tests`, a KV store passed to its
+`*_store_for` and then dropped is still alive after `gc.collect()`, its registry holding one entry.
+That is product code in `backend/app/stores/`, outside this track's scope, so it is not changed here
+and stays for a ruling, as the "For a ruling" paragraph above says. No product caller keeps one of
+these stores past the call that asked for it (none of the 20 call sites in `backend/app` outside
+the four modules does), so a value that holds its KV weakly, or a registry keyed by id with a
+`weakref.finalize` as `engine/source_posture.py` has, would not leave a caller with a dead store;
+the ruling should say which, with a test that a dropped KV leaves the registry.
