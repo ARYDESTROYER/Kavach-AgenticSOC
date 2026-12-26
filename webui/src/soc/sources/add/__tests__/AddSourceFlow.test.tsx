@@ -330,6 +330,35 @@ describe('AddSourceSteps, push: Save mappings and the flow\'s own save (I49)', (
   });
 });
 
+describe('AddSourceSteps, editing a source someone removed (I48)', () => {
+  it('says someone removed the source when the save is refused with removed', async () => {
+    const removed = 'Someone removed this source after you opened it, so nothing was saved.';
+    saveMock.mockRejectedValue(
+      new ApiError(409, removed, { detail: { code: 'source_changed', message: removed, updated_at: null, removed: true } }),
+    );
+    render(
+      <AddSourceSteps
+        connectors={[ES, HOOK]}
+        existingIds={['wh-1']}
+        existing={{ id: 'wh-1', source_type: 'webhook', display_name: 'Hook', enabled: true, ingest_mode: 'push_http', config: {}, updated_at: '2026-12-26T09:00:00.000001+00:00' }}
+        onSaved={onSaved}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Configure' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue$/ }));
+    expect(await screen.findByRole('heading', { name: 'Field mapping' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue$/ }));
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Save source' }));
+    });
+    expect(saveMock.mock.calls[0][0].expected_updated_at).toBe('2026-12-26T09:00:00.000001+00:00');
+    expect(await screen.findByText('The source could not be saved.')).toBeInTheDocument();
+    expect(screen.getByText(removed)).toBeInTheDocument();
+    expect(screen.queryByText('Someone changed this source after you opened it. Close this and open it again.')).toBeNull();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+});
+
 describe('the Check delivery example request (SRC-X13)', () => {
   it('sends the header the receiver expects, never a secret', () => {
     const at = 'https://soc.example/api/ingest/hook-1';
