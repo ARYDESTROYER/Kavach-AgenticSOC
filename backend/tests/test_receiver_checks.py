@@ -221,7 +221,7 @@ async def test_an_unanswered_datagram_is_reported_after_the_one_second_wait() ->
 
 
 @pytest.mark.allow_network
-async def test_tls_self_check_is_a_tcp_connect() -> None:
+async def test_tls_self_check_is_a_tcp_connect(earlier_heap_frozen) -> None:
     port = _free_port(socket.SOCK_STREAM)
     server = await asyncio.start_server(lambda r, w: w.close(), "127.0.0.1", port)
     receiver_status.mark_listening("r1", f"TLS 127.0.0.1:{port}")

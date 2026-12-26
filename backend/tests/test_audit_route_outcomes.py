@@ -66,7 +66,9 @@ def _save_case(client, case_id: str) -> Case:
 # --------------------------------------------------------------------------- #
 # Rows that branch on what happened
 # --------------------------------------------------------------------------- #
-def test_a_refused_demo_incident_is_a_failure_and_the_demo_switches_are_successes(client) -> None:
+def test_a_refused_demo_incident_is_a_failure_and_the_demo_switches_are_successes(
+    earlier_heap_frozen, client,
+) -> None:
     enabled = client.post("/api/demo/enable", json={"mode": "seeded", "seed": 1337, "history_days": 2})
     assert enabled.status_code == 200, enabled.text
     first = client.post("/api/demo/incident", json={})

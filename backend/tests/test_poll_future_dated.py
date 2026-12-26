@@ -293,7 +293,9 @@ async def test_the_held_back_count_never_delays_the_poll(app_state, freeze_poll_
     assert reading.latest_ms == now + HOUR and reading.at_least is False
 
 
-async def test_one_count_in_flight_per_source(app_state, freeze_poll_until, counting) -> None:
+async def test_one_count_in_flight_per_source(
+    earlier_heap_frozen, app_state, freeze_poll_until, counting,
+) -> None:
     now = freeze_poll_until(to_millis(now_utc()))
     es = _Spy()
     es.add_log("logs-alerts-1", _ev(now + HOUR), doc_id="a")
@@ -461,7 +463,9 @@ async def _held_count(app_state, now: int, sid: str = "s1") -> tuple[_Spy, async
     return es, future_dated._TASKS[sid]  # noqa: SLF001
 
 
-async def test_rebuilding_the_poller_cancels_a_count_in_flight(app_state, freeze_poll_until, counting) -> None:
+async def test_rebuilding_the_poller_cancels_a_count_in_flight(
+    earlier_heap_frozen, app_state, freeze_poll_until, counting,
+) -> None:
     """Review FIX-R2: a source edit or removal rebuilds the poller and closes the clients it
     owned; a count still reading on one is cancelled first, so it never fails on the closed
     client and never reads as a skipped step."""
@@ -476,7 +480,9 @@ async def test_rebuilding_the_poller_cancels_a_count_in_flight(app_state, freeze
     assert not future_dated.busy("s1") and future_dated.reading("s1", "") is None
 
 
-async def test_stopping_the_poller_cancels_and_awaits_every_count(app_state, freeze_poll_until, counting) -> None:
+async def test_stopping_the_poller_cancels_and_awaits_every_count(
+    earlier_heap_frozen, app_state, freeze_poll_until, counting,
+) -> None:
     now = freeze_poll_until(to_millis(now_utc()))
     es_a, task_a = await _held_count(app_state, now, "s1")
     es_b, task_b = await _held_count(app_state, now, "s2")

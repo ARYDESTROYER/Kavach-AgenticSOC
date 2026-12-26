@@ -288,7 +288,11 @@ async def test_manual_incident_is_five_source_zero_network_and_cooldown_aware(
         mode="seeded", seed=1337, history_days=1,
         event_rate_per_second=0, tick_seconds=10,
     )
-    simulator = DemoSimulator(app_state._demo, app_state.get_prefs, seed=1337)
+    # The 5 s cooldown reads the simulator's clock, held still here, so the repeat below falls
+    # inside it however long the first incident took (I68).
+    simulator = DemoSimulator(
+        app_state._demo, app_state.get_prefs, seed=1337, monotonic=lambda: 100.0,
+    )
     # Every investigation must query the adapter that produced its native record. This
     # proves the demo exercises the real structured-query/tool seam instead of merely
     # handing the mock model an already-normalised alert envelope.
