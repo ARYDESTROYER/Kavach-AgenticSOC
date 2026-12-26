@@ -662,7 +662,7 @@ async def test_cancel_stops_before_the_next_step() -> None:
     assert outcome.cancelled and outcome.billed and outcome.persist
 
 
-async def test_turn_timeout_stops_new_steps() -> None:
+async def test_turn_timeout_stops_new_steps(earlier_heap_frozen) -> None:
     class Slowish(StatsTool):
         async def run(self, ctx, **inp):
             await asyncio.sleep(0.05)
