@@ -790,3 +790,25 @@ the deployment's connection (`es/source_connection.py` rule 2) changes the patte
 ## 16. Journal entry (part 2)
 
 Returned in the package's final report for the orchestrator to append.
+
+## 17. V-CON-2
+
+Ruling I54 (V-CON-2), track `r21/p6-polish`. Every picture viewer was a region named `Pictures`,
+so the Demo Elasticsearch source's Configuration tab, with its endpoint and API key guides both
+open, gave two landmarks of one name (axe `landmark-unique`, a best practice rule the WCAG sets
+leave out, so the earlier browser rechecks did not run it). The viewer is now named `Pictures,
+<guide title>`, never labelled by the heading alone: the trigger's own region already carries the
+guide's title, and a second region of that name would repeat the problem.
+
+* `KeyGuidePanel.test.tsx` opens both guides through their triggers and runs axe with
+  `landmark-unique` by name: on the base it fails (two `Pictures` regions), and it passes now.
+* `check-guides.mjs` gains check 4b: on that tab it opens both guides (keeping open the one check
+  4 left open), reads the two viewer names and runs axe on the page's main region with
+  `landmark-unique` beside the WCAG sets. Against a seeded Demo it passed in light and dark at
+  1440, with the names `Pictures, Find your Elastic Cloud endpoint` and `Pictures, Create a
+  read-only Elasticsearch API key` and axe 0, and the whole check read 24 of 24. With the earlier
+  panel the same axe run reads two `Pictures` regions and one `landmark-unique` violation.
+
+The same guide opened twice on one page would still give two regions of one name, as its two
+trigger regions already would; no Console page shows one guide twice at once (the enrichment
+editor shows one provider at a time).
