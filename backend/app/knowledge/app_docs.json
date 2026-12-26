@@ -12684,7 +12684,7 @@
    "page": "releases/0.2.2.md",
    "anchor": "verification-evidence",
    "heading": "Verification evidence",
-   "text": "Recorded on the merged head `848b3b13` (2026-12-26), after rulings I41 to I44, the last fixes; the\ncommits after it change only records, documentation and the knowledge corpus built from the\ndocumentation (`docs/research/2026-12-round21/INT.md` section 17). The evidence that only CI and\nthe maintainer's steps can produce is listed as pending, never estimated.",
+   "text": "Recorded on the merged head `848b3b13` (2026-12-26), after rulings I41 to I44, the last fixes; the\ncommits after it change only records, documentation and the knowledge corpus built from the\ndocumentation. The evidence that only CI and the maintainer's steps can produce is listed as\npending, never estimated.",
    "console": []
   },
   {
