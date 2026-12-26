@@ -314,6 +314,40 @@ describe('AddSourceSteps, push: Save mappings and the flow\'s own save (I49)', (
     expect(vi.mocked(toast.success)).not.toHaveBeenCalledWith('Mappings saved');
   });
 
+  // NP-SRC-V1-1: Save mappings sits at the bottom of Check delivery and the flow's alert at the
+  // top, so a refusal brings the alert into view and moves focus to it, every time.
+  it('brings the refused Save mappings alert into view and moves focus to it, each time it is refused', async () => {
+    const scrolled: Element[] = [];
+    const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      scrolled.push(this);
+    });
+    try {
+      const server = revisionServer();
+      await toDelivery();
+      server.changeElsewhere();
+      const button = screen.getByRole('button', { name: 'Save mappings' });
+      button.focus();
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      const title = await screen.findByText('The source could not be saved.');
+      const alert = title.closest('[role="alert"]') as HTMLElement;
+      await waitFor(() => expect(alert).toHaveFocus());
+      expect(scrolled).toContain(alert);
+      // The same refusal again (the same sentence) still brings it back to the person.
+      button.focus();
+      scrolled.length = 0;
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(3));
+      await waitFor(() => expect(alert).toHaveFocus());
+      expect(scrolled).toContain(alert);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('saves the mappings again on the revision its own last save returned', async () => {
     revisionServer();
     await toDelivery();
@@ -356,6 +390,8 @@ describe('AddSourceSteps, editing a source someone removed (I48)', () => {
     expect(screen.getByText(removed)).toBeInTheDocument();
     expect(screen.queryByText('Someone changed this source after you opened it. Close this and open it again.')).toBeNull();
     expect(onSaved).not.toHaveBeenCalled();
+    // NP-SRC-V1-1: the refused Save source moves focus to the alert, where it is read.
+    await waitFor(() => expect(screen.getByText('The source could not be saved.').closest('[role="alert"]')).toHaveFocus());
   });
 });
 

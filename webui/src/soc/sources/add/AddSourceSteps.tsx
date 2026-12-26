@@ -201,6 +201,20 @@ export function AddSourceSteps({
   const [mapError, setMapError] = React.useState<string | null>(null);
   const headingRef = React.useRef<HTMLHeadingElement>(null);
   const rootRef = React.useRef<HTMLDivElement>(null);
+  // NP-SRC-V1-1: the flow's failure alert sits at the top of the step, and Save source and
+  // Save mappings at the bottom, so each failure shown brings the alert into view and moves
+  // focus to it (a count, so the same sentence a second time does so again).
+  const failureRef = React.useRef<HTMLDivElement>(null);
+  const [failureShown, setFailureShown] = React.useState(0);
+  const showFailure = React.useCallback((sentence: string) => {
+    setFailure(sentence);
+    setFailureShown((n) => n + 1);
+  }, []);
+  React.useEffect(() => {
+    if (!failureShown) return;
+    failureRef.current?.scrollIntoView?.({ block: 'nearest' });
+    failureRef.current?.focus({ preventScroll: true });
+  }, [failureShown]);
   const sendCeiling = serverHasPresets(connectors);
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
 
@@ -367,7 +381,7 @@ export function AddSourceSteps({
         setRefusal({ message: r.message, findings: r.findings, remediation: r.remediation });
         setStep(pull ? 'connect' : 'configure');
       } else if (r?.code === 'source_changed') {
-        setFailure(conflictSentence(r.removed));
+        showFailure(conflictSentence(r.removed));
       } else if (r?.code === 'source_preset_unknown') {
         // The catalogue's error line (SRC SPEC 6.2): choose again.
         setPresetError(r.message);
@@ -379,7 +393,7 @@ export function AddSourceSteps({
         setMapError(r.message);
         setStep(pull ? 'map' : 'mapping');
       } else {
-        setFailure(r?.message ?? (error instanceof Error ? error.message : 'The source could not be saved.'));
+        showFailure(r?.message ?? (error instanceof Error ? error.message : 'The source could not be saved.'));
       }
     } finally {
       setSaving(false);
@@ -554,7 +568,7 @@ export function AddSourceSteps({
             </Alert>
           ) : null}
           {failure ? (
-            <Alert variant="destructive" role="alert">
+            <Alert ref={failureRef} tabIndex={-1} variant="destructive" role="alert" className="scroll-mt-4 focus-visible:outline-none">
               <AlertTitle>The source could not be saved.</AlertTitle>
               <AlertDescription>{failure}</AlertDescription>
             </Alert>
@@ -760,7 +774,7 @@ export function AddSourceSteps({
                 setFailure(null);
                 if (source) setSavedSource(source);
               }}
-              onRefused={(removed) => setFailure(conflictSentence(removed))}
+              onRefused={(removed) => showFailure(conflictSentence(removed))}
             />
           ) : null}
         </div>
