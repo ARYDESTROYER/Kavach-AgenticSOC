@@ -8,7 +8,9 @@
  *      level (EditableGrid is the sole RGL importer and it is only reached via a
  *      dynamic import() from edit mode).
  *   2. EDIT mode lazily loads the RGL surface: the mocked RGL is evaluated + rendered.
- *   3. Keyboard MOVE: arrow keys on a widget's drag grip call `onMove` (WCAG 2.5.7).
+ *   3. Keyboard MOVE: arrow keys on a widget's drag grip call `onMove` (WCAG 2.5.7), in
+ *      `dashboard-widget-grid.keyboard.test.tsx` (I57: run before 2 here, it loaded the RGL
+ *      surface first, so 2 found the RGL factory already run).
  *   4. ALLOWLIST: an unknown widget type degrades to an "Unavailable widget" empty
  *      state, never throwing / never a rogue body.
  *
@@ -16,7 +18,7 @@
  * mocked offline (mirrors `dashboard-data-provider.test.tsx`).
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 
 // ---- Spy on react-grid-layout to prove it is NOT imported in view mode ---- //
 const rglEvaluated = vi.hoisted(() => ({ count: 0 }));
@@ -174,28 +176,5 @@ describe('WidgetGrid: EDIT mode (lazy RGL)', () => {
     await waitFor(() => expect(screen.getByTestId('rgl-mock')).toBeInTheDocument());
     // NOW react-grid-layout has been evaluated (exactly once).
     expect(rglEvaluated.count).toBeGreaterThan(0);
-  });
-
-  it('KEYBOARD MOVE: arrow keys on a widget grip call onMove (WCAG 2.5.7)', async () => {
-    const onMove = vi.fn();
-    renderGrid(
-      <WidgetGrid
-        widgets={[WIDGETS[0]]}
-        editing
-        onLayoutChange={vi.fn()}
-        editActions={{ ...noopActions, onMove }}
-      />,
-    );
-    await editableGridLoaded();
-    await waitFor(() => expect(screen.getByTestId('rgl-mock')).toBeInTheDocument());
-
-    // The drag grip is a focusable button; arrow keys move the widget.
-    const grip = await screen.findByLabelText(/Move or resize/i);
-    fireEvent.keyDown(grip, { key: 'ArrowRight' });
-    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ i: 'a' }), 'right');
-
-    // Explicit non-drag "Move left" button also works.
-    fireEvent.click(screen.getByLabelText('Move left'));
-    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ i: 'a' }), 'left');
   });
 });

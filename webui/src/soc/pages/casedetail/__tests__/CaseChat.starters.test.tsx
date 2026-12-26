@@ -68,14 +68,18 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-beforeEach(() => {
+function resetChatState() {
   calls = [];
-  caseInfo = makeInfo({ surface: 'case', starters: [{ ...CASE_NEEDS_PERSON }, { ...CASE_HANDOFF }] });
   clearChatContextCache();
   clearChatStartersCache();
   clearCaseStartersPrefetch();
   resetTurnRunnerForTests();
   clearChatActivity();
+}
+
+beforeEach(() => {
+  resetChatState();
+  caseInfo = makeInfo({ surface: 'case', starters: [{ ...CASE_NEEDS_PERSON }, { ...CASE_HANDOFF }] });
   vi.stubGlobal('BroadcastChannel', undefined);
   vi.stubGlobal(
     'fetch',
@@ -148,6 +152,14 @@ describe('Case Manager chat: case chips on the real path', () => {
   });
 
   it('shows the quick actions at once when no chip can be read', async () => {
+    // I57: the chat takes the read its tab's shell started only once its lazy code has drawn
+    // before. On a first, cold draw the shell's failed read is forgotten before the chat
+    // mounts, and the chat reads again. In file order the case above drew it; draw it once
+    // here, so the case does not depend on running second.
+    const warm = await renderCaseManagerChat();
+    await screen.findByTestId('case-starter-chips');
+    warm.unmount();
+    resetChatState();
     caseInfo = null;
     await renderCaseManagerChat();
     expect(await screen.findByRole('group', { name: 'Analyst quick actions' })).toBeInTheDocument();
