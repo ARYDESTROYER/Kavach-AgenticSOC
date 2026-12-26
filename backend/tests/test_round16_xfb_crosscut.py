@@ -321,7 +321,7 @@ async def test_the_notifier_sends_before_the_case_lock_and_saves_under_it(
 
 
 async def test_a_full_run_with_automation_and_notify_finishes_without_deadlock(
-    app_state, monkeypatch,
+    earlier_heap_frozen, app_state, monkeypatch,
 ) -> None:
     """Post-decision automation (tag and notify) runs inside the signature lock and takes
     the case lock after the run released it; the detached notifier takes it alone. The

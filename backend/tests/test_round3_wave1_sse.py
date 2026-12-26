@@ -321,7 +321,7 @@ async def test_evicted_subscriber_generator_stops_not_zombie():
 # --------------------------------------------------------------------------- #
 # Heartbeat on idle.
 # --------------------------------------------------------------------------- #
-async def test_heartbeat_emitted_on_idle():
+async def test_heartbeat_emitted_on_idle(earlier_heap_frozen):
     # The heartbeat cadence floor is 1s; build the bus with the minimum so the idle
     # timeout fires quickly and we exercise the asyncio.TimeoutError path.
     bus = EventBus(heartbeat_seconds=1)

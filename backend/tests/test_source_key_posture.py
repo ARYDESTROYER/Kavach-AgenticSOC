@@ -228,7 +228,9 @@ def test_schedule_on_a_new_loop_replaces_one_left_on_another(monkeypatch) -> Non
         source_posture.reset()
 
 
-def test_reset_cancels_a_refresher_running_on_another_thread(monkeypatch) -> None:
+def test_reset_cancels_a_refresher_running_on_another_thread(
+    earlier_heap_frozen, monkeypatch,
+) -> None:
     """The test client serves on its own thread's loop: reset() from the test's thread
     cancels through that loop's thread-safe queue, at once."""
     import threading

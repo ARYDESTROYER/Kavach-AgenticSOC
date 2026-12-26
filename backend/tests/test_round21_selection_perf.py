@@ -176,7 +176,9 @@ async def test_preview_does_not_hold_the_event_loop(earlier_heap_frozen, app_sta
 
 
 @pytest.mark.asyncio
-async def test_cancelled_request_keeps_its_slot_until_the_thread_returns() -> None:
+async def test_cancelled_request_keeps_its_slot_until_the_thread_returns(
+    earlier_heap_frozen,
+) -> None:
     """RBS-D21 bounds the folds that run at once, cancelled or not: cancelling the request that
     holds a slot does not free it while its worker thread still runs (review RBS-A5)."""
     import threading
