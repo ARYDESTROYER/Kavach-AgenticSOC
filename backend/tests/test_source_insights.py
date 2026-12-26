@@ -226,7 +226,7 @@ def test_demo_push_24_hours_counts_held_events_when_counters_hold_the_source(cli
         client.post("/api/demo/disable")
 
 
-def test_case_figures_count_one_window(client) -> None:
+def test_case_figures_count_one_window(earlier_heap_frozen, client) -> None:
     """SRC-X11: the per-day bars, the total, the open count and the verdicts count the
     same seven whole days, so they add up."""
     assert client.post("/api/demo/enable", json={"mode": "seeded"}).status_code in (200, 202)

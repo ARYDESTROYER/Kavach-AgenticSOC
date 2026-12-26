@@ -474,7 +474,7 @@ async def test_a_tick_whose_every_collaborator_raises_completes() -> None:
     assert sampler.ticks == 1
 
 
-async def test_the_sampler_ticks_probes_and_keeps_points() -> None:
+async def test_the_sampler_ticks_probes_and_keeps_points(earlier_heap_frozen) -> None:
     state = await _state()
     try:
         sampler = rh.HealthSampler(state)
