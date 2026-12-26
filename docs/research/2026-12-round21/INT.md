@@ -3439,3 +3439,23 @@ reads 43 of 43. The row is in `ENTRY-LEDGER.md`.
   warnings).
 * Rules stays the only method that can be chosen until the G1 question is answered, and no record
   says otherwise (I45).
+
+### 17.10 The records review
+
+A records verifier read the records added since `8789c1c7` on `a9c26b63` (the I45 records): the
+copied verifier text in sections 3, 15.2 and 17.2 against the workflow records that hold it, every
+line those copies cite on `848b3b13`, each I41 claim against the Sources list, setup wizard and
+shared row rule code, the reworded known limitation against the upsert route, the figures against
+the merge step's record, the pull request's CI and the remote refs, the new Journal entries, style
+and the generators. Every claim it checked holds, and no record says a method other than Rules can
+be chosen. It found three minor gaps (REC-V3-1 to REC-V3-3), each fixed in the records; no code
+changed.
+
+| Id | Record | Fix |
+|---|---|---|
+| REC-V3-1 | `ROADMAP.md` section M | it carried none of section 17.9's open items; it now has unticked lines for the source revisions (NP-LIST-V1-1, the deleted source, Save mappings, NP-LIST-V2-2, NP-LIST-V2-1), the open test items (the December Demo numbering test, NP-FLAKE-V2R2-1, the load envelope), the copied verifier problems (V-INGEST-4, V-INGEST-5, V2-DOCS-1 to V2-DOCS-3) and the key guide regions (V-CON-2) |
+| REC-V3-2 | `docs/research/2026-12-round21/README.md` | the SIGNOFF row reads I1 to I45, the INT row names the I41 to I44 tracks, the FIX row the flake rulings I43 and I44, and the SRC row the Sources list rulings I41 and I42 |
+| REC-V3-3 | `AGENTS.md`, the Round 21 bullet | its dates read 2026-12-22 to 26, as HANDOFF's do, since the I41 to I44 tracks merged on 2026-12-26 |
+
+None of these files is in the knowledge corpus, so nothing was regenerated. Section 17.9's items
+for a ruling stand.
