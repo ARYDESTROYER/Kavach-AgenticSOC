@@ -3418,12 +3418,24 @@ reads 43 of 43. The row is in `ENTRY-LEDGER.md`.
 * Copy into section 15.2 the flake final verifier's I37 verdict and the NP-FLAKE-V2-1 text, and into
   section 3 the second verdicts of the ingest, docs and console tracks, as I45 asks; and into
   section 17.2 the flake final verifier's I44 verdict, its new problems, its tests and its Journal
-  entry, and the flake worker's first round summary, which did not reach this step.
+  entry, and the flake worker's first round summary, which did not reach this step. **Done**
+  (I45, 2026-12-26): sections 3, 15.2 and 17.2; the Journal entries are in `Journal.md`.
 * Record I41 to I44 in the CHANGELOG, known limitations, ROADMAP and the Journal: the known
   limitation and the ROADMAP line that say the Sources list's switches save without a revision go
   (I41), and so do `docs/HANDOFF.md` line 35 and the lines in sections 15.8 and 16.7 that say so;
-  the limitations above that a ruling leaves standing are added.
+  the limitations above that a ruling leaves standing are added. **Done** (I45): the CHANGELOG and
+  the 0.2.2 release page say the list's switches, bulk actions and the wizard's Make primary are
+  refused the same way; the ROADMAP marks VSRC4-1, NP-FLAKE-V2-1 with the tours first-step cases,
+  and the list's switches done; HANDOFF and sections 15.8 and 16.7 point here, and `AGENTS.md`,
+  HANDOFF and the 0.2.2 page's evidence read this section's figures. No ruling has decided the
+  items above yet, so none is added as a limitation, except as the next bullet says.
 * The `docs/sources/index.md` and `docs/USAGE.md` sentences hold except for NP-LIST-V1-1 and the
   deleted source case; the records step words the known limitation to match the ruling on them.
+  **Done in part** (I45): with no ruling yet, the known limitation that said the list's switches
+  save without a revision is reworded to the two server cases that hold on `848b3b13` (a source
+  someone else demoted from primary keeps its revision; a save with a revision for a source someone
+  else deleted creates it again). A ruling that fixes NP-LIST-V1-1 narrows it to the deleted case.
+  The knowledge corpus was regenerated after these records (1,609 chunks, the same five breadcrumb
+  warnings).
 * Rules stays the only method that can be chosen until the G1 question is answered, and no record
   says otherwise (I45).
