@@ -282,7 +282,9 @@ turned-off source is still read.
 **Likely cause and fix.**
 - **"This source cannot list its events."**: the connector does not advertise the `browse`
   capability, so the tab does not read it and offers nothing to try again, and no **Open in
-  Logs**. Push receivers and the Elasticsearch, OpenSearch and Wazuh connectors list events.
+  Logs**. Push receivers and the Elasticsearch connector list events. The OpenSearch and Wazuh
+  indexer connectors advertise `browse` too, but this backend cannot read them yet, so their
+  tab lists no events either.
 - **"Demo mode is on, and the Demo view reads only the Demo sources, so this source's
   events are not listed here."**: a real source read while Demo mode is on. Turn Demo mode
   off to see its events.

@@ -471,49 +471,126 @@ def test_the_compatibility_page_says_which_pull_connectors_this_backend_reads() 
 
 
 # --------------------------------------------------------------------------- #
-# NP-DOCS-V1-2 (ruling I54): no read claim beyond the manifests
+# NP-DOCS-V1-2 (rulings I54 and I59): no read claim beyond the manifests
 # --------------------------------------------------------------------------- #
-#: The pages held to the pull connector manifests: the compatibility page and the README's
-#: stage list, which said "Three pull connectors read your SIEM or log store".
-_READ_CLAIM_PAGES = (DOCS / COMPATIBILITY, ROOT / "README.md")
-_NUMBER_WORDS = {word: number for number, word in _COUNT_WORDS.items()}
-#: A read verb, never the adjective in "read-only" or the noun in "read path" or "read access".
-_READ_VERB = re.compile(
-    r"\b(?:can (?:also )?read|reads?|reading)\b(?![- ](?:only|path|access|support)\b)", re.IGNORECASE
+#: Pages left out of the read-claim scan: the research notes, What's new (generated from the
+#: notes of published releases), the hand-off record, and the design notes that tell how the
+#: connectors came to be. The release pages of other versions are left out too (see below).
+_READ_CLAIM_SKIPPED = re.compile(
+    r"^docs/(?:research/|releases/whats-new\.md$|HANDOFF\.md$|AGNOSTIC_ARCHITECTURE\.md$"
+    r"|ROADMAP_RESEARCH\.md$|VIGIL_STUDY\.md$)"
 )
-#: How the pages say a connector is not read.
-_NOT_READ = re.compile(r"\bnot read(?:able)?\b|\bcannot read\b|\breads Elasticsearch only\b", re.IGNORECASE)
+_RELEASE_PAGE = re.compile(r"^docs/releases/(\d+\.\d+(?:\.\d+)?)\.md$")
+
+
+def _read_claim_pages() -> list[Path]:
+    """The pages held to the pull connector manifests: the root guides and every documentation
+    page an operator reads for this release, with the release pages of this version and its
+    line only (the others record what earlier releases said). Ruling I54 held the compatibility
+    page and the README; ruling I59 added the rest, among them ``DEPLOY.md``,
+    ``docs/ENVIRONMENT.md`` and ``docs/concepts/architecture.md``, which still said OpenSearch
+    and the Wazuh indexer are read."""
+    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    current = {version, ".".join(version.split(".")[:2])}
+    pages = [ROOT / name for name in ("README.md", "DEPLOY.md", "INSTALL.md", "COMPATIBILITY.md", "DEMO.md")]
+    for path in sorted(DOCS.rglob("*.md")):
+        relative = path.relative_to(ROOT).as_posix()
+        release = _RELEASE_PAGE.match(relative)
+        if _READ_CLAIM_SKIPPED.match(relative) or (release and release.group(1) not in current):
+            continue
+        pages.append(path)
+    return pages
+
+
+_NUMBER_WORDS = {word: number for number, word in _COUNT_WORDS.items()}
+#: A read verb, never the adjective in "read-only", the noun in "read path" or "read access", or
+#: the privilege `read`, and the other ways the pages said a source is read: it is polled,
+#: ingested from, consumed, searched or matched natively, paged through by offset, wired at boot,
+#: its search runs in the source itself, its counts cover every matching event, or it lists its
+#: events.
+_READ_VERB = re.compile(
+    r"(?<!`)\b(?:can (?:also )?read|reads?|reading)\b(?![- ](?:only|path|access|support)\b|`)"
+    r"|\bpoll(?:s|ed|ing)?\b|\bingests? from\b|\bconsumes?\b|\bnatively\b"
+    r"|\boffset (?:paging|fallback)\b|\bwired at boot\b|\bruns in the source itself\b"
+    r"|\bcover every matching\b|\blists? events\b",
+    re.IGNORECASE,
+)
+#: How the pages say a connector is not read ("only" never the one in "read-only").
+_NOT_READ = re.compile(
+    r"\bnot (?:yet )?read(?:able)?\b|\bcannot (?:be )?read\b|\breads Elasticsearch\b[^.;]*(?<!-)\bonly\b",
+    re.IGNORECASE,
+)
+#: A not-yet name that also names something else: the Demo's Wazuh Manager source and Wazuh
+#: alerts sent by push carry "Wazuh" too, so the word names the indexer connector only beside
+#: "indexer", "pull" or another pull connector.
+_SHARED_NAMES = {"Wazuh"}
+_PULL_CONTEXT = re.compile(r"\bindexer\b|\bpull\b|\bElastic(?:search)?\b|\bOpenSearch\b", re.IGNORECASE)
 #: A count of pull connectors that read, such as "Three pull connectors read".
 _COUNTED_READ = re.compile(
     r"\b(\d+|one|two|three|four|five) pull connectors? (?:\([^)]*\) )?(?:can (?:also )?)?read\b",
     re.IGNORECASE,
 )
+#: A list of the pull sources there are, which says they are read with no verb at all: "Pull
+#: sources today: Elasticsearch / OpenSearch / Wazuh" (``docs/ENVIRONMENT.md``), "Today's pull
+#: connectors are Elasticsearch, OpenSearch, and Wazuh" (``DEPLOY.md``), a diagram's "pull: ...
+#: [Elastic/OpenSearch/Wazuh]", or advice to "add that cluster as a pull source".
+_LISTED_AS_READ = re.compile(
+    r"\btoday\b.*\bpull\b|\bpull\b.*\btoday\b|\bpull:|\bas a pull source\b", re.IGNORECASE
+)
 
 
-def _sentences(text: str) -> list[str]:
+def _sentences(text: str, *, colon: bool = True) -> list[str]:
     """The sentences of a Markdown page: each paragraph folded and split after ``.``, ``;`` or
-    ``:``, and each table row on its own, so a table never runs into one long sentence."""
+    ``:`` (whole sentences, split only where one ends, without ``colon``), and each table row
+    and each line of a fenced block on its own, so a table or a diagram never runs into one
+    long sentence."""
     out: list[str] = []
-    for block in re.split(r"\n\s*\n", text):
-        lines = [line for line in block.splitlines() if line.strip()]
-        if lines and all(line.lstrip().startswith("|") for line in lines):
-            out.extend(lines)
+    fenced = False
+    prose: list[str] = []
+
+    def flush() -> None:
+        for block in re.split(r"\n\s*\n", "\n".join(prose)):
+            lines = [line for line in block.splitlines() if line.strip()]
+            if lines and all(line.lstrip().startswith("|") for line in lines):
+                out.extend(lines)
+            elif lines:
+                out.extend(re.split(r"(?<=[.;:])\s" if colon else r"(?<=[.!?])\s", _flat(block).strip()))
+        prose.clear()
+
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            flush()
+            fenced = not fenced
+        elif fenced:
+            if line.strip():
+                out.append(line)
         else:
-            out.extend(re.split(r"(?<=[.;:])\s", _flat(block).strip()))
+            prose.append(line)
+    flush()
     return out
 
 
 def _read_claims(text: str) -> list[str]:
     """The sentences of ``text`` that say more pull connectors are read than the manifests mark
-    ``supported``: one that names a connector marked ``not_yet`` beside a read verb and does not
-    say it is not read, or one that counts more pull connectors reading than read."""
+    ``supported``: one that names a connector marked ``not_yet`` beside a read verb, or in a list
+    of the pull sources there are, and does not say it is not read, or one that counts more pull
+    connectors reading than read. Each sentence is read twice: in pieces split at ``.``, ``;``
+    and ``:``, and whole, so a claim that runs across a semicolon ("... Wazuh systems remain
+    external data sources; Agentic SOC consumes them") is caught too."""
     manifests = _pull_manifests()
     read = sum(1 for m in manifests if m.read_support == "supported")
     not_yet = [_PULL_NAMES[m.source_type.value].split()[0] for m in manifests if m.read_support == "not_yet"]
+
+    def names(sentence: str) -> bool:
+        named = any(
+            name in sentence and (name not in _SHARED_NAMES or _PULL_CONTEXT.search(sentence.replace(name, "")))
+            for name in not_yet
+        )
+        return named and not _NOT_READ.search(sentence)
+
     claims: list[str] = []
     for sentence in _sentences(text):
-        if (any(name in sentence for name in not_yet) and _READ_VERB.search(sentence)
-                and not _NOT_READ.search(sentence)):
+        if names(sentence) and _READ_VERB.search(sentence):
             claims.append(sentence)
             continue
         for match in _COUNTED_READ.finditer(sentence):
@@ -521,30 +598,84 @@ def _read_claims(text: str) -> list[str]:
             if (int(word) if word.isdigit() else _NUMBER_WORDS[word]) > read:
                 claims.append(sentence)
                 break
+    for sentence in _sentences(text, colon=False):
+        if any(claim in sentence for claim in claims):
+            continue
+        if names(sentence) and (_READ_VERB.search(sentence) or _LISTED_AS_READ.search(sentence)):
+            claims.append(sentence)
     return claims
 
 
 def test_no_page_says_more_pull_connectors_are_read_than_the_manifests_mark() -> None:
-    """The compatibility page and the README say only what the pull connector manifests say:
-    no sentence names OpenSearch or the Wazuh indexer (``read_support`` ``not_yet``) as read,
-    and none counts more pull connectors reading than read. The README's first stage said
-    three pull connectors read the SIEM."""
-    for path in _READ_CLAIM_PAGES:
-        assert _read_claims(path.read_text(encoding="utf-8")) == [], path.name
+    """Every page the scan holds says only what the pull connector manifests say: no sentence
+    names OpenSearch or the Wazuh indexer (``read_support`` ``not_yet``) as read, polled or
+    searched, or lists it among the pull sources there are without saying it is not read, and
+    none counts more pull connectors reading than read. The README's first stage said three pull
+    connectors read the SIEM; ``DEPLOY.md``, ``docs/ENVIRONMENT.md``,
+    ``docs/concepts/architecture.md`` and eleven other pages said OpenSearch and Wazuh are read
+    (ruling I59)."""
+    pages = _read_claim_pages()
+    named = {path.relative_to(ROOT).as_posix() for path in pages}
+    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    for page in ("README.md", "DEPLOY.md", "docs/ENVIRONMENT.md", "docs/concepts/architecture.md",
+                 "docs/reference/compatibility.md", "docs/USAGE.md", "docs/analyst/chat.md",
+                 "docs/releases/known-limitations.md", f"docs/releases/{version}.md"):
+        assert page in named, page
+    for page in ("docs/releases/0.2.1.md", "docs/releases/0.1.md", "docs/releases/whats-new.md",
+                 "docs/HANDOFF.md"):
+        assert page not in named, page
+    for path in pages:
+        assert _read_claims(path.read_text(encoding="utf-8")) == [], path.relative_to(ROOT).as_posix()
 
 
 def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
     """The guard flags each shape of the claim seen on a page (a count that reads, a connector
-    a deployment "can read", one a sentence says it reads through) and passes the sentences
-    that say a connector is registered but not read."""
+    a deployment "can read", polls, ingests from, consumes, searches natively, pages through by
+    offset or lists events from, a list of today's pull sources with no verb, a diagram's pull
+    label, advice to add one as a pull source, and a claim that runs across a semicolon) and
+    passes the sentences that say a connector is registered but not read, and "Wazuh" naming
+    something other than the indexer."""
+    fence = "```"
     for claim in (
         "Three pull connectors read your SIEM or log store with a read-only, scoped key.",
         "A PostgreSQL deployment can read Elasticsearch/OpenSearch/Wazuh or accept only pushed events;",
         "One deployment can read from Elasticsearch, OpenSearch, Wazuh, a webhook, syslog, Kafka, and more.",
         "Agentic SOC reads security sources through 3 pull connectors (Elasticsearch, OpenSearch, "
         "and the Wazuh indexer) with a read-only, scoped key.",
+        # Ruling I59: the sentences the other pages used.
+        "Set `TLSOC_ES_URL` to pre-seed an Elasticsearch / OpenSearch / Wazuh **pull** log source so "
+        "it's wired at boot (you can instead add it in the wizard).",
+        "> **Honesty about scope.** Today's **pull** connectors are **Elasticsearch, > OpenSearch, and "
+        "Wazuh** (Wazuh via its indexer).",
+        "Pull sources today: Elasticsearch / OpenSearch / Wazuh (point `ES_URL` + a read-only "
+        "`ES_API_KEY` at that cluster).",
+        "Push receivers and the Elasticsearch, OpenSearch and Wazuh connectors list events.",
+        "The suite ingests from any number of configured **sources** (pull connectors, Elasticsearch / "
+        "OpenSearch / Wazuh, or push receivers).",
+        "- **Pull sources** (Elasticsearch / OpenSearch / Wazuh) run a **bounded (hard-capped at 200), "
+        "read-only, field-mapping-aware scoped search**, so what you see is exactly what the agent can read.",
+        "Every event that holds the value is matched natively on Elasticsearch, OpenSearch and Wazuh "
+        "with clauses typed by `_field_caps` on the read-only client (#1).",
+        "On Elasticsearch, OpenSearch and Wazuh the search runs in the source itself;",
+        "**What is exact.** On Elasticsearch, OpenSearch and Wazuh the counts, Matched as, the top "
+        "values and first and last seen cover every matching record in the window.",
+        "A pull source (Elasticsearch, OpenSearch, Wazuh) is searched natively over everything its "
+        "index pattern holds, typed by its own field mapping and read with its read-only key.",
+        "To search event logs that arrive by push, forward them to Elasticsearch or OpenSearch as "
+        "well and add that cluster as a pull source.",
+        "Existing Elastic/OpenSearch/Wazuh systems remain external data sources; Agentic SOC consumes "
+        "them with least-privilege credentials.",
+        "Elasticsearch, OpenSearch and Wazuh compile it natively, one exact clause per field typed "
+        "by `_field_caps`.",
+        "OpenSearch/Wazuh-compatible endpoints can fall back to offset paging when PIT is not available.",
+        "| Pull | Agentic SOC polls a read/search API | Elasticsearch, OpenSearch, Wazuh indexer |",
+        "The OpenSearch-compatible offset fallback is not claimed exactly-once while a live index refreshes.",
+        # The "only" of "read-only" is not "reads Elasticsearch only".
+        "This backend reads Elasticsearch, OpenSearch and the Wazuh indexer with a read-only key.",
     ):
         assert _read_claims(claim) == [claim], claim
+    diagram = "        log source \u2500\u2500 pull: https://<your-cluster>:9200 (read-only ES_API_KEY)  [Elastic/OpenSearch/Wazuh]"
+    assert _read_claims(f"{fence}\n{diagram}\n{fence}\n") == [diagram]
     for fine in (
         "Three pull connectors are registered: this backend reads Elasticsearch with a read-only, "
         "scoped key, and OpenSearch and the Wazuh indexer can be saved but are not read yet.",
@@ -554,6 +685,32 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
         "OpenSearch and Wazuh sources are not read.",
         "OpenSearch and Wazuh indexer guides wait for their read path.",
         "| SIEM and log stores | Elasticsearch, OpenSearch, Wazuh indexer | Pull, read-only key |",
+        # Ruling I59: the sentences the pages say now.
+        "One deployment can read from Elasticsearch, a webhook, syslog, Kafka, and more. OpenSearch "
+        "and Wazuh indexer sources can be saved, but this backend cannot read them yet.",
+        "Today's **pull** connectors are **Elasticsearch, OpenSearch, and Wazuh** (Wazuh via its "
+        "indexer), and this backend reads Elasticsearch only: an OpenSearch or Wazuh indexer source "
+        "saves, but it cannot be read yet.",
+        "The pull source this backend reads today is Elasticsearch (point `ES_URL` + a read-only "
+        "`ES_API_KEY` at that cluster); OpenSearch and Wazuh indexer sources can be saved but are "
+        "not read yet.",
+        "On an Elasticsearch source the search runs in the source itself; other sources read their "
+        "newest events and keep the matching ones. OpenSearch and Wazuh indexer sources cannot be read yet.",
+        "An Elasticsearch source compiles it natively (OpenSearch and Wazuh indexer sources cannot be "
+        "read yet), one exact clause per field.",
+        "Agentic SOC registers 3 pull connectors (Elasticsearch, OpenSearch, and the Wazuh indexer). "
+        "It reads Elasticsearch with a read-only, scoped key; OpenSearch and Wazuh indexer sources can "
+        "be saved but are not read yet.",
+        "Forward them to Elasticsearch as well and add that cluster as a pull source (OpenSearch "
+        "cannot be read yet).",
+        f"{fence}\n        log source \u2500\u2500 pull: https://<your-cluster>:9200 (read-only ES_API_KEY)  "
+        f"[Elasticsearch]\n{fence}\n",
+        # "Wazuh" alone names the Demo's Wazuh Manager source or pushed Wazuh alerts, not the indexer.
+        "Each event's raw severity is read on its own source's scale, so a Wazuh 0 to 15 and a "
+        "QRadar 0 to 10 source land in the same five levels.",
+        "An OpenSearch or Wazuh source answers \"Hunting reads Elasticsearch sources and push sources "
+        "only in this version.\" and is never counted as a zero.",
+        "Use a credential limited to `read` and index metadata; never use an OpenSearch/Wazuh administrator.",
     ):
         assert _read_claims(fine) == [], fine
 

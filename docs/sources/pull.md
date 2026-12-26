@@ -159,8 +159,8 @@ Then:
 
 ## Agentic SOC 0.2 boundaries
 
-The OpenSearch-compatible offset fallback is not claimed exactly-once while a live
-index refreshes. Late-arrival acceptance is bounded by time, page count, and recent-ID
+The offset fallback, for an endpoint that declines a point in time, is not claimed
+exactly-once while a live index refreshes. Late-arrival acceptance is bounded by time, page count, and recent-ID
 memory. Monitor catch-up lag and keep the source's retention long enough to replay
 outside that overlap.
 

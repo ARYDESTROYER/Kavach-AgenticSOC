@@ -861,8 +861,9 @@ or a URL. Chat looks it up in **every field where that kind of value appears**, 
 in the source IP field: for an IP that is `source.ip`, `destination.ip`, `client.ip`,
 `server.ip`, `host.ip` and `related.ip` (plus each source's own mapped fields), so an
 address is found whether it sent the traffic, received it, or is only recorded beside it.
-On Elasticsearch, OpenSearch and Wazuh the search runs in the source itself; other sources
-read their newest events and keep the matching ones, which the answer says.
+On an Elasticsearch source the search runs in the source itself; other sources read their
+newest events and keep the matching ones, which the answer says. OpenSearch and Wazuh indexer
+sources cannot be read yet.
 
 One lookup (**Investigated an entity**) answers with:
 
@@ -906,8 +907,8 @@ One lookup (**Investigated an entity**) answers with:
 "in the last 7 days". When nothing matched in 7 days, chat widens the search once to the
 last 30 days and says so.
 
-**What is exact.** On Elasticsearch, OpenSearch and Wazuh the counts, Matched as, the top
-values and first and last seen cover every matching record in the window. A source that
+**What is exact.** On an Elasticsearch source the counts, Matched as, the top values and first
+and last seen cover every matching record in the window. A source that
 matches the value on its newest events reads "at least" and gives no first seen. The
 **Matching records** table lists the newest 200 at most, so "all logs" means all of them
 counted and the newest shown; **Open in Logs** shows the same filter. When a source could

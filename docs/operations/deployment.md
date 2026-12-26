@@ -7,8 +7,9 @@ description: Deploy Agentic SOC 0.2 with the standalone stack or attach it safel
 
 Agentic SOC 0.2 ships a FastAPI backend and a standalone web console. The recommended
 deployment is the self-contained Compose stack with PostgreSQL and Redis. Existing
-Elastic/OpenSearch/Wazuh systems remain external data sources; Agentic SOC consumes them
-with least-privilege credentials.
+Elasticsearch systems remain external data sources; Agentic SOC reads them with
+least-privilege credentials. OpenSearch and Wazuh indexer sources can be saved but are not read
+yet (see [Compatibility](../reference/compatibility.md)).
 
 ## Choose a deployment shape
 
