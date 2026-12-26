@@ -5,7 +5,7 @@
  * truncating words with the whole verdict as their title. The board harness is the widget
  * states suite's.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, waitFor, within } from '@testing-library/react';
 
 const apiMocks = vi.hoisted(() => ({
@@ -48,6 +48,7 @@ import {
   posture,
   trends,
 } from './dashboard-fixtures';
+import { loadWidgetBodies } from './widget-chunks';
 
 function w(type: string, options: Record<string, unknown> = {}, i = type, x = 0): DashboardWidget {
   return { i, type, x, y: 0, w: 4, h: 3, options } as unknown as DashboardWidget;
@@ -96,6 +97,12 @@ const CASES = [
   { case_id: 'r2', case_number: 'CASE-000102', status: 'closed', verdict: 'FALSE_POSITIVE', risk_score: 10, created_at: '2026-07-20T09:00:00Z', entity: { type: 'ip', value: '10.0.0.4' } },
   { case_id: 'r3', case_number: 'CASE-000103', status: 'open', risk_score: 30, created_at: '2026-07-20T08:00:00Z' },
 ];
+
+// I43: the widget bodies are lazy chunks. Load them once before the file (see widget-chunks.ts), so
+// a case's one second wait for a body never covers their first, cold load.
+beforeAll(async () => {
+  await loadWidgetBodies();
+});
 
 describe('dashboard widget facts (UIG1)', () => {
   it('Needs attention now reads the risk as a figure with its band', async () => {

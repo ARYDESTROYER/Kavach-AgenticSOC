@@ -4,7 +4,7 @@
  */
 import * as React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { ConnectorManifest } from '@/lib/types';
 
@@ -100,6 +100,12 @@ async function openGuide(key: string) {
   });
   return within(field).findByTestId('key-guide-panel');
 }
+
+// I43: the key guide panel is a lazy chunk. Load it once before the file, so a case's one second
+// wait for the guide never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/key-guides/KeyGuidePanel');
+});
 
 describe('Connection section key guides', () => {
   it('Elasticsearch shows guides under the URL and the key, both full width, and no old disclosure', () => {

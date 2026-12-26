@@ -1,3 +1,5 @@
+import { act } from '@testing-library/react';
+
 /**
  * I35 (Round 21): every widget body and the editable grid is its own lazy chunk
  * (`React.lazy` in `../registry.ts` and `../WidgetGrid.tsx`). A file whose cases draw a board
@@ -27,4 +29,15 @@ export async function loadWidgetBodies(): Promise<void> {
     import('@/soc/dashboard/widgets/tables'),
     import('@/soc/dashboard/widgets/trend'),
   ]);
+}
+
+/**
+ * I43: for a file that checks the editable grid loads only when a board is edited. Call it right
+ * after an edit mode render, which starts loading the grid's chunk: it waits inside act for that
+ * same load, so the case's one second wait for the grid never covers the chunk's first, cold load.
+ */
+export async function editableGridLoaded(): Promise<void> {
+  await act(async () => {
+    await import('@/soc/dashboard/EditableGrid');
+  });
 }

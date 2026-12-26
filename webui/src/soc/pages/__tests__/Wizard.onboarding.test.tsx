@@ -7,7 +7,7 @@
  *   - F2: the Review step offers a default-on automation posture, and launch enables
  *     the deterministic-safe engines (tuning + campaigns) before completing setup.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -83,6 +83,12 @@ function renderWizard(onComplete = vi.fn(), onExit?: () => void) {
     </TooltipProvider>,
   );
 }
+
+// I43: the AI runtime and review stages are a lazy chunk. Load it once before the file, so a
+// case's one second wait for a stage never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/pages/wizard/RuntimeReviewSteps');
+});
 
 describe('Wizard onboarding fixes', () => {
   beforeEach(() => {

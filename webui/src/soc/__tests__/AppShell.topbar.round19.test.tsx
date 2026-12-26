@@ -12,7 +12,7 @@
  * - The breadcrumb leaf of a page whose id is also a child's id is the child's label.
  */
 import * as React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import type { SystemUpdateStatusResponse } from '@/lib/types';
@@ -217,6 +217,12 @@ beforeEach(() => {
   h.authEnabled = true;
   h.canApply = true;
   h.upgrade = null;
+});
+
+// I43: the release badge's popover body is a lazy chunk. Load it once before the file, so a case's
+// one second wait for the popover never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/components/ReleaseDetails');
 });
 
 describe('ReleaseBadge (Round 19)', () => {

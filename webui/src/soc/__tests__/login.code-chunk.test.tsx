@@ -11,7 +11,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 
 const { brandingMock, setupStatusMock, ssoMock, loginMock, verifyMock } = vi.hoisted(() => ({
@@ -65,6 +65,13 @@ import { TooltipProvider } from '@/ui/tooltip';
 import Login from '../pages/Login';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+// I43: the sign-in page's first paint waits for its Remember me chunk (the tiles and the code
+// step are replaced here). Load it once before the file, so a case's one second wait for the
+// form never covers its first, cold load.
+beforeAll(async () => {
+  await import('@/soc/components/auth/RememberMeControls');
+});
 
 beforeEach(() => {
   window.localStorage.clear();

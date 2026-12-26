@@ -47,8 +47,13 @@ import { affected, OFFERED_WITH_WEIGHTED_SCORE } from './fixtures';
 
 // I35: how a runbook is chosen is a lazy chunk. Load it once before the file, so a case's first
 // render never waits on a cold chunk that finishes loading after the case has ended, outside act.
+// I43: the Compare methods sheet is a lazy chunk too, so a case's one second wait for it never
+// covers its first, cold load.
 beforeAll(async () => {
-  await import('@/soc/pages/settings/runbooks-selection');
+  await Promise.all([
+    import('@/soc/pages/settings/runbooks-selection'),
+    import('@/soc/runbooks/selection/CompareMethodsSheet'),
+  ]);
 });
 
 beforeEach(() => {

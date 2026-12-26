@@ -13,7 +13,7 @@
  * mark; a `preset_id` of another base type ignored.
  */
 import * as React from 'react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 const {
@@ -179,6 +179,12 @@ function renderSources(onNavigate = vi.fn()) {
 }
 
 const originalMatchMedia = window.matchMedia;
+
+// I43: Browse connectors is a lazy chunk. Load it once before the file, so a case's one second
+// wait for it never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/sources/browse/BrowseConnectors');
+});
 
 beforeEach(() => {
   listConnectorsMock.mockReset().mockResolvedValue({ connectors: CONNECTORS });

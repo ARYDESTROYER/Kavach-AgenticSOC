@@ -70,6 +70,7 @@ vi.mock('@/lib/api', () => {
 import { App } from '../App';
 import { AuthProvider, useAuth } from '../auth';
 import { loadWidgetChunks } from '@/soc/dashboard/__tests__/widget-chunks';
+import { loadSignInChunks } from './login-chunks';
 
 function deferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -86,6 +87,13 @@ function deferred<T>() {
 // KPI numerals are lazy chunks. Load them once before the file, so a case's first render never waits
 // on a cold chunk that finishes loading after the case has ended, outside act. Loading them takes a
 // few seconds, longer under load, hence the hook's own timeout.
+// I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
+// login-chunks.ts). Load them once before the file too, so a case's one second wait for the form
+// never covers their first, cold load.
+beforeAll(async () => {
+  await loadSignInChunks();
+});
+
 beforeAll(async () => {
   await import('@/soc/sources/add/WizardSourceFlow');
   await import('@/soc/sources/add/AddSourceSteps');

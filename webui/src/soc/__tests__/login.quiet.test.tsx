@@ -16,7 +16,7 @@
  *  - "Forgot password?" says what to do; axe finds nothing on the page.
  */
 import * as React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
@@ -73,6 +73,7 @@ import { ThemeProvider, BRANDING_FRESH_MS } from '../theme';
 import { TooltipProvider } from '@/ui/tooltip';
 import Login, { MFA_PENDING_SPENT_TEXT } from '../pages/Login';
 import { ApiError as MockApiError } from '@/lib/api';
+import { loadSignInChunks } from './login-chunks';
 
 const BRANDING = { org_name: 'Acme SOC', product_name: 'Triage', login_subtitle: '' };
 
@@ -111,6 +112,14 @@ async function toMfaStep() {
 function typeCode(field: HTMLInputElement, code: string) {
   for (let i = 1; i <= code.length; i += 1) fireEvent.change(field, { target: { value: code.slice(0, i) } });
 }
+
+// I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
+// login-chunks.ts), and the code step is a chunk too, which a sign-in starts loading and the
+// R10 cases wait for (NP-FLAKE-V1-R2). Load them once before the file, so a case's one second
+// wait for the form or the code field never covers their first, cold load.
+beforeAll(async () => {
+  await Promise.all([loadSignInChunks(), import('@/soc/components/auth/CodeStep')]);
+});
 
 beforeEach(() => {
   window.localStorage.clear();

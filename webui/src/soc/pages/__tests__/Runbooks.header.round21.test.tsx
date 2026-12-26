@@ -3,7 +3,7 @@
  * New runbook, and its secondary actions in the menu slot: one More actions menu when there are
  * two, one ghost Export all button when there is one (Demo, a reader).
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
@@ -55,6 +55,12 @@ async function header(): Promise<HTMLElement> {
   await waitFor(() => expect(document.querySelector('[data-trials-panel]')).toBeTruthy());
   return document.querySelector('[data-page-header-actions]') as HTMLElement;
 }
+
+// I43: the library's Trials panel is a lazy chunk. Load it once before the file, so a case's one
+// second wait for the library never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/runbooks/library/TrialsPanel');
+});
 
 describe('Runbooks library header', () => {
   beforeEach(() => {

@@ -13,7 +13,7 @@
  *    a toast and removes the parameter from the address bar.
  */
 import * as React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 
 const { meMock, permissionsMock, toastMock } = vi.hoisted(() => ({
@@ -80,6 +80,7 @@ vi.mock('sonner', async (importOriginal) => {
 import { App } from '../App';
 import { AuthProvider, useAuth } from '../auth';
 import { REMEMBERED_UNTIL_KEY } from '@/soc/components/auth/rememberMe';
+import { loadSignInChunks } from './login-chunks';
 
 const SIGNED_IN = {
   auth_enabled: true,
@@ -99,6 +100,13 @@ const Probe: React.FC = () => {
     </span>
   );
 };
+
+// I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
+// login-chunks.ts). Load them once before the file, so a case's one second wait for the form
+// never covers their first, cold load.
+beforeAll(async () => {
+  await loadSignInChunks();
+});
 
 beforeEach(() => {
   meMock.mockReset();

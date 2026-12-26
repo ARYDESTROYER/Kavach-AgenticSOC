@@ -680,3 +680,199 @@ changed pass, 1,054 of 1,054, with nothing on stderr; `tsc --noEmit`, eslint ove
 files, ruff, the backend file (38 passed) and the spine check are clean. `npm run test:strict` then
 passed three times in a row with no byte on stderr, 12,985 passed and 29 skipped in 1,080 files each
 time, in 701, 621 and 583 s.
+
+## 9. I43 and I44
+
+Rulings I43 and I44 of `../SIGNOFF.md` (track `r21/p5-flake`). No product code changed; each change
+is in a test or a test helper. "Under load" below means six busy loops beside the run on the four
+shared processors, started in the same session as the runs, and "side by side" means the base and
+the head ran at the same time, so both saw the same load. The kernel here groups processes by
+session and shares the processors between groups first, so a loop started in a session of its own,
+as the first verifier's were, weighs as much as all the runs together: at the same load figure a run
+then gets a quarter to a third of the processor time it gets with the loops in its own session. "Load envelope" below gives, for the two files whose
+figures depend on it, the share each run got (its processor time over its wall time) and where the
+head stops holding (NP-FLAKE-V1-R1).
+
+**I43 (a), NP-FLAKE-V2-1**. "With the grant, the section renders Health" waited its default second
+for the Health verdict. The verdict draws only once two chunks have loaded: the Health section
+itself (lazy in `pages/settings/health.tsx`) and its groups, a second chunk the section loads on
+mount (`import('./HealthGroups')` in `HealthSection.tsx`, not `React.lazy`). The case is the file's
+first to need either, so its one second covered both cold loads. The file now loads both in a
+`beforeAll`. Side by side under load, two copies a side, four rounds (load 9.6 to 11.3): the base
+failed that case in 8 of 8 runs (the verdict not found, as in the strict run) and the head passed 7
+of 7 in 8 of 8, with nothing on stderr. The second round measured it again the same way, three rounds
+(load 8.8 to 10.8, each run at 0.40 to 0.48 of a processor): the base failed the case in 6 of 6 runs
+and the head passed 7 of 7 in 6 of 6. At about a fifth of a processor the head failed it in 1 of 3
+runs, and at an eighth in 6 of 6 (see "Load envelope").
+
+**I43 (b), the B34 warning**. B30 (1.15 s of CPU on an idle machine) and B18/B19 (0.68 s) are the
+file's dearest cases after B21 (1.66 s), which already had a 15 s budget. Under load they passed
+Vitest's 5 s limit, and Vitest began the next case while the cut case's body ran on: its next menu
+read opened the status menu in the next case's freshly drawn panel (B34 then failed on
+`pointer-events: none`), and its waits landed as `KpiDrilldownPanel`, `SelectItemText` and other
+Radix updates outside act, attributed to the next case. In the interrupted attempt's base runs
+(three copies at once, load 7.8 to 12.2), B30 overran in 6 of 9 runs and B18/B19 in the other 3; B34
+failed after B30 in 4 of the 6 and printed 47 act warnings in one, and after B18/B19 overran, B33
+printed 12 `KpiDrilldownPanel` and 30 `SelectItemText` warnings in one. Both cases are CPU from
+start to end (a profile of B30: React rendering two full pages of rows and jsdom queries, no lazy
+load, the KPI numerals loaded before the file since I35; B18/B19 pages the same rows), so each now
+has a 15 s budget with a one-line comment, as B21 had; no wait or assertion changed. Side by side
+under load, three copies a side, two rounds (load 8.1 and 12.9): B30 overran in 6 of 6 base runs and
+the head passed 13 of 13 in 6 of 6 with nothing on stderr; at load 12.9 the head's B30 took 7.0 to
+7.9 s, B19 4.1 to 4.9 s, B21 9.0 to 10.3 s and every other case under 3.5 s. With Vitest's limit
+lowered to 1 s, base B30 overran and nothing on the head did. The second round measured it again
+the same way, two rounds (load 8.5 to 14.2, each run at 0.36 or 0.37 of a processor): B30 timed out
+in 6 of 6 base runs, with act warnings in 2, and the head passed 13 of 13 in 6 of 6 with nothing on
+stderr. Cases of about 0.6 s on an idle machine (B23, B33, B34) reach 5 s at about an eightfold
+slowdown: with the file alone at about a fifth of a processor, B23 took 5.1 s in 2 of 2 runs and
+still passed. They keep the default limit, so the file fails on the head too once a run gets much
+less than a fifth of a processor (see "Load envelope").
+
+**I43 (c), the sweep**. Three scratch gates, never committed. The first held each cold product
+`React.lazy` chunk 1.5 s; over the whole suite before the sweep's fixes it failed 42 cases in 29
+files. The second judged a chunk cold by whether its modules had been evaluated; over the 34 files
+of that first round it failed 40 cases in 31 files at the base and one at the head (an editable grid
+case, below). A third gate then put a hold at the top of each of the Console's 121 dynamic import
+targets: the first evaluation of a target inside a case waits 1.5 s, as a cold transform does under
+load, while one in a hook, or a target already evaluated in the file, passes at once. It catches
+what the first two cannot: a chunk loaded by a plain `import()` on mount or on a first interaction,
+and a nested chunk such as the Health groups. Over the whole suite after the first round it failed
+36 cases in 29 files, 28 of them not yet changed.
+
+Each case found waits its default second for something only a cold chunk draws. Each file now loads
+that chunk once in a `beforeAll`, with a comment naming I43, so no case's wait covers a first load:
+
+| Chunks loaded | Files |
+|---|---|
+| The command palette's chat and report search, and in `appshell.search` the palette itself | `appshell.search`, `command-palette`, `command-palette-chat`, `command-palette.a11y`, `command-palette.tours`, `nav-target.round14` |
+| The release badge's popover body | `AppShell.topbar.round19` |
+| The shell's extras loaded after first paint | `appshell.health`; with the Analytics page, its charts and times, `nav-current-title.dom` |
+| The sign-in page's tiles and Remember me, loaded on mount before the form draws (new helper `__tests__/login-chunks.ts`), and where a case reaches them the code step, the two-factor setup card, the fresh sign-in code entry and the single sign-on error sentences | `auth-boot-gates`, `auth.remember`, `login-branding-sync`, `login-jank-reserve`, `login-layout-fixes`, `login.code-chunk` (Remember me only; the file replaces the tiles), `login.code-length`, `login.code-preload` and `login.mfa-chunk` (not the chunk each file times or replaces), `login.fxc`, `login.quiet`, `login.r17-review`, `login.remember`, `login.render`, `login.sso-errors`, `ReauthDialog.mfa` |
+| The QR code | `MfaSetupCard.pending` |
+| The Health groups | `HealthSection`, `HealthSection.review`, `health.a11y` |
+| The widget bodies (`loadWidgetBodies`), with the rule sheet or a board where a file opens one | `dashboard-explain.board`, `dashboard-rule-sheet`, `dashboard-widget-states`, `widgets.facts.round21`, `dashboard-widget-grid`, `dashboards-page` |
+| The event sheet | `round18-logq` |
+| The step inspector, Add to case, an answer's blocks, each block's card and its times | `round12-message`, `round14-answer-location` (all but the first two), `inspector-host` (the inspector only) |
+| The chart image export, loaded on the first download | `chat/blocks/round12` |
+| The library's Trials panel, and the archive writer behind Export all | `Runbooks.focus`, `Runbooks.header.round21`, `runbookExamples` |
+| How a runbook is chosen, its Compare methods sheet and its details sheet | `Settings.demoSelection`, `review-fixes`, `SelectionCards`, `WhySelection` |
+| The Wizard's AI runtime and review stages | `Wizard.onboarding`, `Wizard.round14`, `Wizard.round15`, `Wizard.lazy-steps.round15` |
+| The Event activity tools | `AwaitingReason.events` |
+| The key guide panel | `keys.composition`, `sources/sections/keyguides` |
+| The rule sheet's preview | `DetectionRulesHome`, `RuleLifecycleSheet` |
+| A source's page, Browse connectors, and the last test read the hunt dialog loads | `Sources.save-window.round21`, `Sources`, `EnableDialog` |
+
+Three files check that a chunk loads only when it is needed, so they cannot load it first. Their
+cases wait for the load inside the case instead: right after the edit mode render, the two grid
+files wait inside act for the editable grid module that render has started loading (the new
+`editableGridLoaded` in `dashboard/__tests__/widget-chunks.ts`), and the first rail layer case
+waits, after the focus that starts the load, for the layer's module itself (not through the loader,
+which would load the layer). The Wizard stage file resets its modules before each case on purpose,
+so each case still loads the stages; its `beforeAll` warms the stages' module once, and only the
+first case to reach a stage paid the cold transform. That case, "skips the prefetch offline", failed
+under real load without any gate: run side by side with the four other files that test a lazy load,
+under load (9.7 to 10.6), the base failed it in 3 of 3 runs, each time with a suspended resource
+warning in the next case, and the head passed 52 of 52 in 3 of 3 with nothing on stderr.
+
+Before and after. Under the third gate and the busy loops over the 64 test files this track changed,
+the base failed 93 cases in 62 files and printed 63 act warnings; the head failed one case and
+printed none. That case, the first wait of `Settings.demoSelection`, had no chunk held (the Settings
+page's first render ran past its second under the gate and the loops together); run alone under the
+gate and the loops twice, the head passed it both times and the base failed both, and without the
+gate both pass in three loaded rounds each. Without either gate the 64 files pass, 780 of 780, with
+nothing on stderr. Over the whole suite at the head, the third gate then failed one case of 13,001
+(13,000 passed and 29 skipped, in 1,081 files) and printed no act warning: the office report's print
+export, below. Its eight unhandled rejections are section 8's import cycle artefact (a held module
+inside a cycle evaluates half built).
+
+The first verifier's gate held a cold first import 1.5 s and let a later import of the same module
+join the hold in flight, as Vitest's module loader does with a module it is still loading. It failed one more case on
+the head, which the third gate had passed: `login.quiet`'s first R10 case, whose one second wait for
+the code field covered the rest of the code step chunk that an earlier case's failed sign-in had
+started loading (NP-FLAKE-V1-R2). The file now loads the code step in its `beforeAll` beside the
+tiles and Remember me, as the other sign-in files that reach it do. Under that gate the case failed
+in 2 of 2 runs before and the file passed 29 of 29 in 2 of 2 after, with nothing on stderr. At that
+head the 64 changed files pass 780 of 780 under the gate, and the whole suite passes under it,
+13,001 passed and 29 skipped in 1,081 files, with nothing on stderr.
+
+One strict run of the second round then failed a case no gate holds: `appshell.search`'s "restores
+focus to the exact external palette opener after Escape", the palette still open a second after
+Escape. Radix adds a dialog to its layer list in an effect and learns that it is the top layer only
+on the re-render that follows, a scheduler task; until then the dialog has no inline
+`pointer-events: auto` and ignores Escape. The case pressed Escape as soon as the palette's input
+was in the page, and on a loaded machine Testing Library's settle timer can fire before that
+re-render. The case now waits for the palette's dialog to carry `pointer-events: auto` before each
+Escape. A scratch stall of 3 ms after each zero-delay timer, standing in for that load, made the case
+fail in 2 of 2 runs before and the file pass 14 of 14 in 3 of 3 after; the 64 changed files pass 780
+of 780 under the stall. Over the whole suite the stall finds one more case of the same kind, outside
+this track's files and left for a ruling: `RunbookEditor`'s "applies a navigation request once, then
+asks the page to drop it", which presses Escape on the Stop trial dialog as soon as the dialog is
+found.
+
+Left as they are: the office report's print export case, which has no default wait (it awaits the
+export, which loads three chunks one after another, so the gate's three holds came near the 5 s
+limit; under the gate it failed in one of the two whole-suite runs); the What's new tour case, whose
+chunk is the test's own mock that the case releases itself (the second gate held it after the
+release; nothing is left to load, and the third gate does not hold a mock); the six other cases of
+the Wizard stage file under the second gate (an artefact of the file resetting its modules); and the
+two gate artefacts section 8's final verifier named (`KeyGuideTrigger`, `Standup.facts.round21`).
+
+**I44**. The tours first-step cases imported their page inside the case (`await import(...)` of Case
+Manager, Chat, Logs, Sources, Runbooks and Hunts), the first time each page's whole module graph is
+transformed and evaluated, so importing was most of the case. The file now loads the six pages, with
+the Trials panel I35 loaded, in its `beforeAll`, which has 60 s since loading them takes several
+seconds, more under load; a case only renders. Side by side under load, two copies a side, three
+rounds (load 9.0 to 11.6), in ms:
+
+| Case | Base | Head |
+|---|---|---|
+| Case Manager | 5,094, 5,375, 5,275, 5,267, 5,059, 5,096 (timed out each time) | 428, 420, 610, 429, 573, 720 |
+| Chat, while the chat layout is pending | 5,326, 5,196, 5,019, 5,004, 5,004, 5,005 (timed out each time) | under 300 in five runs, 303 in one |
+
+The base failed 2 to 7 of the file's 9 cases in each of the six runs, the head none. In the
+interrupted attempt's single-copy runs under load (5.7 to 14.7), importing Case Manager took 19.4 s
+and Chat 14.8 to 18.2 s on the base; on the head the hook took 14.3 to 21.2 s and the two renders
+0.87 to 0.95 s and 0.35 to 0.54 s. With only other work on the machine (load about 7), the base
+imports took 2.5 s and 1.1 s, and the head's hook 3.3 s with renders of 210 and 84 ms. What remains
+of either case is well under a second, so neither needs a longer limit. The first verifier, with its
+loops in sessions of their own, saw the same at two copies a side (load 8.2 to 15.6): the base
+failed 7 or 8 of the 9 cases in each of 4 runs and the head passed 9 of 9 in 4 of 4.
+
+**Load envelope, NP-FLAKE-V1-R1**. The first verifier could not reproduce the side by side figures
+for I43 (a) and (b): with its loops each in a session of its own, the head still failed the Health
+case and most drill-down cases at two or three copies a side. Both sets of figures hold; they come
+from different shares of the processors. The second round ran the two files again both ways, and
+alone beside more loops, each run's share being its processor time over its wall time:
+
+| How the load was made | Share per run (Health; drill-down) | Health case, base | Health case, head | Drill-down, base | Drill-down, head |
+|---|---|---|---|---|---|
+| Two copies a side (Health) or three (drill-down), six loops in the runs' session | 0.40 to 0.48; 0.36 or 0.37 | failed, 6 of 6 | passed, 6 of 6 | B30 timed out, 6 of 6 | passed, 6 of 6 |
+| Alone, six loops in sessions of their own | 0.38 to 0.42; 0.46 to 0.48 | failed, 3 of 3 | passed, 3 of 3 | passed, 2 of 2 | passed, 2 of 2 |
+| Alone, ten such loops | 0.25 to 0.27; 0.29 or 0.30 | not run | passed, 3 of 3 | not run | passed, 2 of 2 |
+| Alone, fourteen such loops | 0.19; 0.22 or 0.23 | not run | passed, 2 of 3 | not run | passed, 2 of 2, B23 at 5.1 s |
+| Two copies a side (Health) or three (drill-down), six loops in sessions of their own | 0.12 or 0.13; 0.09 or 0.10 | failed with two other cases, 6 of 6 | failed, 6 of 6 | 8 to 12 of 13 failed, 3 of 3 | 10 or 11 of 13 failed, 3 of 3 |
+
+The head holds where a run gets about a quarter of a processor or more; the base fails the Health
+case even at 0.4 and the drill-down's B30 at 0.37. Below about a fifth of a processor the head fails
+too, with no chunk left to load in either file. The drill-down cases are processor work from start to
+end, as above. The Health case, with both chunks loaded, still spends about 0.3 s of processor time
+from render to verdict at idle and 0.4 to 0.65 s under load. Of that, 0.22 s at idle and 0.25 to
+0.34 s under load is the Health page's first render with the sample, and under load 0.07 to 0.17 s
+is the query's failed polls: testing library's default query error prints the page into each failed
+poll's message, and the polls grow in number as the case slows. With the bare message instead, in a
+scratch copy run beside the default under the same load, the case spent that much less processor
+time and its health read began 0.7 to 1.7 s sooner. A cheaper query error for the whole suite would
+cut that share, at the price of the page print in every failed query's message; it is a suite-wide
+change, left for a ruling. The strict run that failed the Health case at a load of about 11 did not
+record its share.
+
+Checks. `npm run test:strict` then passed three times in a row with no byte on stderr, 13,001 passed
+and 29 skipped in 1,081 files each time, in 736, 728 and 729 s. `tsc --noEmit` and eslint over the
+66 changed files are clean, ruff passes, no backend file changed, and the spine is untouched.
+
+In the second round, the second of three strict runs after the `login.quiet` fix failed the
+`appshell.search` case above, its only failure, with 8,200 bytes on stderr; the other two were
+clean. After that case's fix `npm run test:strict` passed three times in a row with no byte on
+stderr, 13,001 passed and 29 skipped in 1,081 files each time, in 696, 738 and 670 s. The 64
+changed test files pass 780 of 780 without a gate, `tsc --noEmit` and eslint over the two files
+changed in this round are clean, ruff and the documentation check pass, and the spine is untouched.
