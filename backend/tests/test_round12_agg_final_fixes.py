@@ -314,7 +314,7 @@ async def test_population_validation_runs_in_a_worker_thread(monkeypatch) -> Non
     assert len(seen) == 5 and loop_thread not in seen
 
 
-async def test_a_slow_population_read_never_stalls_the_event_loop(monkeypatch) -> None:
+async def test_a_slow_population_read_never_stalls_the_event_loop(earlier_heap_frozen, monkeypatch) -> None:
     """Validation that takes 0.45 s in total must not hold the loop for that long."""
     store, _es = await _es_store([_case(f"s{i}", hours_ago=i + 1) for i in range(3)])
     real = metrics_shared._validate_case
