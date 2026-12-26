@@ -998,8 +998,8 @@ async def test_c8_points_to_c24_for_the_events_polling_holds_back() -> None:
     r = await _run(_target(client, _saved({"data_view_pattern": "f-*"}), prefs=prefs), "data")
     c8, c24 = _c(r, "C8"), _c(r, "C24")
     assert c8.status == "info"
-    assert c8.summary == ("Every event in 'f-*' is dated in the future. Future-dated events counts the "
-                          "ones polling holds back.")
+    assert c8.summary == ("Every event in 'f-*' is dated in the future. The Future-dated events check "
+                          "counts the ones polling holds back.")
     assert c24.status == "pass" and c24.evidence["future_total"] == 0
     assert c24.summary == "No event polling reads from 'f-*' is dated more than a minute in the future."
     # The same pair on an IGNORE carve-out: every event the pattern holds sits in the
@@ -1010,8 +1010,8 @@ async def test_c8_points_to_c24_for_the_events_polling_holds_back() -> None:
     carve.add_log("logs-noisy-1", _doc(-61), doc_id="n2")
     feeds = [{"pattern": "logs-noisy*", "role": "events"}, {"pattern": "logs-noisy-1", "role": "ignore"}]
     r2 = await _run(_target(carve, _saved({"index_patterns": feeds})), "data")
-    assert _c(r2, "C8").summary == ("Every event in 'logs-noisy*' is dated in the future. Future-dated "
-                                     "events counts the ones polling holds back.")
+    assert _c(r2, "C8").summary == ("Every event in 'logs-noisy*' is dated in the future. The "
+                                     "Future-dated events check counts the ones polling holds back.")
     assert _c(r2, "C24").status == "pass" and _c(r2, "C24").evidence["future_total"] == 0
 
 
@@ -1083,8 +1083,8 @@ async def test_c8_every_event_in_the_future_is_info() -> None:
     r = await _run(_target(ahead, _saved({"data_view_pattern": "f-*"})), "data")
     c8 = _c(r, "C8")
     assert c8.status == "info" and c8.remediation is None
-    assert c8.summary == ("Every event in 'f-*' is dated in the future. Future-dated events counts the "
-                          "ones polling holds back.")
+    assert c8.summary == ("Every event in 'f-*' is dated in the future. The Future-dated events check "
+                          "counts the ones polling holds back.")
     assert _c(r, "C24").status == "warn"
 
 

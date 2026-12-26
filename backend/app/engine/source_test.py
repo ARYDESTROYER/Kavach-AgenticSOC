@@ -2280,8 +2280,9 @@ def _c8(ctx: _DataContext) -> SourceTestCheck:
         elif newest is None:
             # Integration verifier V-INGEST-2: C8 reads the whole pattern and C24 only what
             # polling reads, so the pointer says what C24 counts rather than that it lists these.
-            findings.append(("info", f"Every event in {p} is dated in the future. Future-dated events counts "
-                                     "the ones polling holds back.", None))
+            # V-INGEST-5 (ruling I54): the check is named as a check, not as a bare subject.
+            findings.append(("info", f"Every event in {p} is dated in the future. The Future-dated events "
+                                     "check counts the ones polling holds back.", None))
         elif age is not None and age <= max(2 * f.interval_s, 300):
             findings.append(("pass", f"Newest event {plural(max(0, age), 'second')} ago in {p}.", None))
         elif age is not None and age <= 3600:
