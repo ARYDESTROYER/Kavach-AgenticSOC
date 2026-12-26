@@ -2678,7 +2678,8 @@ a retelling — do not re-derive round detail from here.
   saves refused when someone else changed the source and the saved name in the toast (I30 to I34),
   the Sources list's switches and bulk actions and the setup wizard's Make primary refused the
   same way (I41), and a save built on the reading from before someone else's Make primary, a save
-  for a source someone else removed and the Add flow's Save mappings refused too (I47 to I50).
+  for a source someone else removed and the Add flow's Save mappings refused too (I47 to I49),
+  and the list's own saves no longer refused as someone else's change (I50).
   **The interface** (UIL, UIG1, UIG2): one loading language (L1 to L12: a page draws its own
   outline, with one ring where its data is coming), one fact grammar (states as glyph and words,
   numbers as figures, the queue rail only for unanswered Critical and High cases, one vocabulary

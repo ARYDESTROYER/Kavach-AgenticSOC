@@ -36,13 +36,14 @@
   G10), and the four PLAN questions, each built on its recommended default. **Open for a ruling or
   an owner** (INT.md section 18.10): NP-SRC-V2-1 (a Make primary confirmed while the row's own
   switch save is in flight is refused and blamed on someone else), the threshold tuner's applied
-  `severity_floor` change keeping the source's revision, three Escape cases safe only in file
-  order (NP-POLISH-V2-1), an unwaited read in `CaseDetail.requested-tab` (NP-POLISH-V2-2), the
-  pages that still say OpenSearch and the Wazuh indexer are read (the rest of NP-DOCS-V1-2),
-  INSTALL Path D's `v0.2.1` checkout beside its 0.2.2 excerpt (NP-DOCS-V2-1), the load-sensitive
-  C21 pin (NP-DOCS-V2-2), README stage 5's risk 70 sentence (NP-DOCS-V2-3) and
-  `Settings.demoSelection`'s one second wait; the load envelope stays a test infrastructure item
-  (I53). **How to
+  `severity_floor` change keeping the source's revision, `PUT /api/settings` stamping no revision
+  on the sources it writes, the setup wizard's own Add flow not taking `demoted` (practically
+  unreachable), three Escape cases safe only in file order (NP-POLISH-V2-1), an unwaited read in
+  `CaseDetail.requested-tab` (NP-POLISH-V2-2), the pages that still say OpenSearch and the Wazuh
+  indexer are read (the rest of NP-DOCS-V1-2), INSTALL Path D's `v0.2.1` checkout beside its 0.2.2
+  excerpt (NP-DOCS-V2-1), the load-sensitive C21 pin (NP-DOCS-V2-2), README stage 5's risk 70
+  sentence (NP-DOCS-V2-3) and `Settings.demoSelection`'s one second wait; the load envelope stays
+  a test infrastructure item (I53). **How to
   run what is new:** `DEMO_MODE=seeded ./scripts/run-demo.sh`, then Settings → Integrations →
   Runbooks for How a runbook is chosen and Compare methods, a case's Response tab for Why this
   runbook, Sources → Browse connectors (also in Demo Mode) for presets and key guides, and the
