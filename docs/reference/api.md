@@ -1245,8 +1245,16 @@ Changes to other routes:
 | `POST /api/sources/parse-preview` | `sources:manage`. How a push source would parse a payload (at most 20 events); nothing is ingested, stored or audited. Since 0.2.2 it takes an optional `severity_scale_max` (a draft's ladder maximum, greater than 0), unwraps the draft config's `records_path`, applies its `severity_value_map`, and gives each event a `time_source`: `record`, `message`, `transport` or `received`, and a `level`, the band Logs and Case Manager show for it, from the score the event is stored at |
 | `GET /api/sources/{source_id}/insights` | `sources:read`; its `cases` block also needs `cases:read`. Volume against its usual band, polls, cases (with `event_activity_open`), feeds (with each feed's held-back count and a read position ahead of now), the last test, the key posture and the receiver state; a part that is late reads `timeout` |
 
-`POST /api/sources` takes `secrets` and `expected_updated_at` and answers `key_check`. A save
-can answer `409 source_changed` (someone saved since), `422 source_key_too_powerful` (the key
+`POST /api/sources` takes `secrets` and `expected_updated_at` and answers `key_check` and, since
+0.2.2, `demoted`: each source the save made no longer primary, with its `id` and the new
+`updated_at` it now carries, since a save that makes a source primary gives the source it replaces
+a new revision. A save can answer `409 source_changed` when the source no longer has the
+`expected_updated_at` it sends (someone saved it since, or made another source primary in its
+place); its detail carries the stored `updated_at` and, since 0.2.2, `removed`, which is `true`
+(with `updated_at` null) when someone removed the source, so that such a save never creates it
+again. A save without `expected_updated_at` is not checked against a revision: it creates the
+source when none has its id and updates it otherwise. A save can also answer `422
+source_key_too_powerful` (the key
 is `elastic`, `kibana_system`, a superuser or a service account token, or can write, delete
 or manage on a feed pattern or administer the cluster;
 also on `POST /api/sources/{source_id}/secrets`) or `422 source_key_required` (an address
@@ -1371,7 +1379,7 @@ store `503`, never a zero.
 | `409 open_case_exists` | A reinvestigation or case investigation of a closed case whose events another open case holds |
 | `409 source_demo_readonly` | A write to a Demo source while Demo Mode is on |
 | `401 session_invalid` | Every call to the deprecated `POST /api/auth/refresh` |
-| `409 source_changed` | A source save after someone else saved it since (`expected_updated_at`) |
+| `409 source_changed` | A source save whose `expected_updated_at` the source no longer has: someone else saved it since, made another source primary in its place, or removed it (`removed: true`, since 0.2.2) |
 | `409 source_demo_active` | A real source's test, or the legacy connection test, while Demo Mode is on |
 | `422 source_key_too_powerful` | A new or changed connection whose key has more access than Agentic SOC allows |
 | `422 source_key_required` | A saved source's address change without the key for the new address, also through a type change or `PUT /api/settings` |
