@@ -12596,7 +12596,7 @@
    "page": "releases/0.2.2.md",
    "anchor": "also-in-this-release",
    "heading": "Also in this release",
-   "text": "- **abuse.ch needs a key.** URLhaus, ThreatFox and MalwareBazaar show **Needs key** and send\n  nothing until the free abuse.ch key is saved; one key serves all three. See\n  abuse.ch needs a key.\n- **Teams Workflows.** A new Teams channel sends an Adaptive Card to a Workflows webhook; a\n  channel saved before keeps the older message card until its **Message format** is changed. See\n  Microsoft Teams.\n- **The source page's saves.** A Configuration save sends the revision its draft started from,\n  so a change someone else saved meanwhile is refused instead of overwritten; **Turn on**,\n  **Turn off** and **Make primary** do the same, and the saved source shows straight away.\n- **Pushed records without a readable time** take the time in the message, the queue's time or\n  the time they arrive, and a large pushed payload is turned into events in one pass.\n\nThe changelog\nlists every change under `[Unreleased]` until the release is cut, and\nWhat's new shows the update with its screenshots.",
+   "text": "- **abuse.ch needs a key.** URLhaus, ThreatFox and MalwareBazaar show **Needs key** and send\n  nothing until the free abuse.ch key is saved; one key serves all three. See\n  abuse.ch needs a key.\n- **Teams Workflows.** A new Teams channel sends an Adaptive Card to a Workflows webhook; a\n  channel saved before keeps the older message card until its **Message format** is changed. See\n  Microsoft Teams.\n- **The source page's saves.** A Configuration save sends the revision its draft started from,\n  so a change someone else saved meanwhile is refused instead of overwritten; **Turn on**,\n  **Turn off** and **Make primary** do the same, and the saved source shows straight away. The\n  Sources list's switches, **Make primary** and bulk **Turn on** and **Turn off**, and the setup\n  wizard's **Make primary**, are refused the same way: nothing is saved for that source, a notice\n  names it and the list reloads. See The Sources page.\n- **Pushed records without a readable time** take the time in the message, the queue's time or\n  the time they arrive, and a large pushed payload is turned into events in one pass.\n\nThe changelog\nlists every change under `[Unreleased]` until the release is cut, and\nWhat's new shows the update with its screenshots.",
    "console": []
   },
   {
@@ -12684,7 +12684,7 @@
    "page": "releases/0.2.2.md",
    "anchor": "verification-evidence",
    "heading": "Verification evidence",
-   "text": "Recorded on the Round 21 closing head `daa9a944` (2026-12-25), after the last fixes, the merge\nof `Testing` and the records; the commits after it change only records, documentation and the\nknowledge corpus built from the documentation. The evidence that only\nCI and the maintainer's steps can produce is listed as pending, never estimated.",
+   "text": "Recorded on the merged head `848b3b13` (2026-12-26), after rulings I41 to I44, the last fixes; the\ncommits after it change only records, documentation and the knowledge corpus built from the\ndocumentation (`docs/research/2026-12-round21/INT.md` section 17). The evidence that only CI and\nthe maintainer's steps can produce is listed as pending, never estimated.",
    "console": []
   },
   {
@@ -12692,7 +12692,15 @@
    "page": "releases/0.2.2.md",
    "anchor": "verification-evidence",
    "heading": "Verification evidence",
-   "text": "- **Backend:** 19,056 tests collected, 19,014 passed and 42 skipped, 0 failed, with the proxy\n  and AWS variables unset as CI runs; the runbook selection gate 755 passed; the fatal static\n  checks clean.\n- **Console:** `npm run test:strict` three times in a row, each 13,028 passed and 1 skipped in\n  1,081 files with nothing on stderr; lint 0 errors and 0 warnings; the design gates pass (37\n  tokens, contrast on 430 axes in both themes, 365 login accent composites); types without\n  drift (358 paths); the entry chunk 310,341 B built as CI builds it, inside its 318,986 B\n  budget and under the 400,000 B ceiling; first-paint 43 of 43.\n- **Docs and records:** the version, docs (103 public pages), release notes, knowledge corpus,\n  key guides, hunt use cases and CI contract checks pass.\n- **Lanes** (on `c6293fdc`, which differs from the closing head only in records, documentation\n  and the data generated from them; the docs lane, the CI policy tests and the backend package ran\n  again on the closing head): the rollback lane, both scenarios, against the pinned `v0.2.0` (see\n  Rollback); the Hunt evaluation gate, 159 passed; the verdict stability gate; the\n  deploy and updater contracts; the backend package (494 files, 57 feature routers). The\n  PostgreSQL and Redis acceptance read 29 of 31 here: the two that fail assert the pgvector\n  extension, which this machine lacks and CI's PostgreSQL image carries.\n- **`decide()`, `engine/risk.py`, `engine/signatures.py` and `engine/case_manager.py`** are\n  unchanged from 0.2.1.\n- **Pending:** the round's pull request CI and the `Testing` push run, the release image builds\n  (the container registries are blocked where these figures were taken), the frozen release\n  preparation, the promotion to `main`, the tag, exact-tag CI and the signed-release run.",
+   "text": "- **Backend:** 19,056 tests collected, 19,013 passed and 42 skipped, 1 failed, with the proxy\n  and AWS variables unset as CI runs. The failure is a Round 13 test of the seeded Demo's case\n  numbers, `test_demo_numbers_keep_each_cases_own_date`, which assumes the seeded history crosses\n  1 January; the history reaches about 358 days back, so the test fails in the last six days of\n  each December (UTC), on the base of these rulings too, and passed in the closing gates of 25\n  December. The product is not wrong, and the test is open for a ruling. The runbook selection\n  gate 755 passed; the fatal static checks clean.\n- **Console:** `npm run test:strict` three times in a row, each 13,034 passed and 1 skipped in\n  1,083 files with nothing on stderr; lint 0 errors and 0 warnings; the design gates pass (37\n  tokens, contrast on 430 axes in both themes, 365 login accent composites); types without\n  drift (358 paths); the entry chunk 310,763 B built as CI builds it, inside its 318,986 B\n  budget and under the 400,000 B ceiling (422 B more than at the close, all of it the setup\n  wizard's I41 change, which is open for a ruling against its allowance); first-paint 43 of 43.\n- **Docs and records:** the version, docs (103 public pages), release notes, knowledge corpus,\n  key guides, hunt use cases and CI contract checks pass.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.2#verification-evidence:2",
+   "page": "releases/0.2.2.md",
+   "anchor": "verification-evidence",
+   "heading": "Verification evidence",
+   "text": "- **Lanes** (on `848b3b13`): the rollback lane, both scenarios, against the pinned `v0.2.0` (see\n  Rollback); the Hunt evaluation gate, 159 passed; the verdict stability gate; the\n  backend package (494 files, 57 feature routers); the SQLite startup smoke; the docs lane and the\n  CI policy tests. The PostgreSQL and Redis acceptance read 29 of 31 here: the two that fail assert\n  the pgvector extension, which this machine lacks and CI's PostgreSQL image carries. The deploy\n  and updater contracts stand from `c6293fdc`, since no deploy or updater file changed.\n- **`decide()`, `engine/risk.py`, `engine/signatures.py` and `engine/case_manager.py`** are\n  unchanged from 0.2.1.\n- **Pending:** CI on pull request 166 into `Testing` passed on its head `8789c1c7` on 2026-12-25;\n  the commits after it, rulings I41 to I45, are not pushed yet, so their CI is pending, and the\n  backend job will fail on the December test above until 1 January 2027 unless a ruling changes\n  the test. Then the `Testing` push run, the release image builds (the container registries are\n  blocked where these figures were taken), the frozen release preparation, the promotion to\n  `main`, the tag, exact-tag CI and the signed-release run.",
    "console": []
   },
   {
@@ -13144,11 +13152,11 @@
    "console": []
   },
   {
-   "id": "releases/known-limitations#the-sources-lists-switches-save-without-a-revision-check:0",
+   "id": "releases/known-limitations#a-revision-does-not-cover-a-source-demoted-or-deleted-elsewhere:0",
    "page": "releases/known-limitations.md",
-   "anchor": "the-sources-lists-switches-save-without-a-revision-check",
-   "heading": "The Sources list's switches save without a revision check",
-   "text": "On a source's own page, a save sends the revision its draft started from, so a change someone\nelse saved meanwhile is refused. The Sources list's row switches and bulk actions still save\nwithout a revision, as in 0.2.1, so a change someone else saved to that source can be\noverwritten by them. No draft is open while the list shows.\n\n**Required change:** none; make a change on the source's page when others may be editing it.",
+   "anchor": "a-revision-does-not-cover-a-source-demoted-or-deleted-elsewhere",
+   "heading": "A revision does not cover a source demoted or deleted elsewhere",
+   "text": "A source page's saves, the Sources list's switches and bulk actions and the setup wizard's\n**Make primary** send the revision of the source as they read it, so a change someone else saved\nmeanwhile is refused. Two changes made elsewhere leave nothing to refuse. Making another source\nprimary leaves the old primary's revision as it was, so a list or page save of the old primary\nbuilt on a reading from before that change is accepted with the primary flag it read, and the old\nsource becomes primary again. A save with a revision for a source someone else deleted creates\nthat source again.\n\n**Required change:** none; reload the Sources list before changing a source when others may be\nchanging which source is primary or removing sources.",
    "console": []
   },
   {
