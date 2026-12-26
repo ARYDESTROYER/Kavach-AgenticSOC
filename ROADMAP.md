@@ -1005,14 +1005,20 @@ Quality lanes and open test items:
 
 - ☐ mypy as a ratcheted lane (B10); a split backend lane (C1); Dependabot pull requests with their
   guard edits (C2, needs the maintainer).
-- ☐ **VSRC4-1**: the I31 route test's `can_browse` assertion is hollow; open More actions after
-  the remount and assert the Open in Logs item (a test change only).
-- ☐ **NP-FLAKE-V2-1**: the Settings Health case failed once in a strict run at a load of about
+- ☑ **VSRC4-1**: the I31 route test's `can_browse` assertion is hollow; open More actions after
+  the remount and assert the Open in Logs item (a test change only). DONE under SIGNOFF I42
+  (`3a4eb530`; `INT.md` section 17).
+- ☑ **NP-FLAKE-V2-1**: the Settings Health case failed once in a strict run at a load of about
   11, and a loaded run printed a `KpiDrilldownPanel` act warning in the drill-down depth file;
   and the tours first-step Case Manager case times out at 5 s under parallel load. None showed in
-  the closing strict runs.
-- ☐ **The Sources list's row switches and bulk actions** save without a revision (Round 19
-  behaviour); guard them, with a bulk action's partial refusals.
+  the closing strict runs. DONE under SIGNOFF I43 and I44: the Health section and the tours'
+  pages load before their files, drill-down B19 and B30 carry the processor budget B21 has, and a
+  sweep loads the cold chunks other cases waited on; the head holds from about a quarter of a
+  processor (`FIX/AS-BUILT.md` section 9, `INT.md` section 17).
+- ☑ **The Sources list's row switches and bulk actions** save without a revision (Round 19
+  behaviour); guard them, with a bulk action's partial refusals. DONE under SIGNOFF I41: they and
+  the setup wizard's Make primary send the revision the list read, and a refusal saves nothing,
+  names the source and reloads the list (`INT.md` section 17).
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
