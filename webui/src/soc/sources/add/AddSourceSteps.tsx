@@ -127,6 +127,16 @@ function alertShareWhy(state: TestRunState, feedId: string, role: FeedRole): str
 }
 
 /**
+ * What the flow's conflict alert says when a save is refused as `source_changed`: someone changed
+ * the source after the flow opened it, or (ruling I48) removed it, which a save never undoes.
+ */
+function conflictSentence(removed: boolean): string {
+  return removed
+    ? 'Someone removed this source after you opened it, so nothing was saved.'
+    : 'Someone changed this source after you opened it. Close this and open it again.';
+}
+
+/**
  * SRC-D6, section 10: a syslog source receives nothing until the backend publishes its port,
  * which a Compose override does (the frozen base publishes none of the preset ports).
  */
@@ -352,7 +362,7 @@ export function AddSourceSteps({
         setRefusal({ message: r.message, findings: r.findings, remediation: r.remediation });
         setStep(pull ? 'connect' : 'configure');
       } else if (r?.code === 'source_changed') {
-        setFailure('Someone changed this source after you opened it. Close this and open it again.');
+        setFailure(conflictSentence(r.removed));
       } else if (r?.code === 'source_preset_unknown') {
         // The catalogue's error line (SRC SPEC 6.2): choose again.
         setPresetError(r.message);

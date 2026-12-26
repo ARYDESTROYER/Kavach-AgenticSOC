@@ -71,6 +71,11 @@ export interface SourceRefusal {
   findings: string[];
   remediation: string | null;
   updatedAt: string | null;
+  /**
+   * Ruling I48: a `source_changed` refusal of a save for a source that is no longer stored
+   * (someone removed it), which the server never creates again (`detail.removed`).
+   */
+  removed: boolean;
 }
 
 /** Read a coded source refusal from a thrown error; `null` for anything else. */
@@ -88,5 +93,6 @@ export function sourceRefusal(error: unknown): SourceRefusal | null {
     findings: Array.isArray(d.findings) ? d.findings.filter((f): f is string => typeof f === 'string') : [],
     remediation: typeof d.remediation === 'string' ? d.remediation : null,
     updatedAt: typeof d.updated_at === 'string' ? d.updated_at : null,
+    removed: d.removed === true,
   };
 }

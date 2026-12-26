@@ -1,0 +1,325 @@
+/**
+ * Ruling I48 on the Sources route (the list and a source's page).
+ *
+ * - I48: a save for a source someone removed is refused as `source_changed` with `removed`, and
+ *   the list's, the page header's, the Configuration tab's and a bulk action's sentences say
+ *   someone removed it.
+ *
+ * The whole route under the real router, against a mock server that keeps the revision check as
+ * `POST /api/sources` does: a fresh revision for every source a save demotes, `demoted` in the
+ * answer, and `removed` for a source that is no longer stored. List reads after the first wait
+ * until the case lets them land.
+ */
+import * as React from 'react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { ConnectorManifest, SourceInstance } from '@/lib/types';
+
+const h = vi.hoisted(() => ({
+  listSources: vi.fn(),
+  upsertSource: vi.fn(),
+  saveSourceAtomic: vi.fn(),
+}));
+
+vi.mock('@/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api')>();
+  const ok = (value: unknown) => vi.fn().mockResolvedValue(value);
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      auth: { me: ok({ authenticated: false, auth_enabled: false, user: null }) },
+      roles: { get: ok({ roles: [], default_role: '', rbac_enabled: false, matrix: {} }) },
+      getBranding: ok({}),
+      prefs: {
+        effective: ok({
+          terminology: {}, theme_mode: 'dark', saved_views: [], pinned_view_ids: [],
+          tables: {}, last_list_state: {}, misc: {},
+          org: { terminology: {}, default_theme: 'dark', default_saved_views: [], default_pinned_view_ids: [] },
+        }),
+        putUser: ok({}),
+        tables: { put: ok({}) },
+      },
+      views: { list: ok({ views: [], count: 0 }) },
+      demo: { status: ok({ mode: 'off', active: false, run_id: null }) },
+      listConnectors: vi.fn(),
+      listSources: h.listSources,
+      sourcesHealth: ok({ sources: [] }),
+      sourcesCoverage: ok(null),
+      upsertSource: h.upsertSource,
+      deleteSource: ok({ ok: true, sources: [] }),
+    },
+  };
+});
+vi.mock('@/lib/api-sources', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api-sources')>()),
+  getSourceInsights: () => new Promise<never>(() => undefined),
+  getSourceTestReport: vi.fn().mockResolvedValue(null),
+  saveSourceAtomic: h.saveSourceAtomic,
+  runSourceTestGroup: vi.fn(),
+}));
+vi.mock('@/lib/api-events-routing', () => ({ getEventsRouting: vi.fn().mockResolvedValue({ mode: 'signal', undeclared: [] }) }));
+vi.mock('@/lib/api-audit', () => ({ listAuditPage: vi.fn().mockResolvedValue({ records: [], next_cursor: null }) }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), message: vi.fn() }, Toaster: () => null }));
+
+import { toast } from 'sonner';
+import { ApiError, api } from '@/lib/api';
+import { RouterProvider } from '@/soc/router';
+import { ThemeProvider } from '../../theme';
+import { PrefsProvider } from '../../prefs';
+import { AuthProvider } from '../../auth';
+import { DemoProvider } from '../../demo';
+import { TooltipProvider } from '@/ui/tooltip';
+import Sources from '../Sources';
+
+const ES: ConnectorManifest = {
+  source_type: 'elasticsearch',
+  display_name: 'Elasticsearch',
+  category: 'siem',
+  ingest_modes: ['pull'],
+  auth_fields: [
+    { key: 'es_url', label: 'Elasticsearch URL', type: 'string', required: true },
+    { key: 'es_api_key', label: 'API key (read-only)', type: 'password', secret: true, help: 'A read-only API key.' },
+  ],
+  config_fields: [{ key: 'data_view_pattern', label: 'Log index pattern', type: 'string', required: true, default: 'all-logs-*' }],
+} as unknown as ConnectorManifest;
+
+const pull = (id: string, name: string, patch: Partial<SourceInstance> = {}): SourceInstance => ({
+  id,
+  source_type: 'elasticsearch',
+  display_name: name,
+  enabled: true,
+  is_primary: false,
+  ingest_mode: 'pull',
+  config: { es_url: 'https://es:9200', data_view_pattern: 'logs-*' },
+  configured_secrets: ['es_api_key'],
+  updated_at: `2026-12-26T09:00:00.000001+00:00#${id}`,
+  ...patch,
+});
+
+const SOURCES: SourceInstance[] = [pull('es-1', 'Prod ES', { is_primary: true }), pull('es-2', 'Lake ES'), pull('es-3', 'Quiet ES')];
+
+const CHANGED = 'Someone changed this source after you opened it. Reload it to see their changes.';
+const REMOVED = 'Someone removed this source after you opened it, so nothing was saved.';
+
+/**
+ * The server, as the upsert route answers since rulings I47 and I48: the revision check, a fresh
+ * revision for each source a save demotes from primary with `demoted` in the answer, and
+ * `removed` for a revision sent for a source that is no longer stored (which is never created
+ * again). `holdNextSave` keeps the next save in flight until the case releases it.
+ */
+function revisionServer() {
+  const stored = new Map(SOURCES.map((s) => [s.id, { ...s }]));
+  const bodies: Record<string, unknown>[] = [];
+  let n = 0;
+  let hold: Promise<void> | null = null;
+  const revision = () => {
+    n += 1;
+    return `2026-12-26T10:00:${String(n).padStart(2, '0')}.000001+00:00`;
+  };
+  const save = async (body: Record<string, unknown>) => {
+    bodies.push(body);
+    if (hold) {
+      const waiting = hold;
+      hold = null;
+      await waiting;
+    }
+    const id = body.id as string;
+    const current = stored.get(id);
+    const expected = body.expected_updated_at;
+    if (expected !== undefined && expected !== null) {
+      if (!current) {
+        throw new ApiError(409, REMOVED, { detail: { code: 'source_changed', message: REMOVED, updated_at: null, removed: true } });
+      }
+      if (expected !== current.updated_at) {
+        throw new ApiError(409, CHANGED, { detail: { code: 'source_changed', message: CHANGED, updated_at: current.updated_at, removed: false } });
+      }
+    }
+    const demoted: { id: string; updated_at: string }[] = [];
+    if (body.is_primary === true) {
+      for (const [other, s] of stored) {
+        if (other === id || !s.is_primary) continue;
+        const r = revision();
+        stored.set(other, { ...s, is_primary: false, updated_at: r });
+        demoted.push({ id: other, updated_at: r });
+      }
+    }
+    stored.set(id, {
+      ...(current as SourceInstance),
+      display_name: body.display_name as string,
+      enabled: body.enabled as boolean,
+      is_primary: body.is_primary === true,
+      config: body.config as Record<string, unknown>,
+      updated_at: revision(),
+    });
+    // A save answers without the list's server-computed `can_browse`.
+    return { ok: true, sources: [...stored.values()].map((s) => ({ ...s })), demoted, key_check: null };
+  };
+  h.upsertSource.mockImplementation(save);
+  h.saveSourceAtomic.mockImplementation(save);
+  return {
+    bodies,
+    stored: (id: string) => stored.get(id),
+    listed: () => ({ sources: [...stored.values()].map((s) => ({ ...s, can_browse: true })) }),
+    removeElsewhere(id: string) {
+      stored.delete(id);
+    },
+    /** Keeps the next save in flight until the returned function is called. */
+    holdNextSave(): () => void {
+      let release = () => undefined as void;
+      hold = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return release;
+    },
+  };
+}
+
+/** The list reads: the first lands at once; each later one waits until the case lands it. */
+function heldReads(first: { sources: SourceInstance[] }) {
+  const waiting: { resolve: (v: { sources: SourceInstance[] }) => void; reject: (e: unknown) => void }[] = [];
+  h.listSources.mockResolvedValueOnce(first);
+  h.listSources.mockImplementation(() => new Promise((resolve, reject) => waiting.push({ resolve, reject })));
+  return waiting;
+}
+
+function renderRoute() {
+  return render(
+    <ThemeProvider>
+      <TooltipProvider>
+        <AuthProvider>
+          <PrefsProvider>
+            <DemoProvider>
+              <RouterProvider>
+                <Sources />
+              </RouterProvider>
+            </DemoProvider>
+          </PrefsProvider>
+        </AuthProvider>
+      </TooltipProvider>
+    </ThemeProvider>,
+  );
+}
+
+async function listed() {
+  const table = await screen.findByRole('table', { name: 'Sources' }, { timeout: 4000 });
+  await within(table).findByRole('link', { name: 'Prod ES' }, { timeout: 4000 });
+  return table;
+}
+
+async function openPage(id: string, tab?: string) {
+  await act(async () => {
+    window.location.hash = `#/sources?sourceId=${id}${tab ? `&tab=${tab}` : ''}`;
+  });
+  return screen.findByTestId('source-page-header', undefined, { timeout: 4000 });
+}
+
+async function headerAction(user: ReturnType<typeof userEvent.setup>, name: string, item: string) {
+  await user.click(screen.getByRole('button', { name: `More actions for ${name}` }));
+  await user.click(await screen.findByRole('menuitem', { name: item }));
+}
+
+/** Leaves a source's page through All sources (nothing is unsaved, so nothing asks). */
+async function leave() {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('link', { name: 'All sources' }));
+  });
+  await waitFor(() => expect(screen.queryByTestId('source-page-header')).toBeNull());
+}
+
+const listSentence = (refused: string, removed = false) =>
+  removed
+    ? `${refused}. Someone removed this source after the list loaded, so nothing was saved. The list is reloading.`
+    : `${refused}. Someone changed this source after the list loaded, so nothing was saved. The list is reloading; check it and try again.`;
+
+// A source's page is a lazy chunk, and so is the refusal sentence module: loaded once before the
+// file, so no case's one second wait covers a cold chunk load (I43).
+beforeAll(async () => {
+  await import('@/soc/sources/SourcePage');
+  await import('../sources-refusal');
+});
+
+beforeEach(() => {
+  window.location.hash = '#/sources';
+  vi.mocked(api.listConnectors).mockResolvedValue({ connectors: [ES] } as never);
+  h.listSources.mockReset();
+  h.upsertSource.mockReset();
+  h.saveSourceAtomic.mockReset();
+  vi.mocked(toast.success).mockReset();
+  vi.mocked(toast.error).mockReset();
+  vi.mocked(toast.warning).mockReset();
+  window.localStorage.clear();
+});
+
+afterEach(() => {
+  window.location.hash = '';
+});
+
+describe('a save for a source someone removed (I48)', () => {
+  it('says the list’s switch found the source removed', async () => {
+    const server = revisionServer();
+    heldReads(server.listed());
+    renderRoute();
+    await listed();
+    server.removeElsewhere('es-3');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('switch', { name: 'Quiet ES turned on' }));
+    });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(listSentence('Quiet ES was not turned off', true)));
+    expect(server.stored('es-3')).toBeUndefined();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('counts a bulk action’s removed source apart and says it was removed', async () => {
+    const server = revisionServer();
+    heldReads(server.listed());
+    renderRoute();
+    await listed();
+    server.removeElsewhere('es-3');
+    for (const id of ['es-2', 'es-3']) fireEvent.click(screen.getByRole('checkbox', { name: `Select row ${id}` }));
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('region', { name: 'Bulk actions' })).getByRole('button', { name: 'Turn off' }));
+    });
+    await waitFor(() => expect(toast.warning).toHaveBeenCalled());
+    expect(vi.mocked(toast.warning).mock.calls.at(-1)?.[0]).toBe(
+      '1 turned off, 1 not. Quiet ES was removed after the list loaded, so nothing was saved for it.',
+    );
+    expect(server.stored('es-2')).toMatchObject({ enabled: false });
+    expect(server.stored('es-3')).toBeUndefined();
+  });
+
+  it('says the page header’s save found the source removed', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    heldReads(server.listed());
+    renderRoute();
+    await listed();
+    await openPage('es-3');
+    server.removeElsewhere('es-3');
+    await headerAction(user, 'Quiet ES', 'Turn off');
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Quiet ES was not turned off. Someone removed this source after you opened it, so nothing was saved.'),
+    );
+    expect(server.stored('es-3')).toBeUndefined();
+  });
+
+  it('says the Configuration save found the source removed', async () => {
+    const server = revisionServer();
+    heldReads(server.listed());
+    renderRoute();
+    await listed();
+    await openPage('es-3', 'configuration');
+    const field = await screen.findByLabelText('Display name', undefined, { timeout: 4000 });
+    fireEvent.change(field, { target: { value: 'Quiet ES renamed' } });
+    server.removeElsewhere('es-3');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    expect(await screen.findByText('Someone removed this source after you opened it.')).toBeInTheDocument();
+    expect(screen.getByText('Nothing was saved. Your changes are kept below until you reload, which shows that the source is gone.')).toBeInTheDocument();
+    expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
+    expect(server.stored('es-3')).toBeUndefined();
+  });
+});

@@ -79,19 +79,27 @@ const PULL_ES: SourceInstance = {
 };
 
 const CHANGED = 'Someone changed this source after you opened it. Reload it to see their changes.';
+const REMOVED = 'Someone removed this source after you opened it, so nothing was saved.';
 const REFUSED =
   'Lake search was not made the primary source. Someone changed this source after the list loaded, so nothing was saved. The list is reloading; check it and try again.';
 
-/** The server: the upsert keeps the revision check; the list reads what it stores. */
+/**
+ * The server: the upsert keeps the revision check (and, ruling I48, refuses a revision for a
+ * source that is no longer stored, with `removed`); the list reads what it stores.
+ */
 function revisionServer() {
-  let stored: SourceInstance = { ...PULL_ES };
+  let stored: SourceInstance | null = { ...PULL_ES };
   let n = 0;
   let listFails = false;
   const bodies: Record<string, unknown>[] = [];
   h.upsertSource.mockImplementation(async (body: Record<string, unknown>) => {
     bodies.push(body);
+    if (body.expected_updated_at !== undefined && !stored) {
+      throw new ApiError(409, REMOVED, { detail: { code: 'source_changed', message: REMOVED, updated_at: null, removed: true } });
+    }
+    if (!stored) throw new Error('this server only updates its one source');
     if (body.expected_updated_at !== undefined && body.expected_updated_at !== stored.updated_at) {
-      throw new ApiError(409, CHANGED, { detail: { code: 'source_changed', message: CHANGED, updated_at: stored.updated_at } });
+      throw new ApiError(409, CHANGED, { detail: { code: 'source_changed', message: CHANGED, updated_at: stored.updated_at, removed: false } });
     }
     n += 1;
     stored = {
@@ -108,18 +116,23 @@ function revisionServer() {
       listFails = false;
       throw new ApiError(503, 'The sources could not be read.', { detail: 'The sources could not be read.' });
     }
-    return { sources: [{ ...stored }] };
+    return { sources: stored ? [{ ...stored }] : [] };
   });
   return {
     bodies,
-    stored: () => stored,
+    stored: () => stored as SourceInstance,
     /** The next list read fails. */
     failNextList() {
       listFails = true;
     },
     changeElsewhere(patch: Partial<SourceInstance>) {
-      stored = { ...stored, ...patch, updated_at: '2026-12-25T09:30:00.000001+00:00' };
+      stored = { ...(stored as SourceInstance), ...patch, updated_at: '2026-12-25T09:30:00.000001+00:00' };
     },
+    /** Someone else removes the source. */
+    removeElsewhere() {
+      stored = null;
+    },
+    isStored: () => stored !== null,
   };
 }
 
@@ -202,5 +215,28 @@ describe('Wizard Data sources step: Make primary sends the revision (I41)', () =
     await user.click(screen.getByRole('button', { name: 'Reload list' }));
     expect(await screen.findByText('Lake search renamed elsewhere')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('The list didn’t refresh')).not.toBeInTheDocument());
+  });
+
+  it('says someone removed the source when a refused Make primary finds it gone (I48)', async () => {
+    const server = revisionServer();
+    const { user } = await openDataSources();
+    await screen.findByText('Lake search');
+    server.removeElsewhere();
+
+    await user.click(within(rowOf('Lake search')).getByRole('button', { name: 'Make primary' }));
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toMatchObject({ id: 'es-2', expected_updated_at: PULL_ES.updated_at });
+    // Nothing was saved and the source is not created again: the notice says it was removed, and
+    // the list read after it no longer shows the row.
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Lake search was not made the primary source. Someone removed this source after the list loaded, so nothing was saved. The list is reloading.',
+      ),
+    );
+    expect(server.isStored()).toBe(false);
+    await waitFor(() => expect(screen.queryByText('Lake search')).not.toBeInTheDocument());
+    expect(screen.queryByText('Couldn’t update data sources')).not.toBeInTheDocument();
+    expect(screen.queryByText(REMOVED)).not.toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });

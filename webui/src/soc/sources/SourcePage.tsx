@@ -365,14 +365,20 @@ function SourcePageBody({
       }
       await reload();
     } catch (error) {
-      if (sourceRefusal(error)?.code !== 'source_changed') {
+      const r = sourceRefusal(error);
+      if (r?.code !== 'source_changed') {
         toast.error('Could not change the source');
         return;
       }
       // Nothing was saved. The page reads the list again: an unedited draft follows their
       // change (VSRC1-2), an edited one keeps its edits and the revision it started from, so its
-      // save shows the conflict alert.
-      toast.error(`${refused}. Someone changed this source after you opened it, so nothing was saved. Their change is loading now; check it and try again.`);
+      // save shows the conflict alert. Ruling I48: a source someone removed is never created
+      // again, and once the list has read that it is gone the page says so.
+      toast.error(
+        r.removed
+          ? `${refused}. Someone removed this source after you opened it, so nothing was saved.`
+          : `${refused}. Someone changed this source after you opened it, so nothing was saved. Their change is loading now; check it and try again.`,
+      );
       try {
         await reload();
       } catch {

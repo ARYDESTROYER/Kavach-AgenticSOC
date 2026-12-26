@@ -108,7 +108,8 @@ export function ConfigurationTab({
   const pull = manifestIsPull(manifest, source);
   const [showValidation, setShowValidation] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-  const [conflict, setConflict] = React.useState(false);
+  // Someone else's change (`changed`) or removal (`removed`, ruling I48) refused the save.
+  const [conflict, setConflict] = React.useState<'changed' | 'removed' | null>(null);
   const [refusal, setRefusal] = React.useState<{ message: string; findings: string[]; remediation: string | null } | null>(null);
   const [failure, setFailure] = React.useState<string | null>(null);
   const [testOpen, setTestOpen] = React.useState(false);
@@ -146,7 +147,7 @@ export function ConfigurationTab({
       onSaved(updated);
     } catch (error) {
       const r = sourceRefusal(error);
-      if (r?.code === 'source_changed') setConflict(true);
+      if (r?.code === 'source_changed') setConflict(r.removed ? 'removed' : 'changed');
       else if (r?.code === 'source_key_too_powerful') setRefusal({ message: r.message, findings: r.findings, remediation: r.remediation });
       else setFailure(r?.message ?? (error instanceof Error ? error.message : 'The source could not be saved.'));
     } finally {
@@ -182,10 +183,14 @@ export function ConfigurationTab({
       {conflict ? (
         <Alert variant="warning">
           <AlertTriangle className="size-4" aria-hidden />
-          <AlertTitle>Someone changed this source after you opened it.</AlertTitle>
+          <AlertTitle>{conflict === 'removed' ? 'Someone removed this source after you opened it.' : 'Someone changed this source after you opened it.'}</AlertTitle>
           <AlertDescription className="space-y-2">
-            <p>Your changes are kept below until you reload. Reloading shows their changes and drops yours.</p>
-            <Button type="button" size="sm" variant="outline" onClick={() => { setConflict(false); onReload(); }}>
+            <p>
+              {conflict === 'removed'
+                ? 'Nothing was saved. Your changes are kept below until you reload, which shows that the source is gone.'
+                : 'Your changes are kept below until you reload. Reloading shows their changes and drops yours.'}
+            </p>
+            <Button type="button" size="sm" variant="outline" onClick={() => { setConflict(null); onReload(); }}>
               Reload
             </Button>
           </AlertDescription>
