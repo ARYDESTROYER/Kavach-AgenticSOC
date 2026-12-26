@@ -39,6 +39,7 @@ vi.mock('@/soc/auth', async (importOriginal) => ({
 
 import type { Preferences } from '@/lib/types';
 import { RunbooksSection } from '@/soc/pages/settings/runbooks';
+import { layerReady } from '@/test/radix-layer';
 import { TooltipProvider } from '@/ui/tooltip';
 
 import { SELECTION_METHODS_AVAILABLE_FALLBACK } from '../config';
@@ -174,7 +175,9 @@ describe('SelectionCards', () => {
     );
     const { onChange } = renderCards();
     await user.click(screen.getByRole('radio', { name: /^Weighted score/ }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Change how runbooks are chosen?' });
+    // I57: the confirmation draws after the trials read, outside act; a click inside it waits
+    // until it is the top layer.
+    const dialog = await layerReady(await screen.findByRole('alertdialog', { name: 'Change how runbooks are chosen?' }));
     expect(dialog).toHaveTextContent('Phishing, version 3');
     expect(dialog).toHaveTextContent('and 1 more you cannot open');
     await user.click(within(dialog).getByRole('button', { name: 'Keep Rules' }));

@@ -580,7 +580,9 @@ describe('step inspector', () => {
     for (const article of screen.getAllByRole('article')) {
       await user.click(within(article).getByTestId('process-lead'));
       await user.click(within(article).getByRole('button', { name: 'Inspect step 2: Counted cases' }));
-      const sheet = await screen.findByTestId('step-inspector');
+      // I57: the inspector is a lazy chunk that draws outside act when this case runs first; a
+      // click inside it waits until it is the top layer.
+      const sheet = await layerReady(await screen.findByTestId('step-inspector'));
       await user.click(within(sheet).getByRole('button', { name: 'Explain this step' }));
       await waitFor(() => expect(engine.send).toHaveBeenCalledTimes(asked.length + 1));
       asked.push(engine.send.mock.calls[asked.length][0] as string);
@@ -616,7 +618,9 @@ describe('step inspector', () => {
       const article = row.closest('article') as HTMLElement;
       await user.click(within(article).getByTestId('process-lead'));
       await user.click(within(article).getByRole('button', { name: 'Inspect step 2: Counted cases' }));
-      const sheet = await screen.findByTestId('step-inspector');
+      // I57: the inspector is a lazy chunk that draws outside act when this case runs first; a
+      // click inside it waits until it is the top layer.
+      const sheet = await layerReady(await screen.findByTestId('step-inspector'));
       await user.click(within(sheet).getByRole('button', { name: 'Explain this step' }));
       await waitFor(() => expect(engine.send).toHaveBeenCalledTimes(asked.length + 1));
       asked.push(engine.send.mock.calls[asked.length][0] as string);

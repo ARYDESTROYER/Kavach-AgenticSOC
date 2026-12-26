@@ -254,7 +254,9 @@ describe('a shared host (RuleSheetHost)', () => {
     );
     const opener = screen.getByRole('button', { name: 'Open rule rule-b' });
     await user.click(opener);
-    await screen.findByRole('dialog');
+    // I57: the host's sheet is a lazy component that draws outside act when this case runs
+    // first; Escape below waits until it is the top layer.
+    await layerReady(await screen.findByRole('dialog'));
     // A refresh that re-renders rule-b's row as a new element (a new key).
     rerender(
       <Page>
