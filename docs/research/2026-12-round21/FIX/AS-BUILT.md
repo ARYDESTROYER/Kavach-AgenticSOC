@@ -922,11 +922,13 @@ With the fixes `test_hunt_leads.py` passes 12 of 12 on the wall clock, at 31 Dec
 1 January 2027 00:10, 30 June 2027 and 29 February 2028, and the other five files pass in full on
 the wall clock, on 1 February, 30 June and 31 December 2027 and on 29 February 2028; without them
 each fails on the day in the table. The leads' clock pin was tested for need: left unpinned, the
-suppression case fails again on 20 February 2027, once its 30-day suppression has expired by the
-wall clock. On a copy of the fixed tree (`29c00ec5`) the whole suite passes at both instants it
-ran at, 19,020 passed and 47 skipped with none failed: started at 29 February 2028 12:00 (3,695 s)
-and at 31 December 2026 23:50 with the clock moved back per module (2,779 s). Its nine tests over
-the base's 19,058 are the I54 guards below.
+suppression case fails from 14 January 2027 at 06:01 (UTC), once its 30-day suppression, made at
+the run's fire time of 15 December 2026 06:01, has expired by the wall clock (it passes at 05:59
+and fails at 06:03 that day). The `8c5a2e82` commit message says 20 February 2027, a day it fails
+on but not the first; it is not rewritten. On a copy of the fixed tree (`29c00ec5`) the whole
+suite passes at both instants it ran at, 19,020 passed and 47 skipped with none failed: started at
+29 February 2028 12:00 (3,695 s) and at 31 December 2026 23:50 with the clock moved back per
+module (2,779 s). Its nine tests over the base's 19,058 are the I54 guards below.
 
 The plugin's own failures, not findings: `test_chat_golden_set.py` seeds its Demo once per module,
 and moving the clock back before each test put that Demo's cases after "now". Alone, with the
