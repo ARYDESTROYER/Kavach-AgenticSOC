@@ -792,6 +792,33 @@ def test_the_install_guide_compose_excerpts_match_the_compose_files_they_quote()
         assert line in reference_env, line
 
 
+def test_path_d_says_to_keep_the_console_version_equal_to_the_backend_one() -> None:
+    """Ruling I60, NP-DOCS-V2-1: Path D's step 1 checks out a release tag, while the Console
+    excerpt of step 6 defaults ``TLSOC_VERSION`` to this source's version, and Path D runs plain
+    ``docker compose``, which sets no ``TLSOC_VERSION``; a reader who copies both builds a Console
+    stamped with another version than the backend beside it. The paragraph right after the
+    excerpt says to keep the excerpt's two defaults equal to the ``tlsoc-backend`` default of the
+    checkout's ``deploy/docker-compose.tlsoc.yml``, which has one to read."""
+    text = (ROOT / "INSTALL.md").read_text(encoding="utf-8")
+    assert re.search(r"git -C agentic-kibana checkout v\d+\.\d+\.\d+", text), "step 1 no longer checks out a tag"
+    match = re.search(
+        r"^ *```ya?ml\n *tlsoc-webui:\n(.*?)^ *```$\n(.*?)^\d+\. ", text, re.MULTILINE | re.DOTALL
+    )
+    assert match, "Path D's Console service excerpt is gone; update this guard with it"
+    excerpt, after = match.group(1), re.sub(r"\s+", " ", match.group(2)).strip()
+    assert len(re.findall(r"\$\{TLSOC_VERSION:-[^}]+\}", excerpt)) == 2
+    sentences = [sentence for sentence in re.split(r"(?<=\.)\s", after) if "`TLSOC_VERSION`" in sentence]
+    assert len(sentences) == 1, after
+    for phrase in (
+        "Keep this block's two `TLSOC_VERSION` defaults equal to the `tlsoc-backend` default",
+        "in the checkout's `agentic-kibana/deploy/docker-compose.tlsoc.yml`",
+    ):
+        assert phrase in sentences[0], phrase
+    merged = _compose("docker-compose.tlsoc.yml")["services"]["tlsoc-backend"]
+    assert _version_default(merged["build"]["args"]["TLSOC_VERSION"]) == _version_default(merged["image"])
+    assert _version_default(merged["image"]) is not None
+
+
 def test_the_terminology_page_names_the_source_version_and_the_current_release() -> None:
     """The glossary row for ``VERSION`` names it as this source's version, and no other row
     calls a version the current artifact version (second review, V-DOCS-1)."""

@@ -1226,6 +1226,11 @@ manually.
          - "8080:80"
    ```
 
+   Keep this block's two `TLSOC_VERSION` defaults equal to the `tlsoc-backend` default in the
+   checkout's `agentic-kibana/deploy/docker-compose.tlsoc.yml`, since a tag checked out in step 1
+   names its own version there and a Console stamped with another version than its backend
+   reads as Testing.
+
 7. **Build and start**, stamping both build values from the checkout (a half-stamped pair is
    reported as unreproducible):
 
