@@ -76,8 +76,8 @@ import { RouterProvider } from '../router';
 import { TooltipProvider } from '@/ui/tooltip';
 import { AppShell } from '../AppShell';
 
-function renderShell() {
-  return render(
+function shellTree() {
+  return (
     <ThemeProvider>
       <TooltipProvider>
         <AuthProvider>
@@ -92,8 +92,12 @@ function renderShell() {
           </PrefsProvider>
         </AuthProvider>
       </TooltipProvider>
-    </ThemeProvider>,
+    </ThemeProvider>
   );
+}
+
+function renderShell() {
+  return render(shellTree());
 }
 
 const RELOAD_TOAST = 'Search could not load. Reload the page to use search.';
@@ -133,7 +137,7 @@ describe('AppShell lazy command palette', () => {
   });
 
   it('closes, offers a reload and returns focus when the palette chunk cannot load', async () => {
-    renderShell();
+    const view = renderShell();
     const opener = await screen.findByRole('button', { name: 'Search cases, sources, and actions' });
     fireEvent.click(opener);
     await waitFor(
@@ -150,6 +154,11 @@ describe('AppShell lazy command palette', () => {
     // The shell is intact: routed content still renders and Ctrl+K tries to load again
     // (a failure is not remembered), replacing the one toast instead of adding another.
     expect(screen.getByText('routed content')).toBeInTheDocument();
+    // I57: the shell's Ctrl+K listener is replaced in an effect once the closed palette has
+    // drawn, and the focus comes back on an animation frame, which can come first; a press
+    // then reached the old listener, which closes the palette. Rendering the shell again
+    // inside act runs its pending work and effects first.
+    view.rerender(shellTree());
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     await waitFor(() => expect(toastError).toHaveBeenCalledTimes(2), { timeout: 5_000 });
     const ids = toastError.mock.calls.map((call) => (call[1] as { id?: string } | undefined)?.id);

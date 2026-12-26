@@ -324,8 +324,9 @@ describe('Approvals (Round 14 Overview grammar)', () => {
     listProposalsMock.mockResolvedValue({ proposals: [SUPPRESSION, ackProposal('prop-f', 'demo-hitl-f')] });
     renderPage();
     await screen.findByRole('region', { name: 'Pending proposals' });
-    // Round 19 (UIX 5.11): grouping is a Select labelled Group.
-    await userEvent.click(screen.getByRole('combobox', { name: 'Group' }));
+    // Round 19 (UIX 5.11): grouping is a Select labelled Group. I57: it draws with the rows,
+    // after the panel; wait for it.
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Group' }));
     await userEvent.click(screen.getByRole('option', { name: 'By source or rule' }));
     const queue = screen.getByRole('region', { name: 'Pending proposals' });
     expect(within(queue).getByRole('heading', { level: 3, name: 'source.ip == 10.0.0.9' })).toBeInTheDocument();
