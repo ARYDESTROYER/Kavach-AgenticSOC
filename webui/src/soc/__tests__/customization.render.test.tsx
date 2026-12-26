@@ -239,6 +239,12 @@ describe('theme mode', () => {
     );
     // Hydrated to the cascade default ('system').
     await waitFor(() => expect(screen.getByTestId('mode')).toHaveTextContent('system'));
+    // I57: the preferences read applies the account's mode when it lands, and 'system' is the
+    // mode before it too, so a choice made before it was replaced by it. Wait for the read.
+    await waitFor(() => expect(mocks.effective).toHaveBeenCalled());
+    await act(async () => {
+      await mocks.effective.mock.results[0].value;
+    });
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /go dark/i }));

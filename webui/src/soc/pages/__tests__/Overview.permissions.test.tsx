@@ -322,7 +322,8 @@ describe('Cyber Defence Center reads follow the viewer’s grants', () => {
     render(<Overview onNavigate={vi.fn()} />);
     expect(await screen.findByTestId('overview-metrics-restricted')).toBeInTheDocument();
     expect(screen.queryByText('No triage activity yet')).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Open cases' })).toBeInTheDocument();
+    // I57: Open cases draws once the second case read lands.
+    expect(await screen.findByRole('region', { name: 'Open cases' })).toBeInTheDocument();
   });
 
   it('still shows the onboarding state for an empty store with metrics:view', async () => {
