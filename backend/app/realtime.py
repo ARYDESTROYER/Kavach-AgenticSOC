@@ -507,7 +507,15 @@ class EventBus:
                     yield ev.frame().encode("utf-8")
             while True:
                 try:
-                    batch = await asyncio.wait_for(sub.drain(), timeout=self._heartbeat_seconds)
+                    # asyncio.timeout, not asyncio.wait_for (I67). On Python 3.11 wait_for ran
+                    # the drain as a task of its own and, when a frame and a cancellation of
+                    # this task landed on one loop pass, returned the frame and dropped the
+                    # cancellation: a subscriber whose client had gone kept waiting through
+                    # heartbeats. The timeout awaits the drain in this task, so a cancellation
+                    # always ends it, and tells its own expiry from a cancellation by the
+                    # task's cancel count. It is what wait_for is from Python 3.12 on.
+                    async with asyncio.timeout(self._heartbeat_seconds):
+                        batch = await sub.drain()
                 except asyncio.TimeoutError:
                     # Evicted (bounded-subscriber cap) while idle → stop so the socket
                     # closes and the client reconnects (audit #34).
