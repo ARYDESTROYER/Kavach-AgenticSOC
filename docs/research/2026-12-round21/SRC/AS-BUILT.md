@@ -1421,3 +1421,118 @@ The verifier found I47 to I51 fixed and one new minor problem, which `3ea088a5` 
   Webhook source that someone else renamed: on `2b459602` the alert measured 105 px above the step's
   scroll view with focus on the page; with the fix it measured 16 px inside the view's top edge with
   focus on the alert, after the first and the second refusal. No entry bytes (the flow is lazy).
+
+## I56 and I63 to I65 (2026-12-26)
+
+The sign-off's rulings on what the I46 to I54 tracks left open for this package (`SIGNOFF.md`,
+I56, I63, I64 and I65) were built on `r21/p7-src` from `59904823`: `efb15439` (I63), `617ce820`
+(I64), `06dfd82b` (I56), `772a0fd5` (I65), `3c3be845` (the pages) and this note.
+
+* **I56, Make primary waits for the row's own save** (NP-SRC-V2-1; `pages/Sources.tsx`). The row
+  menu's **Make primary** is disabled while `busyId` is that row, as the row's switch is, so it is
+  not offered while the switch saves and its list reloads. The list keeps each row's save in
+  flight (`inFlight`, set by `upsert` and cleared when that save settles), settling on what the
+  next save should be built on: the source the save returned, or the source as the list read it
+  when nothing was saved. Make primary confirmed while a save of the row is in flight (a bulk
+  action's, the one way left to confirm it then) waits for that save and is built on what it
+  settled on. Neither of the viewer's two saves is refused and no notice blames someone else.
+  Tests (`pages/__tests__/Sources.source-revisions.round21.test.tsx`): the verifier's steps
+  (the switch's save held, the row menu opened, Make primary chosen) find the item disabled and
+  no dialog; once the switch and its reload land, Make primary is built on the switch's revision
+  and accepted. A Make primary confirmed while the row's bulk Turn off is held sends nothing until
+  that save lands, then is built on its revision and turned off; both saves are accepted. On the
+  base both cases fail (2 failed, 8 passed): the item is enabled, and the second save is sent at
+  once on the old revision. A scratch copy of the verifier's steps on the base reproduced the
+  report: the dialog opened, both saves were sent, and the toast read "Quiet ES was not turned off.
+  Someone changed this source after the list loaded, so nothing was saved. The list is reloading;
+  check it and try again."; at the head no dialog opened, one save was sent and no error was
+  shown. The I50 case opened its dialog while the row's switch saved, which I56 no longer allows,
+  so it now opens it during the row's bulk save and is confirmed after that save lands with the
+  reload held; its assertions are the same (built on the revision the viewer's own save stored).
+  The Sources route is lazy: no entry bytes.
+* **I63, the tuner's severity floor change** (`engine/threshold_tuner.py`). `apply_severity_floor`
+  and the rollback writer `_apply_rollback` give the source a fresh `updated_at` in the same write
+  as the feed's new `severity_floor`, so a Sources list or source page save built on the reading
+  from before is refused as `409 source_changed`. Every path that writes a floor goes through one
+  of the two: the automatic pass (`_commit_pending_auto_changes`), the apply route, an approved
+  proposal (`materialize_approved_tuning`) and the compensations. Route tests
+  (`tests/test_source_revision_writers.py`): the source read, a tuning pass as the scheduler runs
+  it raises the floor from 2 to 3, then a save with the earlier revision answers 409 and the floor
+  stays 3; after a rollback through `POST /api/tuning/{rule}/rollback`, a save built on the tuned
+  reading answers 409 and the floor stays 2. On the base the two stale saves answered 200 and
+  wrote the floor back (2 after the apply, 3 after the rollback).
+* **I64, `PUT /api/settings`** (`api/routes.py`, `_source_revisions_in_settings`). Clients that
+  send `sources` on this route, found first: no Console page does. The Settings page's save sends
+  only changed top-level keys and never `sources` (`NON_EDITABLE_KEYS` in
+  `pages/settings-dirty.ts`); the other callers of `api.putSettings` send their own blocks
+  (`session_policy` from the session policy editor, `rule_catalog`, `threshold_automation` and
+  `baseline` from the rules editor, `sso` from Security); the setup wizard does not call it; the
+  rollback lane script sends `runbooks`, `events_routing` and `notifications` only; no page in
+  `docs/` shows a body with `sources`. So no Console page can write an older source over a newer
+  one through it. The route now gives a fresh `updated_at` to each stored source whose content the
+  write changes, and keeps the stored `updated_at` of each stored source it leaves unchanged
+  (equal content apart from `updated_at`, compared after the stored secret fields are put back)
+  whatever the body sends; a source the body adds keeps the revision it was validated with. A
+  body that leaves out a source's `created_at` resets it (Round 19 behaviour), which counts as a
+  change. Route tests: a source renamed through the settings write gets a new revision and a page
+  save built on the reading from before answers 409 with the settings name kept; an unchanged
+  source keeps its revision when the body sends a made-up one and when it leaves it out, and a page
+  save built on it is accepted. On the base the stale page save answered 200 and wrote "Hook one"
+  back, and the unchanged source took the body's revision (a page save built on it then answered
+  409).
+* **I65, the wizard's own Add a source flow** (`pages/Wizard.tsx`,
+  `sources/add/WizardSourceFlow.tsx`). The step passes the wizard's setter (`setSources`) and its
+  visible list (`sources`) to the flow; when the flow's save answers `demoted`, the flow replaces
+  the list with each demoted source no longer primary and at its new revision (`withDemoted`), as
+  the Sources list does under I47. The list it patches is the step's visible one, so a row the step
+  already hides as removed stays hidden. With `sources` given, the flow uses that list for its port
+  and draft checks instead of reading the list itself. Test
+  (`pages/__tests__/Wizard.add-demoted.round21.test.tsx`, the real step and flow, the steps reduced
+  to their save with the real `draftFrom` and `saveDraft`): the Add flow saves a new source marked
+  primary, the server demotes Prod search, and with the list read after the save held an Edit of
+  Prod search is built on its new revision and accepted. On the base the row still read Primary,
+  and with that check taken out the Edit was built on the old revision with `is_primary` true and
+  refused.
+* **Entry bytes.** Built with `vite build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`,
+  `TLSOC_RELEASE_CHANNEL=testing`, a 40-character `TLSOC_BUILD_SHA`, an ISO `TLSOC_BUILD_DATE`):
+  310,493 B on `59904823` and **310,557 B** at the head, +64 B, inside the 64 B allowed, with 286
+  chunks and the same four preloads. All of it is the wizard's wiring (the setter passed to the
+  step and its destructuring, and the two props passed to the flow, about 49 B, with the
+  minifier's renames); `withDemoted` and the patch are in the flow's chunk and the I56 code in the
+  Sources chunk. `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`. The ledger row is the
+  merge step's.
+* **Pages.** `sources/index.md`, `docs/USAGE.md` and `docs/reference/api.md` say that a tuning
+  change to a feed's severity floor and its rollback change the source, that the list's Make
+  primary waits for the row's own save, and that the wizard's list holds a source its Add flow
+  demoted at its new version; USAGE and the API reference say what `PUT /api/settings` does with a
+  changed and an unchanged source, and the API reference's tuning paragraph and its `409
+  source_changed` row name the new writers. The knowledge corpus is stale for two chunks of
+  `sources/index` until the merge step regenerates it (ruling I9).
+* **Seen on the way, left as they are.** A list read in the wizard that started before the Add
+  flow's save and lands after it puts the demoted row back at its old revision; an Edit opened
+  then is refused, never written over (the I47 list keeps a saved row across such a read; the
+  wizard has no such store and none of its reads is normally in flight then). The wizard's notice
+  after an Add flow save that the person marked primary reads "Source saved", since its primary
+  wording follows the step's own default (only the first source), not the box the person ticked.
+  The Sources list's **Enabled** switch is not held while a bulk action saves that row (I56 covers
+  Make primary; the switch's save there is built on the list's reading and is refused, never
+  written over). In one run of the track's Console suites at a load average of about 25 (other
+  work on the shared machine), `Sources.save-window.round21.test.tsx` "reads the saved source
+  after the page is opened again before the reload lands" timed out at its 5 s default; it passes
+  alone three times out of three in about 1.3 s, the next run of the same suites (load average 18
+  to 26) passed 439 of 439, and its path (the source page's Configuration save) is not touched by
+  this track; the load envelope of `FIX/AS-BUILT.md` section 9 covers such cases.
+* **Tests.** Backend, proxy and AWS variables unset: `test_source_revision_writers.py` 4 passed (on
+  the base: the two I63 cases fail with the old routes, the two I64 cases with the old settings
+  route); the 45 files that touch the tuner or save sources through the settings route, 1,739
+  passed and 7 skipped; 16 more files that call `/api/settings`, 392 passed and 3 skipped; the 39
+  files that post to `/api/sources`, 857 passed; the 32 files that read the Help Center pages, 1,746
+  passed. Ruff `E9,F63,F7,F82` over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`
+  and `scripts`: clean. `check_docs` 103 pages. `build_app_knowledge --check` reports the two
+  `sources/index` chunks this note names (expected; the merge step regenerates). Console: `npx tsc
+  --noEmit` clean; eslint on the five changed files clean; `Sources.source-revisions.round21` 10
+  passed (8 passed and 2 failed on the base); `Wizard.add-demoted.round21` 1 passed (failed on the
+  base); the track's suites (`Sources*`, `Wizard*` and `src/soc/sources/**`, 38 files) 439 passed.
+  Spine diff against `dfbcd6bf` empty. No browser check was run on a seeded Demo: the cases run
+  the real list, page, wizard step and flow against mock servers that keep the route's revision
+  check, and the route tests cover the server.
