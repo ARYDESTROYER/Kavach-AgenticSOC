@@ -237,6 +237,11 @@ function row(name: 'flow' | 'cases'): HTMLElement {
   return el!;
 }
 
+// I57: a case can hide the noise flow ("leaves a hidden flow out of the stamp"), and the page
+// keeps that choice in localStorage, so every case starts with the flow shown, whichever case
+// ran before it.
+beforeEach(() => localStorage.removeItem('tlsoc.overview.noiseFunnelHidden'));
+
 describe('Overview — Round 12 data inventory (every datum survives the redesign)', () => {
   beforeEach(() => {
     localStorage.removeItem('soc.overview.deeperOpen');
