@@ -978,8 +978,9 @@ controlled comparison. In the poller volume case the only full collection was th
 in setup (1.66 s); tick 2 read 2.25 s with its stages 2.24 s.
 
 **What is left.** The tests that bound their own time on the clock now take `earlier_heap_frozen`
-(10.1), except those a pause cannot fail, those on a fake clock and those whose margin is far above
-any pause measured; the timeouts of `asyncio.wait_for` were not swept (10.1). In the product, the
+(10.1), and so do those whose short wait a pause can end early (10.2), except those a pause cannot
+fail, those on a fake clock and those whose margin is far above any pause measured; limits the
+product sets by default and the tests leave alone were not swept (10.2). In the product, the
 receiver self check (`engine/receiver_test.py`, UDP) waits 1 s for its own datagram and tests the
 deadline before it looks, so a pause of over a second right after the send reads as not received
 even when the datagram arrived. Two suite-wide measures are proposed, not made: a `gc.freeze()`
@@ -1073,14 +1074,8 @@ clock or `process_time` that the list did not name (30 functions, 31 cases):
   paced Reinvestigate's 30 s loop, the hunt reads' 20 s deadline, 60 s fresh sign-in windows, a
   30 s code step and token lifetimes in days.
 - Not a bound: `test_the_telemetry_route_reads_each_store_once_and_caches` prints its time.
-- The timeouts of `asyncio.wait_for`, which are not a read of the clock in the test, were not
-  swept: 162 calls in 41 files, most of them a guard against a hang at 5 or 10 s, and 41 in 13
-  files at 2 s or less, counted where the timeout is on the call's line (16 in
-  `test_durable_jobs_adversarial.py`, 4 in `test_es_ledger_claims.py`).
-  One that expires fails its test the same way, so they share the exposure; where a changed case
-  also uses one (the 5 s and 10 s ones in `test_round16_xfdemo.py`), the fixture covers it.
-  `test_a_run_without_a_readable_start_or_cap_never_waits`, bounded only by a 5 s `wait_for`, is
-  left with them.
+- The timeouts of `asyncio.wait_for` (162 calls in 41 files) and the other short waits are swept
+  in 10.2, `test_a_run_without_a_readable_start_or_cap_never_waits` among them.
 
 **Fail before and pass after.** A scratch plugin (not committed) held 10,000,000 lists from the
 session's start (10.33 million tracked objects) and, at the first call in the test body of a
@@ -1127,3 +1122,214 @@ in that run, median 0.39 s, 26 s in all, over a heap of up to 0.73 million objec
 where section 10 measured a median full collection of 1.76 s after its fixes, the 64 new cases can
 add up to about 2 minutes; less in practice, as each forced collection also resets the count that
 starts the next automatic one. Not measured over a full run.
+
+### 10.2 The short wait timeouts
+
+Track `r21/p6-ci3`, from `faeace73`. Test signatures only: no product change, no timeout changed,
+no retry or skip added.
+
+**What was swept.** Every wait in `backend/tests` and its helper modules that a real-time limit
+under 10 s decides: `asyncio.wait_for` (the 162 calls in 41 files of 10.1) and `asyncio.wait` with
+a timeout; a thread's `Event.wait` or `join` with a timeout, alone or under `asyncio.to_thread`;
+socket timeouts; polling loops on a wall deadline; a real sleep after which the test asserts that
+other work is done; a limit a test passes to product code or sets on a product constant (a chat tool
+or per-source limit, an investigation cap, `wait_drained`, `cancel_all`, the Logs explorer's
+`timeout_s`); and a clock window a test opens (a token 3 s before it expires, the breaker's open
+wait, a loop lag bound, the Health reading's 5 s). The tests use no `asyncio.timeout`,
+`async_timeout`, `anyio.fail_after` or queue `get(timeout=)`. Limits the product sets by default
+and the tests leave alone were not swept (below).
+
+**Why a pause cannot end most of them.** On Python 3.11, CI's, `asyncio.wait_for` sets its timer,
+runs the awaited step as a task, and when the timer fires checks that task first: a result that is
+ready when the waiting task resumes is returned, however late the timer was. A full collection
+stops the loop; after it the overdue timer fires on the next pass and the waiting task resumes on
+the pass after, behind any step already queued, so the wait is cut only when the awaited step still
+needs three passes of the loop or more. In-memory fakes that never suspend finish in one.
+`asyncio.wait` behaves the same way. A thread's wait counts in the kernel and a clock window reads
+the clock: neither has that check.
+
+**How it was measured.** A scratch plugin (not committed) held 10,000,000 lists from the session's
+start (one full collection over them took 0.74 to 1.08 s) and, in each test body, queued on the
+loop at the start of each such wait (`loop.call_soon`: after the wait's timer was set, before the
+awaited step's first pass) as many full collections as outlast its timeout, the number fixed from
+the time of one. That is the worst place for a pause, with the most of the step still to run. A
+first pass paused every wait called from a test file; a second also those in the product modules
+that apply the limits the tests set (the chat engine and tools, the pipeline, the log fan-out, the
+Logs explorer, the mutation gate, the chat registry and history), a test's own sleeps under 1 s,
+and a thread's waits, from another thread. The clock windows took 10.1's target plugin, run at a
+chosen call: the second `require_auth`, the first, second or fourth `ProviderHealth.allows`, the
+third `complete` of the fake gateway, the third `shared_reading`.
+
+**Classification.** 338 test functions hold such a wait.
+
+- (a) 44 functions, 46 cases: a pause can end the wait early, and the test then fails, reads a
+  wrong result or hangs. These took the fixture.
+- (b) 36: the limit is what the test checks and expiring is its expected outcome, so a pause only
+  ends it sooner: the abandoned call rows and their receipts, the summary 504s, the slow lookup,
+  part, case event and breakdown read limits, the time-capped runs left out of a trial, the
+  `_interleave` wait in `test_round16_xfb_crosscut.py`, a paused stub search, and two from 10.1's
+  list. Where the call must be issued before the limit ends it, it is issued in the call's first
+  pass, before the timer can fire.
+- (c) 234: 104 where expiry would fail the test but a pause cannot cut the wait, each measured (it
+  passed on the old signature with collections longer than its timeout at the start of each of its
+  waits, the first six of a test); 77 at 10 s or more (the 60 s job waits, the 30 s trial drains,
+  the 10 s guards); 53 on a fake or driven clock, an iteration-count loop (a pause uses up no
+  iterations), a lower bound, or no wait at all.
+- 24 had the fixture from 10.1.
+
+Of the 162 `wait_for` calls, 56 are at 10 s or more, 7 expire by design and 99 would fail their
+test; 37 of those 99 are in the 24 tests a pause at the start of the window broke, and the other 62
+in tests it did not.
+
+**Which tests took the fixture.** 44 functions in 22 files, first in the signature. From the first
+pass, a test's own waits:
+
+- `test_chat_turn_authority.py`: seven turns the session and account routes stop, each waiting 5 s
+  for the stop to end the stream:
+  `test_admin_revoke_all_stops_the_turn_mid_call_and_forgets_its_ring`,
+  `test_logout_stops_only_the_turns_that_session_started`,
+  `test_sign_out_other_devices_keeps_this_devices_turn`,
+  `test_disabling_or_deleting_the_account_through_the_routes_stops_its_turns`,
+  `test_blocking_chat_answers_401_when_the_session_ends`,
+  `test_a_turn_stopped_before_its_first_step_still_ends_cleanly` and
+  `test_a_refreshed_session_keeps_its_turn_until_the_refreshed_sign_in_ends`. In five of them the
+  wait cut was the one after the stop, and in the blocking one the first, for the provider call to
+  start; the turn stopped before its first step has only the one.
+- `test_chat_routes_stream.py`: `test_cancel_all_right_after_start_settles_an_unstarted_turn`,
+  `test_reset_closing_the_gate_as_a_turn_starts_still_drains` and
+  `test_a_turn_cancelled_outside_cancel_all_before_its_first_step_is_settled` (2 s).
+- `test_chat_round12_api.py`: `test_the_context_estimate_renders_the_turns_lookups_at_once` (5 s;
+  its bounded case was cut, its unlimited one not).
+- `test_durable_jobs_adversarial.py`:
+  `test_independent_heartbeat_prevents_reclaim_during_blocked_effect` (three of 1 s) and
+  `test_factory_closes_existing_sse_before_waiting_for_http_drain` (3 s).
+- `test_es_ledger_claims.py`: `test_projection_lease_prevents_rollover_between_concurrent_creates`
+  (2 s; after the pause its follower had already finished).
+- `test_reports_routes.py`: `test_summary_single_flight_second_request_is_409` (5 s).
+- `test_round12_agg_final_fixes.py`: `test_a_windowed_read_never_queues_behind_an_all_time_read`
+  (2 s).
+- `test_round16_security.py`: `test_b23_one_code_redeemed_twice_concurrently_signs_in_once` (a 5 s
+  barrier, both cases).
+- `test_round16_wp01_foundations.py`:
+  `test_publish_many_delivers_one_frame_with_one_id_to_a_subscriber_on_all_topics` (0.5 and 0.3 s;
+  it hangs, below).
+- `test_round16_xfb_crosscut.py`:
+  `test_a_full_run_with_automation_and_notify_finishes_without_deadlock` (5 s).
+- `test_round3_wave1_sse.py`: `test_heartbeat_emitted_on_idle` (3 s).
+
+From the second pass, limits the tests set on product code, and thread waits:
+
+- `test_chat_tools_entity_review.py`:
+  `test_a_fan_out_source_that_times_out_is_still_audited_with_its_query` (a 3 s tool limit, 1 s
+  a source), `test_a_busy_address_in_a_fan_out_keeps_every_source` (4 s, 2 s a source) and
+  `test_a_wide_fan_out_writes_one_row_per_source` (the fan-out's own 8 s a source).
+- `test_round3_wave5_isolation.py`: `test_investigation_timeout_accounts_partial_ledger_cost` and
+  `test_stale_nrt_ledger_total_never_erases_current_run_cost` (a 1 s investigation cap that their
+  first call must finish inside).
+- `test_durable_jobs_adversarial.py`:
+  `test_factory_http_mutation_gate_drains_and_recovery_paths_stay_bounded` (the gate's 2 s
+  `wait_drained`).
+- `test_chat_round12_fixes.py`: `test_an_evicted_conversation_is_cleaned_up_off_the_turn_path`
+  (`cancel_all(timeout=5)`, then a 0.05 s drain that must find nothing left).
+- `test_routes_logs_explore.py`: `test_context_checks_its_parameters_and_writes_event_viewed` and
+  `test_a_turned_off_source_is_searched_when_the_query_names_it` (the explorer route's own 8 s).
+- Thread waits: `test_round16_security.py::test_b18_a_request_is_answered_while_ten_logins_hash`
+  (2 s), `test_export_archive.py::test_cancelled_blocking_writer_finishes_before_archive_unlink`
+  (1 and 2 s),
+  `test_round21_selection_perf.py::test_cancelled_request_keeps_its_slot_until_the_thread_returns`
+  (5 s) and `test_source_key_posture.py::test_reset_cancels_a_refresher_running_on_another_thread`
+  (5 s).
+
+Clock windows:
+
+- `test_chat_turn_authority.py`:
+  `test_a_token_expiring_during_admission_keeps_the_turn_bound_to_its_sign_in` authenticates 3 s
+  before the token expires.
+- `test_chat_engine_loop.py::test_turn_timeout_stops_new_steps`: its first lookup batch must start
+  inside the turn's 0.01 s.
+- `test_provider_circuit_breaker.py`: the seven that check a key is open after it tripped, on
+  `_fast()`'s open wait, a draw between 0 and 1 s:
+  `test_an_open_breaker_routes_to_needs_human_and_never_closes`,
+  `test_open_completion_key_writes_zero_usage_rows_and_one_transition`,
+  `test_open_embedding_key_returns_fallback_vectors_and_never_raises`,
+  `test_a_partial_per_role_failure_regime_opens_only_the_failing_role`,
+  `test_an_operator_defined_role_keys_like_any_other`,
+  `test_an_immediate_trip_class_opens_the_coarse_key_across_every_role` and
+  `test_a_model_test_bypasses_the_breaker_so_a_fixed_key_is_verifiable`.
+- `test_round16_wp06_performance.py::test_the_loop_lag_gauge_rises_with_a_blocking_coroutine`: a
+  calm worst lag under 200 ms.
+- `test_routes_health.py::test_two_reads_within_five_seconds_build_one_reading`: the reading's 5 s.
+
+**What was left, and why.**
+
+- `test_round16_xfdemo.py::test_a_run_without_a_readable_start_or_cap_never_waits` (4 cases): with
+  5.6 to 6.2 s of collections at the start of its 5 s `wait_for`, all four pass on the old
+  signature. The Demo provider answers within a pass of the loop, so no pause can end the wait.
+- The other 103 measured the same way, among them 32 Logs explorer cases (`tests/explore_support.py`
+  gives each source read 5 s; the in-memory reads never suspend) and one that reads nothing, the
+  seven fan-outs of `test_engine_extractions.py` (0.05 to 8 s), the gateway's rolled-up calls, the
+  provider-entered waits of the other chat turn cases, the realtime frame reads, the step and tool
+  limits of `test_chat_engine_loop.py` and `test_chat_engine_unlimited.py`, and the sleeps the chat
+  budget, Stop and Logs supersede cases wait out.
+- The breaker cases keep a risk the fixture does not remove: their open wait is a draw over 0 to
+  1 s, and a draw shorter than the time from the trip to the check half-opens the key with no pause
+  at all. `test_the_completion_and_embedding_channels_are_independent` pins the draw at its upper
+  bound for that reason; doing the same in the seven would lengthen their window, which this track
+  does not do.
+- Three of the thread waits took the fixture although the plugin's thread mode did not fail them
+  (`test_export_archive.py`, `test_round21_selection_perf.py`, `test_source_key_posture.py`). Their
+  window is the few milliseconds between a thread starting its wait and the test releasing it, and
+  the plugin's collections, on a thread the waiting one started, began after it. A collection that
+  starts inside that window and outlasts the limit fails them, and a thread's wait has no check like
+  `wait_for`'s.
+- Limits the product sets by default and the tests leave alone were not swept. Some are short: the
+  runtime health probes (1 to 3 s), a source page part (2 s), the case and Logs event reads (8 s),
+  the Logs explorer route (8 s for a search). The three cases the second pass cut at one of them are
+  in the list above.
+
+**A hang.** Under the pause,
+`test_publish_many_delivers_one_frame_with_one_id_to_a_subscriber_on_all_topics` did not fail: it
+hung, the loop idle in `select`, until stopped. Its second `_collect` expects its 0.3 s to run out
+after one frame. With the pause, that timer and the frame fall on one pass, the event bus's own
+`wait_for` around `sub.drain()` returns the frame and drops the cancellation (a Python 3.11
+behaviour, gone in 3.12), and the collector's `async for` goes on waiting through 60 s heartbeats it
+skips while its caller waits for it to end. A dump of the tasks 12 s in showed the collector's task
+cancelling but still waiting on the generator, and the bus's `drain` pending. With the fixture it
+passes.
+
+**Fail before and pass after.** All 22 cases the first pass failed or hung and all 16 of the
+second pass pass on the new signature under the same plugin, and so do the targeted ones. The pause
+is the collections' time: over the 10,000,000 lists on the old signature (on a shared machine under
+load, so longer than their count times 0.8 s), over the test's own objects on the new.
+
+| Case | Old signature | New signature |
+|---|---|---|
+| heartbeat during a blocked job effect, three 1 s waits | 2.5 to 2.6 s at each, `TimeoutError` | passes, 0.0 s at each |
+| factory reset closes the open event stream first, 3 s | 4.1 to 4.5 s, `TimeoutError` | passes, 0.0 s |
+| factory mutation gate drain, the gate's 2 s `wait_drained` | 4.1 s in it, `TimeoutError` | passes, 0.0 s |
+| admin revoke-all stops a turn mid call, 5 s | 7.5 and 7.7 s, `TimeoutError` at the wait after the stop | passes, 0.001 s at each |
+| `cancel_all` right after a turn starts, 2 s | 3.5 s, `TimeoutError` | passes, 0.0 s |
+| idle heartbeat frame, 3 s | 4.2 s, `TimeoutError` | passes, 0.0 s |
+| one code redeemed twice, a 5 s barrier, both cases | 9.0 to 10.2 s, `TimeoutError` | passes, 0.02 to 0.03 s |
+| health while ten logins hash, threads waiting 2 s | 3.5 to 13.3 s beside them, fails "the health check waited for a login's PBKDF2" | passes, 0.01 to 0.17 s |
+| token 3 s before it expires | 3.9 s at the second `require_auth`, 401 | passes, 0.05 s |
+| breaker open after a trip, seven cases | 1.6 to 1.8 s at the check, 7 of 7 fail | 7 pass, 0.0 to 0.04 s |
+| the turn's 0.01 s before its first batch | 0.92 s in the first call, the batch skipped | passes, 0.001 s |
+| Health reading inside 5 s | 8.7 s at the third read, built twice | passes, 1.1 s |
+| loop lag gauge, calm worst under 200 ms | 1.2 s in the first sleep, fails | passes, 0.0 s |
+| publish-many collector, 0.3 s | 0.9 s at its second wait, hangs | passes, 0.0 s |
+
+**File runs.** Each of the 22 files in full, alone, without the plugin: 623 passed, none failed or
+skipped. All 22 in one process after `test_hunt_corpus.py` and `test_poller_volume.py`: 644 passed
+and 1 skipped (the poller's 1,000,000 an hour case), in 189 s. There, with the probe from 10.1, the
+46 new cases saw one full collection in their test bodies (0.0 s), and the 59 cases with the
+fixture five (median 0.05 s, longest 0.10 s), against 25 in the other cases' bodies, median 0.50 s
+and longest 2.20 s.
+
+**Cost.** Each of the 46 cases collects the session heap once in its setup: 46 collections in that
+run, median 0.31 s, longest 0.52 s, 15 s in all, over a heap that held 0.69 million objects at the
+run's end. In a
+full run, at section 10's median full collection of 1.76 s after its fixes, they can add about 80 s;
+less in practice, as each forced collection also resets the count that starts the next automatic
+one. Not measured over a full run. The 104 functions a pause cannot cut took no fixture, so they
+add nothing.
