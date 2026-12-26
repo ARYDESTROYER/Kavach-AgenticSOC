@@ -342,19 +342,6 @@ compatibility names.
 **Required change:** none; save the abuse.ch key in `.env` (`TLSOC_ABUSECH_AUTH_KEY`) to keep it
 across restarts.
 
-### A revision does not cover a source demoted or deleted elsewhere
-
-A source page's saves, the Sources list's switches and bulk actions and the setup wizard's
-**Make primary** send the revision of the source as they read it, so a change someone else saved
-meanwhile is refused. Two changes made elsewhere leave nothing to refuse. Making another source
-primary leaves the old primary's revision as it was, so a list or page save of the old primary
-built on a reading from before that change is accepted with the primary flag it read, and the old
-source becomes primary again. A save with a revision for a source someone else deleted creates
-that source again.
-
-**Required change:** none; reload the Sources list before changing a source when others may be
-changing which source is primary or removing sources.
-
 ### Starting a runbook in trial
 
 Start runbook starts a runbook's published version and says which version is in trial; the trial
