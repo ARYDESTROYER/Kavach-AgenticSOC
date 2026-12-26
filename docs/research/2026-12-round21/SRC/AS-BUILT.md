@@ -1402,3 +1402,22 @@ I47 to I51) were built on `r21/p6-src` from `da99f84c`: `c2467673` (I47 and I48,
   or page save built on the reading from before the change carries a revision that still matches
   and writes the old floor back. Giving the tuned source a fresh `updated_at` in the same write, as
   I47 does for a demoted source, would close it.
+
+### I47 to I51, second round (NP-SRC-V1-1, 2026-12-26)
+
+The verifier found I47 to I51 fixed and one new minor problem, which `3ea088a5` fixes.
+
+* **NP-SRC-V1-1, the refused Save mappings alert was out of view** (`add/AddSourceSteps.tsx`). Save
+  mappings sits at the bottom of Check delivery and the flow's alert at the top of the step, so a
+  refusal set the alert where the person could not see it, focus stayed on the page and no toast
+  was shown; the next visible action, Done, closed the flow without the mappings. Each failure the
+  flow now shows (a refused or failed Save source, a refused Save mappings) scrolls the alert into
+  view (`block: 'nearest'`, with a 1rem scroll margin) and moves focus to it (`tabIndex={-1}`, as the
+  step heading takes focus). The effect runs on a count, not on the sentence, so a second refusal
+  with the same sentence brings it back again. Tests (`AddSourceFlow.test.tsx`): a refused Save
+  mappings focuses the alert and scrolls it into view, twice in a row; the refused Save source of a
+  removed source focuses the alert. Both fail on `2b459602`, and keying the effect on the sentence
+  fails the second refusal. Browser, on an own seeded Demo with Demo Mode off and a new Generic
+  Webhook source that someone else renamed: on `2b459602` the alert measured 105 px above the step's
+  scroll view with focus on the page; with the fix it measured 16 px inside the view's top edge with
+  focus on the alert, after the first and the second refusal. No entry bytes (the flow is lazy).
