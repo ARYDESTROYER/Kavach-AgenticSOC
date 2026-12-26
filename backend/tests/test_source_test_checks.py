@@ -799,7 +799,9 @@ async def test_stalled_cluster_hits_the_deadline(es, monkeypatch) -> None:
     assert c21.status == "fail"
 
 
-async def test_five_feed_run_is_fast(es) -> None:
+async def test_five_feed_run_is_fast(earlier_heap_frozen, es) -> None:
+    """Every group of a five feed run on the fake within 3 s (sources SPEC, acceptance 6); the
+    collector's time over the earlier tests' heap is not the run's (``earlier_heap_frozen``)."""
     import time
 
     feeds = [{"pattern": "logs-app-*", "role": "events", "id": f"f{i}"} for i in range(5)]

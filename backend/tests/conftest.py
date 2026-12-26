@@ -220,6 +220,32 @@ def _steady_source_test_deadlines(request: pytest.FixtureRequest, monkeypatch: p
     monkeypatch.setattr(source_test, "SLOW_CALL_S", STEADY_SOURCE_TEST_DEADLINE_S)
 
 
+@pytest.fixture
+def earlier_heap_frozen():
+    """A wall-clock bound pays for the collector over the test's own objects only (Round 21).
+
+    The suite runs in one process, and the heap the earlier tests leave grows through a full
+    run (in one here, about 1.2 million tracked objects after 500 tests and 6 million from 9,500
+    on), so each full garbage collection holds the process longer as the run goes on: on four
+    shared CPUs about 1 s early on, 6.5 s inside the poller volume case half way through, and up
+    to 9 s later. A test that bounds how long its own work takes failed when one landed inside
+    the bound: the poller's tick 2 read 8.38 s against 8 s on CI, 5.4 s of it outside the
+    poller's stages (pull request 166, 26 December). The product never carries that heap. So
+    this collects it once and freezes it (``gc.freeze``): the collector still runs during the
+    test, over what the test allocates, as it does in the product, and never over the tests
+    before. Unfrozen afterwards, so that heap is collected again. Request it before the fixtures
+    whose objects the test measures (``app_state``), so they are not frozen with the earlier
+    heap."""
+    import gc
+
+    gc.collect()
+    gc.freeze()
+    try:
+        yield
+    finally:
+        gc.unfreeze()
+
+
 @pytest.fixture(autouse=True)
 def _fresh_source_read_limiter():
     """Autouse: every test starts with full per-source read buckets (Round 20, LOGS SPEC 4.4).
