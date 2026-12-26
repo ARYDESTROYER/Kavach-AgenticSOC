@@ -78,7 +78,7 @@ def _p95(samples: list[float]) -> float:
     return ordered[max(0, int(round(0.95 * len(ordered))) - 1)]
 
 
-def test_single_selection_under_bound() -> None:
+def test_single_selection_under_bound(earlier_heap_frozen) -> None:
     """Rules and B, C and D's code path together (``select_all``), timed on this process's CPU
     time so that other work on a shared runner does not count; the best of three rounds."""
     entries = _catalogue()
@@ -111,7 +111,7 @@ def _cases(n: int) -> list[Case]:
     return out
 
 
-def test_compare_500_under_bound() -> None:
+def test_compare_500_under_bound(earlier_heap_frozen) -> None:
     entries = _catalogue()
     cases = _cases(500)
     start = time.process_time()
@@ -130,7 +130,7 @@ class _Cases:
 
 
 @pytest.mark.asyncio
-async def test_preview_does_not_hold_the_event_loop(app_state) -> None:
+async def test_preview_does_not_hold_the_event_loop(earlier_heap_frozen, app_state) -> None:
     cases = _cases(500)
     prefs = app_state.prefs.model_copy(update={"runbooks": app_state.prefs.runbooks.model_copy(update={
         "selection": RunbookSelectionConfig(mode="scored")})})
