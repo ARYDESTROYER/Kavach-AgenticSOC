@@ -138,7 +138,15 @@ async def test_me_with_nobody_signed_in_shows_no_figure_and_no_me_chip() -> None
 # --------------------------------------------------------------------------- #
 # 4. Demo numbering under every reset period
 # --------------------------------------------------------------------------- #
-async def _demo_numbers(period: str, template: str, history_days: int) -> list[str]:
+async def _demo_cases(period: str, template: str, history_days: int, *,
+                     seeded_at: datetime | None = None) -> list[Any]:
+    """The seeded Demo's cases under a case number format.
+
+    ``seeded_at`` pins the clock the Demo seed reads (``app.utils.now_utc``, which
+    ``enable_demo`` imports when it runs) for the seed only, so a case that depends on
+    where the seeded history falls in the calendar reads the same on every run date.
+    """
+    import app.utils as utils
     from app.config import Secrets
     from app.es.fake import InMemoryESClient
     from app.llm.providers import MockProvider
@@ -152,11 +160,21 @@ async def _demo_numbers(period: str, template: str, history_days: int) -> list[s
     try:
         fmt = state.prefs.case_id_format.model_copy(update={"reset_period": period, "template": template})
         await state.update_prefs(state.prefs.model_copy(update={"setup_complete": True, "case_id_format": fmt}))
-        await state.enable_demo(mode="seeded", seed=1337, history_days=history_days)
+        real_now = utils.now_utc
+        if seeded_at is not None:
+            utils.now_utc = lambda: seeded_at
+        try:
+            await state.enable_demo(mode="seeded", seed=1337, history_days=history_days)
+        finally:
+            utils.now_utc = real_now
         cases, _ = await state.cases.list(limit=2000)
-        return [c.case_number for c in cases]
+        return list(cases)
     finally:
         await state.shutdown()
+
+
+async def _demo_numbers(period: str, template: str, history_days: int) -> list[str]:
+    return [c.case_number for c in await _demo_cases(period, template, history_days)]
 
 
 @pytest.mark.parametrize(("period", "template", "days"), [
@@ -173,13 +191,27 @@ async def test_demo_seeding_never_repeats_a_number_under_any_reset_period(period
     assert not repeated, repeated
 
 
-async def test_demo_numbers_keep_each_cases_own_date() -> None:
-    numbers = await _demo_numbers("calendar_year", "{prefix}-{year}-{seq:04d}", 365)
-    years = {n.split("-")[1] for n in numbers}
-    # The seeded year reaches back past January 1 at any date; each case keeps its own
-    # creation year in the number while the sequence runs on across the boundary.
-    assert len(years) == 2, years
+@pytest.mark.parametrize("seeded_at", [
+    datetime(2026, 6, 30, 1, 17, tzinfo=timezone.utc),
+    # The last days of December: the seeded history (at most 60 cases, the oldest about
+    # 358 days back) can stay inside one year, which is why this case pins the clock.
+    datetime(2026, 12, 26, 1, 17, tzinfo=timezone.utc),
+    datetime(2027, 1, 15, 1, 17, tzinfo=timezone.utc),
+])
+async def test_demo_numbers_keep_each_cases_own_date(seeded_at: datetime) -> None:
+    cases = await _demo_cases("calendar_year", "{prefix}-{year}-{seq:04d}", 365, seeded_at=seeded_at)
+    numbers = [c.case_number for c in cases]
+    assert numbers and all(numbers)
+    # Each case keeps its own creation year (UTC) in the number ...
+    for case in cases:
+        created = datetime.fromisoformat(str(case.created_at).replace("Z", "+00:00")).astimezone(timezone.utc)
+        assert case.case_number.split("-")[1] == str(created.year), (case.case_number, case.created_at)
+    # ... while the sequence runs on across a year boundary without a repeat.
     assert len({n.split("-")[2] for n in numbers}) == len(numbers)
+    years = {n.split("-")[1] for n in numbers}
+    if seeded_at.month != 12:
+        # Seeded in mid-year or January, the history crosses 1 January.
+        assert {str(seeded_at.year - 1), str(seeded_at.year)} <= years, years
 
 
 
