@@ -17340,3 +17340,34 @@
 - Tests: check_docs (103 pages), check_version with and without the testing channel, build_release_notes --check (4 releases) and build_app_knowledge --check (1,609 chunks) pass; the 33 record and docs test files (docs, release, whats_new, records, changelog, journal, known_limit and version, with test_app_knowledge, test_shipped_content_portable and test_round21_int_seams) 1,016 passed and 7 skipped; ruff fatal clean; the dash check over the diff and the commit messages and a search for local paths, addresses and email addresses print nothing; the spine diff against dfbcd6bf is empty. No code changed, so no fail-before applies.
 - Status: done, not pushed. Rules stays the only method that can be chosen, and no record says otherwise.
 - Next: Rulings on INT section 18.10's items (NP-SRC-V2-1, the threshold tuner's severity_floor revision, NP-POLISH-V2-1, NP-POLISH-V2-2, the rest of NP-DOCS-V1-2, NP-DOCS-V2-1 to NP-DOCS-V2-3), the user's answer to the G1 question, then the push to pull request 166 and its CI once authorised.
+
+### 2026-12-26 13:45Z, records verifier (ruling I55), the I46 to I54 records checked against code, tests, figures and the verifier record
+- Context: Adversarial read only check of the I55 records on claude/round21 at ba5877d3, eight commits after 0748e6ca. Reviewed over da99f84c..HEAD: CHANGELOG, known limitations, the 0.2.2 page, the API reference, ROADMAP section M, AGENTS, HANDOFF, the round README, the Journal and INT sections 3, 17 and 18, beside the SRC, FIX and KGD notes.
+- Did:
+  - Checked every I47 to I51 claim against the upsert route, the refusal module and the Sources list, source page, Configuration tab and Add flow.
+  - Checked the I54 claims against source_test.py C8, pull.md, compatibility.md, INSTALL Path D and the Compose file.
+  - Checked V-CON-2 and REC-V4-1 against the axe options in check-guides.mjs and measure-smoothness.mjs.
+  - Checked the figures against INT 18.6 and 18.9, and the pull request, CI and remote refs with gh api and ls-remote.
+  - Compared the copied src and polish verdicts and the Journal entries with the workflow record.
+  - Results: REC-V4-1, REC-V4-2 and REC-V4-3 are fixed or noted. No record says a method other than Rules can be chosen. Every checked claim holds.
+  - Seven minor gaps:
+    - INT 17.9's third Records bullet still reads Done in part.
+    - The 0.2.2 page leaves out I50, which the 13:30Z entry says it carries.
+    - The CHANGELOG compatibility list omits the new revision a demoted source gets.
+    - "Five more tests" is five findings, eleven cases in six files.
+    - The sources page says Reload shows their changes for a removed source.
+    - HANDOFF's open list omits two of 18.10's src worker cases.
+    - The review that found REC-V4-1 to REC-V4-3 is recorded nowhere, and its id collides with 16.8's REC-V4.
+- Tests:
+  - All generator checks current: knowledge 1,609 chunks, release notes, key guides, hunt use cases. check_version, check_docs (103 pages), docs:check, check:types and the CI contract pass.
+  - Backend record and docs files with the upsert file: 1,034 passed, 7 skipped.
+  - Ruff fatal clean. Spine diff empty. The dash check over the diff and commit messages prints nothing. Identity and trailers are on all eight commits.
+- Status: done; I55 partly met, every gap minor; no code or record changed by this check.
+- Next: The records owner applies the seven fixes in the records. The docs edit to the sources page makes the corpus stale, so the merge step regenerates it. Then the push to pull request 166 once authorised.
+
+### 2026-12-26 13:54Z, records fixer (ruling I55), the I55 records review's seven gaps fixed
+- Context: The records verifier found every I46 to I54 claim it checked true and seven minor gaps (NP-REC-I55-1 to NP-REC-I55-7) in the I55 records on ba5877d3.
+- Did: INT section 17.9's third Records bullet ends Done under I55 (the known limitation is gone, not narrowed), and its I46 item, the 0.2.2 page's backend evidence and ROADMAP section M's December Demo line count the clock sweep as five findings over eleven test cases in six files (NP-REC-I55-1, NP-REC-I55-4). The 0.2.2 page's source saves line says the list keeps its own saves, so Make primary confirmed after the row's own switch has saved is accepted, which makes the 13:30Z entry's claim true; the AGENTS Round 21 bullet reads refused too (I47 to I49), and the list's own saves no longer refused as someone else's change (I50) (NP-REC-I55-2). The CHANGELOG compatibility list says a demoted source gets a new updated_at, so a later save carrying its earlier revision answers 409 source_changed where it was accepted before (NP-REC-I55-3). The sources page says Reload for a removed source shows that it is gone, as the Configuration tab does (NP-REC-I55-5). HANDOFF's open list names PUT /api/settings stamping no revision and the setup wizard's own Add flow not taking demoted (NP-REC-I55-6). INT section 17.10 records the second review of the I45 records and its REC-V4-1 to REC-V4-3, distinct from section 16.8's REC-V4, and section 18.12 records this review (NP-REC-I55-7). Regenerated the knowledge corpus in its own commit: four chunks changed, still 1,609. No code changed, so no fail-before applies.
+- Tests: check_version consistent with and without the testing channel (app 0.2.2, docs 0.2); check_docs passed (103 pages); npm run docs:check consistent; check:types without drift; build_app_knowledge (1,609 chunks, the five breadcrumb warnings), build_release_notes, build_key_guides and build_hunt_usecases --check current; the CI contract passed (3 workflows, 3 Dockerfiles); the 30 record and docs test files with test_app_knowledge, test_shipped_content_portable, test_round21_int_seams and test_source_upsert_atomic (test_docs_hidden_characters among them) 1,034 passed and 7 skipped; ruff fatal clean; the spine diff against dfbcd6bf empty; the dash check over the diff and the commit messages empty.
+- Status: done, not pushed. Rules stays the only method that can be chosen, and no record says otherwise.
+- Next: Rulings on INT section 18.10's items, then the push to pull request 166 and its CI once authorised.
