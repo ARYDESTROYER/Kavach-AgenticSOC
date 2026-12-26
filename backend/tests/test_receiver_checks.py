@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import socket
+import time
 from typing import Any
 
 import pytest
@@ -147,6 +148,76 @@ async def test_syslog_listener_stays_bound_and_self_check() -> None:
     assert not task2.done() and receiver._transport is not None
     await receiver.stop()
     await asyncio.wait_for(task2, 1)
+
+
+@pytest.mark.allow_network
+@pytest.mark.parametrize("pause_at", ["after_the_send", "in_the_first_read"])
+async def test_a_pause_after_the_send_still_finds_the_datagram(monkeypatch: pytest.MonkeyPatch,
+                                                               pause_at: str) -> None:
+    """I66: the UDP self check looks for its datagram once more after its 1 s passes.
+
+    A pause of the whole process (a full garbage collection, a loaded host) longer than the
+    wait, right after the send, used to report a datagram that had arrived as not received:
+    the check tested its deadline before it looked. ``after_the_send`` holds the loop in the
+    first callback after the send, ``in_the_first_read`` inside the first look."""
+    port = _free_port()
+
+    async def emit(events: list[Any]) -> None:
+        raise AssertionError("the check datagram is never emitted")
+
+    receiver = SyslogReceiver(config={"bind_host": "127.0.0.1", "port": port, "protocol": "udp"},
+                              connector_id="r1")
+    task = asyncio.create_task(receiver.start(emit, Preferences()))
+    for _ in range(100):
+        if (receiver_status.get("r1") or {}).get("state") == "listening":
+            break
+        await asyncio.sleep(0.01)
+    assert receiver_status.get("r1")["state"] == "listening"
+    pauses: list[str] = []
+
+    def hold_the_process() -> None:
+        pauses.append(pause_at)
+        time.sleep(1.2)  # longer than the check's 1 s wait
+
+    if pause_at == "after_the_send":
+        real_nonce = receiver_status.nonce
+
+        def nonce_then_pause() -> str:
+            if not pauses:  # the send reads the nonce; the pause lands on the next pass
+                asyncio.get_running_loop().call_soon(hold_the_process)
+            return real_nonce()
+
+        monkeypatch.setattr(receiver_status, "nonce", nonce_then_pause)
+    else:
+        real_read = receiver_status.check_seen_since
+
+        def paused_read(source_id: str, since: float) -> bool:
+            if not pauses:
+                hold_the_process()
+            return real_read(source_id, since)
+
+        monkeypatch.setattr(receiver_status, "check_seen_since", paused_read)
+    try:
+        check = await rt.run_receiver(_State(), _target("syslog", {"bind_host": "127.0.0.1", "port": port,
+                                                                    "protocol": "udp"}), only="R4")
+    finally:
+        await receiver.stop()
+        await asyncio.wait_for(task, 1)
+    assert pauses == [pause_at]
+    assert check.checks[0].status == "pass", check.checks[0].summary
+
+
+@pytest.mark.allow_network
+async def test_an_unanswered_datagram_is_reported_after_the_one_second_wait() -> None:
+    """I66: the wait for the datagram is still 1 s; nothing listening reads as not answered."""
+    port = _free_port()
+    receiver_status.mark_listening("r1", f"UDP 127.0.0.1:{port}")
+    started = time.monotonic()
+    out = await rt.run_receiver(_State(), _target("syslog", {"bind_host": "127.0.0.1", "port": port,
+                                                              "protocol": "udp"}), only="R4")
+    assert time.monotonic() - started >= 1.0
+    assert out.checks[0].status == "fail"
+    assert out.checks[0].summary == "The listener did not answer a test from this backend."
 
 
 @pytest.mark.allow_network
