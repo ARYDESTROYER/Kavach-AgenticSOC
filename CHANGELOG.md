@@ -223,16 +223,21 @@ mapping extension on Elasticsearch.
   offers **Clear**; nothing rewrites the stored pair. A severity value too large for a number
   answers `422`, never `500`.
 
-- **The source page's saves** (Round 21, integration rulings I19, I20, I30, I31, I34; Round 19
-  behaviour). Straight after a save the page reads the source the save returned, so **Unsaved
+- **The source page's saves** (Round 21, integration rulings I19, I20, I30, I31, I34, I41; Round
+  19 behaviour). Straight after a save the page reads the source the save returned, so **Unsaved
   changes**, the leave guard and the next save read it too, and the Sources list shows the saved
   source before its reload lands. A Configuration save sends the revision its draft started
   from, so a change someone else saved meanwhile is refused with the existing alert instead of
   being overwritten; **Turn on**, **Turn off** and **Make primary** send the revision the page
   reads, carry their change into an edited draft, and a refusal saves nothing, says so and
-  reloads. The saved toast names the source by its saved name, and toasts and the tour offer no
-  longer cover the save bar. A parse preview by source id whose draft changes the type reads the
-  draft's type.
+  reloads. The Sources list's **Enabled** switches, **Make primary** from a row and the bulk
+  **Turn on** and **Turn off**, and the setup wizard's **Make primary**, send the revision of each
+  source as the list read it and are refused the same way: nothing is saved for that source, a
+  toast names it ("Someone changed this source after the list loaded, so nothing was saved") and
+  the list reloads, and a bulk action counts those refusals apart from its failures and names one.
+  The saved toast names the source by its saved name, and toasts and the tour offer no longer
+  cover the save bar. A parse preview by source id whose draft changes the type reads the draft's
+  type.
 
 - **Push normalisation in one pass** (Round 21, integration ruling I2). Each pushed record
   becomes its event in one pass, so a large webhook, HEC or object store payload no longer holds
