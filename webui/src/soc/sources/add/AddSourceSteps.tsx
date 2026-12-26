@@ -128,7 +128,8 @@ function alertShareWhy(state: TestRunState, feedId: string, role: FeedRole): str
 
 /**
  * What the flow's conflict alert says when a save is refused as `source_changed`: someone changed
- * the source after the flow opened it, or (ruling I48) removed it, which a save never undoes.
+ * the source after the flow opened or saved it, or (ruling I48) removed it, which a save never
+ * undoes.
  */
 function conflictSentence(removed: boolean): string {
   return removed
@@ -186,6 +187,9 @@ export function AddSourceSteps({
   const [forceDisabled, setForceDisabled] = React.useState(false);
   const [savedId, setSavedId] = React.useState<string | null>(null);
   const [savedResponse, setSavedResponse] = React.useState<{ sources?: SourceInstance[] }>({});
+  // Ruling I49: the source as this flow's own last save stored it, so Save mappings sends the
+  // revision that save returned and a change someone else saved since is refused.
+  const [savedSource, setSavedSource] = React.useState<SourceInstance | null>(null);
   const [deploymentAvailable, setDeploymentAvailable] = React.useState(false);
   const [runState, setRunState] = React.useState<TestRunState | null>(null);
   // Round 21: the preset a new source started from (a saved source shows its own, closed).
@@ -354,6 +358,7 @@ export function AddSourceSteps({
       } else {
         setSavedId(draft.id);
         setSavedResponse(response);
+        setSavedSource(response.sources?.find((s) => s.id === draft.id) ?? null);
         setStep('delivery');
       }
     } catch (error) {
@@ -744,7 +749,19 @@ export function AddSourceSteps({
           ) : null}
 
           {step === 'delivery' && savedId && manifest && draft ? (
-            <DeliveryStep sourceId={savedId} manifest={manifest} draft={draft} setDraft={setDraft} preset={preset} />
+            <DeliveryStep
+              sourceId={savedId}
+              manifest={manifest}
+              draft={draft}
+              setDraft={setDraft}
+              preset={preset}
+              saved={savedSource}
+              onMappingsSaved={(source) => {
+                setFailure(null);
+                if (source) setSavedSource(source);
+              }}
+              onRefused={(removed) => setFailure(conflictSentence(removed))}
+            />
           ) : null}
         </div>
       </div>
@@ -881,6 +898,9 @@ function DeliveryStep({
   draft,
   setDraft,
   preset,
+  saved,
+  onMappingsSaved,
+  onRefused,
 }: {
   sourceId: string;
   manifest: ConnectorManifest;
@@ -888,6 +908,12 @@ function DeliveryStep({
   setDraft: (next: SourceDraft) => void;
   /** A preset source: its sample starts the payload box (SRC SPEC 6.2). */
   preset?: ConnectorPreset | null;
+  /** Ruling I49: the source as the flow's own last save stored it (its revision guards Save mappings). */
+  saved: SourceInstance | null;
+  /** After Save mappings: the source that save stored (`null` when the answer did not carry it). */
+  onMappingsSaved: (source: SourceInstance | null) => void;
+  /** Save mappings refused as `source_changed`: the flow's conflict alert says so. */
+  onRefused: (removed: boolean) => void;
 }) {
   const t = useTimeFormat();
   const http = manifest.source_type === 'webhook' || manifest.source_type === 'hec';
@@ -942,12 +968,15 @@ function DeliveryStep({
   const saveMappings = async () => {
     setSavingMappings(true);
     try {
-      const sources = await api.listSources();
-      const existing = sources.sources.find((s) => s.id === sourceId) ?? null;
-      await saveDraft(draft, manifest, { existing });
+      // Ruling I49: built on the source as this flow's own last save stored it, never on one read
+      // just now, so a change someone else saved to it since is refused instead of written over.
+      const response = await saveDraft(draft, manifest, { existing: saved });
+      onMappingsSaved(response.sources?.find((s) => s.id === sourceId) ?? null);
       toast.success('Mappings saved');
     } catch (e) {
-      toast.error(sourceRefusal(e)?.message ?? 'The mappings could not be saved.');
+      const r = sourceRefusal(e);
+      if (r?.code === 'source_changed') onRefused(r.removed);
+      else toast.error(r?.message ?? 'The mappings could not be saved.');
     } finally {
       setSavingMappings(false);
     }
