@@ -977,18 +977,153 @@ against 3,975 s, come from two runs on a shared machine under different loads, s
 controlled comparison. In the poller volume case the only full collection was the fixture's own,
 in setup (1.66 s); tick 2 read 2.25 s with its stages 2.24 s.
 
-**What is left.** Other tests bound their own wall time at a few seconds and keep the same
-exposure: among them `test_chat_tools_round12_final.py` (2 s), `test_filter_grammar_compile.py`
-(0.5 s), `test_marker_normaliser.py` (2 and 3 s), `test_round16_xfdemo.py` (3 to 10 s),
-`test_round21_tour_prefs.py` (0.5 s), `test_round3_wave2b_netguard.py` (0.5 and 2 s),
-`test_routes_health.py` (3.5 s), `test_runbook_lookup_binding.py` (0.2 s),
-`test_runbook_lookups_exec.py` (2.5 s) and `test_runbook_model.py` (3 s); each can take
-`earlier_heap_frozen` the same way. `test_stalled_cluster_hits_the_deadline` needs its first search
-to start within 0.2 s of the group's start, so a pause in that window of a few milliseconds would
-leave no read to time out. In the product, the receiver self check (`engine/receiver_test.py`,
-UDP) waits 1 s for its own datagram and tests the deadline before it looks, so a pause of over a
-second right after the send reads as not received even when the datagram arrived. Two suite-wide
-measures are proposed, not made: a `gc.freeze()` after collection in `conftest.py` would take the
-1.2 million objects collection leaves out of every later full collection, two fifths to a half of
-each pause on the head; and the rest of the growth, 1.2 to 2.5 million objects by 7,500 tests, is
-not yet traced to its files. Neither has been measured over a full run.
+**What is left.** The tests that bound their own time on the clock now take `earlier_heap_frozen`
+(10.1), except those a pause cannot fail, those on a fake clock and those whose margin is far above
+any pause measured; the timeouts of `asyncio.wait_for` were not swept (10.1). In the product, the
+receiver self check (`engine/receiver_test.py`, UDP) waits 1 s for its own datagram and tests the
+deadline before it looks, so a pause of over a second right after the send reads as not received
+even when the datagram arrived. Two suite-wide measures are proposed, not made: a `gc.freeze()`
+after collection in `conftest.py` would take the 1.2 million objects collection leaves out of every
+later full collection, two fifths to a half of each pause on the head; and the rest of the growth,
+1.2 to 2.5 million objects by 7,500 tests, is not yet traced to its files. Neither has been measured
+over a full run.
+
+### 10.1 The other timed cases
+
+Track `r21/p6-ci2`, from `51ae43f4`. Test signatures only: no product change, no bound changed,
+no retry or skip added.
+
+**Which tests took the fixture.** 48 test functions (64 cases with their parameters) in 25 files
+now request `earlier_heap_frozen`, first in the signature, before `app_state`, `demo`, `box`, `es`
+or any other fixture whose objects the test times. From the list above (18 functions, 33 cases):
+
+- `test_chat_tools_round12_final.py`: `test_log_stats_runs_on_the_long_budget_and_reads_periods_together` (2 s).
+- `test_filter_grammar_compile.py`: `test_a_pathological_pattern_over_a_long_value_finishes_at_once` (0.5 s).
+- `test_marker_normaliser.py`: `test_pathological_nesting_terminates_without_a_marker` (2 s) and
+  `test_pathological_non_ascii_input_terminates` (3 s).
+- `test_round16_xfdemo.py`: `test_automatic_runs_and_calls_outside_a_run_never_wait` and
+  `test_chat_report_and_runbook_prompts_never_wait_even_inside_a_run` (5 s),
+  `test_the_pauses_of_one_run_stay_within_a_share_of_its_time_cap` (0.9 s),
+  `test_a_short_time_cap_never_turns_a_paced_demo_run_into_a_timeout` (3 s) and
+  `test_an_automatic_demo_run_never_waits` (10 s).
+- `test_round21_tour_prefs.py`: `test_a_long_seen_list_is_normalised_in_linear_time` (0.5 s).
+- `test_round3_wave2b_netguard.py`: `test_blocking_is_fast_not_a_timeout` (0.5 s) and
+  `test_real_keyless_dispatch_on_public_ip_fails_open_fast` (2 s).
+- `test_routes_health.py`: `test_a_hanging_dependency_is_an_unknown_within_three_and_a_half_seconds` (3.5 s).
+- `test_runbook_lookup_binding.py`: `test_a_long_filter_or_group_by_list_stops_at_the_issue_cap` (0.2 s).
+- `test_runbook_lookups_exec.py`: `test_loading_the_case_events_counts_against_the_lookup_bound`
+  (0.9 s) and `test_a_lookup_stranded_on_a_closed_loop_is_never_waited_for` (2.5 s).
+- `test_runbook_model.py`: `test_validation_of_hostile_text_is_fast` and
+  `test_parsing_hostile_lines_is_fast` (3 s).
+
+The sweep's other finds, upper bounds on `perf_counter`, `monotonic`, `time.time`, the loop's
+clock or `process_time` that the list did not name (30 functions, 31 cases):
+
+- `test_chat_engine_unlimited.py`: the three Stop cases (1 s) and
+  `test_bounded_mode_never_lets_one_call_outlast_the_question` (2 s).
+- `test_chat_starters_engine.py`: `test_a_slow_population_read_does_not_drop_the_population_families`
+  (the build's real 1.5 s), `test_a_population_read_past_the_build_bound_skips_only_its_families`
+  (its other families must answer inside their real 0.8 s) and
+  `test_a_background_reading_gives_way_to_a_build` (0.8 s, then 0.05 s).
+- `test_chat_starters_route.py`: the Demo and the 20,000 case replies (the best of three under 0.6 s).
+- `test_chat_followups.py`: `test_selection_is_bounded_whatever_the_header_and_the_turn_hold` (the
+  best of three under 0.05 s).
+- `test_round12_agg_final_fixes.py`: `test_a_slow_population_read_never_stalls_the_event_loop` (no
+  loop stall of 0.3 s).
+- `test_round16_wp06_performance.py`: `test_two_thousand_chunks_answer_in_under_50_ms_warm_on_sqlite`
+  (the best of 15).
+- `test_round16_xfb_crosscut.py` and `test_round16_investigation_registry.py`: the seven cases that
+  wait through their `_wait_for` (2 s on `monotonic`), among them the link write's 0.3 s.
+- `test_round21_selection_perf.py`: all three (a 20 ms 95th percentile on `process_time`, 10 s, and
+  no loop gap of 0.1 s).
+- `test_round21_selection_contract.py`: `test_pattern_glob_matches_case_insensitive_and_linear`
+  (0.05 s a shape) and `test_pattern_whole_catalogue_worst_case` (2 s and 0.02 s, best of three).
+- `test_runbook_governance.py`: the two reprojection waits (5 s).
+- `test_receivers_time_chain.py`: `test_fallback_clock_context` (5 s between the receipt stamp and now).
+- `test_investigator_logs_adapter.py`: `test_no_case_deadline_uses_the_lookup_time` (the deadline read
+  within 1 s of being set).
+- `test_provider_circuit_breaker.py`: `test_the_open_deadline_uses_full_jitter` (1 s of slack over
+  the jittered wait).
+- `test_source_test_checks.py`: `test_stalled_cluster_hits_the_deadline` (its first search inside
+  the group's 0.2 s, from the paragraph above).
+
+**What was left, and why.**
+
+- The nine functions (15 cases) in `test_runbook_model.py` that time through `_timed`, with `_fast`
+  and `_grows_linearly`: `_timed` already disables the collector for the timed call
+  (`gc.disable()`), so no automatic collection can run inside it, on `thread_time` or on the wall
+  clock, and nothing in `backend/app` calls `gc.collect()`. Measured below.
+- Lower bounds and brackets, which a pause only satisfies: `elapsed >= _STEP`, the running and
+  finish times of `test_a_seeded_demo_reinvestigate_is_running_while_it_waits`,
+  `test_rfc3164_gets_receipt_time`, `test_a_kind_list_fetched_before_the_window_end_is_read_again`
+  and `test_the_held_back_count_runs_at_most_once_per_five_minutes_per_feed`.
+- Bounds a pause only makes easier to meet: `test_no_sent_body_timeout_exceeds_the_call_deadline` (a
+  pause lowers the timeouts it sends), `test_a_wait_that_leaves_no_time_is_busy_at_once_and_read_scope_marks_the_record`,
+  the route file's `test_deadline_ends_with_skipped_checks` (a pause only skips more),
+  `test_a_family_that_raises_or_sleeps_is_skipped` (the evergreen cards come back whatever times
+  out) and `test_without_the_published_only_projection_no_reindex_is_asked`.
+- Fake or driven clocks: the chat fuse's `_LookupClock`, the starters route's `_monotonic`, the
+  metrics, runtime health and read limiter clocks, the circuit breaker's driven clock, and the
+  cases in `test_chat_turn_seen.py`, `test_release_discovery.py`, `test_rule_filter_feed_fields.py`
+  and `test_demo_native_sources.py`. The attach buffer's `_wall_clock` sets a fake clock 2 s ahead
+  of the wall clock; with it set 10 s behind instead, its file passes 102 of 102.
+- Margins far above any pause measured (12.2 s before section 10, 4.71 s after): the 60 s job waits
+  (`test_round14_bulk_close_job_reason.py`, `test_jobs_request_audit.py`, `test_audit_export.py`,
+  `test_job_artifact_permission.py`, `test_jobs_artifact_audit.py`), the Demo reports' 180 s, the
+  paced Reinvestigate's 30 s loop, the hunt reads' 20 s deadline, 60 s fresh sign-in windows, a
+  30 s code step and token lifetimes in days.
+- Not a bound: `test_the_telemetry_route_reads_each_store_once_and_caches` prints its time.
+- The timeouts of `asyncio.wait_for`, which are not a read of the clock in the test, were not
+  swept: 162 calls in 41 files, most of them a guard against a hang at 5 or 10 s, and 41 in 13
+  files at 2 s or less, counted where the timeout is on the call's line (16 in
+  `test_durable_jobs_adversarial.py`, 4 in `test_es_ledger_claims.py`).
+  One that expires fails its test the same way, so they share the exposure; where a changed case
+  also uses one (the 5 s and 10 s ones in `test_round16_xfdemo.py`), the fixture covers it.
+  `test_a_run_without_a_readable_start_or_cap_never_waits`, bounded only by a 5 s `wait_for`, is
+  left with them.
+
+**Fail before and pass after.** A scratch plugin (not committed) held 10,000,000 lists from the
+session's start (10.33 million tracked objects) and, at the first call in the test body of a
+function the measured code calls, ran full collections before that call, inside the bound. On the
+old signature each took 0.79 to 1.10 s; on the new one 0.0 s (up to 0.003 s in the chat tool case,
+and 0.08 to 0.14 s in the Demo client cases, which collect the Demo state the test builds after the
+freeze). The same plugin and count, old signature, then new:
+
+| Case | Collections | Old signature | New signature |
+|---|---|---|---|
+| marker normaliser, nesting (sync) | 4 | 3.45 s, fails `< 2.0` | passes |
+| marker normaliser, non-ASCII | 4 | 3.62 s, fails `< 3.0` | passes |
+| filter grammar, pathological pattern | 2 | 2.01 s, fails `< 0.5` | passes |
+| runbook model hostile text and lines, 11 cases | 4 each | 11 fail `< 3.0` (3.31 to 3.66 s of collections each) | 11 pass, 1 to 4 ms each |
+| chat `log_stats` with three periods (async) | 2 | 2.36 s, fails `< 2.0` | passes |
+| Demo pauses within the cap's share | 2 | 1.71 s, fails `< 0.9` | passes, 0.50 s |
+| Demo short time cap | 4 | 4.85 s, fails `< 3` | passes |
+| Demo never waits: four triggers, and the chat and report prompts | 6 | 5 of 5 fail (5.37 and 5.77 s against 5, the others at their 5 s `wait_for`) | 5 pass, 1 to 386 ms |
+| automatic Demo run | 11 | fails at its 10 s `wait_for` | passes, 2.05 s |
+| chat Stop while the provider is silent | 2 | 1.81 s, fails `< 1.0` | passes |
+| chat bounded mode | 3 | 2.85 s, fails `< 2.0` | passes, 0.51 s |
+| starters background reading gives way | 1 | 1.46 s, fails `< 0.8` | passes |
+| metrics population read, in its worker thread | 1 | a 0.99 s loop stall, fails `< 0.3` | passes |
+
+The `_timed` cases, with the same plugin set to let the measured code's own allocations start the
+full collections (the collector's long-lived total reset just before the call and its thresholds at
+100, 1 and 1): no collection ran inside `_timed` in any of its 15 cases. As a contrast, with
+`gc.disable()` made a no-op, full collections of 0.81 to 0.89 s ran inside it in three
+(`test_markdown_links_are_checked_in_linear_time`,
+`test_many_duplicate_phases_are_checked_in_linear_time` and
+`test_parse_frontmatter_stays_linear_on_long_legacy_documents`). They pass both ways: one
+collection of that size fits their 1 s and 2 s budgets, and the linear growth checks take the best
+of three.
+
+**File runs.** Each of the 25 files in full, alone, without the plugin: 1,570 passed, none failed
+or skipped. All 25 in one process after `test_hunt_corpus.py` and `test_poller_volume.py`: 1,591
+passed and 1 skipped (the poller's 1,000,000 an hour case, printed on demand), in 233 s. There, with
+a probe that logs every full collection, the 66 cases that run with the fixture saw 23 full
+collections in their test bodies, median 0.05 s and longest 0.44 s (the 20,000 case reply, over its
+own cases), against 41 in the other cases' bodies, median 0.47 s and longest 1.81 s.
+
+**Cost.** Each case with the fixture collects the session heap once in its setup: 66 collections
+in that run, median 0.39 s, 26 s in all, over a heap of up to 0.73 million objects. In a full run,
+where section 10 measured a median full collection of 1.76 s after its fixes, the 64 new cases can
+add up to about 2 minutes; less in practice, as each forced collection also resets the count that
+starts the next automatic one. Not measured over a full run.

@@ -380,7 +380,7 @@ class _SlowConnector:
         raise AssertionError("the aggregate answered")
 
 
-async def test_log_stats_runs_on_the_long_budget_and_reads_periods_together() -> None:
+async def test_log_stats_runs_on_the_long_budget_and_reads_periods_together(earlier_heap_frozen) -> None:
     assert LogStatsTool.timeout_s == 600
     conn = _SlowConnector(0.6)
     prefs = Preferences(chat_agent=ChatAgentConfig(tool_timeout_s=1))

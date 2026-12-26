@@ -543,7 +543,7 @@ def test_a_failed_probe_reopens_with_the_wait_doubled_and_capped() -> None:
     assert waits == [4.0, 5.0, 5.0, 5.0], waits
 
 
-def test_the_open_deadline_uses_full_jitter() -> None:
+def test_the_open_deadline_uses_full_jitter(earlier_heap_frozen) -> None:
     """AWS "Exponential Backoff And Jitter": uniform over [0, wait), not wait itself,
     so independently tripped keys do not resynchronise into a probe herd."""
     deadlines = set()

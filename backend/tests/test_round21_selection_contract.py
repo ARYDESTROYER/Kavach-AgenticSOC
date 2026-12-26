@@ -1102,7 +1102,7 @@ def _reference_glob(pattern: str, value: str) -> bool:
     return pi == len(p)
 
 
-def test_pattern_glob_matches_case_insensitive_and_linear() -> None:
+def test_pattern_glob_matches_case_insensitive_and_linear(earlier_heap_frozen) -> None:
     import random
     import time
 
@@ -1232,7 +1232,7 @@ def test_pattern_ranks_equal_to_exact_id() -> None:
     assert match(facts, (higher, pattern)).winner.id == "acme-b-exact"
 
 
-def test_pattern_whole_catalogue_worst_case() -> None:
+def test_pattern_whole_catalogue_worst_case(earlier_heap_frozen) -> None:
     import itertools
     import string
     import time

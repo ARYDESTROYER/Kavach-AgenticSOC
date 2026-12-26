@@ -364,7 +364,7 @@ def test_reading_health_writes_nothing_and_calls_nothing(monkeypatch: pytest.Mon
 # --------------------------------------------------------------------------- #
 # A20, A21: bounded reads and the shared reading
 # --------------------------------------------------------------------------- #
-def test_a_hanging_dependency_is_an_unknown_within_three_and_a_half_seconds() -> None:
+def test_a_hanging_dependency_is_an_unknown_within_three_and_a_half_seconds(earlier_heap_frozen) -> None:
     with TestClient(_app()) as c:
         state = _state(c)
 

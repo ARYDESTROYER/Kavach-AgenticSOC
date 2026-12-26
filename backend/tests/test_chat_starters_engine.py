@@ -1332,7 +1332,7 @@ async def test_a_context_failure_still_answers_with_the_static_set(app_state, mo
 # --------------------------------------------------------------------------- #
 @pytest.mark.real_starter_budgets
 async def test_a_slow_population_read_does_not_drop_the_population_families(
-        app_state, as_alice, monkeypatch) -> None:
+        earlier_heap_frozen, app_state, as_alice, monkeypatch) -> None:
     # The shared read is not part of a family's own 0.8 s (§3.13 "after the shared
     # population read"): a slow but successful read still yields needs_human and my_cases.
     now = datetime.now(UTC)
@@ -1358,7 +1358,7 @@ async def test_a_slow_population_read_does_not_drop_the_population_families(
 
 @pytest.mark.real_starter_budgets
 async def test_a_population_read_past_the_build_bound_skips_only_its_families(
-        app_state, as_alice, established, monkeypatch) -> None:
+        earlier_heap_frozen, app_state, as_alice, established, monkeypatch) -> None:
     now = datetime.now(UTC)
     await _seed(app_state, _case("e1", created=now - timedelta(minutes=50), status=CaseStatus.ESCALATED, risk=90))
 
@@ -1543,7 +1543,7 @@ async def test_a_reading_is_refreshed_in_the_background_while_starters_are_read(
     await cs.close_slow_signals(app_state)
 
 
-async def test_a_background_reading_gives_way_to_a_build(monkeypatch) -> None:
+async def test_a_background_reading_gives_way_to_a_build(earlier_heap_frozen, monkeypatch) -> None:
     memo = cs.SlowSignals()
     memo.active_builds = 1
     started = asyncio.get_running_loop().time()

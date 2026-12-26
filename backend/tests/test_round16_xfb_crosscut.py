@@ -261,7 +261,9 @@ async def test_the_demo_hitl_seed_holds_the_shared_case_lock(app_state, monkeypa
 # --------------------------------------------------------------------------- #
 # 1. Lock order: no send under the lock, no deadlock inside the signature lock
 # --------------------------------------------------------------------------- #
-async def test_automation_sends_before_the_case_lock_and_saves_under_it(app_state, monkeypatch) -> None:
+async def test_automation_sends_before_the_case_lock_and_saves_under_it(
+    earlier_heap_frozen, app_state, monkeypatch,
+) -> None:
     """A notify action runs while a person holds the case lock (its send never waits
     for the lock); only the save waits, and it lands once the person is done."""
     await app_state.cases.save(_needs_human())
@@ -294,7 +296,9 @@ async def test_automation_sends_before_the_case_lock_and_saves_under_it(app_stat
     assert [a["rule_id"] for a in stored.automation_actions] == ["notify-soc", "tag-auto"]
 
 
-async def test_the_notifier_sends_before_the_case_lock_and_saves_under_it(app_state, monkeypatch) -> None:
+async def test_the_notifier_sends_before_the_case_lock_and_saves_under_it(
+    earlier_heap_frozen, app_state, monkeypatch,
+) -> None:
     await app_state.cases.save(_needs_human())
     decided = await app_state.cases.get(CASE_ID)
     held_during_send: list[bool] = []
@@ -344,7 +348,9 @@ async def test_a_full_run_with_automation_and_notify_finishes_without_deadlock(
 # --------------------------------------------------------------------------- #
 # 1. The link write takes the case lock alone (link-write-waits-for-run)
 # --------------------------------------------------------------------------- #
-async def test_a_link_write_does_not_wait_for_a_run_on_the_linked_case(app_state, monkeypatch) -> None:
+async def test_a_link_write_does_not_wait_for_a_run_on_the_linked_case(
+    earlier_heap_frozen, app_state, monkeypatch,
+) -> None:
     """A run holds the signature lock for its whole life (the gate and every model
     call). The link write waits at most for one save, and the run's rebuild carries the
     links it finds when it re-reads the case."""
@@ -397,7 +403,9 @@ async def test_a_link_written_during_automations_read_and_save_survives(app_stat
 # --------------------------------------------------------------------------- #
 # 2. The event-detection re-entry names its candidate
 # --------------------------------------------------------------------------- #
-async def test_a_person_closes_a_detection_candidate_while_its_run_waits(app_state, monkeypatch) -> None:
+async def test_a_person_closes_a_detection_candidate_while_its_run_waits(
+    earlier_heap_frozen, app_state, monkeypatch,
+) -> None:
     """``_reenter_detections`` registers a candidate and runs it. A person closes the
     candidate while the run waits for a full gate: the run returns the closed case
     unchanged, the queued run showed on the case, and no second case is minted."""
