@@ -319,13 +319,8 @@ export const InvestigationPanel: React.FC<InvestigationPanelProps> = ({
             </h2>
             {/* A failed load says so below, with Retry: no count and no "Loads when opened". */}
             <span className="text-xs tabular-nums text-muted-foreground" data-testid="investigation-trace-counts">
-              {timeline
-                ? traceCountsText(spans)
-                : timelineLoading
-                  ? 'Loading…'
-                  : timelineError
-                    ? null
-                    : 'Loads when opened'}
+              {/* While the trace loads the body below holds the ring (Round 21, UIL L5). */}
+              {timeline ? traceCountsText(spans) : timelineLoading || timelineError ? null : 'Loads when opened'}
             </span>
             <div className="ml-auto flex flex-wrap items-center gap-2">
               {hasDecisionStep ? (

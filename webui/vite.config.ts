@@ -258,6 +258,35 @@ function chunkListPlugin(): Plugin {
   };
 }
 
+/**
+ * Round 21 (UIG1): keeps two modules in a chunk every page that uses them already loads,
+ * instead of chunks of their own whose names the entry's preload map would carry:
+ *
+ * - the system-row vocabulary (`soc/components/system-states.ts`) in the provenance tag's
+ *   chunk, which `soc/components/ProvenanceTag.tsx` re-exports it into;
+ * - the severity word (`soc/components/SeverityWord.tsx`) in the chunk of the other case fact
+ *   words (`badges`), which `soc/components/badges.tsx` re-exports it into. The severity
+ *   word reads `severityBand` from `badges`, so every page that draws it loads that chunk.
+ *
+ * Rollup drops a re-export edge to a module it can prove side-effect free, so each module
+ * would get its own chunk. Marking these modules as not tree-shaken keeps the edges: the
+ * entry gains no bytes, and the modules' code (all of it used) is unchanged.
+ */
+function lazyHomeEdgesPlugin(): Plugin {
+  const targets = new Set([
+    path.resolve(__dirname, 'src/soc/components/system-states.ts'),
+    path.resolve(__dirname, 'src/soc/components/SeverityWord.tsx'),
+  ]);
+  return {
+    name: 'lazy-home-edges',
+    apply: 'build',
+    transform(code, id) {
+      if (!targets.has(id)) return null;
+      return { code, map: null, moduleSideEffects: 'no-treeshake' };
+    },
+  };
+}
+
 function bundledDocumentationPlugin(): Plugin {
   return {
     name: 'tlsoc-bundled-documentation',
@@ -276,6 +305,7 @@ export default defineConfig({
     bundledDocumentationPlugin(),
     preloadClosurePlugin(),
     chunkListPlugin(),
+    lazyHomeEdgesPlugin(),
     react(),
   ],
   define: {

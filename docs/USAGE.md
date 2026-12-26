@@ -126,8 +126,8 @@ LIVE fan-out costs one store scan per refresh window.
 The AI-verdict FP rate, Resolved or closed and Auto-closed use the server posture rollup
 for the exact selected range. A range change keeps the last successful posture
 snapshot mounted while the superseded request is cancelled and the new window loads,
-so the dashboard never blanks; only a first load, with nothing yet to show, says
-`Loading …` on the tiles. Only a response whose echoed window still matches the
+so the dashboard never blanks; only a first load, with nothing yet to show, draws a
+quiet bar where each figure will be. Only a response whose echoed window still matches the
 selector is accepted; a slower earlier request cannot repaint those tiles beneath a new
 range.
 
@@ -211,6 +211,21 @@ data, Map fields and Review and save; a push source through Configure, Field map
 Review and save, then Check delivery. A feed's role (Alerts, Events or Ignore) is a required
 choice, with the suggested role pre-selected and its reason.
 
+Since 0.2.2 the catalogue lists **vendor presets** first: 16 named starting points for
+products (FortiGate, Check Point, Cisco ASA, Microsoft Defender XDR, Microsoft Entra ID,
+Amazon GuardDuty, AWS CloudTrail, Google Cloud audit logs, Azure resource and activity logs,
+Suricata, Zeek, Windows Security events in Elasticsearch, generic CEF and LEEF, ECS JSON over
+Kafka and HTTP log shippers) over the connectors that already ship (`GET /api/connectors`
+lists them on each manifest's `presets`).
+A preset fills in the connector, the message format, the field mapping and the severity ladder
+or severity values, shows the vendor's setup steps and a synthetic sample for the parse
+preview, and is remembered as `config.preset_id` when the source is created; nothing reads it
+to route or decide. Product names appear in text only, with category marks and a trademark
+notice, never a vendor logo. Where **Add source** is not offered (Demo Mode, or a viewer
+without `sources:manage`), **Browse connectors** opens the same catalogue read only. Each
+credential field also offers **Where do I find this?** where a key guide exists. See the Help
+Center's Vendor presets and Where to find source keys pages.
+
 - **Pull sources** (Elasticsearch / OpenSearch / Wazuh): supply the cluster URL,
   a **read-only** API key, an optional CA cert, and the **field mapping**
   (`data_view_pattern`, `time_field`, `source_ip_field`, `user_field`,
@@ -220,21 +235,28 @@ choice, with the suggested role pre-selected and its reason.
   / RabbitMQ / NATS / MQTT / Redis Streams / S3 / GCS / Azure Blob / file): supply
   the transport's auth + config (e.g. a webhook `auth_mode` + `token`, or a
   syslog `bind_host` / `port` / `protocol`).
-- **The severity ladder** (any source, the **Severity** section's *Severity ladder maximum*:
+- **The severity ladder** (any source without severity values, the **Severity** section's
+  *Severity ladder maximum*:
   the Add flow's Map fields step or the source's Configuration tab):
   `severity_scale_max` is the highest value this source can put in its `severity_field`.
   Every severity is then projected onto the canonical 0–100 scale as
   `min(100, max(0, raw / severity_scale_max × 100))` before it is banded — one number
   describes any native ladder, so no read path ever asks what product a source is.
-  **Declare it whenever the source does not rate severity on 0–100** (e.g. `10` for a
+  **Declare it whenever such a source does not rate severity on 0 to 100** (e.g. `10` for a
   0–10 ladder, `16` for a 0–16 rule level). Leave it blank and the number is read as-is
   on 0–100; a narrow ladder left undeclared reads roughly ten times too low on the case
-  severity chip, in the Noise-Reduction funnel and against a feed's `severity_floor`.
+  severity, in the Noise-Reduction funnel and against a feed's `severity_floor`.
+  A push source with severity values (`config.severity_value_map`) already reads on 0 to 100,
+  so it takes no ladder maximum: a request that would give a source both answers
+  `422 source_severity_map_invalid` (see [Severity values](sources/feeds-mapping.md#severity-values)).
   One connector ships a seeded default, applied only where you have declared nothing —
-  your own declaration always wins. A raw severity **above** the declared ceiling is
-  proof the declaration is wrong: the band clamps at 100, the case's `severity_source`
-  becomes `source_out_of_range` instead of `source_asserted`, and one log line names the
-  source, its ceiling and the offending value.
+  your own declaration always wins. On a pull source, a raw severity **above** the
+  declared ceiling is proof the declaration is wrong: the band clamps at 100, the case's
+  `severity_source` becomes `source_out_of_range` instead of `source_asserted`, and one
+  log line names the source, its ceiling and the offending value. A push source's
+  ceiling is applied once, when its receiver reads the record (since 0.2.2), so a raw
+  value above it is clamped there: its cases read `source_asserted` and no line is
+  logged.
 
 For encrypted Syslog, choose `protocol: tls`, mount the server certificate and key
 inside the backend container, and enter those container paths as `tls_cert_file` and
@@ -342,6 +364,21 @@ a push source has no Feeds or Fields tab:
   changes** in a side sheet, and a prompt before unsaved changes are left; read only in
   Demo Mode.
 - **History**: configuration changes, tests, key checks and polls, newest first.
+
+**Saving a source and someone else's change.** A Configuration save sends, as
+`expected_updated_at`, the revision of the source its draft started from, so a change someone
+else saved meanwhile is refused (`409 source_changed`) and nothing is overwritten; the tab keeps
+the edits until **Reload**, which shows the other change and drops them. The header's **Turn
+on**, **Turn off** and **Make primary** send the revision of the source the page reads and are
+refused the same way (nothing saved, a notice, the list loaded again); when one succeeds while
+the draft is edited, its change is carried into the draft, so a later Configuration save never
+undoes it. Straight after any save the page and the Sources list read the source the save
+returned until the list reload lands, so a second save in that window is not refused. The saved
+notice names the source by its saved name, and toasts stack above the save bar. The Sources
+list's **Enabled** switches, a row's **Make primary** and the bulk **Turn on** and **Turn off**
+send the revision of each source as the list read it and are refused the same way: nothing is
+saved for that source, a notice names it and the list loads again; a bulk action counts those
+refusals apart from its failures and names one.
 
 | Action | Endpoint |
 |---|---|
@@ -515,7 +552,7 @@ as it lands:
 | Connection | C1 URL, C2 Reach and TLS |
 | Identity and privileges | C3 Identity, C4 Privileges, C5 Cluster and version |
 | Indices and fields | C11 Field capabilities, C7 Time field, C6 Index resolution, C12 Entity coverage, C13 Mapping coverage |
-| Data and samples | C8 Freshness, C9 Ingestion lag, C10 Volume, C14 Alerts versus events, C15 Scope filters, C18 Sample events, C22 Reporting hosts, C23 Datasets |
+| Data and samples | C8 Freshness, C24 Future-dated events, C9 Ingestion lag, C10 Volume, C14 Alerts versus events, C15 Scope filters, C18 Sample events, C22 Reporting hosts, C23 Datasets |
 | Poll preview | C16 Poll preview, C17 Point in time and window, C21 Latency |
 
 A push source runs the receiver group instead: R1 Endpoint, R2 Authentication, R3 Signed
@@ -716,8 +753,8 @@ kill-chain order), **Activity** (the detection window and the case clock on two 
 with their own scales; **How this case was built** opens the six-stage story with Risk
 Assigned and Decision in a sheet, see §11), **Scope** (the values the case's events name,
 with counts, read after first paint only with `sources:read`) and **Related cases** (the
-triage read's `related` cases and the campaign). The header keeps the current values as
-chips; the Summary draws the instrument behind them and never repeats them as values),
+triage read's `related` cases and the campaign). The header keeps the current values;
+the Summary draws the instrument behind them and never repeats them as values),
 **Evidence**
 (`evidence`: **What happened**, entities, Threat context, related cases and the
 signature baseline), **AI investigation** (`investigation`: the AI assessment, the
@@ -1551,8 +1588,31 @@ runs one read-only query with values from the case, under the caller's own grant
 result is labelled "Collected automatically" and shown as untrusted data. **Start runbook**
 attaches another Published runbook by hand (`POST /api/cases/{case_id}/runbooks` with
 `{ "runbook_id": "...", "note": "..." }`), and the AI can suggest one or draft a step's note
-(each one gateway call, labelled "AI draft" until a person confirms it). Working a run needs
-`runbooks:run`; reading it needs `runbooks:read`.
+(each one gateway call, labelled "AI draft" until a person confirms it). A runbook whose next
+version is in trial starts its published version. Starting a runbook in trial that has no
+published version answers `409 runbook_state`: "Version 1 is in trial. It can be started on a
+case once it is published." to people who manage or publish runbooks, and "Only a published
+runbook can be started." to everyone else. Working a run needs `runbooks:run`; reading it
+needs `runbooks:read`.
+
+**How a runbook is chosen (0.2.2).** `runbooks.selection.mode` names the selection method
+(`engine/runbook_select.py`). Four are built: `rules` (the matching above, the default),
+`scored` (Weighted score), `similar` (Similar description) and `ai_shortlist` (AI picks from a
+shortlist). Rules is the only method that can be chosen in this release
+(`RUNBOOK_SELECTION_AVAILABLE_MODES`): a write naming another answers `422`, and a stored
+value is repaired to `rules` on load, because on test cases written apart from the code each
+of the other three gave the investigator a runbook that would have misled it. Settings →
+Integrations → Runbooks shows all four under **How a runbook is chosen**, the other three
+marked "Not available in this release". **Compare methods** (`POST
+/api/runbook-selection/compare`, `runbooks:read` and `cases:read`) shows what each method
+would choose on the last 500 cases of 30 days, before their verdict, at no cost; a case's
+**Why this runbook** names the method that chose its runbook, and its **Details** read what
+each method would choose on that case now (`GET /api/cases/{case_id}/runbooks/selection`). A
+case created before this release has no recorded selection facts (rule names and techniques),
+so on it the other three methods see only rule values; Compare counts those cases
+(`facts_missing`) and says so. A runbook that guides the agent can change what it concludes,
+but no runbook closes or escalates a case: `decide()` does that against the auto-close policy
+(#3). See the Help Center's Runbooks page, Selection methods.
 
 **Trials.** A version in review can run **In trial** beside the normal investigation on a
 sample of the cases it matches, and then be published (Round 17). Since Round 19 a publisher
@@ -1643,8 +1703,10 @@ breakdown, and the case facts link to it; the Cases list can filter to related-o
 **Per-source field-mapping overrides + connector help.** Beyond the wizard's field
 mapping, a source's config can carry `field_mappings_extra` overrides applied at
 ingest. Each connector field can also ship contextual setup help (`help_link` /
-`help_code`), rendered as a (?) `HelpTip` in a source's **Configuration** so you can see, e.g.,
-the exact read-only API-key grant for that connector inline.
+`help_code`), shown under the field in a source's **Configuration**: an inline **Learn more**
+link and a closed **Show an example** with **Copy**. A field with a key guide, such as the
+Elasticsearch key with the exact read-only grant, shows **Where do I find this?** instead
+([Where to find source keys](sources/keys.md)).
 
 ---
 
@@ -1944,12 +2006,17 @@ hashlookup, DShield, Onionoo, Spamhaus, Cymru MHR, Robtex,** and **crt.sh**, plu
 keyed **CrowdSec, Google Safe Browsing, IPQualityScore, ipdata, APIVoid,
 Maltiverse, SecurityTrails, Criminal IP, Netlas, Hybrid Analysis, MetaDefender,**
 and **EmailRep**. The quota-safe **keyless** providers default ON (Shodan
-InternetDB, IPinfo, the abuse.ch trio, RDAP, CIRCL hashlookup, DShield, Onionoo);
+InternetDB, IPinfo, RDAP, CIRCL hashlookup, DShield, Onionoo);
 Spamhaus + Cymru MHR (DNS lookups needing the host's own resolver) and Robtex +
 crt.sh (slow free tiers) are keyless but default OFF; every keyed provider needs
-its key set in the secret tier. Each provider card renders the manifest's
+its key set in the secret tier. The abuse.ch trio defaults ON but needs the free
+abuse.ch Auth-Key (`TLSOC_ABUSECH_AUTH_KEY`), which abuse.ch has required since
+30 June 2025: until it is saved the three show **Needs key** and send nothing, and
+one key serves all three. Each provider card renders the manifest's
 per-provider **"How to set up"** steps (naming the exact env var to set) and an
-**example** blurb of how that source helps triage.
+**example** blurb of how that source helps triage. The Help Center's **Where to find
+other keys** page shows, step by step, where to create the VirusTotal, AbuseIPDB,
+abuse.ch, GreyNoise, OpenAI and Anthropic keys and a Teams Workflows webhook.
 
 | Action | Endpoint |
 |---|---|
@@ -2305,6 +2372,26 @@ the running version, and the Help Center has a What's new page generated from th
 notes. With sign-in off every caller shares the `default` preferences bucket, so the welcome
 shows once per installation. The notes live in `docs/releases/notes/<version>.json` and
 `scripts/build_release_notes.py` generates the Console, backend and Help Center copies.
+
+### Guided tours
+
+Seven short tours point out where things are: the Console, triaging a case, Chat, Logs,
+sources, runbooks and hunts. Start one from the Help Center's **Guided tours** panel, by
+searching for `tour`, from the help beside a page title, from Case Manager's view menu, help
+or empty pane, from the Chat prompt library filtered to **App help** (or the start screen's
+**Learn the app**), or from a What's new
+highlight that names a tour (the notes' `tour` field). A step is a small non-modal panel: the
+page behind stays usable, and Alt+1 to Alt+6 and `]` still work on a case while a step shows.
+A new account is offered the Console tour once: at most three times, once per browser tab,
+and never on Chat; **Offer guided tours** (Settings → Account → Appearance; `misc.tours_auto`) turns the
+offer off. Finishing a tour writes `misc.tours_seen` through `PUT /api/prefs/user`, audited as
+a preferences change. The offer's remaining showings (`misc.tours_offer`) and its switch
+(`misc.tours_auto`) are saved the same way without an audit row; nothing else a tour does is
+stored. A tour calls no model and sends no query of its own, but a page it opens loads as it
+always does: the triage tour's **Next** can open the first queued case, which, for a viewer
+with `sources:read`, reads its own events from its source (a coalesced `case.events_viewed`
+audit row), and the **Search logs** tour opens Logs, which runs its opening search. See
+[Guided tours](getting-started/tours.md).
 
 ---
 
@@ -3193,7 +3280,7 @@ the same paths work under the SPA origin (e.g. `http://localhost:8080/api/...`).
 ```bash
 # Health
 curl -s localhost:8088/api/health
-# -> {"status":"ok","version":"0.2.1","es_connected":true,"store_type":"...","setup_complete":true}
+# -> {"status":"ok","version":"0.2.2","es_connected":true,"store_type":"...","setup_complete":true}
 # NOTE: "store_type" is the log-surface ES CLIENT CLASS ("RealESClient" /
 # "InMemoryESClient") — it never reports your STATE_BACKEND (elasticsearch /
 # postgres / sqlite). "InMemoryESClient" with no pull source wired is expected,

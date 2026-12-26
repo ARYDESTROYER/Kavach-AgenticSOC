@@ -56,6 +56,7 @@ import {
   formatDay,
   formatDayTime,
   formatRange,
+  formatStamp,
   fromZonedInput,
   startOfDay,
   startOfMonth,
@@ -149,9 +150,12 @@ export const REFRESH_OPTIONS: readonly { value: RefreshValue; label: string }[] 
   { value: '5m', label: '5 minutes' },
 ];
 
-/** Compact trigger copy; the menu and aria-label retain the full option wording. */
+/**
+ * Compact trigger copy; the menu retains the full option wording. Off reads "Live off" on the
+ * trigger (Round 21 UIG2-D9): a bare "Off" did not say what is off.
+ */
 const REFRESH_TRIGGER_LABEL: Record<RefreshValue, string> = {
-  off: 'Off',
+  off: 'Live off',
   live: 'Live',
   '5s': '5 sec',
   '30s': '30 sec',
@@ -494,15 +498,23 @@ export function shortRangeLabel(label: string): string {
 }
 
 /**
+ * The trigger's accessible name: it starts with the trigger's visible words, then says what
+ * they are (WCAG 2.5.3 label in name; the UI standard's Page data controls rule).
+ */
+export const REFRESH_TRIGGER_NAME: Record<RefreshValue, string> = {
+  off: 'Live off, auto-refresh',
+  live: 'Live, auto-refresh',
+  '5s': '5 sec, auto-refresh every 5 seconds',
+  '30s': '30 sec, auto-refresh every 30 seconds',
+  '1m': '1 min, auto-refresh every minute',
+  '5m': '5 min, auto-refresh every 5 minutes',
+};
+
+/**
  * The one chrome (Round 19): a quiet outline on any surface, the 3:1 input edge, foreground
  * text in the proportional face with tabular figures. Never the mono face.
  */
 const QUIET_CHROME = 'rounded-md border-input bg-transparent font-normal text-foreground shadow-none hover:bg-hover';
-
-/** The last-refreshed stamp in the zone, the zone printed ("14:35 UTC+5:30"). */
-export function formatStamp(ms: number, zone: ViewerZone = 'local'): string {
-  return `${formatClock(ms, { zone, seconds: false })} ${zoneLabel(zone, ms)}`;
-}
 
 /**
  * One range button in a popover group. The current range carries the menus' 3:1 leading rule
@@ -856,7 +868,7 @@ export function TimeRangePicker({
       {onRefreshChange ? (
         <Select value={refresh} onValueChange={(v) => onRefreshChange(v as RefreshValue)}>
           <SelectTrigger
-            aria-label={`Auto-refresh interval: ${refreshLabel}`}
+            aria-label={REFRESH_TRIGGER_NAME[refresh] ?? `${refreshTriggerLabel}, auto-refresh`}
             // Keep the selected cadence visible at every width now that the separate
             // manual-refresh button owns the sole refresh glyph. Led by its timer icon
             // (Round 19), or by the live pulse while Live.
@@ -867,6 +879,8 @@ export function TimeRangePicker({
                 <span
                   className="block size-2 shrink-0 animate-pulse rounded-full bg-success ring-2 ring-success/20 motion-reduce:animate-none"
                   aria-hidden="true"
+                  // A live marker (Round 21, UIL L11): it shows Live is on, not a wait.
+                  data-live-marker=""
                 />
               ) : (
                 <Timer className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" data-refresh-icon="" />
@@ -882,6 +896,7 @@ export function TimeRangePicker({
                     <span
                       className="h-2 w-2 animate-pulse rounded-full bg-success ring-2 ring-success/20 motion-reduce:animate-none"
                       aria-hidden="true"
+                      data-live-marker=""
                     />
                   ) : null}
                   {o.label}
@@ -894,7 +909,7 @@ export function TimeRangePicker({
 
       {lastRefreshedMs != null ? (
         <span className="hidden whitespace-nowrap text-xs text-muted-foreground tabular-nums sm:inline">
-          · {formatStamp(lastRefreshedMs, zone)}
+          · {formatStamp(lastRefreshedMs, { zone, seconds: false })}
         </span>
       ) : null}
     </div>

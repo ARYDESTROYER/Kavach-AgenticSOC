@@ -86,6 +86,20 @@ describe('the Performance panel', () => {
 });
 
 describe('the Performance figures', () => {
+  it('says how many automatic runs were attached for people only (Round 21, R21-RBS 8.5)', () => {
+    wrap(<PerformanceView data={data({ attached_people_only: 2 })} noneLive={false} />);
+    const attached = document.querySelector('[data-performance-attached]') as HTMLElement;
+    expect(words(attached)).toContain('2 for people only');
+    const explained = X.explainAttached('rule', 5, false, 2);
+    expect(explained.summary).toBe('5 runs were attached by an automatic match by the selection method. 2 of them were attached for people only.');
+    expect(explained.inputs.map((i) => i.label)).toEqual(['Runs', 'For people only']);
+  });
+
+  it('adds no people-only line when there are none, or an older server says nothing', () => {
+    wrap(<PerformanceView data={data({ attached_people_only: 0 })} noneLive={false} />);
+    expect(words(document.querySelector('[data-performance-attached]'))).not.toContain('for people only');
+  });
+
   it('reads a p90 below ten completed runs as Not yet, with the reason', () => {
     wrap(<PerformanceView data={data()} noneLive={false} />);
     const runs = document.querySelector('[data-performance-runs]') as HTMLElement;

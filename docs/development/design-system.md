@@ -20,6 +20,11 @@ or motion language.
 Read the [Console UI standard](ui-standard.md) for the visual and interaction
 contract. This page describes where shared implementation belongs.
 
+Some Console modules build on these layers without being part of them. The guided tour
+engine (`webui/src/soc/tours/`, Round 21) is one: it composes the primitives and tokens into
+its card, sheet and spotlight, but it is not exported from `@/design-system` and is not in
+`DESIGN_SYSTEM_CATALOG`. Its rules are in the UI standard's Guided tours section.
+
 ## Public design-system boundary
 
 Import cross-cutting contracts from `@/design-system`:
@@ -30,7 +35,8 @@ import { LoadingState, Panel, SourceMark } from '@/design-system';
 
 The public barrel currently exposes:
 
-- `LoadingState`, `LoadingGlyph`, `LoadingShape`, and the non-blocking `LoadingBar`;
+- `LoadingState`, `LoadingGlyph`, `LoadingShape`, the `LoadingPresence` type, and the
+  non-blocking `LoadingBar`;
 - the page grammar added in Round 14 (see [Page anatomy](ui-standard.md#page-anatomy)
   and [Tables, filters and lists](ui-standard.md#tables-filters-and-lists)):
   - `Panel`, one module on the tinted borderless panel (14px corner, no border, no
@@ -61,7 +67,8 @@ The public barrel currently exposes:
   barrel, so the catalog never rides into their chunks;
 - the per-user transparency override: `applyTransparencyPreference` with
   `TRANSPARENCY_PREF_KEY` and `TRANSPARENCY_STORAGE_KEY`;
-- `SourceMark` and the source-mark metadata;
+- `SourceMark` and the source-mark metadata (the category marks of the vendor presets are a
+  separate entry, `@/design-system/category-mark`; see Source identity assets);
 - `DESIGN_SYSTEM_CATALOG`, a JSON-serializable inventory of the stable component,
   token, asset, and accessibility contracts.
 
@@ -107,6 +114,24 @@ reaches first paint) and each has a catalog entry:
   only while pages migrate.
 - `DemoNotice` (`soc/components/DemoNotice`, catalog id `feedback.demo-notice`): the one
   Demo mode line.
+- The fact words and figures (Round 21, `soc/components/fact-words.tsx`, lazy only):
+  `OutcomeWord` (the outcome of record as its actor glyph and words, with `OutcomeGlyph` and
+  `outcomeTone` shared with the case header's phone word; catalog id `feedback.outcome-word`),
+  `DispositionWord` (a disposition nobody has classified, in its axis colour;
+  `feedback.disposition-word`), `AiVerdictWord` (the Bot glyph, the "AI verdict" label and the
+  words, muted as the previous verdict while a run is under way; `feedback.ai-verdict-word`),
+  `RiskFigure` ("Risk 21 Low" by the one rounding rule; `feedback.risk-figure`),
+  `ConfidenceFigure` (a plain "55%", no colour; `feedback.confidence-figure`) and `UrgencyWord`
+  (`feedback.urgency-word`). None draws a border, fill or padding.
+- `soc/components/system-states.ts` (Round 21): one vocabulary for system rows, `jobState`,
+  `batchState`, `proposalState`, `tuningRuleState` and the worker states copied from the
+  Health page (`schedulerWorkerKey`, `schedulerWorkerState`, `SYSTEM_WORKER_WORDS`,
+  `SYSTEM_WORKER_TONES`), each a `{ words, tone }` for a `StatusDot`: neutral when healthy or
+  in progress, coloured only for an exception, a running job in the info tone.
+- Deprecated for one release (Round 21): `OutcomeBadge`, `AiVerdictChip`, `RiskBadge`,
+  `VerdictBadge`, `DispositionBadge`, `ConfidenceBadge`, `UrgencyPill`, `StatusBadge` and
+  `AutoClosedBadge` stay exported from `soc/components/badges`, and the fact grammar guard
+  holds their remaining uses to an exact ratchet.
 - In existing primitives: `Badge size="sm"`, a neutral disabled primary `Button`, a solid
   `BarList` fill (`BAR_FILL`), one numeral size per `KpiStrip` (a step store the strip
   owns), `TimeRangePicker` with one chrome and the opt-in `calendar` and `custom`
@@ -221,22 +246,45 @@ system before they are written.
 
 ## Loading feedback
 
-Use one blocking-load grammar:
+Use one blocking-load grammar (the rules are L1 to L12 in the
+[Console UI standard](ui-standard.md#motion-and-loading)):
 
-- `layout="page"` for application boot or lazy-route boundaries;
+- `layout="page"` for the route fallback and the application boot only; a page never renders
+  a page-level loader of its own;
 - `layout="panel"` for the first load of a contained workflow;
 - `layout="table"` when a table has no usable rows yet;
 - `layout="inline"` only for a compact, named wait inside an existing surface.
 
+A `LoadingState` has two parts (Round 21). Its root is the box and its static frame
+(`aria-busy`, `data-loading-layout`, `data-loading-presence`), which draws at once; inside it
+the status element (`role="status"`, the ring and the label) waits 200 ms before it shows and
+is announced (`.loading-reveal`, CSS, no timer). `presence="frame"` draws only the geometry,
+hidden from assistive technology, while another region of the same wait holds the ring;
+`reveal={false}` is for a wait the person just started and can see on its control; `startedAt`
+continues an earlier wait, so the hold and the ring's phase run from its start.
+
+A page's first-load regions share its wait. The route fallback (`PageSkeleton`,
+`@/soc/components/PageSkeleton`) draws today's page outline, chosen in CSS by the page id
+(`theme.css`, `.route-frame`, keyed by `data-route-fallback`), and holds the navigation's
+wait. `RegionLoadingState` and `useLoadingTurn` (`@/soc/components/RegionLoadingState`, lazy
+callers only) join it, so the regions take turns with one ring in reading order, the
+`primary` region first; `DataTable loadingPage` does the same for a table's first load.
+`PageBodyFrame` (`@/soc/components/PageBodyFrame`, lazy) draws a page body that waits after
+its header: the KPI strip from the page's exported tile labels and the panel frames, with one
+ring. `KpiTile loading` and `KpiStrip loading` draw a strip's first load.
+
 Every blocking state has a visible label and an accessible status name. The shared
 Fluent/Material-style indeterminate progress ring is the only animation; the optional
 background shape is static and preserves the resolved content footprint. Reduced-motion
-users receive the same ring as a static partial arc.
+users receive the same ring as a static partial arc. A button or inline wait uses
+`LoadingGlyph size="xs"` (16 px) in place of the icon it replaces; a running background job's
+glyph is the same ring with `data-live-marker` (a live marker, not a loading mark).
 
 When usable content already exists, keep it mounted and use the slim shared
-`LoadingBar` for refresh progress. Button-level work may retain a small spinner
-inside that button. Do not add a page-local spinner, bouncing-dot sequence, several
-simultaneous shimmer regions, blank canvas, or text-only “Loading”.
+`LoadingBar` for refresh progress. Button-level work shows `LoadingGlyph size="xs"`
+inside that button, keeping its action label. Do not add a page-local spinner,
+bouncing-dot sequence, several simultaneous shimmer regions, blank canvas, or text-only
+“Loading”.
 
 ## Source identity assets
 
@@ -258,6 +306,87 @@ When adding a connector:
 4. add it to the machine-readable catalog and focused completeness test;
 5. verify the picker/editor in Light, Dark, and a narrow viewport.
 
+### Logo policy (Round 21)
+
+1. Vendor and product names appear in text only, as the name of a preset or a source type,
+   never in a mark. No vendor logo, product icon, brand colour or trade dress ships.
+2. A mark describes a category or a transport, never a vendor. Two presets in one category
+   share the category mark.
+3. No letterforms and no shape that traces or imitates a vendor logo. The review of each new
+   or redrawn mark names the vendor logos it was compared against.
+4. Reserved source types keep their mark ids; their geometry is a category drawing, unique
+   per id.
+5. Every mark has its own silhouette: no two marks share an outline a person would read as
+   the same object at 16 px (a shield, a laptop, a monitor, a cloud, a page).
+6. The connector catalogue (Add a source and Browse connectors) and the Help Center's
+   Vendor presets page carry the trademark notice: "Product names are trademarks of their
+   owners. Agentic SOC uses them only to say which products it works with, and this implies
+   no endorsement."
+7. A deployment owner who wants vendor logos in their own Console needs an operator-supplied
+   icon, which is not built (ROADMAP).
+
+Round 21 redrew the ten marks that evoked a vendor's logo (Elasticsearch, Microsoft Sentinel,
+Splunk, CrowdStrike, SentinelOne, Microsoft Defender, Wazuh, Kafka, RabbitMQ and Redis
+Streams) as category drawings, keeping their ids, so links, tests and the catalog stay
+stable.
+
+### Category marks
+
+`CategoryMark` draws a vendor preset's category: firewall, endpoint, identity and sign-in,
+cloud audit, threat finding, network detection, network monitoring, operating system events,
+standard log format and log pipeline. Its catalogue, `CATEGORY_MARK_CATALOG`, keyed by the
+server's `PresetCategory`, lives in `src/design-system/assets/category-marks.ts` and follows
+the same drawing rules as the source marks. Like the Explain kit it is a separate entry:
+import it from `@/design-system/category-mark`, never from the barrel, and only from lazy
+chunks, so the mark catalogues never reach the entry chunk. Both catalogue maps are built
+inside `/* @__PURE__ */` calls for the same reason, and the build's first-paint test checks
+that the entry holds no mark id.
+
+`DESIGN_SYSTEM_CATALOG.assets` lists the source marks and `categoryAssets` the category marks.
+`source-marks.policy.test.tsx` holds the policy by structure: unique ids and geometry across
+both catalogues, no two marks sharing more than half of their primitives, no text element,
+none of the redrawn marks' old geometry. The look is reviewed on a mark sheet, generated from
+both catalogues with the Round 21 source records, which shows every mark at 16 and 24 px in
+both themes; open it with forced colours on for the third reading. Regenerate and review it
+whenever a mark is added or redrawn.
+
+## Key guides (Round 21)
+
+The key guides ("Where do I find this?") are a Console module, `webui/src/soc/key-guides/`,
+built on these layers like the tour engine: they are not exported from `@/design-system` and
+are not in `DESIGN_SYSTEM_CATALOG`. The guide data is generated, never written by hand:
+`scripts/build_key_guides.py` reads `docs/guides/keys/*.toml` and writes the drawings under
+`docs/assets/guides/`, the two Help Center pages and the Console's `guides.gen.json` and
+`guide-index.gen.json` (run it with `--check` in CI).
+
+- **Text first.** The numbered steps are complete on their own. Pictures are supplementary:
+  each picture says whether it is a drawing of the vendor's screen or a picture of this
+  Console, and a picture that cannot load is replaced by "The picture is not available here.
+  The steps are complete without it."
+- **No vendor artwork.** A drawing is a schematic generated from frame data in both themes,
+  never a vendor screenshot, logo or brand colour. Console pictures are crops of this Console
+  from the screenshot pipeline's fresh scene.
+- **A picture never shows wider than its own width.** Width and height come from the data, so
+  a picture never shifts the layout. From a 38rem panel the pictures sit in one viewer under the
+  steps; narrower, each step with a picture offers **See the picture**, which opens it full size.
+- **Official links only.** A guide links only to `https` pages on the hosts the generator
+  allows, each opening in a new tab, and every guide shows the date its steps were checked
+  ("Checked on ... against ...").
+- **Help, not a call.** A guide needs no grant, calls no API and records nothing. Pictures are
+  same-origin files of the bundled Help Center, never part of a chunk.
+- **Lazy, at no entry cost.** The trigger and the small guide index live in the credential
+  field's chunk (`soc/components/SecretField.tsx` re-exports `core.ts`); the panel with the
+  steps and pictures is its own lazy chunk behind the trigger. A closed panel is `inert` and
+  hidden, so Tab never enters it, and its collapse is instant under reduced motion.
+- **Plain setup text.** A connector's `setup_help` is shown by `SetupHelpText` as paragraphs
+  and numbered lists, with the two inline marks (`**UI name**` and `` `code` ``) and every other
+  character as text; it is never rendered as HTML.
+- **Generate a token.** Under a receiver's token or shared secret, **Generate a token** writes
+  32 random bytes from `crypto.getRandomValues` into the field as base64url; the value is never
+  logged, stored or sent anywhere else.
+
+The field help grammar these sit in is in the UI standard's Forms section.
+
 ## Catalog and future agent tooling
 
 `DESIGN_SYSTEM_CATALOG` is a source-level discovery contract with stable ids,
@@ -278,7 +407,7 @@ Round 19 (UIF) added `data.time-text`, `overlay.side-sheet`, `feedback.case-stat
 `calendar` and `custom` sections, `zone`), `data.table` (the viewer's table density) and
 `metric.kpi-strip` (one numeral size per strip).
 
-Version **0.2.1 does not ship a design-system MCP server, endpoint, registry
+Version **0.2.2 does not ship a design-system MCP server, endpoint, registry
 service, or remote package**. The serializable catalog is the deliberately small
 input contract for that future work. A future transport must version its schema
 independently and preserve existing token, component, accessibility, and asset ids.

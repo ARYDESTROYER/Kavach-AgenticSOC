@@ -158,6 +158,11 @@ def fold(
     out.runs.left_for_person = totals.get("person", 0)
     attached = Counter(str(r.attached_by) for r in runs)
     out.attached_by = {kind: int(attached.get(kind, 0)) for kind in ATTACHED_KINDS}
+    # Round 21 (R21-RBS 4.8): the ``rule`` runs a selection method attached for people only.
+    out.attached_people_only = sum(
+        1 for r in runs
+        if str(r.attached_by) == "rule" and getattr(r, "selection_posture", None) == "people_only"
+    )
 
     # Phases and steps, over completed runs (step ids matched across versions).
     phase_minutes: dict[str, list[float]] = {}

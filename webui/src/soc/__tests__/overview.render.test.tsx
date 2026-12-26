@@ -62,6 +62,7 @@ vi.mock('@/lib/api', () => ({
 }));
 
 import Overview, { PAGE_HELP, PAGE_TITLE } from '../pages/Overview';
+import { markRouteStart } from '../components/PageSkeleton';
 import type { PostureResponse } from '../pages/Metrics.posture.api';
 import type { Case, Metrics } from '@/lib/types';
 
@@ -265,7 +266,7 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
     expect(range).toHaveTextContent('Last 24h');
     // 8px like every other button and select (Round 12 concentric radii; was 3px).
     expect(range).toHaveClass('rounded-md', 'bg-transparent');
-    expect(within(controls).getByRole('combobox', { name: /Auto-refresh interval: LIVE/i })).toHaveClass(
+    expect(within(controls).getByRole('combobox', { name: /^Live, auto-refresh$/i })).toHaveClass(
       'rounded-md',
       'bg-transparent',
     );
@@ -1031,10 +1032,11 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
     });
   });
 
-  it('captions a FIRST load, and never a refresh that still has a measurement on screen', async () => {
+  it('draws a FIRST load as loading tiles, and never captions a refresh that still has a measurement on screen', async () => {
     /*
      * The two arms of the loading disclosure, in one case, because they are one decision:
-     * `postureLoading && !posture`.
+     * `postureLoading && !posture`. Since Round 21 (UIL L5) the first arm draws the tiles'
+     * static numeral bars rather than a caption; a window change still captions (FXD1).
      *
      * A caption is worth the strip's height only when it says the numeral above it cannot
      * be trusted yet. On a FIRST load there is no numeral — an em dash and "Loading 1 day"
@@ -1052,13 +1054,14 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
     await screen.findByTestId('page-hero');
     await waitFor(() => expect(requests).toHaveLength(1));
 
-    // FIRST LOAD — nothing measured is on screen, so every posture-fed tile names what it
-    // is waiting for and shows an em dash rather than an unqualified blank.
+    // FIRST LOAD: nothing measured is on screen. Round 21 (UIL L5): every posture-fed tile
+    // draws its static numeral bar and no caption, and the strip says "Loading figures" once.
     for (const id of STRIP_IDS) {
-      const tile = within(await screen.findByTestId(id));
-      expect(tile.getByText('Loading 1 day')).toBeInTheDocument();
-      expect(tile.getAllByText('—').length).toBeGreaterThan(0);
+      const tileRoot = await screen.findByTestId(id);
+      expect(tileRoot.closest('[data-kpi-loading]') ?? tileRoot.querySelector('[data-kpi-loading]')).not.toBeNull();
+      expect(within(tileRoot).queryByText('Loading 1 day')).toBeNull();
     }
+    expect(screen.getByTestId('kpi-strip')).toHaveAttribute('aria-busy', 'true');
     // …and never as a lower bound: a window that has measured nothing has no floor to
     // state, so `boundSub` stays silent for exactly as long as `postureSub` speaks.
     expect(screen.getByTestId('kpi-strip').querySelector('[data-bound]')).toBeNull();
@@ -1314,11 +1317,15 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
     expect(within(firstCase).getByText('c1')).toBeInTheDocument();
     expect(within(firstCase).getByText('Unauthorized S3 access')).toBeInTheDocument();
     expect(within(firstCase).getByText('Open')).toBeInTheDocument();
-    expect(within(latest).getByText('Escalated')).toBeInTheDocument();
+    // Round 21 (UIG1, SPEC 4.4.10): the status is CaseStatus, the queue's words, so a case
+    // awaiting an analyst no longer reads "Escalated".
+    expect(within(latest).getByText('Open · awaiting analyst')).toBeInTheDocument();
+    expect(within(latest).queryByText('Escalated')).toBeNull();
     expect(within(latest).queryByText('Triage')).toBeNull();
     expect(within(firstCase).queryByText('Elastic SIEM')).toBeNull();
     expect(within(firstCase).queryByText('88')).toBeNull();
-    expect(firstCase.querySelector('svg')).toBeNull();
+    // The only glyph on the row is the status word's own (no severity dot or chevron).
+    expect(Array.from(firstCase.querySelectorAll('svg')).every((svg) => svg.closest('[data-case-status]'))).toBe(true);
     expect(within(latest).queryByText('Review escalations')).toBeNull();
 
     // The page masthead keeps the title clean; SLA posture still exists in Metrics.
@@ -1762,23 +1769,33 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
       getMetricsMock.mockReturnValue(new Promise(() => {}));
       usageMock.mockReturnValue(new Promise(() => {}));
       fetchPostureMock.mockReturnValue(new Promise(() => {}));
+      // App opens the navigation's wait before the page renders (UIL L3).
+      markRouteStart('overview', {});
       render(<Overview onNavigate={vi.fn()} />);
       expect(screen.queryByLabelText('Loading dashboard')).toBeNull();
       expect(document.querySelector('[data-loading-layout="page"]')).toBeNull();
       expect(screen.getByRole('heading', { level: 1, name: 'Cyber Defence Center' })).toBeInTheDocument();
-      // Every strip tile holds a loading numeral and the word Loading.
+      // Every strip tile holds a static numeral bar and no "Loading" caption (Round 21,
+      // UIL L5); the strip is busy and says "Loading figures" once, beside its cells.
       const strip = screen.getByTestId('kpi-strip');
       expect(strip.querySelectorAll('[data-loading-numeral]').length).toBe(6);
-      expect(within(strip).getAllByText('Loading').length).toBe(6);
-      // The panel frames' loaders keep their geometry but stay invisible for 200ms.
+      expect(strip.querySelectorAll('[data-kpi-loading]').length).toBe(6);
+      expect(within(strip).queryByText('Loading')).toBeNull();
+      expect(strip).toHaveAttribute('aria-busy', 'true');
+      const stripStatus = strip.parentElement!.querySelector(':scope > [data-loading-status]');
+      expect(stripStatus).toHaveAttribute('role', 'status');
+      expect(stripStatus).toHaveTextContent('Loading figures');
+      expect(strip.querySelector('.animate-rise-in')).toBeNull();
+      // The panel frames draw at once; their rings and words wait 200ms in CSS (Round 21,
+      // UIL L3: `.loading-reveal` on the status element, no timer).
       const frames = screen.getByTestId('overview-loading-frames');
       const loaders = frames.querySelectorAll('[data-loading-layout="panel"]');
       expect(loaders.length).toBe(4);
-      loaders.forEach((el) => expect(el).toHaveClass('invisible'));
-      act(() => {
-        vi.advanceTimersByTime(250);
-      });
-      frames.querySelectorAll('[data-loading-layout="panel"]').forEach((el) => expect(el).not.toHaveClass('invisible'));
+      loaders.forEach((el) => expect(el).not.toHaveClass('invisible'));
+      frames.querySelectorAll('[data-loading-status]').forEach((el) => expect(el).toHaveClass('loading-reveal'));
+      // The four frames are regions of one wait: one ring, on the first (UIL L1).
+      expect(frames.querySelectorAll('[data-testid="console-loading-glyph"]').length).toBe(1);
+      expect(within(frames).getByRole('status', { name: 'Loading the alert flow' })).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }

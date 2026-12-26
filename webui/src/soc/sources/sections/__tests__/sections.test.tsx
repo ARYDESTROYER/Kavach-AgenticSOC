@@ -7,7 +7,7 @@
  * Feeds.
  */
 import * as React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ConnectorManifest, SourceInstance } from '@/lib/types';
@@ -19,6 +19,7 @@ import { ConnectionSection } from '../ConnectionSection';
 import { eventsRoleHelp, FeedsSection } from '../FeedsSection';
 import { FieldMappingSection } from '../FieldMappingSection';
 import { ConfigurationTab } from '../../page/ConfigurationTab';
+import { FieldRow } from '../fields';
 
 const ES = {
   source_type: 'elasticsearch',
@@ -69,6 +70,54 @@ describe('ConnectionSection', () => {
     rerender(<ConnectionSection manifest={HOOK} draft={d} onChange={vi.fn()} configuredSecrets={[]} secretLost={[]} showValidation={false} savedId="wh-1" />);
     expect(screen.getByText(/\/api\/ingest\/wh-1$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+  });
+});
+
+describe('FieldRow help grammar (Round 21, KGD-D4)', () => {
+  const help = { help_link: 'https://docs.example.com/field', help_code: 'example: true', help_code_language: 'yaml' };
+  const row = (field: Record<string, unknown>) =>
+    render(
+      <FieldRow
+        field={{ label: 'Field', ...help, ...field } as never}
+        idBase="t"
+        config={{}}
+        secrets={{}}
+        configuredSecrets={[]}
+        secretLost={[]}
+        showValidation={false}
+        setConfig={vi.fn()}
+        setSecret={vi.fn()}
+      />,
+    );
+
+  it.each([
+    ['text', { key: 'host', type: 'string', help: 'The host.' }],
+    ['number', { key: 'port', type: 'number', help: 'The port.', default: 514 }],
+    ['switch', { key: 'verify', type: 'bool', help: 'Check the certificate.' }],
+  ])('a %s field shows Learn more and Show an example under its help, and no popover', (_kind, field) => {
+    const { container } = row(field);
+    expect(screen.queryByRole('button', { name: /^Help for / })).toBeNull();
+    const link = screen.getByRole('link', { name: /Learn more about Field/ });
+    expect(link).toHaveAttribute('href', 'https://docs.example.com/field');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    const example = screen.getByTestId('field-example');
+    expect(example.tagName).toBe('DETAILS');
+    expect(example).not.toHaveAttribute('open');
+    expect(within(example).getByText('Show an example')).toBeInTheDocument();
+    expect(within(example).getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+    expect(within(example).getByText('example: true')).toBeInTheDocument();
+    // The help line comes first, then the link, then the example.
+    const text = container.textContent ?? '';
+    expect(text.indexOf(String(field.help))).toBeLessThan(text.indexOf('Learn more'));
+    expect(text.indexOf('Learn more')).toBeLessThan(text.indexOf('Show an example'));
+  });
+
+  it('puts nothing beside a switch and its label', () => {
+    row({ key: 'verify', type: 'bool', help: 'Check the certificate.' });
+    const label = screen.getByText('Field');
+    const switchRow = label.parentElement as HTMLElement;
+    expect(within(switchRow).queryByRole('link')).toBeNull();
+    expect(within(switchRow).queryByText('Show an example')).toBeNull();
   });
 });
 

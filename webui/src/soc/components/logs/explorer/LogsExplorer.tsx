@@ -16,7 +16,7 @@
  * on a read-only client and writes the coalesced `logs.searched` audit row on the server.
  */
 import * as React from 'react';
-import { Keyboard, PanelLeftClose, PanelLeftOpen, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { Keyboard, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 import { LOGS_ROWS_MAX, isDroppedLogsError, searchLogs } from '@/lib/api-logs';
@@ -26,7 +26,7 @@ import type { NavOpts } from '@/lib/types';
 import type { LogExploreRow, LogHistogramSplit, LogQueryEntity, LogQueryParse } from '@/lib/types-logs';
 import type { ConditionMode } from '@/lib/query-text';
 
-import { Callout, LoadingBar } from '@/design-system';
+import { Callout, LoadingBar, LoadingGlyph, PANEL_PADDING_X, Panel } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
 import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/ui/dialog';
@@ -45,11 +45,15 @@ import { EmptyState } from '@/soc/components/EmptyState';
 import { IconButton } from '@/soc/components/IconButton';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
+import { TourStart } from '@/soc/tours/TourStart';
+import { RefreshButton } from '@/soc/components/RefreshButton';
 import { RuleSheetScope, useRuleSheet } from '@/soc/components/RuleLink';
 import { TimeRangePicker, labelForRange, type RefreshValue, type TimeRange } from '@/soc/components/TimeRangePicker';
 
 import { EventSheet, eventKey } from '../EventSheet';
 import { EventTable } from '../EventTable';
+import { estimateCellText, measureCellText, sourceColumnWidth, SOURCE_COL_MIN } from './source-width';
+import { useElementWidth } from '@/soc/hooks/useElementWidth';
 import { EventPhoneList } from '../EventPhoneList';
 import {
   DEFAULT_EVENT_COLUMNS,
@@ -59,6 +63,8 @@ import {
   fieldOfColumn,
   isFieldColumn,
   type EventColumnId,
+  eventTableMinWidth,
+  shortSourceName,
 } from '../event-columns';
 import { useSourceTypes } from '../source-types';
 import { addCondition, addText, conjunctAt, removeConjunct, type ComposeResult } from './compose';
@@ -81,6 +87,7 @@ import { QueryBar } from './QueryBar';
 import { SourceStrip } from './SourceStrip';
 import { useExplorer } from './useExplorer';
 import { VolumeChart } from './VolumeChart';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 /** The veil over results that a refinement is replacing. */
 export const STALE_VEIL = 'pointer-events-none absolute inset-0 z-[1] rounded-md bg-background/45 motion-safe:animate-in motion-safe:fade-in-0';
@@ -146,6 +153,25 @@ function writeStripHeight(phone: boolean, height: number): void {
   } catch {
     /* a private window: the first answer may move the rows once */
   }
+}
+
+/**
+ * The table cell's font before a cell is drawn (Round 21 UIG2): the cells' text-xs, three
+ * quarters of the root font size, in the page's font, so a viewer's root size and text zoom
+ * are followed from the first answer.
+ */
+function fallbackCellFont(): { font: string; size: number } {
+  let root = 16;
+  let family = 'sans-serif';
+  try {
+    const rootSize = Number.parseFloat(window.getComputedStyle(document.documentElement).fontSize);
+    if (Number.isFinite(rootSize) && rootSize > 0) root = rootSize;
+    family = window.getComputedStyle(document.body).fontFamily || family;
+  } catch {
+    /* no layout engine: the defaults */
+  }
+  const size = root * 0.75;
+  return { font: `${size}px ${family}`, size };
 }
 
 /** "the last 24 hours" or the range's own words. */
@@ -227,6 +253,8 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   const prefs = useOptionalPrefs();
   const [localColumns, setLocalColumns] = React.useState<ColumnState | undefined>(undefined);
   const isPhone = useIsMobile();
+  // Below 640px the header leaves out Shortcuts (UIG2-D8), by the query Audit uses.
+  const smallScreen = useMediaQuery('(max-width: 639.98px)');
   const stripRef = React.useRef<HTMLDivElement>(null);
   const stripReserve = React.useMemo(() => readStripHeight(isPhone), [isPhone]);
   const wide = useMediaQuery('(min-width: 1400px)');
@@ -267,6 +295,9 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   const refreshRef = React.useRef(refresh);
   refreshRef.current = refresh;
   const [keysOpen, setKeysOpen] = React.useState(false);
+  // The keys dialog has no Radix trigger, so it hands focus back itself: to Shortcuts when that
+  // opened it, to whatever held focus when `?` did.
+  const keysReturnRef = React.useRef<HTMLElement | null>(null);
   const [fieldsSheet, setFieldsSheet] = React.useState(false);
   const [sidebarChoice, setSidebarChoice] = React.useState<boolean | null>(() => readSidebarChoice());
   const [open, setOpen] = React.useState<OpenEvent | null>(() => (url.ev ? { ref: url.ev, hint: null, index: null } : null));
@@ -317,6 +348,49 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
     const height = chips?.getBoundingClientRect().height ?? 0;
     if (height > 0) writeStripHeight(isPhone, height);
   }, [sources, isPhone]);
+  // The Source column fits the searched sources' names (Round 21 UIG2-D16): it follows the
+  // strip's source list, not each answer's rows, so it holds across searches of the same sources.
+  const regionWidth = useElementWidth(tableRegion);
+  // Keyed on the names' text, so an answer naming the same sources keeps the same list.
+  const sourceKey = sources.map((s) => shortSourceName(s.source_name || s.source_id)).join('\u001f');
+  const sourceNames = React.useMemo(() => (sourceKey ? sourceKey.split('\u001f') : []), [sourceKey]);
+  // The font of a rendered body cell (else the table), read once per page visit after a commit
+  // has drawn one: during render the first answer's table is not in the page yet. A layout
+  // effect, so the corrected width is drawn before the first paint of the table.
+  const [cellFont, setCellFont] = React.useState<{ font: string; size: number } | null>(null);
+  React.useLayoutEffect(() => {
+    if (cellFont || typeof window === 'undefined') return;
+    // A selector list answers in document order, which puts the table before its cells: ask
+    // for a body cell first.
+    const region = tableRegion.current;
+    const cell = region?.querySelector('[data-testid="logs-table"] td') ?? region?.querySelector('[data-testid="logs-table"]');
+    if (!cell) return;
+    const style = window.getComputedStyle(cell);
+    const size = Number.parseFloat(style.fontSize);
+    if (!style.fontFamily || !Number.isFinite(size) || size <= 0) return;
+    // Built from the longhands: the computed `font` shorthand reads empty when a longhand it
+    // cannot spell is set, as the time cell's tabular figures are.
+    setCellFont({ font: `${style.fontStyle || 'normal'} ${style.fontWeight || '400'} ${size}px ${style.fontFamily}`, size });
+    // Each answer and each layout may be the first commit with a table in it.
+  }, [cellFont, search.data, isPhone]);
+  const widthCache = React.useRef(new Map<string, number>());
+  const sourceWidth = React.useMemo(() => {
+    if (!tableColumns.includes('source') || !sourceNames.length) return SOURCE_COL_MIN;
+    const font = cellFont ?? fallbackCellFont();
+    const measure = (text: string) => {
+      const key = `${font.font}\u001f${text}`;
+      const hit = widthCache.current.get(key);
+      if (hit !== undefined) return hit;
+      const width = measureCellText(text, font.font) ?? estimateCellText(text, font.size);
+      widthCache.current.set(key, width);
+      return width;
+    };
+    const others = tableColumns.filter((id) => id !== 'source');
+    // One pixel of slack: the measured width is rounded, so it can read up to half a pixel wide.
+    const available = regionWidth === null ? null : regionWidth - eventTableMinWidth(others) - 1;
+    return sourceColumnWidth(sourceNames, available, measure);
+  }, [sourceNames, regionWidth, tableColumns, cellFont]);
+  const columnWidths = React.useMemo(() => ({ source: sourceWidth }), [sourceWidth]);
   const scaleMaxBySource = React.useMemo(() => {
     const out: Record<string, number> = {};
     for (const s of sources) out[s.source_id] = s.scale_max ?? 100;
@@ -613,6 +687,8 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
         if (focusResults()) event.preventDefault();
       } else if (event.key === '?') {
         event.preventDefault();
+        const active = document.activeElement;
+        keysReturnRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
         setKeysOpen(true);
       } else if (event.key === 'L' && event.shiftKey) {
         event.preventDefault();
@@ -642,7 +718,10 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
     <PageHeader
       title="Logs"
       help="Search every event your sources hold. Values are source data, shown as text."
+      helpFooter={<TourStart tour="logs" variant="help-tip" />}
       controls={
+        // Round 21 UIG2 (H1, UIG2-D21): 32px controls, so the title sits where every page's
+        // does; the shared RefreshButton (UIL L6: it turns only after its own press).
         <div className="flex flex-wrap items-center gap-1.5">
           <TimeRangePicker
             value={range}
@@ -652,27 +731,45 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
             custom
             showCodes
             chrome="command"
+            size="sm"
             refresh={liveAllowed ? refresh : 'off'}
             onRefreshChange={askLive}
             refreshOptions={REFRESH}
             zone={zone}
           />
-          <IconButton label="Refresh results" variant="outline" size="md" onClick={tryAgain}>
-            <RefreshCw className="size-4" aria-hidden />
-          </IconButton>
-          <IconButton label="Keyboard shortcuts" variant="ghost" size="md" onClick={() => setKeysOpen(true)}>
-            <Keyboard className="size-4" aria-hidden />
-          </IconButton>
+          <RefreshButton display="icon" label="Refresh results" onClick={tryAgain} refreshing={search.phase === 'loading'} />
         </div>
       }
       actions={
         origin ? (
-          <Button asChild variant="ghost" size="sm">
+          // H2: it opens another page, so outline.
+          <Button asChild variant="outline" size="sm">
             <a href={origin.hash} onClick={() => clearAnswerOrigin()}>
               Back to the answer
             </a>
           </Button>
         ) : undefined
+      }
+      menu={
+        // H3 and UIG2-D8: a visible word, from 640px only (a phone has no keyboard, and no
+        // empty slot is drawn there).
+        smallScreen ? undefined : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="gap-1.5"
+            aria-keyshortcuts="?"
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              keysReturnRef.current = event.currentTarget;
+              setKeysOpen(true);
+            }}
+          >
+            <Keyboard aria-hidden />
+            Shortcuts
+          </Button>
+        )
       }
     />
   );
@@ -815,10 +912,14 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
     : null;
 
   const table = isPhone ? (
-    <EventPhoneList rows={rows} caption="Events matching the query" onOpenEvent={openRow} scaleMaxBySource={scaleMaxBySource} />
+    // Flush in the results panel as the table is (UIG2-D15): no card of its own inside it.
+    <EventPhoneList flush rows={rows} caption="Events matching the query" onOpenEvent={openRow} scaleMaxBySource={scaleMaxBySource} />
   ) : (
     <EventTable
       rows={rows}
+      // Flush in the results panel (UIG2-D15): the panel draws the surface.
+      className="rounded-none border-0 bg-transparent"
+      columnWidths={columnWidths}
       columns={tableColumns}
       caption="Events matching the query"
       onOpenEvent={openRow}
@@ -908,20 +1009,22 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
     return null;
   })();
 
-  const sidebar = (
-    <FieldSidebar
-      catalog={reads.catalog.data}
-      catalogFailed={reads.catalog.phase === 'error'}
-      shown={reads.shownFields.data}
-      total={chartTotal?.relation === 'eq' ? chartTotal : total}
-      selected={fieldColumns}
-      base={search.data ? { q: reads.run.q, from: reads.run.fromIso, to: reads.run.toIso, now_ms: reads.run.nowMs } : null}
-      onAddColumn={addColumn}
-      onRemoveColumn={removeColumn}
-      onFilter={onFilter}
-      onExists={onExists}
-    />
-  );
+  const sidebarProps = {
+    catalog: reads.catalog.data,
+    catalogFailed: reads.catalog.phase === 'error',
+    shown: reads.shownFields.data,
+    total: chartTotal?.relation === 'eq' ? chartTotal : total,
+    selected: fieldColumns,
+    base: search.data ? { q: reads.run.q, from: reads.run.fromIso, to: reads.run.toIso, now_ms: reads.run.nowMs } : null,
+    onAddColumn: addColumn,
+    onRemoveColumn: removeColumn,
+    onFilter,
+    onExists,
+  };
+  // The phone's Fields sheet keeps the sidebar's own heading; on the wide screen's panel the
+  // panel's title names it.
+  const sidebarInPanel = <FieldSidebar {...sidebarProps} heading={false} />;
+  const sidebar = <FieldSidebar {...sidebarProps} />;
 
   return (
     <PageContainer variant="wide">
@@ -990,7 +1093,10 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
           <div className={cn('flex min-w-0 gap-4', sidebarEnabled ? 'flex-row' : 'flex-col')}>
             {sidebarEnabled ? (
               <aside className={cn('w-60 shrink-0', !sidebarShown && 'hidden')} data-testid="logs-sidebar">
-                {sidebar}
+                {/* On a panel (Round 21 UIG2-D15); the panel's title names the field lists. */}
+                <Panel title="Fields" as="div" data-tour="logs.fields">
+                  {sidebarInPanel}
+                </Panel>
               </aside>
             ) : null}
             <div
@@ -1002,15 +1108,19 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
             >
               <LoadingBar active={refining} size="sm" label="Searching" className="absolute inset-x-0 -top-1.5" />
               {entity ? (
-                <EntityBand
-                  entity={entity}
-                  firstMs={chart.data?.first_ms}
-                  lastMs={chart.data?.last_ms}
-                  pending={chart.phase === 'loading'}
-                  matched={reads.matched.data}
-                  matchedError={reads.matched.error}
-                  onRemove={removeEntity}
-                />
+                // The band is its own named section ("IP 10.40.1.16"), so the panel is a plain
+                // div: two nested regions would name one thing twice.
+                <Panel as="div" data-testid="logs-entity-panel">
+                  <EntityBand
+                    entity={entity}
+                    firstMs={chart.data?.first_ms}
+                    lastMs={chart.data?.last_ms}
+                    pending={chart.phase === 'loading'}
+                    matched={reads.matched.data}
+                    matchedError={reads.matched.error}
+                    onRemove={removeEntity}
+                  />
+                </Panel>
               ) : null}
               <VolumeChart
                 result={chart.data}
@@ -1025,25 +1135,42 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
                 dimmed={chart.phase === 'loading' && chart.data !== null}
                 noun={noun}
               />
-              {statusLine}
-              {liveLine}
+              {/* The results on a panel (Round 21 UIG2-D15): the status and Live lines on the
+                  panel inset, the event table flush to its edges. */}
+              <Panel as="section" aria-label="Results" padding="none" data-testid="logs-results">
+              <div className={cn('space-y-1 pb-3 pt-4 xl:pt-5 3xl:pt-6', PANEL_PADDING_X)}>
+                {statusLine}
+                {liveLine}
+              </div>
               {/* While a refinement reads, a veil dims the rows on screen (no transition under
                   reduced motion); the rows stay readable and in place until the answer lands. */}
               <div className="relative min-w-0">
                 {refining ? <div aria-hidden className={STALE_VEIL} data-testid="logs-stale-veil" /> : null}
                 {firstLoad ? (
-                  <div className="space-y-1.5" data-testid="logs-rows-skeleton" aria-label="Loading events">
+                  // Round 21 (UIL L1, L2): eight static rows at the table's row height under
+                  // the page's one ring, the primary region of the Logs wait.
+                  <div className={cn('relative space-y-1.5 pb-4', PANEL_PADDING_X)} data-testid="logs-rows-skeleton">
                     {Array.from({ length: 8 }, (_, i) => (
-                      <div key={i} className="h-[2.375rem] animate-pulse rounded-sm bg-muted/60 motion-reduce:animate-none" />
+                      <div key={i} aria-hidden className="h-[2.375rem] rounded-sm bg-muted/60" />
                     ))}
+                    <RegionLoadingState
+                      page="logs"
+                      primary
+                      layout="table"
+                      label="Loading events"
+                      className="pointer-events-none absolute inset-0 min-h-0"
+                    />
                   </div>
                 ) : emptyBody ? (
-                  emptyBody
+                  <div className={cn('pb-4', PANEL_PADDING_X)}>{emptyBody}</div>
                 ) : (
                   table
                 )}
               </div>
-              <footer className="flex flex-wrap items-center gap-2 text-sm" data-testid="logs-footer">
+              <footer
+                className={cn('flex flex-wrap items-center gap-2 pb-4 pt-3 text-sm empty:hidden xl:pb-5 3xl:pb-6', PANEL_PADDING_X)}
+                data-testid="logs-footer"
+              >
                 {search.data?.position_approximate ? (
                   <p className="w-full text-xs text-muted-foreground">Some events that share one millisecond were skipped while paging.</p>
                 ) : null}
@@ -1069,10 +1196,12 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
                       if (reads.more.phase !== 'loading') reads.loadMore();
                     }}
                     aria-disabled={reads.more.phase === 'loading' || undefined}
+                    aria-busy={reads.more.phase === 'loading' || undefined}
                     className={cn(reads.more.phase === 'loading' && 'cursor-progress opacity-70')}
                     data-testid="logs-load-more"
                   >
-                    {reads.more.phase === 'loading' ? 'Loading 200 more' : 'Load 200 more'}
+                    {reads.more.phase === 'loading' ? <LoadingGlyph size="xs" /> : null}
+                    Load 200 more
                   </Button>
                 ) : null}
                 {reads.more.phase === 'error' ? (
@@ -1093,6 +1222,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
                   )
                 ) : null}
               </footer>
+              </Panel>
             </div>
           </div>
         </div>
@@ -1120,7 +1250,17 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
           </SideSheetContent>
         </SideSheet>
         <Dialog open={keysOpen} onOpenChange={setKeysOpen}>
-          <DialogContent className="max-w-md">
+          <DialogContent
+            className="max-w-md"
+            onCloseAutoFocus={(event) => {
+              const back = keysReturnRef.current;
+              keysReturnRef.current = null;
+              if (back && back.isConnected) {
+                event.preventDefault();
+                back.focus();
+              }
+            }}
+          >
             <DialogHeader>
               <DialogTitle>Keyboard shortcuts</DialogTitle>
               <DialogDescription>Keys work while you are not typing in a field.</DialogDescription>

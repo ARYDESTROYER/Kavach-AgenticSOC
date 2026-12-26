@@ -137,9 +137,10 @@ async def source_kind_indices(conn: Any, prefs: Any, source_id: str, *,
     ``conn._feed_for_read_index(index)`` (a data stream's backing index by its stream's feed): no
     feed reads ``undeclared``, an ``ignore`` feed is left out, else :func:`feed_record_kind`.
     When the cached list was fetched before ``fresh_after_ms`` (the read window's end, capped at
-    now by the caller), the list is read again first, so an index created after a rollover is
-    not missed. Returns ``None`` when the list cannot be read, or when ``conn`` cannot file an
-    index by feed (a push ring, a Demo simulator): the caller then filters rows in Python."""
+    now by the caller) or in its millisecond (I24), the list is read again first, so an index
+    created after a rollover is not missed. Returns ``None`` when the list cannot be read, or
+    when ``conn`` cannot file an index by feed (a push ring, a Demo simulator): the caller then
+    filters rows in Python."""
     if not callable(getattr(conn, "_feed_for_read_index", None)) or getattr(conn, "_es", None) is None:
         return None
     from . import log_explore

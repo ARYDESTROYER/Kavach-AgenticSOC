@@ -13,7 +13,7 @@
  *   3. the announcement, spoken through the shell's ONE `aria-live` region — an
  *      `aria-label` change is not a content mutation and is never announced on its own.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 
 const { diagnosticsMock, autoCloseMock, exposeHealth } = vi.hoisted(() => ({
@@ -142,6 +142,19 @@ function setDesktopViewport() {
     })),
   });
 }
+
+// I43: the shell's extras loaded after first paint (the health watch among them) are lazy
+// chunks. Load them once before the file, so a case's one second wait for the health signal
+// never covers their first, cold load.
+beforeAll(async () => {
+  await Promise.all([
+    import('@/soc/components/HealthWatch'),
+    import('@/soc/chat-activity/ActivityEffects'),
+    import('@/soc/investigations/store'),
+    import('@/soc/nav-counts/poll'),
+    import('@/soc/components/motion/RouteMotion'),
+  ]);
+});
 
 describe('AppShell — Agent health ownership', () => {
   beforeEach(() => {

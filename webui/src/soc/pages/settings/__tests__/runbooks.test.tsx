@@ -15,8 +15,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
 import type { Preferences } from '@/lib/types';
@@ -57,6 +57,16 @@ function renderSection(runbooks?: Record<string, unknown>) {
   const lastPatch = () => (update.mock.calls.at(-1)?.[0] as { runbooks: Record<string, unknown> }).runbooks;
   return { update, lastPatch, ...utils };
 }
+
+// I35: how a runbook is chosen is its own lazy chunk, and most cases here end as soon as they
+// render the section. Draw the section once before the file and wait for those rows to replace
+// their frame, so the lazy rows are resolved before any case renders them.
+beforeAll(async () => {
+  await import('@/soc/pages/settings/runbooks-selection');
+  const { unmount } = renderSection();
+  await waitFor(() => expect(document.querySelector('[data-selection-frame]')).toBeNull());
+  unmount();
+});
 
 describe('runbooksConfig mirrors the backend RunbookConfig', () => {
   it('uses the backend default for every switch and the review cadence', () => {
@@ -163,6 +173,9 @@ describe('RunbooksSection', () => {
 
   it('never says playbook and has no em dashes or accessibility violations', async () => {
     const { container } = renderSection();
+    // How a runbook is chosen is its own lazy chunk: wait for it inside the async wrapper, so its
+    // load never resolves outside act while axe runs, and axe reads the rows themselves.
+    await waitFor(() => expect(container.querySelector('[data-selection-frame]')).toBeNull(), { timeout: 5_000 });
     expect(container.textContent?.toLowerCase()).not.toContain('playbook');
     expect(container.textContent).not.toMatch(/—/);
     expect(await axe(container)).toHaveNoViolations();

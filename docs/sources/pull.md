@@ -19,13 +19,18 @@ cursor and also uses a primary pull source for ad-hoc read-only investigation qu
 
 Use the [support matrix](support-matrix.md) for exact current limits.
 
+OpenSearch and Wazuh sources save, but Agentic SOC cannot read them yet, so their key
+guides wait for that read path. [Where to find source keys](keys.md) shows how to
+create a read-only Elasticsearch API key and where to find an Elastic Cloud endpoint.
+
 ## Least-privilege credential
 
 The source credential should have only read and index-metadata access on the exact
 patterns Agentic SOC needs. Never supply an Elastic superuser, `kibana_system`, an
-OpenSearch administrator, or a Wazuh administrator. **How to create a read-only key**,
-under the key field, shows the request that creates one named `agentic-soc-read` with
-`read` and `view_index_metadata` on the patterns you entered.
+OpenSearch administrator, or a Wazuh administrator. **Where do I find this?**, under the
+Elasticsearch key field, opens the guide with the request that creates one named
+`agentic-soc-read` with `read` and `view_index_metadata` on the patterns the source reads
+(the default `all-logs-*` until you choose others).
 
 Agentic SOC checks the key's identity and privileges and refuses to save a key with more
 access than it allows: an `elastic` or `kibana_system` credential, a superuser, or a key
@@ -78,7 +83,7 @@ arrives:
 | Connection | URL, Reach and TLS | The address, DNS, the TCP connection and the certificate. No credential is sent |
 | Identity and privileges | Identity, Privileges, Cluster and version | Who the key is and what it may do. Cluster `monitor` is optional: without it, Cluster and version reads **Not permitted** |
 | Indices and fields | Field capabilities, Time field, Index resolution, Entity coverage, Mapping coverage | The indices each feed pattern matches, the time field's type, and how often each mapped field is set |
-| Data and samples | Freshness, Ingestion lag, Volume, Alerts versus events, Scope filters, Sample events, Reporting hosts, Datasets | The newest event, the lag, the hourly volume over 7 days, the alert share, what the scope filters exclude, sample records, hosts and datasets |
+| Data and samples | Freshness, Future-dated events, Ingestion lag, Volume, Alerts versus events, Scope filters, Sample events, Reporting hosts, Datasets | The newest event at or before now, events dated in the future, the lag, the hourly volume over 7 days, the alert share, what the scope filters exclude, sample records, hosts and datasets |
 | Poll preview | Poll preview, Point in time and window, Latency | What the next poll would read, the point-in-time view, and how long the test's requests took |
 
 Every check reads one of **Pass**, **Warning**, **Fail**, **Not permitted**, **Not run**
@@ -112,6 +117,23 @@ frontier rather than skipping ahead.
 Overlapping feeds use deterministic ownership so a narrower pattern can own a record
 without causing the broader feed to stall. Delivery retries and inclusive timestamp
 boundaries are deduplicated with stable source-scoped identities.
+
+Each poll reads up to the moment it starts by this server's clock, and never past it, so a
+read position never moves into the future. An event dated in the future, from a sender whose
+clock runs ahead or that writes local time labelled UTC, waits until its time arrives and is
+then read; it is never skipped. Keep this server's clock synchronised: a server clock that
+runs behind delays every event by as much. Test connection's **Future-dated events** check
+counts, for each feed, the events polling holds back: those polling reads from the indices
+the feed owns, inside the scope filters, dated more than a minute ahead of this server's
+clock. It counts each index once and the same events as the source page's held-back count.
+An event polling does not read, such as one the scope filters leave out or one in an index an
+ignored feed carves out, is not counted. On a data stream, polling matches feeds against the
+backing index's own name, which a pattern written for the stream does not match, so it reads an
+ignored feed's carve-out there too and the check counts those events (see
+[Known limitations](../releases/known-limitations.md#a-rows-role-comes-from-its-feeds-index-pattern)).
+A read position in the future, which an earlier version could leave or this server's clock
+moving back can cause, reads as a warning in **Poll preview**: polling resumes when the time
+passes it, and events indexed late with earlier times stay searchable in Logs.
 
 ## Validate
 

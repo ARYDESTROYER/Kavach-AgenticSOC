@@ -35,7 +35,8 @@
  * `<Can>` (renders nothing without the grant), so a bare mount is safe.
  */
 import * as React from 'react';
-import { AlertTriangle, Loader2, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, ShieldAlert } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import { Button } from '@/ui/button';
@@ -306,7 +307,7 @@ function ResetDialog({ tier, onClose, onAccepted, onCloseAutoFocus }: ResetDialo
             Cancel
           </Button>
           <Button type="button" variant="destructive" onClick={() => void submit()} disabled={!armed}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+            {busy ? <LoadingGlyph size="xs" /> : null}
             {tier.title}
           </Button>
         </DialogFooter>

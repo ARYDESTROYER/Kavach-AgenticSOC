@@ -12,7 +12,288 @@ History is reconstructed from `git log`.
 
 ## [Unreleased]
 
-No changes yet.
+Round 21, the 0.2.2 Testing candidate on documentation line 0.2 (not tagged). It brings, from
+the runbook packages, an explanation of why a case got its runbook with Compare methods showing
+what three other ways of choosing would pick (Rules stays the only way a runbook is chosen in
+this release), and runbooks in trial listed in Start runbook with the reason they cannot be
+started by hand; from the source packages, sixteen vendor presets (fifteen over the existing
+receivers, one for the Elasticsearch pull connector), original category marks in place of
+vendor-evocative ones, Browse connectors in Demo Mode, severity values for push sources and key
+guides with drawn steps under every credential field of the source flow; from the interface
+packages, one loading language, one grammar for case facts and system states, Hunts and Logs on
+the Console's panels, one zone spelling and seven guided tours; and fixes from a review of a
+fork's `Testing` branch (a PostgreSQL overflow in the held-back event queue, polls bounded at
+their start time, carve-outs muted on every read and a feed's own rule fields in rule filters).
+Compatibility changes: `PUT /api/settings` refuses a `runbooks.selection.mode` other than
+`rules` (`422`); a source cannot hold severity values and a severity ladder maximum together
+(`422 source_severity_map_invalid`); `POST /api/cases/{case_id}/runbooks` answers `409
+runbook_state` with the in-trial sentence for a runbook in trial with no published version; and
+abuse.ch lookups send nothing until the abuse.ch key is saved. No SQL migration, no new
+key-value namespace, index or table; one additive property, `selection_facts`, joins the cases
+mapping extension on Elasticsearch.
+
+### Added
+
+- **Why this runbook, and Compare methods** (Round 21, RBS). A case's Response tab says how its
+  runbook was chosen: the method, the summary sentence, the exact match where there is one, how
+  the runbook was attached (guiding the AI investigator, or for people only) and **Details**,
+  with the Explain kit on a score. **Compare methods**, from Settings, Integrations, Runbooks,
+  **How a runbook is chosen**, shows what each of four methods would choose over the cases of
+  the last 30 days, at most 500 (Rules, Weighted score, Similar description and AI picks from a
+  shortlist), at no cost: it never asks the AI. Only Rules can be chosen in this release: the
+  other three are built and shown, each marked **Not available in this release** with the
+  reason, and Settings says that Rules is the only method and that Compare methods shows what
+  the others would choose (the choice is held back because, on a second, independent set of test
+  cases, each of the three gave the investigator a runbook that would have misled it on one
+  case; see the known limitations). Rules chooses as 0.2.1 did, held by a golden table and a
+  pinned digest of every selection output. The selection record (`runbook.selected` rows gain
+  `selection_method` and `selection`, the run its `attached_reason`, the run ledger its
+  selection fields) and the case's `selection_facts` (what the selection read, stored and never
+  indexed) are written for every new case. New feature router `api/routes_runbook_selection.py`
+  (57 in all): `GET /api/cases/{case_id}/runbooks/selection`, `POST
+  /api/runbook-selection/compare` (`429 runbook_compare_busy`; `409 runbook_scope_unsupported`
+  under row-level data scope) and `GET /api/runbook-selection/trials-affected` (`422
+  runbook_selection_method_unavailable` for a method this release does not offer). The match
+  preview takes `method` (`429 runbook_preview_busy`). Demo Mode compares on the built-in
+  runbooks as they ship and says so.
+
+- **Rule name patterns in Applies when** (Round 21, RBS). A rule that starts with `pattern:`
+  matches rule names (`*` any text, `?` one character, case ignored; at most 20 a runbook) and
+  counts the same as an exact rule. Runbook validation returns `warnings` that never block a
+  save or a publish (a rule shared with a published runbook, an unmarked copy of a built-in),
+  shown under **Worth checking**, and the backend logs at startup each Published version whose
+  rule ids start with `pattern:`.
+
+- **Runbooks in trial in Start runbook** (Round 21, RBT). A runbook whose next version is in
+  trial starts its published version and says which version is in trial. People who manage or
+  publish runbooks also see a runbook in trial with no published version under **In trial (not
+  published yet)**, with the reason it cannot be started yet and **Open the trial**. Search also
+  matches each runbook's rules and techniques. In Demo Mode the two published Demo operator
+  runbooks start by hand on Demo cases. Contracts: `RunbookCandidate` gains `group: in_trial`,
+  `startable`, `unavailable_reason` and `trial {version}`; `run.attached` records
+  `next_version_in_trial`.
+
+- **Vendor presets and Browse connectors** (Round 21, SRC). Add a source opens on a product
+  catalogue with vendor search: sixteen presets (FortiGate, Check Point, Cisco ASA, Defender
+  XDR, Entra ID, GuardDuty, CloudTrail, Google Cloud audit, Azure resource and activity logs,
+  Suricata, Zeek, Windows Security on Elasticsearch, generic CEF, generic LEEF, ECS JSON on
+  Kafka and a log shipper over HTTP) fill in the connector, the format, the field mapping and
+  the severity, with the sender's steps, warnings, links and a synthetic sample to preview
+  before saving; each card says how much it maps (**Fields mapped**, **Partly mapped** or
+  **Message only**). Ten presets are held, each with its reason (Palo Alto Networks CEF among
+  them). **Browse connectors** shows the catalogue and each preset's detail in Demo Mode and to
+  a viewer who cannot add a source. A source started from a preset says so on its page.
+  Payload receivers gain a **Records list** field (`records_path`, for CloudTrail and the Event
+  Hubs streams) and push sources **severity values** (`severity_value_map`, written as the
+  stored scores so each vendor level reads as the band of its own name). Contracts:
+  `ConnectorManifest.presets`; a source created from a preset stores `preset_id` (`422
+  source_preset_unknown`, `422 source_records_path_invalid`, `422
+  source_severity_map_invalid`).
+
+- **Category marks** (Round 21, SRC). Ten category marks (firewall, endpoint, identity and
+  sign-in, cloud audit, threat finding, network detection, network monitoring, operating system
+  events, standard log format, log pipeline), drawn for this product, with a trademark notice
+  and a seven point logo policy in the design system guide. No vendor logo ships.
+
+- **Where do I find this?** (Round 21, KGD). Key guides under the key and address fields of a
+  new source, on the enrichment panels, in Settings, Secret keys, in the setup wizard's AI step
+  and on the Teams channel: numbered steps, drawings of where things are on the vendor's screen
+  (never vendor screenshots), this Console's own pictures, official links and the date each
+  guide was checked. Twelve guides ship (two more, OpenSearch and Wazuh, wait for a read path),
+  with **Generate a token** for webhook and HEC sources and **How to connect** where no guide
+  exists. Two generated Help Center pages, **Where to find source keys** and **Where to find
+  other keys**, and the support matrix links each connector's guide. Contracts:
+  `AuthField.generate`, `ConnectorManifest.read_support`.
+
+- **Guided tours** (Round 21, TOUR). Seven short tours of the Console (Get to know the Console,
+  Triage a case, Ask the assistant, Search logs, Connect and test a source, Work with runbooks,
+  Hunts and the daily review), started from the Help Center's tours panel, search, page help,
+  Case Manager, the chat prompt library or What's new. Each new account is offered the Console
+  tour once; **Offer guided tours** in Settings, Account, Appearance turns the offer off. Tours
+  never block the page and work with the keyboard and on a phone. Contracts: three
+  `UserPrefs.misc` keys (`tours_seen`, audited; `tours_offer`, stamped on every new account and
+  on the first setup completion; `tours_auto`), the optional `tour` field of a release notes
+  highlight (a tour id; not with `open`), and the gate renamed `OnboardingGate`.
+
+- **Steadier collection** (Round 21, FIX). Test connection's **Future-dated events** check
+  (C24) counts the events polling holds back until their time; **Freshness** (C8) reads the
+  newest event dated at or before now; a source page's feeds show what polling holds back.
+  Health notes background steps that failed and were skipped (`steps_skipped`, the 46th check, a
+  note that never changes the verdict). Contracts: C24, the source insights keys `held_back` and
+  `cursor_ahead_seconds`, `engine/fail_open.py`.
+
+### Changed
+
+- **Version 0.2.2, documentation line 0.2** (Round 21). A Testing candidate for the second 0.2
+  patch, with its release page ([Agentic SOC 0.2.2](docs/releases/0.2.2.md)) and its What's
+  new notes: one update, `0.2.2.2026-12-r21`, undated until the release is cut, with light and
+  dark screenshots of the 0.2.2 Console taken from the seeded Demo.
+
+- **One loading language** (Round 21, UIL). A page that is loading draws its own outline at
+  once, with one turning ring in the place you are waiting for. The ring waits a fifth of a
+  second before it shows, so a quick page never flashes a spinner; each wait says what it is
+  loading once, and the page lands without moving. Refresh buttons turn only when you press
+  them, a reload you did not press shows a slim bar, and every spinner is the same ring at the
+  same speed. The setup wizard's Add a source step no longer calls itself the source editor.
+  Contracts: `LoadingState` gains `presence`, `reveal` and `startedAt`, and its status (the ring
+  and its words) is an element inside the loader's box; `LoadingGlyph` gains `xs`;
+  `LoadingShape` loses `page`; `KpiTile` and `KpiStrip` gain `loading` and `KpiTile`'s `value`
+  is optional; `DataTable` gains `loadingPage` and `loadingPrimary` and draws its first load
+  from its own columns; `PageSkeleton` takes `page`; new `RegionLoadingState`, `useLoadingTurn`
+  and `PageBodyFrame`; `DelayedLoadingState` is a CSS reveal; `Stagger` is removed; four new
+  grammar guard rules.
+
+- **Case facts as words** (Round 21, UIG1). The outcome, the risk with its band and the AI
+  verdict read as a glyph and words on Cases, Standup, Case Manager, the Overview's latest
+  cases, the dashboards, the case hover card and Entity investigation; chips are kept for labels
+  and tags. In the Case Manager queue the coloured bar at a row's edge marks only a Critical or
+  High case that nobody has responded to yet, and the queue footer counts those cases. Jobs,
+  Auto-tuning, Approvals and Inbox show states as a dot and words, and scheduler workers use the
+  Health page's words.
+
+- **Panels, headers and one zone spelling** (Round 21, UIG2). Hunts and the Logs explorer sit on
+  the Console's panels; a lead's actions are a grade rail, **Promote** and one menu; Logs shows
+  source names whole where they fit. Page headers follow one rule for actions (one primary
+  action, one button or menu for the rest, labelled **Shortcuts** on Logs and Audit); the
+  auto-refresh control reads **Live off**. Every time names its zone one way: a zero offset is
+  always "UTC", and Health says when it last checked as "Checked 18:50:13 UTC". On a phone the
+  figure strips show four figures until you ask for all, and the version badge's name includes
+  its channel. In Settings, **Ask about this** and the save bar share one right edge. The
+  Baseline policy uses the page's width, Entity investigation drops its idle steps panel, and
+  Personas, Models and Knowledge's empty lists are calmer. Contracts: `PageHeader` `menu`,
+  `KpiStrip` `phoneCollapse`, `TimeText` `stamp`, `formatStamp` and `stampIsClock` in
+  `@/lib/time`, `offsetLabel(0)` is `UTC`.
+
+- **Ten source marks redrawn** (Round 21, SRC). The Elasticsearch, Splunk, Microsoft Sentinel,
+  CrowdStrike, SentinelOne, Microsoft Defender, Wazuh, Kafka, RabbitMQ and Redis Streams marks
+  are category and transport drawings under their existing ids, with no vendor artwork.
+
+- **Suggest a runbook reads a shortlist** (Round 21, RBS). The AI suggestion chooses among the
+  eight published runbooks that fit the case best, ranked by code, instead of the first 40 by
+  title, so a large library suggests the right one.
+
+- **Start runbook selects less for you** (Round 21, RBT). It no longer selects a runbook once
+  one is on the case, and never leaves the fallback selected beside an AI suggestion. The rule
+  editor says when a rule's runbook is in trial with no published version, so the rule is
+  skipped until a version is published or another runbook is chosen.
+
+- **abuse.ch needs a key** (Round 21, KGD). URLhaus, ThreatFox and MalwareBazaar show **Needs
+  key** and send nothing until the free abuse.ch Auth-Key is saved; one key serves all three,
+  and **Try a lookup** says when abuse.ch did not answer (`no_answer`).
+
+- **Teams Workflows** (Round 21, KGD). A new Teams channel sends an Adaptive Card to a Workflows
+  webhook, and the card shows a **Message format** choice; a channel saved before keeps the
+  older message card until its format is changed (`payload_format`).
+
+- **Connector setup text** (Round 21, KGD, SRC). Field help is a line under the field with
+  **Learn more** and **Show an example**, never a popover; setup steps are plain numbered steps;
+  the Elasticsearch key request is one request named `agentic-soc-read` that names the source's
+  own index patterns; OpenSearch and Wazuh say on the form and in the catalogue that this
+  backend cannot read them yet; the source page header and its About panel follow the panel
+  grammar, and chart times name their zone once.
+
+- **Pushed records without a readable time** (Round 21, SRC) take the time in the message, the
+  queue's time or the time they arrive, in that order; syslog **Message format** offers CEF,
+  LEEF and key=value.
+
+### Fixed
+
+- **Fork review fixes** (Round 21, FIX; the PostgreSQL integer overflow in the event-born
+  deferred drain was first reported in the Journal of the Nexus6926/Kavach-AgenticSOC fork).
+  - On PostgreSQL, event investigations held back for budget room start again: the queue read
+    no longer overflows a 32-bit integer.
+  - A sender whose clock runs ahead no longer moves a feed's read position into the future and
+    makes later events skip: each poll reads up to this server's present time, and such events
+    wait for their time.
+  - Logs, chat and investigation reads leave out ignored feeds natively, so a page is never
+    emptied by muted events.
+  - A rule filter matches a feed's own rule field on that feed's indices, and every reader that
+    checks a rule read again reads the same fields.
+  - The update supervisor no longer prints a traceback when the backend hangs up.
+
+- **Severity on push sources** (Round 21, SRC and the integration rulings I1, I11, I12, I33).
+  A severity ladder maximum on a push source was applied twice, so its events read Critical; it
+  is applied once. The four preset severity value maps read each vendor level as the band of its
+  own name (a vendor Medium reads Medium and does not fire the default routing severity signal),
+  and the parse preview shows that band. A source cannot hold severity values and a ladder
+  maximum together: create, update, `PUT /api/settings` and the parse preview answer `422
+  source_severity_map_invalid`, and the Configuration tab disables the ladder field beside
+  severity values. A source an earlier build saved with both reads by its severity values and
+  ignores its ladder maximum wherever a level is read, and the Severity section says so and
+  offers **Clear**; nothing rewrites the stored pair. A severity value too large for a number
+  answers `422`, never `500`.
+
+- **The source page's saves** (Round 21, integration rulings I19, I20, I30, I31, I34, I41; Round
+  19 behaviour). Straight after a save the page reads the source the save returned, so **Unsaved
+  changes**, the leave guard and the next save read it too, and the Sources list shows the saved
+  source before its reload lands. A Configuration save sends the revision its draft started
+  from, so a change someone else saved meanwhile is refused with the existing alert instead of
+  being overwritten; **Turn on**, **Turn off** and **Make primary** send the revision the page
+  reads, carry their change into an edited draft, and a refusal saves nothing, says so and
+  reloads. The Sources list's **Enabled** switches, **Make primary** from a row and the bulk
+  **Turn on** and **Turn off**, and the setup wizard's **Make primary**, send the revision of each
+  source as the list read it and are refused the same way: nothing is saved for that source, a
+  toast names it ("Someone changed this source after the list loaded, so nothing was saved") and
+  the list reloads, and a bulk action counts those refusals apart from its failures and names one.
+  The saved toast names the source by its saved name, and toasts and the tour offer no longer
+  cover the save bar. A parse preview by source id whose draft changes the type reads the draft's
+  type.
+
+- **Push normalisation in one pass** (Round 21, integration ruling I2). Each pushed record
+  becomes its event in one pass, so a large webhook, HEC or object store payload no longer holds
+  every event of the payload at once (a 10,000 record payload took about 0.42 s where it took
+  0.8 s).
+
+- **Smaller fixes** (Round 21, the package reviews and integration rulings I3 to I6, I24, I26).
+  C24 counts what polling holds back, under the poll's own rule; the open row of the Case
+  Manager queue keeps its edge in forced colours; a source page opened by its address is one
+  wait with one ring; the top bar's job progress bars are named and its popover has a heading; a
+  cached index list fetched in the millisecond a later read's window ends is read again; a
+  background runbook lookup stranded on a closed event loop is no longer waited for; S3
+  notification keys with spaces or special characters are read; a settings write that changes a
+  source reaches its running receiver without a restart; the Test panel's bar no longer covers a
+  focused row, and **Re-run this check** keeps focus.
+
+### Removed
+
+- **The unused webhook URL path field** (Round 21, KGD), and the HEC connector's claim that
+  stock HEC senders work unchanged: it names its real address and the `Splunk` header.
+
+- **Retired Console pieces** (Round 21, UIL): `useDelayedFlag`, `SkeletonCard` and `Stagger`.
+
+### Upgrade notes
+
+- **Runbook selection** (Round 21, RBS). The new `runbooks.selection` block (`mode` `rules` by
+  default and the only value this release accepts; `min_score` 0.40, `similar_min_score` 2.5,
+  `similar_margin` 0.40, `ai_close_calls_only` true, `ai_shortlist_size` 3,
+  `use_source_techniques` true) is repaired on load, so a stored other `mode` reads `rules`, and
+  `PUT /api/settings` answers `422` for one. Rules chooses as 0.2.1 did. A stored runbook rule id
+  that starts with `pattern:` now matches rule names by it. A case created before the upgrade
+  has no selection facts, so Compare reads "not recorded" for it. The `runbook_selection` usage
+  surface and the audit action `runbook.selection_changed` exist but are unused while Rules is
+  the only method.
+
+- **Sources** (Round 21, SRC, KGD, FIX). abuse.ch lookups send nothing until the abuse.ch key is
+  saved (in any of the three panels or as `TLSOC_ABUSECH_AUTH_KEY`). Each Elasticsearch poll
+  reads up to this server's present time, so keep its clock synchronised; a read position an
+  earlier version moved ahead is not rewound. A push source's ladder maximum is applied once. A
+  Teams channel saved before keeps its older message card until its format is changed. Pushed
+  records without a readable time are dated, so rule clusters of such records that shared one
+  bucket at epoch 0 start new cases after the upgrade.
+
+- **Storage** (Round 21). No new key-value namespace, index or table and no SQL migration. On
+  Elasticsearch the existing additive cases mapping extension adds `selection_facts` (an object
+  stored and never indexed; left out of a case when the mapping cannot be proven to hold it);
+  `deploy/mappings/tlsoc-agent-cases.template.json` matches. A property that exists is never
+  changed. The rollback lane boots the pinned `v0.2.0` on data this build wrote and passes both
+  scenarios: its full save of a case drops the selection facts, which then read not recorded,
+  and it keeps the `runbooks.selection` block, a `pattern:` rule (compared there as a literal)
+  and a Teams channel's `payload_format`. See [Upgrade operations](docs/operations/upgrades.md).
+
+## [0.2.2] - 2026-12-25
+
+Testing candidate for the second 0.2 patch, not yet tagged. The frozen release preparation
+moves the `[Unreleased]` notes here and sets the tag date.
 
 ## [0.2.1] - 2026-12-23
 

@@ -1158,7 +1158,7 @@ async def test_claimed_multi_item_job_stops_after_live_permission_revocation(
 
 @pytest.mark.asyncio
 async def test_independent_heartbeat_prevents_reclaim_during_blocked_effect(
-    app_state, monkeypatch: pytest.MonkeyPatch
+    earlier_heap_frozen, app_state, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await _quiet(app_state)
     import app.engine.jobs as jobs_module
@@ -1709,7 +1709,7 @@ async def test_factory_receipt_audit_precedes_every_release_and_failure_stays_fe
 
 @pytest.mark.asyncio
 async def test_factory_closes_existing_sse_before_waiting_for_http_drain(
-    app_state, monkeypatch: pytest.MonkeyPatch, tmp_path
+    earlier_heap_frozen, app_state, monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
     """A pre-fence EventSource cannot pin active admission until reset timeout."""
 
@@ -2117,7 +2117,7 @@ async def test_unified_jobs_batch_projection_excludes_private_provider_state(
 
 @pytest.mark.asyncio
 async def test_factory_http_mutation_gate_drains_and_recovery_paths_stay_bounded(
-    app_state,
+    earlier_heap_frozen, app_state,
 ) -> None:
     """A factory fence must drain old writers and reject GET-shaped writers too."""
 

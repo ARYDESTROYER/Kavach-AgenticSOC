@@ -17,9 +17,13 @@
  * dialog is gone. Security: connector and source text is plain text; secrets are never
  * shown (#10); reasons and findings are server sentences rendered as text (#9). Manage
  * affordances need `sources:manage`.
+ *
+ * Ruling I41: a row's switch, its Make primary and the bulk Turn on and Turn off send the
+ * revision of the source as the list read it. A source someone else changed since is refused
+ * (409 `source_changed`): nothing is saved for it, a notice names it and the list reloads.
  */
 import * as React from 'react';
-import { ArrowUpRight, Check, Database, KeyRound, Link2, MoreHorizontal, Pencil, Play, Plug, Plus, Star, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, Blocks, Check, Database, KeyRound, Link2, MoreHorizontal, Pencil, Play, Plug, Plus, Star, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 import type { NavOpts } from '@/soc/nav-types';
@@ -30,10 +34,12 @@ import { fmtNumber, DASH } from '@/lib/format';
 import { properName } from '@/lib/proper-names';
 import { cn } from '@/lib/cn';
 import { ExplainTrigger } from '@/design-system/explain';
-import { ListRow, ListRows, Panel, SourceMark, StatusDot } from '@/design-system';
+import { ListRow, ListRows, Panel, StatusDot } from '@/design-system';
 import { useTimeFormat } from '@/soc/appearance';
 import { PageHeader } from '@/soc/components/PageHeader';
+import { TourStart } from '@/soc/tours/TourStart';
 import { PageContainer } from '@/soc/components/PageContainer';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { FilterBar, type FilterChip } from '@/soc/components/FilterBar';
 import { KpiStrip } from '@/soc/components/KpiStrip';
 import { KpiTile } from '@/soc/components/KpiTile';
@@ -61,8 +67,17 @@ import {
   DropdownMenuSeparator,
 } from '@/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
+// Before the status and explain helpers: their shared chunk keeps its name (SRC SPEC 12).
+import { SourceOrPresetMark } from '@/soc/sources/PresetMark';
 import { PageAccess } from './PageAccess';
-import { canBePrimary, DEMO_MANAGED_REASON, PRIMARY_PULL_ONLY, primaryConfirmed } from './sources-primary';
+import {
+  canBePrimary,
+  changedElsewhere,
+  changedSentence,
+  DEMO_MANAGED_REASON,
+  PRIMARY_PULL_ONLY,
+  primaryConfirmed,
+} from './sources-primary';
 import {
   explainCasesOpened,
   explainEvents24h,
@@ -83,9 +98,12 @@ import {
 } from '@/soc/sources/status';
 import { requestTestRun } from '@/soc/sources/test-request';
 import { getEventsRouting } from '@/lib/api-events-routing';
+import type { SourceSaveRequest } from '@/lib/api-sources';
 
 const SourcePage = React.lazy(() => import('@/soc/sources/SourcePage'));
 const AddSourceFlow = React.lazy(() => import('@/soc/sources/add/AddSourceFlow'));
+// Round 21 (SRC-D14): the catalogue read only, where Add source is not offered (its own chunk).
+const BrowseConnectors = React.lazy(() => import('@/soc/sources/browse/BrowseConnectors'));
 
 /* --------------------------------------------------------------- helpers --- */
 
@@ -115,6 +133,14 @@ function sourceProtocol(s: SourceInstance): string {
   return (typeof v === 'string' && v.trim()) || properName(s.ingest_mode);
 }
 
+/** Ruling I41: what a bulk action says of the sources it left alone because they changed. */
+function changedInBulk(changed: readonly SourceInstance[]): string {
+  const first = sourceLabel(changed[0]);
+  return changed.length === 1
+    ? `${first} changed after the list loaded, so nothing was saved for it.`
+    : `${first} and ${changed.length - 1} more changed after the list loaded, so nothing was saved for them.`;
+}
+
 const LAST_TEST_TONE: Record<LastTestReading['kind'], string> = {
   ready: 'text-muted-foreground',
   warnings: 'text-warning-text',
@@ -136,18 +162,44 @@ export default function Sources(props: SourcesProps) {
   );
 }
 
+/** A saved source put in the list before its reload lands, and the revisions it replaced. */
+interface PatchedSource {
+  source: SourceInstance;
+  replaced: Set<string>;
+}
+
+/** The list with each patched source in place, and no other source still marked primary. */
+function withPatched(list: SourceInstance[], kept: SourceInstance[]): SourceInstance[] {
+  if (!kept.length) return list;
+  const byId = new Map(kept.map((s) => [s.id, s]));
+  const primary = kept.some((s) => s.is_primary);
+  return list.map((s) => byId.get(s.id) ?? (primary && s.is_primary ? { ...s, is_primary: false } : s));
+}
+
 /** The list data, loaded once for the list and the source page alike. */
 function useSourcesData() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<unknown>(null);
   const [connectors, setConnectors] = React.useState<ConnectorManifest[]>([]);
   const [sources, setSources] = React.useState<SourceInstance[]>([]);
+  // Ruling I31: a source a save returned is put in the list at once, before the save's list
+  // reload lands, so a source page opened again in that window (or after the reload failed)
+  // and this list read the saved source. A read that lands still showing a revision a save
+  // replaced (one that started before the save) keeps the saved source in its place; any
+  // other revision (the saved one, or someone else's newer change) is read as it is.
+  const patched = React.useRef(new Map<string, PatchedSource>());
   const [health, setHealth] = React.useState<Record<string, SourceHealthRow>>({});
   const [coverage, setCoverage] = React.useState<SourceCoverage | null>(null);
   const [undeclared, setUndeclared] = React.useState<Set<string>>(() => new Set());
-  const load = React.useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const [routingMode, setRoutingMode] = React.useState<string | null>(null);
+  // `quiet` refreshes in place (after Add a source closes): no loading state and no error
+  // banner, so an empty page never flickers; a failed refresh keeps what is shown.
+  const load = React.useCallback(async (opts?: { quiet?: boolean }) => {
+    const quiet = opts?.quiet === true;
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const [conns, src, healthRes, coverageRes, routing] = await Promise.all([
         api.listConnectors(),
@@ -162,22 +214,59 @@ function useSourcesData() {
       ]);
       const map: Record<string, SourceHealthRow> = {};
       for (const row of healthRes.sources) map[row.source_id] = row;
+      const kept: SourceInstance[] = [];
+      for (const [id, entry] of patched.current) {
+        const listed = src.sources.find((s) => s.id === id);
+        if (listed?.updated_at && entry.replaced.has(listed.updated_at)) kept.push(entry.source);
+        else patched.current.delete(id);
+      }
       // One frame: everything the list shows lands together.
       setConnectors(conns.connectors);
-      setSources(src.sources);
+      setSources(withPatched(src.sources, kept));
       setHealth(map);
       setCoverage(coverageRes);
       setUndeclared(new Set((routing?.undeclared ?? []).map((u) => u.source_id)));
+      setRoutingMode(routing?.mode ?? null);
     } catch (e) {
-      setError(e);
+      if (!quiet) setError(e);
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, []);
   React.useEffect(() => {
     void load();
   }, [load]);
-  return { loading, error, connectors, sources, setSources, health, coverage, undeclared, load };
+  /** Puts the source a save returned in the list (keeping the list's `can_browse`, which a save
+   * answer does not carry and a save never changes), before the reload that follows the save. */
+  const patchSource = React.useCallback((saved: SourceInstance) => {
+    setSources((prev) => {
+      const listed = prev.find((s) => s.id === saved.id);
+      if (!listed) return prev;
+      const replaced = new Set(patched.current.get(saved.id)?.replaced ?? []);
+      if (listed.updated_at && listed.updated_at !== saved.updated_at) replaced.add(listed.updated_at);
+      const next = saved.can_browse === undefined && listed.can_browse !== undefined ? { ...saved, can_browse: listed.can_browse } : saved;
+      patched.current.set(saved.id, { source: next, replaced });
+      return withPatched(prev, [next]);
+    });
+  }, []);
+  return { loading, error, connectors, sources, setSources, health, coverage, undeclared, routingMode, load, patchSource };
+}
+
+/**
+ * While a source page's chunk loads: the page's own outline (the All sources row's height, then
+ * one panel) with the ring that continues the route's wait, so the route outline, this frame
+ * and the page's own "Loading the source" read as one wait with one ring (integration review
+ * EXP-2; UIL L1, L3). It never draws an empty area.
+ */
+function SourcePageFallback() {
+  return (
+    <PageContainer variant="wide">
+      <div className="space-y-4 py-10" data-source-page-fallback="">
+        <div className="h-8" aria-hidden="true" />
+        <RegionLoadingState page="sources" layout="panel" label="Loading the source" />
+      </div>
+    </PageContainer>
+  );
 }
 
 function SourcesRoute(props: SourcesProps) {
@@ -186,7 +275,7 @@ function SourcesRoute(props: SourcesProps) {
   const sourceId = route?.page === 'sources' ? route.opts?.sourceId : undefined;
   if (sourceId) {
     return (
-      <React.Suspense fallback={<div className="h-96" aria-busy="true" />}>
+      <React.Suspense fallback={<SourcePageFallback />}>
         <SourcePage
           sourceId={sourceId}
           tab={route?.opts?.tab}
@@ -194,6 +283,7 @@ function SourcesRoute(props: SourcesProps) {
           connectors={data.connectors}
           health={data.health}
           reload={data.load}
+          onSourceSaved={data.patchSource}
           loading={data.loading && data.sources.length === 0}
         />
       </React.Suspense>
@@ -219,9 +309,12 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
   const navigate = (onNavigate ?? routerNavigate) as (page: string, opts?: NavOpts) => void;
   const t = useTimeFormat();
   const mobile = useIsMobile();
-  const { loading, error, connectors, sources, setSources, health, coverage, undeclared, load } = data;
+  const { loading, error, connectors, sources, setSources, health, coverage, undeclared, routingMode, load } = data;
 
   const [adding, setAdding] = React.useState(false);
+  const [browsing, setBrowsing] = React.useState(false);
+  // Mounted from the first open on, so the sheet closes with its animation and hands focus back.
+  const [browseMounted, setBrowseMounted] = React.useState(false);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = React.useState<SourceInstance | null>(null);
   const [pendingPrimary, setPendingPrimary] = React.useState<SourceInstance | null>(null);
@@ -252,8 +345,8 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
 
   const open = (s: SourceInstance, tab?: string) => navigate('sources', { sourceId: s.id, ...(tab ? { tab } : {}) });
 
-  const upsert = async (s: SourceInstance, patch: { enabled?: boolean; is_primary?: boolean }) =>
-    api.upsertSource({
+  const upsert = async (s: SourceInstance, patch: { enabled?: boolean; is_primary?: boolean }) => {
+    const body: SourceSaveRequest = {
       id: s.id,
       source_type: s.source_type,
       display_name: s.display_name,
@@ -261,7 +354,13 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       is_primary: patch.is_primary ?? s.is_primary,
       ingest_mode: s.ingest_mode ?? null,
       config: (s.config as Record<string, unknown>) || {},
-    });
+      // Ruling I41 (as VSRC3-1 on the source page): the save is built on the source as the list
+      // read it, so it sends that revision; a change someone else saved since is refused (409
+      // `source_changed`) instead of written over.
+      ...(s.updated_at ? { expected_updated_at: s.updated_at } : {}),
+    };
+    return api.upsertSource(body);
+  };
 
   const setPrimary = async (s: SourceInstance) => {
     if (s.demo) return;
@@ -271,8 +370,12 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       if (primaryConfirmed(saved, s.id)) toast.success(`${sourceLabel(s)} is now the primary source`);
       else toast.warning(PRIMARY_PULL_ONLY);
       await load();
-    } catch {
-      toast.error('Could not change the primary source');
+    } catch (error) {
+      if (changedElsewhere(error)) {
+        // Nothing was saved: the list reads their change.
+        toast.error(changedSentence(`${sourceLabel(s)} was not made the primary source`));
+        await load();
+      } else toast.error('Could not change the primary source');
     } finally {
       setBusyId(null);
       setPendingPrimary(null);
@@ -295,17 +398,34 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     }
   };
 
+  // SRC-D6: turning a syslog source on is a save, so a port another enabled source listens on
+  // is refused here too (the server does not check). Loaded on use, outside the list's chunk.
+  const portConflict = async (s: SourceInstance, others: readonly SourceInstance[]) => {
+    if (s.source_type !== 'syslog') return null;
+    const { enableConflict } = await import('@/soc/sources/draft');
+    return enableConflict(s, connectors.find((c) => c.source_type === s.source_type), others);
+  };
+
   const toggleEnabled = async (s: SourceInstance, next: boolean) => {
     if (s.demo) return;
+    const conflict = next ? await portConflict(s, sources) : null;
+    if (conflict) {
+      toast.error(`${sourceLabel(s)} was not turned on. ${conflict.sentence}`);
+      return;
+    }
     setBusyId(s.id);
     setSources((prev) => prev.map((x) => (x.id === s.id ? { ...x, enabled: next } : x)));
     try {
       await upsert(s, { enabled: next });
       toast.success(`${sourceLabel(s)} ${next ? 'turned on' : 'turned off'}`);
       await load();
-    } catch {
+    } catch (error) {
       setSources((prev) => prev.map((x) => (x.id === s.id ? { ...x, enabled: s.enabled } : x)));
-      toast.error('Could not update the source');
+      if (changedElsewhere(error)) {
+        // Nothing was saved: the list reads their change.
+        toast.error(changedSentence(`${sourceLabel(s)} was not ${next ? 'turned on' : 'turned off'}`));
+        await load();
+      } else toast.error('Could not update the source');
     } finally {
       setBusyId(null);
     }
@@ -433,16 +553,36 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     setBulkBusy(true);
     let ok = 0;
     let failed = 0;
+    // The sources as they will be: each one turned on here counts for the next (SRC-D6).
+    let pool: SourceInstance[] = sources.slice();
+    const refused: string[] = [];
+    // Ruling I41: sources someone else changed after the list loaded (nothing saved for them),
+    // counted apart from the port conflicts and the failures.
+    const changed: SourceInstance[] = [];
     for (const s of targets) {
+      const conflict = next ? await portConflict(s, pool) : null;
+      if (conflict) {
+        refused.push(`${sourceLabel(s)} was not turned on. ${conflict.sentence}`);
+        continue;
+      }
       try {
         await upsert(s, { enabled: next });
         ok += 1;
-      } catch {
-        failed += 1;
+        pool = pool.map((x) => (x.id === s.id ? { ...x, enabled: next } : x));
+      } catch (error) {
+        if (changedElsewhere(error)) changed.push(s);
+        else failed += 1;
       }
     }
-    if (failed) toast.warning(`${ok} updated, ${failed} failed`);
-    else toast.success(`${ok} source${ok === 1 ? '' : 's'} ${next ? 'turned on' : 'turned off'}`);
+    const verb = next ? 'turned on' : 'turned off';
+    if (refused.length || changed.length) {
+      const said = [`${ok} ${verb}, ${refused.length + changed.length + failed} not.`];
+      if (changed.length) said.push(changedInBulk(changed));
+      if (refused.length) said.push(refused[0]);
+      if (failed) said.push(`${failed} failed.`);
+      toast.warning(said.join(' '));
+    } else if (failed) toast.warning(`${ok} updated, ${failed} failed`);
+    else toast.success(`${ok} source${ok === 1 ? '' : 's'} ${verb}`);
     setSelected([]);
     await load();
     setBulkBusy(false);
@@ -488,7 +628,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
   const lastTestCell = (s: SourceInstance) => {
     const lt = readLastTest(health[s.id]);
     return (
-      <div className="w-28 whitespace-nowrap" data-testid={`source-last-test-${s.id}`}>
+      <div className="w-28 whitespace-nowrap" data-testid={`source-last-test-${s.id}`} data-tour="src.last-test">
         {lt.kind === 'none' ? (
           <span className="text-sm text-muted-foreground">Not tested</span>
         ) : (
@@ -596,6 +736,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
         <div className="flex flex-wrap items-center gap-1.5">
           <a
             href={`#/sources?sourceId=${encodeURIComponent(s.id)}`}
+            data-tour="src.source-link"
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
               e.preventDefault();
@@ -629,9 +770,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       text: (s) => typeLabel(s),
       cell: (s) => (
         <span className="inline-flex max-w-[10rem] items-center gap-2">
-          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-primary">
-            <SourceMark sourceType={s.source_type} decorative className="size-3.5" />
-          </span>
+          <SourceOrPresetMark source={s} manifests={connectors} className="size-4 text-muted-foreground" />
           <span className="truncate text-sm text-foreground" title={typeLabel(s)}>
             {typeLabel(s)}
           </span>
@@ -676,8 +815,22 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     ...(filters.type !== ANY ? [{ id: 'type', label: `Type: ${typeName(filters.type)}`, onRemove: () => setFilter('type', ANY) }] : []),
   ];
   const addSourceButton = (
-    <Button onClick={() => setAdding(true)}>
+    <Button onClick={() => setAdding(true)} data-tour="src.add">
       <Plus className="mr-1.5 size-4" aria-hidden /> Add source
+    </Button>
+  );
+  // Round 21 (SRC-D14): wherever Add source is not offered, the catalogue can still be read.
+  const offerBrowse = demoManaged || !canManage;
+  const browseButton = (
+    <Button
+      variant="outline"
+      data-tour="src.browse"
+      onClick={() => {
+        setBrowseMounted(true);
+        setBrowsing(true);
+      }}
+    >
+      <Blocks className="mr-1.5 size-4" aria-hidden /> Browse connectors
     </Button>
   );
   const firstLoad = loading && sources.length === 0;
@@ -687,19 +840,24 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       <PageHeader
         title="Sources"
         help={PAGE_HELP}
+        helpFooter={<TourStart tour="sources" variant="help-tip" />}
         controls={
           !firstRun && !error ? (
             <>
               <span className="text-sm tabular-nums text-muted-foreground" data-testid="sources-total">
-                {firstLoad ? 'Loading' : `${fmtNumber(sources.length)} ${sources.length === 1 ? 'source' : 'sources'}`}
+                {firstLoad ? 'Loading sources' : `${fmtNumber(sources.length)} ${sources.length === 1 ? 'source' : 'sources'}`}
               </span>
               <RefreshButton onClick={() => void load()} refreshing={loading} label="Refresh sources" display="icon" />
             </>
           ) : undefined
         }
-        actions={!firstRun && !demoManaged ? <Can resource="sources" action="manage">{addSourceButton}</Can> : null}
+        actions={firstRun ? null : offerBrowse ? browseButton : addSourceButton}
       />
-      {demoManaged ? <DemoNotice data-testid="sources-demo-fixed">These sources are managed for you.</DemoNotice> : null}
+      {demoManaged ? (
+        <DemoNotice data-testid="sources-demo-fixed" data-tour="src.demo-note">
+          These sources are managed for you. Browse connectors to see what Agentic SOC can connect.
+        </DemoNotice>
+      ) : null}
 
       {error ? <LoadError error={error} title="Could not load sources" onRetry={() => void load()} /> : null}
 
@@ -741,7 +899,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       ) : null}
 
       {!error && !firstRun ? (
-        <KpiStrip label="Ingest coverage" density="compact" data-testid="coverage-banner">
+        <KpiStrip label="Ingest coverage" density="compact" data-testid="coverage-banner" data-tour="src.figures">
           <KpiTile
             testId="coverage-sources"
             label="Sources enabled"
@@ -775,7 +933,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       ) : null}
 
       {error ? null : firstRun ? (
-        <Panel as="div" ref={listRef}>
+        <Panel as="div" ref={listRef} data-tour="src.first-run">
           <EmptyState
             icon={Plug}
             title="Connect your first source"
@@ -785,13 +943,16 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
                 resource="sources"
                 action="manage"
                 fallback={
-                  <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <Link2 className="h-3.5 w-3.5" aria-hidden />
-                    Ask a SOC administrator to connect a source.
-                  </p>
+                  <div className="flex flex-col items-center gap-3">
+                    <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                      <Link2 className="h-3.5 w-3.5" aria-hidden />
+                      Ask a SOC administrator to connect a source.
+                    </p>
+                    {browseButton}
+                  </div>
                 }
               >
-                {demoManaged ? null : addSourceButton}
+                {demoManaged ? browseButton : addSourceButton}
               </Can>
             }
           />
@@ -804,6 +965,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
           count={activeFilters > 0 ? `${fmtNumber(filteredSorted.length)} of ${fmtNumber(sources.length)} shown` : undefined}
           actions={mobile ? undefined : <ColumnsMenu columns={columnMenuItems} state={effectiveColumnState} onChange={handleColumnState} />}
           data-testid="sources-panel"
+          data-tour="src.list"
         >
           <div className="px-4 pb-3 xl:px-5 3xl:px-6">
             <FilterBar
@@ -926,7 +1088,8 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
                   return (
                     <ListRow
                       key={s.id}
-                      leading={<SourceMark sourceType={s.source_type} decorative className="size-5 text-primary" />}
+                      data-tour="src.source-link"
+                      leading={<SourceOrPresetMark source={s} manifests={connectors} className="size-5 text-muted-foreground" />}
                       title={sourceLabel(s, connectorFor(s))}
                       onOpen={() => open(s)}
                       openLabel={`Open ${sourceLabel(s, connectorFor(s))}`}
@@ -965,6 +1128,8 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
               getRowSelectionDisabledReason={(s) => (s.demo ? DEMO_MANAGED_REASON : undefined)}
               loading={firstLoad}
               loadingRows={6}
+              loadingPage="sources"
+              loadingPrimary
               density="compact"
               empty={
                 <EmptyState
@@ -986,14 +1151,34 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
         </Panel>
       )}
 
+      {browseMounted ? (
+        <React.Suspense fallback={null}>
+          <BrowseConnectors
+            open={browsing}
+            onOpenChange={setBrowsing}
+            connectors={connectors}
+            reason={demoManaged ? 'demo' : 'permission'}
+            canPreview={canManage}
+            loading={loading}
+            simulatedTypes={sources.filter((s) => s.demo === true).map((s) => s.source_type)}
+          />
+        </React.Suspense>
+      ) : null}
+
       {adding ? (
         <React.Suspense fallback={null}>
           <AddSourceFlow
             open={adding}
-            onOpenChange={setAdding}
+            onOpenChange={(next) => {
+              setAdding(next);
+              // A push source is saved before Check delivery; closing there keeps the list current.
+              if (!next) void load({ quiet: true });
+            }}
             connectors={connectors}
             existingIds={sources.map((s) => s.id)}
             defaultPrimary={sources.length === 0}
+            sources={sources}
+            routingMode={routingMode}
             onSaved={(id) => {
               setAdding(false);
               requestTestRun(id, false);

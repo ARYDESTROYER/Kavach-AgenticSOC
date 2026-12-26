@@ -364,7 +364,7 @@ def test_reading_health_writes_nothing_and_calls_nothing(monkeypatch: pytest.Mon
 # --------------------------------------------------------------------------- #
 # A20, A21: bounded reads and the shared reading
 # --------------------------------------------------------------------------- #
-def test_a_hanging_dependency_is_an_unknown_within_three_and_a_half_seconds() -> None:
+def test_a_hanging_dependency_is_an_unknown_within_three_and_a_half_seconds(earlier_heap_frozen) -> None:
     with TestClient(_app()) as c:
         state = _state(c)
 
@@ -389,7 +389,9 @@ def test_a_hanging_dependency_is_an_unknown_within_three_and_a_half_seconds() ->
         assert r.json()["background"]["jobs"]["readable"] is False
 
 
-def test_two_reads_within_five_seconds_build_one_reading(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_two_reads_within_five_seconds_build_one_reading(
+    earlier_heap_frozen, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     with TestClient(_app()) as c:
         state = _state(c)
         built: list[int] = []
@@ -636,3 +638,23 @@ def test_a_route_without_a_sampler_needs_two_reads_ten_seconds_apart(monkeypatch
         assert "store_unreachable" in held and held["store_unreachable"]["severity"] == "unhealthy"
         assert later["store"]["top_bar"] == "in_memory"
     assert timedelta(seconds=1)
+
+
+def test_a_skipped_step_shows_as_a_note() -> None:
+    """Round 21 (FIX-D13): a background step that failed shows as the ``steps_skipped`` note,
+    with its count named, and the verdict is unchanged."""
+    from app.engine import fail_open
+
+    with TestClient(_app()) as c:
+        before = c.get("/api/health/runtime").json()
+        assert "steps_skipped" not in {x["id"] for x in before["summary"]["checks"]}
+        routes_health.reset()
+        fail_open.note("event_drain_read")
+        body = c.get("/api/health/runtime").json()
+        held = {x["id"]: x for x in body["summary"]["checks"]}
+        note = held["steps_skipped"]
+        assert note["severity"] == "note"
+        assert note["title"] == "1 background step failed and was skipped in the last hour"
+        assert "Reading event cases that wait for budget room: 1." in note["detail"]
+        assert note["args"]["event_drain_read"] == 1 and note["args"]["count"] == 1
+        assert body["summary"]["verdict"] == before["summary"]["verdict"]

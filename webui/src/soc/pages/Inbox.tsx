@@ -22,12 +22,12 @@ import {
   CheckCheck,
   Download,
   Inbox as InboxIcon,
-  LoaderCircle,
   Settings2,
   Square,
   Trash2,
   X,
 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import { useNavigateOptional, type Navigate } from '@/soc/router';
@@ -38,7 +38,7 @@ import { errorMessage } from '@/lib/errorMessage';
 import { api } from '@/lib/api';
 import { useEventStream } from '@/lib/useEventStream';
 import { cn } from '@/lib/cn';
-import { LoadingState, Panel } from '@/design-system';
+import { LoadingState, Panel, StatusDot } from '@/design-system';
 import {
   inboxApi,
   CATEGORY_META,
@@ -73,6 +73,11 @@ import {
   jobDestinationForKind,
   jobDestinationFromUrl,
 } from '@/soc/jobs/jobs';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
+import { severityBand } from '@/soc/components/badges';
+import { SeverityWord } from '@/soc/components/SeverityWord';
+import { jobState } from '@/soc/components/system-states';
+import { LoadingBar } from '@/design-system/loading-bar';
 
 /* ---------------------------------------------------------------- constants - */
 
@@ -93,26 +98,6 @@ function categoryLabel(cat: string): string {
   return CATEGORY_META[cat]?.label ?? humanizeToken(cat);
 }
 
-/** A semantic badge variant for one severity (UNTRUSTED → mapped, never raw class). */
-function severityVariant(sev?: string | null): BadgeProps['variant'] {
-  switch ((sev || '').toLowerCase()) {
-    case 'critical':
-      return 'critical';
-    case 'high':
-      return 'high';
-    case 'medium':
-    case 'moderate':
-      return 'medium';
-    case 'low':
-      return 'low';
-    case 'info':
-    case 'informational':
-      return 'info';
-    default:
-      return 'secondary';
-  }
-}
-
 /** A category → badge variant (stable, calm; falls back to outline). */
 function categoryVariant(cat: string): BadgeProps['variant'] {
   switch (cat) {
@@ -130,19 +115,11 @@ function categoryVariant(cat: string): BadgeProps['variant'] {
   }
 }
 
-function jobStatusVariant(status?: string | null): BadgeProps['variant'] {
-  switch (status) {
-    case 'succeeded':
-      return 'success';
-    case 'partial':
-      return 'warning';
-    case 'failed':
-      return 'critical';
-    case 'cancelled':
-      return 'secondary';
-    default:
-      return 'info';
-  }
+/** An item's severity: the severity word when it names a band, else the value as muted text. */
+function InboxSeverity({ severity }: { severity: string }) {
+  const band = severityBand(severity);
+  if (band) return <SeverityWord severity={band} />;
+  return <span className="text-xs text-muted-foreground">{humanizeToken(severity)}</span>;
 }
 
 /* ------------------------------------------------------------- item row ----- */
@@ -190,16 +167,12 @@ const InboxRow: React.FC<{
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={categoryVariant(item.category)}>{categoryLabel(item.category)}</Badge>
-          {item.severity ? (
-            <Badge variant={severityVariant(item.severity)}>
-              {/* UNTRUSTED severity → humanised plain text */}
-              {humanizeToken(item.severity)}
-            </Badge>
-          ) : null}
+          {/* Round 21 (UIG1, SPEC 4.6.4): the severity is its word (an unknown value stays
+              as humanised plain text, never dropped) and a job's state a status dot. The
+              category stays a chip: it is a label. UNTRUSTED values render as plain text. */}
+          {item.severity ? <InboxSeverity severity={item.severity} /> : null}
           {item.job_id && item.job_status ? (
-            <Badge variant={jobStatusVariant(item.job_status)}>
-              {humanizeToken(item.job_status)}
-            </Badge>
+            <StatusDot tone={jobState(item.job_status).tone}>{jobState(item.job_status).words}</StatusDot>
           ) : null}
           {unread ? <span className="text-xs font-medium text-primary">New</span> : null}
           <TimeText kind="relative" value={item.created_at} detail className="ml-auto shrink-0 text-xs text-muted-foreground" />
@@ -228,7 +201,7 @@ const InboxRow: React.FC<{
           >
             <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
-                {activeJob ? <LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden /> : null}
+                {activeJob ? <LoadingGlyph size="xs" className="size-3.5" data-live-marker="" /> : null}
                 {relatedLlmBatch
                   ? activeJob
                     ? 'Related LLM Batch running'
@@ -241,7 +214,7 @@ const InboxRow: React.FC<{
                 {done.toLocaleString()} / {total.toLocaleString()} {item.progress.unit}
               </span>
             </div>
-            <Progress value={percent} className="h-1.5" />
+            <Progress value={percent} className="h-1.5" aria-label={`Progress of ${item.title || 'the background job'}`} />
           </div>
         ) : null}
 
@@ -615,7 +588,7 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
   }, [items]);
 
   // The list's own view controls sit in its panel's title row (Round 14, C7); the page
-  // header keeps the count, Refresh and the one page action (Preferences).
+  // header keeps the count, Refresh and, in its menu slot, Preferences.
   const groupLabelId = React.useId();
   const viewControls = (
     <div role="group" aria-label="Inbox controls" className="flex flex-wrap items-center gap-2">
@@ -705,8 +678,10 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
             <RefreshButton display="icon" label="Refresh inbox" onClick={() => void load()} refreshing={loading} />
           </>
         }
-        actions={
-          <Button variant="outline" size="sm" onClick={() => setPrefsOpen(true)}>
+        // Rule H3 (Round 21 UIG2-D23): Preferences is a secondary action, a ghost button at the
+        // header's end; it opens settings, never the page's primary action.
+        menu={
+          <Button variant="ghost" size="sm" onClick={() => setPrefsOpen(true)}>
             <Settings2 className="size-4" aria-hidden />
             Preferences
           </Button>
@@ -722,19 +697,24 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
         />
       ) : null}
 
-      {/* The blocking loader only appears on the FIRST load (no items yet). Refresh and
-          filter reloads keep the current list on screen (stale-while-revalidate), with the
-          header Refresh's own spinner signalling the in-flight fetch. */}
+      {/* The first load (no items yet) draws the Notifications panel with its view
+          controls and one region inside it (Round 21, UIL 7.1). Refresh and filter reloads
+          keep the current list on screen (stale-while-revalidate), with a slim bar,
+          "Loading notifications", at the panel's top edge while they run (UIL 7.7). */}
       {error && items.length === 0 ? null : loading && items.length === 0 ? (
-        <LoadingState
-          label="Loading inbox"
-          description="Preparing notifications, assignments, and approvals."
-          layout="page"
-          shape="rows"
-          shapeRows={5}
-        />
-      ) : (
         <Panel title="Notifications" padding="none" actions={viewControls} data-testid="inbox-panel">
+          <RegionLoadingState
+            page="inbox"
+            primary
+            layout="table"
+            shape="rows"
+            shapeRows={6}
+            label="Loading notifications"
+          />
+        </Panel>
+      ) : (
+        <Panel title="Notifications" padding="none" actions={viewControls} className="relative" data-testid="inbox-panel">
+          <LoadingBar active={loading && items.length > 0} size="sm" label="Loading notifications" className="absolute inset-x-0 top-0 z-10 rounded-none" />
           {groupMode === 'category' && items.length > 0 ? (
             grouped.map(({ cat, items: groupItems }) => (
               <GroupBlock
@@ -769,10 +749,7 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
             </div>
           ) : items.length === 0 ? (
             // Page cleared but more exist server-side: the effect above is fetching them.
-            <p className="flex items-center justify-center gap-2 px-4 pb-6 pt-2 text-sm text-muted-foreground">
-              <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden />
-              Loading more…
-            </p>
+            <LoadingState layout="inline" label="Loading more notifications" className="mx-auto px-4 pb-6 pt-2" />
           ) : (
             <ul className="divide-y divide-border/70 border-t border-border/70">{rows(items)}</ul>
           )}
@@ -788,7 +765,7 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
           </p>
           {hasMore ? (
             <Button variant="outline" size="sm" onClick={() => void loadMore()} disabled={loadingMore}>
-              {loadingMore ? <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden /> : null}
+              {loadingMore ? <LoadingGlyph size="xs" /> : null}
               Load more
             </Button>
           ) : null}

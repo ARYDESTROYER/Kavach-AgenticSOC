@@ -58,6 +58,7 @@ from ..models import (
     RUNBOOK_STEP_MAX_REASON_CHARS,
     AuditTarget,
     MatchPreview,
+    MatchPreviewBody,
     RunbookDetail,
     RunbookDiscardResult,
     RunbookDraftBody,
@@ -927,7 +928,11 @@ async def validate_runbook_route(
 ) -> Any:
     """Every issue of a definition or Markdown source and the investigator guidance
     length against its budget. Nothing is written. A built-in's own bundled text is
-    checked as a built-in (its Source view is not told its id is taken)."""
+    checked as a built-in (its Source view is not told its id is taken).
+
+    Round 21 (R21-RBS, RBS-D14): ``warnings`` (a rule shared with a published runbook, an
+    unmarked copy of a built-in) are computed against the active library view and never
+    block anything; a library that cannot be read gives none."""
     moved = _content_guard(body)
     if moved is not None:
         return moved
@@ -936,15 +941,32 @@ async def validate_runbook_route(
     except CatalogError as err:
         raise _http(err) from err
     origin = catalog.validation_origin(parsed.definition)
+    warnings = await _validation_warnings(state, parsed.definition)
     return catalog.validation(parsed.definition, parsed.parse_issues, origin=origin,
                               version=parsed.version if origin == "builtin" else None,
-                              prompt_budget=_guidance_budget(state))
+                              prompt_budget=_guidance_budget(state), warnings=warnings)
+
+
+async def _validation_warnings(state: AppState, definition: Any) -> list[Any]:
+    """The editor's non-blocking warnings for ``definition`` (Round 21): the built-in its stored
+    runbook replaces is read from the library; any read failure gives no warnings."""
+    replaces: str | None = None
+    try:
+        record = await _record(state, str(getattr(definition, "id", "") or ""))
+        if record is not None:
+            replaces = record.runbook.replaces
+    except Exception:  # noqa: BLE001 - warnings are advice, never an error
+        return []
+    return await catalog.validation_warnings_for(
+        _library(state), definition, replaces=replaces,
+        builtin_overlay=catalog.builtin_overlay_of(state),
+    )
 
 
 @router.post("/runbooks/match-preview", response_model=MatchPreview,
              dependencies=[Depends(_READ), Depends(_CASES_READ), Depends(_old_shape_guard)])
 async def match_preview_route(
-    body: RunbookSourceBody,
+    body: MatchPreviewBody,
     request: Request,
     state: AppState = Depends(get_state),
     _read=Depends(_READ),
@@ -985,13 +1007,32 @@ async def match_preview_route(
             if record is not None:
                 origin, replaces = record.runbook.origin, record.runbook.replaces
     prefs = state.execution_prefs
+    # Round 21 (R21-RBS 5.3): the method to preview with, the method in force by default. A
+    # method other than Rules runs over the cases in a worker thread under the process
+    # limiter it shares with Settings Compare and the trial preview (RBS-D21).
+    from ..engine.runbook_select import SelectionBusy, context_from_prefs, selection_work_slot
+
+    method = context_from_prefs(prefs, method=body.method).effective_method
+    slot = selection_work_slot() if method != "rules" else None
     try:
+        if slot is not None:
+            async with slot as held:
+                return await catalog.match_preview(
+                    library_store=state.runbook_library, cases_store=state.cases, prefs=prefs,
+                    definition=definition, origin=origin, replaces=replaces,
+                    fallback=bool(getattr(getattr(prefs, "runbooks", None), "fallback", True)),
+                    builtin_overlay=catalog.builtin_overlay_of(state), method=method, run=held.run,
+                )
         return await catalog.match_preview(
             library_store=state.runbook_library, cases_store=state.cases, prefs=prefs,
             definition=definition, origin=origin, replaces=replaces,
             fallback=bool(getattr(getattr(prefs, "runbooks", None), "fallback", True)),
-            builtin_overlay=catalog.builtin_overlay_of(state),
+            builtin_overlay=catalog.builtin_overlay_of(state), method=method,
         )
+    except SelectionBusy as exc:
+        raise HTTPException(status_code=429, detail={
+            "code": "runbook_preview_busy", "message": "The match preview is busy. Try again in a moment.",
+        }) from exc
     except (RunbookStoreError, RunbookNotFound) as exc:
         await _raise(state, viewer, definition.id, exc)
         raise AssertionError("unreachable")  # pragma: no cover

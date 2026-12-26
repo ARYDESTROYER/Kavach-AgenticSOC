@@ -1428,6 +1428,9 @@ class CompileContext:
     #: are decided per row by :func:`evaluate`, never refused here, since a ring has no
     #: feeds and no entity clauses but its rows carry a role and the entity fields.
     python_eval: bool = False
+    #: Round 21 (FIX-D10): the feeds' own rule fields ``@rule`` also matches on each feed's
+    #: own indices (``connectors.elastic.FeedRuleScope``), read by the caller beforehand.
+    rule_scopes: tuple[Any, ...] = ()
 
 
 @dataclass
@@ -1707,7 +1710,7 @@ def _virtual_out(cond: Cond, ctx: CompileContext) -> _Out:
         elif name == "@rule":
             from .elastic import rule_identity_clause
 
-            clause, kql = rule_identity_clause(ctx.prefs, text)
+            clause, kql = rule_identity_clause(ctx.prefs, text, feed_scopes=ctx.rule_scopes)
             outs.append(_Out(clause, kql))
         elif name in ENTITY_VIRTUAL:
             kind, role = ENTITY_VIRTUAL[name]

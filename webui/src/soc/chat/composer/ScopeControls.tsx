@@ -50,6 +50,7 @@ import {
   timeRangeShortHint,
   timeRangeShortLabel,
 } from './format';
+import { LoadingState } from '@/design-system/loading';
 
 export interface ScopeTarget {
   sourceId: string | null;
@@ -181,7 +182,7 @@ function ScopeEditor({
             {sources.map((source) => (
               <SourceOption key={source.id} value={source.id} label={sourceDisplayName(source)} />
             ))}
-            {sourcesState === 'loading' ? <p className="px-1 py-1 text-muted-foreground">Loading sources…</p> : null}
+            {sourcesState === 'loading' ? <LoadingState layout="inline" label="Loading sources" /> : null}
             {sourcesState === 'error' ? (
               <p className="px-1 py-1 text-muted-foreground">Sources could not be loaded.</p>
             ) : null}
@@ -356,7 +357,7 @@ export function ScopeControls({ target, context, sources, sourcesState, merged, 
         }}
       >
         <PopoverTrigger asChild>
-          <button type="button" className={cn(chipButton, 'max-w-[14rem] shrink')} aria-label={accessibleName}>
+          <button type="button" className={cn(chipButton, 'max-w-[14rem] shrink')} aria-label={accessibleName} data-tour="chat.scope">
             {/* The narrow "Scope · n" chip names itself; without the icon it fits the row
                 beside the Read-only lock and the meter instead of truncating its count. */}
             {merged ? null : <Database aria-hidden="true" />}

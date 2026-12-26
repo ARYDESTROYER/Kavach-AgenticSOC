@@ -58,13 +58,15 @@
  *    thread (which would jump to the latest turn).
  */
 import * as React from 'react';
-import { ArrowDown, ChevronUp, Loader2, RotateCcw } from 'lucide-react';
+import { ArrowDown, ChevronUp, RotateCcw } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 import { Button } from '@/ui/button';
 import { usePrefersReducedMotion } from '@/soc/hooks/usePrefersReducedMotion';
 import type { ChatAssistantItem, ChatEngine, ChatTranscriptItem, ChatUserItem } from '../useChatEngine';
-import { LoadingState } from '@/design-system/loading';
+import { LoadingGlyph, LoadingState } from '@/design-system/loading';
+import type { PageId } from '@/soc/nav';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { CHAT_COL, CONTENT_COL, LANE_EXCHANGE, LANE_GRID, LANE_SUBGRID } from './lane';
 import { Message, type MessageEngine, type MessageReportBinding } from './Message';
 import { answerRecencies } from './answer-recency';
@@ -325,20 +327,16 @@ function EarlierMessagesControl({ earlier, onLoad }: { earlier: TranscriptEarlie
           else onLoad();
         }}
       >
+        {/* A waiting button keeps its action label; the glyph takes the icon's place
+            (Round 21, UIL L7). */}
         {earlier.loading ? (
-          <Loader2 aria-hidden className="motion-safe:animate-spin" />
+          <LoadingGlyph size="xs" />
         ) : earlier.error ? (
           <RotateCcw aria-hidden />
         ) : (
           <ChevronUp aria-hidden />
         )}
-        {earlier.loading
-          ? 'Loading earlier messages…'
-          : missing
-            ? 'Reopen conversation'
-            : earlier.error
-              ? 'Retry'
-              : 'Show earlier messages'}
+        {missing ? 'Reopen conversation' : earlier.error ? 'Retry' : 'Show earlier messages'}
         {/* Full muted foreground: the count is 12 px text and must meet AA (4.5:1) in
             both themes, so it is never dimmed further. */}
         {!earlier.loading && !earlier.error ? <span className="text-muted-foreground">· {more}</span> : null}
@@ -381,12 +379,21 @@ export interface TranscriptProps {
    * appears once, in place.
    */
   revealing?: boolean;
+  /** The page whose wait the restoring loader joins (`chat`, or `case_manager` in a case). */
+  restoringPage?: PageId;
   className?: string;
 }
 
-/** The loader a restored conversation stays under until it is revealed (D8 (d)). */
-export function RestoringLoader() {
-  return <LoadingState label="Restoring conversation" description="Loading the saved answers and their evidence." layout="panel" />;
+/**
+ * The loader a restored conversation stays under until it is revealed (D8 (d)). It is the
+ * primary region of its page's wait (Round 21, UIL L1): `chat`, or `case_manager` in a
+ * case's chat. While the transcript is laid out but hidden (`hidden`, the pending layout)
+ * it is a static frame that never joins the wait, so the ring stays where a reader can see
+ * it (the history rail) instead of in a region nobody sees.
+ */
+export function RestoringLoader({ page = 'chat', hidden = false }: { page?: PageId; hidden?: boolean }) {
+  if (hidden) return <LoadingState presence="frame" label="Restoring conversation" layout="panel" />;
+  return <RegionLoadingState page={page} primary label="Restoring conversation" layout="panel" />;
 }
 
 function scrollToTop(el: HTMLElement, top: number, smooth: boolean) {
@@ -422,6 +429,7 @@ export function Transcript({
   reportFor,
   onSavePrompt,
   revealing = false,
+  restoringPage = 'chat',
   className,
 }: TranscriptProps) {
   const reduceMotion = usePrefersReducedMotion();
@@ -959,7 +967,7 @@ export function Transcript({
         <div className="pointer-events-none absolute inset-x-0 top-0 [scrollbar-gutter:stable_both-edges]" data-testid="restore-reveal">
           <div className={cn(LANE_GRID, compact ? 'px-1 py-3' : 'py-6')}>
             <div className={compact ? CONTENT_COL : CHAT_COL}>
-              <RestoringLoader />
+              <RestoringLoader page={restoringPage} />
             </div>
           </div>
         </div>

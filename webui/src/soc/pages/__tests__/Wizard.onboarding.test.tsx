@@ -7,7 +7,7 @@
  *   - F2: the Review step offers a default-on automation posture, and launch enables
  *     the deterministic-safe engines (tuning + campaigns) before completing setup.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -84,6 +84,12 @@ function renderWizard(onComplete = vi.fn(), onExit?: () => void) {
   );
 }
 
+// I43: the AI runtime and review stages are a lazy chunk. Load it once before the file, so a
+// case's one second wait for a stage never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/pages/wizard/RuntimeReviewSteps');
+});
+
 describe('Wizard onboarding fixes', () => {
   beforeEach(() => {
     updateSecretsMock.mockReset().mockResolvedValue({ ok: true });
@@ -121,12 +127,14 @@ describe('Wizard onboarding fixes', () => {
       await Promise.resolve();
     });
 
-    const loading = screen.getByRole('status', { name: 'Loading setup' });
+    // Round 21 (UIL): the box carries the layout; the status inside it the words.
+    const loading = screen.getByRole('status', { name: 'Loading setup' }).closest('[data-loading-layout]');
     expect(loading).toHaveAttribute('data-loading-layout', 'panel');
     expect(loading).toHaveClass('items-center', 'justify-center');
     expect(screen.getAllByTestId('console-loading-glyph')).toHaveLength(1);
     expect(screen.queryByTestId('loading-bar-indicator')).toBeNull();
-    expect(screen.getByText(/Preparing workspace choices and deployment readiness/i)).toBeVisible();
+    // Round 21 (UIL 8.2): a first load carries no description line.
+    expect(screen.queryByText(/Preparing workspace choices and deployment readiness/i)).toBeNull();
   });
 
   it('F5: Continue on the Keys step auto-saves a typed provider key', async () => {
@@ -135,7 +143,7 @@ describe('Wizard onboarding fixes', () => {
 
     // Jump to the Keys step via the stepper.
     await user.click(await screen.findByRole('button', { name: /AI runtime/i }));
-    const input = await screen.findByLabelText(/Anthropic API key/i);
+    const input = await screen.findByLabelText(/^Anthropic API key/i);
     await user.type(input, 'sk-ant-abc123');
 
     // Click the forward CTA (NOT the Save button) — it must persist the key.
@@ -153,7 +161,7 @@ describe('Wizard onboarding fixes', () => {
     renderWizard();
 
     await user.click(await screen.findByRole('button', { name: /AI runtime/i }));
-    await user.type(await screen.findByLabelText(/OpenAI API key/i), 'sk-openai-abc123');
+    await user.type(await screen.findByLabelText(/^OpenAI API key/i), 'sk-openai-abc123');
     await user.click(screen.getByRole('button', { name: /Data sources/i }));
 
     await waitFor(() =>
@@ -171,7 +179,7 @@ describe('Wizard onboarding fixes', () => {
     renderWizard();
 
     await user.click(await screen.findByRole('button', { name: /AI runtime/i }));
-    await user.type(await screen.findByLabelText(/OpenAI API key/i), 'sk-openai-once');
+    await user.type(await screen.findByLabelText(/^OpenAI API key/i), 'sk-openai-once');
 
     const continueButton = screen.getByRole('button', { name: /^Continue/i });
     const sourcesButton = screen.getByRole('button', { name: /Data sources/i });

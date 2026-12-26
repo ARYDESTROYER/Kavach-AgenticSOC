@@ -1,14 +1,15 @@
 /**
  * One daily event review report (Round 20, HUNT SPEC 6.2, Reports tab, the right pane).
  *
- * The header ("Daily event review of {weekday} {reviewed date} ({zone})", or for a manual run
- * "Manual run, last 24 hours to {time}"), its mark and one-line summary, then started and
- * finished, reads used of the cap (Explain), time, cost when the answer carries it, history
- * days, partial flags and trimming steps as sentences; the download menu (NDJSON, CSV). Then
- * the scope strip (one chip per source), the leads (cards), the slots (method, outcome,
- * ABLE hypothesis in a disclosure, reads, the query per source with Copy and Open in Logs),
- * the random review (strata, allocation Explain, seeds), telemetry findings and the count of
- * suppressed findings.
+ * The header on the canvas, the record's own header ("Daily event review of {weekday}
+ * {reviewed date} ({zone})", or for a manual run "Manual run, last 24 hours to {time}"), its
+ * mark and one-line summary, then when it ran (`ranLine`, the zone once), reads used of the cap
+ * (Explain), time, cost when the answer carries it, history days, partial flags and trimming
+ * steps as sentences; the download menu (NDJSON, CSV). Then five panels (Round 21 UIG2-D14),
+ * each an h3 under the report's h2: Sources reviewed (one row per source), Leads (rows, each
+ * with one rule, its footer's, each lead an h4), Methods (method, outcome, ABLE hypothesis in a disclosure,
+ * reads, the query per source with Copy and Open in Logs), Random review (strata, allocation
+ * Explain, seeds) and Data problems; then the count of suppressed findings.
  *
  * Reading a report writes the viewer's coalesced `hunt.report_viewed` row (the server). Every
  * value read from a log is text (#9).
@@ -23,12 +24,13 @@ import { downloadBlob } from '@/lib/download-blob';
 import { fmtNumber } from '@/lib/format';
 import { recordKindFilterWord } from '@/lib/record-kind';
 import type { HuntLead, HuntReport, HuntSlotResult } from '@/lib/types-hunts';
-import { Callout } from '@/design-system';
+import { Callout, PANEL_PADDING_X, Panel } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
 import { useTimeFormat } from '@/soc/appearance';
-import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
+import { LoadingState } from '@/design-system/loading';
+import { useLoadingTurn } from '@/soc/components/RegionLoadingState';
+import { continuesHuntsPageWait } from './page-wait';
 import { EmptyState } from '@/soc/components/EmptyState';
-import { TimeText } from '@/soc/components/TimeText';
 import { useNavigateOptional } from '@/soc/router';
 import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
@@ -50,6 +52,7 @@ import {
   gapsText,
   methodWord,
   plural,
+  ranLine,
   reportCounts,
   reportSummaryLine,
   reportTitle,
@@ -91,6 +94,25 @@ export function patchLeads(leads: HuntLead[], patch: LeadPatch | HuntLeadFrame):
           ...('suppressed_until' in patch && patch.suppressed_until !== undefined ? { suppressed_until: patch.suppressed_until } : {}),
         }
       : l,
+  );
+}
+
+/**
+ * The report's first load, a region of the Hunts wait (UIL 7.2). Joining the wait the page
+ * loader held, it keeps that loader's label, so the hand-over changes nothing on screen; a
+ * report opened later reads "Loading the report".
+ */
+function ReportLoading() {
+  const turn = useLoadingTurn('hunts', true);
+  return (
+    <LoadingState
+      ref={turn.ref as React.Ref<HTMLDivElement>}
+      presence={turn.presence}
+      startedAt={turn.startedAt}
+      label={continuesHuntsPageWait(turn.startedAt) ? 'Loading the daily event review' : 'Loading the report'}
+      layout="panel"
+      shape="panel"
+    />
   );
 }
 
@@ -149,8 +171,8 @@ export function ReportView({ runId, canReadSources, demo, phone, suppressionDays
   }
   if (!report || report.run_id !== runId) {
     return (
-      <div className="min-h-[24rem]" data-testid="hunt-report-loading">
-        <DelayedLoadingState label="Loading the report" layout="panel" shape="panel" />
+      <div className="min-h-[32rem]" data-testid="hunt-report-loading">
+        <ReportLoading />
       </div>
     );
   }
@@ -204,8 +226,8 @@ function ReportBody({
   const cost = !report.cost_withheld && typeof report.cost_usd === 'number' ? report.cost_usd : null;
   const flags = (report.partial_flags ?? []).map((f) => PARTIAL_FLAG_WORDS[f]).filter(Boolean);
   return (
-    <article className="space-y-6" aria-labelledby="hunt-report-title" data-testid="hunt-report">
-      <header className="space-y-2">
+    <article className="space-y-4" aria-labelledby="hunt-report-title" data-testid="hunt-report">
+      <header className="space-y-2 pb-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 space-y-1">
             <h2 id="hunt-report-title" className="text-lg font-semibold text-foreground">
@@ -220,7 +242,7 @@ function ReportBody({
                   Manual
                 </Badge>
               ) : null}
-              <span className="text-sm text-muted-foreground" data-testid="hunt-report-summary">
+              <span className="text-sm text-muted-foreground" data-testid="hunt-report-summary" data-tour="hunt.summary">
                 {reportSummaryLine({ ...report, ...reportCounts(report) }, { gaps: gapsText(report) })}
               </span>
             </div>
@@ -228,14 +250,10 @@ function ReportBody({
           <DownloadMenu runId={report.run_id} />
         </div>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <Meta label="Started">
-            <TimeText value={report.started_at} kind="dayTime" />
-          </Meta>
-          {report.finished_at ? (
-            <Meta label="Finished">
-              <TimeText value={report.finished_at} kind="dayTime" />
-            </Meta>
-          ) : null}
+          {/* When it ran, once, with the zone once (UIG2-D6). */}
+          <span className="tabular-nums text-foreground" data-testid="hunt-report-ran">
+            {ranLine(report, t)}
+          </span>
           <Meta label="Reads">
             <ExplainTrigger explanation={explainReads(report.reads, report.plan?.reads_cap, slotNames)}>
               <span>
@@ -267,20 +285,20 @@ function ReportBody({
 
       <ScopeStrip report={report} />
 
-      <section aria-labelledby="hunt-report-leads" className="space-y-3">
-        <h3 id="hunt-report-leads" className="text-base font-semibold">
-          Leads <span className="font-normal text-muted-foreground">{fmtNumber(leads.length)}</span>
-        </h3>
+      <Panel title="Leads" level={3} count={leads.length} padding="none" titleId="hunt-report-leads" data-testid="hunt-report-leads">
         {leads.length ? (
-          <div className="space-y-3">
+          // Leads are rows (UIG2-D14), each an h4 under this h3. Each lead's footer keeps its top
+          // rule and the rows draw no divider of their own beside it, so one hairline separates a
+          // lead from its footer, never two stacked rules (SIGNOFF W8, review UX-10).
+          <div className="border-t border-border/70" data-testid="hunt-report-lead-list">
             {leads.map((lead) => (
-              <LeadCard key={lead.lead_id} lead={lead} ctx={ctx} onChanged={onLead} />
+              <LeadCard key={lead.lead_id} lead={lead} ctx={ctx} onChanged={onLead} headingLevel={4} />
             ))}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">No leads in this report.</p>
+          <p className={cn('pb-4 text-sm text-muted-foreground xl:pb-5 3xl:pb-6', PANEL_PADDING_X)}>No leads in this report.</p>
         )}
-      </section>
+      </Panel>
 
       <Slots report={report} names={names} library={library} />
       <RandomReview report={report} names={names} />
@@ -331,20 +349,22 @@ function ScopeStrip({ report }: { report: HuntReport }) {
   const sources = report.sources ?? [];
   if (!sources.length) return null;
   return (
-    <section aria-label="Sources reviewed" className="flex flex-wrap gap-2" data-testid="hunt-report-scope">
-      {sources.map((s) => (
-        <div key={s.source_id} className="min-w-0 max-w-full rounded-md border border-border bg-card px-3 py-2 text-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            <Mark tone={s.read ? 'success' : 'neutral'}>{s.name || s.source_id}</Mark>
-            {s.read ? <span className="text-xs text-muted-foreground">{s.mode === 'ring' ? 'Newest 500 events' : 'Read'}</span> : null}
-          </div>
-          {(s.feeds ?? []).length ? (
-            <p className="mt-0.5 text-xs text-muted-foreground">Feeds: {(s.feeds ?? []).map((f) => f.label || f.feed_id).join(', ')}</p>
-          ) : null}
-          {!s.read && s.skipped_reason ? <p className="mt-0.5 text-xs text-muted-foreground">{skipText(s)}</p> : null}
-        </div>
-      ))}
-    </section>
+    <Panel title="Sources reviewed" level={3} count={sources.length} padding="none" data-testid="hunt-report-scope">
+      <ul className="divide-y divide-border/70 border-t border-border/70">
+        {sources.map((s) => (
+          <li key={s.source_id} className={cn('min-w-0 py-2.5 text-sm', PANEL_PADDING_X)}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Mark tone={s.read ? 'success' : 'neutral'}>{s.name || s.source_id}</Mark>
+              {s.read ? <span className="text-xs text-muted-foreground">{s.mode === 'ring' ? 'Newest 500 events' : 'Read'}</span> : null}
+            </div>
+            {(s.feeds ?? []).length ? (
+              <p className="mt-0.5 text-xs text-muted-foreground">Feeds: {(s.feeds ?? []).map((f) => f.label || f.feed_id).join(', ')}</p>
+            ) : null}
+            {!s.read && s.skipped_reason ? <p className="mt-0.5 text-xs text-muted-foreground">{skipText(s)}</p> : null}
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
@@ -377,16 +397,13 @@ function Slots({ report, names, library }: { report: HuntReport; names: Record<s
   const slots = report.slots ?? [];
   if (!slots.length) return null;
   return (
-    <section aria-labelledby="hunt-report-slots" className="space-y-3">
-      <h3 id="hunt-report-slots" className="text-base font-semibold">
-        Methods
-      </h3>
-      <ol className="divide-y divide-border rounded-lg border border-border bg-card">
+    <Panel title="Methods" level={3} padding="none" titleId="hunt-report-slots" data-testid="hunt-report-methods">
+      <ol className="divide-y divide-border/70 border-t border-border/70">
         {slots.map((slot) => {
           const outcome = slot.outcome ?? 'not_run';
           const queries = (report.queries ?? []).filter((q) => q.slot === slot.slot);
           return (
-            <li key={slot.slot} className="space-y-2 p-4" data-testid="hunt-slot">
+            <li key={slot.slot} className={cn('space-y-2 py-4', PANEL_PADDING_X)} data-testid="hunt-slot">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium text-foreground">
                   {slot.hunt_id ? (library?.[slot.hunt_id] ?? slot.method) : slot.method || methodWord(String(slot.slot))}
@@ -454,7 +471,7 @@ function Slots({ report, names, library }: { report: HuntReport; names: Record<s
           );
         })}
       </ol>
-    </section>
+    </Panel>
   );
 }
 
@@ -463,25 +480,29 @@ function RandomReview({ report, names }: { report: HuntReport; names: Record<str
   if (!review) return null;
   const strata = Object.entries(review.strata ?? {});
   return (
-    <section aria-labelledby="hunt-report-random" className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="hunt-report-random" className="text-base font-semibold">
-          Random review
-        </h3>
+    <Panel
+      title="Random review"
+      level={3}
+      titleId="hunt-report-random"
+      className="space-y-4"
+      data-testid="hunt-report-random"
+      aside={
         <span className="text-sm">
           <span className="text-muted-foreground">Sampled </span>
           <ExplainTrigger explanation={explainAllocation(review, names)}>
-            <span className="tabular-nums">{`${fmtNumber(review.n_actual ?? 0)} of ${fmtNumber(review.n_target ?? 0)}`}</span>
+            <span className="tabular-nums text-foreground">{`${fmtNumber(review.n_actual ?? 0)} of ${fmtNumber(review.n_target ?? 0)}`}</span>
           </ExplainTrigger>
         </span>
-      </div>
+      }
+    >
       {strata.map(([sid, rows]) => (
         <div key={sid} className="space-y-1">
           <p className="text-sm text-muted-foreground">
             {names[sid] ?? sid}
             {review.seeds?.[sid] !== undefined ? `, seed ${review.seeds[sid]}` : ''}
           </p>
-          <div className="rounded-lg border border-border">
+          {/* The table bleeds to the panel edge; the source line keeps the panel inset. */}
+          <div className="-mx-4 xl:-mx-5 3xl:-mx-6">
             <Table className="text-sm" scrollLabel={`Random review strata on ${names[sid] ?? sid}`}>
               <TableHeader>
                 <TableRow>
@@ -514,17 +535,14 @@ function RandomReview({ report, names }: { report: HuntReport; names: Record<str
           </div>
         </div>
       ))}
-    </section>
+    </Panel>
   );
 }
 
 function Telemetry({ report }: { report: HuntReport }) {
   const items = report.telemetry ?? [];
   return (
-    <section aria-labelledby="hunt-report-telemetry" className="space-y-2">
-      <h3 id="hunt-report-telemetry" className="text-base font-semibold">
-        Data problems
-      </h3>
+    <Panel title="Data problems" level={3} titleId="hunt-report-telemetry" data-testid="hunt-report-telemetry">
       {items.length ? (
         <ul className={cn('space-y-1 text-sm')}>
           {items.map((f, i) => (
@@ -534,6 +552,6 @@ function Telemetry({ report }: { report: HuntReport }) {
       ) : (
         <p className="text-sm text-muted-foreground">The telemetry check found no problem in the sampled events.</p>
       )}
-    </section>
+    </Panel>
   );
 }

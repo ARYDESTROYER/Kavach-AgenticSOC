@@ -1787,6 +1787,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases/{case_id}/runbooks/selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Case Selection
+         * @description What each method would choose on the case now, after its verdict, at $0. AI picks'
+         *     close call says the AI would be asked (``needs_ai``); it is never asked here.
+         */
+        get: operations["get_case_selection_api_cases__case_id__runbooks_selection_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cases/{case_id}/runbooks/suggest": {
         parameters: {
             query?: never;
@@ -2812,7 +2833,8 @@ export interface paths {
         /**
          * Test Connector
          * @deprecated
-         * @description Validate the connector instance currently shown in the source editor.
+         * @description Validate one connector instance in a single call (the legacy test; the Console's Test
+         *     connection uses ``POST /api/sources/test``).
          *
          *     Draft config/secrets are request-scoped and never written to Preferences or the
          *     secret tier. With an empty body, preserve the legacy primary-source test.
@@ -6679,6 +6701,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runbook-selection/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare Methods
+         * @description What each method would choose on the recent cases, before their verdict. Changes
+         *     nothing and calls no model.
+         */
+        post: operations["compare_methods_api_runbook_selection_compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runbook-selection/trials-affected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trials Affected
+         * @description The running runbook trials a change of selection method would end (the confirm lists
+         *     them). ``to`` is the method chosen: a trial recorded under it keeps running, as the save
+         *     ends only the trials recorded under another method (review RBS-A7). Read only, not
+         *     audited.
+         */
+        get: operations["trials_affected_api_runbook_selection_trials_affected_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runbook-trials": {
         parameters: {
             query?: never;
@@ -6878,6 +6944,10 @@ export interface paths {
          * @description Every issue of a definition or Markdown source and the investigator guidance
          *     length against its budget. Nothing is written. A built-in's own bundled text is
          *     checked as a built-in (its Source view is not told its id is taken).
+         *
+         *     Round 21 (R21-RBS, RBS-D14): ``warnings`` (a rule shared with a published runbook, an
+         *     unmarked copy of a built-in) are computed against the active library view and never
+         *     block anything; a library that cannot be read gives none.
          */
         post: operations["validate_runbook_route_api_runbooks_validate_post"];
         delete?: never;
@@ -9959,6 +10029,7 @@ export interface components {
             runbook_id?: string | null;
             /** Runbook Version */
             runbook_version?: number | null;
+            selection_facts?: components["schemas"]["CaseSelectionFacts"] | null;
             /** Severity Band */
             severity_band?: string | null;
             /** Severity Source */
@@ -10480,6 +10551,64 @@ export interface components {
             };
             /** Runs */
             runs?: components["schemas"]["RunbookRun"][];
+        };
+        /**
+         * CaseSelectionComparison
+         * @description ``GET /api/cases/{case_id}/runbooks/selection``: what each method would choose on the
+         *     case now, at $0 (no model call), after the verdict. ``note`` is the honesty line for a case
+         *     created before selection facts were recorded.
+         */
+        CaseSelectionComparison: {
+            /** Available Methods */
+            available_methods?: ("rules" | "scored" | "similar" | "ai_shortlist")[];
+            /**
+             * Basis
+             * @default after_verdict
+             * @enum {string}
+             */
+            basis: "before_verdict" | "after_verdict";
+            /** Case Id */
+            case_id: string;
+            /**
+             * Facts Recorded
+             * @default true
+             */
+            facts_recorded: boolean;
+            /**
+             * In Force
+             * @enum {string}
+             */
+            in_force: "rules" | "scored" | "similar" | "ai_shortlist";
+            /** Note */
+            note?: string | null;
+            /** Picks */
+            picks?: components["schemas"]["MethodPick"][];
+        };
+        /**
+         * CaseSelectionFacts
+         * @description Selection facts that exist only before the verdict (RBS-D6): the detection's rule
+         *     names and the techniques the source reported on its events, the AI's recorded choice and
+         *     the latest investigation's guidance. Untrusted, bounded, repaired on load (clipped,
+         *     invalid techniques dropped, a malformed nested record read as absent), never rejected.
+         *     Stored on the case and never indexed (``es.indices``).
+         */
+        CaseSelectionFacts: {
+            ai_choice?: components["schemas"]["RecordedAiChoice"] | null;
+            guidance?: components["schemas"]["RecordedGuidance"] | null;
+            /**
+             * Recorded At
+             * @default
+             */
+            recorded_at: string;
+            /** Rule Names */
+            rule_names?: string[];
+            /** Source Techniques */
+            source_techniques?: string[];
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
         };
         /**
          * CaseStatus
@@ -12843,7 +12972,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "store_unreachable" | "schema_migration_failed" | "audit_failing" | "collection_stopped" | "memory_critical" | "disk_critical" | "loop_stalled" | "store_in_memory" | "store_slow" | "ai_not_ready" | "provider_unauthenticated" | "provider_quota" | "provider_unavailable" | "model_errors_high" | "knowledge_empty" | "knowledge_refused" | "sources_failing" | "sources_silent" | "receivers_retrying" | "worker_failing" | "budget_reached" | "cache_unreachable" | "memory_high" | "disk_low" | "loop_lagging" | "files_high" | "jobs_unreadable" | "live_updates_full" | "api_errors_high" | "notifications_failing" | "demo_on" | "kill_switch_on" | "polling_off" | "setup_incomplete" | "background_off" | "cache_memory_only" | "budget_warning" | "events_share_reached" | "chat_busy" | "live_updates_dropped" | "investigations_waiting" | "jobs_failed" | "build_unstamped" | "breaker_open" | "source_reads_refused";
+            id: "store_unreachable" | "schema_migration_failed" | "audit_failing" | "collection_stopped" | "memory_critical" | "disk_critical" | "loop_stalled" | "store_in_memory" | "store_slow" | "ai_not_ready" | "provider_unauthenticated" | "provider_quota" | "provider_unavailable" | "model_errors_high" | "knowledge_empty" | "knowledge_refused" | "sources_failing" | "sources_silent" | "receivers_retrying" | "worker_failing" | "budget_reached" | "cache_unreachable" | "memory_high" | "disk_low" | "loop_lagging" | "files_high" | "jobs_unreadable" | "live_updates_full" | "api_errors_high" | "notifications_failing" | "demo_on" | "kill_switch_on" | "polling_off" | "setup_incomplete" | "background_off" | "cache_memory_only" | "budget_warning" | "events_share_reached" | "chat_busy" | "live_updates_dropped" | "investigations_waiting" | "jobs_failed" | "build_unstamped" | "breaker_open" | "source_reads_refused" | "steps_skipped";
             /** Key */
             key: string;
             /** Link */
@@ -15798,6 +15927,11 @@ export interface components {
             /** Another Wins */
             another_wins?: components["schemas"]["MatchPreviewOther"][];
             /**
+             * Close Calls
+             * @default 0
+             */
+            close_calls: number;
+            /**
              * Considered
              * @default 0
              */
@@ -15805,6 +15939,12 @@ export interface components {
             counts?: components["schemas"]["MatchPreviewCounts"];
             /** Gets It */
             gets_it?: components["schemas"]["MatchPreviewCase"][];
+            /**
+             * Method
+             * @default rules
+             * @enum {string}
+             */
+            method: "rules" | "scored" | "similar" | "ai_shortlist";
             /** Near Misses */
             near_misses?: components["schemas"]["MatchPreviewNearMiss"][];
             /**
@@ -15817,6 +15957,26 @@ export interface components {
              * @default
              */
             window_label: string;
+        };
+        /**
+         * MatchPreviewBody
+         * @description ``POST /api/runbooks/match-preview`` (Round 21, R21-RBS 5.2): the source body plus the
+         *     selection ``method`` to preview with (the method in force when absent). Only this route
+         *     takes it; create, validate and import keep refusing an unknown ``method`` key.
+         */
+        MatchPreviewBody: {
+            /**
+             * Content
+             * @description Legacy key of the old write shape; any value answers 410 runbooks_moved.
+             */
+            content?: unknown;
+            definition?: components["schemas"]["RunbookDefinition"] | null;
+            /** Id */
+            id?: string | null;
+            /** Method */
+            method?: ("rules" | "scored" | "similar" | "ai_shortlist") | null;
+            /** Source */
+            source?: string | null;
         };
         /**
          * MatchPreviewCase
@@ -15989,6 +16149,62 @@ export interface components {
             tags?: string[] | null;
             /** Text */
             text?: string | null;
+        };
+        /**
+         * MethodPick
+         * @description One selection method's pick on one case now (Round 21, R21-RBS 5.3).
+         */
+        MethodPick: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "rules" | "scored" | "similar" | "ai_shortlist";
+            /**
+             * Needs Ai
+             * @default false
+             */
+            needs_ai: boolean;
+            /**
+             * Posture
+             * @enum {string}
+             */
+            posture: "guides_agent" | "people_only" | "fallback" | "none";
+            record: components["schemas"]["SelectionRecord"];
+            /** Runbook Id */
+            runbook_id?: string | null;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Version */
+            version?: number | null;
+        };
+        /** MethodPickBrief */
+        MethodPickBrief: {
+            /**
+             * Needs Ai
+             * @default false
+             */
+            needs_ai: boolean;
+            /**
+             * Posture
+             * @enum {string}
+             */
+            posture: "guides_agent" | "people_only" | "fallback" | "none";
+            /** Runbook Id */
+            runbook_id?: string | null;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
         };
         /**
          * MetricsBreakdown
@@ -16902,10 +17118,66 @@ export interface components {
             content_type?: string | null;
             /** Payload */
             payload: string;
+            /** Severity Scale Max */
+            severity_scale_max?: number | null;
             /** Source Id */
             source_id?: string | null;
             /** Source Type */
             source_type?: string | null;
+        };
+        /**
+         * RecordedAiChoice
+         * @description The AI's choice under AI picks from a shortlist (``runbook_id`` ``None``: it answered
+         *     none), kept so an answer already paid for is reused after the verdict.
+         */
+        RecordedAiChoice: {
+            /**
+             * Asked At
+             * @default
+             */
+            asked_at: string;
+            /** Confidence */
+            confidence?: ("high" | "medium" | "low") | null;
+            /** Runbook Id */
+            runbook_id?: string | null;
+            /** Shortlist */
+            shortlist?: string[];
+            /** Version */
+            version?: number | null;
+            /**
+             * Weights Version
+             * @default 1
+             */
+            weights_version: number;
+        };
+        /**
+         * RecordedGuidance
+         * @description The latest investigation's guidance, stamped by the pipeline when it builds the case
+         *     (RBS-D23): the runbook the investigator was given (``None``: it was given none), with the
+         *     selection's method and posture.
+         */
+        RecordedGuidance: {
+            /**
+             * At
+             * @default
+             */
+            at: string;
+            /**
+             * Method
+             * @default rules
+             * @enum {string}
+             */
+            method: "rules" | "scored" | "similar" | "ai_shortlist";
+            /**
+             * Posture
+             * @default none
+             * @enum {string}
+             */
+            posture: "guides_agent" | "people_only" | "fallback" | "none";
+            /** Runbook Id */
+            runbook_id?: string | null;
+            /** Version */
+            version?: number | null;
         };
         /** RefreshBody */
         RefreshBody: {
@@ -18312,6 +18584,12 @@ export interface components {
         /**
          * RunbookCandidate
          * @description One entry of the Start runbook picker (``GET .../runbooks/candidates``).
+         *
+         *     Round 21 (RBT): ``in_trial`` entries (a runbook in trial with no published version,
+         *     shown to people who manage or publish runbooks) come last and cannot start
+         *     (``startable`` false, ``unavailable_reason`` says why); ``trial`` marks a published
+         *     entry whose later version is in trial. An older server sends none of the three, and
+         *     ``startable`` then reads true.
          */
         RunbookCandidate: {
             explanation?: components["schemas"]["MatchExplanation"] | null;
@@ -18319,7 +18597,7 @@ export interface components {
              * Group
              * @enum {string}
              */
-            group: "best" | "other" | "fallback" | "all" | "suggested";
+            group: "best" | "other" | "fallback" | "all" | "suggested" | "in_trial";
             /** Id */
             id: string;
             /**
@@ -18331,6 +18609,12 @@ export interface components {
             phases?: ("triage" | "investigate" | "contain" | "eradicate" | "recover" | "close")[];
             /** Reason */
             reason?: string | null;
+            selection?: components["schemas"]["SelectionRecord"] | null;
+            /**
+             * Startable
+             * @default true
+             */
+            startable: boolean;
             /**
              * Summary
              * @default
@@ -18341,6 +18625,19 @@ export interface components {
              * @default
              */
             title: string;
+            trial?: components["schemas"]["RunbookCandidateTrial"] | null;
+            /** Unavailable Reason */
+            unavailable_reason?: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RunbookCandidateTrial
+         * @description Round 21 (RBT): the only trial fact the Start runbook picker carries, the version
+         *     in trial. Never the trial's id, phase, reading or figures, and never whether this
+         *     case was sampled (the blinding rule, RBT-D2).
+         */
+        RunbookCandidateTrial: {
             /** Version */
             version: number;
         };
@@ -18780,6 +19077,11 @@ export interface components {
             attached_by?: {
                 [key: string]: number;
             };
+            /**
+             * Attached People Only
+             * @default 0
+             */
+            attached_people_only: number;
             /** By Version */
             by_version?: components["schemas"]["RunbookPerformanceVersionRow"][];
             cohorts?: components["schemas"]["RunbookMetricsCohorts"];
@@ -20180,6 +20482,8 @@ export interface components {
             end_reason?: ("published" | "stopped" | "sent_back" | "retired" | "version_changed" | "mode_changed") | null;
             /** Ended At */
             ended_at?: string | null;
+            /** Ended Because */
+            ended_because?: "selection_changed" | null;
             /** Ended By */
             ended_by?: string | null;
             /** Meanwhile */
@@ -20204,6 +20508,8 @@ export interface components {
             restored_version?: number | null;
             /** Returned From Version */
             returned_from_version?: number | null;
+            /** Selection Method */
+            selection_method?: ("rules" | "scored" | "similar" | "ai_shortlist") | null;
             settings?: components["schemas"]["RunbookTrialSettings"];
             /**
              * Started At
@@ -20435,6 +20741,12 @@ export interface components {
              * @default false
              */
             scoped: boolean;
+            /**
+             * Selection Method
+             * @default rules
+             * @enum {string}
+             */
+            selection_method: "rules" | "scored" | "similar" | "ai_shortlist";
             settings?: components["schemas"]["RunbookTrialSettings"];
             /**
              * Trials Enabled
@@ -21293,6 +21605,10 @@ export interface components {
          * RunbookValidation
          * @description ``POST /api/runbooks/validate``: the issues and the investigator guidance
          *     length against its budget. Nothing is written.
+         *
+         *     Round 21 (R21-RBS, RBS-D14): ``warnings`` are worth checking but never block a save or a
+         *     publish (codes ``shared_rule`` and ``duplicates_builtin``), computed against the active
+         *     library view; a library that cannot be read gives none.
          */
         RunbookValidation: {
             /** Issues */
@@ -21307,6 +21623,8 @@ export interface components {
              * @default 0
              */
             prompt_chars: number;
+            /** Warnings */
+            warnings?: components["schemas"]["RunbookIssue"][];
         };
         /**
          * RunbookVersionBody
@@ -21655,6 +21973,288 @@ export interface components {
             openai_api_key?: string | null;
             /** Virustotal Api Key */
             virustotal_api_key?: string | null;
+        };
+        /**
+         * SelectionAi
+         * @description What the AI was asked and answered under AI picks from a shortlist. ``reason`` is AI
+         *     text, plain, at most 280 characters; the cost is never recorded here.
+         */
+        SelectionAi: {
+            /**
+             * Asked
+             * @default false
+             */
+            asked: boolean;
+            /** Choice */
+            choice?: string | null;
+            /** Confidence */
+            confidence?: ("high" | "medium" | "low") | null;
+            /** Model */
+            model?: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "not_needed" | "answered" | "none" | "not_asked" | "reused" | "budget" | "timeout" | "provider" | "invalid" | "parse";
+            /** Reason */
+            reason?: string | null;
+            /** Shortlist */
+            shortlist?: string[];
+            /** Tokens */
+            tokens?: number | null;
+        };
+        /**
+         * SelectionAlternative
+         * @description A runbook the method ranked after the pick (``score`` is ``None`` under Rules).
+         */
+        SelectionAlternative: {
+            /** Id */
+            id: string;
+            /** Score */
+            score?: number | null;
+            /** Tier */
+            tier: number;
+        };
+        /**
+         * SelectionCompareBody
+         * @description ``POST /api/runbook-selection/compare``: an optional unsaved ``runbooks.selection``
+         *     draft, checked as a settings write is.
+         */
+        SelectionCompareBody: {
+            /** Settings */
+            settings?: Record<string, never> | null;
+        };
+        /**
+         * SelectionComparison
+         * @description ``POST /api/runbook-selection/compare``: each method over the recent cases, before the
+         *     verdict, at $0. ``differences`` lists at most 50 cases where the four picks differ.
+         */
+        SelectionComparison: {
+            /** Available Methods */
+            available_methods?: ("rules" | "scored" | "similar" | "ai_shortlist")[];
+            /**
+             * Basis
+             * @default before_verdict
+             * @enum {string}
+             */
+            basis: "before_verdict" | "after_verdict";
+            /**
+             * Considered
+             * @default 0
+             */
+            considered: number;
+            /** Differences */
+            differences?: components["schemas"]["SelectionDifference"][];
+            /**
+             * Facts Missing
+             * @default 0
+             */
+            facts_missing: number;
+            /**
+             * In Force
+             * @enum {string}
+             */
+            in_force: "rules" | "scored" | "similar" | "ai_shortlist";
+            /** Methods */
+            methods?: components["schemas"]["SelectionMethodSummary"][];
+            /** Note */
+            note?: string | null;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+            /**
+             * Window Label
+             * @default
+             */
+            window_label: string;
+        };
+        /** SelectionDifference */
+        SelectionDifference: {
+            /** Case Id */
+            case_id: string;
+            /**
+             * Case Number
+             * @default
+             */
+            case_number: string;
+            /** Picks */
+            picks?: {
+                [key: string]: components["schemas"]["MethodPickBrief"];
+            };
+            /**
+             * Rule
+             * @default
+             */
+            rule: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
+        /**
+         * SelectionFactor
+         * @description One factor a score counted: its name, the weight it added (4 decimals), the case value
+         *     it matched and, for a technique, where that technique came from.
+         */
+        SelectionFactor: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "rule" | "applies_when" | "technique" | "technique_family" | "tactic" | "entity_type" | "source" | "severity" | "priority";
+            /** Origin */
+            origin?: ("operator" | "source" | "model" | "runbook") | null;
+            /** Value */
+            value?: string | null;
+            /** Weight */
+            weight: number;
+        };
+        /** SelectionMethodSummary */
+        SelectionMethodSummary: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Close Calls */
+            close_calls?: number | null;
+            /**
+             * Estimate Simulated
+             * @default false
+             */
+            estimate_simulated: boolean;
+            /** Estimated Cost Usd */
+            estimated_cost_usd?: number | null;
+            /**
+             * Fallback Or None
+             * @default 0
+             */
+            fallback_or_none: number;
+            /**
+             * Guides
+             * @default 0
+             */
+            guides: number;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "rules" | "scored" | "similar" | "ai_shortlist";
+            /**
+             * People Only
+             * @default 0
+             */
+            people_only: number;
+            /**
+             * Same As In Force
+             * @default 0
+             */
+            same_as_in_force: number;
+        };
+        /**
+         * SelectionRecord
+         * @description What a selection did and why (stored in ``runbook.selected`` and ``attached_reason``).
+         *     Bounded; every string is untrusted case data or AI text and is rendered as text.
+         *
+         *     ``guided_investigation`` and ``guided_by`` are set on attachment records only (basis
+         *     ``after_verdict``, RBS-D23): whether the attached runbook is the one the latest
+         *     investigation was given, and that runbook's id; ``None`` when not recorded.
+         */
+        SelectionRecord: {
+            ai?: components["schemas"]["SelectionAi"] | null;
+            /** Alternatives */
+            alternatives?: components["schemas"]["SelectionAlternative"][];
+            /** Bar */
+            bar?: number | null;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "before_verdict" | "after_verdict";
+            /** Decided By */
+            decided_by?: ("rules" | "scored" | "similar" | "ai_shortlist") | null;
+            /**
+             * Exact Matches
+             * @default 0
+             */
+            exact_matches: number;
+            /** Factors */
+            factors?: components["schemas"]["SelectionFactor"][];
+            /**
+             * Facts Recorded
+             * @default true
+             */
+            facts_recorded: boolean;
+            /** Fallback Reason */
+            fallback_reason?: ("not_needed" | "answered" | "none" | "not_asked" | "reused" | "budget" | "timeout" | "provider" | "invalid" | "parse") | null;
+            /** Guided By */
+            guided_by?: string | null;
+            /** Guided Investigation */
+            guided_investigation?: boolean | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "rules" | "scored" | "similar" | "ai_shortlist";
+            /**
+             * Posture
+             * @enum {string}
+             */
+            posture: "guides_agent" | "people_only" | "fallback" | "none";
+            /** Rule Names Used */
+            rule_names_used?: string[];
+            /** Runner Up */
+            runner_up?: string | null;
+            /** Runner Up Score */
+            runner_up_score?: number | null;
+            /** Score */
+            score?: number | null;
+            /** Shared Terms */
+            shared_terms?: string[];
+            /** Weights Version */
+            weights_version?: number | null;
+        };
+        /** SelectionTrialRef */
+        SelectionTrialRef: {
+            /** Runbook Id */
+            runbook_id: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * SelectionTrialsAffected
+         * @description ``GET /api/runbook-selection/trials-affected``: the running runbook trials a change of
+         *     method would end (the investigator log access comparison never counts), with those the
+         *     viewer may open listed and the rest counted in ``hidden``.
+         */
+        SelectionTrialsAffected: {
+            /** Available Methods */
+            available_methods?: ("rules" | "scored" | "similar" | "ai_shortlist")[];
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
+            /**
+             * Hidden
+             * @default 0
+             */
+            hidden: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Trials */
+            trials?: components["schemas"]["SelectionTrialRef"][];
         };
         /** SetupAccountBody */
         SetupAccountBody: {
@@ -26740,6 +27340,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunbookCandidates"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_case_selection_api_cases__case_id__runbooks_selection_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseSelectionComparison"];
                 };
             };
             /** @description Validation Error */
@@ -33647,6 +34278,70 @@ export interface operations {
             };
         };
     };
+    compare_methods_api_runbook_selection_compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SelectionCompareBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectionComparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trials_affected_api_runbook_selection_trials_affected_get: {
+        parameters: {
+            query?: {
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectionTrialsAffected"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_runbook_trials_api_runbook_trials_get: {
         parameters: {
             query?: never;
@@ -33815,7 +34510,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RunbookSourceBody"];
+                "application/json": components["schemas"]["MatchPreviewBody"];
             };
         };
         responses: {

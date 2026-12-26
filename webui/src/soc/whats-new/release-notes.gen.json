@@ -1,8 +1,314 @@
 {
   "schema": 1,
   "generated_by": "scripts/build_release_notes.py",
-  "latest": "0.2.1.2026-12-r20",
+  "latest": "0.2.2.2026-12-r21",
   "releases": [
+    {
+      "version": "0.2.2",
+      "status": "testing",
+      "date": null,
+      "title": "Why this runbook, vendor presets, key guides and guided tours",
+      "summary": "Version 0.2.2 explains how each case got its runbook, lists runbooks in trial in Start runbook, adds vendor presets and key guides to Add a source, calms loading and adds guided tours.",
+      "docs": "releases/0.2.2/",
+      "updates": [
+        {
+          "id": "0.2.2.2026-12-r21",
+          "date": null,
+          "title": "Why this runbook, vendor presets, key guides and guided tours",
+          "highlights": [
+            {
+              "id": "runbook-selection",
+              "kind": "new",
+              "area": "intelligence",
+              "title": "See why a case got its runbook",
+              "summary": "A case's Response tab says how its runbook was chosen, and Compare methods shows what three other ways of choosing would pick on your recent cases, at no cost.",
+              "details": [
+                "**Rules**, the Applies when conditions, is the only way a runbook is chosen in this release, and it chooses as before. Settings, Integrations, Runbooks says so under **How a runbook is chosen**.",
+                "**Compare methods** shows what Weighted score, Similar description and AI picks from a shortlist would choose over the cases of the last 30 days, at most 500. It never asks the AI and changes nothing.",
+                "Those three cannot be chosen yet: in testing before release, each gave the investigator a runbook that would have misled it on one case, so they are held back.",
+                "In Applies when, a rule that starts with `pattern:` matches rule names, with `*` for any text and `?` for one character."
+              ],
+              "featured": true,
+              "requires": "runbooks:read",
+              "open": null,
+              "help": "intelligence/runbooks/#selection-methods",
+              "screenshot": {
+                "light": {
+                  "src": "assets/releases/0.2.2/runbook-selection-light.webp",
+                  "width": 1504,
+                  "height": 940
+                },
+                "dark": {
+                  "src": "assets/releases/0.2.2/runbook-selection-dark.webp",
+                  "width": 1504,
+                  "height": 940
+                },
+                "alt": "Compare methods in the seeded Demo over the last 30 days, 77 cases: Rules, in use, guides the agent on none of them and gives Generic incident or none on all 77, while Weighted score, Similar description and AI picks from a shortlist, each marked Not available in this release, would guide the agent on 19, 18 and 19 cases, with no model calls.",
+                "caption": "Compare methods on the Demo's cases, which compares on the built-in runbooks as they ship."
+              },
+              "tour": null
+            },
+            {
+              "id": "start-runbook-trials",
+              "kind": "fixed",
+              "area": "cases",
+              "title": "Runbooks in trial show in Start runbook",
+              "summary": "Start runbook lists a runbook whose only version is in trial, with the reason it cannot be started by hand, and marks a published runbook whose next version is in trial.",
+              "details": [
+                "People who manage or publish runbooks see a runbook in trial with no published version under **In trial (not published yet)**, with **Open the trial**. It can be started on a case once a version is published.",
+                "A published runbook whose next version is in trial uses its published version and says which version is in trial.",
+                "Once a runbook is on the case, nothing is selected for you, and search also matches each runbook's rules and techniques."
+              ],
+              "featured": true,
+              "requires": "runbooks:run",
+              "open": "case_manager",
+              "help": "intelligence/runbooks/#while-a-trial-runs",
+              "screenshot": {
+                "light": {
+                  "src": "assets/releases/0.2.2/start-runbook-in-trial-light.webp",
+                  "width": 1504,
+                  "height": 940
+                },
+                "dark": {
+                  "src": "assets/releases/0.2.2/start-runbook-in-trial-dark.webp",
+                  "width": 1504,
+                  "height": 940
+                },
+                "alt": "Start a runbook on CASE-000045 in the seeded Demo, scrolled to the end of the list: the last published runbooks, then In trial (not published yet) with Scanner triage with the approved scanner list, the sentence Version 1 is in trial. It can be started on a case once it is published, and Open the trial; beside the list, the phases of Scanning and reconnaissance.",
+                "caption": "A runbook in trial listed with the reason it cannot be started yet."
+              },
+              "tour": null
+            },
+            {
+              "id": "key-guides",
+              "kind": "new",
+              "area": "platform",
+              "title": "Where do I find this?",
+              "summary": "Step-by-step guides under each key and address field show where to create it, with drawings of the vendor's screen and pictures of this Console.",
+              "details": [
+                "Guides sit under the key fields of a new source and of a source's Configuration tab, on the enrichment panels, in Settings, Secret keys, in the setup wizard's AI step and on the Teams channel.",
+                "Each guide has numbered steps, drawings of where things are on the vendor's screen, never a screenshot of it, official links and the date it was checked.",
+                "Webhook and HEC sources offer **Generate a token**. Where a connector has no guide, **How to connect** shows its setup steps.",
+                "The Help Center has the same guides under **Where to find source keys** and **Where to find other keys**."
+              ],
+              "featured": true,
+              "requires": "sources:read",
+              "open": null,
+              "help": "sources/keys/",
+              "screenshot": {
+                "light": {
+                  "src": "assets/releases/0.2.2/key-guide-light.webp",
+                  "width": 1504,
+                  "height": 940
+                },
+                "dark": {
+                  "src": "assets/releases/0.2.2/key-guide-dark.webp",
+                  "width": 1504,
+                  "height": 940
+                },
+                "alt": "The Elasticsearch key guide on the Demo source's Configuration tab: Step 2, open API keys, Picture 1 of 4, a drawing of Kibana, Stack Management, API keys with callout 1 on API keys in the side menu and callout 2 on Create API key, the note A drawing of where things are, not a screenshot, and the Previous picture and Next picture buttons.",
+                "caption": "A drawn step of the Elasticsearch key guide."
+              },
+              "tour": "sources"
+            },
+            {
+              "id": "source-presets",
+              "kind": "new",
+              "area": "platform",
+              "title": "Find your product in Add a source",
+              "summary": "Sixteen vendor presets fill in the connector, the format, the field mapping and the severity, with the steps on the vendor's side and a sample you can preview.",
+              "details": [
+                "Search by vendor or product. Each card says how much it maps: **Fields mapped**, **Partly mapped** or **Message only**.",
+                "In Demo mode, and for viewers who cannot add a source, **Browse connectors** shows the whole catalogue and each preset's steps.",
+                "Source marks are original drawings of a category, such as a firewall or an endpoint, with the vendor's name in text. No vendor logo ships.",
+                "Ten presets are held back with their reasons, among them Palo Alto Networks CEF and stock HTTP Event Collector senders."
+              ],
+              "featured": true,
+              "requires": "sources:read",
+              "open": null,
+              "help": "sources/presets/",
+              "screenshot": {
+                "light": {
+                  "src": "assets/releases/0.2.2/source-presets-light.webp",
+                  "width": 1504,
+                  "height": 940
+                },
+                "dark": {
+                  "src": "assets/releases/0.2.2/source-presets-dark.webp",
+                  "width": 1504,
+                  "height": 940
+                },
+                "alt": "Browse connectors in the seeded Demo: the Connectors sheet says Demo mode manages the sources, so nothing here can be connected now, then the product search and the Firewalls group with Fortinet FortiGate (CEF) and Check Point Log Exporter (CEF), syslog listeners that are partly mapped, and Cisco ASA (syslog), message only, each with a firewall mark.",
+                "caption": "The product catalogue, which Browse connectors shows in Demo mode."
+              },
+              "tour": "sources"
+            },
+            {
+              "id": "severity-values",
+              "kind": "improved",
+              "area": "platform",
+              "title": "Vendor severity reads as the band of its name",
+              "summary": "The Suricata, Google Cloud, Azure and Check Point presets map each vendor level to the band of its own name, and a push source's severity ladder maximum is applied once.",
+              "details": [
+                "A vendor Medium reads Medium in Logs, Case Manager and event routing, and the parse preview shows the band each event will read.",
+                "A source holds severity values or a severity ladder maximum, not both. A source an earlier version saved with both reads by its severity values, and its Configuration tab offers **Clear**.",
+                "A push source's severity ladder maximum was applied twice, so its events read Critical. It is applied once now.",
+                "A mapped value never reads Informational in this release: the lowest it reads is Low."
+              ],
+              "featured": true,
+              "requires": "sources:read",
+              "open": null,
+              "help": "sources/feeds-mapping/#severity-values",
+              "screenshot": {
+                "light": {
+                  "src": "assets/releases/0.2.2/severity-values-light.webp",
+                  "width": 1504,
+                  "height": 940
+                },
+                "dark": {
+                  "src": "assets/releases/0.2.2/severity-values-dark.webp",
+                  "width": 1504,
+                  "height": 940
+                },
+                "alt": "The Suricata alerts (EVE JSON over HTTP) preset in Browse connectors: HTTP push through Generic Webhook, Fields mapped, and What it maps, where Severity comes from alert.severity with the line Severity values: 1 reads as 50, 2 as 30, 3 as 10, anything else as 10, the stored scores of High, Medium and Low.",
+                "caption": "A preset's severity values, written as the scores each level is stored at."
+              },
+              "tour": null
+            },
+            {
+              "id": "guided-tours",
+              "kind": "new",
+              "area": "help",
+              "title": "Guided tours",
+              "summary": "Seven short tours show you around the Console, a case, chat, logs, sources, runbooks and hunts. Start one from the Help Center, search or a page's help.",
+              "details": [
+                "New accounts are offered the Console tour once. **Offer guided tours** in Settings, Account, Appearance turns the offer off.",
+                "A tour never blocks the page: you can keep working, and Escape or **Close the tour** ends it. Tours work with the keyboard and on a phone.",
+                "In Demo mode every tour runs on the sample cases, sources, runbooks and hunt reports."
+              ],
+              "featured": true,
+              "requires": null,
+              "open": null,
+              "help": "getting-started/tours/",
+              "screenshot": {
+                "light": {
+                  "src": "assets/releases/0.2.2/guided-tours-light.webp",
+                  "width": 1504,
+                  "height": 940
+                },
+                "dark": {
+                  "src": "assets/releases/0.2.2/guided-tours-dark.webp",
+                  "width": 1504,
+                  "height": 940
+                },
+                "alt": "The Triage a case tour in Case Manager: a ring around the queue scopes Active, Mine, Review and All, and the step card Triage a case, Step 1 of 6, Your queue, which says Active holds open cases that need work and All holds every case, with six step dots and Next.",
+                "caption": "The first step of the Triage a case tour."
+              },
+              "tour": "console"
+            },
+            {
+              "id": "calmer-loading",
+              "kind": "improved",
+              "area": "platform",
+              "title": "Calmer loading",
+              "summary": "Pages draw their own outline while they load, with one ring where your data is coming. A quick page shows no spinner at all, and nothing jumps when your data arrives.",
+              "details": [
+                "Every spinner is the same ring at the same speed, and a refresh button turns only when you press it."
+              ],
+              "featured": false,
+              "requires": null,
+              "open": null,
+              "help": null,
+              "screenshot": null,
+              "tour": null
+            },
+            {
+              "id": "case-facts",
+              "kind": "improved",
+              "area": "cases",
+              "title": "Calmer case facts",
+              "summary": "Outcome, risk and the AI verdict read as a glyph and words on Cases, Standup and Case Manager, and a queue row's coloured bar marks only an urgent case nobody has responded to.",
+              "details": [
+                "The bar at a Case Manager row's edge marks a Critical or High case that nobody has responded to yet, and the queue footer counts those cases.",
+                "Jobs, Auto-tuning, Approvals and Inbox show states as a dot and words."
+              ],
+              "featured": false,
+              "requires": null,
+              "open": null,
+              "help": null,
+              "screenshot": null,
+              "tour": null
+            },
+            {
+              "id": "hunts-logs-panels",
+              "kind": "improved",
+              "area": "platform",
+              "title": "Cleaner Hunts and Logs",
+              "summary": "The daily event review's reports and the Logs explorer use the Console's panels, a lead's actions are a grade rail, Promote and one menu, and source names show whole.",
+              "details": [
+                "Every time names its zone one way: a zero offset always reads UTC.",
+                "Page headers have one primary action and one button or menu for the rest, labelled **Shortcuts** on Logs and Audit."
+              ],
+              "featured": false,
+              "requires": null,
+              "open": null,
+              "help": null,
+              "screenshot": null,
+              "tour": null
+            },
+            {
+              "id": "abusech-key",
+              "kind": "improved",
+              "area": "intelligence",
+              "title": "abuse.ch needs a key",
+              "summary": "URLhaus, ThreatFox and MalwareBazaar now ask for the free abuse.ch Auth-Key, which abuse.ch requires, and show Needs key until it is saved.",
+              "details": [],
+              "featured": false,
+              "requires": null,
+              "open": null,
+              "help": "intelligence/enrichment/#abusech-needs-a-key",
+              "screenshot": null,
+              "tour": null
+            },
+            {
+              "id": "steadier-collection",
+              "kind": "fixed",
+              "area": "platform",
+              "title": "Steadier collection",
+              "summary": "Each poll reads up to this server's present time, so a sender whose clock runs ahead can no longer make later events skip, and Test connection counts the events held back.",
+              "details": [
+                "On PostgreSQL, event investigations waiting for budget room start again.",
+                "Logs, chat and investigations leave out ignored feeds on every read, and a rule filter matches a feed's own rule field.",
+                "Health notes any background step that failed and was skipped."
+              ],
+              "featured": false,
+              "requires": null,
+              "open": null,
+              "help": "operations/troubleshooting/#events-dated-in-the-future-are-not-in-cases-yet",
+              "screenshot": null,
+              "tour": null
+            },
+            {
+              "id": "source-saves",
+              "kind": "fixed",
+              "area": "platform",
+              "title": "Source changes are no longer overwritten",
+              "summary": "A source's Configuration save no longer overwrites a change someone else saved meanwhile: it is refused, and Reload shows their change. Turn on, Turn off and Make primary do the same.",
+              "details": [
+                "Straight after a save the source page and the Sources list show what you saved, and toasts no longer cover the save bar."
+              ],
+              "featured": false,
+              "requires": "sources:manage",
+              "open": null,
+              "help": null,
+              "screenshot": null,
+              "tour": null
+            }
+          ]
+        }
+      ],
+      "records": []
+    },
     {
       "version": "0.2.1",
       "status": "released",
@@ -45,7 +351,8 @@
                 },
                 "alt": "The rebuilt chat page answering Show cases by verdict for the last 30 days: the line Counted cases, 1 lookup, opens the answer, 80 cases in the last 30 days with True positive 18, False positive 46, Needs human 13 and No verdict 3, then a Cases by verdict bar chart on a soft panel and the answer's simulated cost beside Copy, the two ratings and more actions.",
                 "caption": "An answer on the rebuilt chat page."
-              }
+              },
+              "tour": null
             },
             {
               "id": "investigator-reads",
@@ -76,7 +383,8 @@
                 },
                 "alt": "What the investigator read, on a case's AI investigation tab: 12 of 12 reads across 6 sources in the case window, one row a read with its tool and source, such as Opening read dsingh on IBM QRadar SIEM, the kinds and window, the result, such as 7 records, exact, Open in Logs where the source can show them, and Query to see what it ran.",
                 "caption": "Each log read the investigator made, with its query."
-              }
+              },
+              "tour": null
             },
             {
               "id": "daily-event-review",
@@ -107,7 +415,8 @@
                 },
                 "alt": "The daily event review of Monday 14 Dec 2026 (UTC): Succeeded, 10 leads (10 new), 0 data problems, 11 of 60 reads, a cost of $0.00, 11 days of history and the Elasticsearch (ECS logs) source it read. Its first lead, user j.okafor with score 100, found by the random review, is new today and still Open, with one event, Open in Logs, Promote, Investigate and Mark benign.",
                 "caption": "A morning report and its first lead."
-              }
+              },
+              "tour": null
             },
             {
               "id": "health-page",
@@ -136,7 +445,8 @@
                 },
                 "alt": "The Health page in the Demo: when it was checked, the Hour and Day switch, Copy diagnostics and refresh, the Demo mode note saying which figures are the Demo's and which are real, the verdict Healthy with every check passed and three notes, and the first row of the strip, Application, State store, Sources and AI and models, each OK.",
                 "caption": "Settings, Health: the verdict and its reasons come first."
-              }
+              },
+              "tour": null
             },
             {
               "id": "alerts-and-events",
@@ -162,7 +472,8 @@
                 "dark": null,
                 "alt": "Workspace Chat, with the navigation and the chat history folded to icons, after Investigate all logs from 198.51.100.77, at its Matching records table: Rows shown offers All kinds 12, Alerts 9 and Events 3, and the Kind column marks each row Alert or Event with its glyph, beside the time, the source, how the address matched, the addresses, port, user, host, rule, action and message.",
                 "caption": "Matching records told apart by kind."
-              }
+              },
+              "tour": null
             },
             {
               "id": "hunting-in-chat",
@@ -187,7 +498,8 @@
                 "dark": null,
                 "alt": "Workspace Chat after Run the hunt hunt-auth-spray over the last 7 days: the line Ran a library hunt, 1 lookup, then the hunt Password spraying from one source is validated, its hypothesis, the spray finding with 1 candidate, 192.0.2.150 with 180 events, the then_success context, that the hunt read event logs only and 1 of 6 sources, and the callout Hunt outcome: Validated.",
                 "caption": "A library hunt run from chat."
-              }
+              },
+              "tour": null
             },
             {
               "id": "investigator-log-access",
@@ -203,7 +515,8 @@
               "requires": "settings:manage",
               "open": null,
               "help": "analyst/investigation/#what-the-investigator-reads",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             }
           ]
         },
@@ -245,7 +558,8 @@
                 },
                 "alt": "Case Manager on the Event activity scope with three event clusters and the web server's cluster open: Not sent to the AI, No SLA: event activity, and 83 events in its detection window. Its case facts are open with Why this case is waiting: no signal fired at the time, the six signals with today's settings, and event investigations can start until today's AI spend reaches $6.00 (60% of $10.00).",
                 "caption": "An Event activity case and why it waits."
-              }
+              },
+              "tour": null
             },
             {
               "id": "logs-explorer",
@@ -283,7 +597,8 @@
                 },
                 "alt": "Logs searching @ip:192.0.2.150 over a 50-minute window: 183 events from the Elasticsearch (ECS logs) source, a band saying the address matched as Source in all 183, and Events over time split by level, 180 Low, 1 Medium, 1 High and 1 Critical, above rows that start with j.okafor signed in from 192.0.2.150 after a password spray.",
                 "caption": "An address searched in every role, over time by level."
-              }
+              },
+              "tour": null
             },
             {
               "id": "source-test",
@@ -319,7 +634,8 @@
                 },
                 "alt": "The Test tab of the Elasticsearch (ECS logs) source after a run: Works, with 5 warnings, from 9 passed, 5 warnings, 1 not permitted and 6 info. The Connection, Identity and privileges, and Indices and fields groups list each check with its evidence, such as a key named agentic-soc-read that can read every feed pattern and cannot write, delete or manage anything.",
                 "caption": "The Test tab of a source after a run, with each check's evidence."
-              }
+              },
+              "tour": null
             },
             {
               "id": "runbook-trial-telemetry",
@@ -358,7 +674,8 @@
                 },
                 "alt": "The Trial view of the runbook in trial on its Sample and spend section, below the six section tabs. The funnel runs from 41 new cases matched this version to 36 sampled, with the reason each skipped case was not sampled, then 32 recorded, 1 left out because its separate investigation timed out, and 31 paired.",
                 "caption": "A trial's Sample and spend section, one of six in the Trial view."
-              }
+              },
+              "tour": null
             },
             {
               "id": "source-keys",
@@ -374,7 +691,8 @@
               "requires": null,
               "open": "sources",
               "help": "sources/pull/#least-privilege-credential",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "interface",
@@ -395,7 +713,8 @@
               "requires": null,
               "open": null,
               "help": "administration/customization/#personal-preferences",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             }
           ]
         },
@@ -438,7 +757,8 @@
                 },
                 "alt": "Workspace Chat answering Investigate all logs from 198.51.100.77: 12 records hold the IP in the last 7 days, as Destination in 6, Source in 5, Client in 2 and Related only in 1, followed by the destination addresses, ports and hosts it touched, above the Entity card with 12 records and 6 of 6 sources answered.",
                 "caption": "An IP investigated from chat: how it matched and what it touched."
-              }
+              },
+              "tour": null
             },
             {
               "id": "visual-summary",
@@ -474,7 +794,8 @@
                 },
                 "alt": "A case's Summary tab with the queue folded. The Situation band shows the AI verdict True positive at 99% confidence on its meter with Auto-close off for true positives, the risk score 20 as a stacked bar of volume, velocity and diversity, and the response SLA due in 1h. Below, the AI summary with a key finding citing 3 events sits beside the Response strip at 1 of 12 steps.",
                 "caption": "The Summary tab: the situation at a glance, then the AI's reading."
-              }
+              },
+              "tour": null
             },
             {
               "id": "interface-polish",
@@ -496,7 +817,8 @@
               "requires": null,
               "open": null,
               "help": "administration/settings/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             }
           ]
         },
@@ -539,7 +861,8 @@
                 },
                 "alt": "The Trial view of a runbook in the editor, on its Overview section. The Reading panel says Not enough evidence yet with 31 paired cases over 18 days and 2 disagreements waiting for people's classification, above the Progress panel toward the 100 case target, the 14 day minimum and 10 classified disagreements.",
                 "caption": "A runbook in trial, with its reading and its progress."
-              }
+              },
+              "tour": null
             },
             {
               "id": "sign-in-code",
@@ -571,7 +894,8 @@
                 },
                 "alt": "The Enter your code step at sign-in: six code boxes in two groups of three with three digits typed and the caret in the fourth box, the Verify and continue button, Use a recovery code instead, and Signing in as analyst-1 with Change account. The appearance buttons sit in the top right corner.",
                 "caption": "The Enter your code step."
-              }
+              },
+              "tour": null
             },
             {
               "id": "runbook-limits",
@@ -590,7 +914,8 @@
               "requires": "runbooks:read",
               "open": "runbooks",
               "help": "intelligence/runbooks/#limits",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             }
           ]
         }
@@ -639,7 +964,8 @@
                 },
                 "alt": "Case header with the AI working chip and its popover open. The popover lists the five steps of the run with the current one marked, says You started it with the time so far and the time cap, and says what happens to a close made before it finishes.",
                 "caption": "The AI working chip and its popover."
-              }
+              },
+              "tour": null
             },
             {
               "id": "case-workspace",
@@ -670,7 +996,8 @@
                 },
                 "alt": "Case Manager with the queue on the left, one row marked AI working, and an open case on its Evidence tab with its two-line header, the six tabs and the case facts column on the right. The navigation counts one case the AI is working on.",
                 "caption": "The Case Manager in this update."
-              }
+              },
+              "tour": null
             },
             {
               "id": "repository-identity",
@@ -700,7 +1027,8 @@
                 },
                 "alt": "Updates and releases settings with the Public repository field set to the ARYDESTROYER/Kavach-AgenticSOC GitHub address and the Stable and Testing branch fields below it.",
                 "caption": "The new repository identity in Settings."
-              }
+              },
+              "tour": null
             },
             {
               "id": "case-tabs",
@@ -730,7 +1058,8 @@
                 },
                 "alt": "Brief tab of a case the AI closed as a false positive, under the six tabs Brief, Evidence, AI investigation, Response, Activity and Chat, with the Evidence, Assessment, Decision and People lanes.",
                 "caption": "The six case tabs, with the Brief open."
-              }
+              },
+              "tour": null
             },
             {
               "id": "explain-numbers",
@@ -761,7 +1090,8 @@
                 },
                 "alt": "Risk score panel for one case with the weights in force, each factor's formula and value, the weighted sum, the total, the rounding and the provenance, with a Copy calculation button.",
                 "caption": "The risk score with its math."
-              }
+              },
+              "tour": null
             },
             {
               "id": "whats-new",
@@ -790,7 +1120,8 @@
                 },
                 "alt": "Communication, What's new page with the version rail listing 0.2.0 and 0.1.1, the 0.2.0 release summary, area filters and the newest update's highlights.",
                 "caption": "The release tracker in Communication."
-              }
+              },
+              "tour": null
             },
             {
               "id": "sign-in",
@@ -820,7 +1151,8 @@
                 },
                 "alt": "Sign-in page at the password step with the masked password field, a Remember me checkbox with no duration, and the Sign in button.",
                 "caption": "The sign-in page."
-              }
+              },
+              "tour": null
             },
             {
               "id": "case-records",
@@ -851,7 +1183,8 @@
                 },
                 "alt": "Case facts with the View all fields sheet open, showing every stored field of the case as a searchable tree with Copy JSON and Download buttons.",
                 "caption": null
-              }
+              },
+              "tour": null
             },
             {
               "id": "access-fixes",
@@ -871,7 +1204,8 @@
               "requires": null,
               "open": null,
               "help": "administration/authentication/#sessions",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "fixes",
@@ -890,7 +1224,8 @@
               "requires": null,
               "open": null,
               "help": null,
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "license",
@@ -905,7 +1240,8 @@
               "requires": null,
               "open": null,
               "help": "releases/0.2.0/#license",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             }
           ]
         },
@@ -941,7 +1277,8 @@
                 },
                 "alt": "Team activity page for today, under a notice that role-based access is off. It shows people active, cases closed by people, acknowledged, reviews completed and the median time to acknowledge, a work per day chart, and the People table with Download CSV.",
                 "caption": "Team activity in the seeded Demo."
-              }
+              },
+              "tour": null
             },
             {
               "id": "case-screenshots",
@@ -970,7 +1307,8 @@
                 },
                 "alt": "Files section of a case's Activity tab with a caption field, the Add screenshots button that also takes a drop or a paste, and one added screenshot with its caption, who added it and when.",
                 "caption": "Screenshots on a case's Activity tab."
-              }
+              },
+              "tour": null
             },
             {
               "id": "auto-close-review",
@@ -1000,7 +1338,8 @@
                 },
                 "alt": "Case Manager on the Review scope with three automatically closed cases waiting. One is open with the note that it was picked at random for review, beside the Review this auto-close panel that asks What was it before it shows the AI's answer.",
                 "caption": "A review of an automatic close."
-              }
+              },
+              "tour": null
             },
             {
               "id": "calmer-case-manager",
@@ -1024,7 +1363,8 @@
                 "dark": null,
                 "alt": "Case Manager in Demo Mode with the Active, Mine, Review and All scopes above two-line queue rows, and an escalated case open with Mark resolved, Take action and five tabs, Investigation selected.",
                 "caption": "The Case Manager in this update."
-              }
+              },
+              "tour": null
             },
             {
               "id": "close-case",
@@ -1052,7 +1392,8 @@
                 },
                 "alt": "Close with a disposition dialog with the six dispositions, the AI's suggestion beside the heading, the Actions taken choices, an optional analyst note and screenshots, and the close buttons.",
                 "caption": "The close dialog."
-              }
+              },
+              "tour": null
             },
             {
               "id": "rbac-switch",
@@ -1074,7 +1415,8 @@
                 "dark": null,
                 "alt": "Roles and permissions section of Settings with the Role-based access group at the top: its Enforcement row reads Off, every signed-in account is treated as Super admin, and the Turn on role-based access button is outlined, above the table of six built-in roles.",
                 "caption": "The Role-based access group in this update."
-              }
+              },
+              "tour": null
             },
             {
               "id": "setup-wording",
@@ -1098,7 +1440,8 @@
                 "dark": null,
                 "alt": "Setup wizard AI runtime stage with the amber notice No usable AI provider yet, which says you can continue without a key but new cases wait for a person as Needs human review, above empty OpenAI, Anthropic and Embedding API key fields marked not set, and a Skip for now button.",
                 "caption": "The setup wizard's AI runtime stage in this update."
-              }
+              },
+              "tour": null
             },
             {
               "id": "super-admin-accounts",
@@ -1111,7 +1454,8 @@
               "requires": "users:manage",
               "open": null,
               "help": "administration/users-rbac/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "keep-human-work",
@@ -1124,7 +1468,8 @@
               "requires": null,
               "open": null,
               "help": null,
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             }
           ]
         },
@@ -1155,7 +1500,8 @@
                 "dark": null,
                 "alt": "First-run screen titled Create your admin account, with the admin username, display name, password and confirm password fields filled and the Create admin and sign in button below.",
                 "caption": "One of the first-run screens the guide shows."
-              }
+              },
+              "tour": null
             },
             {
               "id": "architecture-diagrams",
@@ -1168,7 +1514,8 @@
               "requires": null,
               "open": null,
               "help": "concepts/architecture/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             }
           ]
         },
@@ -1190,7 +1537,8 @@
               "requires": "runbooks:read",
               "open": "runbooks",
               "help": "intelligence/runbooks/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "audit-control-characters",
@@ -1203,7 +1551,8 @@
               "requires": "audit:view",
               "open": "audit",
               "help": "administration/audit-log/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "account-activity",
@@ -1229,7 +1578,8 @@
                 },
                 "alt": "Sessions and activity settings on the Activity tab, listing the signed-in person's own events, such as sign-ins, started sessions and preference changes, with where and when.",
                 "caption": "Your own activity in Settings."
-              }
+              },
+              "tour": null
             },
             {
               "id": "rollback-safety",
@@ -1242,7 +1592,8 @@
               "requires": "system_updates:read",
               "open": null,
               "help": "operations/upgrades/#rollback-forward-compatibility",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             }
           ]
         },
@@ -1273,7 +1624,8 @@
                 "dark": null,
                 "alt": "Dashboards library with four built-in dashboards, the Cyber Defence Center marked Default, and the user's own dashboards below.",
                 "caption": "The Dashboards library in this update."
-              }
+              },
+              "tour": null
             },
             {
               "id": "audit-log",
@@ -1297,7 +1649,8 @@
                 "dark": null,
                 "alt": "Audit log page with time range, scope tabs, search and filters above a table of audited events with time, outcome, event, actor, target and summary.",
                 "caption": "The Audit log in this update."
-              }
+              },
+              "tour": null
             },
             {
               "id": "rule-sheets",
@@ -1323,7 +1676,8 @@
                 },
                 "alt": "Rule sheet for LP-ES-RISK-1001 opened from a chat answer, with alerts, cases, still open and analyst outcome counts, Open all 6 in Logs, an alerts over time chart, top source IPs and targets, and the latest alerts.",
                 "caption": "The sheet for one rule."
-              }
+              },
+              "tour": null
             },
             {
               "id": "runbooks",
@@ -1348,7 +1702,8 @@
                 "dark": null,
                 "alt": "Runbooks library with run statistics and a table of twelve published built-in runbooks such as Brute force and password spray.",
                 "caption": "The Runbooks library in this update."
-              }
+              },
+              "tour": null
             },
             {
               "id": "permission-aware-console",
@@ -1361,7 +1716,8 @@
               "requires": null,
               "open": null,
               "help": "reference/permissions/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "severity-levels",
@@ -1387,7 +1743,8 @@
                 },
                 "alt": "New cases by severity block with the named levels Critical, High, Medium, Low and Info, their counts, shares and trends, the top rules for each level, and the Split by Rule control.",
                 "caption": "Severity by named level, with top rules."
-              }
+              },
+              "tour": null
             },
             {
               "id": "docked-navigation",
@@ -1413,7 +1770,8 @@
                 },
                 "alt": "Settings with the navigation rail docked and expanded on the left, and the settings sections grouped under Account, General and Integrations, open on Profile.",
                 "caption": "The docked navigation and grouped Settings."
-              }
+              },
+              "tour": null
             },
             {
               "id": "chat-capacity",
@@ -1439,7 +1797,8 @@
                 },
                 "alt": "Timeouts and capacity settings for chat: 12 lookups at once, a 45 second lookup timeout, a 900 second model call timeout, 12 questions at once per user and 48 in total, then the indicator lookup limits.",
                 "caption": "Chat timeouts and capacity in Settings."
-              }
+              },
+              "tour": null
             }
           ]
         },
@@ -1475,7 +1834,8 @@
                 },
                 "alt": "New chat with a greeting, a line saying what changed since the last visit, four suggested questions built from the Demo's cases, each with a one-line reason, the prompt categories and the composer.",
                 "caption": "Suggested questions on a new chat."
-              }
+              },
+              "tour": null
             },
             {
               "id": "chat-follow-ups",
@@ -1497,7 +1857,8 @@
                 "dark": null,
                 "alt": "Workspace Chat at the end of an answer about new cases, showing a new-cases-by-severity table with top rules, the answer's lookups, time and simulated cost, and three suggested follow-up questions.",
                 "caption": "An answer with follow-up questions in this update."
-              }
+              },
+              "tour": null
             },
             {
               "id": "chat-titles",
@@ -1523,7 +1884,8 @@
                 },
                 "alt": "Chat history with a conversation titled New cases to triage, the same title at the top of the conversation, and the first question with the start of its answer.",
                 "caption": "A conversation titled from its first answer."
-              }
+              },
+              "tour": null
             },
             {
               "id": "chat-reading",
@@ -1536,7 +1898,8 @@
               "requires": null,
               "open": null,
               "help": null,
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             }
           ]
         },
@@ -1572,7 +1935,8 @@
                 },
                 "alt": "Chat assistant settings with Limits per question set to Unlimited and the loop guards that still apply, and the Daily chat spending limit switched off, under the note that chat is outside the daily AI budget.",
                 "caption": "Chat limits and spending in Settings."
-              }
+              },
+              "tour": null
             },
             {
               "id": "chat-working",
@@ -1585,7 +1949,8 @@
               "requires": null,
               "open": null,
               "help": null,
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "remember-me",
@@ -1611,7 +1976,8 @@
                 },
                 "alt": "Sign-in page with the Stay signed in on this device dialog. It says who can use this browser, that the session still ends on the administrator's schedule, and offers Cancel and Keep me signed in.",
                 "caption": "The Remember me dialog."
-              }
+              },
+              "tour": null
             },
             {
               "id": "report-downloads",
@@ -1637,7 +2003,8 @@
                 },
                 "alt": "Report panel with its Download as menu open: PDF, Word and Excel, then Markdown, HTML, CSV and JSON, and the Defang indicators option.",
                 "caption": "The report download menu."
-              }
+              },
+              "tour": null
             },
             {
               "id": "exact-counts",
@@ -1650,7 +2017,8 @@
               "requires": null,
               "open": null,
               "help": null,
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "overview-redesign",
@@ -1676,7 +2044,8 @@
                 },
                 "alt": "Cyber Defence Center dashboard with case KPIs, a noise reduction flow from alerts to cases, and a human versus AI chart.",
                 "caption": "The Cyber Defence Center after the redesign."
-              }
+              },
+              "tour": null
             }
           ]
         },
@@ -1712,7 +2081,8 @@
                 },
                 "alt": "Workspace chat with a question about new cases and its answer: a short summary, the cases that need attention first, and a New cases by risk table built from read-only lookups.",
                 "caption": "A chat answer with a table block."
-              }
+              },
+              "tour": null
             },
             {
               "id": "reports",
@@ -1738,7 +2108,8 @@
                 },
                 "alt": "Workspace chat with the report panel open: an AI-written summary marked to verify before acting, and two items added from the answer, each with a note field.",
                 "caption": "A report built from chat answers."
-              }
+              },
+              "tour": null
             }
           ]
         },
@@ -1771,7 +2142,8 @@
                 },
                 "alt": "Total critical details panel from the Cyber Defence Center, with the calculation, switches for the other KPIs, filters, counts over the listed cases and the six critical cases as rows, with Export listed and Open in Cases.",
                 "caption": "The drill-down behind a KPI."
-              }
+              },
+              "tour": null
             },
             {
               "id": "auto-closed-tile",
@@ -1797,7 +2169,8 @@
                 },
                 "alt": "The six KPI tiles of the Cyber Defence Center, ending with Auto-closed: 31 cases, 94% of worked closes.",
                 "caption": "The Auto-closed tile."
-              }
+              },
+              "tour": null
             },
             {
               "id": "agent-health-bell",
@@ -1810,7 +2183,8 @@
               "requires": null,
               "open": null,
               "help": null,
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "navy-dark-mode",
@@ -1823,7 +2197,8 @@
               "requires": null,
               "open": null,
               "help": null,
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "ground-truth",
@@ -1836,7 +2211,8 @@
               "requires": null,
               "open": null,
               "help": null,
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "investigator-fields",
@@ -1849,7 +2225,8 @@
               "requires": null,
               "open": null,
               "help": null,
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             }
           ]
         },
@@ -1882,7 +2259,8 @@
                 },
                 "alt": "Cyber Defence Center dashboard for the last 24 hours with the Total cases tile under the pointer. Its card says what the tile counts and shows a trend of new cases per hour. Below are the noise reduction flow and the Human vs AI card.",
                 "caption": "The Cyber Defence Center with a KPI trend open."
-              }
+              },
+              "tour": null
             },
             {
               "id": "human-vs-ai",
@@ -1908,7 +2286,8 @@
                 },
                 "alt": "Human vs AI card with the AI agent, Human and System counts and shares for the last 24 hours, and a chart of closes per hour.",
                 "caption": "The Human vs AI card."
-              }
+              },
+              "tour": null
             },
             {
               "id": "required-mfa",
@@ -1934,7 +2313,8 @@
                 },
                 "alt": "Add user dialog with the role and its grants and, under Security, Require multi-factor authentication switched on, so the person sets up an authenticator at their next sign-in.",
                 "caption": "Requiring multi-factor sign-in for a new account."
-              }
+              },
+              "tour": null
             },
             {
               "id": "user-creation",
@@ -1956,7 +2336,8 @@
                 "dark": null,
                 "alt": "Add user dialog with a username, full name, masked temporary password and the Analyst Tier 1 role with its permission summary.",
                 "caption": "The Add user dialog."
-              }
+              },
+              "tour": null
             },
             {
               "id": "enrichment-providers",
@@ -1982,7 +2363,8 @@
                 },
                 "alt": "Enrichment settings with the Providers list, 11 of 38 on, each provider with a short description, a Free or Needs key label and its switch.",
                 "caption": "The enrichment providers."
-              }
+              },
+              "tour": null
             },
             {
               "id": "authenticator-qr",
@@ -1995,7 +2377,8 @@
               "requires": null,
               "open": null,
               "help": null,
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             }
           ]
         },
@@ -2031,7 +2414,8 @@
                 },
                 "alt": "Jobs page with no application jobs, because Demo Mode runs none, the system workers with their schedules and states, and the related LLM Batch jobs counts.",
                 "caption": "Analytics, Jobs. Demo Mode runs no background jobs."
-              }
+              },
+              "tour": null
             },
             {
               "id": "data-export",
@@ -2057,7 +2441,8 @@
                 },
                 "alt": "Data export settings with the Archive and Segmented assembly choices and the scopes to include. The Build ZIP in background button is unavailable, with the note that exports are not available in Demo Mode.",
                 "caption": "Data export in Settings."
-              }
+              },
+              "tour": null
             },
             {
               "id": "declared-benign",
@@ -2085,7 +2470,8 @@
                 },
                 "alt": "SLA, priority and suppression settings at Declared benign, with the warning that a declaration closes matching alerts with no model call and no human, no declarations yet and a Declare a rule benign button.",
                 "caption": "Declared benign rules in Settings."
-              }
+              },
+              "tour": null
             },
             {
               "id": "precedent-promotion",
@@ -2098,7 +2484,8 @@
               "requires": null,
               "open": null,
               "help": "intelligence/knowledge-memory/#precedent-by-detection-rule",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "noise-flow-views",
@@ -2124,7 +2511,8 @@
                 },
                 "alt": "Noise reduction flow card in its Detailed view, with the Simple and Detailed switch, the flow from alerts ingested to closed by human, and a count and share for each stage. The reduction reads not measured because of partial coverage.",
                 "caption": "The Detailed view of the noise reduction flow."
-              }
+              },
+              "tour": null
             },
             {
               "id": "corpus-guard",
@@ -2137,7 +2525,8 @@
               "requires": null,
               "open": null,
               "help": null,
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             }
           ]
         },
@@ -2157,7 +2546,8 @@
               "requires": "system_updates:read",
               "open": null,
               "help": "operations/upgrades/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "legacy-bootstrap",
@@ -2170,7 +2560,8 @@
               "requires": "system_updates:read",
               "open": null,
               "help": "operations/upgrades/#the-unavoidable-first-bootstrap",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             }
           ]
         }
@@ -2277,7 +2668,8 @@
               "requires": null,
               "open": null,
               "help": "sources/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "investigation",
@@ -2290,7 +2682,8 @@
               "requires": null,
               "open": null,
               "help": "concepts/architecture/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "decisions",
@@ -2306,7 +2699,8 @@
               "requires": null,
               "open": null,
               "help": "concepts/deterministic-decisions/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "case-manager",
@@ -2322,7 +2716,8 @@
               "requires": "cases:read",
               "open": "case_manager",
               "help": "analyst/case-manager/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "security-command-center",
@@ -2335,7 +2730,8 @@
               "requires": null,
               "open": "overview",
               "help": "analyst/overview/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "workspace-chat",
@@ -2348,7 +2744,8 @@
               "requires": null,
               "open": "chat",
               "help": "analyst/chat/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "access-control",
@@ -2361,7 +2758,8 @@
               "requires": null,
               "open": null,
               "help": "administration/authentication/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "state-backends",
@@ -2374,7 +2772,8 @@
               "requires": null,
               "open": null,
               "help": "concepts/state-audit-cost/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             },
             {
               "id": "demo-mode",
@@ -2387,7 +2786,8 @@
               "requires": null,
               "open": null,
               "help": "getting-started/demo/",
-              "screenshot": null
+              "screenshot": null,
+              "tour": null
             }
           ]
         }

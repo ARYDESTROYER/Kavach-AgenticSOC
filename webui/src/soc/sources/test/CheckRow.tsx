@@ -20,7 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { LoadingGlyph } from '@/design-system/loading';
+import { LoadingGlyph, LoadingState } from '@/design-system/loading';
 import { cn } from '@/lib/cn';
 import type { SourceTestCheck, SourceTestFix, SourceTestStatus } from '@/lib/types-sources';
 import { Button } from '@/ui/button';
@@ -68,6 +68,8 @@ export interface CheckRowProps {
   };
   notRunNote?: string | null;
   compact?: boolean;
+  /** The source's feeds by id and name, so an evidence table names a feed as the page does. */
+  feeds?: readonly { id: string; label: string }[];
 }
 
 function durationText(ms: number): string {
@@ -76,7 +78,7 @@ function durationText(ms: number): string {
 }
 
 export const CheckRow = React.forwardRef<HTMLLIElement, CheckRowProps>(function CheckRow(
-  { id, title, phase, check, stored, open, onToggle, onRerun, rerunning, onFix, sampleProps, notRunNote, compact },
+  { id, title, phase, check, stored, open, onToggle, onRerun, rerunning, onFix, sampleProps, notRunNote, compact, feeds },
   ref,
 ) {
   const panelId = `check-${id}-detail`;
@@ -157,11 +159,11 @@ export const CheckRow = React.forwardRef<HTMLLIElement, CheckRowProps>(function 
       {hasDetail && open && check ? (
         <div id={panelId} role="region" aria-label={`${check.title} details`} className="space-y-3 px-3 pb-3 pl-[2.375rem] sm:pl-[8.875rem]">
           {check.id === 'C18' && sampleProps ? (
-            <React.Suspense fallback={<p className="text-xs text-muted-foreground">Loading samples</p>}>
+            <React.Suspense fallback={<LoadingState layout="inline" label="Loading samples" />}>
               <SampleViewer check={check} view={sampleProps.view} onView={sampleProps.onView} />
             </React.Suspense>
           ) : (
-            <CheckEvidence check={check} />
+            <CheckEvidence check={check} feeds={feeds} />
           )}
           {check.remediation ? (
             <div>
@@ -200,8 +202,17 @@ export const CheckRow = React.forwardRef<HTMLLIElement, CheckRowProps>(function 
             </details>
           ) : null}
           {onRerun ? (
-            <Button type="button" size="sm" variant="ghost" onClick={onRerun} disabled={rerunning}>
-              <RotateCw className="size-3.5" aria-hidden />
+            // Round 21 (FIX-X7): the button stays focusable while its check runs again
+            // (`aria-disabled`, presses ignored), so a keyboard user keeps their place.
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-disabled={rerunning ? 'true' : undefined}
+              onClick={rerunning ? undefined : onRerun}
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+            >
+              {rerunning ? <LoadingGlyph size="xs" aria-hidden /> : <RotateCw className="size-3.5" aria-hidden />}
               Re-run this check
             </Button>
           ) : null}

@@ -1,0 +1,73 @@
+# Key guide G10 (Round 21 KGD SPEC 8.2). Generator input for scripts/build_key_guides.py.
+schema = 1
+
+[guide]
+id = "openai-key"
+title = "Create an OpenAI API key"
+status = "ready"
+page = "administration"
+order = 50
+verified_on = 2026-12-22
+verified_against = "the OpenAI help article on API key permissions"
+warnings = [
+  "Copy the key when it is shown. If you lose it, create a new one.",
+]
+
+[[guide.applies_to]]
+surface = "secret"
+id = "openai_api_key"
+
+[[guide.links]]
+label = "Assign API key permissions"
+href = "https://help.openai.com/en/articles/8867743-assign-api-key-permissions"
+publisher = "OpenAI help"
+
+[[guide.steps]]
+text = "In the OpenAI API platform, choose the project the key belongs to and open **API keys** (1). Select **Create new secret key** (2)."
+[guide.steps.figure]
+frame = "keys"
+
+[[guide.steps]]
+text = "Name the key. If your policy asks for least privilege, choose **Restricted** (1) and allow what Agentic SOC uses: model requests and embeddings, plus files and batches if you turn on batch pricing."
+[guide.steps.figure]
+frame = "create"
+
+[[guide.steps]]
+text = "Copy the key and paste it into **OpenAI API key** in the setup wizard's AI step, or in **Settings**, **Secret keys**."
+[guide.steps.figure]
+console = "guide-ai-keys"
+title = "Step 3: the OpenAI API key field in the setup wizard"
+alt = "The AI step of the setup wizard in this Console: the OpenAI API key and Anthropic API key fields, each with Where do I find this? under it."
+
+[[guide.steps]]
+text = "A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_OPENAI_API_KEY` in the deployment's `.env` file; until then, the Console installs no update."
+
+[[guide.frames]]
+id = "keys"
+title = "Step 1: open API keys"
+alt = "A drawing of the OpenAI API platform with a project's API keys page highlighted (1) and the Create new secret key button (2)."
+path = ["OpenAI platform", "Project", "API keys"]
+heading = "API keys"
+menu = [
+  { label = "General" },
+  { label = "Members" },
+  { label = "API keys", hot = true, id = "keys" },
+  { label = "Limits" },
+]
+rows = [
+  { kind = "button", id = "create", label = "Create new secret key", primary = true },
+]
+callouts = [ { n = 1, at = "keys" }, { n = 2, at = "create" } ]
+
+[[guide.frames]]
+id = "create"
+title = "Step 2: name the key and limit it"
+alt = "A drawing of the Create new secret key dialog: a name, and Restricted chosen under Permissions (1)."
+path = ["OpenAI platform", "Project", "API keys", "Create new secret key"]
+heading = "Create new secret key"
+rows = [
+  { kind = "field", label = "Name", value = "agentic-soc" },
+  { kind = "select", id = "perm", label = "Permissions", value = "Restricted" },
+  { kind = "button", label = "Create secret key", primary = true, align = "right" },
+]
+callouts = [ { n = 1, at = "perm" } ]

@@ -307,7 +307,7 @@ def _many_case_lists(lists: int, per_list: int = 20) -> list[ArtifactInfo]:
         for t in range(lists)]
 
 
-def test_selection_is_bounded_whatever_the_header_and_the_turn_hold() -> None:
+def test_selection_is_bounded_whatever_the_header_and_the_turn_hold(earlier_heap_frozen) -> None:
     """A prompt-injected header with hundreds of chips over a turn with hundreds of
     anchors costs about what three chips cost: the selector checks at most
     MAX_MODEL_CHIPS chips against at most MAX_ANCHORS anchors through ONE pattern."""

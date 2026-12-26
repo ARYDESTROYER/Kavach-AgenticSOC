@@ -23,7 +23,7 @@ export interface CountUpProps {
 
 export function CountUp({ value, format, duration, className, as = 'span' }: CountUpProps) {
   const display = useCountUp(value, { format, duration });
-  // React.createElement (like Stagger) — avoids the union-tag JSX typing pitfall.
+  // React.createElement avoids the union-tag JSX typing pitfall.
   return React.createElement(as, { className, 'data-testid': 'count-up' }, display);
 }
 

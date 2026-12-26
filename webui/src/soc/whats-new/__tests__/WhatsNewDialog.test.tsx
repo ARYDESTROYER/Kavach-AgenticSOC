@@ -45,14 +45,14 @@ const { FIXTURE } = vi.hoisted(() => {
           {
             id: '0.3.0.2027-02-01', date: '2027-02-01', title: 'February', highlights: [
               { id: 'tabs', kind: 'improved', area: 'cases', title: 'Case tabs', summary: 'Alt+6 opens **Chat**.', details: [],
-                featured: true, requires: null, open: 'case_manager', help: null, screenshot: shot('tabs') },
+                featured: true, requires: null, open: 'case_manager', tour: null, help: null, screenshot: shot('tabs') },
               { id: 'team', kind: 'new', area: 'administration', title: 'Team activity', summary: 'Work counts.', details: [],
-                featured: true, requires: null, open: 'team', help: null, screenshot: shot('team') },
+                featured: true, requires: null, open: 'team', tour: null, help: null, screenshot: shot('team') },
             ],
           },
           { id: '0.3.0.2027-01-10', date: '2027-01-10', title: 'January', highlights: [
             { id: 'old', kind: 'fixed', area: 'platform', title: 'Old fix', summary: 'Fixed.', details: [],
-              featured: false, requires: null, open: null, help: null, screenshot: null },
+              featured: false, requires: null, open: null, tour: null, help: null, screenshot: null },
           ] },
         ],
       },

@@ -5,10 +5,11 @@ description: Retake every README, install guide, Help Center and What's new scre
 
 # Documentation screenshots
 
-Every image under `docs/assets/screenshots/` and `docs/assets/releases/0.2.1/` is a target of
-one pipeline, `scripts/screenshots/`. One command retakes them all from the build in the
-checkout, so the images match the release that ships them. The 0.2.0 and earlier release images
-are history and are not retaken.
+Every image under `docs/assets/screenshots/`, `docs/assets/releases/0.2.1/`,
+`docs/assets/releases/0.2.2/` and `docs/assets/guides/console/` is a target of one pipeline,
+`scripts/screenshots/`. One command retakes them all from the build in the checkout, so the
+images match the release that ships them. The 0.2.0 and earlier release images are history and
+are not retaken.
 
 ```bash
 backend/.venv/bin/python scripts/screenshots/take.py
@@ -113,7 +114,7 @@ run the pipeline with `--only`, and run `backend/tests/test_round20_rel_screensh
 
 - Chromium at device scale factor 2: a desktop capture is 2880 pixels wide, a phone one 780 by
   1688. Locale `en-GB`, time zone UTC, reduced motion except on the sign-in pages.
-- Captures show the build as it is: a source build reads `v0.2.1 · Testing`. A capture is never
+- Captures show the build as it is: a source build reads `v0.2.2 · Testing`. A capture is never
   stamped Stable.
 - WebP, at the first quality of 86, 80, 74, 68 and 62 that fits 250,000 bytes; light images
   have a mean luminance above 0.5 and dark ones below.
@@ -125,7 +126,10 @@ run the pipeline with `--only`, and run `backend/tests/test_round20_rel_screensh
   above, 0 to 64, for an element with something close above it), and an element whose top is
   off screen is first scrolled to the top of its pane. The chat page, the investigator's reads,
   the daily event review and the Health page are taken narrower than 1440 so the column or
-  panel they show fits the box whole.
+  panel they show fits the box whole. A key guide's Console crop is the same kind of box, 608 by
+  380, and names a `fit` column: for the shot that column is drawn so the crop's element is the
+  box less 16 pixels a side, so a form wider than the box wraps inside the frame instead of
+  being cut at its right edge.
 - Numbered callouts are drawn over the page, then removed: a 3 pixel amber ring with a 1 pixel
   dark ink line inside it, and an amber disc with the number just outside the ring's left edge,
   centred on its height, so targets that touch keep their numbers beside their own rings. When

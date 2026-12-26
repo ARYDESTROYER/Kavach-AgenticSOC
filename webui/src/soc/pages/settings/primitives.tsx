@@ -231,8 +231,10 @@ export function SettingsSection({
       aria-labelledby={titleId}
       data-settings-section={measure}
       className={cn(
+        // Round 21 (UIG2-D13): the section spans the column, so its title row ("Ask about
+        // this" on its end), the view-only notice, the save bar and the save note share one
+        // right edge in every section; a form section caps its groups, not its chrome.
         'min-w-0',
-        measure === 'form' ? SETTINGS_FORM_MAX_WIDTH : 'max-w-none',
         // The save bar pins over the bottom of the content: keep 72px of room under the
         // last row so it never covers a control.
         dirty && 'pb-[72px]',
@@ -241,7 +243,12 @@ export function SettingsSection({
     >
       <SectionTitleRow id={titleId} title={name} help={helpText} askTopic={topic} actions={actions} />
       <SettingRowMeasureContext.Provider value={measure}>
-        <div className="mt-6 space-y-10 xl:mt-8">{children}</div>
+        <div
+          className={cn('mt-6 space-y-10 xl:mt-8', measure === 'form' && SETTINGS_FORM_MAX_WIDTH)}
+          data-settings-groups=""
+        >
+          {children}
+        </div>
       </SettingRowMeasureContext.Provider>
     </section>
   );

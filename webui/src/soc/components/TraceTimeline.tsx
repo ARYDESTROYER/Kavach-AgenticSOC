@@ -36,7 +36,6 @@ import { DASH, fmtMoney, fmtTokens, humanizeToken } from '@/lib/format';
 
 import { Badge } from '@/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/ui/collapsible';
-import { Skeleton } from '@/ui/skeleton';
 import { CodeBlock } from '@/soc/components/CodeBlock';
 import { JsonTree } from '@/soc/components/JsonTree';
 import { EmptyState } from '@/soc/components/EmptyState';
@@ -49,6 +48,7 @@ import type { CasePanelPresentation } from '@/soc/pages/casedetail/shared';
 import { useViewerZone } from '@/soc/appearance';
 import { formatClock, zoneLabel, type ViewerZone } from '@/lib/time';
 import { TimeText } from './TimeText';
+import { LoadingState } from '@/design-system/loading';
 
 /**
  * "View in audit log" (Round 14 SPEC §4.5.8): every audit row of this case, in all
@@ -743,13 +743,7 @@ export const TraceTimeline: React.FC<TraceTimelineProps> = ({
   countsText,
 }) => {
   if (loading) {
-    return (
-      <div className="space-y-4 p-6">
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-      </div>
-    );
+    return <LoadingState layout="panel" shape="panel" label="Loading the trace" />;
   }
   if (error) {
     return (

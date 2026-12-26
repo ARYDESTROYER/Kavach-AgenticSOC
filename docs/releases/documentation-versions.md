@@ -49,7 +49,7 @@ newer Stable or Development material.
 | --- | --- | --- | --- |
 | 0.2 installed 0.2.1 Stable guide | 0.2.1 | exact verified `main` commit tagged `v0.2.1`; installable only after its signed/public artifacts, updater runtime and canonical deployment acceptance (the v0.1.1 bootstrap, the Console update from 0.2.0 and the rollback to 0.2.0) pass | Stable; acceptance open |
 | 0.2 0.2.0 Stable guide | 0.2.0 | exact verified `main` commit tagged `v0.2.0`, published with its signed plan and GitHub Release on 2026-12-02 | Stable; canonical acceptance open |
-| 0.2 installed Testing guide | next 0.2 candidate | candidate commit on `Testing` after 0.2.1 | Testing |
+| 0.2 installed Testing guide | 0.2.2 | candidate commit on `Testing` after 0.2.1 | Testing |
 | 0.2 public Stable guide | 0.2.x | current immutable release tag for the supported 0.2 line | Stable |
 | 0.1 installed prior Stable guide | 0.1.1 | verified `main` commit tagged `v0.1.1` | Stable |
 | 0.1 historical Testing guide | 0.1.2 | unpublished Testing snapshot; not a Stable tag or operational bootstrap source | Testing archive |

@@ -30,7 +30,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   Database,
-  Loader2,
   XCircle,
   LogOut,
   UserCircle2,
@@ -43,7 +42,9 @@ import {
   Search,
   RefreshCw,
   SlidersHorizontal,
+  CircleDashed,
 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 import { Button } from '@/ui/button';
 import { badgeVariants } from '@/ui/badge';
@@ -440,7 +441,7 @@ export function healthView(health: HealthResponse | null, err: boolean): HealthV
     return {
       tone: 'muted',
       label: 'Checking…',
-      icon: Loader2,
+      icon: CircleDashed,
       detail: 'Contacting backend',
       title: 'Checking backend health…',
       help: 'Waiting for the first /api/health response. The pill updates as soon as the backend replies.',
@@ -594,7 +595,9 @@ export function ReleaseBadge({
 }) {
   const release = resolveReleasePresentation(consoleIdentity, buildInfo);
   const tone = release.mismatch || !release.provenanceComplete ? 'warning' : 'outline';
-  const ariaLabel = `Agentic SOC v${release.version}, ${release.contextLabel}${
+  // Round 21 (UIG2 15.3, SIGNOFF S16): the name holds the visible channel word, so the words
+  // on the chip are always in its name (WCAG 2.5.3); the version stays visible at every width.
+  const ariaLabel = `Agentic SOC v${release.version}, ${release.channelLabel}, ${release.contextLabel}${
     release.mismatch ? ', build identity mismatch' : ''
   }${release.provenanceComplete ? '' : ', build provenance incomplete'}${
     sourceNotice ? ', source update noticed' : ''
@@ -681,7 +684,11 @@ export function DeploymentUpdateButton({
             disabled={activating}
             onClick={() => setOpen(true)}
           >
-            <RefreshCw className={cn('h-3.5 w-3.5', activating && 'animate-spin')} aria-hidden />
+            {activating ? (
+              <LoadingGlyph size="xs" className="size-3.5" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+            )}
             {/* Widths follow the top bar (`@container/topbar`), not the viewport, and
                 fold with the update item when the bar is crowded (`useTopBarFold`). */}
             <span className={cn('hidden @[62rem]/topbar:inline', TOP_BAR_FOLD_HIDDEN.update)}>

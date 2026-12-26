@@ -104,7 +104,7 @@ RELEASE_REQUIRED = {"schema", "version", "status", "date", "title", "summary", "
 UPDATE_KEYS = {"id", "date", "title", "highlights"}
 HIGHLIGHT_KEYS = {
     "id", "kind", "area", "title", "summary", "details", "featured", "requires", "open",
-    "help", "screenshot",
+    "help", "screenshot", "tour",
 }
 HIGHLIGHT_REQUIRED = {"id", "kind", "area", "title", "summary"}
 SCREENSHOT_KEYS = {"light", "dark", "alt", "caption"}
@@ -146,6 +146,10 @@ class Context:
     permissions: frozenset[str]
     public_pages: frozenset[str]
     excluded_assets: frozenset[str]
+    #: Round 21 (TOUR-D14): the guided tour ids a highlight's ``tour`` may name, read from
+    #: ``webui/src/soc/tours/catalog.json``. A default, so a caller that builds a Context by
+    #: keyword without it (the generator's tests) still works; it then allows no tour.
+    tours: frozenset[str] = frozenset()
 
     @classmethod
     def load(cls, root: Path = ROOT) -> "Context":
@@ -159,7 +163,18 @@ class Context:
             permissions=_permissions(root),
             public_pages=_nav_pages(root),
             excluded_assets=_excluded_assets(root),
+            tours=_tour_ids(root),
         )
+
+
+def _tour_ids(root: Path) -> frozenset[str]:
+    """The guided tour ids of ``webui/src/soc/tours/catalog.json`` (Round 21, TOUR-D15)."""
+    path = root / "webui" / "src" / "soc" / "tours" / "catalog.json"
+    try:
+        catalog = json.loads(path.read_text(encoding="utf-8"))
+        return frozenset(str(tour["id"]) for tour in catalog["tours"])
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise NotesError(f"{path.relative_to(root)}: cannot read the guided tour ids ({exc})") from None
 
 
 def _console_pages(root: Path) -> frozenset[str]:
@@ -506,6 +521,12 @@ def validate_highlight(raw: Any, version: str, ctx: Context, *, file: str, path:
     help_path = item.get("help")
     if help_path is not None:
         help_path = check_docs_path(help_path, ctx, file=file, path=f"{path}.help")
+    tour = item.get("tour")
+    if tour is not None:
+        if open_target is not None:
+            raise NotesError(f"{file}: {path} names both open and tour; choose one")
+        if not isinstance(tour, str) or tour not in ctx.tours:
+            raise NotesError(f"{file}: {path}.tour {tour!r} is not a guided tour (catalog.json)")
 
     screenshot = item.get("screenshot")
     shot: dict[str, Any] | None = None
@@ -546,6 +567,7 @@ def validate_highlight(raw: Any, version: str, ctx: Context, *, file: str, path:
         "open": page,
         "help": help_path,
         "screenshot": shot,
+        "tour": tour,
     }
 
 

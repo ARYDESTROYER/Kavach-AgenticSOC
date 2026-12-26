@@ -21,6 +21,7 @@ import * as React from 'react';
 
 import type { LogHistogramResult, LogHistogramSplit } from '@/lib/types-logs';
 
+import { Panel } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
 import { Button } from '@/ui/button';
 import { useTimeFormat } from '@/soc/appearance';
@@ -205,18 +206,25 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
 
   const explanation = result ? explainChart(intervalWords(result.interval), SPLIT_WORDS[split], result.total, noun) : null;
 
+  // On a panel (Round 21 UIG2-D15): the title is plain text, the chart's explanation is its
+  // caption ("one-hour bars"), so the Explain path stays and the status line's total is not
+  // repeated; Split by and the zoom's Back are the panel's actions.
   return (
-    <section className="min-w-0 space-y-1.5" aria-labelledby="logs-volume-title" data-testid="logs-volume" data-ready={phase === 'ready' ? '' : undefined}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 id="logs-volume-title" className="text-sm font-medium text-foreground">
-          {explanation ? <ExplainTrigger explanation={explanation}>{title}</ExplainTrigger> : title}
-        </h2>
-        {back ? (
-          <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={back.onClick}>
-            {back.label}
-          </Button>
-        ) : null}
-        <div className="ml-auto flex items-center gap-2">
+    <Panel
+      title={title}
+      titleId="logs-volume-title"
+      caption={
+        explanation && result ? (
+          <ExplainTrigger explanation={explanation}>{`${intervalWords(result.interval)} bars`}</ExplainTrigger>
+        ) : undefined
+      }
+      actions={
+        <>
+          {back ? (
+            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={back.onClick}>
+              {back.label}
+            </Button>
+          ) : null}
           <span className="text-xs text-muted-foreground" aria-hidden>
             Split by
           </span>
@@ -231,8 +239,13 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
               { value: 'source', label: 'Source' },
             ]}
           />
-        </div>
-      </div>
+        </>
+      }
+      className="space-y-1.5"
+      data-testid="logs-volume"
+      data-tour="logs.chart"
+      data-ready={phase === 'ready' ? '' : undefined}
+    >
       <div className="relative">
         {dimmed ? (
           <div aria-hidden className="pointer-events-none absolute inset-0 z-[1] rounded-sm bg-background/45 motion-safe:animate-in motion-safe:fade-in-0" />
@@ -378,7 +391,7 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
           </button>
         </p>
       ) : null}
-    </section>
+    </Panel>
   );
 }
 

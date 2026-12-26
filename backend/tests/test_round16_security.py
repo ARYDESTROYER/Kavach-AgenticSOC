@@ -221,7 +221,7 @@ def test_b20_the_seeded_demo_admin_is_not_flagged() -> None:
 # --------------------------------------------------------------------------- #
 # B18: password hashing runs off the event loop
 # --------------------------------------------------------------------------- #
-def test_b18_a_request_is_answered_while_ten_logins_hash(monkeypatch) -> None:
+def test_b18_a_request_is_answered_while_ten_logins_hash(earlier_heap_frozen, monkeypatch) -> None:
     real = hashlib.pbkdf2_hmac
     entered, release, returned = threading.Event(), threading.Event(), threading.Event()
     slow_password = b"slow-login-password"
@@ -442,7 +442,9 @@ _IN_MUTATOR: contextvars.ContextVar[bool] = contextvars.ContextVar("in_mutator",
 
 
 @pytest.mark.parametrize("kind", ["recovery", "totp"])
-async def test_b23_one_code_redeemed_twice_concurrently_signs_in_once(kind, monkeypatch) -> None:
+async def test_b23_one_code_redeemed_twice_concurrently_signs_in_once(
+    earlier_heap_frozen, kind, monkeypatch,
+) -> None:
     monkeypatch.setattr(mfa_mod.time, "time", lambda: _NOW)
     state = await _started_state(rbac=False)
     try:

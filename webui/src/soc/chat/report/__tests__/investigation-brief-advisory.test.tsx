@@ -5,8 +5,8 @@
  * static export (Markdown, HTML, Word) — the copy most likely to be forwarded. A brief
  * Brief block inside another report carries it too; other templates never do.
  */
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
 
 import type { Report } from '@/lib/types';
 import { TooltipProvider } from '@/ui/tooltip';
@@ -26,6 +26,12 @@ const brief = (overrides: Partial<Report> = {}) =>
   buildReportDoc(sampleReport({ template: 'investigation_brief', ...overrides }), { generatedAt: NOW.toISOString() });
 
 const count = (text: string, needle: string) => text.split(needle).length - 1;
+
+// I35: a report item draws its answer blocks from a lazy chunk. Load it once before the file;
+// the case that draws a report lets the blocks land inside its own act before it moves on.
+beforeAll(async () => {
+  await import('../../blocks/AnswerBlocks');
+});
 
 describe('investigation brief advisory label', () => {
   it('is one string, shared by the chat renderer and the document walker', () => {
@@ -64,7 +70,7 @@ describe('investigation brief advisory label', () => {
     expect(labels).toHaveLength(1);
   });
 
-  it('shows in the Reports library and in Print (the document header)', () => {
+  it('shows in the Reports library and in Print (the document header)', async () => {
     expect(sectionNodes(brief(), 'header', { screen: true }).some((n) => n.k === 'callout' && n.label === INVESTIGATION_BRIEF_ADVISORY)).toBe(true);
     const { unmount } = render(
       <TooltipProvider>
@@ -72,6 +78,7 @@ describe('investigation brief advisory label', () => {
       </TooltipProvider>,
     );
     expect(screen.getAllByText(new RegExp(INVESTIGATION_BRIEF_ADVISORY.replace(/[()]/g, '\\$&'))).length).toBeGreaterThan(0);
+    await act(async () => {});
     unmount();
     render(
       <TooltipProvider>

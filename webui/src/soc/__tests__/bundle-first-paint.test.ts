@@ -31,6 +31,9 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 
+import { CATEGORY_MARK_CATALOG } from '@/design-system/assets/category-marks';
+import { SOURCE_MARK_CATALOG } from '@/design-system/assets/source-marks';
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // .../webui/src/soc/__tests__ -> .../webui
 const WEBUI_ROOT = path.resolve(HERE, '..', '..', '..');
@@ -301,11 +304,11 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
   });
 
   it('the Health page stays off first paint, in lazy chunks (Round 20, HEALTH SPEC A47)', () => {
-    // Its toolbar's action and its loading description are literals only the Health page
-    // (and the Settings wrapper that loads it) carry; the page is never preloaded.
+    // Its toolbar's action and its read failure title are literals only the Health page
+    // carries; the page is never preloaded.
     const entry = readEntry();
     const assets = fs.readdirSync(path.join(DIST, 'assets')).filter((f) => f.endsWith('.js'));
-    for (const marker of ['Copy diagnostics', "Reading this server's figures."]) {
+    for (const marker of ['Copy diagnostics', 'Could not read health']) {
       expect(entry, `entry contains ${marker}`).not.toContain(marker);
       const chunks = assets.filter((f) => fs.readFileSync(path.join(DIST, 'assets', f), 'utf8').includes(marker));
       expect(chunks.length, `${marker} is emitted in a lazy chunk`).toBeGreaterThan(0);
@@ -374,6 +377,18 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     );
     expect(statement.length, 'the trial statement is emitted in a lazy chunk').toBeGreaterThan(0);
     for (const name of statement) expect(entryStaticImports()).not.toContain(name);
+  });
+
+  it("Start runbook's picker stays off first paint (Round 21, RBT)", () => {
+    // The In trial heading is a literal of the picker only (`runbooks/run/picker.ts`), which
+    // the case page's lazy chunk loads.
+    expect(readEntry(), 'entry contains the In trial heading').not.toContain('In trial (not published yet)');
+    const { files } = firstPaintGraph();
+    const dir = path.join(WEBUI_ROOT, 'src', 'soc', 'runbooks', 'run');
+    const reached = [...files.keys()]
+      .filter((file) => file.startsWith(`${dir}${path.sep}`))
+      .map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
+    expect(reached, 'Start runbook modules on the first-paint graph').toEqual([]);
   });
 
   it('entry chunk is well under the pre-Coupling-A 537 kB (page bodies are lazy)', () => {
@@ -538,6 +553,135 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     );
     expect(biggest).toBeGreaterThan(50_000);
   });
+
+  // Round 21 package cases, in merge order: RBT's first, then UIL's, then each later
+  // package's (SIGNOFF S18).
+  it('the route outline is CSS keyed by the page id (UIL)', () => {
+    // Round 21 (UIL-D2, UIL-D14): the entry pays for the outline's markup only; the per-page
+    // geometry is CSS, and the page turn machinery and the page body frame stay lazy.
+    const entry = readEntry();
+    expect(entry).toContain('data-route-fallback');
+    expect(entry).not.toContain('"data-loading-shape":"page"');
+    const css = readHtml().match(/href="\/assets\/(index-[^"]+\.css)"/);
+    expect(css, 'the entry stylesheet').not.toBeNull();
+    expect(fs.readFileSync(path.join(DIST, 'assets', css![1]), 'utf8')).toContain('[data-route-fallback=');
+    expect(entry, 'the page body frame').not.toContain('data-page-body-frame');
+    const assets = fs.readdirSync(path.join(DIST, 'assets')).filter((f) => f.endsWith('.js'));
+    const frame = assets.filter((f) => fs.readFileSync(path.join(DIST, 'assets', f), 'utf8').includes('data-page-body-frame'));
+    // The page body frame is emitted (Cost, Standup, Models, Auto-tuning and the report use
+    // it), in a chunk the entry never imports statically. The page turn machinery is a chunk
+    // of its own that many lazy pages share: the entry may name it in its preload map, but
+    // never imports it statically.
+    expect(frame.length, 'a chunk carries the page body frame').toBeGreaterThan(0);
+    const turns = assets.filter((f) => f.startsWith('RegionLoadingState-'));
+    expect(entryStaticImports().filter((name) => frame.includes(name) || turns.includes(name))).toEqual([]);
+  });
+
+  it('the source and category marks and Browse connectors stay off first paint (SRC)', () => {
+    // Round 21 (SRC SPEC 12, SRC-D24): no mark id reaches the entry, and Browse connectors is a
+    // chunk of its own that nothing preloads at first paint.
+    const entry = readEntry();
+    const ids = [...SOURCE_MARK_CATALOG.map((m) => m.id), ...CATEGORY_MARK_CATALOG.map((m) => m.id)];
+    expect(ids.length).toBe(41);
+    expect(ids.filter((id) => entry.includes(id))).toEqual([]);
+    const assets = fs.readdirSync(path.join(DIST, 'assets'));
+    const browse = assets.filter((f) => /^BrowseConnectors-[^/]+\.js$/.test(f));
+    expect(browse, 'a BrowseConnectors chunk').toHaveLength(1);
+    expect(readHtml()).not.toContain(browse[0]);
+    expect(entryStaticImports()).not.toContain(browse[0]);
+  });
+
+  it('the key guides stay off first paint (Round 21, KGD)', () => {
+    // Round 21 (KGD SPEC 10): the trigger's words and the panel's stamp are literals of the
+    // key guide modules only; the panel and the guide data are a lazy chunk of their own.
+    const entry = readEntry();
+    for (const marker of ['Where do I find this?', 'Checked on']) {
+      expect(entry, `entry contains ${marker}`).not.toContain(marker);
+    }
+    const assets = fs.readdirSync(path.join(DIST, 'assets'));
+    const panel = assets.find((f) => /^KeyGuidePanel-[^/]+\.js$/.test(f));
+    expect(panel, 'the guide panel is its own lazy chunk').toBeDefined();
+    expect(entryStaticImports()).not.toContain(panel);
+    expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${panel}`));
+    expect(fs.statSync(path.join(DIST, 'assets', panel as string)).size).toBeLessThan(60_000);
+    const { files } = firstPaintGraph();
+    const dir = path.join(WEBUI_ROOT, 'src', 'soc', 'key-guides');
+    const reached = [...files.keys()]
+      .filter((file) => file.startsWith(`${dir}${path.sep}`))
+      .map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
+    expect(reached, 'key guide modules on the first-paint graph').toEqual([]);
+  });
+
+  it('the fact words and the system states stay off the first-paint graph (Round 21 UIG1)', () => {
+    // Round 21 (UIG1, SPEC section 9): the case fact words and the system row vocabulary are
+    // imported by page chunks only, so the entry carries neither (0 B of the entry ledger).
+    expect(readEntry(), 'entry contains the fact words').not.toContain('Confidence not recorded');
+    const { files } = firstPaintGraph();
+    const lazyOnly = [
+      path.join(WEBUI_ROOT, 'src', 'soc', 'components', 'fact-words.tsx'),
+      path.join(WEBUI_ROOT, 'src', 'soc', 'components', 'system-states.ts'),
+    ];
+    const reached = [...files.keys()]
+      .filter((file) => lazyOnly.includes(file))
+      .map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
+    expect(reached, 'lazy-only modules on the first-paint graph').toEqual([]);
+    // They ride in chunks their pages already load (the fact words and the severity word in
+    // `badges`, the system states in `ProvenanceTag`; `lazyHomeEdgesPlugin` in vite.config.ts),
+    // so no chunk of their own adds a name to the entry's preload map.
+    const assets = fs.readdirSync(path.join(DIST, 'assets')).filter((f) => f.endsWith('.js'));
+    const own = assets.filter((f) => /^(fact-words|system-states|SeverityWord)-[\w-]+\.js$/.test(f));
+    expect(own, 'a chunk of their own').toEqual([]);
+  });
+
+  it('the tour engine stays off first paint (Round 21, TOUR SPEC 12.4)', () => {
+    // The entry carries only the gate's wake flag and one import thunk. The hosts module, the
+    // start module and the tour host are lazy chunks; the host is never modulepreloaded and
+    // never holds the release notes or the What's new host.
+    const entry = readEntry();
+    for (const marker of ['Close the tour', 'Guided tours', 'Take the tour']) {
+      expect(entry, `entry contains ${marker}`).not.toContain(marker);
+    }
+    const assets = fs.readdirSync(path.join(DIST, 'assets'));
+    const host = assets.find((f) => /^TourHost-[^/]+\.js$/.test(f));
+    const hosts = assets.find((f) => /^OnboardingHosts-[^/]+\.js$/.test(f)) ?? assets.find((f) => /^entry-[^/]+\.js$/.test(f));
+    expect(host, 'a lazy TourHost chunk').toBeDefined();
+    expect(hosts, 'a lazy onboarding hosts chunk').toBeDefined();
+    const statics = entryStaticImports();
+    for (const name of [host, hosts] as string[]) {
+      expect(statics, name).not.toContain(name);
+      expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${name.replace(/[.]/g, '\\.')}`));
+    }
+    const hostCode = fs.readFileSync(path.join(DIST, 'assets', host as string), 'utf8');
+    const notes = readWhatsNewNotes();
+    expect(hostCode, 'the tour chunk holds a release note').not.toContain(notes.releases[0].updates[0].highlights[0].summary);
+    // The engine copy rides in the start module's chunk, which the host imports.
+    const hostsCode = fs.readFileSync(path.join(DIST, 'assets', hosts as string), 'utf8');
+    expect(`${hostCode}${hostsCode}`).toContain('Close the tour');
+    const map = JSON.parse(fs.readFileSync(path.join(DIST, 'assets', `${host}.map`), 'utf8')) as { sources: string[] };
+    expect(map.sources.filter((source) => /whats-new\/(WhatsNewHost|WhatsNewDialog|notes)\./.test(source))).toEqual([]);
+  });
+
+  it('runbook selection stays off first paint (Round 21, RBS)', () => {
+    // Round 21 (R21-RBS SPEC 11): the selection kit (`soc/runbooks/selection/`) and the
+    // Weighted score explanation (`lib/explain/selection.ts`) are reached only from lazy
+    // chunks: Settings, the case page and the runbook editor. Their literals never reach the
+    // entry, and none of their modules is on the first-paint graph.
+    const entry = readEntry();
+    for (const marker of ['Comparing needs permission to read runbooks and cases.', 'Each weight to 4 decimals half up']) {
+      expect(entry, `entry contains ${marker}`).not.toContain(marker);
+    }
+    const { files } = firstPaintGraph();
+    const dir = path.join(WEBUI_ROOT, 'src', 'soc', 'runbooks', 'selection');
+    const builder = path.join(WEBUI_ROOT, 'src', 'lib', 'explain', 'selection.ts');
+    const reached = [...files.keys()]
+      .filter((file) => file.startsWith(`${dir}${path.sep}`) || file === builder)
+      .map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
+    expect(reached, 'selection modules on the first-paint graph').toEqual([]);
+    const assets = fs.readdirSync(path.join(DIST, 'assets'));
+    const sheet = assets.find((f) => /^CompareMethodsSheet-[^/]+\.js$/.test(f));
+    expect(sheet, 'Compare methods is its own lazy chunk').toBeDefined();
+    expect(entryStaticImports()).not.toContain(sheet);
+  });
 });
 
 /*
@@ -678,6 +822,25 @@ describe('first-paint shell keeps the palette and Settings metadata lazy (source
     expect(fs.readFileSync(gate, 'utf8')).toMatch(/import\('\.\.\/pages\/WhatsNew'\)/);
   });
 
+  it('the guided tours reach first paint only as the gate: hosts, start module and host are lazy (Round 21)', () => {
+    const { files } = firstPaintGraph();
+    const tours = path.join(WEBUI_ROOT, 'src', 'soc', 'tours');
+    const hosts = path.join(WEBUI_ROOT, 'src', 'soc', 'whats-new', 'OnboardingHosts.tsx');
+    const onboarding = path.join(WEBUI_ROOT, 'src', 'soc', 'onboarding.ts');
+    const reached = [...files.keys()]
+      .filter((file) => file.startsWith(`${tours}${path.sep}`) || file === hosts || file === onboarding)
+      .map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
+    expect(reached, 'tour modules on the first-paint graph').toEqual([]);
+    const gate = fs.readFileSync(path.join(WEBUI_ROOT, 'src', 'soc', 'whats-new', 'WhatsNewGate.tsx'), 'utf8');
+    // The gate reaches the hosts only through import(); the hosts reach the tour host only
+    // through the start module's loader, an import() of the host chunk.
+    expect(gate).toMatch(/import\('\.\/OnboardingHosts'\)/);
+    expect(gate).not.toMatch(/tours\//);
+    const entryModule = fs.readFileSync(path.join(tours, 'entry.ts'), 'utf8');
+    expect(entryModule).toMatch(/import\('\.\/TourHost'\)/);
+    expect(fs.readFileSync(hosts, 'utf8')).not.toMatch(/from '\.\.\/tours\/TourHost'/);
+  });
+
   it('the Explain kit and the case narration helpers stay off the first-paint graph (Round 16 §3.1)', () => {
     const { files } = firstPaintGraph();
     const SRC = path.join(WEBUI_ROOT, 'src');
@@ -712,6 +875,17 @@ describe('first-paint shell keeps the palette and Settings metadata lazy (source
     const editor = fs.readFileSync(path.join(WEBUI_ROOT, 'src', 'soc', 'runbooks', 'editor', 'RunbookEditor.tsx'), 'utf8');
     expect(editor).toMatch(/React\.lazy\(\(\) => import\('\.\.\/trial\/TrialPanel'\)\)/);
     expect(editor).not.toMatch(/^import[^;]*from '\.\.\/trial\/TrialPanel';/m);
+  });
+
+  it('no first-paint module imports the category marks or the preset helpers (Round 21 SRC)', () => {
+    const { files } = firstPaintGraph();
+    const banned = [
+      path.join(WEBUI_ROOT, 'src', 'design-system', 'category-mark.tsx'),
+      path.join(WEBUI_ROOT, 'src', 'design-system', 'assets', 'category-marks.ts'),
+      path.join(WEBUI_ROOT, 'src', 'soc', 'sources', 'presets.ts'),
+    ];
+    const reached = banned.filter((file) => files.has(file)).map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
+    expect(reached).toEqual([]);
   });
 
   it('AppShell reaches the command palette only through import()', () => {

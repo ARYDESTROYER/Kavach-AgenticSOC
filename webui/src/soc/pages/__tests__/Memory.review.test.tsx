@@ -87,6 +87,22 @@ describe('Memory on the Round 14 console grammar (IN7, F10)', () => {
     });
   });
 
+  it('a reload with facts on screen shows the slim bar, a first load does not, and the refresh glyph turns only after a press (Round 21, UIL 7.7)', async () => {
+    render(<Memory embedded />);
+    expect(screen.queryByRole('progressbar', { name: 'Loading memory' })).toBeNull();
+    await screen.findByTestId('memory-saved');
+
+    let resolveSecond: (v: unknown) => void = () => {};
+    getMemoryMock.mockImplementationOnce(() => new Promise((res) => { resolveSecond = res; }));
+    const refresh = screen.getAllByRole('button', { name: 'Refresh memory' })[0];
+    fireEvent.click(refresh);
+    expect(await screen.findByRole('progressbar', { name: 'Loading memory' })).toBeInTheDocument();
+    expect(screen.getByTestId('memory-saved')).toBeInTheDocument();
+    await waitFor(() => expect(refresh).toHaveAttribute('data-refresh-spinning'));
+    resolveSecond({ entries: [{ ...pending, id: 'm-op', source: 'human', review_status: 'approved', category: 'network' }], count: 1 });
+    await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Loading memory' })).toBeNull());
+  });
+
   it('heads the standalone page with a help tip and an icon Refresh, no eyebrow or callout', async () => {
     render(<Memory />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Memory' })).toBeInTheDocument();

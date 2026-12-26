@@ -643,7 +643,7 @@ async def test_no_sent_body_timeout_exceeds_the_call_deadline() -> None:
     assert timeouts and all(t <= deadline_s for t in timeouts), timeouts
 
 
-async def test_no_case_deadline_uses_the_lookup_time() -> None:
+async def test_no_case_deadline_uses_the_lookup_time(earlier_heap_frozen) -> None:
     state, sources, _clients = two_source_state()
     run, _audit = await tenant_run(state, cluster([member("m1")]), prefs_for(sources), opening="off",
                                    the_budget=budget(seconds=None))

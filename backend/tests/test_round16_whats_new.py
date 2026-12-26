@@ -40,7 +40,12 @@ from app.config import Secrets
 from app.constants import UserRole
 from app.es.fake import InMemoryESClient
 from app.llm.providers import MockProvider
-from app.models import WHATS_NEW_AUTO_PREF_KEY, WHATS_NEW_SEEN_PREF_KEY
+from app.models import (
+    TOUR_OFFER_NEW_ACCOUNT,
+    TOURS_OFFER_PREF_KEY,
+    WHATS_NEW_AUTO_PREF_KEY,
+    WHATS_NEW_SEEN_PREF_KEY,
+)
 from app.state import AppState
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -133,7 +138,11 @@ def test_latest_update_id_fails_open_to_none(tmp_path: Path, monkeypatch, conten
     assert whats_new.latest_update_id() is None
 
 
-async def test_a_stamp_without_an_id_or_a_name_writes_nothing() -> None:
+async def test_a_stamp_without_a_name_writes_nothing_and_a_new_account_gets_both_keys(
+    monkeypatch, tmp_path: Path,
+) -> None:
+    # Round 21 (TOUR-D5): the stamp also writes the one-time tour offer, in the same patch,
+    # and writes the offer alone when the build ships no update id.
     calls: list[Any] = []
 
     class _Prefs:
@@ -144,7 +153,15 @@ async def test_a_stamp_without_an_id_or_a_name_writes_nothing() -> None:
     await whats_new.stamp_new_account(state, "")
     assert calls == []
     await whats_new.stamp_new_account(state, "ana")
-    assert calls == [(("ana",), {"misc": {WHATS_NEW_SEEN_PREF_KEY: whats_new.latest_update_id()}})]
+    assert calls == [(("ana",), {"misc": {
+        WHATS_NEW_SEEN_PREF_KEY: whats_new.latest_update_id(),
+        TOURS_OFFER_PREF_KEY: TOUR_OFFER_NEW_ACCOUNT,
+    }})]
+    calls.clear()
+    monkeypatch.setattr(whats_new, "LATEST_FILE", tmp_path / "absent.json")
+    whats_new.latest_update_id.cache_clear()
+    await whats_new.stamp_new_account(state, "ana")
+    assert calls == [(("ana",), {"misc": {TOURS_OFFER_PREF_KEY: TOUR_OFFER_NEW_ACCOUNT}})]
 
 
 # --------------------------------------------------------------------------- #

@@ -17,7 +17,6 @@ import {
   Database,
   FlaskConical,
   KeyRound,
-  Loader2,
   LockKeyhole,
   Pencil,
   Plus,
@@ -41,6 +40,7 @@ import type {
   SetupStatus,
   SourceInstance,
 } from '@/lib/types';
+import type { SourceSaveRequest } from '@/lib/api-sources';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { properName } from '@/lib/proper-names';
@@ -51,7 +51,7 @@ import { Label } from '@/ui/label';
 import { Progress } from '@/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/ui/radio-group';
 
-import { LoadingState } from '@/design-system';
+import { LoadingGlyph, LoadingState } from '@/design-system/loading';
 import { ConfirmDialog } from '@/soc/components/ConfirmDialog';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { LoadError } from '@/soc/components/LoadError';
@@ -62,29 +62,36 @@ import { headingOf, useReturnFocus } from '@/soc/hooks/useReturnFocus';
 import { prefetchChunks, retryingLoader } from '@/soc/lazy-retry';
 import { skipToTarget } from '@/soc/skip-link';
 
-import { canBePrimary, DEMO_MANAGED_REASON, PRIMARY_PULL_ONLY, primaryConfirmed } from './sources-primary';
+import {
+  canBePrimary,
+  changedElsewhere,
+  changedSentence,
+  DEMO_MANAGED_REASON,
+  PRIMARY_PULL_ONLY,
+  primaryConfirmed,
+} from './sources-primary';
 import type { RuntimeReviewStageProps } from './wizard/RuntimeReviewSteps';
 import { StepHeading } from './wizard/StepHeading';
 
 /**
- * The source editor is a large manifest-driven form that only an operator who opens it on
+ * The Add a source flow is a large manifest-driven form that only an operator who opens it on
  * the Data sources stage ever sees, so it loads on demand instead of shipping with first
  * paint (this page is eager). The import fails soft: the wizard renders outside every
  * error boundary, so a chunk that cannot load (a redeploy, a proxy, going offline) shows
  * a reload notice instead of throwing.
  */
-const SourceEditor = React.lazy(
+const SourceFlow = React.lazy(
   (): Promise<{ default: React.ComponentType<SourceEditorProps> }> =>
     import('@/soc/sources/add/WizardSourceFlow').then(
       (module) => ({ default: module.WizardSourceFlow }),
-      () => ({ default: SourceEditorUnavailable }),
+      () => ({ default: SourceFlowUnavailable }),
     ),
 );
 
-function SourceEditorUnavailable(_props: SourceEditorProps) {
+function SourceFlowUnavailable(_props: SourceEditorProps) {
   return (
     <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-      <span>The source editor could not load. Reload the page to try again.</span>
+      <span>The Add a source step could not load. Reload the page to try again.</span>
       <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
         Reload
       </Button>
@@ -101,7 +108,7 @@ function SourceEditorUnavailable(_props: SourceEditorProps) {
  * component serves both stages, so the second one reached renders at once. The open
  * retries a failed chunk once under a fresh URL (`retryingLoader`), and a chunk that
  * still cannot load shows a reload notice in both stages instead of throwing (a failed
- * module stays failed until a reload, as with the source editor).
+ * module stays failed until a reload, as with the Add a source flow).
  */
 const loadLaterSteps = retryingLoader(() => import('./wizard/RuntimeReviewSteps'));
 
@@ -606,12 +613,7 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
               </div>
 
               {loading ? (
-                <LoadingState
-                  label="Loading setup"
-                  description="Preparing workspace choices and deployment readiness."
-                  layout="panel"
-                  shape="panel"
-                />
+                <LoadingState label="Loading setup" layout="panel" shape="panel" />
               ) : bootError ? (
                 <LoadError
                   error={bootError}
@@ -705,7 +707,7 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
               {isLast ? (
                 <Button size="lg" onClick={finish} disabled={loading || transitionBusy}>
                   {finishing ? (
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                    <LoadingGlyph size="xs" />
                   ) : (
                     <Rocket className="h-4 w-4" aria-hidden />
                   )}
@@ -717,7 +719,7 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
                   onClick={(event) => requestNavigation({ kind: 'step', step: step + 1 }, event.currentTarget)}
                   disabled={loading || transitionBusy}
                 >
-                  {savingKeys ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+                  {savingKeys ? <LoadingGlyph size="xs" /> : null}
                   {continueLabel} <ArrowRight className="h-4 w-4" aria-hidden />
                 </Button>
               )}
@@ -732,7 +734,7 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
           if (!open) setPendingNavigation(null);
         }}
         title="Discard this source draft?"
-        description="The source editor has unsaved work. Leaving this step will discard the draft."
+        description="This source has not been saved. Leaving this step discards it."
         confirmLabel="Discard and continue"
         destructive
         returnFocusRef={navigationOpener.ref}
@@ -950,7 +952,7 @@ function WorkspaceChoice({
         )}
       >
         {busy && selected ? (
-          <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+          <LoadingGlyph size="sm" />
         ) : (
           <Icon className="h-5 w-5" aria-hidden />
         )}
@@ -1019,6 +1021,10 @@ function SourcesStep({
   const removeOpener = useReturnFocus();
   const listRef = React.useRef<HTMLDivElement>(null);
   const editorOpen = adding || Boolean(editing);
+  // When the Add a source flow opened (Round 21, UIL 7.4): its loaders continue one wait.
+  const flowOpenedAt = React.useRef<number | undefined>(undefined);
+  if (!editorOpen) flowOpenedAt.current = undefined;
+  else flowOpenedAt.current ??= Date.now();
   const listed = React.useMemo(
     () =>
       removed && removed.from === sources
@@ -1067,35 +1073,45 @@ function SourcesStep({
     setBusyId(source.id);
     setError(null);
     try {
-      // A failed write says the change was not applied; nothing was saved.
-      const saved = await api
-        .upsertSource({
-          id: source.id,
-          source_type: source.source_type,
-          display_name: source.display_name,
-          enabled: source.enabled,
-          is_primary: true,
-          ingest_mode: source.ingest_mode ?? null,
-          config: (source.config as Record<string, unknown>) || {},
-        })
-        .catch((nextError: unknown) => {
+      // Ruling I41: the write is built on the source as the list read it, so it sends that
+      // revision; a change someone else saved since is refused (409 `source_changed`) instead
+      // of written over.
+      const body: SourceSaveRequest = {
+        id: source.id,
+        source_type: source.source_type,
+        display_name: source.display_name,
+        enabled: source.enabled,
+        is_primary: true,
+        ingest_mode: source.ingest_mode ?? null,
+        config: (source.config as Record<string, unknown>) || {},
+        ...(source.updated_at ? { expected_updated_at: source.updated_at } : {}),
+      };
+      const name = source.display_name || properName(source.source_type);
+      let saved: Awaited<ReturnType<typeof api.upsertSource>> | null = null;
+      try {
+        saved = await api.upsertSource(body);
+      } catch (nextError) {
+        if (!changedElsewhere(nextError)) {
+          // A failed write says the change was not applied; nothing was saved.
           setError(nextError);
-          return null;
-        });
-      if (!saved) return;
+          return;
+        }
+        // Ruling I41 (NP-LIST-V1-3): nothing was saved. The Sources list's sentence names the
+        // source, and the list is read again below, so the row shows their change and the next
+        // Make primary is built on it. No error stays on the step asking for a reload already done.
+        toast.error(changedSentence(`${name} was not made the primary source`));
+      }
       // The server answers 200 even when it keeps the source non-primary (B46), so the
       // returned list decides what the toast says.
-      if (primaryConfirmed(saved, source.id)) {
-        toast.success(
-          `${source.display_name || properName(source.source_type)} is now the primary source`,
-        );
-      } else {
-        toast.warning(PRIMARY_PULL_ONLY);
+      if (saved) {
+        if (primaryConfirmed(saved, source.id)) toast.success(`${name} is now the primary source`);
+        else toast.warning(PRIMARY_PULL_ONLY);
       }
       try {
         await refreshList();
       } catch (nextError) {
-        // The write went through: say only that the list did not reload.
+        // The write went through, or was refused and saved nothing: say only that the list did
+        // not reload.
         setChangedListTitle('The list didn’t refresh');
         setChangedListError(nextError);
       }
@@ -1267,7 +1283,7 @@ function SourcesStep({
                             disabled={busyId === source.id}
                           >
                             {busyId === source.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                              <LoadingGlyph size="xs" />
                             ) : (
                               <Star className="h-4 w-4" aria-hidden />
                             )}
@@ -1328,7 +1344,7 @@ function SourcesStep({
       {/* No rule of its own: the list is hidden while the flow is open, so the stage
           heading's rule is the one above it (a second framed an empty band, REL 2a). */}
       {connectors.length && editorOpen ? (
-        <section aria-label="Source editor">
+        <section aria-label={editing ? 'Edit source' : 'Add a source'}>
           <div className="mb-6">
             <p className="text-sm text-muted-foreground">{editing ? 'Edit source' : 'New source'}</p>
             <h2 className="mt-1 text-lg font-semibold text-foreground">
@@ -1337,8 +1353,13 @@ function SourcesStep({
                 : 'Choose and configure a connector'}
             </h2>
           </div>
-          <React.Suspense fallback={<LoadingState label="Loading the source editor" layout="panel" />}>
-            <SourceEditor
+          {/* One wait from the moment the flow opens: this fallback and the flow's own
+              (WizardSourceFlow) share its start (Round 21, UIL 7.4). */}
+          <React.Suspense
+            fallback={<LoadingState label="Loading the Add a source step" layout="panel" startedAt={flowOpenedAt.current} />}
+          >
+            <SourceFlow
+              startedAt={flowOpenedAt.current}
               connectors={connectors}
               existing={editing || undefined}
               defaultPrimary={listed.length === 0}

@@ -429,6 +429,77 @@ class RejectionTests(ReleaseNotesTestCase):
         self.assertRejects(data, "not a public Help Center page")
 
 
+class TourFieldTests(ReleaseNotesTestCase):
+    """Round 21 (TOUR-D14, SPEC 5.10): a highlight may name a guided tour instead of a page."""
+
+    def tour_ctx(self) -> notes.Context:
+        return notes.Context(
+            root=self.root,
+            current_version="0.2.0",
+            console_pages=self.ctx.console_pages,
+            permissions=self.ctx.permissions,
+            public_pages=self.ctx.public_pages,
+            excluded_assets=self.ctx.excluded_assets,
+            tours=frozenset({"console", "logs"}),
+        )
+
+    def test_a_context_built_without_tours_still_builds_and_allows_none(self) -> None:
+        self.assertEqual(self.ctx.tours, frozenset())
+        data = valid_release()
+        highlight = data["updates"][1]["highlights"][0]
+        highlight["tour"] = "console"
+        self.assertRejects(data, "is not a guided tour (catalog.json)")
+
+    def test_every_highlight_carries_a_tour_field_null_by_default(self) -> None:
+        out = self.validate(valid_release())
+        for update in out["updates"]:
+            for highlight in update["highlights"]:
+                self.assertIn("tour", highlight)
+                self.assertIsNone(highlight["tour"])
+
+    def test_a_known_tour_is_kept_and_written_to_the_console_notes(self) -> None:
+        data = valid_release()
+        data["updates"][1]["highlights"][0]["tour"] = "console"
+        out = notes.validate_release(data, "0.2.0.json", self.tour_ctx())
+        self.assertEqual(out["updates"][1]["highlights"][0]["tour"], "console")
+        directory = self.write_notes(data)
+        rendered = notes.outputs(notes.load_notes(self.tour_ctx(), directory))
+        web = json.loads(rendered[notes.WEB_OUTPUT])
+        self.assertEqual(web["releases"][0]["updates"][1]["highlights"][0]["tour"], "console")
+        # The Help Center page renders nothing for it: the page is the same without the field.
+        plain = notes.outputs(notes.load_notes(self.tour_ctx(), self.write_notes(valid_release())))
+        self.assertEqual(rendered[notes.DOC_OUTPUT], plain[notes.DOC_OUTPUT])
+
+    def test_an_unknown_tour_is_refused(self) -> None:
+        data = valid_release()
+        data["updates"][1]["highlights"][0]["tour"] = "settings"
+        with self.assertRaises(notes.NotesError) as caught:
+            notes.validate_release(data, "0.2.0.json", self.tour_ctx())
+        self.assertIn(".tour 'settings' is not a guided tour (catalog.json)", str(caught.exception))
+        data["updates"][1]["highlights"][0]["tour"] = 3
+        with self.assertRaises(notes.NotesError):
+            notes.validate_release(data, "0.2.0.json", self.tour_ctx())
+
+    def test_open_and_tour_together_are_refused(self) -> None:
+        data = valid_release()
+        data["updates"][0]["highlights"][0]["tour"] = "logs"
+        with self.assertRaises(notes.NotesError) as caught:
+            notes.validate_release(data, "0.2.0.json", self.tour_ctx())
+        self.assertIn("names both open and tour; choose one", str(caught.exception))
+
+    def test_the_repository_context_reads_the_tour_catalogue(self) -> None:
+        ctx = notes.Context.load(notes.ROOT)
+        catalog = json.loads((notes.ROOT / "webui/src/soc/tours/catalog.json").read_text(encoding="utf-8"))
+        self.assertEqual(ctx.tours, frozenset(tour["id"] for tour in catalog["tours"]))
+        self.assertIn("console", ctx.tours)
+
+    def test_an_unreadable_catalogue_is_a_notes_error(self) -> None:
+        (self.root / "VERSION").write_text("0.2.0\n", encoding="utf-8")
+        with self.assertRaises(notes.NotesError) as caught:
+            notes._tour_ids(self.root)
+        self.assertIn("cannot read the guided tour ids", str(caught.exception))
+
+
 class CheckModeTests(ReleaseNotesTestCase):
     def test_check_names_each_stale_output(self) -> None:
         directory = self.write_notes(valid_release())

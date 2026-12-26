@@ -33,7 +33,6 @@ import {
   FileText,
   Gauge,
   Layers,
-  Loader2,
   Lock,
   Plus,
   Search,
@@ -42,6 +41,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 
 import type { LucideIcon } from 'lucide-react';
 
@@ -56,8 +56,7 @@ import type {
 } from '@/lib/types';
 import { DASH, fmtNumber } from '@/lib/format';
 import { formatDay } from '@/lib/time';
-import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
-import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { useStripDensity } from '@/soc/components/strip-density';
 import { TimeText } from '@/soc/components/TimeText';
 import { properName } from '@/lib/proper-names';
@@ -973,7 +972,7 @@ export const PrecedentBootstrapCard: React.FC = () => {
         {demoActive ? <p className="text-xs text-muted-foreground">{DEMO_JOB_REASON}</p> : null}
         <div className="flex justify-end">
           <Button onClick={() => void submit()} disabled={!ready || submitting}>
-            {submitting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+            {submitting ? <LoadingGlyph size="xs" /> : null}
             Start bootstrap job
           </Button>
         </div>
@@ -993,8 +992,11 @@ const CorpusSourceSection: React.FC<{
   documents: RagDocument[];
   loading: boolean;
   emptyHint: string;
+  /** The empty list's title: the outcome it names (Round 21 UIG2-D20). */
+  emptyTitle: string;
+  emptyState: 'first-use' | 'no-data';
   onOpen: (id: string) => void;
-}> = ({ icon: Icon, title, description, match, documents, loading, emptyHint, onOpen }) => {
+}> = ({ icon: Icon, title, description, match, documents, loading, emptyHint, emptyTitle, emptyState, onOpen }) => {
   const rows = React.useMemo(() => {
     const picked = documents.filter((d) => match(d.source));
     // Resolved cases read newest closed first (Round 19 UIX 5.9).
@@ -1016,7 +1018,7 @@ const CorpusSourceSection: React.FC<{
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <EmptyState icon={Icon} compact title="Nothing here yet" description={emptyHint} />
+        <EmptyState icon={Icon} compact state={emptyState} title={emptyTitle} description={emptyHint} />
       ) : (
         <ul className="divide-y divide-border/70">
           {rows.map((d) => (
@@ -1781,14 +1783,14 @@ export default function Knowledge({ embedded = false }: KnowledgeProps = {}) {
       ) : null}
 
       {/* ---- corpus health counts ----
-          The strip is there from the first paint (Round 19 UIX 5.9): a loading numeral in
+          The strip is there from the first paint (Round 19 UIX 5.9): a static numeral in
           each tile until the corpus lands, so nothing moves when it does. */}
       {hardLoadFail ? null : (
-        <KpiStrip label="Corpus summary" density={stripDensity} data-testid="knowledge-summary">
+        <KpiStrip label="Corpus summary" density={stripDensity} data-testid="knowledge-summary" loading={showHealthSkeleton}>
           <KpiTile
             label="Total chunks"
             {...(showHealthSkeleton
-              ? { value: <LoadingNumeral />, sub: 'Loading' }
+              ? { loading: true }
               : {
                   value: fmtNumber(totalChunks),
                   context: avgChunks > 0 ? `about ${fmtNumber(avgChunks)} per document` : undefined,
@@ -1797,7 +1799,7 @@ export default function Knowledge({ embedded = false }: KnowledgeProps = {}) {
           <KpiTile
             label="Documents"
             {...(showHealthSkeleton
-              ? { value: <LoadingNumeral />, sub: 'Loading' }
+              ? { loading: true }
               : {
                   value: fmtNumber(totalDocs),
                   context: bySourceItems.length
@@ -1811,18 +1813,19 @@ export default function Knowledge({ embedded = false }: KnowledgeProps = {}) {
             label="Resolved cases"
             testId="resolved-cases"
             {...(showHealthSkeleton || (loading && documents.length === 0)
-              ? { value: <LoadingNumeral />, sub: 'Loading' }
+              ? { loading: true }
               : { value: fmtNumber(resolvedCount), context: 'closed cases the agent can recall' })}
           />
         </KpiStrip>
       )}
 
       {showHealthSkeleton ? (
-        <DelayedLoadingState
+        <RegionLoadingState
+          page="knowledge"
+          primary
           layout="panel"
           shape="panel"
           label="Loading knowledge corpus"
-          description="Preparing corpus health, sources, and indexed documents."
         />
       ) : hardLoadFail ? null : (
         <>
@@ -1856,6 +1859,8 @@ export default function Knowledge({ embedded = false }: KnowledgeProps = {}) {
           documents={documents}
           loading={loading}
           emptyHint="Import a threat-intel note below to seed this corpus."
+          emptyState="first-use"
+          emptyTitle="No threat-intel notes yet"
           onOpen={openDocument}
         />
         <CorpusSourceSection
@@ -1866,6 +1871,8 @@ export default function Knowledge({ embedded = false }: KnowledgeProps = {}) {
           documents={documents}
           loading={loading}
           emptyHint="Resolved cases are indexed automatically when a case closes."
+          emptyState="no-data"
+          emptyTitle="No resolved cases indexed yet"
           onOpen={openDocument}
         />
       </div>

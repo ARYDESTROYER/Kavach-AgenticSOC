@@ -1,0 +1,88 @@
+# Round 21 entry chunk ledger
+
+The Console's entry chunk (`dist/assets/index-*.js`, the file `dist/index.html` loads first) is
+held to `PRE_REVAMP_ENTRY_BYTES` 317,962 B plus `REVAMP_ENTRY_BUDGET_BYTES` 1,024 B, a budget of
+**318,986 B**, under a hard ceiling of 400,000 B
+(`webui/src/soc/__tests__/bundle-first-paint.test.ts`). Round 21 does not rebase the baseline:
+a rebase needs an explicit decision recorded in the Journal (PLAN 5.5).
+
+## Measured at the start of the round (R21-BASE)
+
+Measured on the R21-BASE tree: version 0.2.2, the placeholder What's new update
+`0.2.2.2026-12`, and no product change since `dfbcd6bf`. Both builds are the full
+`npm run build` (Help Center bundle, `tsc --noEmit`, Vite) with 3,828 modules and no warnings.
+Sizes are bytes on disk, as the test reads them.
+
+| Build | Stamp | Entry chunk | Headroom to 318,986 B |
+|---|---|---|---|
+| Unstamped | none (`TLSOC_*` release variables unset) | **318,013 B** | 973 B |
+| Stamped as CI builds it | `TLSOC_VERSION=0.2.2`, `TLSOC_RELEASE_CHANNEL=testing`, a 40-character `TLSOC_BUILD_SHA`, an ISO `TLSOC_BUILD_DATE` | **318,059 B** | 927 B |
+
+The stamp adds 46 B (the full commit id and the build time). For comparison, the Round 20
+closing gates read 318,063 B stamped and 318,017 B unstamped with the update id
+`0.2.1.2026-12-r20`.
+
+### The update id is in the entry
+
+The newest What's new update id is compared in the entry chunk (`WHATS_NEW_LATEST` in
+`webui/vite.config.ts`), so its length moves the entry byte for byte. The placeholder
+`0.2.2.2026-12` is 13 characters, 4 fewer than `0.2.1.2026-12-r20`, which is why this tree reads
+4 B below Round 20. The records package (REC) replaces it with the round's update id:
+
+| Final id form | Length | Stamped entry | Headroom |
+|---|---|---|---|
+| `0.2.2.2026-12-r21` | 17 | about 318,063 B | about 923 B |
+| `0.2.2.2026-12-28-r21` (a full date) | 20 | about 318,066 B | about 920 B |
+
+The allocations below are made against **920 B**, the smaller of the two, so REC's id never
+needs a byte from a package.
+
+## Allocations (PLAN 5.5)
+
+Each package measures its stamped entry in its as-built note and states the bytes it used.
+
+| Package | Allowance | Fallback if over |
+|---|---|---|
+| UIL | at most 300 B (route fallback anatomy, one archetype attribute) | one archetype for every page |
+| UIG2 | at most 80 B (release pill collapse as CSS) | CSS only, 0 B |
+| TOUR | at most 350 B (gate, start store, router key) | fold into `WhatsNewGate` as one `OnboardingGate`; drop the Demo chip item |
+| Every other package | 0 B (lazy only; a bundle-first-paint case per new module) | none: a byte in the entry fails review |
+| Reserve for INT | at least 150 B | |
+| **Allocated** | **880 B** | |
+| Unallocated | 40 B (43 B with the 17-character id) | kept unspent |
+
+## Running record
+
+Packages append a row when they merge into `claude/round21`; the integration package (INT)
+appends the merged figure.
+
+| Step | Stamped entry | Change | Headroom | Note |
+|---|---|---|---|---|
+| R21-BASE | 318,059 B | | 927 B | version 0.2.2, placeholder update id |
+| FIX | 318,059 B | 0 B | 927 B | as built (FIX AS-BUILT section 5) |
+| RBT | 318,059 B | 0 B | 927 B | as built; the Start runbook picker stays in the RunbookPanel chunk |
+| RBS part 1 | 318,059 B | 0 B | 927 B | backend only |
+| KGD part 1 | 318,059 B | 0 B | 927 B | the generated guide files are not imported yet |
+| SRC part 1 | 318,059 B | 0 B | 927 B | Console types only |
+| UIL | 310,091 B | 7,968 B smaller | 8,895 B | as built; the S4 imports take the design-system barrel out (8,602 B), UIL's own code adds 634 B against its 300 B allowance (UIL-R7, for the orchestrator) |
+| Wave 1 merged (`5616538d`) | **310,091 B** | 7,968 B smaller than R21-BASE | 8,895 B | measured on the merged head, stamped as CI builds it; equal to UIL's figure (WAVE1.md section 5) |
+| SRC part 2 | 310,091 B | 0 B | 8,895 B | measured on the merge commit `50e193e8`; marks and Browse connectors stay lazy |
+| KGD part 2 | 310,091 B | 0 B | 8,895 B | measured on `09d73798`; the trigger rides in the SecretField chunk, the panel is its own chunk (KGD C1 is a host chunk question, not the entry) |
+| UIG1 | 310,070 B | 21 B smaller | 8,916 B | as built and measured on `1098cb35`; the fact words, the severity word and the system states ride in chunks their pages already load (UIG1 AS-BUILT 3.4); the 21 B are not an allowance (W1) |
+| UIG2 | 310,094 B | 24 B | 8,892 B | measured on `2c76ae40`; 24 B of its 80 B allowance (the release pill as CSS) |
+| UIG2 follow-ups | 309,954 B | 140 B smaller | 9,032 B | measured on `2164c040`: with `HuntsPage` importing `system-states.ts`, Rollup moves `toPercentValue` off the entry into a lazy shared chunk; the preload map is unchanged; not an allowance (W1) |
+| RBS parts 2 to 4 | 309,954 B | 0 B | 9,032 B | measured on `7911bd5e`; the selection kit and Compare methods stay lazy |
+| TOUR part 1 | 309,954 B | 0 B | 9,032 B | measured on `044547d9`; part 2 holds TOUR's 350 B (best measured gate +351 B) |
+| Wave 2 merged (`12de7044`) | **309,954 B** | 137 B smaller than wave 1 | 9,032 B | the full `npm run build`, stamped as CI builds it; `bundle-first-paint` 41 of 41 (WAVE2.md section 5) |
+| RBS gate step | 309,954 B | 0 B | 9,032 B | measured on the merge commit `bdf91468`; the gate step changes the Settings and lazy selection chunks only |
+| W3FIX | 309,954 B | 0 B | 9,032 B | measured on `a6be5d13`; the primary Button's forced colours edge (W14) is a stylesheet rule, not entry code |
+| TOUR part 2 | 310,220 B | +266 B | 8,766 B | the Console tree of `599a9856`, built on `0e3b1d1c`; inside W15's 400 B and its 350 B aim; `TourHost` 40,626 B, the shared start chunk 7,406 B and `TourStart` 1,600 B stay lazy, and a lazy page that offers a tour lists one shared tour chunk beside `TourStart` |
+| Wave 3 merged (`0e3b1d1c`) | **310,220 B** | 266 B more than wave 2 | 8,766 B | the full `npm run build`, stamped as CI builds it; `bundle-first-paint` 43 of 43 (WAVE3.md section 6) |
+| INT console track | 310,261 B | +41 B | 8,725 B | measured on `ae8a8aef` with the full `npm run build`, stamped as CI builds it, against 310,220 B on `f408c29e`; all 41 B are W22's Notifications popover (each job bar named like its status, the popover title an h2), inside W22's 96 B; the selection copy, the key guide level, the source page fallback, the open row's forced colours edge and the chat tour's first anchor are in lazy chunks; `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`; the second fixer's V-CON-1 split of the chat tour's first step measured 310,261 B again (lazy `TourHost` 40,626 B to 40,801 B) |
+| INT merged (`89b8aeba`) | **310,261 B** | 41 B more than wave 3 | 8,725 B | the four fix tracks merged on `f408c29e` and the two seam fixes; the full `npm run build`, stamped as CI builds it; all 41 B are the console track's W22 Notifications popover; `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1` (INT.md section 7) |
+| INT browser fix (`3d125c18`) | 310,261 B | 0 B | 8,725 B | measured with `vite build` stamped as CI builds it, on `a20b149a` and on `3d125c18`; the chat start's reserve while the conversation list is unread lives in the lazy chat chunk (INT.md section 10.4) |
+| I11 to I13 merged (`0a87e300`) | **310,261 B** | 0 B | 8,725 B | the perf track (`9cb7290b`) and the severity track (`4d0bbb67`) merged on `08248fa4`; the full `npm run build`, stamped as CI builds it; the perf track changes no Console file and the Severity section's changes are in the lazy source page chunk; `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1` (INT.md section 11.6) |
+| I17 to I28 merged (`229e66fd`) | **310,261 B** | 0 B | 8,725 B | the perf (`22defeed`), flake (`81af6392`) and src (`7fbc737f`) tracks merged on `fcefb16b`; the full `npm run build`, stamped as CI builds it; the perf track changes no Console file, and the flake track's one Console source change (`InvestigationReads.tsx`) and the src track's source page changes are in lazy chunks; `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1` (INT.md section 13.7) |
+| I30 to I37 and Testing merged (`c6293fdc`) | **310,337 B** | +76 B | 8,649 B | the src (`47595b5e`) and flake (`37ff6ca9`) tracks and `origin/Testing` (`1d5362b2`, the 0.2.1 re-date) merged on `f61d4439`; the full `npm run build`, stamped as CI builds it; all 76 B are the preload map, which lists the new shared `useToastClearance` chunk (1,308 B) that I34's save bar makes Rollup split out of the Settings grid chunk, and the entry's own code is unchanged (the base `f61d4439` with the same stamp reads 310,261 B); the flake track changes no product file; `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1` (INT.md section 15.7) |
+| Records merged and closing gates (`daa9a944`) | **310,341 B** | +4 B | 8,645 B | the three records parts (`768c4667`, `d12f657f`, `6e3fe321`) merged on `bb070af5`, with the What's new seam fix and the regenerated corpus; the full `npm run build`, stamped as CI builds it; all 4 B are the newest update id in the entry, `0.2.2.2026-12-r21` in place of the 13-character placeholder `0.2.2.2026-12`, the four characters the allocation kept ("43 B with the 17-character id"); with the chunk hashes and the build SHA taken out, the entry differs from `c6293fdc`'s, built with stamps of the same lengths, in that constant only, and no entry code changed; `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1` (INT.md section 16.5) |
+| I41 to I44 merged (`848b3b13`) | **310,763 B** | +422 B | 8,223 B | the list (`213093e6`) and flake (`1d39be64`) tracks merged on `8789c1c7`, with the regenerated corpus; the full `npm run build`, stamped as CI builds it; all 422 B are the setup wizard's I41 code (the revision its Make primary sends, the shared `source_changed` check, the list's sentence and the refusal path), since the wizard is eager: the list track's own scratch builds read 310,341 B on `8789c1c7` and 310,763 B on `213093e6` with the same 285 chunks and an identical preload map; W1 gives the list track no entry allowance and I41 names none, so whether the 422 B stand is open for a ruling (NP-LIST-V2-1); the flake track changes no product file and the corpus is not in the entry; `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1` (INT.md section 17.8) |

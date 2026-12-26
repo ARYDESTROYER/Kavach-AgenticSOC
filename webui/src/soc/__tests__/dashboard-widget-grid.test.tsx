@@ -15,7 +15,7 @@
  * The widget bodies read shared data from `DashboardDataProvider`; the data calls are
  * mocked offline (mirrors `dashboard-data-provider.test.tsx`).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 // ---- Spy on react-grid-layout to prove it is NOT imported in view mode ---- //
@@ -74,6 +74,7 @@ import { DashboardDataProvider } from '@/soc/dashboard/DashboardDataProvider';
 import type { DashboardWidget } from '@/lib/types';
 
 import { OPEN_BY_VERDICT, USAGE } from '../dashboard/__tests__/dashboard-fixtures';
+import { editableGridLoaded, loadWidgetBodies } from '../dashboard/__tests__/widget-chunks';
 
 function w(partial: Record<string, unknown>): DashboardWidget {
   return partial as unknown as DashboardWidget;
@@ -112,6 +113,13 @@ beforeEach(() => {
   breakdownMock.mockResolvedValue(OPEN_BY_VERDICT);
   fetchPostureMock.mockResolvedValue({ window_hours: 168, lifecycle: {}, quality: {}, aging: {}, sla: {} });
   fetchMitreMock.mockResolvedValue({ by_tactic: {}, top_techniques: [], covered_techniques: 0, total_techniques: 0 });
+});
+
+// I43: the widget bodies are lazy chunks. Load them once before the file (see widget-chunks.ts), so
+// a case's one second wait for a body never covers their first, cold load. Not the editable grid,
+// which the edit cases check is loaded only when a board is edited.
+beforeAll(async () => {
+  await loadWidgetBodies();
 });
 
 describe('WidgetGrid: VIEW mode (zero grid JS)', () => {
@@ -162,6 +170,7 @@ describe('WidgetGrid: EDIT mode (lazy RGL)', () => {
       />,
     );
     // The lazy EditableGrid resolves and mounts the (mocked) RGL grid.
+    await editableGridLoaded();
     await waitFor(() => expect(screen.getByTestId('rgl-mock')).toBeInTheDocument());
     // NOW react-grid-layout has been evaluated (exactly once).
     expect(rglEvaluated.count).toBeGreaterThan(0);
@@ -177,6 +186,7 @@ describe('WidgetGrid: EDIT mode (lazy RGL)', () => {
         editActions={{ ...noopActions, onMove }}
       />,
     );
+    await editableGridLoaded();
     await waitFor(() => expect(screen.getByTestId('rgl-mock')).toBeInTheDocument());
 
     // The drag grip is a focusable button; arrow keys move the widget.

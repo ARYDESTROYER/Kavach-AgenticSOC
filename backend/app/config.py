@@ -147,7 +147,8 @@ class Secrets(BaseSettings):
     # only a configured-boolean via ``configured_status()``). A provider is only
     # queried when BOTH its ``EnrichmentConfig.use_*`` toggle is on AND (for key-gated
     # providers) its key is set. The keyless providers (shodan internetdb / ipinfo
-    # lite / urlhaus / threatfox / malwarebazaar / rdap) need no key here. ---
+    # lite / rdap) need no key here; the abuse.ch trio (urlhaus / threatfox /
+    # malwarebazaar) needs ``abusech_auth_key`` below (Round 21). ---
     greynoise_api_key: str | None = None
     shodan_api_key: str | None = None
     censys_api_id: str | None = None
@@ -162,9 +163,10 @@ class Secrets(BaseSettings):
     urlscan_api_key: str | None = None
     hibp_api_key: str | None = None
     # Project Honeypot http:BL access key (key-gated, enables the ``honeypot`` provider
-    # together with ``EnrichmentConfig.use_honeypot``). abuse.ch optional Auth-Key —
-    # when set, the abuse.ch trio (URLhaus/ThreatFox/MalwareBazaar) sends it as the
-    # ``Auth-Key`` header; unset keeps the keyless public-endpoint behaviour unchanged.
+    # together with ``EnrichmentConfig.use_honeypot``). abuse.ch Auth-Key: the abuse.ch
+    # trio (URLhaus/ThreatFox/MalwareBazaar) sends it as the ``Auth-Key`` header, and
+    # since Round 21 the trio is queried only once it is set (abuse.ch has required a
+    # free Auth-Key since 30 June 2025); unset, the trio reads Needs key.
     honeypot_access_key: str | None = None
     abusech_auth_key: str | None = None
     # --- Round 11 enrichment expansion keys (ALL optional + defaulted None, SECRET
@@ -1241,10 +1243,12 @@ class EnrichmentConfig(BaseModel):
     # --- Round 3 multi-provider threat-intel (ALL additive + defaulted). Each toggle
     # enables one enrichment provider; the per-provider API keys live in the SECRET
     # tier (``Secrets``). Defaults are chosen so the suite is USABLE WITH NO NEW KEYS:
-    # the KEYLESS providers (shodan_internetdb / ipinfo lite / urlhaus / threatfox /
-    # malwarebazaar / rdap) default ON; every key-gated provider defaults OFF (the
-    # operator opts in after configuring its key). A later wave wires the actual
-    # provider clients + the fusion scorer; here these only CARRY the policy. ---
+    # the KEYLESS providers (shodan_internetdb / ipinfo lite / rdap) default ON; the
+    # abuse.ch trio (urlhaus / threatfox / malwarebazaar) defaults ON and runs once
+    # its free Auth-Key (``Secrets.abusech_auth_key``) is set (Round 21); every other
+    # key-gated provider defaults OFF (the operator opts in after configuring its
+    # key). A later wave wires the actual provider clients + the fusion scorer; here
+    # these only CARRY the policy. ---
     use_greynoise: bool = False
     use_shodan_internetdb: bool = True     # keyless (InternetDB)
     use_shodan: bool = False
@@ -1255,9 +1259,9 @@ class EnrichmentConfig(BaseModel):
     use_pulsedive: bool = False
     use_spur: bool = False
     use_xforce: bool = False
-    use_urlhaus: bool = True               # keyless
-    use_threatfox: bool = True             # keyless
-    use_malwarebazaar: bool = True         # keyless
+    use_urlhaus: bool = True               # needs the abuse.ch Auth-Key
+    use_threatfox: bool = True             # needs the abuse.ch Auth-Key
+    use_malwarebazaar: bool = True         # needs the abuse.ch Auth-Key
     use_urlscan: bool = False
     use_hibp: bool = False
     use_rdap: bool = True                  # keyless
@@ -1605,6 +1609,130 @@ class RunbookTrialConfig(BaseModel):
 #: The inclusive range of every numeric ``runbooks.trial`` field (Round 17).
 RUNBOOK_TRIAL_BOUNDS: dict[str, tuple[float, float, bool]] = dict(RunbookTrialConfig._BOUNDS)
 
+#: Round 21 (R21-RBS): the ways a runbook can be chosen for a case, in the order the Console
+#: lists them. ``rules`` is today's matcher and the default (round decision D1).
+RUNBOOK_SELECTION_MODES: tuple[str, ...] = ("rules", "scored", "similar", "ai_shortlist")
+#: The methods a person may choose (Round 21, SIGNOFF S5 and W6). A method other than Rules is
+#: here if and only if it passes every corpus gate (``engine/runbook_selection_eval``) on the
+#: second holdout, written by an agent that never saw the code, and on the tune split; a method
+#: outside it is built but held back: a stored mode outside this set reads ``rules`` (repaired
+#: with a warning) and a settings write that asks for it answers 422. On the second holdout
+#: Weighted score, Similar description and AI picks from a shortlist each guided the
+#: investigator with a must-not runbook on one scenario (G1), and Similar description also
+#: missed its improvement bar (G10), so only Rules is offered (``gate.GATES_MISSED_HOLDOUT2``).
+RUNBOOK_SELECTION_AVAILABLE_MODES: tuple[str, ...] = ("rules",)
+RunbookSelectionMode = Literal["rules", "scored", "similar", "ai_shortlist"]
+
+
+class RunbookSelectionConfig(BaseModel):
+    """How a runbook is chosen for a case (Round 21, R21-RBS SPEC 5.1), under
+    ``Preferences.runbooks.selection``.
+
+    * ``mode``: ``rules`` (the Applies when matcher, unchanged, the default), ``scored``
+      (Weighted score), ``similar`` (Similar description) or ``ai_shortlist`` (AI picks from a
+      shortlist, the one method that may ask a model, on close calls only, through the one
+      gateway).
+    * ``min_score``: Weighted score's bar for a confident graded pick; half of it is the floor
+      of a pick attached for people only.
+    * ``similar_min_score`` and ``similar_margin``: Similar description's floor, and how far
+      ahead of the runner-up the top runbook must be (the runner-up scores at most
+      ``(1 - margin)`` of the top).
+    * ``ai_close_calls_only`` and ``ai_shortlist_size``: AI picks asks only when code is not
+      confident, among this many runbooks.
+    * ``use_source_techniques``: the methods other than Rules read ATT&CK techniques the
+      detection's own fields report (counted for less than techniques an operator declares).
+
+    Whatever the method, only Published runbooks are candidates, and a choice that is not
+    confident is attached for people only and never guides the investigator. A runbook never
+    closes or escalates a case: ``decide()`` reads none of this (#3).
+
+    Stored values are REPAIRED on load (an unknown mode reads ``rules``, numbers are clamped,
+    a malformed value takes its default), never rejected; a live settings WRITE is checked
+    strictly (``api.runbook_selection_settings``), with :data:`RUNBOOK_SELECTION_BOUNDS`."""
+
+    mode: RunbookSelectionMode = Field(default="rules", description="How a runbook is chosen.")
+    min_score: float = Field(
+        default=0.40, ge=0.20, le=0.90,
+        description="The least weighted score that guides the agent; half of it attaches for people only.",
+    )
+    similar_min_score: float = Field(
+        default=2.5, ge=1.0, le=10.0,
+        description="How closely the detection's words must match a runbook's own text.",
+    )
+    similar_margin: float = Field(
+        default=0.40, ge=0.05, le=0.70,
+        description="How far ahead of the next runbook the best one must be to guide the agent.",
+    )
+    ai_close_calls_only: bool = Field(
+        default=True, description="Ask the AI only when code is not confident.",
+    )
+    ai_shortlist_size: int = Field(
+        default=3, ge=2, le=5, description="How many runbooks the AI chooses among.",
+    )
+    use_source_techniques: bool = Field(
+        default=True, description="Read ATT&CK technique ids from the detection's own fields.",
+    )
+
+    #: ``(low, high, is_integer)`` per numeric field: the one table the load repair and the
+    #: write rejection both read.
+    _BOUNDS: ClassVar[dict[str, tuple[float, float, bool]]] = {
+        "min_score": (0.20, 0.90, False),
+        "similar_min_score": (1.0, 10.0, False),
+        "similar_margin": (0.05, 0.70, False),
+        "ai_shortlist_size": (2, 5, True),
+    }
+    _SWITCHES: ClassVar[dict[str, bool]] = {
+        "ai_close_calls_only": True,
+        "use_source_techniques": True,
+    }
+
+    @model_validator(mode="before")
+    @classmethod
+    def _repair(cls, data: Any) -> Any:
+        if isinstance(data, RunbookSelectionConfig):
+            return data
+        if not isinstance(data, Mapping):
+            if data is not None:
+                logger.warning("Preferences.runbooks.selection was %s; using defaults", type(data).__name__)
+            return {}
+        out: dict[str, Any] = dict(data)
+        if "mode" in out and out["mode"] not in RUNBOOK_SELECTION_MODES:
+            logger.warning(
+                "Preferences.runbooks.selection.mode=%r is not a selection method; repaired to 'rules'",
+                out["mode"],
+            )
+            out["mode"] = "rules"
+        elif "mode" in out and out["mode"] not in RUNBOOK_SELECTION_AVAILABLE_MODES:
+            logger.warning(
+                "Preferences.runbooks.selection.mode=%r is not available in this release; repaired to 'rules'",
+                out["mode"],
+            )
+            out["mode"] = "rules"
+        for name, default in cls._SWITCHES.items():
+            if name in out:
+                out[name] = _remember_repair_bool(out[name], default)
+        for name, (lo, hi, integer) in cls._BOUNDS.items():
+            if name not in out:
+                continue
+            raw = out[name]
+            value = _repair_float(raw)
+            if value is None:
+                repaired: float | int = cls.model_fields[name].default
+            else:
+                clamped = min(max(value, float(lo)), float(hi))
+                repaired = int(clamped) if integer else clamped
+            if repaired != raw or isinstance(raw, (bool, str)):
+                logger.warning(
+                    "Preferences.runbooks.selection.%s=%r is invalid or outside %s..%s; repaired to %r",
+                    name, raw, lo, hi, repaired,
+                )
+            out[name] = repaired
+        return out
+
+
+#: The inclusive range of every numeric ``runbooks.selection`` field (Round 21).
+RUNBOOK_SELECTION_BOUNDS: dict[str, tuple[float, float, bool]] = dict(RunbookSelectionConfig._BOUNDS)
+
 
 class RunbookConfig(BaseModel):
     """The one Runbooks feature (Round 14 SPEC §4.10.19), under ``Preferences.runbooks``.
@@ -1630,6 +1758,8 @@ class RunbookConfig(BaseModel):
       investigator (``over_budget``); the editor's meter and the library say so. The
       one-shot migration and the built-ins keep the 3,000 floor.
     * ``runbooks_config_version``: the migration marker of the retired keys.
+    * ``trial``: runbook trials (Round 17, :class:`RunbookTrialConfig`).
+    * ``selection``: how a runbook is chosen (Round 21, :class:`RunbookSelectionConfig`).
 
     Retired keys are accepted on load and mapped ONCE by meaning, never by name
     (:func:`_map_retired_runbook_keys`). A runbook, a run and these switches never
@@ -1662,6 +1792,9 @@ class RunbookConfig(BaseModel):
     runbooks_config_version: int = Field(default=CURRENT_RUNBOOKS_CONFIG_VERSION, ge=0)
     #: Round 17 runbook trials (:class:`RunbookTrialConfig`), repaired on load.
     trial: RunbookTrialConfig = Field(default_factory=lambda: RunbookTrialConfig())
+    #: Round 21 (R21-RBS): how a runbook is chosen (:class:`RunbookSelectionConfig`),
+    #: repaired on load; Rules unless an operator chooses another method.
+    selection: RunbookSelectionConfig = Field(default_factory=lambda: RunbookSelectionConfig())
 
     @model_validator(mode="before")
     @classmethod
@@ -1745,7 +1878,7 @@ def _section_value(section: Any, key: str) -> Any:
 #: block had only ``enabled``).
 _RUNBOOK_CURRENT_ONLY_KEYS: frozenset[str] = frozenset(
     set(_RUNBOOK_SWITCH_DEFAULTS) - {"enabled"}
-    | {"review_every_days_default", "investigator_guidance_max_chars", "trial"}
+    | {"review_every_days_default", "investigator_guidance_max_chars", "trial", "selection"}
 )
 
 #: The retired settings keys and the successor each one now mirrors (SPEC §4.10.19):
@@ -4210,7 +4343,9 @@ class NotificationChannelConfig(BaseModel):
                    region (SES)
     * ``slack`` / ``teams`` / ``webhook`` — the webhook URL may be EITHER a non-secret
                    ``config["url"]`` OR the per-channel secret (preferred for sensitive
-                   URLs); the secret takes precedence.
+                   URLs); the secret takes precedence. Round 21 (KGD-D9): ``teams`` also
+                   takes ``payload_format`` (``adaptive_card`` for a Workflows webhook,
+                   ``message_card`` for the older format; absent means ``message_card``).
     * ``pagerduty`` — routing_key is the SECRET; source_name is non-secret config.
     * ``telegram``  — bot_token is the SECRET; chat_id is non-secret config.
     """

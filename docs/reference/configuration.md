@@ -48,14 +48,14 @@ rule. The image/build pipeline passes these names directly:
 
 | Variable | Meaning |
 |---|---|
-| `TLSOC_VERSION` | Compose image tag/build argument; must match the code's Semantic Version (`0.2.1`) |
+| `TLSOC_VERSION` | Compose image tag/build argument; must match the code's Semantic Version (`0.2.2`) |
 | `TLSOC_RELEASE_CHANNEL` | `testing` by default; set to `stable` only for the accepted `main`/tag build |
 | `TLSOC_BUILD_SHA` | Exact source commit embedded in `/api/health/build-info`, image metadata, and newly produced operational records. The shipped Compose and demo wrappers derive it from the checkout via `scripts/lib/build-identity.sh`; a value supplied by the supervised bootstrap, or pinned to a non-empty, non-`unknown` value in `.env`, is used unchanged. Only when every source is absent does it remain the literal `unknown` |
 | `TLSOC_BUILD_DATE` | Build timestamp embedded in `/api/health/build-info` and image metadata, derived on the same terms as `TLSOC_BUILD_SHA`. Supply BOTH or neither: a half-stamped pair identifies no reproducible build |
 | `TLSOC_SOURCE_URL` | Dockerfile build argument for the canonical source URL embedded in OCI image metadata; the reference Compose files currently use the Dockerfile's repository default |
 
 The release channel is independent of SemVer: both the accepted Testing candidate and
-its Stable promotion are application `0.2.1`. Promotion changes provenance/channel,
+its Stable promotion are application `0.2.2`. Promotion changes provenance/channel,
 not the source version.
 
 `GET /api/health/build-info` answers two deliberately different questions about the
@@ -379,6 +379,28 @@ Stored values are repaired, never rejected: a malformed switch takes its default
 out-of-range cadence or guidance limit is clamped. A settings write with a guidance limit
 outside 3,000 to 30,000 answers `422`.
 
+**How a runbook is chosen** (`runbooks.selection`, Round 21; **Settings → Integrations →
+Runbooks → Runbooks on cases**). The [selection method](../intelligence/runbooks.md#selection-methods)
+that chooses among the Published runbooks.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `mode` | `rules` | `rules`, the only method available in this release. `scored` (Weighted score), `similar` and `ai_shortlist` are built but not available: a stored value reads `rules`, and a write naming one answers `422` |
+| `min_score` | 0.40 | Weighted score's bar to guide the agent, 0.20 to 0.90. A runbook below it but at least half of it is attached for people only |
+| `similar_min_score` | 2.5 | Similar description's least similarity, 1 to 10 |
+| `similar_margin` | 0.40 | Similar description's lead over the next runbook, 0.05 to 0.70 |
+| `ai_close_calls_only` | `true` | AI picks asks the model only on close calls |
+| `ai_shortlist_size` | 3 | The runbooks AI picks chooses among, 2 to 5 |
+| `use_source_techniques` | `true` | Read technique ids from the detection's own fields; they count for less than techniques declared in Detection & Rules |
+
+While `rules` is the only method available, as in this release, no write changes `mode`, so
+none ends a trial, and Settings shows none of the other keys' fields: it shows a key's field only
+under a method that uses it. A write still checks and stores them, and Compare methods reads
+them. Once a method other than the one in use can be chosen, saving a different `mode` ends the
+running runbook trials after the save, audited first, and tells each trial's starter, and while
+Demo Mode is on such a change of method is held in the Demo session, changes nothing stored and
+ends no trial. The other keys end no trial.
+
 **Runbook trials** (`runbooks.trial`, Round 17; **Settings → Integrations → Runbooks →
 Trials**). A [trial](../intelligence/runbooks.md#trials) runs a version in review in a
 separate investigation beside the normal one and compares what Agentic SOC would do. It
@@ -439,12 +461,17 @@ normalised when read (a bad value is removed, never rejected):
 | `misc.dismissed_intros` | Ids of the introductory notes the user dismissed (lower-case ids, at most 50) |
 | `misc.whats_new_seen` | The newest release-notes update id the user has seen in **What's new** (the same id grammar); absent means the account predates the feature, so the welcome shows once |
 | `misc.whats_new_auto` | `false` turns off the **What's new** welcome after updates (**Show What's new after updates**); absent means on |
+| `misc.tours_seen` | The guided tours the user finished, each as the tour id and its version, such as `console.1` (at most 30, newest kept); a tour closed early is not listed |
+| `misc.tours_offer` | The one-time offer of a guided tour: the tour id and the showings left (1 to 3), such as `console:3`; absent means no offer is pending |
+| `misc.tours_auto` | `false` turns off the one-time tour offer (**Offer guided tours**); absent means on |
 
-A change to `dashboards_hidden`, `dismissed_intros` or `whats_new_seen` is recorded in
-the audit log before it is saved. A new account starts with `whats_new_seen` set to the
-newest update id this build ships, and the setup wizard sets it when it completes. With
-sign-in off, every caller shares one set of preferences, so the marker counts once per
-installation.
+A change to `dashboards_hidden`, `dismissed_intros`, `whats_new_seen` or `tours_seen` is
+recorded in the audit log before it is saved; the tour offer and its switch are not. A new
+account starts with `whats_new_seen` set to the newest update id this build ships, and the
+setup wizard sets it when it completes. A new account also starts with `tours_offer` set to
+`console:3`, and the first completion of the setup wizard sets it for the person who ran
+it; an existing account is never offered a tour. With sign-in off, every caller shares one
+set of preferences, so the marker counts once per installation.
 
 The organization's default theme has one home: `branding.default_theme`, edited under
 **Settings → Organization → Branding**. The older `customization.default_theme` is read

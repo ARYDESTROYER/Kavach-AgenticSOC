@@ -6,7 +6,7 @@ description: Curated Agentic SOC API endpoint groups, authentication, pagination
 # API reference
 
 The **Agentic SOC API** is the FastAPI service behind the Agentic SOC Console. This page covers
-the public HTTP surface in application version **0.2.1** and documentation line
+the public HTTP surface in application version **0.2.2** and documentation line
 **0.2**. The API is mounted at `/api`; the service root is `/`.
 
 ## Interactive and machine-readable specifications
@@ -19,7 +19,7 @@ Each running API publishes:
 
 Build information reports the application version, independent release channel,
 commit SHA, build time, state backend, and OCSF version. A Testing candidate and its
-Stable promotion both remain `0.2.1`; `TLSOC_RELEASE_CHANNEL` distinguishes
+Stable promotion both remain `0.2.2`; `TLSOC_RELEASE_CHANNEL` distinguishes
 `testing` from the accepted `stable` build.
 
 The same identity is persisted on newly produced operational records. A Case's
@@ -30,7 +30,7 @@ that first-writer stamp. Legacy records are not backfilled and therefore return 
 an unset current build SHA is the explicit string `unknown`, not `null`. This is additive:
 it arrived with the 0.1.13 candidate, ships in `0.2.0` and requires no SQL migration.
 
-The committed 0.2 OpenAPI snapshot contains 355 paths. It is the
+The committed 0.2 OpenAPI snapshot contains 358 paths. It is the
 best source for current request-body models, enums, parameters, and operation IDs.
 Some handlers return plain dictionaries without a FastAPI `response_model`, so their
 generated response schema is intentionally less specific than the runtime payload.
@@ -159,7 +159,7 @@ the exact request model and every operation under a prefix.
 | Users and roles | `/api/users*`, `/api/roles*` | User lifecycle, built-in/custom roles, permission preview, and simulation |
 | Role-based access | `GET /api/rbac`, `PUT /api/rbac` | Read whether role-based access is on and turn it on or off; see [Role-based access switch](#role-based-access-switch) |
 | Team activity | `GET /api/team/activity`, `GET /api/team/people`, `GET /api/team/people/{username}/events` | Per-person work counts from the audit log; see [Team activity](#team-activity) |
-| Connector catalog | `GET /api/connectors`, `GET /api/connectors/{source_type}`, `POST /api/connectors/test` (deprecated in OpenAPI) | Discover connector manifests; the legacy one-shot test keeps its shape (use `POST /api/sources/test`) |
+| Connector catalog | `GET /api/connectors`, `GET /api/connectors/{source_type}`, `POST /api/connectors/test` (deprecated in OpenAPI) | Discover connector manifests, each with its vendor `presets` (since 0.2.2); the legacy one-shot test keeps its shape (use `POST /api/sources/test`) |
 | Sources and ingest | `/api/sources*`, `POST /api/ingest/{source_id}`, `POST /api/poll`, `GET /api/logs`, `GET /api/logs/event` | Configure feeds, accept pushed records, poll pull sources, inspect health, browse logs (with exact `rule`, `severity`, `severity_gte` and entity filters), and read one raw event |
 | Test connection and source figures | `POST /api/sources/test`, `GET /api/sources/{source_id}/test`, `POST /api/sources/parse-preview`, `GET /api/sources/{source_id}/insights` | Run Test connection one group at a time, read a source's last report, preview how a push source parses a payload, and read a source page's figures; see [Sources: Test connection and insights](#sources-test-connection-and-insights) |
 | Logs explorer | `POST /api/logs/explore/parse`, `/search`, `/histogram`, `/fields`, `/values`; `GET /api/logs/explore/catalog`, `/context` | Search every source with one query language, page, chart, count fields and read the events around one; see [Logs explorer](#logs-explorer) |
@@ -244,7 +244,7 @@ holder of `runbooks:manage` or `runbooks:publish`; for anyone else it does not e
 | --- | --- |
 | `GET /api/runbooks` | The library (`RunbookLibrary`): every runbook the caller may see, filtered by `q`, `state` (`draft`, `in_review`, `trial`, `published`, `retired`) and `origin` (`builtin`, `operator`, `imported`); `show_replaced=true` also lists built-ins a Published copy replaces. `runs_30d` is `null` without `cases:read`. `migrated_procedures` maps each procedure id from an earlier version to the runbook id it became, limited to the runbooks the caller may see. `prompt_budget` is the investigator guidance limit in force (`runbooks.investigator_guidance_max_chars`); each Published row carries `prompt_chars` (its live version's guidance length) and `over_guidance_budget` (over that limit, so it guides people only; never set for a fallback). The library's `over_guidance_budget` counts the Published runbooks over that limit, or over `guidance_budget` (3,000 to 30,000, the Settings preview) when one is given; the rows always use the limit in force |
 | `GET /api/runbooks/metrics?window=` | Runs, completion times, skipped steps, coverage of cases that needed a person, rules with no runbook, and the with and without cohorts (a comparison, not a cause). Also needs `cases:read`. Each figure states its population; `partial` marks a lower bound. `400 runbook_window_invalid` for a window it cannot read |
-| `POST /api/runbooks/validate` | Every issue of a `{definition}` or `{source}` (Markdown) and the investigator guidance length (`prompt_chars`) against the limit in force (`prompt_budget`, the setting `runbooks.investigator_guidance_max_chars`). Writes nothing |
+| `POST /api/runbooks/validate` | Every issue of a `{definition}` or `{source}` (Markdown) and the investigator guidance length (`prompt_chars`) against the limit in force (`prompt_budget`, the setting `runbooks.investigator_guidance_max_chars`). `warnings` lists what never blocks a save or a publish, each with a `path`, a `code` and a `message`: `shared_rule`, a rule a Published runbook also names (at most 10, then one line with the count of the others), and `duplicates_builtin`, the same rules and priority as a built-in the runbook does not replace. A library that cannot be read gives no warnings. Writes nothing |
 | `POST /api/runbooks/match-preview` | Which of the last 500 cases of the last 30 days a definition (or a stored runbook, by `id`) would get, where another runbook wins, and the near misses. Also needs `cases:read`. Attaches nothing |
 | `POST /api/runbooks` | Create a runbook as a version 1 draft from `{definition}` or `{source}` |
 | `POST /api/runbooks/import` | Import Markdown. Always a new draft: a clashing id is renamed and every problem is kept as an import note; the import is due for review at once |
@@ -324,13 +324,26 @@ separate investigation writes one `runbook.trial_shadow_run` row and one
 `runbook.trial_shadow_step` row per tool step, with no case and no verdict, and its model
 calls are on the `runbook_trial` usage surface.
 
+### How a runbook is chosen
+
+Round 21 adds the `runbooks.selection.mode` setting with four built methods; Rules is the only
+one that can be chosen in this release. The case selection read and Compare show what the others
+would choose.
+These reads change nothing and call no model.
+
+| Operation | Contract |
+| --- | --- |
+| `GET /api/cases/{case_id}/runbooks/selection` | What each method would choose on the case now, after its verdict (`CaseSelectionComparison`), each pick with its posture and whether the method is available in this release. Needs `runbooks:read` and `cases:read`. `404 case_not_found`; `409 runbook_state` while runbooks are off |
+| `POST /api/runbook-selection/compare` | `{settings?}`, an unsaved `runbooks.selection` draft: what each method would choose on the last 500 cases of the last 30 days, before their verdict, and where they differ (`SelectionComparison`). Needs `runbooks:read` and `cases:read`; the AI estimate needs `cost:view`. Cached per viewer for 30 seconds. `429 runbook_compare_busy` when the selection work is busy; `409 runbook_scope_unsupported` under row-level data scope |
+| `GET /api/runbook-selection/trials-affected?to=` | The running runbook trials a change of method would end, for the confirm dialog (`SelectionTrialsAffected`): those the viewer may open, the rest counted in `hidden`. A trial recorded under the method `to` keeps running. Needs `settings:read`; `422 runbook_selection_method_unavailable` for a method not available in this release |
+
 ### Runs on cases
 
 | Operation | Contract |
 | --- | --- |
 | `GET /api/cases/{case_id}/runbooks` | The case's runs (`CaseRunbooks`), each step's lookup evidence redacted for the caller by the grant its tool needs, progress, newer Published versions, the case's other tasks and `role_labels` (each role the steps name by its label, "SOC manager"). Needs `runbooks:read` and `cases:read` |
-| `GET /api/cases/{case_id}/runbooks/candidates` | The Start runbook list with the match explanation for each runbook |
-| `POST /api/cases/{case_id}/runbooks` | `{runbook_id, note?}`: start a Published runbook by hand. Idempotent per case and runbook: `201` for a new run, `200` with `already_attached` when it is already there |
+| `GET /api/cases/{case_id}/runbooks/candidates` | The Start runbook list with the match explanation for each runbook. `group` is `best`, `other`, `fallback`, `suggested`, `all` or `in_trial`; `in_trial` entries go only to holders of `runbooks:manage` or `runbooks:publish` and have `startable: false` and `unavailable_reason`; `trial.version` marks a published runbook whose later version is in trial. Needs `runbooks:read` and `cases:read` |
+| `POST /api/cases/{case_id}/runbooks` | `{runbook_id, note?}`: start a Published runbook by hand. Idempotent per case and runbook: `201` for a new run, `200` with `already_attached` when it is already there. `404 runbook_not_found` for an unknown id; `409 runbook_state` for a runbook with no Published version: "Version N is in trial. It can be started on a case once it is published." when it is in trial and the caller holds `runbooks:manage` or `runbooks:publish`, else "Only a published runbook can be started.". Needs `runbooks:run` |
 | `POST /api/cases/{case_id}/runbooks/suggest` | The AI suggests a runbook. One gateway call; `dry_run=true` returns the estimate only |
 | `PATCH /api/cases/{case_id}/runbooks/{run_id}/steps/{step_id}` | Update a step: `expected_revision` (the step's own `revision` from `runs[i].steps[step_id].revision`, never the case document's), plus any of `status`, `assignee`, `note`, `reason`, `decision`, `action_record`, `evidence_link` |
 | `POST .../steps/{step_id}/lookup` | Run a Lookup step now |
@@ -648,7 +661,8 @@ answers `503 audit_unavailable`. This applies to `PUT /api/settings`, `PUT
 `PUT /api/account/me`, `PUT /api/me/avatar`, `POST /api/auth/change-password`, `POST
 /api/auth/mfa/confirm`, `/api/auth/mfa/enroll-confirm`, `/api/auth/mfa/disable`, `POST
 /api/auth/sso/providers/{id}/secret`, `PUT /api/prefs/user` when it changes
-`misc.dashboards_hidden` or `misc.dismissed_intros`, `POST /api/sources`, `DELETE
+`misc.dashboards_hidden`, `misc.dismissed_intros`, `misc.whats_new_seen` or `misc.tours_seen`,
+`POST /api/sources`, `DELETE
 /api/sources/{id}`, `POST /api/sources/{id}/secrets`, `POST /api/setup/secrets`, `POST
 /api/setup/complete`, `PUT /api/rbac`, every runbook and dashboard write, the Event activity
 suppression and allowlist actions, adding or
@@ -1226,10 +1240,10 @@ Changes to other routes:
 
 | Route | Contract |
 | --- | --- |
-| `POST /api/sources/test` | `sources:manage`. One check group a request (`connection`, `identity`, `indices`, `data`, `preview`, or `receiver` for a push source) under one `run_id`, for a saved source or a draft, with `options` (window, sample size, sample view, scope filters, feed); `check` re-runs one check (C1 to C18, C21 to C23, R1 to R6). One `source.tested` audit row per request (the Add flow's Check pattern requests coalesce to one row per person, source, address and configuration every ten minutes). `409 source_demo_active` for a real source in Demo Mode, `413 source_test_too_large` for an oversized request, `429 source_test_busy` past two tests at once or 30 a minute per person, or four at once in the process (the parse preview shares the bound) |
+| `POST /api/sources/test` | `sources:manage`. One check group a request (`connection`, `identity`, `indices`, `data`, `preview`, or `receiver` for a push source) under one `run_id`, for a saved source or a draft, with `options` (window, sample size, sample view, scope filters, feed); `check` re-runs one check (C1 to C18, C21 to C24, R1 to R6). One `source.tested` audit row per request (the Add flow's Check pattern requests coalesce to one row per person, source, address and configuration every ten minutes). `409 source_demo_active` for a real source in Demo Mode, `413 source_test_too_large` for an oversized request, `429 source_test_busy` past two tests at once or 30 a minute per person, or four at once in the process (the parse preview shares the bound) |
 | `GET /api/sources/{source_id}/test` | `sources:read`. The stored last report of a saved source (secret-free, no samples or values; `404 source_test_none` when untested), kept in the `source_tests` key-value namespace |
-| `POST /api/sources/parse-preview` | `sources:manage`. How a push source would parse a payload (at most 20 events); nothing is ingested, stored or audited |
-| `GET /api/sources/{source_id}/insights` | `sources:read`; its `cases` block also needs `cases:read`. Volume against its usual band, polls, cases (with `event_activity_open`), feeds, the last test, the key posture and the receiver state; a part that is late reads `timeout` |
+| `POST /api/sources/parse-preview` | `sources:manage`. How a push source would parse a payload (at most 20 events); nothing is ingested, stored or audited. Since 0.2.2 it takes an optional `severity_scale_max` (a draft's ladder maximum, greater than 0), unwraps the draft config's `records_path`, applies its `severity_value_map`, and gives each event a `time_source`: `record`, `message`, `transport` or `received`, and a `level`, the band Logs and Case Manager show for it, from the score the event is stored at |
+| `GET /api/sources/{source_id}/insights` | `sources:read`; its `cases` block also needs `cases:read`. Volume against its usual band, polls, cases (with `event_activity_open`), feeds (with each feed's held-back count and a read position ahead of now), the last test, the key posture and the receiver state; a part that is late reads `timeout` |
 
 `POST /api/sources` takes `secrets` and `expected_updated_at` and answers `key_check`. A save
 can answer `409 source_changed` (someone saved since), `422 source_key_too_powerful` (the key
@@ -1246,7 +1260,22 @@ key supplied through the environment is bound to its source id; see the
 delete answers, `GET` and `PUT /api/settings`, `GET /api/settings/sources`) leaves out the
 source key and every config field the connector marks secret. A secret field stored in a
 config is cleared only with `secrets: {"<field>": null}` on `POST /api/sources`; sending it
-empty or leaving it out keeps it. Source health rows add `findings`,
+empty or leaving it out keeps it.
+
+Since 0.2.2 each connector manifest lists its vendor `presets` (an empty list for a
+third-party connector); an API client applies one itself by copying its `config`, its
+`field_mapping` entries as config keys (such as `source_ip_field`), its `role` into
+`config.role` for a push source, and its `severity_scale_max`, then sets
+`config.preset_id` to the preset's `id`.
+`config.preset_id` is accepted only when a source is created (`422 source_preset_unknown`
+when it names no preset over the source's type); every later save keeps the stored value,
+and a type change that the preset no longer fits drops it. `config.records_path` (payload
+receivers other than syslog) and `config.severity_value_map` (sources that receive events)
+are checked on both write routes, with `422 source_records_path_invalid` and `422
+source_severity_map_invalid`; a value equal to the stored one is not checked again unless
+the source's type changes. See [Vendor presets](../sources/presets.md).
+
+Source health rows add `findings`,
 `poll_error_kind`, `status_reason`, `secret_lost`, `key_posture`, `last_test`, `config_hash`,
 `receiver`, `events_24h` and `volume_24h` (with `volume_unit` `held` for a Demo source,
 counted from the events it holds); coverage adds `events_24h` and
@@ -1281,7 +1310,7 @@ sentence (the Console does, with times in the viewer's zone); the server's `titl
 environment value, secret, user name, case id, raw provider response or log value. Only a
 defect in the assembler answers `503 {"detail": {"code": "health_unavailable"}}`. Every
 figure is process-local: each backend process answers for itself, and a restart empties the
-trends and counters. The catalogue of the 45 checks is in
+trends and counters. The catalogue of the 46 checks is in
 [The Health page](../operations/health-backup.md#the-health-page).
 
 ## Explained numbers
@@ -1347,6 +1376,9 @@ store `503`, never a zero.
 | `422 source_key_too_powerful` | A new or changed connection whose key has more access than Agentic SOC allows |
 | `422 source_key_required` | A saved source's address change without the key for the new address, also through a type change or `PUT /api/settings` |
 | `422 source_secret_in_settings` | A `PUT /api/settings` that carries a new or changed source key in a source's config |
+| `422 source_preset_unknown` | A new source whose `config.preset_id` names no preset over its type: "This preset does not exist for this connector." (since 0.2.2) |
+| `422 source_records_path_invalid` | A `config.records_path` on a pull or syslog source ("Records list field applies only to receivers that take JSON payloads."), or one that is not a single field name ("Records list field must be one field name: letters, digits and underscores, up to 64 characters.") (since 0.2.2) |
+| `422 source_severity_map_invalid` | A `config.severity_value_map` on a pull source ("Severity values apply only to sources that receive events."), one outside its bounds ("Severity values must map up to 32 values to numbers from 0 to 1000."), or severity values beside a severity ladder maximum on `POST /api/sources`, `PUT /api/settings` or `POST /api/sources/parse-preview` ("Severity values already read on the 0 to 100 scale, so this source cannot also have a severity ladder maximum. Remove the severity values or clear the ladder maximum."; on `PUT /api/settings`, "Source '<id>' has severity values, which already read on the 0 to 100 scale, so it cannot also have a severity ladder maximum. Remove its severity values or clear its ladder maximum.") when the request gives a source both, or changes either one or the type of a source that holds both and it would still hold both; a source stored with both is left as it is until then, and clearing either one is accepted (since 0.2.2) |
 | `422 deployment_key_required` | A `POST /api/setup/secrets` that moves `es_url` to another endpoint without naming the keys for it, or while a source uses the deployment's address with a key of its own |
 | `400 logs_query_invalid` and the other `logs_*` codes | The Logs explorer; see [Logs explorer](#logs-explorer) |
 | `409 event_activity_required`, `409 single_rule_required` | An Event activity action on a case that is not open Event activity, or whose events come from more than one rule |

@@ -25,7 +25,8 @@
  * a rate over zero events.
  */
 import * as React from 'react';
-import { FlaskConical, Loader2, Play } from 'lucide-react';
+import { FlaskConical, Play } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 
 import { Button } from '@/ui/button';
 import { Panel } from '@/design-system/panel';
@@ -236,7 +237,7 @@ export function RulePreviewPanel({ rule, sourceId, onResult, onError }: RulePrev
           />
           <Button size="sm" onClick={run} disabled={loading} aria-busy={loading || undefined}>
             {loading ? (
-              <Loader2 className="animate-spin motion-essential" aria-hidden />
+              <LoadingGlyph size="xs" />
             ) : (
               <Play aria-hidden />
             )}

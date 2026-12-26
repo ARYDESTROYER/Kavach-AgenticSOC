@@ -495,11 +495,97 @@ that correctly reports **Manual upgrade required**:
 
 ## Changes that need attention when upgrading to this build
 
-This build (version `0.2.1`, which also carries every change of 0.2.0 and of
-the never-tagged 0.1.13 candidate, described in the sections below) adds no new index or table
-and no migration step you run by hand. On PostgreSQL its first start widens one column in
-place (see [The audit id column](#the-audit-id-column)). It changes
-these behaviours, which operators should know about before upgrading.
+This build (version `0.2.2`, which also carries every change of 0.2.1, of 0.2.0 and of the
+never-tagged 0.1.13 candidate, described in the sections below) adds no new index or table and
+no migration step you run by hand. On a PostgreSQL database that has not yet run 0.2.0 or later,
+its first start widens one column in place (see [The audit id column](#the-audit-id-column)).
+It changes these behaviours, which operators should know about before upgrading.
+
+### Changes made for 0.2.2
+
+Version 0.2.2 adds no key-value namespace, index, table or migration, and it changes no updater
+protocol, signed plan schema or frozen Compose base. On Elasticsearch it adds one property to the
+cases index through the cases mapping extension it already has (a property that exists is never
+changed): `selection_facts`, an object stored and never indexed, because it holds rule names and
+techniques your sources sent. It records what the runbook selection read when a new case was
+investigated. When the mapping cannot be proven to hold it, the case store leaves the facts out
+and logs it once, and the case's selection reads them as not recorded.
+`deploy/mappings/tlsoc-agent-cases.template.json` matches. There is no operator step.
+
+Read these before upgrading:
+
+- **abuse.ch lookups need a key.** URLhaus, ThreatFox and MalwareBazaar were keyless and on by
+  default. abuse.ch has required a free Auth-Key since 30 June 2025, so keyless lookups already
+  came back without an answer; from this release the three send nothing and show **Needs key**
+  until the key is saved. Save it once, in any of their panels or as `TLSOC_ABUSECH_AUTH_KEY`
+  in `.env` (a key saved only in the Console lasts until the backend restarts), and all three
+  run. A deployment that already sets the key sees no change. See
+  [abuse.ch needs a key](../intelligence/enrichment.md#abusech-needs-a-key).
+- **A poll reads up to the moment it starts.** Each poll of an Elasticsearch source reads up to
+  this server's present time and never past it, so a sender whose clock runs ahead can no
+  longer move a feed's read position into the future and make later events skip. An event
+  dated in the future waits for its time, and Test connection's **Future-dated events** check
+  counts such events. A read position an earlier version already moved ahead is not rewound:
+  that feed resumes when the time passes it, and **Poll preview** warns about it meanwhile.
+  Keep this server's clock synchronised, because a clock that runs behind delays every event
+  by as much. See
+  [Events dated in the future are not in cases yet](troubleshooting.md#events-dated-in-the-future-are-not-in-cases-yet).
+- **Held-back event investigations start again on PostgreSQL.** The pass that starts event
+  investigations held back by the per-tick cap or by the events share of the AI budget could
+  not read its queue on PostgreSQL. It now reads it, so the first ticks after the upgrade can
+  start investigations that were waiting, within the same caps and budget. See
+  [Event cases that wait for budget room did not start on PostgreSQL](troubleshooting.md#event-cases-that-wait-for-budget-room-did-not-start-on-postgresql).
+- **A push source's severity ladder maximum is applied once.** It was applied a second time by
+  every later reader, so a push source with a ladder maximum, such as 10 for CEF, read every
+  event as Critical. Pull sources are unchanged. See
+  [Severity is read once](../sources/presets.md#severity-is-read-once).
+- **A pushed record without a readable time is dated.** It takes the time in the message, the
+  queue's time or the time it arrived, in that order, where it used to be dated at epoch 0. So
+  rule clusters of such records (no address, user or host) that shared one bucket at epoch 0
+  start new cases after the upgrade. See
+  [The time of a pushed record](../sources/presets.md#the-time-of-a-pushed-record).
+- **OpenSearch and Wazuh say they cannot be read yet.** This backend reads Elasticsearch only,
+  as in 0.2.1; the connector catalogue and the connection form now say so before you add one,
+  and `GET /api/connectors` marks both with `read_support` `not_yet`.
+- **Teams channels keep their format.** A Teams channel saved before 0.2.2 keeps sending the
+  older message card until you change its **Message format**; a new channel sends an Adaptive
+  Card to a Workflows webhook (`payload_format` `adaptive_card`). See
+  [Microsoft Teams](../administration/notifications.md#microsoft-teams).
+- **How a runbook is chosen.** The new `runbooks.selection` block chooses among the Published
+  runbooks. Rules, the default, is the only method in this release, and it chooses as 0.2.1
+  did; `PUT /api/settings` naming another `mode` answers `422`. A rule in Applies when that
+  starts with `pattern:` is now a
+  [rule name pattern](../intelligence/runbooks.md#rule-name-patterns): a stored runbook whose
+  rule id starts with `pattern:` now matches rule names by it, and the backend logs each such
+  Published version at startup. A case created before the upgrade has no selection facts.
+- **Guided tours.** Each new account is offered the Console tour once. Existing accounts are
+  not offered one; every tour stays in the Help Center, search and page help. See
+  [Guided tours](../getting-started/tours.md).
+
+### Rolling back from 0.2.2
+
+Every field 0.2.2 stores is additive, and the earlier builds ignore fields they do not know. The
+rollback lane boots the previous release pinned in `scripts/rollback_previous_release.json`
+(`v0.2.0` in this build) on data this build wrote, and checks what it keeps. For this release it
+proves that:
+
+- the previous release's full save of a case drops its selection facts, and back on this build
+  that case's selection reads them as not recorded;
+- the previous release keeps the `runbooks.selection` block and its values, because it keeps
+  preference keys it does not model;
+- the previous release compares a `pattern:` rule as a literal, so a runbook named by patterns
+  does not match there, and it matches again on the return; and
+- a Teams channel keeps its `payload_format`.
+
+From 0.2.1's code, not from the lane, a rollback to 0.2.1 also:
+
+- sends the older message card to every Teams channel, whatever its `payload_format`;
+- runs URLhaus, ThreatFox and MalwareBazaar as keyless again: without a key abuse.ch does not
+  answer them, and with `TLSOC_ABUSECH_AUTH_KEY` set they send it as before;
+- stops applying a push source's records list, severity values and the time chain, so a push
+  source with a severity ladder maximum reads its events as Critical again; and
+- no longer bounds a poll at its start, so a sender whose clock runs ahead can move a feed's
+  read position into the future again.
 
 ### Changes made for 0.2.1
 

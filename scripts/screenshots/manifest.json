@@ -1206,6 +1206,686 @@
         "docs/releases/notes/0.2.1.json",
         "docs/releases/whats-new.md"
       ]
+    },
+    {
+      "id": "guide-elastic-connect-light",
+      "out": "docs/assets/guides/console/guide-elastic-connect-light.webp",
+      "scene": "fresh",
+      "step": "fresh.connect",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": {
+        "selector": "[data-guide-field=\"es_url\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "section[id^=\"source-section-\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-elastic-connect-dark",
+      "used_by": [
+        "docs/sources/keys.md"
+      ]
+    },
+    {
+      "id": "guide-elastic-connect-dark",
+      "out": "docs/assets/guides/console/guide-elastic-connect-dark.webp",
+      "scene": "fresh",
+      "step": "fresh.connect",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-guide-field=\"es_url\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "section[id^=\"source-section-\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-elastic-connect-light",
+      "used_by": [
+        "docs/sources/keys.md"
+      ]
+    },
+    {
+      "id": "guide-ai-keys-light",
+      "out": "docs/assets/guides/console/guide-ai-keys-light.webp",
+      "scene": "fresh",
+      "step": "fresh.ai-runtime",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": {
+        "selector": "[data-testid=\"wizard-ai-keys\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"wizard-ai-keys\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-ai-keys-dark",
+      "used_by": [
+        "docs/administration/keys.md"
+      ]
+    },
+    {
+      "id": "guide-ai-keys-dark",
+      "out": "docs/assets/guides/console/guide-ai-keys-dark.webp",
+      "scene": "fresh",
+      "step": "fresh.ai-runtime",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-testid=\"wizard-ai-keys\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"wizard-ai-keys\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-ai-keys-light",
+      "used_by": [
+        "docs/administration/keys.md"
+      ]
+    },
+    {
+      "id": "guide-eventhub-connect-light",
+      "out": "docs/assets/guides/console/guide-eventhub-connect-light.webp",
+      "scene": "fresh",
+      "step": "fresh.eventhub-connect",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": {
+        "selector": "[data-guide-field=\"connection_string\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "section[id^=\"source-section-\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-eventhub-connect-dark",
+      "used_by": [
+        "docs/sources/keys.md"
+      ]
+    },
+    {
+      "id": "guide-eventhub-connect-dark",
+      "out": "docs/assets/guides/console/guide-eventhub-connect-dark.webp",
+      "scene": "fresh",
+      "step": "fresh.eventhub-connect",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-guide-field=\"connection_string\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "section[id^=\"source-section-\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-eventhub-connect-light",
+      "used_by": [
+        "docs/sources/keys.md"
+      ]
+    },
+    {
+      "id": "guide-enrichment-virustotal-light",
+      "out": "docs/assets/guides/console/guide-enrichment-virustotal-light.webp",
+      "scene": "fresh",
+      "step": "fresh.enrichment-virustotal",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": {
+        "selector": "[data-testid=\"enrichment-provider-keys\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-enrichment-virustotal-dark",
+      "used_by": [
+        "docs/administration/keys.md"
+      ]
+    },
+    {
+      "id": "guide-enrichment-virustotal-dark",
+      "out": "docs/assets/guides/console/guide-enrichment-virustotal-dark.webp",
+      "scene": "fresh",
+      "step": "fresh.enrichment-virustotal",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-testid=\"enrichment-provider-keys\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-enrichment-virustotal-light",
+      "used_by": [
+        "docs/administration/keys.md"
+      ]
+    },
+    {
+      "id": "guide-enrichment-abuseipdb-light",
+      "out": "docs/assets/guides/console/guide-enrichment-abuseipdb-light.webp",
+      "scene": "fresh",
+      "step": "fresh.enrichment-abuseipdb",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": {
+        "selector": "[data-testid=\"enrichment-provider-keys\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-enrichment-abuseipdb-dark",
+      "used_by": [
+        "docs/administration/keys.md"
+      ]
+    },
+    {
+      "id": "guide-enrichment-abuseipdb-dark",
+      "out": "docs/assets/guides/console/guide-enrichment-abuseipdb-dark.webp",
+      "scene": "fresh",
+      "step": "fresh.enrichment-abuseipdb",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-testid=\"enrichment-provider-keys\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-enrichment-abuseipdb-light",
+      "used_by": [
+        "docs/administration/keys.md"
+      ]
+    },
+    {
+      "id": "guide-enrichment-urlhaus-light",
+      "out": "docs/assets/guides/console/guide-enrichment-urlhaus-light.webp",
+      "scene": "fresh",
+      "step": "fresh.enrichment-urlhaus",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": {
+        "selector": "[data-testid=\"enrichment-provider-keys\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-enrichment-urlhaus-dark",
+      "used_by": [
+        "docs/administration/keys.md"
+      ]
+    },
+    {
+      "id": "guide-enrichment-urlhaus-dark",
+      "out": "docs/assets/guides/console/guide-enrichment-urlhaus-dark.webp",
+      "scene": "fresh",
+      "step": "fresh.enrichment-urlhaus",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-testid=\"enrichment-provider-keys\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-enrichment-urlhaus-light",
+      "used_by": [
+        "docs/administration/keys.md"
+      ]
+    },
+    {
+      "id": "guide-enrichment-greynoise-light",
+      "out": "docs/assets/guides/console/guide-enrichment-greynoise-light.webp",
+      "scene": "fresh",
+      "step": "fresh.enrichment-greynoise",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": {
+        "selector": "[data-testid=\"enrichment-provider-keys\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-enrichment-greynoise-dark",
+      "used_by": [
+        "docs/administration/keys.md"
+      ]
+    },
+    {
+      "id": "guide-enrichment-greynoise-dark",
+      "out": "docs/assets/guides/console/guide-enrichment-greynoise-dark.webp",
+      "scene": "fresh",
+      "step": "fresh.enrichment-greynoise",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-testid=\"enrichment-provider-keys\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-enrichment-greynoise-light",
+      "used_by": [
+        "docs/administration/keys.md"
+      ]
+    },
+    {
+      "id": "guide-webhook-address-light",
+      "out": "docs/assets/guides/console/guide-webhook-address-light.webp",
+      "scene": "fresh",
+      "step": "fresh.webhook-saved",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": {
+        "selector": "[data-testid=\"ingest-address\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"source-configuration\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-webhook-address-dark",
+      "used_by": [
+        "docs/sources/keys.md"
+      ]
+    },
+    {
+      "id": "guide-webhook-address-dark",
+      "out": "docs/assets/guides/console/guide-webhook-address-dark.webp",
+      "scene": "fresh",
+      "step": "fresh.webhook-saved",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-testid=\"ingest-address\"]",
+        "box": [
+          608,
+          380
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"source-configuration\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guide-webhook-address-light",
+      "used_by": [
+        "docs/sources/keys.md"
+      ]
+    },
+    {
+      "id": "runbook-selection-light",
+      "out": "docs/assets/releases/0.2.2/runbook-selection-light.webp",
+      "scene": "demo",
+      "step": "demo.runbook-selection",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": {
+        "selector": "[data-testid=\"compare-methods-sheet\"] p:has-text(\"Last 30 days\")",
+        "box": [
+          752,
+          470
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"compare-methods-sheet\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "runbook-selection-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.2.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "runbook-selection-dark",
+      "out": "docs/assets/releases/0.2.2/runbook-selection-dark.webp",
+      "scene": "demo",
+      "step": "demo.runbook-selection",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-testid=\"compare-methods-sheet\"] p:has-text(\"Last 30 days\")",
+        "box": [
+          752,
+          470
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"compare-methods-sheet\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "runbook-selection-light",
+      "used_by": [
+        "docs/releases/notes/0.2.2.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "start-runbook-in-trial-light",
+      "out": "docs/assets/releases/0.2.2/start-runbook-in-trial-light.webp",
+      "scene": "demo",
+      "step": "demo.start-runbook-in-trial",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": {
+        "selector": "[data-testid=\"start-runbook-dialog\"]",
+        "box": [
+          752,
+          470
+        ],
+        "top": 0,
+        "fit": "[data-testid=\"start-runbook-dialog\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "start-runbook-in-trial-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.2.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "start-runbook-in-trial-dark",
+      "out": "docs/assets/releases/0.2.2/start-runbook-in-trial-dark.webp",
+      "scene": "demo",
+      "step": "demo.start-runbook-in-trial",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-testid=\"start-runbook-dialog\"]",
+        "box": [
+          752,
+          470
+        ],
+        "top": 0,
+        "fit": "[data-testid=\"start-runbook-dialog\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "start-runbook-in-trial-light",
+      "used_by": [
+        "docs/releases/notes/0.2.2.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "key-guide-light",
+      "out": "docs/assets/releases/0.2.2/key-guide-light.webp",
+      "scene": "demo",
+      "step": "demo.key-guide",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": {
+        "selector": "[data-guide-field=\"es_api_key\"] [data-testid=\"key-guide-viewer\"]",
+        "box": [
+          752,
+          470
+        ],
+        "top": 16
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "key-guide-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.2.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "key-guide-dark",
+      "out": "docs/assets/releases/0.2.2/key-guide-dark.webp",
+      "scene": "demo",
+      "step": "demo.key-guide",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-guide-field=\"es_api_key\"] [data-testid=\"key-guide-viewer\"]",
+        "box": [
+          752,
+          470
+        ],
+        "top": 16
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "key-guide-light",
+      "used_by": [
+        "docs/releases/notes/0.2.2.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "source-presets-light",
+      "out": "docs/assets/releases/0.2.2/source-presets-light.webp",
+      "scene": "demo",
+      "step": "demo.browse-connectors",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": {
+        "selector": "[data-testid=\"browse-connectors\"]",
+        "box": [
+          752,
+          470
+        ],
+        "top": 0,
+        "fit": "[data-testid=\"browse-connectors\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "source-presets-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.2.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "source-presets-dark",
+      "out": "docs/assets/releases/0.2.2/source-presets-dark.webp",
+      "scene": "demo",
+      "step": "demo.browse-connectors",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-testid=\"browse-connectors\"]",
+        "box": [
+          752,
+          470
+        ],
+        "top": 0,
+        "fit": "[data-testid=\"browse-connectors\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "source-presets-light",
+      "used_by": [
+        "docs/releases/notes/0.2.2.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "severity-values-light",
+      "out": "docs/assets/releases/0.2.2/severity-values-light.webp",
+      "scene": "demo",
+      "step": "demo.severity-values",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": {
+        "selector": "[data-testid=\"connector-detail\"]",
+        "box": [
+          752,
+          470
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"browse-connectors\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "severity-values-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.2.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "severity-values-dark",
+      "out": "docs/assets/releases/0.2.2/severity-values-dark.webp",
+      "scene": "demo",
+      "step": "demo.severity-values",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-testid=\"connector-detail\"]",
+        "box": [
+          752,
+          470
+        ],
+        "top": 16,
+        "fit": "[data-testid=\"browse-connectors\"]"
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "severity-values-light",
+      "used_by": [
+        "docs/releases/notes/0.2.2.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "guided-tours-light",
+      "out": "docs/assets/releases/0.2.2/guided-tours-light.webp",
+      "scene": "demo",
+      "step": "demo.guided-tour",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": {
+        "selector": "[data-tour=\"cm.scopes\"]",
+        "box": [
+          752,
+          470
+        ],
+        "top": 16
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guided-tours-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.2.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "guided-tours-dark",
+      "out": "docs/assets/releases/0.2.2/guided-tours-dark.webp",
+      "scene": "demo",
+      "step": "demo.guided-tour",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-tour=\"cm.scopes\"]",
+        "box": [
+          752,
+          470
+        ],
+        "top": 16
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "guided-tours-light",
+      "used_by": [
+        "docs/releases/notes/0.2.2.json",
+        "docs/releases/whats-new.md"
+      ]
     }
   ]
 }

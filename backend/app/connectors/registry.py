@@ -16,10 +16,13 @@ import logging
 
 from ..constants import SourceType
 from ..plugins.registry import EntryPointRegistry
-from .base import Connector, ConnectorManifest, PullConnector, PushReceiver
+from .base import AuthField, Connector, ConnectorManifest, PullConnector, PushReceiver
 from .elastic import ElasticConnector
 from .opensearch import OpenSearchConnector
+from .presets import presets_for
 from .receivers import BUILTIN_RECEIVERS
+from .receivers.common import PayloadReceiver
+from .receivers.syslog import SyslogReceiver
 from .wazuh import WazuhConnector
 
 logger = logging.getLogger("tlsoc.connectors.registry")
@@ -28,6 +31,24 @@ ENTRY_POINT_GROUP = "tlsoc.connectors"
 
 # Built-in PULL connectors (push receivers come from BUILTIN_RECEIVERS).
 _BUILTIN_PULL: list[type[Connector]] = [ElasticConnector, OpenSearchConnector, WazuhConnector]
+
+#: Round 21 (SRC-D7): the records list field every payload receiver except syslog
+#: offers, added here so no receiver manifest is edited for it.
+RECORDS_PATH_FIELD_KEY = "records_path"
+RECORDS_PATH_HELP = (
+    "Leave blank when each message is one record. When a message wraps its records in a "
+    "list, enter the list's field name: Records for AWS CloudTrail, records for Azure "
+    "diagnostic settings, Microsoft Entra ID and Microsoft Defender XDR."
+)
+
+
+def _records_path_field() -> AuthField:
+    return AuthField(key=RECORDS_PATH_FIELD_KEY, label="Records list field", type="string",
+                     default="", placeholder="Records", help=RECORDS_PATH_HELP, group="Format")
+
+
+def _is_builtin(cls: type[Connector]) -> bool:
+    return cls in _BUILTIN_PULL or cls in BUILTIN_RECEIVERS
 
 
 def _connector_key(cls: type[Connector]) -> SourceType | None:
@@ -84,30 +105,45 @@ class ConnectorRegistry:
                 m.setup_help = ConnectorRegistry._default_setup_help(m)
         except Exception:  # noqa: BLE001 — augmentation must never break listing
             pass
+        # Round 21 (SRC-D7): the records list field on every payload receiver but syslog,
+        # unless its manifest already declares the key.
+        try:
+            if (issubclass(cls, PayloadReceiver) and not issubclass(cls, SyslogReceiver)
+                    and all(f.key != RECORDS_PATH_FIELD_KEY for f in (*m.auth_fields, *m.config_fields))):
+                m.config_fields = [*m.config_fields, _records_path_field()]
+        except Exception:  # noqa: BLE001 (augmentation must never break listing)
+            pass
+        # Round 21 (SRC-D17): the vendor presets over a built-in connector, fresh deep
+        # copies per manifest. A plugin connector gets none.
+        try:
+            m.presets = presets_for(m.source_type) if _is_builtin(cls) else []
+        except Exception:  # noqa: BLE001 (augmentation must never break listing)
+            m.presets = []
         return m
 
     @staticmethod
     def _default_setup_help(m: ConnectorManifest) -> str:
         """Synthesise a concise, generic setup guide from a manifest's field schema.
 
-        Lists the required connection fields and notes which credentials are secret
-        (stored in the secret tier, never echoed — #10). Used only when a connector
-        ships no curated ``setup_help``."""
+        Round 21 (KGD-D7): plain numbered text, one ``N. `` step per line, like the curated
+        guides. Lists the required fields, says which credentials are stored write-only
+        (never echoed, #10) and asks for the least access the source needs: a queue
+        consumer needs more than read (SQS deletes received messages, Pub/Sub acknowledges
+        them, a Kafka consumer commits offsets). Used only when a connector ships no
+        curated ``setup_help``."""
         required = [f.label for f in (m.auth_fields + m.config_fields) if f.required]
         secret = [f.label for f in m.auth_fields if f.secret]
-        lines = [f"## Connect {m.display_name}"]
-        if m.description:
-            lines.append(m.description)
+        steps: list[str] = []
         if required:
-            lines.append("**Required:** " + ", ".join(required) + ".")
+            steps.append("Fill in the required fields: " + ", ".join(required) + ".")
         if secret:
-            lines.append(
-                "Credential field(s) (" + ", ".join(secret) + ") are stored in the "
-                "secret tier and shown only as configured — never echoed back (#10)."
-            )
-        lines.append("Use a READ-ONLY, least-privilege credential — never an admin / "
-                     "superuser. Then 'Test connection' and save.")
-        return "\n".join(lines)
+            names = secret[0] if len(secret) == 1 else ", ".join(secret[:-1]) + " and " + secret[-1]
+            verb = "is" if len(secret) == 1 else "are"
+            steps.append(f"{names} {verb} stored write-only and never shown again.")
+        steps.append("Use a credential with the least access this source needs to read or "
+                     "receive, never an administrator.")
+        steps.append("Save the source, then open its Test tab.")
+        return "\n".join(f"{n}. {text}" for n, text in enumerate(steps, 1))
 
     def manifest(self, source_type: SourceType) -> ConnectorManifest | None:
         cls = self._classes.get(source_type)

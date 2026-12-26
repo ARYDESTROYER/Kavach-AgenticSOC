@@ -9,7 +9,7 @@
  * shown before it is known, a capped ledger reads as a floor, and the library is read again on
  * each return from the editor.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
@@ -126,6 +126,12 @@ function renderPage() {
     </TooltipProvider>,
   );
 }
+
+// I35: the Trials panel is a lazy chunk. Load it once before the file, so a case's first render
+// never waits on a cold chunk that finishes loading after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/runbooks/library/TrialsPanel');
+});
 
 beforeEach(() => {
   window.location.hash = '#/runbooks';
@@ -333,7 +339,10 @@ describe('Runbooks library', () => {
     mocks.getRunbookMetrics.mockReturnValue(new Promise(() => undefined));
     renderPage();
     const strip = screen.getByRole('group', { name: 'Runbook figures' });
-    expect(within(strip).getAllByText('Loading')).toHaveLength(5);
+    // Round 21 (UIL L5): five static numerals, no "Loading" caption; the strip says it once.
+    expect(within(strip).queryByText('Loading')).toBeNull();
+    expect(strip.querySelectorAll('[data-kpi-loading]')).toHaveLength(5);
+    expect(within(strip).getByRole('status')).toHaveTextContent('Loading figures');
     expect(within(strip).queryByText('0')).toBeNull();
     expect(within(strip).queryByText('Hidden')).toBeNull();
   });

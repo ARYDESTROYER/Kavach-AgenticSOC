@@ -235,7 +235,9 @@ async def test_a_new_account_of_the_same_name_does_not_inherit_the_turn(auth_sta
 # --------------------------------------------------------------------------- #
 # PUSH: the routes stop running turns at once (an in-flight call is abandoned).
 # --------------------------------------------------------------------------- #
-async def test_admin_revoke_all_stops_the_turn_mid_call_and_forgets_its_ring(auth_state) -> None:
+async def test_admin_revoke_all_stops_the_turn_mid_call_and_forgets_its_ring(
+    earlier_heap_frozen, auth_state,
+) -> None:
     state, provider = auth_state
     token = await _user(state)
     provider.push("chat", TOOL_STEP)
@@ -264,7 +266,9 @@ async def test_admin_revoke_all_stops_the_turn_mid_call_and_forgets_its_ring(aut
     assert len(rows) == 1 and rows[0].get("failure_class") == "abandoned"
 
 
-async def test_logout_stops_only_the_turns_that_session_started(auth_state) -> None:
+async def test_logout_stops_only_the_turns_that_session_started(
+    earlier_heap_frozen, auth_state,
+) -> None:
     state, provider = auth_state
     token_a = await _user(state)
     token_b = await _session(state, "carol", PASSWORD)
@@ -286,7 +290,9 @@ async def test_logout_stops_only_the_turns_that_session_started(auth_state) -> N
     assert events_b[-1].type == "turn.done"
 
 
-async def test_sign_out_other_devices_keeps_this_devices_turn(auth_state) -> None:
+async def test_sign_out_other_devices_keeps_this_devices_turn(
+    earlier_heap_frozen, auth_state,
+) -> None:
     state, provider = auth_state
     token_keep = await _user(state)
     token_other = await _session(state, "carol", PASSWORD)
@@ -307,7 +313,9 @@ async def test_sign_out_other_devices_keeps_this_devices_turn(auth_state) -> Non
     assert (await asyncio.wait_for(kept_reader, 10))[-1].type == "turn.done"
 
 
-async def test_disabling_or_deleting_the_account_through_the_routes_stops_its_turns(auth_state) -> None:
+async def test_disabling_or_deleting_the_account_through_the_routes_stops_its_turns(
+    earlier_heap_frozen, auth_state,
+) -> None:
     state, provider = auth_state
     admin = await _session(state, "Admin", "Admin@123")
     token = await _user(state)
@@ -329,7 +337,9 @@ async def test_disabling_or_deleting_the_account_through_the_routes_stops_its_tu
     assert state.chat_turns.active == 0
 
 
-async def test_blocking_chat_answers_401_when_the_session_ends(auth_state) -> None:
+async def test_blocking_chat_answers_401_when_the_session_ends(
+    earlier_heap_frozen, auth_state,
+) -> None:
     state, provider = auth_state
     token = await _user(state)
     provider.push("chat", TOOL_STEP)
@@ -343,7 +353,9 @@ async def test_blocking_chat_answers_401_when_the_session_ends(auth_state) -> No
     assert exc.value.detail["reason"] == "session_ended"
 
 
-async def test_a_turn_stopped_before_its_first_step_still_ends_cleanly(auth_state) -> None:
+async def test_a_turn_stopped_before_its_first_step_still_ends_cleanly(
+    earlier_heap_frozen, auth_state,
+) -> None:
     state, provider = auth_state
     token = await _user(state)
     handle = (await _start(state, token, "early-0001")).handle
@@ -472,7 +484,7 @@ async def test_a_turn_stops_once_the_access_token_that_started_it_expires(
 
 
 async def test_a_token_expiring_during_admission_keeps_the_turn_bound_to_its_sign_in(
-    short_auth_state, monkeypatch,
+    earlier_heap_frozen, short_auth_state, monkeypatch,
 ) -> None:
     """The turn reads the sign-in it acts for before it awaits anything. Admission
     (grants, account generation, the transcript read and the reservation) can take
@@ -589,7 +601,7 @@ async def test_a_row_without_the_token_expiry_falls_back_to_the_admission_token(
 
 
 async def test_a_refreshed_session_keeps_its_turn_until_the_refreshed_sign_in_ends(
-    short_auth_state, monkeypatch,
+    earlier_heap_frozen, short_auth_state, monkeypatch,
 ) -> None:
     """``/auth/refresh`` re-keys the session row to a new sid and issues a new token.
     The turn follows: it outlives the token it was admitted with, and ending the

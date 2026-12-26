@@ -10,6 +10,10 @@ saves; no case document over 200,000 bytes. ``stats["stage_ms"]`` is printed. Wi
 ``poll_batch_size=10`` and 1,000 window events the window reads truncated in the stats, the POLL
 summary and the tick snapshot. A missed bound is a defect to fix, never a bound to raise.
 
+The bounds are the poller's: the measured runs start on a collected and frozen heap
+(``earlier_heap_frozen`` in ``conftest.py``), so a full garbage collection over what the tests
+before this one left is never charged to a tick (Round 21, pull request 166).
+
 The 1,000,000 events an hour run (8,333 new a tick) is printed, not gated: set ``EVR_VOLUME_1M=1``.
 """
 
@@ -136,7 +140,8 @@ def _prefs(app_state, **kw) -> Preferences:
 
 
 @asyncio_mark
-async def test_a_100000_an_hour_tick_stays_inside_its_bounds(app_state, monkeypatch, capsys) -> None:
+async def test_a_100000_an_hour_tick_stays_inside_its_bounds(earlier_heap_frozen, app_state, monkeypatch,
+                                                             capsys) -> None:
     counters, clock = _Counters(), _Clock()
     poller, connector = _wire(app_state, monkeypatch, counters, clock)
     prefs = _prefs(app_state)
@@ -159,7 +164,7 @@ async def test_a_100000_an_hour_tick_stays_inside_its_bounds(app_state, monkeypa
     assert counters.saves == ENTITIES
     assert counters.frames == ENTITIES  # one save, one refresh, one frame per case
     assert rows_after - rows_before == ENTITIES + 1
-    assert set(stats["stage_ms"]) == {"read", "correlate", "handle", "noise", "baseline"}
+    assert set(stats["stage_ms"]) == {"read", "correlate", "handle", "noise", "cross_source", "baseline"}
 
     saves1 = counters.saves
     clock.t += 30
@@ -212,7 +217,8 @@ async def test_a_truncated_window_is_flagged(app_state, monkeypatch) -> None:
 
 @pytest.mark.skipif(os.environ.get("EVR_VOLUME_1M") != "1", reason="printed on demand, not gated")
 @asyncio_mark
-async def test_a_1000000_an_hour_tick_is_printed(app_state, monkeypatch, capsys) -> None:
+async def test_a_1000000_an_hour_tick_is_printed(earlier_heap_frozen, app_state, monkeypatch,
+                                                 capsys) -> None:
     counters, clock = _Counters(), _Clock()
     poller, connector = _wire(app_state, monkeypatch, counters, clock)
     prefs = _prefs(app_state)

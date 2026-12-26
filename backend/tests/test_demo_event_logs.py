@@ -51,7 +51,9 @@ def test_the_corpus_is_deterministic_and_pinned(corpus: DemoElasticSource) -> No
     assert hashlib.sha256(json.dumps(_docs(other), sort_keys=True).encode()).hexdigest() != digest
 
 
-def test_size_and_build_time() -> None:
+def test_size_and_build_time(earlier_heap_frozen) -> None:
+    # The collector's time over the earlier tests' heap is not the build's (Round 21): in a full
+    # run here one full collection of 3.8 s landed inside the build and it read 4.01 s.
     started = time.perf_counter()
     source = DemoElasticSource(1337, now_millis=NOW)
     elapsed = time.perf_counter() - started

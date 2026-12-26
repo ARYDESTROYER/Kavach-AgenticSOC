@@ -9,7 +9,7 @@
  * The stats fetch + config client + auth are mocked (no network).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const { fetchStatsMock, getConfigMock, putConfigMock } = vi.hoisted(() => ({
   fetchStatsMock: vi.fn(),
@@ -191,6 +191,19 @@ describe('Baseline on the Round 14 console grammar (BL1 to BL4)', () => {
     // The slider readout is gone: the value is in the field only.
     expect(within(policy).queryByRole('slider')).toBeNull();
     expect(within(policy).getByRole('spinbutton', { name: /Half-life/ })).toBeInTheDocument();
+    // Round 21 (UIG2-D17): the panel takes the page's width; the switch row's content box keeps
+    // the row cap and the fields take three columns from 1280px.
+    expect(policy.className).not.toMatch(/max-w-\[44rem\]/);
+    const row = within(policy).getByTestId('baseline-enable-row');
+    expect(row.className).not.toMatch(/max-w-/);
+    expect(within(row).getByTestId('baseline-enable-content').className).toMatch(/max-w-/);
+    expect(within(policy).getByTestId('baseline-fields')).toHaveClass('xl:grid-cols-3');
+    // One rule only, between the switch row and the fields, spanning the panel: no rule over
+    // the switch row (the sr-only legend once made it the fieldset's second child).
+    const fieldset = policy.querySelector('fieldset') as HTMLElement;
+    expect(fieldset.className).not.toMatch(/divide-y/);
+    expect(row.className).not.toMatch(/border/);
+    expect(within(policy).getByTestId('baseline-fields')).toHaveClass('border-t');
   });
 
   it('states the backend default truthfully: on by default (config.BaselineConfig.enabled = True)', async () => {
@@ -228,5 +241,24 @@ describe('Baseline on the Round 14 console grammar (BL1 to BL4)', () => {
     renderPage();
     expect(await screen.findByText('Could not load the baseline')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+  });
+
+  it('a reload with the baseline on screen shows the slim bar, a first load does not, and the refresh glyph turns only after a press (Round 21, UIL 7.7)', async () => {
+    let resolveFirst: (v: unknown) => void = () => {};
+    fetchStatsMock.mockReset();
+    fetchStatsMock.mockImplementationOnce(() => new Promise((res) => { resolveFirst = res; }));
+    renderPage();
+    expect(screen.queryByRole('progressbar', { name: 'Loading the baseline' })).toBeNull();
+    resolveFirst(STATS);
+    await screen.findByRole('region', { name: 'Overall warm-up' });
+
+    let resolveSecond: (v: unknown) => void = () => {};
+    fetchStatsMock.mockImplementationOnce(() => new Promise((res) => { resolveSecond = res; }));
+    const refresh = screen.getByRole('button', { name: 'Refresh baseline' });
+    fireEvent.click(refresh);
+    expect(await screen.findByRole('progressbar', { name: 'Loading the baseline' })).toBeInTheDocument();
+    await waitFor(() => expect(refresh).toHaveAttribute('data-refresh-spinning'));
+    resolveSecond(STATS);
+    await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Loading the baseline' })).toBeNull());
   });
 });

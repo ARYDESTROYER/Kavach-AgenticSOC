@@ -35,7 +35,7 @@ class SyslogReceiver(PayloadReceiver):
       * ``port`` (default ``514``)
       * ``protocol`` (``udp`` | ``tcp`` | ``tls``)
       * ``framing`` (``auto`` | ``octet-counting`` | ``newline``) — TCP only
-      * ``format_hint`` (``auto`` | ``syslog5424`` | ``syslog3164``)
+      * ``format_hint`` (``auto`` | ``syslog5424`` | ``syslog3164`` | ``cef`` | ``leef`` | ``kv``)
       * ``tls_cert_file`` / ``tls_key_file`` — mounted server certificate/key
       * ``tls_client_ca_file`` — optional mounted CA for client certificates
       * ``tls_require_client_cert`` — require mTLS when true
@@ -72,19 +72,22 @@ class SyslogReceiver(PayloadReceiver):
             ingest_modes=[IngestMode.PUSH_SYSLOG, IngestMode.PUSH_SOCKET],
             capabilities=["subscribe"],
             docs_url="https://datatracker.ietf.org/doc/html/rfc5424",
+            # Round 21 (KGD-D7): plain numbered steps (connector S of the KGD SPEC).
             setup_help=(
-                "## Connect Syslog\n"
-                "1. **Bind address + port** — the interface/port this backend listens on "
-                "(default `0.0.0.0:514`). Privileged ports (<1024) need "
-                "`CAP_NET_BIND_SERVICE`; a high port like `5514` avoids that.\n"
-                "2. **Protocol** — `udp` (lossy, simplest), `tcp` (reliable, framed), or "
-                "`tls` (encrypted TCP using a mounted certificate and private key).\n"
-                "3. **TLS files** — for `tls`, mount the certificate/key read-only into the "
-                "backend and enter their container paths. Add a client CA and enable mTLS "
-                "when senders must authenticate with certificates.\n"
-                "4. **Point your devices/hosts/appliances** at `host:port` for syslog; "
-                "RFC 5424 (structured-data aware) and RFC 3164 (BSD) are both parsed.\n"
-                "UDP/TCP have no inbound auth; restrict reachability at the network layer."
+                "1. **Bind address** and **Port**: where this backend listens, "
+                "`0.0.0.0:514` by default. Ports below 1024 need the "
+                "`CAP_NET_BIND_SERVICE` capability; a high port such as `5514` avoids "
+                "that.\n"
+                "2. **Protocol**: `udp` (simplest, can lose messages), `tcp` (reliable) or "
+                "`tls` (encrypted TCP with a mounted certificate and private key).\n"
+                "3. **TLS certificate path** and **TLS private-key path**: for `tls`, mount "
+                "the certificate and key into the backend read-only and enter their paths. "
+                "Add a **Client CA path** and turn on **Require client certificate** when "
+                "senders must present certificates.\n"
+                "4. Point devices and hosts at this address and port with syslog. RFC 5424 "
+                "and RFC 3164 messages are both read.\n"
+                "5. UDP and TCP have no sign-in of their own, so limit who can reach the "
+                "port on the network."
             ),
             auth_fields=[
                 AuthField(
@@ -105,8 +108,14 @@ class SyslogReceiver(PayloadReceiver):
                 AuthField(key="framing", label="TCP framing", type="select",
                           options=["auto", "octet-counting", "newline"], default="auto",
                           help="How TCP streams are split into messages (TCP only)."),
-                AuthField(key="format_hint", label="Syslog format", type="select",
-                          options=["auto", "syslog5424", "syslog3164"], default="auto"),
+                # Round 21 (SRC-D5): CEF, LEEF and key=value can be pinned, so a CEF
+                # source never reads another format's numbers as its severity.
+                AuthField(key="format_hint", label="Message format", type="select",
+                          options=["auto", "syslog5424", "syslog3164", "cef", "leef", "kv"],
+                          default="auto",
+                          help=("Auto reads the format of each message. Choose CEF, LEEF or "
+                                "key=value (cef, leef or kv) when every message from the sender "
+                                "uses it; a message in another format is kept as text.")),
                 AuthField(
                     key="tls_cert_file", label="TLS certificate path", type="string",
                     help="Mounted PEM certificate chain path inside the backend container (TLS only).",
@@ -170,7 +179,8 @@ class SyslogReceiver(PayloadReceiver):
             pass
         await self._stopped.wait()
 
-    async def _emit_payload(self, payload: Any, prefs: Preferences, emit: EmitFn) -> int:
+    async def _emit_payload(self, payload: Any, prefs: Preferences, emit: EmitFn, *,
+                            transport_ms: int | None = None) -> int:
         """Round 19 (R4): this process's listener-check datagram is dropped, never
         emitted, and marked received; every other payload is parsed as before."""
         try:
@@ -182,7 +192,7 @@ class SyslogReceiver(PayloadReceiver):
                 return 0
         except Exception:  # noqa: BLE001
             pass
-        return await super()._emit_payload(payload, prefs, emit)
+        return await super()._emit_payload(payload, prefs, emit, transport_ms=transport_ms)
 
     def _build_tls_context(self) -> ssl.SSLContext:
         """Build a fail-closed TLS 1.2+ server context from mounted PEM files.

@@ -159,6 +159,12 @@ import {
 } from '@/soc/components/KpiTile';
 import { kpiTopic } from '@/soc/components/ask-topics';
 import {
+  PHONE_STRIP_HIDE,
+  PHONE_STRIP_TILES,
+  SHOW_ALL_FIGURES,
+  SHOW_FEWER_FIGURES,
+} from '@/soc/components/kpi-strip-phone';
+import {
   MetricHoverTrend,
   type MetricTrendPoint,
   type MetricTrendSeries,
@@ -179,7 +185,6 @@ import { NoiseFunnel } from '@/soc/components/NoiseFunnel';
 import { useOptionalPrefs } from '@/soc/prefs';
 import { Reveal } from '@/soc/components/Reveal';
 import { CountUp } from '@/soc/components/CountUp';
-import { Stagger } from '@/soc/components/Stagger';
 import { DonutChart, type DonutSegment } from '@/soc/components/charts';
 import { token, VERDICT_COLOR, type VerdictKey } from '@/soc/components/palette';
 import {
@@ -194,16 +199,16 @@ import { EmptyState } from '@/soc/components/EmptyState';
 import { LoadError } from '@/soc/components/LoadError';
 import { RefreshButton } from '@/soc/components/RefreshButton';
 import { HelpTip } from '@/soc/components/HelpTip';
-import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
-import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { AutomationNudge } from './AutomationNudge';
 import { CaseDetail } from '@/soc/pages/CaseDetail';
 import { StartDemoButton } from '@/soc/components/StartDemoButton';
 import { usePosture, type PostureState } from '@/soc/hooks/usePosture';
 import { useMediaQuery } from '@/soc/hooks/useMediaQuery';
 import { caseOutcome } from '@/soc/components/outcome';
+import { CaseStatus } from '@/soc/components/badges';
+import { OutcomeWord } from '@/soc/components/fact-words';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/ui/collapsible';
-import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 
@@ -236,7 +241,18 @@ export const PAGE_HELP =
 
 /** The phone strip's disclosure (Round 19 UIX 5.2, sweep 15): four tiles, then the rest. */
 const KPI_STRIP_ID = 'overview-kpi-strip';
-const PHONE_KPI_COUNT = 4;
+
+/**
+ * One strip cell's wrapper and its divider rules (Round 21, UIL-D16: the wrapper Stagger
+ * drew, without its entrance). Two columns below `md`: a column rule on every odd cell, no
+ * row rule on the last row (cells 5 and 6); three from `md`; six from `xl`.
+ */
+const KPI_CELL = cn(
+  'h-full min-w-0 border-b border-r border-border/70 [&:nth-child(2n)]:border-r-0 [&:nth-child(n+5)]:border-b-0',
+  'md:[&:nth-child(2n):not(:nth-child(3n))]:border-r md:[&:nth-child(3n)]:border-r-0 md:[&:nth-child(n+4)]:border-b-0',
+  'xl:border-b-0 xl:[&:nth-child(3n):not(:nth-child(6n))]:border-r',
+  'xl:[border-image:var(--panel-inset-rule)_0_1_0_0]',
+);
 
 interface OverviewProps {
   /**
@@ -647,6 +663,12 @@ interface KpiItem {
    * the strip's height, because it says the numeral above it cannot be trusted yet.
    */
   sub?: string;
+  /**
+   * The tile's figure waits for its first read (Round 21, UIL L5): the posture tiles while
+   * the window's first posture read is in flight. The tile draws its static numeral bar and
+   * no caption, like the strip's own first load.
+   */
+  loading?: boolean;
   /**
    * The conditional BOUND on this numeral, when one is in force. Rendered as a mark ON
    * the number rather than as a caption under it — see `KpiTileProps.bound`. Never
@@ -1061,30 +1083,6 @@ function TimingStat({
   );
 }
 
-type LatestCaseBadgeVariant = NonNullable<React.ComponentProps<typeof Badge>['variant']>;
-
-/**
- * Prototype status vocabulary: compact, operational, and semantically tokenised. Closed
- * and resolved are distinct lifecycle states, so each keeps its own word (Round 16 B67),
- * as the queue and the Cases list say them.
- */
-export function latestCaseStatus(status: string | null | undefined): {
-  label: string;
-  variant: LatestCaseBadgeVariant;
-} {
-  const key = (status || 'open').trim().toLowerCase();
-  if (key === 'open' || key === 'new') return { label: 'Open', variant: 'critical' };
-  if (key === 'needs_human' || key === 'escalated') {
-    return { label: 'Escalated', variant: 'high' };
-  }
-  if (key === 'investigating' || key === 'in_progress') {
-    return { label: 'Investigating', variant: 'low' };
-  }
-  if (key === 'closed') return { label: 'Closed', variant: 'success' };
-  if (key === 'resolved') return { label: 'Resolved', variant: 'success' };
-  return { label: humanizeToken(key), variant: 'secondary' };
-}
-
 /**
  * How many latest-case rows the queue shows: at least five (the count it always showed)
  * and at most eight. Between the two it FILLS the row's height: the snapshots and the
@@ -1248,12 +1246,10 @@ function TopCasesPanel({
               const displayTitle =
                 (k.title || k.cluster_signature || k.rule_ids?.[0] || '').trim() ||
                 'Untitled case';
-              const status = latestCaseStatus(k.status);
               // A TERMINAL row states the outcome of record (Round 12, D15): the analyst's
               // classification once a human made one, otherwise how it was closed. One
               // shared helper decides it, so this row cannot disagree with the case header.
               const outcome = caseOutcome(k);
-              const outcomeWord = outcome.terminal ? outcome.shortLabel : null;
               return (
                 <li key={k.case_id} className="min-w-0">
                   <CaseHoverCard
@@ -1303,19 +1299,24 @@ function TopCasesPanel({
                           <TimeText kind="relative" value={k.updated_at || k.created_at} className="shrink-0" />
                         </span>
                       </span>
-                      {/* Status badge over the terminal OUTCOME (Round 12 review): on the
+                      {/* The status over the terminal OUTCOME (Round 12 review): on the
                           metadata line the outcome word took the identifier's room, so the
-                          most common rows (auto-closed) showed the least of their id. */}
-                      <span className="flex shrink-0 flex-col items-end gap-0.5">
-                        <Badge variant={status.variant} size="sm" className="shrink-0 rounded-sm font-medium">
-                          {status.label}
-                        </Badge>
-                        {outcomeWord ? (
-                          <span
-                            className="whitespace-nowrap text-xs text-muted-foreground"
-                            data-testid="latest-case-outcome"
-                          >
-                            {outcomeWord}
+                          most common rows (auto-closed) showed the least of their id. Round 21
+                          (UIG1, SPEC 4.4.10): the status is CaseStatus, its glyph and words in
+                          the queue's vocabulary, and the outcome its actor glyph and words, in
+                          a column of at most 7.75rem (UIG1-D17). An ended case with no outcome
+                          of record keeps its plain short label. */}
+                      <span className="flex max-w-[7.75rem] shrink-0 flex-col items-end gap-0.5">
+                        <CaseStatus status={k.status} className="max-w-full" />
+                        {outcome.terminal ? (
+                          <span className="flex max-w-full justify-end" data-testid="latest-case-outcome">
+                            {outcome.source !== 'pending' ? (
+                              <OutcomeWord outcome={outcome} compact className="max-w-full" />
+                            ) : (
+                              <span className="whitespace-nowrap text-xs text-muted-foreground">
+                                {outcome.shortLabel}
+                              </span>
+                            )}
                           </span>
                         ) : null}
                       </span>
@@ -3363,8 +3364,13 @@ export default function Overview({ onNavigate }: OverviewProps) {
      * "Loading 7 days" until the new window's read arrives, so a numeral and its
      * caption never name two different windows.
      */
+    // The window's FIRST posture read (nothing on screen to caption yet) draws the posture
+    // tiles as loading (Round 21, UIL L5): a static numeral bar, no "Loading" caption.
+    const postureFirstRead = postureLoading && !posture;
     const postureSub =
-      postureLoading && (!posture || postureStale)
+      postureFirstRead
+        ? undefined
+        : postureLoading && postureStale
         ? `Loading ${windowLabel(hours)}`
         : postureError
           ? 'Posture unavailable'
@@ -3482,6 +3488,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
         // two inches from a tile that said "24h".
         context: covered ? `arrivals, last ${trendSpanLabel(hours)}` : undefined,
         sub: postureSub,
+        loading: postureFirstRead,
         bound: boundSub(),
         help:
           'Window arrivals, policy-closed included. Every case that ARRIVED in this window, ' +
@@ -3537,6 +3544,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
         // denominator come off ONE payload and describe one population.
         context: ofCases(criticalShare),
         sub: postureSub,
+        loading: postureFirstRead,
         bound: boundSub(BOUNDED_SAMPLE_SUB),
         // NEVER flatten this template literal: `topBandLabel` is DERIVED from the severity
         // ladder and is designed to disagree with the tile's own literal label — the label
@@ -3592,6 +3600,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
         // "arrived in the last …", and the open snapshot links back here (Round 12).
         context: 'any arrival date',
         sub: postureSub,
+        loading: postureFirstRead,
         // This tile's completeness has its OWN predicate: `open_now.complete`, not the
         // window coverage every other tile is gated on. A stock is read at `generated_at`
         // and can be a lower bound while the window itself was fully covered, so the
@@ -3663,6 +3672,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
         // withholds all of them rather than quoting a bounded ratio as fact.
         context: orNone(fpSample),
         sub: postureSub,
+        loading: postureFirstRead,
         // This tile never publishes a bounded RATIO — `fpPercent` is withheld entirely
         // unless the window is covered — so its bound is the WITHHELD arm of the grammar,
         // not a floor: the mark lands on the em dash and explains why there is no number,
@@ -3743,6 +3753,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
         format: fmtInt,
         context: ofCases(terminalShare),
         sub: postureSub,
+        loading: postureFirstRead,
         bound: boundSub(BOUNDED_SAMPLE_SUB),
         help: scaleAside(
           'Cases from this window that reached a terminal state, including the ones an ' +
@@ -3841,6 +3852,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
         context:
           typeof automationPercent === 'number' ? `${automationPercent}% of worked closes` : undefined,
         sub: postureSub,
+        loading: postureFirstRead,
         bound: boundSub(BOUNDED_SAMPLE_SUB),
         help: scaleAside(AUTO_CLOSED_POPULATION, automationShare),
         icon: ShieldCheck,
@@ -4335,6 +4347,8 @@ export default function Overview({ onNavigate }: OverviewProps) {
    * delayed loader, so nothing moves when the data lands.
    */
   const firstLoading = loading && !firstLoadSettled;
+  // The strip is busy while any tile waits for its first figure (UIL L5).
+  const stripLoading = firstLoading || kpis.some((kpi) => kpi.loading);
 
   // The onboarding empty state claims the store holds no cases, which only the store-wide
   // total can prove: without `metrics:view` a quiet window is not an empty install, so the
@@ -4533,12 +4547,18 @@ export default function Overview({ onNavigate }: OverviewProps) {
               size). */}
           {canMetrics ? (
             <div>
-              <Stagger
+              {stripLoading ? (
+                // The strip's one first-load status (Round 21, UIL L5), beside the grid so
+                // the divider rules still count six cells.
+                <span className="sr-only loading-reveal" role="status" data-loading-status="">
+                  Loading figures
+                </span>
+              ) : null}
+              <div
                 id={KPI_STRIP_ID}
                 data-testid="kpi-strip"
-                // First load only, and quick: 40ms a tile, ≤200ms in all (Round 12 motion).
-                step={40}
-                maxDelay={200}
+                aria-busy={stripLoading || undefined}
+                // Round 21 (UIL L9): no entrance stagger. The tiles land in place.
                 className={cn(
                   // Two columns on a phone (Round 14, the shared strip's rule), so the six
                   // tiles take three short rows instead of six full-width ones.
@@ -4548,10 +4568,11 @@ export default function Overview({ onNavigate }: OverviewProps) {
                   // figures" (Round 19 UIX 5.2): the rest are hidden, and the second row is
                   // the last, so it draws no rule under it.
                   !phoneKpisOpen &&
-                    kpis.length > PHONE_KPI_COUNT &&
-                    'max-sm:[&>*:nth-child(n+5)]:hidden max-sm:[&>*:nth-child(n+3)]:border-b-0',
+                    kpis.length > PHONE_STRIP_TILES &&
+                    cn(PHONE_STRIP_HIDE, 'max-sm:[&>*:nth-child(n+3)]:border-b-0'),
                 )}
-                /*
+              >
+                {/*
                  * Exact divider math for SIX tiles at 2 / 3 / 6 columns. A cell may
                  * never draw a hairline into empty space or lose the rule that separates
                  * it from the next row (ui-standard, operational metric surfaces):
@@ -4574,16 +4595,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
                  * `:not(:nth-child(6n))` is strictly required. (jsdom's nwsapi THROWS on
                  * `:not(:nth-child(3n))`; harmless here, but a future test that queries with
                  * that selector will error rather than fail.)
-                 */
-                itemClassName={cn(
-                  // Two columns (below `md`): a column rule on every odd cell, no row rule
-                  // on the last row (cells 5 and 6).
-                  'h-full min-w-0 border-b border-r border-border/70 [&:nth-child(2n)]:border-r-0 [&:nth-child(n+5)]:border-b-0',
-                  'md:[&:nth-child(2n):not(:nth-child(3n))]:border-r md:[&:nth-child(3n)]:border-r-0 md:[&:nth-child(n+4)]:border-b-0',
-                  'xl:border-b-0 xl:[&:nth-child(3n):not(:nth-child(6n))]:border-r',
-                  'xl:[border-image:var(--panel-inset-rule)_0_1_0_0]',
-                )}
-              >
+                 */}
                 {kpis.map((kpi, index) => {
                   const tile = (
                     <KpiTile
@@ -4591,14 +4603,16 @@ export default function Overview({ onNavigate }: OverviewProps) {
                       label={kpi.label}
                       // A loading tile is not yet the figure: its own test id until the data lands.
                       testId={firstLoading ? `${kpi.testId}-loading` : kpi.testId}
-                      // A first load shows a loading numeral and "Loading" in every tile
-                      // (Round 19 UIX 5.2), so the strip never waits for its data.
-                      value={firstLoading ? <LoadingNumeral /> : kpi.value}
+                      // A first load (Round 21, UIL L5) draws each tile's static numeral
+                      // bar and keeps its caption line; the strip says "Loading figures"
+                      // once, so no tile repeats "Loading".
+                      loading={firstLoading || Boolean(kpi.loading)}
+                      value={kpi.value}
                       // The scale context rides on its OWN line under the numeral, never
                       // beside it (flex shrank the numeral first: "72%" read as "7…").
-                      context={firstLoading ? undefined : kpi.context}
-                      sub={firstLoading ? 'Loading' : kpi.sub}
-                      bound={firstLoading ? undefined : kpi.bound}
+                      context={kpi.context}
+                      sub={kpi.sub}
+                      bound={kpi.bound}
                       help={kpi.help}
                       askTopic={kpiTopic(kpi.testId)}
                       onHelpOpenChange={onHelpOpenChange(kpi.testId)}
@@ -4622,7 +4636,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
                       roll={rollKpis}
                       pending={postureStale}
                       goodDirection={kpi.goodDirection}
-                      countTo={postureStale || firstLoading ? undefined : kpi.countTo}
+                      countTo={postureStale ? undefined : kpi.countTo}
                       format={kpi.format}
                       formatCompact={fmtSnapshotCenter}
                       onClick={() => toggleKpiPanel(kpi.testId)}
@@ -4653,9 +4667,8 @@ export default function Overview({ onNavigate }: OverviewProps) {
                   // either alone, and the focus return would otherwise pop one back open).
                   const formula = kpi.drilldown.explanation?.summary;
                   // A loading tile (Round 19 UIX 5.2) has no trend or arithmetic to preview.
-                  return !firstLoading && (kpi.trend || formula) ? (
+                  const cell = !firstLoading && (kpi.trend || formula) ? (
                     <MetricHoverTrend
-                      key={kpi.testId}
                       {...(kpi.trend ?? { metric: kpi.label, points: undefined, windowLabel: '' })}
                       showTrend={Boolean(kpi.trend)}
                       preview={{
@@ -4676,12 +4689,18 @@ export default function Overview({ onNavigate }: OverviewProps) {
                       {tile}
                     </MetricHoverTrend>
                   ) : (
-                    <React.Fragment key={kpi.testId}>{tile}</React.Fragment>
+                    tile
+                  );
+                  // Each tile keeps its cell wrapper (the divider rules count these cells).
+                  return (
+                    <div key={kpi.testId} className={KPI_CELL}>
+                      {cell}
+                    </div>
                   );
                 })}
-              </Stagger>
+              </div>
 
-              {kpis.length > PHONE_KPI_COUNT ? (
+              {kpis.length > PHONE_STRIP_TILES ? (
                 // Below 640px only: the strip's first four tiles, then this button (a normal
                 // tab stop after the strip; not remembered).
                 <Button
@@ -4692,9 +4711,10 @@ export default function Overview({ onNavigate }: OverviewProps) {
                   aria-expanded={phoneKpisOpen}
                   aria-controls={KPI_STRIP_ID}
                   data-testid="kpi-strip-more"
+                  data-kpi-strip-more=""
                   onClick={() => setPhoneKpisOpen((open) => !open)}
                 >
-                  {phoneKpisOpen ? 'Show fewer figures' : `Show all figures (${kpis.length})`}
+                  {phoneKpisOpen ? SHOW_FEWER_FIGURES : SHOW_ALL_FIGURES(kpis.length)}
                 </Button>
               ) : null}
 
@@ -4729,23 +4749,24 @@ export default function Overview({ onNavigate }: OverviewProps) {
           )}
 
           {firstLoading ? (
-            // The first load (Round 19 UIX 5.2): the two rows' frames, each with its own
-            // delayed loader, where the flow and the cases will be.
+            // The first load (Round 19 UIX 5.2): the two rows' frames where the flow and the
+            // cases will be. Round 21 (UIL L1, L3): each frame is a region of the page's one
+            // wait, so the ring sits on the first and the four land together.
             <div className={cn('flex min-w-0 flex-col', PANEL_GAP)} data-testid="overview-loading-frames">
               <div className={cn('grid min-w-0 items-stretch xl:grid-cols-12', PANEL_GAP)}>
                 <div className={cn('min-w-0 xl:col-span-8', PANEL, PANEL_PADDING)}>
-                  <DelayedLoadingState label="Loading the alert flow" layout="panel" />
+                  <RegionLoadingState page="overview" label="Loading the alert flow" layout="panel" />
                 </div>
                 <div className={cn('min-w-0 xl:col-span-4', PANEL, PANEL_PADDING)}>
-                  <DelayedLoadingState label="Loading Human vs AI" layout="panel" />
+                  <RegionLoadingState page="overview" label="Loading Human vs AI" layout="panel" />
                 </div>
               </div>
               <div className={cn('grid min-w-0 items-stretch xl:grid-cols-12', PANEL_GAP)}>
                 <div className={cn('min-w-0 xl:col-span-8', PANEL, PANEL_PADDING)}>
-                  <DelayedLoadingState label="Loading cases and response" layout="panel" />
+                  <RegionLoadingState page="overview" label="Loading cases and response" layout="panel" />
                 </div>
                 <div className={cn('min-w-0 xl:col-span-4', PANEL, PANEL_PADDING)}>
-                  <DelayedLoadingState label="Loading the latest cases" layout="panel" />
+                  <RegionLoadingState page="overview" label="Loading the latest cases" layout="panel" />
                 </div>
               </div>
             </div>

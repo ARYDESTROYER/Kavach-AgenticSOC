@@ -1,0 +1,3461 @@
+# Round 21 integration: review, fix tracks, merge and gates
+
+The integration package (INT) reviewed the round tree after wave 3 (`30560754`), ruled on what it
+found (SIGNOFF I1 to I10, recorded in `f408c29e`), fixed the confirmed findings in four tracks,
+each checked by an adversarial verifier and fixed again where the verifier found more, and merged
+the four tracks into `claude/round21` from `f408c29e`. The merged head is `89b8aeba`; this note
+and the ledger row are the records commit after it, which changes no code.
+
+## 1. The review
+
+Eight lenses read the round tree, each with an adversarial verifier that tried to refute every
+finding: contract, safety, security, experience, performance, tests, records and seams. They
+reported 22 findings: **20 confirmed** (4 major, 16 minor) and **2 refuted** (SEAM-1, REC-3). The
+severity is the verifier's: the finder rated SEAM-1 and SEAM-2 major, and the verifier rated both
+minor (SEAM-2 confirmed with a narrower defect than claimed).
+
+| Id | Lens | Severity | Finding | Verdict | Track |
+|---|---|---|---|---|---|
+| CON-1 | contract | major | The preset severity value maps read one band higher on the product's severity ladder than the Add source preview and the Help Center said, so a vendor Medium fired the default routing severity signal | confirmed | sev |
+| CON-2 | contract | minor | The Help Center said an Applies when rule is an exact rule value, though Rules also matches `pattern:` entries | confirmed | docs |
+| CON-3 | contract | minor | The upgrade page described this build as 0.2.1 and had no 0.2.2 section | confirmed | docs |
+| CON-4 | contract | minor | The Console and two Help Center pages described choosing another selection method, which the API refuses under W19 | confirmed | console, docs |
+| SAFE-1 | safety | major | A push source holding a preset's severity values still accepted a severity ladder maximum, applied after the values, so every event read Critical | confirmed | sev |
+| SEC-1 | security | minor | "Nothing a tour does calls a model or reads a log source" was false for the Triage a case tour | confirmed | docs |
+| EXP-1 | experience | minor | A key guide on a source page's Configuration tab added an axe heading-order violation | confirmed | console |
+| EXP-2 | experience | minor | A source page opened by its address showed chained loaders with an empty gap | confirmed | console |
+| EXP-3 | experience | minor | Settings and the Help Center described choosing, saving and tuning another method as possible now | confirmed | console, docs |
+| EXP-4 | experience | minor | In forced colours nothing marked the open case in the Case Manager queue (predates Round 21) | confirmed | console |
+| PERF-1 | performance | major | Push normalisation built every OCSF event of a payload before any `RawEvent` | confirmed | ingest |
+| TST-1 | tests | minor | No test ran the A2 poll bound seam `_poll_until_ms()` with its real value | confirmed | ingest |
+| TST-2 | tests | minor | No test pinned the shipped `COUNT_ON_POLL = True` | confirmed | ingest |
+| TST-3 | tests | minor | W10's first-step guarantee was not held by any test; the chat tour's first anchor waited for the chat layout | confirmed | console |
+| TST-4 | tests | minor | Skips keyed on a staged package's files were still in the merged tree | confirmed | sev |
+| REC-1 | records | major | Pages said the preset maps put vendor levels on the same named levels, and "so High reads as High" | confirmed | sev |
+| REC-2 | records | minor | The Settings card and two Help Center pages described choosing another method | confirmed | console, docs |
+| REC-3 | records | minor | The research folder's README does not index the folder | refuted (I10) | none |
+| REC-4 | records | minor | Pages outside the release records still named 0.2.1 as the source version | confirmed | docs |
+| REC-5 | records | minor | "The offer's showings are not recorded" and "nothing else a tour does is stored" were false | confirmed | docs |
+| SEAM-1 | seams | minor | The held-back count was said not to be data stream aware | refuted | ingest (docstring) |
+| SEAM-2 | seams | minor | Test connection's C24 counted a different set of events from the held-back count it is meant to match | confirmed | ingest |
+
+**Refuted.** SEAM-1: the held-back count uses the poll's own ownership rule, so on a data stream it
+reports what each feed's poll reads; only the `_count_future` docstring was wrong, and the ingest
+track corrected it. REC-3: `docs/research/` is outside the Help Center (`exclude_docs`), the README
+says the round's records join it as they are written, and indexing it is the records package's
+work (I10).
+
+## 2. Rulings
+
+The rulings are in `SIGNOFF.md`, "Integration rulings (2026-12-24)". In short:
+
+| Id | Ruling |
+|---|---|
+| I1 | Severity values (CON-1, SAFE-1, REC-1): the four preset maps are re-based so each vendor level reads as the band of its own name; the parse preview shows that band; a source never holds both severity values and a ladder maximum (`422 source_severity_map_invalid` on create, update, `PUT /api/settings` and the parse preview; the Configuration tab disables the ladder field beside values); the pages say what is read, including that a mapped value never reads Informational. S20 stays in ROADMAP |
+| I2 | PERF-1: one pass per record through a private generator; `normalise_ocsf` still returns a list; a test holds at most two OCSF events alive |
+| I3 | SEAM-2: C24 counts what polling holds back, under the poll's ownership rule; SEAM-1 refuted, its docstring corrected |
+| I4 | CON-4, EXP-3, REC-2: the trial-ending sentence and the Demo notice only while another method can be chosen; otherwise Rules is the only method and Compare methods shows the others; the Help Center qualifies the same sentences; both strings join the RBS AS-BUILT section 39 list |
+| I5 | TST-3: the chat tour's first step resolves while the chat layout is pending, with a rendered test on each first-step page |
+| I6 | EXP-4 fixed although it predates Round 21; EXP-1 and EXP-2 as their verifiers describe; W22's Notifications popover in the same track |
+| I7 | CON-2, CON-3, REC-4 (with a version guard), SEC-1 and REC-5 in one docs track |
+| I8 | TST-1, TST-2 and TST-4 as their verifiers describe |
+| I9 | Only the merge step regenerates the knowledge corpus, the Console map and the generated types |
+| I10 | REC-3 refuted as a release defect; REC indexes the research folder's README |
+
+## 3. The four fix tracks
+
+Each track worked in its own worktree from `f408c29e`, ran a first fix round, was checked by an
+adversarial verifier, ran a second round on what the verifier found, and was checked again.
+
+### Ingest (`r21/int-ingest`, head `d4ce9265`)
+
+| Commit | Subject |
+|---|---|
+| `57acc7eb` | PERF-1: normalise each pushed record into its event in one pass |
+| `03706bc1` | SEAM-2: C24 counts what polling holds back |
+| `1f12257e` | SEAM-1 (refuted): the held-back count docstring names the poll's rule |
+| `16d4cfed` | TST-1: pin the real poll bound at this server's present |
+| `54234fb2` | TST-2: pin the shipped held-back count default |
+| `0232b78c` | FIX AS-BUILT: integration fixes PERF-1, SEAM-2, SEAM-1, TST-1, TST-2 |
+| `9fcc6598` | V-INGEST-1: C24 says what it could not count, never a flat 0 |
+| `6d231018` | V-INGEST-2: C8's pointer says what Future-dated events counts |
+| `09825060` | V-INGEST-3: the Help Center qualifies the carve-out on data streams |
+| `d4ce9265` | FIX AS-BUILT: second round of integration fixes V-INGEST-1 to V-INGEST-3 |
+
+The first verifier marked PERF-1, SEAM-2, SEAM-1, TST-1 and TST-2 fixed and found three new minor
+problems, all fixed in the second round with a test that fails before each: C24's overflow branch
+said "more than one count reads" and the Console drew a flat 0 under it (V-INGEST-1); C8 pointed to
+a check that can pass on the same data (V-INGEST-2); two Help Center pages said a carve-out is
+never counted, which is not true on a data stream (V-INGEST-3). PERF-1's figures (a 10,000 record
+payload about 0.8 s against 0.42 s, byte-identical output) and the per-finding detail are in
+`FIX/AS-BUILT.md` section 6. The second verification ran on `d4ce9265` (its scratch folder,
+`verify-ingest-2`, holds its before and after runs over 26 test files) and the workflow released the
+track for this merge.
+
+**Second verifier, in its own words, shortened** (on `d4ce9265`): PERF-1, SEAM-2, SEAM-1, TST-1,
+TST-2, V-INGEST-1, V-INGEST-2 and V-INGEST-3 **fixed**.
+
+* PERF-1: `_normalise_records` reads the private generator `_iter_normalised`, and the public
+  `normalise_ocsf` still returns a list; pointed back at `normalise_ocsf` in a scratch copy, the
+  liveness test fails on `peak <= 2`. `model_dump(mode=json)` of 3,000 RawEvents and 300
+  `normalise_ocsf` pairs from `f408c29e` and from the head are byte-identical, and at 10,000 records
+  a record took 70 to 73 microseconds before and 40 to 49 after (best of 5, run twice).
+* SEAM-2: the profile's `future` aggregation is the poll's own read (`future_dated_query` over the
+  feed's preferences and query, buckets kept per index, the total summed over distinct indices,
+  `at_least` from `sum_other_doc_count`). With `source_test.py` at `f408c29e`, 8 of the 14 C24 and
+  C8 tests fail; dropping the ownership filter, the scope filter, the index-once total or
+  `at_least` each fails a test; the seeded Demo pin still passes.
+* SEAM-1: the `_count_future` docstring matches a fake client that expands a stream pattern to its
+  backing indices (the poll counts logs 9 and logs-alerts 3 on the three-feed fixture).
+* TST-1 and TST-2: the real poll bound moved 6 h, 30 s or 2 s later fails the first, and
+  `COUNT_ON_POLL = False` fails the second, which also asserts the fixture's patched value.
+* V-INGEST-1 to V-INGEST-3: each sentence reverted fails its test; with the `0232b78c`
+  `evidence.tsx` swapped in, the Console's "never says 0" case fails on "Events held back until
+  their time: 0".
+* Its tests: the three touched files 154 passed, a 26 file ingest set 501 passed, the sources
+  Vitest folder with six copy guards 284 of 284; tsc, eslint, ruff, `check_docs` (103 pages) and
+  the dash and spine checks clean; the knowledge corpus stale only from the docs, as I9 expects.
+* New, both minor:
+  * **V-INGEST-4** (`docs/sources/pull.md`, Polling and cursors): the page says the check counts
+    "each index once and the same events as the source page's held-back count", but on a data
+    stream with overlapping feeds the totals differ. On the three-feed fixture over
+    `.ds-logs-{events,alerts,noisy}-default` backing indices holding 2, 3 and 4 future events, C24
+    reads logs 9 and logs-alerts 3 with a total of 9, while the source page's About panel, which
+    sums the per-feed counts (`heldBackTotal` in `sources/status.ts`), reads 12. Per feed the two
+    agree, and on plain indices the totals are equal. Its fix: say the check counts, for each feed,
+    the same events as the held-back count and that its total counts each index once; on a data
+    stream a stream two feeds read is counted under both, so the feeds' counts and the source
+    page's total can be higher than the check's total.
+  * **V-INGEST-5** (`engine/source_test.py`, C8's info sentence): "Future-dated events counts the
+    ones polling holds back" uses the check's title as a bare singular subject; its fix is "The
+    Future-dated events check counts the ones polling holds back", with the two pins updated.
+* **What became of them:** neither reached the merge step, section 8 or a ruling, so neither was
+  fixed. On `848b3b13` both read as the verifier found them (`docs/sources/pull.md` line 128,
+  `engine/source_test.py` line 2283). Open (section 17.9).
+
+### Severity (`r21/int-sev`, head `07d12291`)
+
+| Commit | Subject |
+|---|---|
+| `b598c805` | CON-1, REC-1: preset severity values read as the band of their own name |
+| `f12bbe45` | CON-1, REC-1: Check the mapping names the band the queue shows |
+| `86e90db0` | SAFE-1: a source never holds severity values and a ladder maximum |
+| `cf6259cd` | CON-1, SAFE-1, REC-1: the pages say what a severity reads as |
+| `53ae3a5a` | TST-4: the merged waves' presence-keyed skips become assertions |
+| `9254395a` | NP-1: a source saved with both is left as it is until a save changes either |
+| `f56183bf` | NP-3: the CEF scale calls 9 and 10 Very-High, the product reads them Critical |
+| `07d12291` | NP-1, NP-2, NP-3: the pages say a source saved with both is left as it is |
+
+The first verifier marked CON-1, SAFE-1, REC-1 and TST-4 fixed and confirmed three new problems:
+the strict never-both rule blocked every save, toggle and preview of a source that already held
+both, which a rollback to 0.2.0 can write (NP-1); pages outside the track disagreed with the new
+API (NP-2); the Check Point warning gave the product's word to the CEF scale (NP-3). The second
+verifier, on `07d12291`, marked CON-1, SAFE-1, REC-1, TST-4, NP-1 and NP-3 fixed and NP-2 partly
+fixed (its two pages outside the track's files were left for the merge step, which fixed them in
+`a82d9b16`, section 5), and found two new minor problems: NEW-1 (the Console's held-both sentence
+after the ladder is cleared and retyped) and NEW-2 (the 422 row read as refusing a clear). NEW-2 is
+fixed in `a82d9b16`; NEW-1 is open (section 8). Detail is in `SRC/AS-BUILT.md` section 8.
+
+### Docs (`r21/int-docs`, head `52c3b648`)
+
+| Commit | Subject |
+|---|---|
+| `bcf87297` | CON-2: document rule name patterns and the validation warnings |
+| `1dffbdde` | CON-4, EXP-3, REC-2 (I4): qualify the change of method in the Help Center |
+| `762ce841` | SEC-1, REC-5: say what a tour saves and what the pages it opens read |
+| `cdba6ffb` | REC-4: name 0.2.2 where the pages name the source version, with a guard |
+| `884a7a79` | CON-3: the upgrade page's 0.2.2 section and rollback note |
+| `33fa4f08` | V-DOCS-2 (CON-2, EXP-3 follow-up): the startup log count and the similarity fields |
+| `2b416212` | SEC-1 follow-up: name the Search logs tour and the sources condition on the events read |
+| `52c3b648` | REC-4, V-DOCS-1: name 0.2.2 in the remaining source version sentences, with a shape guard |
+
+The first verifier found two new problems (V-DOCS-1, source version sentences the first guard
+missed; V-DOCS-2, the pattern section's startup log count and the similarity fields) and a SEC-1
+follow-up (the Search logs tour and the `sources:read` condition on the events read), fixed in the
+second round. The docs tests live in `backend/tests/test_round21_help_center_docs.py` (each page
+read against the code that decides it) and `backend/tests/test_release_version_guards.py`. The
+second verification ran on `52c3b648` and the track was released for this merge.
+
+**Second verifier, in its own words, shortened** (on `52c3b648`): CON-2, CON-3, SEC-1, REC-5,
+CON-4, EXP-3, REC-2 and V-DOCS-2 **fixed**; REC-4 and V-DOCS-1 **partly**.
+
+* CON-2 and V-DOCS-2: each claim of the Rule name patterns section holds against
+  `runbook_model.py`, `runbook_match.py` and `runbook_select.py` (the lower case prefix, `*` and `?`
+  with case ignored, the first 512 characters, the bounds, 20 patterns, a startup log that counts
+  only the patterns outside the bounds); the two tests fail with the `884a7a79` pages and pass at
+  the head.
+* CON-3: the upgrade page's 0.2.2 sections hold against the constants, `es/indices.py`,
+  `stores/cases.py`, the abuse.ch dates, `read_support` `not_yet` and the rollback lane's Round 21
+  checks; every anchor exists, and the strict MkDocs bundle builds.
+* SEC-1 and REC-5: the tours pages say a tour calls no model and sends no query of its own, name
+  the **Search logs** tour and the `sources:read` condition on the events read, and say what the
+  offer saves without an audit row, matching the code and `routes_prefs._AUDITED_MISC_KEYS`.
+* CON-4, EXP-3 and REC-2, the Help Center half: every sentence on the trial-ending save and the
+  Demo session starts "Once a method other than the one in use can be chosen", and the pages say
+  that while Rules is the only method no save changes it, matching
+  `RUNBOOK_SELECTION_AVAILABLE_MODES == ('rules',)`; each field's bracket matches `fieldsFor`.
+* REC-4 and V-DOCS-1, partly: every line the findings named now names 0.2.2 and is guarded (with
+  the `884a7a79` pages 17 guard tests fail; at the head 121 pass, on a merged tree of the four
+  tracks too), but two candidate promotion sentences on `docs/operations/upgrades.md` still name
+  0.2.1 and the shape scan cannot catch them: line 92 ("Tag the accepted `main` commit `v0.2.1`")
+  and lines 117 to 118 ("Promoting `0.2.1` from Testing to Stable").
+* Its tests: the two docs test files 141 passed (20 failed with the `884a7a79` pages), the same on
+  a merged tree of the four tracks; 16 docs reading files 494 passed and 21 record and contract
+  files 479 passed with 7 skipped; `check_docs` (103 pages), `check_version`, ruff, the strict
+  MkDocs bundle and the dash and spine checks clean; the knowledge corpus stale only from this
+  track's pages (I9).
+* New, all minor:
+  * **V2-DOCS-1** (`docs/operations/upgrades.md`): the two sentences above.
+  * **V2-DOCS-2** (`docs/reference/compatibility.md`, from before Round 21, Round 19 D37): the page
+    the track stamps "application **0.2.2**" says a PostgreSQL deployment can read
+    Elasticsearch, OpenSearch and Wazuh and that version 0.2 implements three pull connectors,
+    against the track's own upgrade bullet, the support matrix and `read_support="not_yet"` in
+    `connectors/opensearch.py` and `connectors/wazuh.py`.
+  * **V2-DOCS-3** (outside the track): `INSTALL.md`, `README.md` and `docs/HANDOFF.md` give 0.2.1
+    as the version of this source: the release badge example, and in `INSTALL.md` a Compose
+    excerpt defaulting to `0.2.1`, where `deploy/docker-compose.tlsoc.yml` defaults to 0.2.2.
+* **What became of them:** none reached the merge step, section 8 or a ruling. On `848b3b13` the
+  `upgrades.md` and `compatibility.md` lines read as the verifier found them, and so do
+  `INSTALL.md` (lines 685, 1216 and 1220) and `README.md` (line 651); the `docs/HANDOFF.md` badge
+  line moved to 0.2.2 in this records step. Open (section 17.9).
+
+### Console (`r21/int-console`, head `74e55f4b`)
+
+| Commit | Subject |
+|---|---|
+| `4e8cf632` | Settings says Rules is the only method while nothing else can be chosen (CON-4, EXP-3, REC-2, I4) |
+| `56b9c691` | A source field's key guide is titled one level under its section (EXP-1, I6) |
+| `ccd2db89` | A source page opened by its address is one wait with one ring (EXP-2, I6) |
+| `96749f36` | The open Case Manager row keeps its edge in forced colours (EXP-4, I6) |
+| `42e07b0e` | Name the bell's job progress bars and give its popover a heading (W22, I6) |
+| `ae8a8aef` | The chat tour's first step resolves while the chat layout is pending (TST-3, I5) |
+| `ab87752d` | Entry ledger: the INT console track adds 41 B, all W22's (W22) |
+| `74e55f4b` | The chat tour opens on the conversation, then rings the composer (V-CON-1, I5) |
+
+The first verifier found one new problem, V-CON-1: the first TST-3 fix moved **Ask in plain
+language** onto the title band with its copy unchanged, so the card asked a person to type while
+the ring sat on the title and no step rang the composer. The second round split the step: **This
+conversation** on the title band first, then **Ask in plain language** on the composer, with a
+rendered case that fails on the earlier tree. The second verification ran on `74e55f4b` (its
+scratch folder, `verify-console-2`, holds checks of the bell, the open row in forced colours, the
+Settings cards, the source page and the chat tour at 1440 and 390 in both themes) and the track was
+released for this merge.
+Detail is in `TOUR/AS-BUILT.md` "Integration fixes" and `RBS/AS-BUILT.md` section 39.
+
+**Second verifier, in its own words, shortened** (on `74e55f4b`): CON-4, EXP-3, REC-2, EXP-1,
+EXP-2, EXP-4, TST-3, W22 and V-CON-1 **fixed**; V-CON-2 **not fixed**.
+
+* Each fix was reverted in place and restored: SelectionCards with method-words (3 fail),
+  `fields.tsx` (2), `Sources.tsx` (1), `SourcePage.tsx` (1), `CaseManager.tsx` (1),
+  `NotificationBell.tsx` (3), V-CON-1's `chat.ts` and `Composer.tsx` back to `ae8a8aef` (1) and
+  TST-3's `chat.ts` and `ThreadToolbar.tsx` back to `f408c29e` (2); all pass again once restored.
+* In its own seeded Demo, both themes: the selection card shows the single-method line and no
+  Demo notice, axe 0; the source's Configuration tab with both key guides open reads H1, H2
+  Display, H2 Connection, H3, H3, H2 Feeds, heading order 0; the open row in forced colours is a
+  4 px Highlight bar; the bell's job bars are named and axe reads 0 on three pages; the source page
+  wait has 0 blank frames; the chat tour's step 1 shows while the layout is pending at 1440 and
+  390, and with Next pressed while pending, step 2 rings the composer from its first frame.
+* Its tests: the 9 new and changed files 97 of 97; the strict runner over 97 files, 1,123 passed,
+  no stderr; tsc, eslint and ruff clean; a stamped build with the entry chunk at 310,261 B (+41 B,
+  inside W22's 96 B), TourHost at 40,801 B, and bundle-first-paint 43 of 43.
+* **V-CON-2**, not fixed, from before this work: with both guides open on the Demo Elasticsearch
+  source's Configuration tab, axe reports `landmark-unique` on the two `Pictures` regions of
+  `KeyGuidePanel.tsx`, in light and dark. The file is outside the track; its fix is a unique name
+  for each viewer region (for example labelled by the guide's heading) and an axe test with two
+  guides open, or a ROADMAP or known limitations entry.
+* New, minor: **V2-CON-1**: the V-CON-1 split grows the lazy TourHost chunk to 40,801 B, 175 B
+  over the 40,626 B SIGNOFF W21 accepted, so REC should record 40,801 B.
+* **What became of them:** V2-CON-1 is done: the known limitation "Guided tours have bounds" and
+  the ROADMAP tours line name 40,801 B. V-CON-2 reached neither the merge step, section 8 nor a
+  ruling, and is in neither the known limitations nor the ROADMAP; on `848b3b13`
+  `KeyGuidePanel.tsx` still names every viewer region `Pictures`. The browser rechecks' key guide
+  checks (sections 10.3, 12.2 and 14.2) run axe with the WCAG rule sets only, and `landmark-unique`
+  is a best-practice rule, so their 22 of 22 does not cover it. Open (section 17.9).
+
+The step that started this merge received the severity track's fix report and second verdict in
+full, and the ingest track's fix report without its second verdict; the docs and console summaries
+reached it only as their branches, records and scratch folders, so the first paragraph after each
+of those three tracks' tables is taken from those. REC copied the three second verdicts from the
+workflow record of the integration fix tracks on 2026-12-26 (I45): the paragraphs headed "Second
+verifier, in its own words" are the verifiers' own readings, shortened, with their scratch
+locations left out. Of the problems they name, only V2-CON-1 was recorded since; V-INGEST-4,
+V-INGEST-5, V2-DOCS-1 to V2-DOCS-3 and V-CON-2 reached no ruling and are listed as open in section
+17.9.
+
+## 4. Merge order and conflicts
+
+Each track merged with `git merge --no-ff` in the order the task sets, one merge commit each:
+
+| Step | Track | Branch head | Merge commit | Conflicts |
+|---|---|---|---|---|
+| 1 | ingest | `d4ce9265` | `b7b6a7bc` | none |
+| 2 | severity | `07d12291` | `801e494f` | none |
+| 3 | docs | `52c3b648` | `bf001327` | none (`docs/reference/api.md` merged automatically) |
+| 4 | console | `74e55f4b` | `bfaa69e1` | none |
+
+No textual conflict arose. Files two tracks touch were read after the merge:
+
+* **`docs/reference/api.md`** (severity, docs). The severity track's `422
+  source_severity_map_invalid` row and the docs track's version sentences and `POST
+  /api/runbooks/validate` warnings row are all in the merged file.
+* **`docs/USAGE.md`** (docs) and the severity API. The docs track changed only the tours paragraph
+  and the health example's version; the ladder advice the severity track handed on (NP-2) still
+  said "any source", which section 5 fixes.
+* **`docs/research/2026-12-round21/ENTRY-LEDGER.md`** (console). Only the console track added a row.
+* **`webui/src/soc/sources/sections/`** (severity `OtherSections.tsx`, console `fields.tsx`):
+  different files, and `src/soc/sources` passes in the strict suite.
+
+After the merges the generators ran from the round worktree:
+
+| Generator | Result | Commit |
+|---|---|---|
+| `scripts/build_app_knowledge.py` | 13 chunks added and 18 changed, 1,562 chunks (1,549 on wave 3); `--check` current | `b3afd4da` |
+| `npm run gen:console-map` | no change | none |
+| `npm run gen:types` (the generator `check:types` names) | no change, 358 paths | none |
+| `scripts/build_release_notes.py --check` | current, newest update `0.2.2.2026-12` | none |
+
+The generator ran again after the seam fix in `a82d9b16` and changed nothing: `docs/USAGE.md` is
+outside the Help Center, and the two API reference rows it changed are not in the corpus.
+
+## 5. Seams fixed on the merged tree
+
+Two seams, each in its own commit with a test that fails before it.
+
+* **`a82d9b16`, the pages the docs track owns say what the severity API does** (NP-2's two
+  leftovers, which the severity track handed to the merge step, and NEW-2). The API reference's
+  parse preview row now names each event's `level`, the band Logs and Case Manager show; the usage
+  guide's ladder advice is for "any source without severity values", says "Declare it whenever
+  such a source does not rate severity on 0 to 100", and says a source with severity values takes
+  no ladder maximum, with the refusal and a link to Severity values; the 422 row says a change is
+  refused only "and it would still hold both", and that clearing either one is accepted. New
+  `backend/tests/test_round21_int_seams.py` reads each page against the code (the preview's
+  `level`, the refusal code, and the refusal function accepting both clears): 3 failed with the two
+  pages at their merged copy, 3 passed after; with the docs, release-version, upsert and preview
+  tests, 193 passed.
+* **`89b8aeba`, the Runbooks settings axe case waits for its lazy rows.** The first `npm run
+  test:strict` on the merged head (`a82d9b16`, run beside the backend suite) passed every case and
+  failed the zero stderr rule: six React warnings ("A suspended resource finished loading inside a
+  test, but the event was not wrapped in act") in `pages/settings/__tests__/runbooks.test.tsx`, the
+  case that runs axe. How a runbook is chosen is its own lazy chunk (RBS, `runbooks-selection`);
+  the case ran axe while the chunk was still pending, so under load it landed during axe's wait,
+  outside act, and axe read the hidden loading frame instead of the rows. The case now waits for
+  the frame to go inside Testing Library's async wrapper, where React's act environment is off,
+  before it reads the text and runs axe. A probe asserting the frame is gone when axe runs fails on
+  the old case and passes on the new one. The warning did not recur in isolation (six runs under
+  three busy cores, and module delays of 5 to 1,200 ms), so the second full strict run is the
+  evidence: zero stderr.
+
+The console track's own full strict run (in `int/console/strict.log`, 973 files at the time) once
+showed a different load-only act warning, from a Radix select in
+`pages/casedetail/reads/__tests__/InvestigationReads.test.tsx`. It did not appear in either full run
+on the merged head; it is recorded in section 8.
+
+## 6. Gates on the merged head
+
+Every gate below ran on `89b8aeba`, the merged head; this note's commit after it changes no code.
+The stamped build and the second strict run were made on `89b8aeba` itself. Lint, the design gates,
+`check:types` and `docs:check` first ran on `a82d9b16` and were run again on `89b8aeba`, since its
+one Console test is a file eslint reads; both runs passed with the same figures. A first full
+backend run on `a82d9b16`, beside the Console build and the first strict run, stopped at 89 percent
+when the session was interrupted, with nothing failed or errored up to that point; the full suite
+then ran again on `89b8aeba`, beside the shorter checks in this table but not the build or a strict
+run.
+
+| Gate | Result |
+|---|---|
+| Backend, `pytest -q` with the proxy and AWS variables unset | 18,857 collected: 18,815 passed, 42 skipped, 0 failed, 0 errors, exit 0 (05:12 to 05:56 UTC); 114 more collected than wave 3's 18,743, with the same 42 skips. The project's `addopts` already holds `-q`, so the run was `-qq` and printed no counts line: the figures are counted from its progress lines and the total matches `--collect-only` |
+| Runbook selection gate (`test_runbook_selection_gate.py`, the ten `test_round21_selection_*` files and `test_runbook_selection_verdict_pressure.py`) | 12 files, 707 passed, as on wave 3 |
+| Ruff fatal set (`E9,F63,F7,F82`) over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`, `scripts` | clean (ruff 0.16.9) |
+| Rollback lane unit tests (`python -m unittest scripts.test_rollback_lane` from the root) | 64 passed with the backend interpreter, which CI matches by installing `backend/requirements.txt` first; the system `python3` has no `pydantic`, so three cases error there and 21 skip, as before |
+| `npm run build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, `89b8aebaebb15f7e0d5c37649657f5e9ce3ae63a`, `2026-12-24T04:54:17Z`) | clean, 3,907 modules, no warnings |
+| `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` | 43 of 43 |
+| `npm run test:strict` (stamped build in place) | 1,078 files, 12,950 passed, 1 skipped, 0 failed, nothing on stderr (the first run, before `89b8aeba`, had the same counts and failed the stderr rule) |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run gates` | all passed: 37 tokens, contrast on 430 axes in both themes, no new arbitrary text size or raw hex, chart ramps separable for 3 dichromacies, 365 login accent composites |
+| `npm run check:types` | no drift (358 paths) |
+| `npm run docs:check` | consistent, app 0.2.2, docs 0.2 |
+| `scripts/check_version.py` | consistent, app 0.2.2, docs 0.2 |
+| `scripts/check_docs.py` | passed, 103 public pages |
+| `scripts/check_ci_contract.py` | passed, 3 workflows, 3 shipping Dockerfiles |
+| `build_app_knowledge.py --check` | current, 1,562 chunks, with five breadcrumb warnings (listed below the table) |
+| `build_release_notes.py --check` | current, 4 releases, newest update `0.2.2.2026-12` (REC replaces the placeholder) |
+| `build_key_guides.py --check` | current, 12 ready guides, 2 held, 30 drawings |
+| `build_hunt_usecases.py --check` | current, 18 use cases |
+| Dash check on every line added since `dfbcd6bf` (and since `f408c29e`), images left out | 0 em or en dashes |
+| Spine check against `dfbcd6bf` (`engine/case_manager.py`, `engine/risk.py`, `engine/signatures.py`) | no change |
+
+**The five breadcrumb warnings** (reconciled by REC under I16: this row first named only the
+fifth). Each is a "resolved only to" warning, not an error: the breadcrumb's last part is a group,
+tab or control the Console map does not model, so the check links the chunk to the page or
+Settings section before it (`scripts/build_app_knowledge.py`, `resolve`, which tries shorter
+prefixes of at least two parts). REC ran the check again on `89b8aeba` and on the records head
+`bb070af5`, and both print the same five:
+
+| Page and section | Breadcrumb | Resolved only to |
+|---|---|---|
+| `automation/rules.md#analyst-rule-policies` | Settings → General → SLA, priority & suppression → Declared benign | `settings:case_policy` |
+| `intelligence/knowledge-memory.md#precedent-by-detection-rule` | Settings → Integrations → Knowledge & threat context → Analyst-confirmed precedent promotion | `settings:knowledge` |
+| `intelligence/mitre-threat-context.md#attck-mappings` | Analytics → Metrics → Posture | `page:metrics` |
+| `operations/troubleshooting.md#a-rule-keeps-routing-to-a-human-no-matter-how-many-cases-we-confirm` | Analytics → Agent effectiveness → Agent health → Precedent by rule | `page:effectiveness` |
+| `releases/known-limitations.md#a-chat-question-stops-reading-logs-at-its-read-limit` | Settings → General → Chat assistant → Log reads | `settings:chat_agent` |
+
+None comes from a Round 21 page. The base `dfbcd6bf` prints the same five and a sixth, the Log
+reads breadcrumb in `releases/0.2.1.md#compatibility-and-api-changes`: the corpus reads only the
+installed version's release page (`releases/{version}.md`), so that page left the corpus when the
+version moved to 0.2.2 and its warning went with it. Sections 11.4, 13.3, 13.4, 15.3 and 15.4
+name the same five.
+
+Not run here: the PostgreSQL acceptance lane, the rollback lane's scenarios, the image builds, the
+browser checks on the merged tree (the tracks and their verifiers ran theirs on their branches:
+the chat tour, the bell, the open row, the source page and the Settings cards in the seeded Demo at
+1440 and 390 in both themes) and the idle-machine timings. CI is the binding evidence for the
+first three.
+
+## 7. Entry chunk
+
+Stamped as CI builds it, with the full `npm run build`: **310,261 B** on `89b8aeba`, 8,725 B inside
+the 318,986 B budget and under the 400,000 B ceiling, 41 B more than wave 3's 310,220 B. All 41 B
+are the console track's W22 Notifications popover fix (each job bar named like its status, the
+popover title an h2), inside W22's 96 B; the ingest, severity and docs tracks and the two seam
+fixes add nothing to the entry. The first build, on `a82d9b16`, reported the same 310.18 kB entry
+from Vite with a stamp of the same length. The row is in
+`ENTRY-LEDGER.md`.
+
+## 8. Open items for REC
+
+### Left open by a verifier
+
+* **NEW-1 (severity, minor, Console).** In `webui/src/soc/sources/sections/OtherSections.tsx`, the
+  held-both state of the Severity section is latched for the section's life and survives a save
+  (`SourcePage` does not remount `ConfigurationTab`). After the held ladder is cleared, the empty
+  field still reads "Remove them to set one", and any value typed after that is labelled "An
+  earlier version saved this ladder maximum beside the severity values", though the person just
+  typed it; saving it is refused with `422 source_severity_map_invalid`. The verifier's fix: keep
+  the ladder value seen at mount, show the held sentence only while the draft equals it, say a
+  source with severity values takes no ladder maximum for any other value, and say an empty field
+  is as it should be; add a clear-then-type Vitest. Not fixed here (outside a merge seam); a fix
+  before release or a known limitation needs a ruling.
+* **NP-1's repair on load.** A source an earlier build, or 0.2.0 after a rollback, saved with both
+  severity values and a ladder maximum keeps reading Critical until someone clears either one; no
+  repair on load (in `config.py` or `ocsf/ecs.py`) drops the ladder while a usable map is present.
+  Recorded in `SRC/AS-BUILT.md` section 8 and `docs/sources/feeds-mapping.md`.
+
+### Known limitations to add or widen (`docs/releases/known-limitations.md`, Version 0.2.2)
+
+* A pushed event or a mapped severity value never reads Informational in this release: the lowest
+  it reads is Low (I1; the pages say so; storing the projected magnitude is S20).
+* A source saved with both severity values and a ladder maximum by an earlier build reads Critical
+  until a save clears one; other saves, toggles and the preview leave it as it is (NP-1).
+* With a ladder maximum of 10, CEF 7 and 8, High on the CEF scale, read Critical; the Check Point
+  preset reads its numbers by the CEF scale's names, so 9 and 10, Very-High on that scale, read
+  Critical (REC-1, NP-3; `docs/sources/feeds-mapping.md`, `docs/sources/presets.md`).
+* On a data stream, polling and C24 count an ignored feed's carve-out, because feeds are matched
+  against the backing index's own name; widen the existing limitation "A row's role comes from its
+  feed's index pattern" to say so (V-INGEST-3; `docs/sources/pull.md` links to it).
+* The source page's held-back row is drawn only when the poll counted more than 0, so the overflow
+  case (0 counted, `at_least` set) shows nothing there, while C24 says some may be held (ingest
+  track observation).
+* Rules is the only way a runbook is chosen (RBS AS-BUILT section 39, I4's strings in the list of
+  copy to change when a method ships).
+
+### ROADMAP
+
+* S20: store a push event's projected magnitude, so a mapped value can read Informational (I1).
+* The repair on load for a source holding both (NP-1), unless NEW-1's ruling takes it.
+* From wave 3, unchanged: the `suricata` rule id on the scanning runbook, the G1 exemption question
+  and a further independent holdout before any method other than Rules ships.
+
+### Records
+
+* Index the research folder's README (I10): SIGNOFF, WAVE1 to WAVE3, W3FIX, this note, the entry
+  ledger and the package folders.
+* Copy the ingest, docs and console second verifiers' verdicts from the workflow record (section 3).
+* Two load-only act warnings in the strict suite: the Runbooks settings axe case (fixed in
+  `89b8aeba`) and the Radix select in `InvestigationReads.test.tsx` (seen once on the console track,
+  not on the merged head). CI runs the same zero stderr rule.
+* Not run in INT: the PostgreSQL lane, the rollback scenarios, the image builds and browser checks
+  on the merged head.
+
+## 9. Lanes
+
+SIGNOFF W23 asks INT to run what wave 3 did not. These lanes ran on 2026-12-24 between 06:00 and
+06:13 UTC on the merged tree at `4fca531d`, which differs from the gated head `89b8aeba` only in
+this note and the ledger row. They used the backend interpreter (Python 3.11.18, `pip check`
+clean; it holds `requirements-dev.txt`, a superset of the production set the boot step installs)
+with the proxy and AWS variables unset. No lane exposed a defect, so this section changes no code.
+For the PostgreSQL lane and the rollback scenarios it replaces the "not run" notes in sections 6
+and 8; the image builds, the browser checks on the merged tree and the idle-machine timings are
+still not run here.
+
+### PostgreSQL and Redis acceptance (`postgres-redis`)
+
+* **Server.** PostgreSQL 16.15 (the distribution's PostgreSQL 16 binaries, Ubuntu
+  `16.15-0ubuntu0.24.04.1`): a scratch cluster made with `initdb` in the round's scratch
+  folder, started with `pg_ctl` on a loopback port, with the job's role `tlsoc` (superuser, the
+  job's password, SCRAM) and database `tlsoc`, and stopped with `pg_ctl stop -m fast` afterwards.
+  The sandbox runs as root and PostgreSQL refuses root, so the server ran as a mapped unprivileged
+  user (`unshare --user --map-user=1000`); nothing outside the scratch folder changed.
+* **pgvector** is absent and cannot be built here: there is no `vector.control` and there are no
+  server headers, so `CREATE EXTENSION vector` answers `extension "vector" is not available`.
+  CI's `pgvector/pgvector:pg16` service image has it.
+* **Redis** 7.0.15 (the distribution's `redis-server`) on another loopback port with no
+  persistence, stopped afterwards.
+
+| Step | Result |
+|---|---|
+| Boot and verify (`STATE_BACKEND=postgres`, `REDIS_URL` set, auth off, Elasticsearch store off) | `/api/health/ready` answered exactly the job's document, `{"status": "ready", "ready": true, "version": "0.2.2", "store_type": "PostgresStateStore", "checks": {"state_store": true}}`. The readiness sentinel count is 1 and Redis answers `PING`. The step's last assertion, a pgvector extension count of 1, reads 0 here and fails for that reason alone; the backend logged it as one warning ("RAG uses JSON cosine") and served |
+| The job's five modules with `POSTGRES_TEST_DB_URL`, `-q -rs` and `--junit-xml` | 31 tests: 29 passed, 2 failed, 0 skipped, 0 errors, in 16 s. By module: `test_postgres_state_acceptance` 7 of 9, `test_postgres_json_nul` 14, `test_postgres_rollback_compat` 3, `test_postgres_runbook_fallback` 1 and `test_postgres_case_json_casts` 4 (FIX A1) |
+| The job's report check | every module executed and nothing skipped; the check fails on the two failures. With those two deselected the same check passes: 29 tests, 0 skipped, 0 failures |
+
+Both failures assert that the extension is installed:
+`test_pgvector_ranking_matches_the_matrix_and_python_paths` (`pgvector_probed(pg_engine) is True`
+reads False) and `test_without_numpy_postgresql_ranks_in_the_database` (`store._pg_native is True`
+reads False). Two more vector tests pass here without reaching the database ranking query, so on
+this server they prove less than they claim: `test_a_float_near_tie_never_hides_the_best_chunk_on_any_path`
+(with no extension its database arm ranks with the in-process matrix) and
+`test_pgvector_ranking_still_refuses_another_embedding_space` (each refusal comes from the dimension
+read before the `<=>` query). Those four need pgvector, and CI is the evidence for them.
+`test_a_store_without_pgvector_on_postgresql_ranks_in_process` is meant to run without it and
+passed.
+
+### Verdict stability gate (`verdict-stability`)
+
+The job's command, `python -m pytest -q -rs tests/test_verdict_stability_gate.py` from `backend`:
+7 passed, 0 skipped, in 8 s.
+
+### Rollback lane (`rollback-lane`)
+
+* **Unit tests**, `python -m unittest scripts.test_rollback_lane -v` from the root: 64 ran, OK,
+  none skipped.
+* **Both scenarios**, the job's command (`scripts/rollback_lane.py --database-url ... --work-dir
+  ...`, no rehearsal flag) against the cluster above: passed in 42 s with 74 ok lines, 37 for each
+  scenario. `backend/requirements.txt` is the same at the pin and at this head, so the previous
+  release ran on the same interpreter, as it does in CI. The lane dropped its scratch databases.
+* **Pinned v0.2.0** (`57eab676`): 0.2.0 booted healthy on 0.2.2's data, with the corpus served
+  and the settings intact, and tolerated and kept the synthetic future data. Its saves dropped the
+  Round 19 case fields (`member_count` reads the retained 5, origin role and routing read not
+  recorded) and the Round 21 selection facts (the selection read says not recorded). The
+  `pattern:` rule, which 0.2.0 compares as a literal, reads back as written and gives the case the
+  runbook again. `runbooks.selection.min_score`, the `events_routing` choices, the
+  9,000-character guidance limit, the Teams channel's `adaptive_card` format, the daily event
+  review's report, its `hunt_run` job row and its 21-day plan history all survived, and the
+  source test report reads back unchanged. These are the readings W3FIX recorded on its branch.
+* **Self-forward** (this checkout as the previous release, on synthetic future data): passed,
+  with every field kept, the selection facts and the Round 19 case fields among them.
+
+### Other offline lanes that Round 21 touched
+
+| Lane | What ran | Result |
+|---|---|---|
+| Hunt evaluation gate | the job's script with `HUNT_CANARY_SEEDS=50` and `HUNT_REQUIRE_LOGS_LANE=1`: the four hunt modules and `test_investigator_logs_corpus.py` | 159 passed, 0 skipped (tool gate 28, planner gate 49, canaries 57, scenario contract 9, investigator logs corpus 16), in 3 min 34 s |
+| Deploy and updater contracts | the invalid `DEMO_MODE` start; `docker compose config` on the standalone file (quiet, JSON with the `jq` check, the service list); `python -m unittest discover -s updater/tests -v` with pydantic 2.6.4 and httpx 0.27.0; `py_compile` of the updater, `build_upgrade_plan.py` and `compose_lifecycle_guard.py` | exit 2 with the expected message; the file is valid, the backend does not depend on the updater and the five services match; 109 tests OK, none skipped; compiles clean |
+| Workflow and shell contracts | `check_ci_contract.py` and its unit tests with the pinned PyYAML 6.0.2; ShellCheck 0.10.0 (the job's checksum verified) under actionlint v1.7.7, built with Go 1.24.7 where the job pins 1.23.6; `bash -n` on every tracked `*.sh` | policy passed for 3 workflows and 3 shipping Dockerfiles, 84 tests OK; actionlint reports nothing; 4 scripts, 0 failed |
+| Python static correctness | ruff 0.12.5, the job's pin, `--select E9,F63,F7,F82` over `backend/app`, `backend/tests`, `updater/agentic_soc_updater` and `scripts` | all checks passed; its 12 warnings name an `E704` code in `noqa` comments of `backend/tests/test_round15_wp4_es_mapping.py`, which Round 21 does not touch |
+| Repository and version contracts | `check_version.py` with `TLSOC_RELEASE_CHANNEL=testing` | consistent, app 0.2.2, docs 0.2 |
+| Help Center and docs | with the pinned MkDocs toolchain: `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `build_key_guides.py --check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,562 chunks, with five breadcrumb warnings that `89b8aeba` prints too (section 6 lists all five); 4 releases, newest update `0.2.2.2026-12`; 18 use cases; 12 ready guides, 2 held, 30 drawings; the bundle built at `/docs/0.2/` and is consistent (app 0.2.2, docs 0.2) |
+| Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1) on a `git archive` of `HEAD`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers |
+| Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
+
+Not run here: Bootstrap portability needs macOS Bash 3.2, which this sandbox lacks, and Round 21
+does not touch `scripts/bootstrap-updater.sh` or its test; the release image builds need the
+container registries. The backend suite, Vitest, lint, the design gates, the type drift check and
+the Web UI build ran on `89b8aeba` (section 6), and `4fca531d` changes no code.
+
+## 10. Browser
+
+These checks ran on 2026-12-24 between 06:18 and 07:30 UTC on the merged tree at `a20b149a` (the
+lanes records head, whose code is `89b8aeba`'s) and, after the one fix they led to (`3d125c18`,
+below), again on `3d125c18` for everything the fix touches. They replace the "not run here" notes
+for the browser checks and the idle-machine timings in sections 6, 8 and 9.
+
+* **Machine.** Four CPUs and 15 GB, no other agent running: before the timing half the load
+  average read 0.06 to 0.33 and the only processes besides this session were the ones it started.
+* **Build.** `vite build` stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, the
+  40-character commit, an ISO time) into a scratch folder: 3,907 modules, no warnings, entry chunk
+  **310,261 B** on `a20b149a` and on `3d125c18` (section 7's figure).
+* **Demo.** A seeded Demo started from the round worktree (backend on 18751, its own development
+  server on 15751, unused), the build served by `vite preview` on 16751 against that backend,
+  signed in as the seeded Admin. The tours pass writes tour keys and consumes offers, so a fresh
+  Demo was started before the timing half. Every process was stopped afterwards.
+
+### 10.1 Accessibility and reduced motion
+
+The Round 19 `measure-smoothness.mjs` with `--axe --reduced-motion --no-timing`, both themes:
+**axe 0 violations on 34 pages and 12 overlays in each theme; reduced motion 0 non-identity
+samples and 0 CSS transform animations on 34 pages and 3 overlays in each theme.** After the fix,
+Chat and the overlays again read 0 and 0 in both themes.
+
+### 10.2 Tours
+
+`TOUR/measure-tours.mjs`, both themes at 1440 by 900 and 390 by 844: **28 runs, 144 steps, 0
+failures** (axe 0 inside every step, every ring on its anchor with no edge covered, no step over
+its target or the top bar, no layout shift from the tour, focus on every step title, every run
+ended on Done). Wave 3 read 140 steps; the four more are the chat tour's **This conversation**
+step (V-CON-1). Steps per run at 1440 and 390: Console 6 and 4, Triage a case 6 and 6, chat 6 and
+6, Logs 5 and 4, Sources 5 and 4, Runbooks 5 and 5, Hunts 5 and 5. The extras pass: Alt+2 and `]`
+from a triage step (the step stays), Escape in the chat composer (the step stays), reduced motion
+(no animation, transitions at the 0.000001 s rule), forced colours on the Console and triage tours
+(12 steps, no failure), 320 by 256 and 1280 by 450 (the step in view), the offer on Overview with
+Alt+T, and no offer on Chat at 390. After the fix the chat tour ran again: 4 runs, 24 steps, 0
+failures, with the Escape and phone offer extras passing.
+
+Outside the tour axe listed one finding twice (light and dark, 1440, Triage a case step 6, **Facts
+and questions**): `region` on `:root`. A probe found its node: the Diversity risk factor's Explain
+hover card, `data-state="closed"`, in its closing animation. The pointer rests where step 5's Next
+was until the script moves it onto the step, and the card that moves away uncovers the factor, so
+its hover line opens and is still closing when axe runs. TOUR's own pass recorded the same finding
+(`TOUR/MEASURE.md`). It is not a tour defect and not budgeted, but it shows a page fact: an Explain
+hover line is portalled outside the page's landmarks, so any open one reads as axe's best-practice
+`region` rule (the Explain kit is Round 16's, not this round's). Section 10.7 hands it on.
+
+### 10.3 Key guides
+
+`KGD/check-guides.mjs`, both themes: **22 of 22 checks pass.** The one failed load is the Demo
+Elasticsearch source's `GET /api/sources/demo-elastic/test` (`404`, the source has never been
+tested), which the check expects. With `--cls` (each touched page loaded cold three times per theme
+at 1440 by 900): worst **0.022** against 0.05 (Settings, Integrations, Enrichment); the source's
+Configuration tab, Secret keys and Alerting and notifications read 0.000.
+
+### 10.4 Loading language
+
+`UIL/measure-loading.mjs`, every API response held 1,400 ms and every lazy chunk 700 ms, 33 pages
+with the source page opened by its address (`source_page`), both themes at 1440 by 900 and 390 by
+844. Each cell is marks / words / page loaders / first-load CLS; budgets: marks at most 1, words at
+most 2, only the page's own route fallback, CLS at most 0.05.
+
+| Page | 1440 light | 1440 dark | 390 light | 390 dark |
+|---|---|---|---|---|
+| overview | 1 / 1 / overview / 0.000 | 1 / 1 / overview / 0.000 | 1 / 1 / overview / 0.027 | 1 / 1 / overview / 0.027 |
+| dashboards | 1 / 1 / dashboards / 0.018 | 1 / 1 / dashboards / 0.018 | 1 / 1 / dashboards / 0.000 | 1 / 1 / dashboards / 0.000 |
+| standup | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| cases | 1 / 2 / cases / 0.000 | 1 / 2 / cases / 0.000 | 1 / 2 / cases / 0.000 | 1 / 2 / cases / 0.000 |
+| case_manager | 1 / 1 / case_manager / 0.039 | 1 / 1 / case_manager / 0.039 | 1 / 1 / case_manager / 0.002 | 1 / 1 / case_manager / 0.001 |
+| campaigns | 1 / 2 / none / 0.000 | 1 / 2 / none / 0.000 | 1 / 2 / none / 0.000 | 1 / 2 / none / 0.000 |
+| logs | 1 / 1 / logs / 0.028 | 1 / 1 / logs / 0.028 | 1 / 1 / logs / 0.025 | 1 / 1 / logs / 0.025 |
+| chat | 1 / 1 / chat / 0.001 | 1 / 1 / chat / 0.001 | 1 / 1 / chat / 0.248 | 1 / 1 / chat / 0.244 |
+| investigate | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| reports | 1 / 1 / reports / 0.000 | 1 / 1 / reports / 0.000 | 1 / 1 / reports / 0.000 | 1 / 1 / reports / 0.000 |
+| hunts | 1 / 1 / hunts / 0.000 | 1 / 1 / hunts / 0.000 | 1 / 1 / hunts / 0.000 | 1 / 1 / hunts / 0.000 |
+| approvals | 1 / 1 / approvals / 0.001 | 1 / 1 / approvals / 0.001 | 1 / 1 / approvals / 0.023 | 1 / 1 / approvals / 0.023 |
+| knowledge | 1 / 1 / knowledge / 0.000 | 1 / 1 / knowledge / 0.000 | 1 / 1 / knowledge / 0.000 | 1 / 1 / knowledge / 0.000 |
+| runbooks | 1 / 1 / none / 0.007 | 1 / 1 / none / 0.007 | 1 / 1 / none / 0.038 | 1 / 1 / none / 0.038 |
+| memory | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| personas | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| metrics | 1 / 1 / metrics / 0.000 | 1 / 1 / metrics / 0.000 | 1 / 1 / metrics / 0.016 | 1 / 1 / metrics / 0.016 |
+| team | 1 / 1 / team / 0.000 | 1 / 1 / team / 0.000 | 1 / 1 / team / 0.003 | 1 / 1 / team / 0.003 |
+| effectiveness | 1 / 1 / none / 0.013 | 1 / 1 / none / 0.013 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| cost | 1 / 1 / none / 0.001 | 1 / 1 / none / 0.001 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| models | 1 / 1 / models / 0.000 | 1 / 1 / models / 0.000 | 1 / 1 / models / 0.000 | 1 / 1 / models / 0.000 |
+| baseline | 1 / 1 / baseline / 0.000 | 1 / 1 / baseline / 0.000 | 1 / 1 / baseline / 0.000 | 1 / 1 / baseline / 0.000 |
+| batchjobs | 1 / 1 / batchjobs / 0.000 | 1 / 1 / batchjobs / 0.000 | 1 / 1 / batchjobs / 0.000 | 1 / 1 / batchjobs / 0.000 |
+| inbox | 1 / 1 / inbox / 0.000 | 1 / 1 / inbox / 0.000 | 1 / 1 / inbox / 0.000 | 1 / 1 / inbox / 0.000 |
+| whats_new | 0 / 0 / none / 0.000 | 0 / 0 / none / 0.000 | 0 / 0 / none / 0.000 | 0 / 0 / none / 0.000 |
+| sources | 1 / 2 / sources / 0.004 | 1 / 2 / sources / 0.004 | 1 / 1 / sources / 0.000 | 1 / 1 / sources / 0.000 |
+| source_page | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| audit | 1 / 1 / audit / 0.002 | 1 / 1 / audit / 0.002 | 1 / 1 / audit / 0.007 | 1 / 1 / audit / 0.007 |
+| tuning | 1 / 1 / tuning / 0.010 | 1 / 1 / tuning / 0.010 | 1 / 1 / tuning / 0.016 | 1 / 1 / tuning / 0.016 |
+| settings | 1 / 1 / settings / 0.000 | 1 / 1 / settings / 0.000 | 1 / 1 / settings / 0.009 | 1 / 1 / settings / 0.009 |
+| users | 1 / 1 / none / 0.001 | 1 / 1 / none / 0.001 | 1 / 1 / none / 0.001 | 1 / 1 / none / 0.001 |
+| roles | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| account | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+
+At 1440 every budget passes in both themes (worst CLS 0.039, Case Manager). At 390 every budget
+passes except **Chat: CLS 0.248 (light) and 0.244 (dark) against 0.05**, the reading UIL handed on
+(`UIL/AS-BUILT.md`, "Chat at phone width"). No page shows a chained loader and none more than one
+moving mark; `source_page` reads 1 / 1 / none / 0.000 at both sizes (its route chunk is already
+loaded when the script opens it, so no route fallback is drawn).
+
+**The Chat fix (`3d125c18`).** UIL's note put the shift down to a reserved box shorter than the
+cards. A probe at 390 by 844 with every API response held 1,400 ms found otherwise: the reserve and
+the cards are both 336 px, but for about 0.4 s while the conversation list is unread
+(`readPending`) the stack is waiting and its body drew no grid box at all, because `StartBody`
+rendered the reserve only while the cards' read was loading. The bottom anchored docked start drew
+the greeting 376 px low, then lifted it to its place when the read started (the shift's source:
+the head's box from y 546 to 170). The body now lays out the unseen reserve while waiting too, and
+the capability line keeps its two lines then (`reserveCatchUp`), as UIL 7.2 describes for
+`readPending` ("laid out but unseen"). The new
+`webui/src/soc/chat/starters/__tests__/start-reserve.read-pending.test.tsx` fails on the old code
+(no reserve while the list is unread) and passes after; the chat folder's 173 files (2,549 tests),
+`tsc --noEmit`, eslint on the three files and the three copy guards pass. On the rebuilt Console
+Chat reads **0.002 and 0.002 at 390** and 0.001 and 0.001 at 1440, with 1 mark, 1 word and only its
+own route fallback; the probe shows the head at its final place from its first frame.
+
+### 10.5 Timing on the idle machine
+
+The Round 19 `measure-smoothness.mjs` with `--runs 5`, both themes, 1x CPU, the Demo column
+(medians of five runs; each cell light / dark; INP only where the script interacts):
+
+| Page | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP |
+|---|---|---|---|---|---|---|---|
+| overview | 358 / 285 | 83 / 54 | 140 / 130 | 0.000 / 0.000 | 63 / 0 | 13 / 0 |  |
+| dashboards | 124 / 110 | 36 / 34 | 42 / 37 | 0.000 / 0.018 | 0 / 0 | 0 / 0 |  |
+| standup | 246 / 247 | 62 / 63 | 68 / 75 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| cases | 287 / 211 | 104 / 88 | 126 / 110 | 0.000 / 0.000 | 77 / 59 | 27 / 9 | 88 / 88 |
+| case_manager | 219 / 203 | 61 / 57 | 141 / 165 | 0.023 / 0.023 | 0 / 0 | 0 / 0 | 64 / 56 |
+| campaigns | 166 / 124 | 49 / 46 | 52 / 50 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| logs | 288 / 294 | 43 / 45 | 110 / 96 | 0.000 / 0.000 | 0 / 0 | 0 / 0 | 112 / 104 |
+| chat | 206 / 173 | 49 / 49 | 52 / 53 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| investigate | 149 / 160 | 35 / 35 | 38 / 37 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| reports | 160 / 144 | 42 / 48 | 45 / 51 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| hunts | 174 / 165 | 41 / 40 | 52 / 52 | 0.000 / 0.000 | 0 / 0 | 0 / 0 | 40 / 40 |
+| approvals | 139 / 134 | 34 / 36 | 37 / 38 | 0.001 / 0.001 | 0 / 0 | 0 / 0 |  |
+| knowledge | 221 / 203 | 66 / 72 | 80 / 96 | 0.000 / 0.000 | 68 / 65 | 18 / 15 |  |
+| runbooks | 205 / 230 | 45 / 47 | 76 / 67 | 0.012 / 0.007 | 0 / 0 | 0 / 0 |  |
+| memory | 124 / 155 | 35 / 35 | 40 / 38 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| personas | 144 / 126 | 32 / 34 | 36 / 37 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| metrics | 180 / 178 | 52 / 50 | 67 / 66 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| team | 133 / 128 | 46 / 34 | 50 / 37 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| effectiveness | 214 / 194 | 43 / 40 | 49 / 45 | 0.002 / 0.002 | 0 / 0 | 0 / 0 |  |
+| cost | 147 / 170 | 52 / 40 | 56 / 51 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| models | 182 / 157 | 47 / 44 | 57 / 48 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| baseline | 134 / 116 | 33 / 33 | 37 / 36 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| jobs | 147 / 121 | 43 / 35 | 46 / 38 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| inbox | 137 / 153 | 33 / 35 | 37 / 38 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| whats_new | 92 / 96 | 32 / 33 | 35 / 42 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| sources | 226 / 185 | 53 / 48 | 66 / 58 | 0.004 / 0.004 | 0 / 0 | 0 / 0 |  |
+| audit | 184 / 152 | 52 / 51 | 69 / 68 | 0.001 / 0.001 | 0 / 0 | 0 / 0 |  |
+| tuning | 220 / 174 | 42 / 46 | 52 / 51 | 0.010 / 0.010 | 0 / 0 | 0 / 0 |  |
+| settings | 155 / 132 | 34 / 33 | 41 / 41 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| settings_rules | 161 / 159 | 40 / 31 | 48 / 37 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| users | 169 / 156 | 40 / 39 | 44 / 42 | 0.001 / 0.001 | 0 / 0 | 0 / 0 |  |
+| roles | 188 / 174 | 41 / 43 | 46 / 48 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| docs | 77 / 79 | 34 / 34 | 37 / 37 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| account | 198 / 214 | 69 / 70 | 74 / 74 | 0.000 / 0.000 | 64 / 55 | 14 / 5 |  |
+
+**One budget reads over: Cases, light, route header 104 ms against the UIX budget of 100.** Three
+repeats of the Cases page, light, five runs each, read 90, 84 and 83 ms (cold ready 237, 238 and
+212 ms; route ready 105, 100 and 105 ms), so it sits at the budget's edge rather than over it.
+Every other UIX budget and every "every page" budget passes: Overview's cold ready reads 358 and
+285 against 500, Cases' INP 88 against 120, Logs' INP 112 and 104 against 200 (its owner's
+budget), Case Manager's CLS 0.023 against its 0.1. After the fix Chat reads cold 244 and 196 ms,
+route header 48 and 47 ms, route ready 54 and 53 ms, CLS 0.
+
+The scale column (`--scale`: 2,000 cases cloned from the Demo's with seed 19 and 500 audit rows a
+page, through request interception), on the five pages it changes, both themes:
+
+| Page | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP |
+|---|---|---|---|---|---|---|---|
+| overview | 423 / 416 | 58 / 58 | 142 / 129 | 0.000 / 0.000 | 53 / 0 | 3 / 0 |  |
+| standup | 337 / 348 | 64 / 63 | 70 / 70 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |  |
+| cases | 314 / 312 | 84 / 81 | 117 / 115 | 0.000 / 0.000 | 74 / 78 | 24 / 28 | 80 / 88 |
+| case_manager | 337 / 330 | 81 / 81 | 142 / 144 | 0.023 / 0.023 | 0 / 0 | 0 / 0 | 56 / 56 |
+| audit | 233 / 233 | 65 / 63 | 110 / 128 | 0.001 / 0.001 | 0 / 0 | 0 / 0 | 80 / 72 |
+
+Every scale reading is inside its budget on this machine: the cold loads 233 to 423 ms (400, and
+500 for Overview; Case Manager's owner budget 600), Cases' INP 80 and 88 against 120. On the
+Round 20 release tree the 0.2.1 known limitations recorded 452 to 655 ms for the scale cold loads
+of Overview, Standup, Cases, Investigate and Audit and 587 to 683 ms for Case Manager's, on a
+machine where the Round 19 build read about the same or slower in the same hour.
+
+### 10.6 Runbook selection timings (RBS D-20)
+
+D-20 asks for the selection timings again on an idle machine (`RBS/AS-BUILT.md`; SPEC 11's design
+target: B, C and D's code path at most 4 ms at the 95th percentile per case on a 212-runbook
+catalogue with the document cache warm; the case Compare under 10 ms; a 500-case match preview
+under one method at most 2.5 s; Settings Compare over 500 cases and four methods at most 3 s). A
+scratch script reused the CI test's catalogue and inputs (`test_round21_selection_perf.py`: the 12
+built-ins and 200 synthetic runbooks, 120 inputs, the cache warmed on 10), timing each call in the
+process's CPU time and in wall time, three rounds, with the Demo stopped (load 0.06). CPU and wall
+time agree within 0.05 ms.
+
+| Measure | p50 (three rounds) | p95 (three rounds) | Target |
+|---|---|---|---|
+| Every method's code path together (`select_all`, the case Compare) | 6.35, 6.38, 6.36 ms | 6.68, 6.73, 6.68 ms | 4 ms p95 for B, C and D; 10 ms for the case Compare |
+| Rules alone (`select`) | 2.41 ms each round | 2.46, 2.47, 2.46 ms | "well under 1 ms" |
+| Weighted score alone | 5.80, 5.80, 5.81 ms | 6.03, 6.00, 5.97 ms | 4 ms |
+| Similar description alone | 5.74, 5.73, 5.71 ms | 5.90, 5.92, 5.89 ms | 4 ms |
+| AI picks alone (its code path) | 6.17, 6.16, 6.14 ms | 6.47, 6.45, 6.40 ms | 4 ms |
+
+| Measure | Three runs | Target |
+|---|---|---|
+| Settings Compare, 500 cases, four methods (`compare_cases`) | 3.68, 3.64, 3.69 s | 3 s |
+| Match preview, 500 cases, Weighted score (`_match_preview_cases`) | 3.27, 3.34, 3.25 s | 2.5 s |
+
+The idle machine roughly halves the busy machine's figures (p50 8.7 to 11.4 ms and p95 12.9 to
+13.4 ms per case, Settings Compare 5.6 to 6.4 s), but **the design targets are still missed**:
+per case 6.7 ms against 4 ms (an upper bound for B, C and D alone, since `select_all` includes
+the Rules match the methods share and B, C and D's own part cannot be timed apart; each method
+alone, with its own preparation, reads 5.9 to 6.5 ms), Settings Compare 3.6 to 3.7 s against 3 s
+and the match preview 3.3 s against 2.5 s. The case Compare (6.4 ms) meets its 10 ms. The CI
+bounds pass: `test_round21_selection_perf.py`, 4 passed in 10 s (one case under 20 ms, 500 cases
+and four methods under 10 s, no event loop gap over 100 ms during a 500-case preview, the
+cancelled request's slot).
+
+### 10.7 Budgets read over, and what is handed on
+
+| Check | Reading | Budget | Outcome |
+|---|---|---|---|
+| Chat at 390 by 844, first-load CLS (UIL) | 0.248 light, 0.244 dark | 0.05 | fixed in `3d125c18`: 0.002 and 0.002 |
+| Cases, light, route header (smoothness) | 104 ms (full run); 90, 84 and 83 ms on three repeats | 100 ms | at the budget's edge, no change |
+| Selection per case, every method's path, p95 (D-20) | 6.68 to 6.73 ms | 4 ms | still over on an idle machine |
+| Weighted score alone, p95 (D-20) | 5.97 to 6.03 ms | 4 ms | still over |
+| Settings Compare, 500 cases (D-20) | 3.64 to 3.69 s | 3 s | still over |
+| Match preview, 500 cases, Weighted score (D-20) | 3.25 to 3.34 s | 2.5 s | still over |
+
+For REC:
+
+* **Known limitations.** The D-20 limitation ("slower than its design target on a busy machine")
+  should say the targets are missed on an idle machine too, with the figures above. Rules is the
+  only method a person can choose in this release (I4), so the readings a person meets are Settings
+  Compare over 500 cases (3.6 to 3.7 s) and a match preview under another method (3.3 s); the per
+  case figures matter before any other method ships.
+* **The Explain hover line and `region`.** An open Explain hover line sits outside the page's
+  landmarks and reads as axe's best-practice `region` rule; no budgeted check opens one. A known
+  limitation or a ROADMAP item (for example a landmark or a role on the hover card's content) needs
+  a ruling; it predates Round 21.
+* **UIL's record.** `UIL/AS-BUILT.md`'s "Chat at phone width" note is superseded by section 10.4:
+  the cause was the missing reserve while the list was unread, fixed in `3d125c18`.
+* **Entry ledger.** `3d125c18` adds 0 B to the entry (310,261 B, the row in `ENTRY-LEDGER.md`).
+* **Not run here**: the image builds (the registries are blocked). Everything else W23 lists has
+  now run on the merged tree.
+
+## 11. Rulings I11 to I13
+
+SIGNOFF I11 to I13 sent what the integration left open to two tracks: the severity section and a
+source holding both severity values and a ladder maximum (I11, I12), and the runbook selection
+timings (I13, RBS D-20). This section records the tracks, their verifiers, the merge on
+`08248fa4`, the gates on the merged head and what REC still has. It ran on 2026-12-24 between
+10:30 and 13:10 UTC.
+
+### 11.1 The two tracks
+
+| Track | Rulings | Branch, head | Commits, in order |
+|---|---|---|---|
+| perf | I13 (RBS D-20) | `r21/p2-perf`, `9cb7290b` | `f5582c4a` freeze every selection output in a pinned digest before the performance work; `3a4f3f3c` compile each runbook once and decide Rules without building explanations; `d555ffb3` test the compiled runbook caches and commit the D-20 measuring script; `ba014fd9` let the matcher's purity guard admit weakref; `be0c8691` and `966a459b` the RBS as-built note; `964700a1` PERF-V2, read a definition's list again when it is edited in place; `2da68502` PERF-V1, share a compiled runbook between definitions of the same content; `9cb7290b` the second round in the RBS as-built note |
+| sev | I11 (NEW-1), I12 (NP-1) | `r21/p2-sev`, `4d0bbb67` | `992d2331` a source holding severity values ignores its ladder maximum; `dd18d41d` the Severity section reads the stored source on every render; `46a411ec` the feeds page says a source holding both reads by its severity values; `55de3bd0` SRC as-built note and the corrected section 8 limitation; `f2e1686e` NEW-SEV-1, the parse preview reads a saved source with the draft's config; `9ceecced` NEW-SEV-2, the Severity section reads the saved source until the list reload lands; `4d0bbb67` the SRC as-built note on both follow-ups |
+
+* **perf.** `runbook_match.DefinitionCache` holds each runbook's compiled Applies when
+  (`CompiledCriteria`) and what Weighted score, Similar description and AI picks read of it
+  (`runbook_select._SelectionRunbook`), keyed by the definition object through a weak reference
+  and, since PERF-V1, by its content; Rules evaluates in full only the runbooks that match. Every
+  output is pinned by `tests/runbook_selection_digest.py` (SHA-256 `8623d544...` over 13,246
+  records, computed from `08248fa4` before any engine change) and held by
+  `test_round21_selection_identity.py`; `tests/test_round21_selection_cache.py` (26 tests) holds
+  the mechanisms; `scripts/measure_runbook_selection.py` is the committed measuring script. The
+  record is `RBS/AS-BUILT.md` sections 40 to 43.
+* **sev.** `engine/priority.reads_by_severity_values` is true for a receiver type holding a usable
+  severity value map, and `declared_severity_scale_max` then returns the default ceiling, so the
+  one resolver and its native-ladder half agree: such a source reads by its values wherever a level
+  is read, with no rewrite and no repair on load. The parse preview of a saved source reads a copy
+  carrying the draft's config. The Severity section reads the stored source (the one the save
+  returned, until the list reload lands) and offers **Clear** for a held ladder maximum. The
+  record is `SRC/AS-BUILT.md`, "I11 and I12 (2026-12-24)"; the page is
+  `docs/sources/feeds-mapping.md`.
+
+### 11.2 The verifiers' verdicts
+
+The step that started this merge received the severity track's two verdicts and the perf track's
+work only through its branch and records, and the second severity verdict reached it cut off
+inside VSEV2-2. REC copied the missing text from the workflow record of the I11 to I13 tracks on
+2026-12-25 (I16): the rest of VSEV2-2 and both perf verdicts below are the verifiers' own
+readings, shortened, with their scratch locations left out. Nothing in them changes a ruling or a
+merged fix.
+
+**Severity, first verifier** (`p2/verify-sev-1/`): I12 and I11 both **fixed**.
+
+* I12: "Stored held-both sources now read by their severity values everywhere, and pull sources
+  and receivers without a usable map read exactly as before. I12 is fixed. The one regression it
+  introduces is NEW-SEV-1 below." With only the new gate reverted, 43 tests fail.
+* I11: "The latch is gone (commit dd18d41d)." and "Fixed in substance, with one minor transient
+  (NEW-SEV-2): in the real SourcePage the stored source updates only after the list reload, which
+  the test harness does not model."
+* New, both minor and both fixed in the second round: **NEW-SEV-1**, "A parse preview by source id
+  whose draft removes the severity values from a source holding both now reads the stored ladder
+  as ignored, so its levels no longer match what the source reads once that draft is saved"
+  (`f2e1686e`); **NEW-SEV-2**, "Between a successful save that clears the held ladder and the
+  source list reload, the Severity section still reads the pre-save stored source" (`9ceecced`).
+  Each fix has a test that failed before it: `('low', 1) == ('critical', 4)`, and 2 failed and 8
+  passed in `SeveritySection.test.tsx`.
+
+**Severity, second verifier** (`p2/verify-sev-2/`, with a real browser at 1440 px on its branch):
+I12 and I11 both **fixed**.
+
+* I12: "The stored score is now the band the value names, and every reader of the stored score
+  follows it." End to end through `POST /api/ingest` on a held-both Suricata source with a ladder
+  of 10: "stored severities were 90/90/90 (all Critical) before and 50/30/10 after", and NEW-SEV-1
+  matched what ingest stored for priorities 1 to 4.
+* I11: the held, refused, cleared and I1 sentences, Clear and the explicit-null save checked in the
+  browser ("80 ms later the field was disabled with the I1 sentence, the same after the reload,
+  and the same reopened"); "One minor test-scoping issue and one rare reading mismatch are listed
+  as new problems."
+* **VSEV2-1** (minor, `SeveritySection.test.tsx`): "The Configuration tab cases' `section()` helper
+  never finds the Severity section. It looks up document.getElementById('severity'), but
+  SectionShell gives the section the id `source-section-severity`, so the helper quietly falls back
+  to document.body." With the fallback made a throw, the three Configuration tab cases fail.
+  Confirmed on the merged tree: line 255 reads `document.getElementById('severity') ??
+  document.body`, and `SectionShell.tsx` sets `` id={`source-section-${id}`} ``.
+* **VSEV2-2** (minor, `OtherSections.tsx`): "The Console decides that a source holds both with
+  severityValueMap, which accepts any entry with a finite number. The server's I12 reading and its
+  refusal use clean_severity_value_map, which drops keys that fail SEVERITY_MAP_KEY_RE and values
+  outside 0 to 1000. For a stored map with no usable entry beside a ladder, the server applies the
+  ladder and accepts a changed ladder, but the Console says the ladder is ignored and that saving
+  another value is refused. This can only arise from a direct write of a map that validation would
+  refuse, so it is rare." Evidence: a scratch Vitest probe with a webhook holding `{"bad key!":
+  50}` and a ladder of 10 renders "It is ignored while severity values are set." with Clear, while
+  the passing backend pin `test_receiver_without_a_usable_map_keeps_its_ladder[no-usable-key]`
+  shows the server keeping the ladder of 10, and `refuse_severity_map_with_ladder` returns early
+  when `clean_severity_value_map` is `None`. Its fix: read the held-both state through a Console
+  mirror of the usable-map rule (the server's key pattern after lower-casing, a value from 0 to
+  1000, never a boolean), or have the server send a flag, and add the `{"bad key!": 50}` case.
+  Confirmed on the merged tree: `severityValueMap` filters on `Number.isFinite` only, and
+  `clean_severity_value_map` (`connectors/receivers/formats.py`) also drops keys outside
+  `SEVERITY_MAP_KEY_RE` and values `_map_value` refuses. Only an earlier build or a direct config
+  write can store such a map. I18 took the mirror and a shared golden table (section 13).
+* Its runs: 153 passed over the five severity files, 1,282 over a 52-file batch of every reader
+  of the resolver, the ladder field or the map, and 306 docs tests; with `08248fa4`'s
+  `priority.py`, 49 of the bands and upsert files fail; its own behaviour-only probe failed 34
+  before and passed 45 after; `SeveritySection.test.tsx` 10 passed at the head, 7 failed with
+  `08248fa4`'s `OtherSections.tsx` and 2 with the Configuration tab from before `9ceecced`;
+  239 passed in `src/soc/sources`.
+
+**Perf, first verifier** (`p2/verify-perf-1/`, on `966a459b`): the three I13 items, outputs
+identical, targets met and gate unchanged, all **fixed**.
+
+* Outputs identical: the pinned digest helper on a `git archive` of `08248fa4` prints
+  `8623d544...` over 13,246 records, and the head the same, also under `PYTHONHASHSEED` 1 and
+  98765; one changed tie-break (`>` to `>=` in the tactic stage of `_technique_factor`) moves it to
+  `91d20b7f`, so the digest is not hollow. Its own differential, with its own encoder and inputs the
+  worker did not use (other seeds, operator copies replacing built-ins, trial catalogues, odd
+  `pattern:` entries, the Demo overlay, empty catalogues, every method under four other settings,
+  `ai_structural` on every catalogue id, Compare and the preview over 120 random cases with five
+  settings variants), wrote 11,807 records, about 240 MB, byte-identical under `cmp` (two outputs
+  of 240,631,476 B). In one process, 14 field reassignments, a new version by shallow copy, ten
+  removals with a collection and 400 churned definitions matched the old code at every step; a
+  thread stress (6 selector threads and 2 flooders at a switch interval of 1e-6, once with the
+  bounds forced to 37 and 41) read 0 errors and 0 mismatches. One gap, which the docstring
+  disclosed: an in-place list edit is not watched (PERF-V2).
+* Targets: the committed script, 3 rounds, load 0.14 to 0.59 on 4 CPUs. `select_all` p50 6.34 to
+  6.37 ms and p95 6.64 to 6.69 ms became 1.85 to 1.89 ms and 2.19 to 2.22 ms; Rules alone p95 2.48
+  to 2.51 ms became 0.24 to 0.26 ms; Weighted score p95 5.97 to 6.07 ms became 1.75 to 1.85 ms;
+  Similar description 5.97 to 5.98 ms became 1.71 to 1.72 ms; AI picks 6.47 to 6.50 ms became 2.24
+  to 2.33 ms; Settings Compare over 500 cases 3.45 to 3.70 s became 1.21 to 1.23 s; the match
+  preview over 500 cases 3.24 to 3.30 s became 1.02 to 1.12 s. The event loop gap read 107 to 115
+  ms after and 106 to 129 ms before, each a full collection of 95 to 104 ms, "the same before and
+  after, not a regression". The caveat: the targets hold with the per-definition cache warm
+  (PERF-V1).
+* Gate unchanged: its own gate script on tune, holdout and holdout2 in both archives printed an
+  empty diff, with the figures of `RBS/AS-BUILT.md` section 33 (`gates-old.txt`, `gates-new.txt`);
+  the diff touches no corpus file, holdout, pin or threshold. 1,069 passed in the named selection
+  files, and 3,169 passed and 1 skipped in 85 broader files (`broad-tests.txt`).
+* New, all minor. **PERF-V1**: with a cold per-definition cache, a fresh deep-copied 212-runbook
+  catalogue each call, `select_all` read p50 6.69 to 6.75 ms before and 9.54 to 9.70 ms after,
+  about 85 percent of the cold time in `_selection_runbook` and `_compile_criteria`, because the
+  new caches are keyed by object where the old document cache was keyed by content; fixed in
+  `2da68502`. **PERF-V2**: `DefinitionCache` treats a definition as immutable once in a
+  catalogue; with `rule_ids` `['a']`, facts naming rule `b` and then an in-place append of `b`, the
+  old code matched and the new did not, though no production code edits a definition in place;
+  fixed in `964700a1`. **PERF-V3**: process; D-52 edited a file outside the track's scope,
+  `3a4f3f3c` leaves the purity guard red until `ba014fd9`, and the caches take no lock; ruled by
+  I23.
+
+**Perf, second verifier** (`p2/verify-perf-2/`, on `9cb7290b`): the three I13 items, PERF-V1 and
+PERF-V2 **fixed**; PERF-V3 **partly**, as a process item for the orchestrator.
+
+* Outputs identical: its own differential on new seeds (9001, 60606, 4545, 31 and 7), with
+  content twins, one-field variants, trial catalogues, empty inputs, in-place edits after a shared
+  compiled form, decodes, versions, address reuse and a flood of 5,200 definitions past both bounds,
+  wrote 7,149 records, 185,259,490 B, byte-identical on `08248fa4` and the head, the edits moving
+  22 to 99 records a phase; a run holding 4,812 live runbooks, past the 4,096 entry bound, wrote
+  34,526,096 B, identical. A thread stress with 8 selector threads, a flooder and an in-place
+  editor read 0 mismatches and 0 errors over 2,880 runs, at normal bounds and at bounds forced to 7
+  and 5. The new tests fail before their fixes (12 on `966a459b`, 1 on `964700a1`, none at the
+  head), and dropping `use_when` from `_selection_snapshot` fails the snapshot guard and the
+  shared-form test, which the digest test alone does not catch.
+* Targets, its own script with the collector running, load 0.42 to 0.96 on 4 CPUs, warm, p95:
+  every method's code path 2.33 to 2.43 ms, Rules alone 0.24 to 0.25 ms, Weighted score 1.87 to
+  2.17 ms, Similar description 1.82 to 1.89 ms, AI picks 2.33 to 2.39 ms; Settings Compare 1.49 to
+  1.59 s and the match preview 1.27 to 1.61 s. `08248fa4` read 6.72 to 6.83 ms, Rules 2.35 to 2.37
+  ms at p50, Compare 3.68 to 3.87 s and the preview 3.32 to 3.36 s. The committed script reads every
+  target met on the head and every target missed on `08248fa4`; the event loop gap read 124.7,
+  104.7 and 112.6 ms against 200.7, 107.5 and 115.9 ms before, full collections of 101.6 to 110.0
+  ms.
+* Gate unchanged: its own G1 to G11 script printed an empty diff (`gates2-old.txt`,
+  `gates2-new.txt`), the holdout hashes match the pins (`21bd5880`, `a4bc8345`), and the figures
+  equal section 33's. 1,084 passed in the named selection files, and 2,674 passed and 1 skipped
+  over the 81 files that sort before the cache file, then that file (`order-run.txt`).
+* PERF-V1: a catalogue decoded again reads `select_all` p50 3.16 to 3.33 ms and p95 3.89 to 3.93
+  ms with the collector on, against 6.94 to 6.95 and 7.67 to 7.85 ms at `08248fa4`. PERF-V2: the
+  lists are kept as copies and compared by value; all 11 in-place cases fail on `966a459b` and
+  pass at the head. PERF-V3: no lock (it needs `threading` in the purity guard of
+  `tests/test_runbook_model.py`, outside the track), D-52 and D-56 await ratification and
+  `3a4f3f3c` is not squashed; the lock-free design held under its stress, since every table
+  operation is one dictionary call and a weak reference callback pops only its own entry.
+* New, both minor and both ruled in section 13. **PERF2-V1**: the reloaded catalogue test asserts
+  exact build counts on the shared caches without clearing them, so a scratch test compiling 900
+  distinct runbooks before it makes it fail (`(1000, 1236) == (1000, 1112)`); it passes in today's
+  order (I21, `47700f03`). **PERF2-V2**: the every runbook new rows changed only the summary, so
+  Rules was served from the content layer, and they paused the collector; with Applies when also
+  unseen and the collector running, `select_all` read p50 16.24 to 18.62 ms and p95 131.94 to
+  161.06 ms with 10 and 15 full collections, against 12.20 to 12.69 and 13.42 to 13.87 ms and none
+  at `08248fa4`, and Rules alone 4.45 to 4.47 and 7.36 to 8.06 ms against 2.65 to 2.66 and 3.00 to
+  3.05 ms; paused, the two trees read the same. No SPEC 11 target covers that path (I22).
+* Not a problem, in its words: above 4,096 live definitions the caches thrash (4,600 runbooks read
+  688 ms a case against 373 ms before), which `MAX_OPERATOR_RUNBOOKS` (200) keeps out of reach.
+
+On the merged tree the digest test passes, so the outputs are those of `08248fa4`.
+
+### 11.3 The merge
+
+Each track merged with `git merge --no-ff`, in the order the task sets, one merge commit each:
+
+| Step | Track | Branch head | Merge commit | Conflicts |
+|---|---|---|---|---|
+| 1 | perf | `9cb7290b` | `762c00b5` | none |
+| 2 | sev | `4d0bbb67` | `c1d13137` | none |
+
+The two tracks touch disjoint files (the perf track the selection engine, its tests,
+`tests/test_runbook_model.py`, the measuring script and `RBS/AS-BUILT.md`; the severity track
+`engine/priority.py`, `engine/receiver_test.py`, `engine/severity_levels.py`, their tests, the
+Severity section, `docs/sources/feeds-mapping.md` and `SRC/AS-BUILT.md`), so no file needed a
+second reading. The generators ran from the round worktree after both merges:
+
+| Generator | Result | Commit |
+|---|---|---|
+| `scripts/build_app_knowledge.py` | 2 chunks changed (`sources/feeds-mapping#severity-values:2` and `:3`, the I12 paragraph), still 1,562 chunks; `--check` current | `0a87e300` |
+| `npm run gen:console-map` | no change | none |
+| `npm run check:types` (`TLSOC_PYTHON` set to the backend interpreter) | no drift, 358 paths | none |
+| `scripts/build_release_notes.py --check` | current, 4 releases, newest update `0.2.2.2026-12` | none |
+
+PERF-V3's process items, as merged:
+
+* **The red intermediate commit.** `3a4f3f3c` fails the matcher's purity guard until `ba014fd9`.
+  The merge is `--no-ff` and keeps the track's history; squashing the two would rewrite a branch
+  others have read, which the house rules forbid. Both merge parents and the merged head are
+  green.
+* **D-52** (`weakref` in the purity guard's allowed imports) and **D-56** (the caches stay
+  lock-free) are merged as built. Ratifying them, or allowing `threading` and a lock as the track
+  describes, is the sign-off's (section 11.8).
+
+No seam needed a code change: section 11.5 explains the two failures and the one strict run that
+read over.
+
+### 11.4 Gates on the merged head
+
+Every gate below ran on `0a87e300`, the merged head; this note's commit after it changes no code.
+
+| Gate | Result |
+|---|---|
+| Backend, the full suite with the proxy and AWS variables unset (`-o addopts="" -q -p no:cacheprovider -rfE`, 10:36 to 11:47 UTC) | 18,934 collected: 18,891 passed, 42 skipped, 1 failed, 0 errors, in 4,238 s; 77 more collected than INT's 18,857 (29 in the perf track's two new files, 48 in the severity track's), with the same 42 skips. The failure is `test_round3_wave5_isolation.py::test_stale_nrt_ledger_total_never_erases_current_run_cost` (section 11.5) |
+| Backend, the full suite again (12:19 to 13:06 UTC), beside the same suite on a `git archive` copy of `08248fa4` started at the same moment, both with `--durations=60` | merged head: 18,934 collected: 18,892 passed, 42 skipped, 0 failed, 0 errors, in 2,805 s, exit 0. `08248fa4`: 18,857 collected: 18,809 passed, 47 skipped, 1 failed, in 2,882 s; its failure is `test_round21_selection_perf.py::test_compare_500_under_bound` ("compare took 11.67 s" against the CI bound of 10 s), the bound I13 brings the code inside. The copy skips 5 more than the worktree; it is an export, not a checkout |
+| The first run's slow stretch alone (101 files, collection indices 15,100 to 17,970, `--durations=30`, 11:49 to 11:55 UTC) | 2,954 collected: 2,953 passed, 1 failed, in 339 s; the failure is `test_rule_filter_feed_fields.py::test_an_index_created_after_the_list_was_read_is_scoped` (section 11.5), and the first run's failing test passed (1.79 s) |
+| Runbook selection gate (`test_runbook_selection_gate.py`, the 12 `test_round21_selection_*` files and `test_runbook_selection_verdict_pressure.py`) | 14 files, 736 passed: INT's 707 over 12 files and the 29 tests of the two new files |
+| The perf track's named set (the above, `test_runbook_match.py`, `test_runbook_match_preview.py` and `test_runbook_model.py`) | 1,084 passed, as `RBS/AS-BUILT.md` section 43 records |
+| The severity track's named set (`test_source_upsert_presets.py`, `test_preset_severity_bands.py`, `test_receiver_checks.py`, `test_parse_preview_presets.py`, `test_round21_int_seams.py`) | 153 passed, as `SRC/AS-BUILT.md` records |
+| Ruff fatal set (`E9,F63,F7,F82`) over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`, `scripts` | clean (ruff 0.16.9) |
+| Rollback lane unit tests (`python -m unittest scripts.test_rollback_lane` from the root, backend interpreter) | 64 ran, OK |
+| `npm run build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, `0a87e300c3d41d31102477684f49deeb0cd98624`, `2026-12-24T10:41:53Z`) | clean, 3,907 modules, no warnings |
+| `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` | 43 of 43 |
+| `npm run test:strict` (stamped build in place) | first run (11:59 to 12:08 UTC): 1,079 files, 12,957 passed, 1 skipped, 0 failed, and the stderr rule failed on four act warnings from `InvestigationReads.test.tsx` (section 11.5); second run (12:08 to 12:19 UTC): the same counts, nothing on stderr, exit 0 |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run gates` | all passed: 37 tokens, contrast on 430 axes in both themes, no new arbitrary text size or raw hex, chart ramps separable for 3 dichromacies, 365 login accent composites |
+| `npm run check:types` | no drift (358 paths) |
+| `npm run docs:check` | consistent, app 0.2.2, docs 0.2 |
+| `scripts/check_version.py` | consistent, app 0.2.2, docs 0.2 (with and without `TLSOC_RELEASE_CHANNEL=testing`) |
+| `scripts/check_docs.py` | passed, 103 public pages |
+| `scripts/check_ci_contract.py` | passed, 3 workflows, 3 shipping Dockerfiles |
+| `build_app_knowledge.py --check` | current, 1,562 chunks, with the five breadcrumb warnings `89b8aeba` prints |
+| `build_release_notes.py --check` | current, 4 releases, newest update `0.2.2.2026-12` |
+| `build_key_guides.py --check` | current, 12 ready guides, 2 held, 30 drawings |
+| `build_hunt_usecases.py --check` | current, 18 use cases |
+| Dash check on every line added since `dfbcd6bf` and since `08248fa4`, images left out, and on every commit message since `08248fa4` | 0 em or en dashes |
+| Spine check against `dfbcd6bf` (`engine/case_manager.py`, `engine/risk.py`, `engine/signatures.py`) | no change |
+
+Not run here: the PostgreSQL lane, the rollback scenarios, the image builds and a browser pass on
+the merged head. The severity track's second verifier checked the Severity section in a real
+browser on its branch; the perf track changes no Console file; the merge adds 0 B to the entry
+(section 11.6).
+
+### 11.5 Failures and readings that are not merge seams
+
+* **The first full run's failure and its 70 minutes.**
+  `test_stale_nrt_ledger_total_never_erases_current_run_cost` gives its second investigation
+  `caps.timeout_seconds = 1` and a provider whose second investigator call sleeps 5 s, so it passes
+  only if the router, the selection and the first priced investigator call finish inside that
+  second. In the first run the cap fired first ("exceeded caps.timeout_seconds=1s; capping to human
+  (accounted partial cost=0)"), the case kept the stale total and `0.001239 > 0.001239` failed. It
+  passed 3 of 3 alone (2.5 s), in the stretch rerun (1.79 s) and in both runs of the pair. The same
+  run took 4,238 s against 2,805 s and 2,882 s for the pair: between 80 and 94 percent it crossed
+  about 2,650 tests in 30 minutes, much of it with the process idle in its event loop (`py-spy
+  dump`: the main thread in `EpollSelector.select` inside a test, the executor threads idle; 3 s of
+  CPU in 11 minutes), where the pair crossed the same stretch in about 7 minutes. The pair shows the
+  merge is not the cause: the two durations are equal within 77 s, the base's the longer. What held
+  the loop idle in that one run was not found.
+* **`test_rule_filter_feed_fields.py::test_an_index_created_after_the_list_was_read_is_scoped`**
+  (FIX, wave 1) fails in about one run in five of its file, on `08248fa4` as on the merged head: on
+  the `git archive` copy of `08248fa4`, 2 of 8 file runs; on the merged head 1 of 3, then 1 of 10
+  and 3 of 15. Alone it passes 15 of 15, so it depends on the cases before it in its file. Neither
+  track touches the test, `connectors/elastic.py` or `engine/log_explore.py`. Two readings were
+  tried in a scratch copy and are not the cause: reading the index list again when it was fetched
+  in the same millisecond as the later window end (`fetched <= fresh_after_ms` in
+  `log_explore.index_list_with_time`) made the file worse (more of its cases fail), and clearing the
+  two process caches keyed on the client's `id()` (`elastic._FIELD_CAPS`,
+  `log_explore._INDEX_LISTS`) before each case still failed 2 of 20 runs. Its owner should find the
+  shared state; it passed in all three full runs here, where CI runs it.
+* **The strict suite's first run** failed the zero stderr rule on four "An update to
+  SelectItemText inside a test was not wrapped in act(...)" warnings, all from
+  `InvestigationReads.test.tsx`, "lists the reads with their result, kinds, Cited badge and only
+  the links the route sent". That case ends with `await axe(container)`, the mechanism `89b8aeba`
+  fixed for the Runbooks settings case (section 5): the run selector's Radix `Select` updates its
+  item text after the case's last act, and under load the update lands while axe awaits. Section 8
+  recorded it once on the console track; this is the second sighting and the first on a merged
+  head. Neither track touches the file, and the second strict run had nothing on stderr. A fix at
+  the owning case (wait for the select to settle inside Testing Library's async wrapper before axe)
+  is for its owner.
+
+### 11.6 Entry chunk
+
+Stamped as CI builds it, with the full `npm run build`: **310,261 B** on `0a87e300`, the same as
+`89b8aeba` and `3d125c18`, 8,725 B inside the 318,986 B budget and under the 400,000 B ceiling. The
+perf track changes no Console file; the severity track's Severity section and Configuration tab
+changes are in the lazy source page chunk. The row is in `ENTRY-LEDGER.md`.
+
+### 11.7 Runbook selection timings (RBS D-20), before and after
+
+"Before" is section 10.6 (the code of `08248fa4`, idle machine, a scratch script on the CI test's
+inputs). "After" is `scripts/measure_runbook_selection.py --rounds 3` on the merged head, run from
+`backend` between 11:58 and 11:59 UTC with nothing else running (load average 0.23 before, 0.53
+after, on 4 CPUs), the same 212-runbook catalogue and 120 inputs with the caches warmed on 10. CPU
+and wall time agree within 0.02 ms on every per case row.
+
+| Measure | Before p50 | Before p95 | After p50 | After p95 | Target |
+|---|---|---|---|---|---|
+| Every method's code path (`select_all`, the case Compare), per case | 6.35 to 6.38 ms | 6.68 to 6.73 ms | 1.89 to 1.91 ms | 2.25 to 2.29 ms | 4 ms p95 for B, C and D; 10 ms for the case Compare |
+| Rules alone (`select`) | 2.41 ms | 2.46 to 2.47 ms | 0.20 ms | 0.24 ms | well under 1 ms |
+| Weighted score alone | 5.80 to 5.81 ms | 5.97 to 6.03 ms | 1.55 ms | 1.81 to 1.82 ms | 4 ms p95 |
+| Similar description alone | 5.71 to 5.74 ms | 5.89 to 5.92 ms | 1.51 to 1.52 ms | 1.73 to 1.77 ms | 4 ms p95 |
+| AI picks alone (its code path) | 6.14 to 6.17 ms | 6.40 to 6.47 ms | 1.90 to 1.91 ms | 2.27 to 2.30 ms | 4 ms p95 |
+
+| Measure | Before (three runs) | After (three runs) | Target |
+|---|---|---|---|
+| Settings Compare, 500 cases, four methods (`compare_cases`) | 3.64 to 3.69 s | 1.41 to 1.54 s | 3 s |
+| Match preview, 500 cases, Weighted score (`_match_preview_cases`) | 3.25 to 3.34 s | 1.21 to 1.28 s | 2.5 s |
+
+**Every SPEC 11 target is now met on an idle machine**, with the figures the perf track recorded
+(`RBS/AS-BUILT.md` sections 41 and 43: 2.23 to 2.37 ms p95 per case, Settings Compare 1.26 to
+1.36 s, match preview 1.06 to 1.07 s on its own tree). The script's rows without a target read,
+per case at p95: a catalogue decoded again 2.85 to 2.90 ms (Rules alone 0.77 to 0.83 ms), and
+every runbook new to the process 10.29 to 10.37 ms (Rules alone 1.03 to 1.08 ms).
+
+The script's event loop row is not a selection target: while the D-20 preview runs in a worker
+thread, the largest gap a 10 ms probe sees reads 99.6, 109.1 and 103.6 ms, and the longest full
+garbage collection meanwhile 95.4 to 96.1 ms over 371,667 tracked objects. As section 41 of the RBS
+note explains, each such gap is a full pass of the cyclic collector over the measuring process's
+heap, which holds every thread whatever runs, and it read the same before I13; the CI bound,
+`test_preview_does_not_hold_the_event_loop`, runs on a smaller catalogue and heap and passes in
+every run above.
+
+### 11.8 Open for REC
+
+**Closed by I11 and I12** (from section 8): NEW-1 (the latched Severity section) is fixed in
+`dd18d41d` and `9ceecced`; NP-1's repair on load is ruled out by I12, so its ROADMAP item is
+withdrawn, and a source holding both now reads by its severity values rather than Critical.
+
+**Left open by a verifier**
+
+* **VSEV2-1** (minor, test only). `SeveritySection.test.tsx`'s Configuration tab cases look up
+  `#severity` and fall back to `document.body`; scope them to `#source-section-severity` (or the
+  `Severity` region) with no fallback. A fix or a ruling.
+* **VSEV2-2** (minor, Console). The Severity section counts any finite entry as a severity value,
+  where the server's I12 reading and refusal count only what `clean_severity_value_map` keeps, so
+  for a stored map with no usable entry beside a ladder the two can disagree. Only an earlier build
+  or a direct config write stores such a map. A fix or a ruling; the full verdict text is in the
+  workflow record.
+* **The severity worker's notes** (`SRC/AS-BUILT.md`): between a save and the list reload, the
+  source page's "Unsaved changes" line and leave guard read the stale list, and a second save in
+  that window sends the old `expected_updated_at` and gets a false 409; both predate I11. A preview
+  by source id that also changes a saved pull source's type is read with the saved type and ingest
+  mode (API only; the Console never sends it).
+* **PERF-V3**: the sign-off ratifies D-52 (`weakref` in the matcher's purity guard) and D-56 (no
+  lock), or allows `threading` and the lock the RBS note describes. The red intermediate commit
+  `3a4f3f3c` stays in history (section 11.3).
+
+**Known limitations** (`docs/releases/known-limitations.md`, Version 0.2.2)
+
+* **D-20** (I16 asks REC to reword it with the figures I13 leaves): every SPEC 11 target is met on
+  an idle machine (section 11.7), so "slower than its design target" no longer holds. What remains
+  is the event loop reading, about 100 ms during a 500-case preview in the measuring process, which
+  is a full garbage collection over the process heap and read the same before I13; the RBS note's
+  hand-off (`gc.freeze()` after start-up, the orchestrator's call for ROADMAP) is the way to take it
+  out. The I4 limitation (Rules is the only way a runbook is chosen) stands.
+* **A source holding both** (section 8's bullet): replace it with the SRC note's wording: such a
+  source reads by its severity values and ignores its ladder maximum wherever a level is read, and
+  the events it stored before this build keep the level they were stored at.
+
+**Records**
+
+* Copy the perf track's two verdicts and the severity track's second verdict (VSEV2-2 in full) from
+  the workflow record (section 11.2).
+* `AGENTS.md`: the `scripts/` line can name `measure_runbook_selection.py`, and the tests line
+  `runbook_selection_digest.py` (RBS note section 42).
+* The two test flakes and the strict suite's act warning in section 11.5 need their owners before
+  release: CI runs the same files and the same zero stderr rule.
+* **Backend duration.** CI allows the backend job 85 minutes; the pair read 47 and 48 minutes,
+  the first run 70 (section 11.5).
+* Not run here: the PostgreSQL lane, the rollback scenarios, the image builds and a browser pass on
+  the merged head.
+
+## 12. Browser recheck
+
+These checks ran on 2026-12-24 between 13:12 and 13:58 UTC on the merged round tree at `c586b5f4`
+(the section 11 records head, whose code is `0a87e300`'s). They are the browser pass on the merged
+head that sections 11.4 and 11.8 list as not run, and they replace those notes. They found no
+defect in Round 21 code, so this section changes no code.
+
+* **Machine.** Four CPUs, no other agent running: before the build the load average read 0.10 and
+  the only processes besides this session were the ones it started; before each timing it read
+  0.13 to 0.49. The machine read slower in this hour than in section 10's: the Console build that
+  section 10 timed (`3d125c18`) reads about 1.3 to 1.6 times its section 10 figures here
+  (section 12.5), so the timing rows below compare with each other, not with section 10.
+* **Build.** `vite build` stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`,
+  `c586b5f4e234e8dfb5cef17ce3280c41c7775dfa`, `2026-12-24T13:12:07Z`) into a scratch folder: 3,907
+  modules, no warnings, entry chunk **310,261 B** (section 11.6's figure). The Help Center bundle in
+  it is the one `npm run build` made on `0a87e300`; `c586b5f4` changes only research records.
+* **Demo.** A seeded Demo started from the round worktree (backend on 18771, its own development
+  server on 15771, unused), the build served by `vite preview` on 16771 against that backend,
+  signed in as the seeded Admin. Sections 12.1 to 12.4 ran on one Demo; 12.3 ends with Demo Mode
+  turned off in that backend, so a fresh Demo was started for the timing in 12.5. Every process this
+  check started was stopped afterwards, before 12.6. The scripts, readings and screenshots are in
+  the round's scratch folder, `p2/browser/`.
+
+### 12.1 Accessibility and reduced motion
+
+The Round 19 `measure-smoothness.mjs` with `--axe --reduced-motion --no-timing`, both themes
+(13:13 to 13:17 UTC): **axe 0 violations on 34 pages and 12 overlays in each theme; reduced motion
+0 non-identity samples and 0 CSS transform animations on 34 pages and 3 overlays in each theme.**
+Section 10.1's reading, unchanged.
+
+### 12.2 Key guides
+
+`KGD/check-guides.mjs` against the stamped build, both themes: **22 of 22 checks pass.** The one
+failed load is the Demo Elasticsearch source's `GET /api/sources/demo-elastic/test` (`404`, never
+tested), which the check expects. With `--cls`: worst **0.022** against 0.05 (Settings,
+Integrations, Enrichment, both themes); the source's Configuration tab, Secret keys and Alerting
+and notifications read 0.000. Section 10.3's reading, unchanged.
+
+### 12.3 The Severity section (rulings I1, I11, I12)
+
+* **In the Demo.** The seeded Demo has five receivers (Splunk, QRadar, Wazuh, Syslog and Entra ID),
+  but a Demo receiver's Configuration tab is the read-only Demo summary (`DemoSourceSummary`,
+  SRC-C6), which draws no Severity section, so no Demo receiver can show the new states. The Demo's
+  one pull source, Elasticsearch (ECS logs), draws the Configuration form, and its Severity section
+  is the ladder field alone, read only, with no severity values (a pull source refuses them). On it,
+  in both themes: axe 0 on the page and in the section; with forced colours (Chromium's emulation,
+  the palette matching the theme) axe 0 in the section.
+* **The new states, on a real receiver.** So that every new state could be seen, Demo Mode was
+  turned off in the same run backend (`POST /api/demo/disable`; the run's store is in memory and was
+  discarded when the run stopped) and one webhook source was added from the Suricata alerts (EVE
+  JSON over HTTP) preset, which seeds its severity values. A source cannot be saved holding both
+  (I1), so the held-both state was drawn by rewriting the sources list read in the browser to add
+  a ladder maximum of 10, as an earlier build would have stored it; every save went to the real
+  server, and from the accepted save on the list read was no longer rewritten. At 1440 by 900, in
+  both themes, the same readings:
+
+| State | The section reads | Field | Axe: page / section / section in forced colours |
+|---|---|---|---|
+| Severity values, no ladder maximum (I1) | "Severity values already read on the 0 to 100 scale, so this source takes no ladder maximum. Remove them to set one." and Remove beside the values | empty, disabled | 0 / 0 / 0 |
+| Held both (I12) | "An earlier version saved this ladder maximum beside the severity values. It is ignored while severity values are set." with Clear | 10 | 0 / 0 / 0 |
+| Another value typed (I11) | "A source with severity values takes no ladder maximum, so saving this value is refused. Clear it, or remove the severity values." | 8 | 0 / 0 / 0 |
+| That value saved | the server answers `422`; the tab's alert reads "The source could not be saved. Severity values already read on the 0 to 100 scale, so this source cannot also have a severity ladder maximum. Remove the severity values or clear the ladder maximum."; the section keeps the I11 sentence | 8 | 1 (`heading-order`, below) / 0 / 0 |
+| 10 typed again, then Clear | "Severity values already read on the 0 to 100 scale, so this field stays empty. Save to clear the ladder maximum saved before.", the status line "Ladder maximum cleared. Save to keep the change.", focus on the field | empty, enabled | 1 (the same alert) / 0 / 0 |
+| Saved (accepted) | the I1 sentence again | empty, disabled | 0 / 0 / 0 |
+| Remove the severity values | the help line alone, the status line "Severity values removed. Save to keep the change.", focus on the field | empty, enabled | 0 / 0 / 0 |
+
+In forced colours the field's edge (1 px), every sentence, Clear and Remove are drawn in the
+palette's system colours in every state, as the screenshots show. Two whole-page readings sit
+outside the section, and neither is a Round 21 defect:
+
+* **`heading-order`** after a refused save: the alert's title is `AlertTitle`, which renders `h5`
+  below the page's own headings. It is an axe best-practice rule, not a WCAG criterion, and it
+  predates Round 21 (`ui/alert.tsx` has rendered `h5` since August; the source page's refusal alert
+  is Round 19's). It reads wherever an Alert title follows a higher heading level, so no budgeted
+  check sees it (no Alert is open on any page section 12.1 loads). Section 12.7 hands it on.
+* **`color-contrast` under emulated forced colours** on a few nodes outside the section (the
+  source page's primary buttons in dark; the navigation when the palette and the theme differ):
+  Chromium keeps the authored `-webkit-text-fill-color` in the computed style while it paints the
+  forced colour, and axe reads that value. A plain page with one coloured `div` reproduces it, and
+  the screenshots show the forced colours painted. It is not a product reading.
+
+The console errors in these runs were the expected ones: `404` from the never-tested sources'
+last test reads and `422` from the refused save.
+
+Screenshots for REC (deviceScaleFactor 1), in `p2/browser/shots/`: `severity-<state>-<theme>-1440.png`
+and `severity-<state>-<theme>-1440-forced.png` for the states `values`, `held-both`,
+`refused-typed`, `refused-save`, `cleared`, `after-save`, `values-removed`, `demo-pull`;
+`severity-refusal-page-<theme>-1440.png` (the whole page with the refusal alert) and
+`severity-demo-receiver-summary-<theme>-1440.png`.
+
+### 12.4 Loading language
+
+`UIL/measure-loading.mjs` on the Sources, source page and Settings routes (`--pages
+sources,source_page,settings`), every API response held 1,400 ms and every lazy chunk 700 ms, both
+themes at 1440 by 900 and 390 by 844. Each cell is marks / words / page loaders / first-load CLS:
+
+| Page | 1440 light | 1440 dark | 390 light | 390 dark |
+|---|---|---|---|---|
+| sources | 1 / 2 / sources / 0.004 | 1 / 2 / sources / 0.004 | 1 / 1 / sources / 0.000 | 1 / 1 / sources / 0.000 |
+| source_page | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| settings | 1 / 1 / settings / 0.000 | 1 / 1 / settings / 0.000 | 1 / 1 / settings / 0.009 | 1 / 1 / settings / 0.009 |
+
+Every budget passes, with the same cells as section 10.4.
+
+### 12.5 Settings and Runbooks timing
+
+The smoothness script's `--pages` filter takes ids from its own page list, which has Settings,
+Settings' detection rules section and Runbooks but not the Settings Runbooks section. A scratch
+copy that adds one page (`settings_runbooks`, `#/settings?s=runbooks`, with Settings' ready
+selector) and names the repository path timed that section; nothing else in the copy changed.
+Five runs, both themes, 1x CPU, on the fresh Demo (medians; each cell light / dark):
+
+| Page | Cold ready | Route header | Route ready | CLS | Longest task | TBT |
+|---|---|---|---|---|---|---|
+| settings | 205 / 189 | 40 / 42 | 46 / 48 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |
+| settings_rules | 187 / 216 | 45 / 45 | 49 / 49 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |
+| settings_runbooks (the scratch copy) | 213 / 219 | 55 / 48 | 61 / 60 | 0.000 / 0.000 | 0 / 0 | 0 / 0 |
+| runbooks | 333 / 312 | 49 / 58 | 80 / 92 | 0.012 / 0.012 | 0 / 0 | 0 / 0 |
+| runbooks, again | 305 / 328 | 53 / 54 | 97 / 87 | 0.012 / 0.007 | 0 / 0 | 0 / 0 |
+
+Every reading is inside its budgets (these pages carry the "every page" budgets: cold ready 600,
+route header 150, route ready 350, CLS 0.1, longest task 200, TBT 150). When the Settings Runbooks
+section opens it reads the settings, the models, the automatic close health and the shell's own
+reads, and nothing for runbook selection (Compare methods loads only when asked), so the I13 work
+does not reach this load.
+
+Runbooks' cold ready reads about 100 ms above section 10.5 (205 and 230). Two alternating runs
+show that the machine moved, not the code:
+
+* **The two builds against this backend**, alternately, twice each: section 10's build of
+  `3d125c18` and this build read Runbooks cold ready 302 to 357 and 293 to 350 ms, and the
+  Knowledge route header 100 to 114 and 95 to 112 ms. The Console code of these pages is the same
+  in both builds.
+* **This build against the two backends**, alternately, twice each: the backend of `08248fa4`
+  (before the I11 to I13 merges, from a `git archive` copy run as `run-demo.sh` runs it, seeded, on
+  its own ports) and this one read Runbooks cold ready 329 to 362 and 307 to 374 ms, Settings
+  Runbooks cold ready 220 to 256 and 208 to 253 ms, and the Knowledge route header 90 to 113 and 91
+  to 107 ms.
+
+**One UIX budget reads over: Knowledge, route header, against 100 ms.** A run of Overview,
+Knowledge, Runbooks and Settings read 104 (light) and 112 (dark); three repeats of Knowledge, five
+runs each, read 110 and 107, 109 and 90, 95 and 103; the alternating runs above read 90 to 114 on
+both builds and both backends. Its longest task, 86 to 127 ms against 150, and TBT, 36 to 77 ms
+against 100, pass. Section 10.5 read 66 and 72 ms on the build of `3d125c18`, which reads 100 to
+114 ms here, so this is the machine's hour, the pattern of I15's Cases reading. The same run's
+other pages pass: Overview cold ready 406 and 440 against 500 and route ready 179 and 178 against
+250.
+
+### 12.6 Runbook selection timings (RBS D-20)
+
+`scripts/measure_runbook_selection.py --rounds 3`, run from `backend` with the backend interpreter
+and the proxy and AWS variables unset, between 13:57:07 and 13:57:58 UTC, after every process this
+check started was stopped (load average 0.28 before, 0.69 after): the 212-runbook catalogue, 120
+inputs, the caches warmed on 10. CPU and wall time agree within 0.07 ms on every per case row.
+
+| Measure | CPU p50 (ms), three rounds | CPU p95 (ms), three rounds | Target |
+|---|---|---|---|
+| Every method's code path (`select_all`, the case Compare) | 2.12, 2.13, 2.15 | 2.49, 2.52, 2.55 | 4 ms p95 for B, C and D; 10 ms for the case Compare |
+| Rules alone (`select`) | 0.21, 0.21, 0.21 | 0.27, 0.28, 0.27 | well under 1 ms |
+| Weighted score alone | 1.77, 1.77, 1.78 | 2.05, 2.05, 2.04 | 4 ms p95 |
+| Similar description alone | 1.71, 1.72, 1.72 | 1.98, 2.01, 2.00 | 4 ms p95 |
+| AI picks alone (its code path) | 2.15, 2.13, 2.11 | 2.54, 2.53, 2.53 | 4 ms p95 |
+| Every method's code path, the catalogue decoded again each case | 3.20, 3.17, 3.21 | 3.71, 3.68, 3.75 | none |
+| Rules alone, the catalogue decoded again each case | 0.85, 0.81, 0.81 | 1.01, 1.06, 1.06 | none |
+| Every method's code path, every runbook new each case | 9.49, 9.46, 13.83 | 11.40, 11.17, 16.83 | none |
+| Rules alone, every runbook new each case | 1.48, 1.33, 1.43 | 1.97, 1.81, 1.95 | none |
+
+| Measure | Three runs | Target |
+|---|---|---|
+| Settings Compare, 500 cases, four methods (`compare_cases`) | 2.01, 1.53, 1.58 s (CPU); 2.02, 1.54, 1.58 s (wall) | 3 s |
+| Match preview, 500 cases, Weighted score (`_match_preview_cases`) | 1.24, 1.24, 1.23 s (CPU); 1.24 s each (wall) | 2.5 s |
+| Largest event loop gap during that preview | 194.4, 148.4, 150.9 ms | the script's 100 ms; not a SPEC 11 target |
+| Longest full garbage collection meanwhile | 187.8, 138.1, 140.7 ms over 371,667 tracked objects | none |
+
+**Every SPEC 11 target is met on the idle machine**, as section 11.7 found. Against section 11.7
+(the same code at 11:58 UTC) the per case figures read about 10 percent higher and the first
+Settings Compare round 2.01 s against 1.41 to 1.54 s, in step with the slower hour section 12.5
+shows. The event loop row is the one the script marks missed: as section 11.7 explains, each gap is
+a full pass of the cyclic collector over the measuring process's heap, and the longest full
+collection read 95.4 to 96.1 ms in section 11.7 and 138.1 to 187.8 ms here.
+
+### 12.7 Budgets read over, and what is handed on
+
+| Check | Reading | Budget | Outcome |
+|---|---|---|---|
+| Knowledge, route header (smoothness, UIX) | 104 and 112 ms; repeats 90 to 110 ms; 90 to 114 ms on both builds and both backends | 100 ms | the machine's hour (section 12.5); the code reads the same as section 10's |
+| Event loop gap during a 500-case preview (D-20 script) | 148.4 to 194.4 ms | 100 ms (the script's row, not a SPEC 11 target) | a full garbage collection over the measuring process's heap (section 11.7) |
+
+For the sign-off and REC:
+
+* **Knowledge route header.** It reads over on this hour on section 10's build as on this one, so
+  it is not a Round 21 change; section 10.5 read 66 and 72 ms. Whether it stays in this note only,
+  as I15 rules for the Cases reading, needs a ruling.
+* **`heading-order` on an Alert title** (section 12.3). An axe best-practice rule on a component
+  that predates Round 21, seen only with an alert open; like I14, a ROADMAP item (for example an
+  `AlertTitle` whose heading level follows its place) unless the sign-off rules otherwise.
+* **The forced colours `color-contrast` reading under emulation** is Chromium's computed
+  `-webkit-text-fill-color`, not the paint; a forced colours check that runs axe should scope it or
+  read the screenshots.
+* **D-20.** The second idle reading agrees with section 11.7: every target met. The known
+  limitation REC rewords (section 11.8) can cite either reading; the event loop row reads larger
+  in a slower hour, which the RBS note's `gc.freeze()` hand-off addresses.
+* **Screenshots** of every Severity state, both themes, normal and forced colours, are listed in
+  section 12.3 for REC.
+* **Not run here**: the tours (`TOUR/measure-tours.mjs`; the only Console files changed since
+  section 10 are the source page's Configuration tab and Severity section, where no tour step has
+  an anchor) and the image builds (the registries are blocked).
+
+## 13. Rulings I17 to I28
+
+SIGNOFF's last table (I17 to I29) sent what the I11 to I13 tracks left open to three tracks: the
+source page and the Severity section (I17 to I20), the selection caches under definition churn
+(I21 to I23) and three flakes (I24 to I26). I27 (the `heading-order` reading to ROADMAP) and I28
+(the Knowledge route header reading stays here, sections 12.5 and 12.7) need no code, and I29 is
+REC's. This section records the tracks, their verifiers, the merge on `fcefb16b`, the gates and
+lanes on the merged head and what REC still has. It ran from 22:22 UTC on 2026-12-24 to 00:21
+UTC on 2026-12-25.
+
+### 13.1 The three tracks
+
+| Track | Rulings | Branch, head | Commits, in order |
+|---|---|---|---|
+| perf | I21, I22, I23 | `r21/p3-perf`, `22defeed` | `47700f03` I21 PERF2-V1, the reloaded catalogue test empties the shared caches first; `bbaf0521` I22 (a), the every runbook new rows run with the collector on; `6cf48b5e` I22 (b), six tracked objects per runbook, not 44; `6545f01a` I22 (b), one entry per runbook for selection and shared small values; `123ac203` Rules alone reads an edit made after selection compiled the runbook; `0d45d867` I22 (b), the compiled Applies when shares its rule ids and techniques; `ee9b1c79` its test; `e5e9106d` and `495ae11f` RBS AS-BUILT section 44 (I21 to I23) and section 43's rows corrected; `f00bf8a8` PERF3-V2; `5b9f2173` PERF3-V3 and PERF3-V4; `45db7487` and `beda5357` PERF3-V1; `22defeed` section 44's fourth round |
+| flake | I24, I25, I26 | `r21/p3-flake`, `81af6392` | `b8c2f13d` I24, a cached index list fetched in the window end's millisecond is read again; `f5b75e08` I25, the investigator reads reset their rows in the render that shows a run; `b5df8002` I26, a background lookup stranded on a closed loop is never waited for; `00a34559` FIX AS-BUILT section 7; `3139e1fb` V-FLAKE-1, the Event activity axe case waits for the first case to open; `6c55c782`, `9212a518`, `e368d30b` and `332f2137` the I25 sweep's other siblings (the drill-down trend case, B23, the Start runbook axe case, the Hunts Metrics axe cases); `81af6392` the note names the five siblings and the hunt read |
+| src | I17, I18, I19, I20 | `r21/p3-src`, `7fbc737f` | `849d6e89` I17 (VSEV2-1), the Severity tests scope to the section's region; `db03e329` I18 (VSEV2-2), the Console reads severity values by the server's usable-map rule; `ac4d21a0` I19, the source page reads the saved source until the list catches up; `d951d4ad` I20, a parse preview by source id reads the draft's type; `894c2211` SRC AS-BUILT; `9dd504ff` VSRC1-2, an unedited draft follows a fresh read; `d45ab8c6` VSRC1-1, the header's saves feed the saved reading; `d3f2cfe1` the saved reading keeps the list's `can_browse`; `7fbc737f` SRC AS-BUILT, second round |
+
+* **perf.** `DefinitionCache` entries are one `weakref.ref` subclass each with tuple snapshots,
+  the selection cache takes the compiled Applies when from the criteria cache's content table,
+  small values are shared and the compiled forms hold dictionaries of keys the collector leaves
+  alone: about four tracked objects per runbook where `fcefb16b` left 44. A full selection
+  content table now drops its oldest content (`evict_oldest`, D-64) and the text token table
+  keeps only texts of 128 characters or fewer (D-65). The measuring script's every runbook new
+  rows change Applies when too, run with the collector on beside a paused reading, and release
+  each catalogue with its case (D-63, D-66). No output moved: the pinned digest (`8623d544...`,
+  13,246 records), the differentials and G1 to G11 read as before. The record is
+  `RBS/AS-BUILT.md` section 44.
+* **flake.** The record is `FIX/AS-BUILT.md` section 7; the causes are in section 13.9.
+* **src.** `SourcePage` holds the source a save returned (`useSavedSource`), from the
+  Configuration tab and from the header's Turn on, Turn off and Make primary, while the list
+  still shows a source that save replaced, keeping the list's `can_browse`; an unedited draft
+  follows a fresh read (the re-seed effect compares the draft with the previous seed); the
+  Configuration tab's `storedNow` work is gone. `severityValueMap` copies
+  `clean_severity_value_map`, held together by `sections/severity-values.contract.json` (40
+  cases) and two tests, one per side. The parse preview reads a type-changing draft with the
+  draft's type and that type's first ingest mode. The record is `SRC/AS-BUILT.md`, "I17 to I20"
+  and its second round.
+
+### 13.2 The verifiers' verdicts
+
+The workflow record handed to this step holds the source track's two verdicts, the perf track's
+first verdict and the start of its final one; it stops inside the final verdict's I22, and it
+holds nothing from the flake track's verifiers. REC copied the missing text from the workflow
+record of the I17 to I28 tracks on 2026-12-25 (I16, I40): the perf final verdict from its I22 on
+and both flake verdicts below are the verifiers' own readings, shortened, with their scratch
+locations left out. The list of tests that fail only under an accelerant, which I38 keeps here, is
+at the end of this section.
+
+**Source page, first verifier** (on `894c2211`): I17, I18 and I20 **fixed**, I19 **partly**.
+
+* I17: the Severity tests' helper finds the section by the region named Severity, with no
+  fallback, and a new case appends a decoy paragraph with the refused sentence outside the
+  section, which a page query finds and a section query does not. With the old helper put back
+  that case fails ("expected `<p></p>` to be null", 1 failed and 13 passed); restored, 14 of 14
+  pass.
+* I18: the Console's rule copies the server's (keys stripped by Python's whitespace set, then
+  lower-cased and matched against the key pattern; values numbers from 0 to 1000, never a
+  boolean or a numeral in text; a later key that reads alike replaces the earlier value; at
+  most 32 usable entries), and the golden table is read by both sides (81 backend, 41 Console).
+  With the old Console rule, 25 fail. The verifier's own differential of 256,993 inputs, with
+  the expected answers computed by the server function, found no usable or cleaned-map
+  mismatch; the one divergence, JavaScript listing integer keys first, changes display order
+  only. The `{"bad key!": 50}` case with a ladder of 10 reads as the server reads it.
+* I19 partly: saves from the Configuration tab are fixed (three more window cases of its own
+  fail on the base page and pass on the track), and live, with the list read held 12 s or
+  aborted, the second save carried the first save's revision. The header's Turn on, Turn off and
+  Make primary did not feed the saved reading: live, after Turn off with the list read aborted,
+  the header still read Listening and a rename sent the revision from before Turn off and got
+  `409 source_changed`.
+* I20: a preview by source id of a type-changing draft reads the draft's type and its first
+  ingest mode; with the base `receiver_test.py` the new test reads `('critical', 3)` against
+  `('high', 3)`. 701 tests pass over the track's 27 source, receiver, preset and severity files.
+* New: **VSRC1-1** (major), the header's saves bypass the saved reading: fixed in `d45ab8c6`.
+  **VSRC1-2** (major, predates Round 21), the re-seed effect compares the draft with the new
+  seed, so the header's Turn off is silently undone by the next Configuration save once its
+  reload lands, and the conflict alert's Reload leaves the stale fields: fixed in `9dd504ff`,
+  and the SRC note's bullet now names that reach (`7fbc737f`). **VSRC1-3** (minor, predates,
+  outside the track's files), a severity value that is a JSON integer too large for a float (a
+  1 followed by 400 zeros) answers `500` from `_map_value`'s `OverflowError` where `1e400`
+  answers `422 source_severity_map_invalid`: open (section 13.10).
+
+**Source page, final verifier** (on `7fbc737f`): I17, I18, I19 and I20 **fixed**.
+
+* I17: the decoy case fails with the old helper in a scratch copy (1 failed, 13 passed).
+* I18: with the base rule in a scratch copy 25 fail. Its own differential over 274,494 maps
+  (every BMP code point as the key and around it, astral samples, 484 whitespace pairs, value
+  edge cases, 20,000 random maps) matched the usable decision in every case; the cleaned map
+  differed only through integer-index key order (5 content and 139 order-only differences),
+  which the SRC note records. VSRC1-3 still reproduces.
+* I19: the nine I19 tests fail on the older builds (9 on `fcefb16b`, 6 on `894c2211`, 3 on
+  `9dd504ff`, 1 on `d45ab8c6`) and pass at the head, 475 of 475 over five repeats at load 10.
+  Its own route harness (two renames, a header Turn off and a third rename, with reloads landing
+  newest first, then the oldest, one failing, then the middle one) stayed on the newest save,
+  and a fourth save carried the newest revision with `enabled: false`; an edit typed while
+  older reloads land is kept; someone else's save in the window still gets `409`. Against the
+  real `POST /api/sources`, the save answer's revision is the one the next save must carry.
+* I20: fixed; `ReceiverParseRequest` has no ingest mode, so a mode change within one type
+  cannot reach the preview.
+* New: **VSRC2-1** (minor), the saved reading lives in a component keyed by source id, so a
+  remount inside the window (leaving the source page and coming back before the reload lands,
+  or after it failed) reads the source from before the save, and the next save sends the old
+  revision and is refused as a conflict; the Sources list shows the old name in the same window:
+  open (section 13.10). **VSRC2-2** (minor), the golden table cannot pin the server's entry
+  order for numeral keys (the Vitest builds its expected list with `Object.entries`, which
+  reorders them as the Console does); it never changes whether a map is usable: open, a ruling
+  or a `map_entries` form of the table.
+
+**Selection caches, first verifier** (on `495ae11f`; PERF3 in the RBS note): I21 and I23
+**fixed**, I22 **partly**.
+
+* I21: with a 905-runbook prefill before the cache file, the reloaded catalogue test fails on
+  `fcefb16b` (`(1350, 1236) == (1350, 1139)`) and passes on `47700f03` (27) and the head (42);
+  the head's engine with the old test body still fails, so the fix is the test emptying both
+  caches, as its siblings do, with no retry or looser assertion.
+* I22 partly: (a) done (the script's copies add `never_<marker>` to Applies when, one marker per
+  copy, time with the collector running beside the paused reading and count full collections;
+  the new script test fails against `fcefb16b`'s script). (b) done (about 3.9 tracked objects per
+  runbook against 43.91 at `bbaf0521`; its own differential of 3,893 lines, 56,720,764 B, was
+  byte-identical on `08248fa4`, `fcefb16b` and the head, and not blind: a dropped
+  parent-technique check changes 67 records; `diff2.py`, the gates and the thread stress tools
+  read 0 mismatches). (c) not met, and less met than section 44 recorded: with each case's
+  catalogue released right after the case, full collections landed in every method's calls 4 to
+  5 times per 120 cases against 0 to 1 at `08248fa4`, every method's mean read 19.76 against
+  14.31 ms and 19.13 against 17.89 ms, and Rules alone's 32 to 34 percent higher; warm, decoded
+  again and every SPEC 11 target still held.
+* I23: section 44 records D-52 and D-56 as ratified for the CPython the backend ships, the
+  `DefinitionCache` argument extended to the new tables, section 43's lock steps as the
+  free-threaded hand-off and `3a4f3f3c` red for the purity guard alone.
+* New: **PERF3-V1** (major), section 44's reading of the I22 (c) aim held only when the old
+  catalogue lives until the next is built: fixed in code by `45db7487` (a full selection content
+  table drops its oldest content, so frees keep pace with new compiled forms) and `beda5357`
+  (the script releases each catalogue with its case), and the record corrected in `22defeed`.
+  **PERF3-V2** (minor), the snapshot test could not see two of the four always-empty lists trade
+  places: fixed in `f00bf8a8` (a distinct value per field; it catches all 45 swaps). **PERF3-V3**
+  (minor), the text token table was bounded by count, not size (283 MB for 4,096 long texts):
+  fixed in `5b9f2173` (texts of 128 characters or fewer only; 17.1 MB at worst). **PERF3-V4**
+  (minor), the American spelling of "tokenises" in new text: fixed in `5b9f2173` and section
+  44; commit `6545f01a`'s message keeps it, as history is not rewritten.
+
+**Selection caches, final verifier** (on `22defeed`): I21 and I23 **fixed**; I22 **partly**.
+
+* I21: with a 900-runbook prefill before the reloaded catalogue test, it fails on `fcefb16b`
+  (`(1236, 1236) == (1112, 1112)`), and on a copy of the head with only the two new `clear()`
+  lines removed it still fails (`1114 == 1113` on the criteria build count), so the clears still
+  matter now that the selection table evicts its oldest content; on the head 2 pass, and the
+  whole cache file after the prefill 46.
+* I22 **partly**: "Parts (a) and (b) are done, no output moved, and the warm path and the SPEC 11
+  targets hold. The aim of (c) is not met in full, as the worker itself reports, and my own
+  readings show more gaps than the record lists."
+  * (a): the script's every runbook new copies add `never_<marker>` to `rule_ids` as well as the
+    summary marker, are timed with the collector running beside the paused reading and count the
+    full collections in the timed calls; the new script test fails against `fcefb16b`'s script.
+  * (b): tracked objects per runbook, counted with its own churn shape (one `any_tags` value and
+    Use when changed a copy), read 2.24 at `08248fa4`, 42.25 at `fcefb16b` and 4.25 at the head.
+    Every new test fails before its fix (the objects test reads 43.91 per runbook on `fcefb16b`;
+    the young-count and oldest-content tests fail on `5b9f2173`; the token table test holds 82.0 MB
+    on `495ae11f`; the snapshot test fails on a statuses and tags swap that the old test passes).
+    Its own differential (new seeds, unicode and no-break-space padding, case-fold collisions,
+    unvalidated in-place assignments, field swaps, floods past every bound) wrote 3,319 records,
+    67,702,276 B, byte-identical on `08248fa4`, `fcefb16b`, the head and the head with every bound
+    tiny, and 760 records differ on the swap mutant; its two gate scripts print the same as on
+    `08248fa4`; its thread stress read 0 mismatches over 696 runs (342 with edits) at normal and
+    tiny bounds, where a stale-entry mutant gives 24.
+  * Warm: equal to or lower than `fcefb16b` on every method; at a load of 1.2 to 1.7 every SPEC 11
+    target is met (every method's code path p95 2.21 to 2.44 ms, each method alone at most 3.41 ms,
+    Rules alone 0.24 to 0.25 ms, Settings Compare 1.92 to 2.36 s, the match preview 1.60 to 1.97 s).
+    The committed script at a load of 4.5 to 5.6 read every method's code path warm at 3.85 and
+    4.07 ms p95 (over the 4 ms target in one round, 2.2 to 2.4 ms at the lower load).
+  * (c): 48 interleaved processes against `08248fa4` at a load of 1.46 to 2.11, two churn shapes
+    (rule id and summary; tags and Use when), catalogues released and kept, six start offsets of
+    120 cases, CPU per call. Every method's code path reads lower at p50 in all four patterns and
+    lower at p95 and in the mean in three; kept with the rule id shape, its p95 reads 18.28 against
+    15.72 ms and the whole case 30.99 against 28.09 ms. Rules alone reads lower at p50 everywhere,
+    but in the released patterns full collections land in its calls (2 and 4 in six runs, against
+    none), its mean reads 2.87 against 2.80 and 3.83 against 3.45 ms (11 percent higher), and it
+    runs 5 to 7 times as many young collections. Each method alone reads higher in some readings:
+    Weighted score p95 12 percent (15.64 against 13.97 ms), Similar description p95 15 and 28
+    percent and its mean 3 and 14 percent (tags shape), AI picks' mean 3.5 and 7 percent. Over the
+    48 runs the collector ran 24.8 s inside the timed calls on the head against 16.8 s, with 131
+    full collections in calls against 105. The spread between runs is large (p95 11.9 to 21.1 ms
+    within one cell), so most of these gaps track where collections land.
+* I23 **fixed**: section 44 records D-52 and D-56 as ratified for the shipped CPython, extends the
+  argument to the shared value, priority factor, content, token and ring tables, keeps section
+  43's lock steps as the free-threaded hand-off (which should also lock the shared value and
+  priority factor tables around their check and insert), and keeps `3a4f3f3c` in history. On an
+  archive of `3a4f3f3c`, `test_runbook_model.py`, `test_runbook_match.py` and
+  `test_round21_selection_identity.py` read 1 failed and 338 passed, the one failure the purity
+  guard for `app.engine.runbook_match`, which `ba014fd9` fixes in `test_runbook_model.py` alone.
+* New: **NP-1** (minor, its own numbering, not the severity track's NP-1 of section 3), on
+  `RBS/AS-BUILT.md` section 44: "Two statements in section 44's fourth round overreach my
+  readings, and REC is told to copy one of them into the known limitations." The "What the aim
+  reads now" paragraph says every method's code path is no slower than `08248fa4` at p95 and over
+  the whole case; the REC hand-off says only Weighted score and Rules alone read slower, by up to
+  10 percent; both rest on one churn shape. Its fix, no code: qualify the first as holding in most
+  readings and within the spread between runs, and widen the limitation, for example "each method
+  alone, and in some runs every method's code path at the 95th percentile, can read up to about 30
+  percent slower than before the selection caches, because garbage collections land in the
+  selection calls; Rules alone, which kept nothing before, runs five to seven times as many young
+  collections and in some runs a full one", keeping the line that no SPEC 11 target covers churn.
+  I39 took it: the known limitation in words that hold for both idle readings (sections 13.8 and
+  14.5), and section 44 corrected to claim no more than they show.
+
+**Flakes, first verifier** (on `00a34559`): I24 and I26 **fixed**, I25 **partly**.
+
+* I24: on a `git archive` of `fcefb16b` the named test failed 2 of 30 and then 5 of 40 runs of its
+  file, and calling the test 2,000 times in one warm process failed 891 times, since warm calls
+  finish inside one millisecond: "That is a real stale read in product code, and the fix is in
+  product code." At the head: 0 of 2,000 in process, 0 of 70 file runs alone and 0 of 50 with
+  `test_rule_catalog.py` and `test_rule_summary.py`; the two new tests fail 300 of 300 on the base
+  code and pass 300 of 300 at the head. The merge step's earlier `fetched <= fresh_after_ms`
+  reading fails `test_scopes_read_the_index_list_on_the_log_client`. The nuance it asked the
+  records to keep: on the hunt path a list read in the window end's millisecond is read once more.
+* I25 partly: under an accelerant that moves the clock 6 ms on every read, the base printed the
+  four `SelectItemText` warnings of the merge step's sighting in 2 of 2 runs (1 of 6 under CPU
+  load) and the head none in 2 of 2 (0 of 6); the new Profiler case fails on the base component.
+  The sweep is incomplete: **V-FLAKE-1** below. It set `overview.trends.test.tsx` aside because
+  the skewed clock broke 293 timing tests.
+* I26: in a real pytest-asyncio 0.23.6 session on the base, a test leaving one background lookup
+  pending makes the next test's `wait_for_background_lookups(5)` take 5.01 s with the task still
+  registered; at the head 0.00 s and the task dropped. One stranding test followed by
+  `test_runbook_lookup_summaries.py` and `test_runbook_runs.py` took 138 s on the base and 9 s at
+  the head. The two new tests fail on the base, the lookups file passes 26 of 26, and 610 of 610
+  passed over the changed backend files and their neighbours. Inferred only: which test stranded
+  the lookup (likeliest `test_stale_nrt_ledger_total_never_erases_current_run_cost`); unexplained:
+  why that test's 1 s time cap fired early.
+* New: **V-FLAKE-1** (minor): "The I25 sweep missed a sibling of the InvestigationReads warning",
+  the Case Manager "has no axe violations in the Event activity scope" case, whose queue view menu
+  is still settling when axe runs; under the accelerant with CPU load it warned in 3 of 6 runs at
+  the head and 4 of 6 on `fcefb16b`, never in 8 plain runs under load. Fixed in `3139e1fb`.
+
+**Flakes, final verifier** (on `81af6392`): I24 and I26 **fixed**, I25 **partly**.
+
+* I24: base 7 of 40 runs alone and 3 of 25 with its four neighbours failed, every failure the
+  target test; the head 0 of 80 alone (32 passed each) and 0 of 30 with the neighbours (124 passed
+  each); both new tests fail against the base product code.
+* I25 partly: its own accelerant wraps `scheduler.unstable_now` alone, 5 ms a read, with three busy
+  processes. `InvestigationReads` warned in 6 of 30 base runs and 0 of 40 at the head; the five
+  sibling files in one run warned in 11 of 12 base runs and 0 of 15 at the head; the whole suite
+  under it printed 0 act warnings. Every fix waits inside `waitFor` or `findBy` for a settled page
+  ("None is a sleep, retry, skip or loosened assertion"). Why partly: its first `npm run
+  test:strict` at the head failed the stderr rule (exit 1, 1,079 files, 12,931 passed, 29
+  skipped, 649.8 s) on one "A suspended resource finished loading inside a test" warning in
+  `Runbooks.trials.test.tsx`, "the state cell > reads a running trial under its state"; the second
+  run read 0 bytes of stderr (720.6 s, the same counts).
+* I26: its own probe through `attach_by_person` with a hanging lookup and a test that never shuts
+  its state down waited 15.02 s on the base and 0.00 s at the head; the runbook files with
+  `test_round4_wave3_llm.py` under `faulthandler_timeout=120` passed 656 in 52 s with no dump.
+* New: **V2-FLAKE-1** (major): `npm run test:strict` still failed its zero stderr rule at the head,
+  the `Runbooks.trials` case ending while a lazy chunk, most likely the Trials panel, was still
+  loading; it did not reproduce alone in 15 plain, 10 accelerated or 3 no-drain runs. Ruled by I35,
+  fixed in `ab22493f`. **V2-FLAKE-2** (minor): `FIX/AS-BUILT.md` section 7's no-drain sentences
+  held only with each case run alone; with whole files, the Hunts Metrics router update, seven
+  other Start runbook cases, both Hunts Leads cases and two `InvestigationReads` cases also warn
+  without the drain, at base and head, and never with it. Ruled by I35, corrected in `0896f62e`.
+
+**Tests that fail only under an accelerant** (I38). The flake worker's second round ran the whole
+Console suite under its scheduler-only accelerant (React's scheduler clock 6 ms a read, every other
+clock and timer left alone): 0 act warnings, and 22 or 23 tests in 19 files failed, assertions
+that read what has not been drawn yet, the set shifting between runs: `ExplainTrigger`,
+`appshell.search`, `overview.render`, `CustomizationSection.orgclobber`,
+`CaseDetail.requested-tab`, `Inbox.render`, `Models.tab`, `Roles.descriptions.round19`,
+`Runbooks.management`, `Wizard.onboarding`, `Wizard.one-primary.round20`, `Wizard.round14`,
+`Wizard.round15`, `Wizard.sources-rule.round20`, `Wizard.sources.round16`, the release updates
+settings file, `RunbookEditor`, `WhySelection` and the sources `TestPanel`. The final verifier's
+whole suite under its own accelerant read 26 failed in 24 files: 3 files only because its scratch
+copy had no `mkdocs.yml` or docs pages, the rest the worker's list plus `RuleLink`,
+`metrics-explain` and `appshell.palette-lazy`. None of them failed in a strict run, and none was
+in a file the track touched. I38 keeps them recorded here: the accelerant is not a CI condition.
+Section 15.2 records the I35 track's later work on `Models.tab` (NP-FLAKE-V1-2).
+
+### 13.3 The merge
+
+Each track merged with `git merge --no-ff`, in the order the task sets, one merge commit each:
+
+| Step | Track | Branch head | Merge commit | Conflicts |
+|---|---|---|---|---|
+| 1 | perf | `22defeed` | `223bd85f` | none |
+| 2 | flake | `81af6392` | `368623e1` | none |
+| 3 | src | `7fbc737f` | `229e66fd` | none |
+
+The three tracks touch disjoint files: perf the selection engine (`runbook_match.py`,
+`runbook_select.py`), `test_round21_selection_cache.py`, the measuring script and
+`RBS/AS-BUILT.md`; flake `connectors/elastic.py`, `engine/log_explore.py`, `hunt_targets.py`,
+`record_kind.py`, `runbook_runs.py`, six backend test files, six Console test files,
+`InvestigationReads.tsx` and `FIX/AS-BUILT.md`; src `engine/receiver_test.py`, the source page,
+Configuration tab and Severity section, their tests, the golden table, two backend test files
+and `SRC/AS-BUILT.md`. The flake track's edits beside the perf track's area (`runbook_runs.py`'s
+background lookups, bounded waits in `test_runbook_model.py`, `test_runbook_stores.py` and
+`test_runbook_trial_shadow.py`) touch nothing the selection caches read. The generators ran from
+the round worktree after the three merges and changed nothing, so there is no regeneration
+commit:
+
+| Generator | Result |
+|---|---|
+| `scripts/build_app_knowledge.py`, then `--check` | no change; current, 1,562 chunks, with the five breadcrumb warnings section 11 records |
+| `npm run gen:console-map` | no change |
+| `npm run check:types` (`TLSOC_PYTHON` set to the backend interpreter) | no drift, 358 paths |
+| `scripts/build_release_notes.py --check` | current, 4 releases, newest update `0.2.2.2026-12` |
+
+No seam needed a code change: the gates found none, and section 13.5 explains the one backend
+failure and the one act warning a verifier saw.
+
+### 13.4 Gates on the merged head
+
+Every gate below ran on `229e66fd`, the merged head; this note's commit after it changes no code.
+
+| Gate | Result |
+|---|---|
+| Backend, the full suite with the proxy and AWS variables unset (`-o addopts="" -q -p no:cacheprovider -o faulthandler_timeout=900 --durations=40`, in the background, 22:24:46 to 23:18:11 UTC, with the lanes of section 13.6 beside it from 22:27 to 22:38) | 19,039 collected: 18,996 passed, 42 skipped, 1 failed, 0 errors, in 3,188 s; 105 more collected than section 11.4's 18,934, all the tracks' new tests (19 in `test_round21_selection_cache.py`, 2 each in `test_rule_filter_feed_fields.py` and `test_runbook_lookups_exec.py`, 81 in `test_severity_value_map_contract.py`, 1 in `test_source_upsert_presets.py`), with the same 42 skips. The failure is `test_hunt_demo.py::test_the_demo_reads_serve_the_seven_reports`, which depends on the clock and is not a merge seam (section 13.5). No test reached the 900 s faulthandler bound; the slowest was a 118 s setup (`test_investigator_logs_corpus.py`), and the I24 and I26 tests passed |
+| Runbook selection gate (`test_runbook_selection_gate.py`, the 12 `test_round21_selection_*` files and `test_runbook_selection_verdict_pressure.py`) | 14 files, 755 passed: section 11.4's 736 and the cache file's 19 new tests |
+| The perf track's named set (the above, `test_runbook_match.py`, `test_runbook_match_preview.py` and `test_runbook_model.py`) | 1,103 passed, as `RBS/AS-BUILT.md` section 44 records |
+| Ruff fatal set (`E9,F63,F7,F82`) over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`, `scripts` | clean (ruff 0.16.9); clean with the CI pin too (section 13.6) |
+| `npm run build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, `229e66fd1ab71b105cc76f449a1d764307237d21`, `2026-12-24T23:44:47Z`) | clean, 3,907 modules, no warnings |
+| `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` | 43 of 43 |
+| `npm run test:strict` three times in a row (stamped build in place) | three runs (23:46 to 00:18 UTC): each 1,080 files, 13,012 passed, 1 skipped (the built `dist/` lets the first-paint cases run), 0 failed, nothing on stderr, exit 0, in 661, 620 and 662 s |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run gates` | all passed: 37 tokens, contrast on 430 axes in both themes, no new arbitrary text size or raw hex, chart ramps separable for 3 dichromacies, 365 login accent composites |
+| `npm run check:types` | no drift (358 paths) |
+| `npm run docs:check` | consistent, app 0.2.2, docs 0.2 |
+| `scripts/check_version.py` | consistent, app 0.2.2, docs 0.2 (with and without `TLSOC_RELEASE_CHANNEL=testing`) |
+| `scripts/check_docs.py` | passed, 103 public pages |
+| `scripts/check_ci_contract.py` | passed, 3 workflows, 3 shipping Dockerfiles |
+| `build_app_knowledge.py --check` | current, 1,562 chunks, with the five breadcrumb warnings |
+| `build_release_notes.py --check` | current, 4 releases, newest update `0.2.2.2026-12` |
+| `build_key_guides.py --check` | current, 12 ready guides, 2 held, 30 drawings |
+| `build_hunt_usecases.py --check` | current, 18 use cases |
+| Dash check on every line added since `dfbcd6bf` and since `fcefb16b`, images left out, and on every commit message since `dfbcd6bf` (365, this note's commit included commits) | 0 em or en dashes |
+| Commit identity since `fcefb16b` | every commit authored and committed by Claude with both trailer lines |
+| Spine check against `dfbcd6bf` (`engine/case_manager.py`, `engine/risk.py`, `engine/signatures.py`) | no change |
+
+### 13.5 Failures and readings that are not merge seams
+
+* **`test_hunt_demo.py::test_the_demo_reads_serve_the_seven_reports` depends on the time of
+  day.** Its `demo_box` fixture turns the Demo on at the real clock (the pinned `weekly` fixture
+  uses 09:00 UTC), and the case takes the first lead of the newest report that has one and
+  expects its events: `rows.json()["rows"]` read `[]` with `total` 0. A first-seen lead keeps no
+  event references by design (`hunt_primitives.FirstSeen` builds its candidates from
+  aggregations; `docs/analyst/daily-event-review.md` says a first-seen pair counted without its
+  events opens in Logs instead), so the case fails whenever that first lead is a first-seen
+  lead. A scratch probe (`p3/merge/probe/`, not committed) computing the seven reports for
+  Demo starts on 2026-12-24 found the picked lead to be a random-review lead with its one event
+  at 09:45, 12:45, 18:45, 21:45, 22:00, 22:15, 23:00 and 23:45 UTC, and a first-seen lead with
+  none at 22:30, 22:40, 22:45 and 22:50; starts at 22:45 on 2026-12-23 and 2026-12-25 picked a
+  random-review lead. The full run reached the case at about 22:44 UTC. Alone it failed at 22:47
+  on the head, on a `git archive` copy of `fcefb16b` and on the flake head `81af6392` (so neither
+  the merge nor a track caused it), and its file failed 1 of 38; after 23:00 it passed alone on
+  the head and on `fcefb16b`, and its file 38 of 38. Every first-seen lead of every probed start
+  carries no references (4 to 6 a report), so the product reads as documented and the fault is
+  the case's assumption. It is a Round 20 (HUNT) test, outside this step's scope: the fix is for
+  its owner (pick a lead that kept events, or turn the Demo on at a fixed instant), section
+  13.10. CI would read it red in such a window.
+* **I24 and I26 did not recur.** `test_rule_filter_feed_fields.py` (32 tests, the two new I24
+  cases among them), the two new I26 cases in `test_runbook_lookups_exec.py` and
+  `test_stale_nrt_ledger_total_never_erases_current_run_cost` passed in the full run. The run
+  took 53 minutes with the lanes beside it for its first 14 (section 11.4's pair read 47 and 48
+  minutes on an otherwise idle machine); its durations table holds no idle stretch (the longest
+  call 34 s, the longest setup 118 s, both known heavy cases), and no faulthandler dump was
+  printed.
+* **The act warning a verifier saw.** The final flake verifier's first strict run (21:37 UTC,
+  other agents' work on the machine) failed the stderr rule on one act warning in
+  `Runbooks.trials.test.tsx` ("the state cell > reads a running trial under its state": a
+  suspended resource finished loading outside act), a sibling the I25 sweep did not reach; its
+  second run was clean. It did not show in this step's three strict runs, which had the
+  machine to themselves, and the strict output holds no act warning on stdout either. As
+  section 11.5 found for `InvestigationReads`, a clean run on a quiet machine proves little for
+  a warning that needs a yield under load, so it stays open for its owner (section 13.10).
+
+### 13.6 Lanes
+
+These ran on 2026-12-24 between 22:27 and 22:38 UTC on the merged head `229e66fd`, the way
+section 9 records them: the backend interpreter (Python 3.11.18) with the proxy and AWS
+variables unset, a fresh scratch PostgreSQL 16.15 cluster on a loopback port (run as the
+mapped unprivileged user, as section 9 describes) and Redis 7.0.15 on another with no
+persistence, both stopped afterwards. No lane exposed a defect.
+
+| Lane | What ran | Result |
+|---|---|---|
+| PostgreSQL and Redis acceptance: boot and verify | `STATE_BACKEND=postgres`, `REDIS_URL` set, auth off, Elasticsearch store off | `/api/health/ready` answered exactly the job's document (`ready`, version 0.2.2, `PostgresStateStore`, `state_store` true); the readiness sentinel count is 1 and Redis answers `PING`; the pgvector extension count reads 0, the one assertion that fails, as in section 9 (no `vector.control` and no server headers here) |
+| PostgreSQL and Redis acceptance: the five modules with `POSTGRES_TEST_DB_URL`, `-rs` and `--junit-xml` | the job's modules | 31 tests: 29 passed, 2 failed, 0 skipped, in 21 s (`test_postgres_state_acceptance` 7 of 9, `test_postgres_json_nul` 14, `test_postgres_rollback_compat` 3, `test_postgres_runbook_fallback` 1, `test_postgres_case_json_casts` 4). The two failures are the ones section 9 names, both asserting the extension is installed (`test_pgvector_ranking_matches_the_matrix_and_python_paths`, `test_without_numpy_postgresql_ranks_in_the_database`); they and the two vector tests section 9 says prove less here need CI's `pgvector/pgvector:pg16` image |
+| The job's report check | on that report, and on a rerun with the two deselected | fails on the two failures; with them deselected, 29 passed, 0 skipped, and the check passes |
+| Verdict stability gate | `tests/test_verdict_stability_gate.py`, `-rs` | 7 passed, 0 skipped, in 8 s |
+| Rollback lane: unit tests | `python -m unittest scripts.test_rollback_lane -v` from the root | 64 ran, OK |
+| Rollback lane: both scenarios | `scripts/rollback_lane.py --database-url ... --work-dir ...` against the cluster | passed in 49 s with 74 ok lines, 37 for each scenario; the pinned v0.2.0 (`57eab676`) and self-forward scenarios read as section 9 records (0.2.0's saves drop the Round 19 case fields and the selection facts, which read not recorded; the pattern rule and `runbooks.selection.min_score` survive; self-forward keeps every field). `backend/requirements.txt` is the same at the pin; the lane dropped its scratch databases |
+| Hunt evaluation gate | `HUNT_CANARY_SEEDS=50`, `HUNT_REQUIRE_LOGS_LANE=1`, the four hunt modules and `test_investigator_logs_corpus.py` | 159 passed, 0 skipped (tool gate 28, planner gate 49, canaries 57, scenario contract 9, investigator logs corpus 16), in 4 min 7 s beside the backend suite |
+| Deploy and updater contracts | the invalid `DEMO_MODE` start; `docker compose config` on the standalone file (quiet, JSON with the `jq` check, the service list); `python -m unittest discover -s updater/tests -v` in a fresh venv with pydantic 2.6.4 and httpx 0.27.0; `py_compile` of the updater, `build_upgrade_plan.py` and `compose_lifecycle_guard.py` | exit 2 with the expected message; the file is valid, the backend does not depend on the updater and the five services match; 109 tests OK, none skipped; compiles clean |
+| Workflow and shell contracts | `check_ci_contract.py` and its unit tests with PyYAML 6.0.2; ShellCheck 0.10.0 (checksum `6c881ab0...` verified) under actionlint v1.7.7 from section 9's module cache, built with Go 1.24.7 where the job pins 1.23.6; `bash -n` on every tracked `*.sh` | policy passed for 3 workflows and 3 shipping Dockerfiles, 84 tests OK; actionlint reports nothing; 4 scripts, 0 failed |
+| Python static correctness | ruff 0.12.5, the job's pin, `--select E9,F63,F7,F82` over the four trees | all checks passed; with `--no-cache` it prints section 9's 12 warnings for the `E704` codes in `noqa` comments of `test_round15_wp4_es_mapping.py` |
+| Help Center and docs | with the pinned MkDocs toolchain: `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `--check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,562 chunks; 4 releases; 18 use cases; 12 ready guides, 2 held, 30 drawings; the bundle built at `/docs/0.2/` and is consistent (app 0.2.2, docs 0.2) |
+| Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1, isolated as the job builds) on a `git archive` of `HEAD`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers |
+| Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
+
+Not run here, as in section 9: Bootstrap portability (macOS Bash 3.2; no track touches
+`scripts/bootstrap-updater.sh`) and the release image builds (the container registries are
+blocked).
+
+### 13.7 Entry chunk
+
+Stamped as CI builds it, with the full `npm run build`: **310,261 B** on `229e66fd`, the same as
+`0a87e300` and `89b8aeba`, 8,725 B inside the 318,986 B budget and under the 400,000 B ceiling.
+The perf and flake tracks change no entry code (the flake track's one Console source change,
+`InvestigationReads.tsx`, is in the lazy case detail chunk) and the src track's changes are in
+the lazy source page chunk. The row is in `ENTRY-LEDGER.md`.
+
+### 13.8 I22: selection under definition churn
+
+**The track's readings** (`RBS/AS-BUILT.md` section 44, fourth round, other agents' work on the
+machine, one minute load 3.8 to 8.3 on 4 CPUs, eight runs with the start shifted 0 to 21 cases,
+each catalogue released with its case): every method's code path p50 / p95 / mean 13.57 / 20.39
+/ 17.07 ms at `08248fa4`, 15.00 / 19.23 / 18.09 on `495ae11f` and 13.86 / 19.08 / 15.97 on the
+track head, with 10, 26 and 10 full collections in the calls (young collections in 960 calls
+2,038, 3,296 and 1,924); Rules alone 2.75 / 3.82 / 3.02, 2.26 / 3.63 / 2.70 and 2.90 / 4.08 /
+2.94, none in the calls on any tree, 162, 817 and 817 young collections. Each method alone,
+four runs: lower in the mean in three of four, Weighted score 0.06 ms higher; at p95 Weighted
+score 1.85 ms (10 percent) and Rules alone 0.25 ms (6 percent) higher. The track's conclusion:
+the I22 (c) aim is met for every method's code path and not in full for each method alone.
+
+**The merge's idle reading.** `scripts/measure_runbook_selection.py --rounds 3` from `backend`
+between 23:20 and 23:41 UTC, nothing else running (one minute load 0.61 to 1.07 on 4 CPUs),
+on the merged head and on `git archive` copies of `08248fa4` and `fcefb16b` holding the head's
+script, in turn: seven head runs, five `08248fa4` runs and two `fcefb16b` runs, 21, 15 and 6
+rounds of 120 cases. CPU per call, the median of the rounds and their range (raw output in
+`p3/merge/d20/`):
+
+| Every runbook new each case, collector running, released with its case (ms) | `08248fa4` | `fcefb16b` (I13 as merged) | Merged head |
+|---|---|---|---|
+| Every method's code path, p50 | 13.46 (12.57 to 17.43) | 18.98 (18.27 to 21.69) | 13.94 (11.08 to 19.80) |
+| Every method's code path, p95 | 16.49 (14.36 to 20.96) | 156.13 (140.92 to 197.95) | 18.58 (12.61 to 23.19) |
+| Full collections in its timed calls, per run of three rounds | 4 or 6 | 42 | 7 in every run |
+| Same, collector paused, p50 / p95 | 12.89 / 14.63 | 15.12 / 22.43 | 11.75 / 16.77 |
+| Rules alone, p50 | 2.68 (2.57 to 2.74) | 4.74 (4.55 to 5.80) | 2.51 (2.27 to 4.32) |
+| Rules alone, p95 | 2.96 (2.72 to 3.53) | 7.49 (6.52 to 8.82) | 3.42 (2.70 to 5.54) |
+| Full collections in its timed calls, per run | 0 | 15 | 2 in every run |
+| Same, collector paused, p50 / p95 | 2.68 / 2.86 | 3.17 / 4.44 | 2.49 / 3.34 |
+
+So on the idle machine the track takes the churn cost of `fcefb16b` away (p95 156 ms to 19 ms,
+42 full collections in the calls to 7), and against `08248fa4` every method's code path reads
+about the same at p50 (13.94 against 13.46, 4 percent) and about 13 percent higher at p95 (18.58
+against 16.49), with 7 full collections in its calls per run against 4 or 6; Rules alone reads
+lower at p50 and about 16 percent (0.46 ms) higher at p95, with 2 full collections per run
+against none. The paired runs differ: in the first pair the head read 22.26 to 23.19 ms at p95
+against 14.62 to 16.10, and in the last three pairs 13.25 to 22.68 against 14.36 to 20.96. The
+script runs one fixed sequence per process, so where the collections fall is the same in every
+run (7 and 2); the track's readings shift the start to move them. This reading is narrower than
+the track's ("every method's code path is no slower ... at p95"): with the committed script on
+an idle machine, the head is no slower at p50 and slower at p95 for every method's code path
+too. No output differs (the pinned digest passes in the full run), and no SPEC 11 target covers
+churn.
+
+The warm and decoded again rows and the SPEC 11 targets hold at the median on the head: every
+method's code path 2.06 ms p50 and 2.88 ms p95 (1.88 to 3.35 and 2.22 to 4.06; one round of 21
+read 4.06 ms against the 4 ms target, in a slower stretch where `08248fa4` read 6.89 to 7.01),
+Rules alone 0.22 and 0.31 ms, Settings Compare 1.50 s (1.28 to 2.39) and the match preview 1.23
+s (1.06 to 1.95); `08248fa4` read 6.60 and 6.90 ms, 2.37 and 2.55 ms, 4.09 s and 4.05 s, and
+`fcefb16b` 2.15 and 3.27 ms, 0.26 and 0.33 ms, 1.58 s and 1.41 s, so the warm path reads as it
+did before this track. The event loop row (a full collection over the measuring process's heap,
+sections 11.7 and 41) read 109.2 to 182.2 ms on the head, 109.0 to 177.3 at `08248fa4` and 114.8
+to 174.5 on `fcefb16b`.
+
+### 13.9 The flake causes
+
+* **I24** (`test_rule_filter_feed_fields.py`, FIX wave 1 code). The second search's window
+  ended in the millisecond the first search's index list was fetched in, and
+  `log_explore.index_list_with_time` kept a cached list unless it was fetched before the
+  window's end, so in that millisecond it served a list read before the new index existed: a
+  real, narrow stale read. A cached list now answers only when it was fetched in a later
+  millisecond than the window's end, and a list the call has just read still answers at once;
+  the hunt path reads the list once more when it was read in that millisecond. Two tests hold
+  the clock on one millisecond.
+* **I25** (`InvestigationReads`). An effect closed every disclosure when a run's reads arrived,
+  leaving one render for after the rows were on screen; under load it landed after the test's
+  last wait, while axe ran, and the run picker's item text updated outside act. The reset now
+  happens in the render that draws the run. The sweep found five siblings that moved on, or
+  paused outside act, before a later render had landed (V-FLAKE-1 and four more), which only
+  show when React's scheduler yields after each task, as on a loaded machine.
+* **I26** (the idle half hour). `runbook_runs`' registry of background lookups is process wide,
+  and a lookup left pending when its test's event loop closed (pytest-asyncio closes the loop
+  without cancelling tasks) can never finish, so every later `wait_for_background_lookups` sat
+  out its whole timeout on it: 70 calls, 1,640 s in the stretch, the run's extra time to within a
+  minute. The wait now covers only lookups of the running loop and forgets any whose loop has
+  closed, and the tests that awaited an event, a lock or a semaphore without a bound now wait
+  at most 10 s (the one subprocess without a timeout has 120 s). The likeliest source of the
+  stranded lookup was the first run's one failure, which shut its state down after the
+  assertion that failed.
+
+### 13.10 Open for REC
+
+**For a ruling or an owner**
+
+* **The Demo hunt case that depends on the clock** (section 13.5, HUNT, Round 20 test): pick a
+  lead that kept events, or turn the Demo on at a fixed instant. Until then the full suite reads
+  red when the case runs in such a window.
+* **VSRC1-3** (`connectors/receivers/formats.py`, predates Round 21): catch the `OverflowError` in
+  `_map_value`, or refuse an integer outside 0 to 1000 before `float()`, and add the case to the
+  golden table, which the backend contract test cannot hold until then.
+* **VSRC2-1**: the saved reading is lost when the source page remounts inside the window (patch
+  the sources list with the saved source in `Sources.tsx`, or keep the reading at route level).
+* **VSRC2-2**: the golden table cannot pin numeral-key order; a `map_entries` form, or a ruling
+  that the Console's order stands, noted in the table's `$comment`.
+* **The edited draft and someone else's change** (Round 19 behaviour, the SRC note): a
+  Configuration save sends the revision of the source the page reads at save time, not the one
+  the draft was seeded from, so an edited draft saved after someone else's change overwrites it
+  with no conflict.
+* **The `Runbooks.trials` act warning** (section 13.5): a sibling the I25 sweep did not reach,
+  seen once on a loaded machine; for the flake owner, the I25 way (wait inside the async wrapper
+  for the settled cell before the case ends).
+* **The flake verifiers' verdicts and the accelerant list**: they did not reach this step
+  (section 13.2); REC copies them from the workflow record.
+
+**Known limitations** (`docs/releases/known-limitations.md`, Version 0.2.2)
+
+* **I22 (c)**: the track's proposed wording (section 44's fourth-round hand-off) and this
+  section's idle reading: under definition churn every method's code path reads about the same as
+  before the selection caches at p50 and about 13 percent higher at p95 with the committed
+  script, Rules alone about 16 percent higher at p95, and a few more full collections land in the
+  calls; warm and decoded again selection and every SPEC 11 target are unaffected.
+* **D-20** stands as section 11.8 rewords it (the event loop row is a full collection over the
+  process heap), and the I4 limitation stands.
+
+**ROADMAP**: `gc.freeze()` after start-up (I22, the RBS note's hand-off); the `heading-order`
+reading on an Alert title (I27); and, from section 44, keeping a compiled form only for content
+seen twice.
+
+**Records**
+
+* Copy the missing verdict text (the perf track's final verdict from its I22 on, both flake
+  verdicts) from the workflow record into this section's 13.2.
+* `AGENTS.md`: the tests line can name `severity-values.contract.json` beside
+  `runbook_selection_digest.py`.
+* I28 needs nothing more: the Knowledge route header reading is in sections 12.5 and 12.7.
+* **Backend duration.** CI allows the backend job 85 minutes; this run read 53 with lanes beside
+  it.
+
+## 14. Browser recheck after I17 to I28
+
+These checks ran on 2026-12-25 between 00:23 and 01:02 UTC on the merged round tree at `eb219c52`
+(the section 13 records head, whose code is `229e66fd`'s: the two commits after it change only
+`INT.md` and `ENTRY-LEDGER.md`). They are the browser pass on the code the I17 to I28 tracks merged.
+They found no defect in Round 21 code, so this section changes no code. They saw two things that
+predate Round 21 on the source page (section 14.3) and one D-20 reading that differs from section
+13.8's (section 14.5).
+
+* **Machine.** Four CPUs, no other agent running: at 00:23 the only processes besides this
+  session were the system's own and the one-minute load average read 0.09 (the five and fifteen
+  minute averages, 2.04 and 3.28, were still falling from section 13's work). Before each browser
+  check it read 0.31 to 1.17, and 0.08 before the D-20 timing (section 14.5).
+* **Build.** `vite build` stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`,
+  `eb219c5292c6720d8229d91b9aa160066a43e1d0`, `2026-12-25T00:24:49Z`) into a scratch folder: 3,907
+  modules, no warnings, entry chunk **310,261 B** (section 13.7's figure). The Help Center bundle
+  in it is the worktree's, the same as the one the Demo's own bundling rebuilt from the round tree
+  (manifest app 0.2.2, docs 0.2, Testing; the same `0.2/index.html`).
+* **Demo.** A seeded Demo started from the round worktree (backend on 18791, its own development
+  server on 15791, unused), the build served by `vite preview` on 16791 against that backend,
+  signed in as the seeded Admin. Sections 14.1, 14.2 and 14.4 and the Demo half of 14.3 ran on it;
+  14.3 then turned Demo Mode off in the same backend. Every process this check started was stopped
+  at 00:45:46, before the D-20 timing. A second seeded Demo on the same ports (00:54 to 01:01:56,
+  stopped afterwards) reran the I19 window with every frame sampled (section 14.3). The scripts,
+  readings and screenshots are in the round's scratch folder, `p3/browser/`.
+
+### 14.1 Accessibility and reduced motion
+
+The Round 19 `measure-smoothness.mjs` with `--axe --reduced-motion --no-timing`, both themes
+(00:25:58 to 00:29:28 UTC): **axe 0 violations on 34 pages and 12 overlays in each theme, every
+page ready; reduced motion 0 non-identity samples and 0 CSS transform animations on 34 pages and 3
+overlays in each theme.** Section 12.1's reading, unchanged.
+
+### 14.2 Key guides
+
+`KGD/check-guides.mjs` against the stamped build, both themes (00:30:03 to 00:31:19): **22 of 22
+checks pass.** The one failed load is the Demo Elasticsearch source's never tested `GET
+/api/sources/demo-elastic/test` (`404`), which the check expects. With `--cls` (00:31:24 to
+00:32:07): worst **0.022** against 0.05 (Settings, Integrations, Enrichment, both themes); the
+source's Configuration tab, Secret keys and Alerting and notifications read 0.000. Section 12.2's
+reading, unchanged.
+
+### 14.3 The source page: the Severity states, I18 and the I19 save window
+
+The method is section 12.3's. A Demo receiver's Configuration tab is the read-only Demo summary,
+which draws no Severity section; the Demo's pull source draws the read-only ladder field. For the
+other states Demo Mode was turned off in the same backend (`POST /api/demo/disable`; the store is in
+memory and was discarded with the run) and one webhook source was added from the Suricata alerts
+(EVE JSON over HTTP) preset, with its severity values (`{"1": 50, "2": 30, "3": 10, "*": 10}`).
+Held both and the two I18 maps were drawn by rewriting the sources list read in the browser, as an
+earlier build or a direct config write would have stored them; every save went to the real server.
+1440 by 900, deviceScaleFactor 1, both themes, forced colours by Chromium's emulation with the
+palette matching the theme. Axe on the section is scoped to the section's own element: the region
+named Severity, which in every state below is the element `source-section-severity` (I17).
+
+| State | The section reads | Field | Axe: page / section / section in forced colours |
+|---|---|---|---|
+| Demo receiver (Syslog) | the Demo summary, no Severity section | none | 0 / none / none |
+| Demo pull source, Elasticsearch (ECS logs) | the help line alone, read only | empty, disabled | 0 / 0 / 0 |
+| Severity values, no ladder maximum (I1) | "Severity values already read on the 0 to 100 scale, so this source takes no ladder maximum. Remove them to set one." and Remove beside the values | empty, disabled | 0 / 0 / 0 |
+| Held both (I12) | "An earlier version saved this ladder maximum beside the severity values. It is ignored while severity values are set." with Clear | 10 | 0 / 0 / 0 |
+| Another value typed (I11) | "A source with severity values takes no ladder maximum, so saving this value is refused. Clear it, or remove the severity values." | 8 | 0 / 0 / 0 |
+| That value saved | the server answers `422`; the tab's alert reads "The source could not be saved. Severity values already read on the 0 to 100 scale, so this source cannot also have a severity ladder maximum. Remove the severity values or clear the ladder maximum."; the section keeps the I11 sentence | 8 | 1 (`heading-order`, I27) / 0 / 0 |
+| 10 typed again, then Clear | "Severity values already read on the 0 to 100 scale, so this field stays empty. Save to clear the ladder maximum saved before.", the status line "Ladder maximum cleared. Save to keep the change." | empty, enabled | 1 (the same alert) / 0 / 0 |
+| Saved (accepted) | the I1 sentence again, "No unsaved changes" | empty, disabled | 0 / 0 / 0 |
+| Remove the severity values | the help line alone, the status line "Severity values removed. Save to keep the change." | empty, enabled | 0 / 0 / 0 |
+| I18: a map with no usable key, `{"bad key!": 50}`, beside a ladder maximum of 10 | the help line alone: no values row, no held, refused or cleared sentence; "No unsaved changes" | 10, enabled | 0 / 0 / 0 |
+| I18: the same map with one usable key, `{"bad key!": 50, "high": 50}`, beside 10 | the I12 held sentence with Clear, and "Severity values: high reads as 50." with Remove | 10 | 0 / 0 / 0 |
+
+The readings are the same in both themes and match section 12.3's for every state it drew. In forced
+colours the field's edge, every sentence, Clear and Remove are drawn in the palette's system colours
+in every state, as the screenshots show; the whole-page forced colours axe reading section 12.3
+explains (Chromium's computed `-webkit-text-fill-color`) was not taken again.
+
+**I18 as the server reads it.** From the same page, the parse preview by source id with the draft's
+map and one Suricata EVE alert of severity 5 (`POST /api/sources/parse-preview`, both themes):
+`{"bad key!": 50}` with a ladder maximum of 10 answers `200` and reads **High** (5 of 10, stored at
+50); the same map with no ladder maximum reads **Low** (5 on the 0 to 100 scale), so the server
+applies the ladder and ignores the map, as the Console's enabled field and missing values row say;
+`{"bad key!": 50, "5": 90}` (one usable key) with 10 answers `422 source_severity_map_invalid`: a
+map with a usable key beside a ladder maximum holds both, as the Console's second I18 row reads. A
+save from the drawn I18 state could not be sent to the real server: no API write
+stores a map with no usable key (a changed map is validated on save), so the drawn map differs from
+the stored one and the server would refuse its shape. That save is held by the I18 case of
+`SeveritySection.test.tsx` against the mock server's shared rule (`SRC/AS-BUILT.md`, "I17 to I20").
+
+**I19: two saves in a row before the list reload lands.** Playwright held every `GET /api/sources`
+the page sent from before the first save until after the page was left (the check's own reads
+passed); each pass renamed the source and saved twice.
+
+* **Both saves are accepted.** Every first save answered `200`, and every second save answered
+  `200` carrying the first save's answer revision as `expected_updated_at` (for example, light:
+  the first answer `00:38:45.362225`, the second save sent `00:38:45.362225`), with no conflict
+  line. The second save came 0.5 to 61 seconds after the first, over three runs with two passes
+  in each theme, always with the reload held (one or two reads waiting); the server stored the
+  second save's name every time.
+* **No "Unsaved changes" straight after a save.** In the rerun that sampled the save bar's line on
+  every animation frame from the click to a second after the answer, every one of the eight saves
+  read "Unsaved changes" for 2 to 5 frames, then "No unsaved changes" from the frame the answer
+  landed in and on every frame after it (61 frames); the header and the name field read the saved
+  name.
+* **Leaving asks nothing.** Straight after the second save, with both reloads still held, All
+  sources opened the Sources list with no dialog, a route change to Overview did the same, and the
+  page's `beforeunload` handler did not ask; no browser dialog opened in any run. The control
+  shows the check can see the guard: with one more edit typed, the line read "Unsaved changes",
+  `beforeunload` asked, and All sources opened "Leave without saving?" (Keep editing, then Discard
+  changes, read "No unsaved changes" again).
+
+Seen in the window, neither a Round 21 defect:
+
+* **VSRC2-1** (open, section 13.10): the Sources list drawn straight after leaving shows the name
+  from before the window's saves until the held reload lands (`save-window-left-dark-1440.png`:
+  the list reads the light pass's name while the dark pass's is stored).
+* **The save toast names the source as it was before the save** (Round 19 code, `92ace0fe`;
+  predates Round 21). In `save-window-second-save-dark-1440.png` the header reads "Suricata EVE
+  dark two 412" and the two toasts read "'Suricata EVE light four 412' saved" and "'Suricata EVE
+  dark one 412' saved", the names before the renames to "dark one 412" and "dark two 412"
+  (`ConfigurationTab.tsx`, `const label = source.display_name || source.id`, read from the source
+  before the save; I19 did not change it, since before I19 the tab's `source` was the list's
+  stored copy, read the same way). Minor copy; for a ruling (the source the save returned names
+  it).
+* **The toasts overlap the source page's save bar** (Round 19 bar, Round 14 mechanism; predates
+  Round 21). The bar is not a `StickySaveBar` and does not register `useToastClearance`, so
+  `--soc-toast-clearance` stays unset on this page: the saved toast at rest
+  (`[1052, 815, 1408, 868]`) covers the top 15 px of Discard changes, Test changes and Save
+  (`853` to `889`), and Round 21's tour offer, when it shows, their top 5 px. The buttons' centres
+  stay uncovered (a pointer at Save's centre hit no toast from 0 to 6 seconds after a save), so
+  this is a visual overlap, not a blocked control. For a ruling (register the bar, as
+  every `StickySaveBar` does).
+
+The console errors in these runs were the expected ones: `404` from the never tested sources' last
+test reads and `422` from the refused save and the refused preview.
+
+**Screenshots for REC** (I29), deviceScaleFactor 1, in `p3/browser/shots/`:
+`severity-<state>-<theme>-1440.png` and `severity-<state>-<theme>-1440-forced.png` for the states
+`values`, `held-both`, `refused-typed`, `refused-save`, `cleared`, `after-save`, `values-removed`,
+`unusable-map`, `one-usable-beside` and `demo-pull`; `severity-refusal-page-<theme>-1440.png` (the
+alert and the Configuration form, cropped to the page content);
+`severity-demo-receiver-summary-<theme>-1440.png`; and `save-window-<step>-<theme>-1440.png` for
+`first-save`, `second-save`, `control-leave` and `left` (the viewport, which Playwright captures
+without browser chrome). Each one is of page content only and was refused by the check if any
+visible text or field value inside it read as an address, a port or a path (a scheme, `127.0.0.1`,
+`localhost`, a colon and four or five digits, `/tmp/`, `/home/`, `/root/` or `/api/`): **none of the
+52 was refused**, and the ones looked at by eye show none. REC can take them in place of section
+12.3's set.
+
+### 14.4 Loading language
+
+`UIL/measure-loading.mjs` on the Sources, source page and Settings routes (`--pages
+sources,source_page,settings`), every API response held 1,400 ms and every lazy chunk 700 ms, both
+themes at 1440 by 900 and 390 by 844 (00:32:18 to 00:33:41). Each cell is marks / words / page
+loaders / first-load CLS:
+
+| Page | 1440 light | 1440 dark | 390 light | 390 dark |
+|---|---|---|---|---|
+| sources | 1 / 2 / sources / 0.004 | 1 / 2 / sources / 0.004 | 1 / 1 / sources / 0.000 | 1 / 1 / sources / 0.000 |
+| source_page | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 | 1 / 1 / none / 0.000 |
+| settings | 1 / 1 / settings / 0.000 | 1 / 1 / settings / 0.000 | 1 / 1 / settings / 0.009 | 1 / 1 / settings / 0.009 |
+
+Every budget passes, with the same cells as sections 10.4 and 12.4.
+
+### 14.5 Runbook selection timings (RBS D-20)
+
+`scripts/measure_runbook_selection.py --rounds 3`, the committed script, run from `backend` with the
+backend interpreter and the proxy and AWS variables unset, between 00:46:20 and 00:47:22 UTC, with
+nothing else running (load average 0.08 before, 0.67 after): the 212-runbook catalogue, 120 inputs,
+the caches warmed on 10. CPU per call; wall time agrees within 0.07 ms on every per case row.
+
+| Measure | CPU p50 (ms), three rounds | CPU p95 (ms), three rounds | Target |
+|---|---|---|---|
+| Every method's code path (`select_all`, the case Compare) | 2.04, 2.51, 2.08 | 2.89, 3.30, 2.94 | 4 ms p95 for B, C and D; 10 ms for the case Compare |
+| Rules alone (`select`) | 0.22, 0.24, 0.43 | 0.32, 0.46, 0.58 | well under 1 ms |
+| Weighted score alone | 1.75, 1.75, 2.36 | 3.35, 2.52, 2.74 | 4 ms p95 |
+| Similar description alone | 2.37, 2.33, 2.34 | 2.76, 2.68, 2.75 | 4 ms p95 |
+| AI picks alone (its code path) | 2.89, 2.66, 2.08 | 3.43, 3.35, 2.99 | 4 ms p95 |
+| Every method's code path, decoded again each case, collector running | 3.44, 2.69, 2.61 | 4.82, 3.24, 3.04 | none; full collections in the timed calls 3, 3, 3 |
+| Rules alone, decoded again each case, collector running | 0.50, 0.51, 0.53 | 0.86, 0.87, 0.88 | none; 1, 0, 0 |
+| Every method's code path, decoded again each case, collector paused | 2.44, 2.45, 2.46 | 2.90, 2.83, 2.76 | none |
+| Rules alone, decoded again each case, collector paused | 0.44, 0.42, 0.42 | 0.52, 0.49, 0.53 | none |
+| Every method's code path, every runbook new each case, collector running | 12.17, 12.72, 12.39 | 14.39, 15.82, 14.83 | none; 3, 3, 1 |
+| Rules alone, every runbook new each case, collector running | 2.54, 2.56, 2.56 | 3.25, 3.23, 3.24 | none; 1, 0, 1 |
+| Every method's code path, every runbook new each case, collector paused | 11.86, 12.08, 12.02 | 12.51, 12.75, 12.66 | none |
+| Rules alone, every runbook new each case, collector paused | 2.50, 2.48, 2.49 | 2.83, 2.78, 2.78 | none |
+
+| Measure | Three rounds | Target |
+|---|---|---|
+| Settings Compare, 500 cases, four methods (`compare_cases`) | 1.55, 1.60, 1.48 s (CPU and wall) | 3 s |
+| Match preview, 500 cases, Weighted score (`_match_preview_cases`) | 1.21, 1.23, 1.24 s (CPU and wall) | 2.5 s |
+| Largest event loop gap during that preview | 141.4, 129.0, 136.9 ms | the script's 100 ms; not a SPEC 11 target |
+| Longest full garbage collection meanwhile | 129.7, 121.8, 126.7 ms over 362,696 tracked objects | none |
+
+**Every SPEC 11 target is met on the idle machine**, in every round of the three, as sections 11.7,
+12.6 and 13.8 found. The decoded again and every runbook new rows carry the collector running and
+paused readings beside each other, and the every runbook new rows change Applies when too (I22
+(a)).
+
+**Against `08248fa4` in the same hour.** The `git archive` copy of `08248fa4` holding the head's
+script (section 13.8's) and the head were run in turn right after, from 00:47:56 to 00:53:13 (base,
+head, base, head; load average 0.37 to 1.04, the running script's own process among it): three head
+runs (the one above and two more, nine rounds) and two base runs (six rounds). CPU per call, the
+median of the rounds and their range:
+
+| Every runbook new each case, released with its case (ms) | `08248fa4` | Merged head |
+|---|---|---|
+| Every method's code path, collector running, p50 | 13.06 (12.46 to 20.75) | 12.29 (11.19 to 19.29) |
+| Every method's code path, collector running, p95 | 15.05 (13.78 to 24.35) | 14.83 (12.71 to 23.91) |
+| Full collections in its timed calls, per run of three rounds | 6 in every run | 7 in every run |
+| Same, collector paused, p50 / p95 | 12.62 / 14.25 | 11.78 / 12.75 |
+| Rules alone, collector running, p50 | 2.56 (2.52 to 3.82) | 2.54 (2.35 to 4.09) |
+| Rules alone, collector running, p95 | 2.92 (2.66 to 4.10) | 3.23 (2.83 to 5.15) |
+| Full collections in its timed calls, per run | 0 | 2 in every run |
+| Same, collector paused, p50 / p95 | 2.58 / 2.77 | 2.48 / 2.77 |
+
+In this hour every method's code path reads no slower than at `08248fa4` under definition churn with
+the collector running, at p50 and at p95 (the medians 12.29 against 13.06 and 14.83 against 15.05
+ms; one full collection more in its calls per run), and Rules alone reads the same at p50 and about
+11 percent (0.31 ms) higher at p95, with 2 full collections in its calls per run against none.
+Section 13.8's idle reading (seven head runs against five base runs at 23:20 to 23:41 UTC) read
+every method's code path about 13 percent higher at p95 and Rules alone about 16 percent higher; the
+two readings overlap in their ranges (one head run here read 20.5 to 23.9 ms at p95, and one base
+run 21.0 and 24.4 ms in two of its rounds), so neither hour settles it alone. For the known
+limitation REC words (section 13.10), the honest statement covers both: under definition churn every
+method's code path reads about the same as before the selection caches at p50 and from about the
+same to about 13 percent higher at p95, and Rules alone about 11 to 16 percent higher at p95, with a
+few more full collections in the calls; warm and decoded again selection and every SPEC 11 target
+are unaffected.
+
+The warm rows on the head read as before (every method's code path 2.04 ms p50 and 2.57 ms p95,
+the largest of nine rounds 3.30 ms; Rules alone 0.21 and 0.32 ms; Settings Compare 1.39 to 1.60 s;
+the match preview 1.17 to 1.45 s); `08248fa4` read 6.54 and 6.88 ms, 2.34 and 2.42 ms, 3.64 to
+4.48 s and 3.29 to 4.63 s, so I13's gains hold. The decoded again rows with the collector running
+read 2.61 and 3.06 ms on the head against 7.07 and 8.21 ms at `08248fa4` (Rules alone 0.51 and 0.87
+against 2.57 and 3.21).
+
+The event loop row read 104.9 to 194.3 ms on the head (the longest full collection 103.5 to 183.1
+ms over 362,696 tracked objects) and 106.2 to 121.3 ms at `08248fa4` (100.8 to 111.8 ms over
+367,834); in six of the head's nine rounds it read above the base's highest, where section 13.8
+read the two alike (109.2 to 182.2 against 109.0 to 177.3 ms). It is a full pass of the cyclic
+collector over the measuring process's heap (sections 11.7 and 41), not a SPEC 11 target; the RBS
+note's `gc.freeze()` hand-off (ROADMAP, I22) is the measure for it.
+
+### 14.6 What this leaves
+
+| Check | Reading | Budget | Outcome |
+|---|---|---|---|
+| Event loop gap during a 500-case preview (D-20 script) | 104.9 to 194.3 ms on the head | 100 ms (the script's row, not a SPEC 11 target) | a full garbage collection over the measuring process's heap, as sections 11.7, 12.6 and 13.8 found |
+
+No browser budget read over. For the sign-off and REC:
+
+* **No defect in Round 21 code**, so no code change: I17 to I20 read in the browser as their
+  records say, and axe, reduced motion, the key guides and the loading language read as in section
+  12.
+* **The save toast naming the source as it was before the save** (section 14.3; Round 19,
+  predates Round 21): for a ruling.
+* **The toasts over the source page's save bar** (section 14.3; Round 19 bar, Round 14 mechanism,
+  predates Round 21; the buttons' centres stay clear): for a ruling.
+* **VSRC2-1** reads live as section 13.10 states.
+* **I18's save half against the real server** cannot be drawn in a browser, since no API write
+  stores a map with no usable key; the Vitest case holds it.
+* **I22 (c) known limitation**: cite both idle readings (section 14.5).
+* **Screenshots** of every Severity state, both I18 maps and the I19 window, both themes, normal
+  and forced colours, checked for any address, port or path (section 14.3), for REC under I29.
+* **Not run here**: the tours (`TOUR/measure-tours.mjs`; the Console files changed since section 12
+  are `InvestigationReads.tsx`, `SourcePage.tsx`, `ConfigurationTab.tsx`, `OtherSections.tsx` and
+  the golden table, none with a tour anchor), the smoothness script's timing half (not asked; those
+  changes sit on the source page and in the AI investigation tab's read list, neither of which it
+  times), and the image builds (the registries are blocked).
+
+## 15. Rulings I30 to I37 and the Testing merge
+
+SIGNOFF's last table (I30 to I40) sent what the I17 to I28 tracks left open to two tracks: the
+source page and the severity table (I30 to I34) and the Console and Demo hunt flakes (I35 to
+I37). I38 needs no code (the accelerant failures stay in section 13), and I39 and I40 are REC's;
+I40's first step, merging `origin/Testing` into the round branch, ran here after the two tracks.
+This section records the tracks, their verifiers, the three merges and their conflicts, the
+gates and lanes on the merged head `c6293fdc` and what is still open for the records. It ran on
+2026-12-25 from 09:01 to 10:27 UTC.
+
+### 15.1 The two tracks
+
+| Track | Rulings | Branch, head | Commits, in order |
+|---|---|---|---|
+| src | I30 to I34 | `r21/p4-src`, `47595b5e` | `28d8bb27` I33 (VSRC1-3), a severity value too large for a float answers 422, never 500; `cff3216f` I32 (VSRC2-2), the golden table does not pin numeral key order on the Console side; `15c15acf` I30, a Configuration save sends the revision its draft started from; `d7f48e6c` I31 (VSRC2-1), a save puts the saved source in the list before its reload; `25485198` I34, the saved toast names the saved name and the save bar takes the toast clearance; `4a743df6` SRC notes; `063073af` VSRC3-1 (I30), Turn on, Turn off and Make primary send the revision the page reads; `47595b5e` SRC notes, second round |
+| flake | I35 to I37 | `r21/p4-flake`, `37ff6ca9` | `495a3ca7` I36, the Demo hunt reads case picks a lead that kept its events; `ab22493f` I35, the Runbooks trials cases wait for the lazy Trials panel; `dea20290` I35, first-render lazy chunks load before the Console files that end early; `0c889c13` I37, the slow Hunts Schedule and case structure cases; `0896f62e` FIX notes and the I25 correction (V2-FLAKE-2); `cd15cb9f` NP-FLAKE-V1-1, the Advanced caps and icon target files; `3963fc33` NP-FLAKE-V1-1, the nine lazy children the first sweep missed; `1709d2cc` NP-FLAKE-V1-2, waits for the loaded page, not its first-load frame; `37ff6ca9` FIX notes, second round |
+
+* **src.** `SourcePage` keeps the seed the draft was last reset from and that source's
+  `updated_at`, and the Configuration tab sends that revision as `expected_updated_at`. An
+  unedited draft follows a fresh read, and so does an edited draft that comes to read as the
+  fresh source; any other edited draft keeps its starting revision, so someone else's change is
+  refused with the existing alert, and Reload, Discard changes and Leave re-seed it. The header's
+  Turn on, Turn off and Make primary send the revision of the source the page reads, carry their
+  change into an edited draft and move the draft's revision forward only when they were built on
+  it; a `409 source_changed` on one of them saves nothing, says so in a toast and reloads the
+  list. `useSourcesData` gains `patchSource`, which puts the saved source into the Sources list
+  before the reload (keeping `can_browse`, clearing another source's primary flag) and keeps it
+  while a read that started before the save lands. `_map_value` refuses an integer outside 0 to
+  1000 before `float()`. The golden table's comment says numeral key order is not pinned on the
+  Console side, with a mixed-order case. The saved toast uses the returned name, and the save
+  bar registers `useToastClearance`. The record is `SRC/AS-BUILT.md`, "I30 to I34" and its
+  second round.
+* **flake.** No product code changed. Every Console test file whose first render draws a
+  `React.lazy` chunk and ends before the chunk lands now loads the chunk in a `beforeAll`, draws
+  it once there, or waits inside the case for what it draws, and the cases a first-load frame
+  satisfied wait for what only the loaded page draws (20 cases in five files): 58 Console test
+  files and two new test helpers in all. The Demo hunt reads case takes the newest lead that kept
+  its events and checks the rows' total against its references. The Hunts Schedule axe case waits
+  for the second answer instead of sleeping, and it and "opens every tab" carry an explicit 15 s
+  timeout with a comment, since what remains is CPU. The record is `FIX/AS-BUILT.md` section 8
+  and its second round.
+
+### 15.2 The verifiers' verdicts
+
+The workflow record handed to this step holds both source verdicts in full and the flake track's
+first verdict in full. It stops inside the flake track's final verdict, in the reasoning for I36,
+so that verdict's I37 and the text of the new problem it names did not arrive; this step copied
+what arrived and named what did not, with what that verifier's scratch folder shows. REC copied
+the rest from the workflow record of the I30 to I37 tracks on 2026-12-26 (I45): the end of the I36
+reasoning, the I37 verdict and the NP-FLAKE-V2-1 text below, each marked as copied afterwards, are
+that verifier's own readings, shortened, with its scratch locations left out.
+
+**Source page, first verifier** (on `4a743df6`): I30, I31, I32, I33 and I34 **fixed**.
+
+* I30: with the base page, tab and route in a scratch copy, (a) someone else's change landing
+  while the draft is edited and (d) the page's own Turn off after their change both fail, since
+  the save sent their revision and was accepted; at the head both pass. (b) Turn off and (c) Make
+  primary pass on the base too, because the base save already sent the page's current revision
+  (VSRC1-1), so the brief's "each fails before" is not literally met, as the worker recorded; a
+  variant that sends the draft's revision without the header move fails three cases, one that
+  always moves it fails (d), and dropping the "reads as the fresh source" branch fails (e). In
+  the browser, on the verifier's own seeded Demo with Demo Mode off: their rename and Turn off
+  read through Test now, then Save, got `409` with the alert, and their name and state stayed
+  stored; Reload showed their name, Turned on off and "No unsaved changes", and the next save was
+  accepted with their revision. The same with their change not yet read got `409`, and Reload
+  re-seeded the draft once the list landed. An edited draft then the page's own Turn off, then
+  Save, was accepted with `enabled` false; Turn off then Turn on saved and stayed on; Make primary
+  on a pull source then Save was accepted with `is_primary` true and the edited name; their change
+  then the page's own Turn off was still refused.
+* I31: both route tests fail with the base `Sources.tsx` (the list has no "Prod ES renamed" link,
+  and the reopened field reads the old value) and pass at the head; case 2 fails again without the
+  stale-read guard. In the browser, with every `GET /api/sources` held from before the first save,
+  All sources opened with no dialog and listed the saved name, the reopened tab read it with "No
+  unsaved changes" and More actions still listed Open in Logs, and the second save carried the
+  first save's revision and was accepted.
+* I32: no product change. The Vitest compares entries without the place of array-index keys and
+  keeps every other key in table order; the new case is pinned as `high` then `1` by the backend
+  test and `1` then `high` by the Console test. The old Vitest compared JavaScript order with
+  JavaScript order, so there is no fail-before for this ruling; the contract test passes 45 of 45.
+* I33: with the base `formats.py`, the golden case and the new route test fail with
+  `OverflowError: int too large to convert to float`; at the head both pass. Against the real
+  Demo server a 400-digit integer and its negative answered `422 source_severity_map_invalid`, and
+  the parse preview with that map beside a ladder maximum answered `200`. Outside scope, a
+  400-digit `severity_scale_max` answers a validation `422`, not a `500`.
+* I34: the toast case fails on the base tab and the clearance case without the hook call. At
+  1440 by 900 the toasts named the saved names, sat at 757 to 810 px with the bar from 842 px
+  (`--soc-toast-clearance` 58px) and covered no button in 24 samples per theme; at 390 by 844 the
+  clearance was 102px. Sampled every frame, a toast reached the buttons only in the first 5 to 9
+  frames of the entrance slide, at opacity 0 to 0.41, never at rest.
+* New: **VSRC3-1** (minor, Round 19 code): the header saves sent the whole source with no
+  `expected_updated_at`, so a change someone else saved that the page had not read was
+  overwritten, even while a draft was edited, and the Configuration save after it was accepted.
+  In the browser the page's own Turn off stored the page's stale name with `enabled` false, and
+  their rename was lost with no alert. **Fixed** in `063073af` (the header saves send the page's
+  revision; a `409` saves nothing, says so and reloads the list).
+
+**Source page, final verifier** (on `47595b5e`): I30, I31, I32, I33 and I34 **fixed**.
+
+* I30: with the base page and tab in a scratch copy 7 of the 50 `SourcePage` cases fail (the I30
+  refusal case, the Turn off after someone else's change, the two VSRC3-1 cases and the three I34
+  cases). A header save that never moves the revision fails 3, one that always moves it fails 1,
+  dropping `expected_updated_at` from the header body fails both VSRC3-1 cases, and re-seeding only
+  when the draft equals the previous seed fails 1; at the head all 50 pass, and 52 of 52 twice more
+  with the save-window file. In the browser, with a second signed-in context as someone else: (a)
+  refused with the alert and Reload re-seeded; (b) and (c) accepted with `enabled` false and
+  `is_primary` true; and VSRC3-1: an edited draft, someone else's unread rename, then the page's
+  Turn off got `409` with the toast ("Hook vv was not turned off. Someone changed this source after
+  you opened it, so nothing was saved. Their change is loading now; check it and try again."),
+  shown above the save bar; their name stayed stored with the source on, the Configuration save got
+  `409` with the alert, and Reload re-seeded the draft.
+* I31: with the base `Sources.tsx` both route cases fail; at the head both pass. In the browser,
+  with every `GET /api/sources` held after the first save, the list showed the saved name, the
+  reopened page read it with "No unsaved changes" and its menu listed Open in Logs, Turn off and
+  Remove source, the second save carried the first save's answer revision, and a header save in
+  the window behaved the same way.
+* I32: the entries are compared sorted by key and the order of the non-index keys separately;
+  `indexKey` matches JavaScript's array-index rule, so a wrong value or key set still fails. 45 of
+  45 in Vitest, and the backend contract passes.
+* I33: with the base `formats.py` the golden case and the route test fail with `OverflowError`;
+  at the head 167 pass across the contract, presets, severity map, parse preview and atomic upsert
+  files, and 494 across the track's 15 files. Live, both 400-digit integers answered `422` with
+  the shape sentence and nothing was stored; the parse preview answered `200`.
+* I34: the toasts named the saved names; at 1440 by 900 the clearance was 58px and no toast or
+  the stacked second toast covered a button in 25 samples over 5 s or on a scrolled page; at 390
+  by 844 the clearance was 102px; the tour offer rested above the bar on both. Only the first frame
+  of the slide-in reached the bar, as under every `StickySaveBar`.
+* New: **VSRC4-1** (minor): the I31 route test's check that the saved source keeps the list's
+  `can_browse` is hollow, since it only asserts that the More actions button exists, which renders
+  for any manager. With `patchSource` changed to drop `can_browse` in a scratch copy the four
+  source files still pass, 76 of 76; an added assertion that opens More actions and expects the
+  Open in Logs item fails with the mutation and passes at the head. The product is right (the
+  browser showed Open in Logs). **Open** (section 15.8): a test change for the track's owner, not a
+  merge seam.
+
+**Flakes, first verifier** (on `0896f62e`): I35 **partly**, I36 and I37 **fixed**.
+
+* I35: its own scratch Vite plugin added a 400 ms top-level wait to each of the Console's 120
+  dynamic import targets and drained the waits after each case with the act environment on.
+  `Runbooks.trials` warned in 3 of 3 base runs (3, 3 and 4 warnings) and in none of 3 head runs,
+  13 of 13 passing with no stderr. The 45 changed test files: on the base 39 warned and
+  `SelectionCards` failed one case on a lookup made before the lazy cards drew; at the head none
+  warned, 915 of 915 passing with no stderr. Each fix is at the root (no retry, sleep, skip or
+  loosened assertion; the 29 modules the new hooks load are real dynamic import targets; each
+  in-case wait is on a real element). The whole head suite under the gate (1,080 files, 12,985
+  passed, 29 skipped) printed act warnings in exactly two files, the Advanced caps bounds and icon
+  hit target files, both rendering the Advanced section's lazy investigator logs comparison and
+  ending synchronously; they warned in 3 of 3 head runs and 2 of 2 base runs, so they predate the
+  track. The six unhandled rejections in the `NavSidebar` files are the import cycle artefact the
+  worker described. Strict runs 2, 3 and 4 in a row read 0 bytes of stderr (12,985 passed, 29
+  skipped, 1,080 files, in 768, 604 and 660 s); run 1 failed on an older `Models.tab` flake while
+  the verifier's other runs loaded the machine. The V2-FLAKE-2 correction says what the verifier
+  asked.
+* I36: with a scratch clock plugin, the old test failed at 22:30 and 22:40 UTC and passed at the
+  other 47 half hours (the base file at 22:40 read 1 failed and 37 passed); the new test passed at
+  all 48 half hours of 2026-12-24, and the whole head file 38 of 38 at 22:30, 22:40, 23:55 and the
+  real time. The product is unchanged; the new assertion is stricter and fails loudly if no lead
+  has references.
+* I37: under a one-minute load of 6.5 to 7.6, three runs each, base then head, in ms: the Hunts
+  Schedule axe case light 2,084, 1,921, 1,726 then 1,352, 1,505, 1,313, dark 1,263, 1,449, 1,367
+  then 907, 821, 966; "opens every tab" 976, 936, 892 then 1,246, 1,115, 1,038; "Alt+5 opens
+  Activity" 2,290, 2,344, 2,393 then 680, 519, 604. The fixed 500 ms sleep is now a real wait (a
+  copy whose preview never answers fails it at 5 s), and the 15 s timeouts stay only where the
+  rest is CPU.
+* New: **NP-FLAKE-V1-1** (major): the sweep missed the Advanced caps bounds and icon hit target
+  files, and FIX section 8 said it covered every such file. **Fixed** in `cd15cb9f` (the
+  comparison chunk loads in a `beforeAll` and each case lets it draw in one empty async act); the
+  worker's own import tracker then found nine more files of the same shape, **fixed** in
+  `3963fc33`, and the FIX note was corrected in `37ff6ca9`. **NP-FLAKE-V1-2** (major): the
+  `Models.tab` cost case waited on a tab the first-load frame already draws, then read the budget
+  card before the catalogue answer landed. **Fixed** in `1709d2cc`, 20 cases in all in
+  `Models.tab`, `Models.custom`, `Reports`, `Tuning.render` and `analytics-consolidation`, found
+  with a setup that answers every mock 150 ms late; two cases that wait for the loaded page and
+  then rely on mock answers settling in one microtask checkpoint stay as they are, since only the
+  delay breaks them.
+
+**Flakes, final verifier** (on `37ff6ca9`): I35, I36 and I37 **fixed** (the I37 verdict copied
+afterwards from the workflow record).
+
+* I35: its own gate held every cold lazy chunk 400 ms longer and, after each case, waited outside
+  act for every lazy load the case left pending. The whole suite on the base `f61d4439` printed 88
+  suspended-resource warnings in 45 files; at the head 2, in two files the track did not touch
+  (`KeyGuideTrigger`, `Standup.facts.round21`), both artefacts of the gate (each case releases or
+  awaits that chunk inside act and the extra hold pulls it apart; with the hold off, and in four
+  plain runs under six busy loops at a load of 6 to 8, they print nothing). Every other base file
+  is one the track changed, and none warns at the head. `Runbooks.trials` warned in 3 of 3 base
+  runs on "reads a running trial under its state" and in 0 of 3 at the head; the first round's head
+  against the head over the eleven files the second round changed read 15 warnings in 11 files
+  before and none after, with and without the hold. Its setup that answers every mock 150 ms late
+  over the five NP-FLAKE-V1-2 files failed 21 cases on the base and 1 at the head (the Reports
+  rename and delete case, which does not depend on load without the delay). Every fix is at the
+  root, and every removed line is replaced by an equal or stronger check. Three quiet strict runs
+  in a row read exit 0 and 0 bytes of stderr, 12,985 passed and 29 skipped in 1,080 files each, in
+  676, 614 and 634 s. The FIX note's I25 paragraph meets V2-FLAKE-2.
+* I36: its own clock plugin, run from archive copies of the base and the head on 2026-12-24 at
+  all 48 half hours plus 22:40, 22:45 and 22:50: the head passed 51 of 51; the base failed at
+  22:30, 22:40, 22:45 and 22:50 with `{"rows":[],"total":0}` at the rows assertion and passed at
+  the other 47. The whole head file passed 38 of 38 at 22:40 and at the real time. The product is
+  unchanged; only the test changed (copied afterwards): it takes the newest lead that kept its
+  event references and also checks that the rows' total equals that lead's reference count, and
+  if every lead lost its references the lookup raises, so the test can still fail.
+* I37 (copied afterwards): it timed the three cases on the base and the head, three runs each with
+  the verbose reporter, while the machine was loaded the whole time (a strict run, its clock sweep
+  and other Vitest runs, a one-minute load of 6.3 to 11.5 on four processors), in ms, base then
+  head: "Alt+5 opens Activity" 4,125, 5,086 (failed at the 5 s limit) and 4,063, then 1,322, 1,339
+  and 1,059; the Hunts Schedule axe case light 3,646, 5,115 and 4,587, then 2,428, 3,465 and 2,513,
+  and dark 2,221, 1,926 and 1,829, then 1,785, 2,356 and 1,655; "opens every tab" 2,036, 2,089 and
+  2,591, then 1,782, 2,272 and 1,607. The cheap cause was fixed where one existed: Alt+5 loads the
+  chat chunk before the file and needs no timeout, and the Schedule case's fixed 500 ms sleep
+  inside act is now a real wait for the second read to draw (the preview fixture reads 0 of 60 and
+  the schedule fixture 10 of 60, so the wait tells the two answers apart). The two cases whose cost
+  is processor-bound rendering (axe over the form, six tabs) carry an explicit 15 s timeout with a
+  one line comment saying why, as I37 allows.
+* New: **NP-FLAKE-V2-1** (minor, `Settings.health.test.tsx`), named in that verifier's I35
+  reasoning; its text, copied afterwards: the case "with the grant, the section renders Health"
+  fails under heavy load, because its `findByTestId('health-verdict')` wait, 1 s by default, has
+  to cover the first, cold load of the lazy `HealthSection` chunk (`React.lazy` in
+  `pages/settings/health.tsx`). The track did not touch the file and the problem predates it; it
+  is not the act warning shape I35 names, but it has the same root cause, a cold lazy chunk inside
+  a case. Its evidence: its first strict run at the head, with other Vitest runs and a pytest
+  sweep beside it (a load of about 11), failed with exit 1 and 15,068 B of stderr ("Unable to find
+  an element by: [data-testid="health-verdict"]", 1 failed of 12,985); alone at a load of 8 to 10,
+  beside other Vitest work, the case failed 5 of 5 (1,033 to 1,071 ms); beside one other Vitest
+  run (a load of 2 to 4.7) it passed 14 of 14, taking 705 to 952 ms of its 1,000 ms; idle it takes
+  569 to 597 ms; a scratch copy that only adds a `beforeAll` loading `@/soc/health/HealthSection`
+  read 725 to 778 ms under six busy loops, where the unchanged file read 1,095 to 1,490 ms. Its fix:
+  load that chunk once in a `beforeAll`, as the I35 files do, and look at other cases whose default
+  1 s wait covers a cold lazy chunk (it found only this one). Its text does not name the drill-down
+  warning; that came from its scratch folder, which holds the failed run above (07:19 to 07:34 UTC)
+  and a second loaded run, stopped part way, whose stderr holds an act warning from
+  `spec-independent-drilldown.test.tsx` B34 ("An update to KpiDrilldownPanel inside a test was not
+  wrapped in act"), a state update outside act rather than the suspended resource kind I35 swept.
+  This step's three strict runs (section 15.4) did not show either. **Done**: ruling I43 took both
+  with a sweep, fixed in `37f1838e`, `102f0af0`, `e23415fe` and `d3208e9d` and checked by two
+  verifiers (section 17.2).
+
+### 15.3 The merges
+
+Each merge used `git merge --no-ff`, in the order the task sets, one merge commit each:
+
+| Step | Branch | Head | Merge commit | Conflicts |
+|---|---|---|---|---|
+| 1 | `r21/p4-src` | `47595b5e` | `4efb35c6` | none |
+| 2 | `r21/p4-flake` | `37ff6ca9` | `4226e0c8` | none |
+| 3 | `origin/Testing` | `1d5362b2` | `c6293fdc` | five files, below |
+
+The two tracks touch disjoint files: src eleven (`formats.py`, two backend test files, the source
+page, Configuration tab, `Sources.tsx`, their tests, the golden table and its Vitest, and
+`SRC/AS-BUILT.md`), flake 62 (58 Console test files, two test helpers, one backend test
+file and `FIX/AS-BUILT.md`).
+
+**The Testing merge.** `origin/Testing` holds one commit on this round's base `dfbcd6bf`,
+`1d5362b2` (PR #164), which re-dates the 0.2.1 records to 2026-12-23 in 13 files. The merge takes
+Testing's 0.2.1 records: the CHANGELOG `[0.2.1]` heading dated 2026-12-23 (its body is the same on
+both sides), `docs/releases/0.2.1.md`, `docs/releases/notes/0.2.1.json`, the generated What's new
+page and Console notes (which `build_release_notes.py --check` reads as current after the merge),
+the Round 20 REL note and release walk, ROADMAP, and its three Journal entries (2026-12-22 19:40Z
+and 19:45Z, 2026-12-23 17:05Z). The round had changed none of those files except CHANGELOG, so
+they merged without a conflict and now read exactly as on Testing. The five conflicts, each read on
+both sides:
+
+| File | This round | Testing | Resolution |
+|---|---|---|---|
+| `CHANGELOG.md` | the `[0.2.2]` Testing candidate placeholder above `## [0.2.1] - 2026-12-22` | `## [0.2.1] - 2026-12-23` | both: the `[0.2.2]` placeholder, then Testing's heading |
+| `AGENTS.md`, section 10 | the Round 21 paragraph, then "The 0.2.1 release preparation is the newest release work (2026-12-21, re-dated 2026-12-22)" | "is the newest work (2026-12-21, re-dated 2026-12-22 and 2026-12-23)" | the Round 21 paragraph kept; the 0.2.1 paragraph keeps "newest release work" with Testing's dates; Testing's other re-date wording in the file merged cleanly |
+| `docs/HANDOFF.md` | the date line 2026-12-22, the Round 21 bullet, the 0.2.1 bullet re-dated 2026-12-22 | the date line 2026-12-23 and the 0.2.1 bullet re-dated 2026-12-22 and 2026-12-23 | Testing's date line and 0.2.1 bullet, with the Round 21 bullet kept between them |
+| `backend/app/knowledge/app_docs.json` and `manifest.json` | generated from this round's docs | generated from Testing's | regenerated with `build_app_knowledge.py` on the merged docs (1,562 chunks, Testing's 0.2.1 dates), never edited by hand |
+
+After the merge the tree differs from Testing only by this round's work: the 0.2.1 records are
+Testing's byte for byte. The generators then ran on the merged head and changed nothing, so there
+is no regeneration commit:
+
+| Generator | Result |
+|---|---|
+| `scripts/build_app_knowledge.py`, then `--check` | no change; current, 1,562 chunks, with the five breadcrumb warnings section 11 records |
+| `npm run gen:console-map` | no change |
+| `npm run check:types` (`TLSOC_PYTHON` set to the backend interpreter) | no drift, 358 paths |
+| `scripts/build_release_notes.py`, then `--check` | no change; current, 4 releases, newest update `0.2.2.2026-12` |
+| `scripts/build_key_guides.py --check` | current, 12 ready guides, 2 held, 30 drawings |
+| `scripts/build_hunt_usecases.py --check` | current, 18 use cases |
+
+No seam needed a code change: every gate and lane below passed.
+
+### 15.4 Gates on the merged head
+
+Every gate below ran on `c6293fdc`, the merged head; this note's commit after it changes no code.
+
+| Gate | Result |
+|---|---|
+| Backend, the full suite with the proxy and AWS variables unset (`-o addopts="" -q -p no:cacheprovider -o faulthandler_timeout=900 --durations=40`, in the background, 09:04:15 to 09:47:50 UTC, with the lanes of section 15.6 beside it from 09:05 to 09:15) | **19,044 collected: 19,002 passed, 42 skipped, 0 failed, 0 errors**, in 2,598 s; 5 more than section 13.4's 19,039, all the src track's (four golden cases in `test_severity_value_map_contract.py`, one route test in `test_source_upsert_presets.py`), with the same 42 skips. The Demo hunt reads case (I36) passed; no test reached the 900 s faulthandler bound, and the slowest were a 71 s setup (`test_investigator_logs_corpus.py`) and a 34 s call (`test_chat_golden_set.py`) |
+| Runbook selection gate (`test_runbook_selection_gate.py`, the 12 `test_round21_selection_*` files and `test_runbook_selection_verdict_pressure.py`) | 14 files, 755 passed in 81 s, as section 13.4 |
+| Ruff fatal set (`E9,F63,F7,F82`) over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`, `scripts` | clean (ruff 0.16.9); clean with the CI pin too (section 15.6) |
+| `npm run build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, `c6293fdca3827afa9948b2cd67fc3950cd47d83f`, `2026-12-25T09:15:16Z`) | clean, 3,907 modules, no warnings; entry chunk 310,337 B (section 15.7) |
+| `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` | 43 of 43 |
+| `npm run test:strict` three times in a row (stamped build in place) | three runs (09:49 to 10:24 UTC): each 1,081 files, 13,028 passed, 1 skipped (the built `dist/` lets the first-paint cases run), 0 failed, nothing on stderr and no captured console output, exit 0, in 722, 695 and 668 s; one file and 16 tests more than section 13.4's 1,080 and 13,012, all the src track's (`SourcePage.test.tsx` 40 to 50, the new save window file's 2, the golden table's Vitest 41 to 45) |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run gates` | all passed: 37 tokens, contrast on 430 axes in both themes, no new arbitrary text size or raw hex, chart ramps separable for 3 dichromacies, 365 login accent composites |
+| `npm run check:types` | no drift (358 paths) |
+| `npm run docs:check` | consistent, app 0.2.2, docs 0.2 |
+| `scripts/check_version.py` | consistent, app 0.2.2, docs 0.2 (with and without `TLSOC_RELEASE_CHANNEL=testing`) |
+| `scripts/check_docs.py` | passed, 103 public pages |
+| `scripts/check_ci_contract.py` | passed, 3 workflows, 3 shipping Dockerfiles |
+| `build_app_knowledge.py --check`, `build_release_notes.py --check`, `build_key_guides.py --check`, `build_hunt_usecases.py --check` | current: 1,562 chunks with the five breadcrumb warnings; 4 releases, newest update `0.2.2.2026-12`; 12 ready guides, 2 held, 30 drawings; 18 use cases |
+| Dash check on every line added since `dfbcd6bf` and since `f61d4439`, images left out, and on every commit message since `dfbcd6bf` (390 commits up to and including the records commit `2e1a4b59`, and the time correction after it) | 0 em or en dashes |
+| Commit identity since `f61d4439` | every commit authored and committed by Claude with both trailer lines, except Testing's `1d5362b2`, the maintainer's commit through GitHub, which carries the same trailers |
+| Spine check against `dfbcd6bf` (`engine/case_manager.py`, `engine/risk.py`, `engine/signatures.py`) | no change |
+
+### 15.5 Failures and readings that are not merge seams
+
+* **The backend suite read green.** Section 13.5's one failure, the Demo hunt reads case that
+  depended on the time of day, is I36's. It passed here, though this run fell outside the 22:30 to
+  22:50 UTC window in which the old form failed; the clock sweeps of both flake verifiers (section
+  15.2) show the new form passing at every half hour.
+* **No flake showed in the three strict runs.** They had the machine to themselves (a one-minute
+  load of about 4, from Vitest alone), and none showed the `Settings.health` failure or the
+  drill-down act warning NP-FLAKE-V2-1 names, nor the tours first-step Case Manager timeout the src
+  track saw under parallel load. As sections 11.5 and 13.5 found, a clean run on a quiet machine
+  proves little for a case that fails only under heavy load, so they stay open (section 15.8).
+* **The entry chunk grew by 76 B** without an entry code change; section 15.7 traces it to the
+  preload map.
+
+### 15.6 Lanes
+
+These ran on 2026-12-25 between 09:05 and 09:15 UTC on the merged head `c6293fdc`, the way section
+9 records them: the backend interpreter (Python 3.11.18) with the proxy and AWS variables unset, a
+fresh scratch PostgreSQL 16.15 cluster on a loopback port (run as the mapped unprivileged user, as
+section 9 describes) and Redis 7.0.15 on another with no persistence, both stopped afterwards.
+No lane exposed a defect.
+
+| Lane | What ran | Result |
+|---|---|---|
+| PostgreSQL and Redis acceptance: boot and verify | `STATE_BACKEND=postgres`, `REDIS_URL` set, auth off, Elasticsearch store off | `/api/health/ready` answered exactly the job's document (`ready`, version 0.2.2, `PostgresStateStore`, `state_store` true); the readiness sentinel count is 1 and Redis answers `PING`; the pgvector extension count reads 0, the one assertion that fails, as in section 9 (no `vector.control` and no server headers here; the backend logged its one "RAG uses JSON cosine" warning) |
+| PostgreSQL and Redis acceptance: the five modules with `POSTGRES_TEST_DB_URL`, `-rs` and `--junit-xml` | the job's modules | 31 tests: 29 passed, 2 failed, 0 skipped, in 16 s (`test_postgres_state_acceptance` 7 of 9, `test_postgres_json_nul` 14, `test_postgres_rollback_compat` 3, `test_postgres_runbook_fallback` 1, `test_postgres_case_json_casts` 4). The two failures are the ones section 9 names, both asserting the extension is installed (`test_pgvector_ranking_matches_the_matrix_and_python_paths`, `test_without_numpy_postgresql_ranks_in_the_database`); they and the two vector tests section 9 says prove less here (`test_a_float_near_tie_never_hides_the_best_chunk_on_any_path`, `test_pgvector_ranking_still_refuses_another_embedding_space`) need CI's `pgvector/pgvector:pg16` image |
+| The job's report check | on that report, and on a rerun with the two deselected | fails on the two failures; with them deselected, 29 passed, 0 skipped, and the check passes |
+| Verdict stability gate | `tests/test_verdict_stability_gate.py`, `-rs` | 7 passed, 0 skipped, in 8 s |
+| Rollback lane: unit tests | `python -m unittest scripts.test_rollback_lane -v` from the root | 64 ran, OK, none skipped |
+| Rollback lane: both scenarios | `scripts/rollback_lane.py --database-url ... --work-dir ...` against the cluster | passed in 46 s with 74 ok lines, 37 for each scenario; the pinned v0.2.0 (`57eab676`) and self-forward scenarios read as section 9 records (0.2.0's saves drop the Round 19 case fields and the selection facts, which read not recorded; the pattern rule, `runbooks.selection.min_score` and the Teams channel's `adaptive_card` format survive; self-forward keeps every field). `backend/requirements.txt` is the same at the pin; the lane dropped its scratch databases |
+| Hunt evaluation gate | `HUNT_CANARY_SEEDS=50`, `HUNT_REQUIRE_LOGS_LANE=1`, the four hunt modules and `test_investigator_logs_corpus.py` | 159 passed, 0 skipped (tool gate 28, planner gate 49, canaries 57, scenario contract 9, investigator logs corpus 16), in 3 min 50 s beside the backend suite |
+| Deploy and updater contracts | the invalid `DEMO_MODE` start; `docker compose config` on the standalone file (Docker Compose v5.7.1: quiet, JSON with the `jq` check, the service list); `python -m unittest discover -s updater/tests -v` in a fresh venv with pydantic 2.6.4 and httpx 0.27.0; `py_compile` of the updater, `build_upgrade_plan.py` and `compose_lifecycle_guard.py` | exit 2 with the expected message; the file is valid, the backend does not depend on the updater and the five services match; 109 tests OK, none skipped; compiles clean |
+| Workflow and shell contracts | `check_ci_contract.py` and its unit tests in a fresh venv with PyYAML 6.0.2; ShellCheck 0.10.0 (checksum `6c881ab0...` verified) under actionlint v1.7.7, built with Go 1.24.7 (the job pins 1.23.6) from section 9's module downloads served as a local module proxy with the checksum database off; `bash -n` on every tracked `*.sh` | policy passed for 3 workflows and 3 shipping Dockerfiles, 84 tests OK; actionlint reports nothing; 4 scripts, 0 failed |
+| Python static correctness | ruff 0.12.5, the job's pin, `--no-cache --select E9,F63,F7,F82` over the four trees | all checks passed; it prints section 9's 12 warnings for the `E704` codes in `noqa` comments of `test_round15_wp4_es_mapping.py` |
+| Help Center and docs | with the pinned MkDocs toolchain: `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `--check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,562 chunks; 4 releases; 18 use cases; 12 ready guides, 2 held, 30 drawings; the bundle built at `/docs/0.2/` and is consistent (app 0.2.2, docs 0.2) |
+| Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1, isolated as the job builds) on a `git archive` of `HEAD`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers |
+| Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
+
+Not run here, as in section 9: Bootstrap portability (macOS Bash 3.2; neither track touches
+`scripts/bootstrap-updater.sh`) and the release image builds (the container registries are
+blocked).
+
+### 15.7 Entry chunk
+
+Stamped as CI builds it, with the full `npm run build`: **310,337 B** on `c6293fdc`, 76 B more than
+section 13.7's 310,261 B, 8,649 B inside the 318,986 B budget and under the 400,000 B ceiling. The
+base `f61d4439` built with the same stamp reads 310,261 B. With the chunk hashes taken out, the two
+entry chunks differ only in the preload map (`__vite__mapDeps`): it lists one more file, the new
+shared chunk `useToastClearance` (1,308 B), and the indexes after it move up by one. I34's save bar
+on the source page registers the toast clearance hook, whose module until now only the Settings
+grid and the dashboard grid imported and Rollup kept in the Settings grid chunk; with a third, lazy
+importer Rollup gives it a chunk of its own. The entry's own code is unchanged. The flake track
+changes no product file, and the Testing merge changes only the 0.2.1 date in the generated Console
+notes, which are not in the entry. `bundle-first-paint` reads 43 of 43. The row is in
+`ENTRY-LEDGER.md`.
+
+### 15.8 Open for the records
+
+**For a ruling or an owner**
+
+* **VSRC4-1** (section 15.2): the I31 route test's `can_browse` assertion is hollow; the verifier's
+  fix is to open More actions after the remount and assert the Open in Logs item, then press
+  Escape. A test change only. **Done** under I42 (`3a4eb530`, section 17).
+* **NP-FLAKE-V2-1** (section 15.2): the Settings Health case failed once in a strict run at a load
+  of about 11, and a second loaded run printed a `KpiDrilldownPanel` act warning in the drill-down
+  depth file; the verifier's text did not reach this step (section 15.2 holds it since). **Done**
+  under I43 (section 17).
+* **The Sources list's row toggles and bulk actions** (Round 19 behaviour, the SRC note): they still
+  save without a revision. No draft is open while the list shows, so I30 holds; guarding them,
+  with a bulk action's partial refusals, changes the list beyond I30. **Done** under I41: they and
+  the setup wizard's Make primary send the revision the list read (section 17).
+* **The tours first-step Case Manager case** (seen by the src worker and its first verifier): it
+  times out at 5 s under parallel load on the base and the head alike, the I37 kind; it passed in
+  the strict runs here. **Done** under I44 (`94972a49`, section 17).
+
+**Records**
+
+* Copy the missing verdict text from the workflow record: the flake track's final verdict from its
+  I36 reasoning on, its I37 verdict and NP-FLAKE-V2-1; and, as section 13.10 still asks, the perf
+  track's final verdict from its I22 on and both I24 to I26 flake verdicts. **Done**: the flake
+  text in section 15.2 (I45), the perf and I24 to I26 text in section 13.2 (I40).
+* `docs/sources/index.md`: a sentence that Make primary, Turn on and Turn off are refused the same
+  way when the source changed elsewhere (the src track left it to the records step).
+* The `CHANGELOG.md` `[0.2.2]` placeholder heading still reads 2026-12-22, above `[0.2.1]` dated
+  2026-12-23; the frozen release preparation sets its date (I40). `docs/HANDOFF.md`'s date line
+  now reads Testing's 2026-12-23.
+* I38 needs nothing more: the accelerant failures stay in section 13.2.
+* I39 and I40 are unchanged by this step, beyond I40's Testing merge, done here.
+
+## 16. Closing gates
+
+This step merged the three records parts into the round branch, regenerated what they made stale,
+fixed the one seam the merge produced, and ran the closing gates in full on the head that holds
+all of it, `daa9a944`. It then brought the figures in `AGENTS.md`, `docs/HANDOFF.md` and the 0.2.2
+release page to that head and ran again the lanes and tests that read records or documentation.
+It ran on 2026-12-25 from 11:14 to 12:47 UTC.
+
+### 16.1 The merges
+
+Each merge used `git merge --no-ff`, in the order the task sets, one merge commit each:
+
+| Step | Branch | Head | Merge commit | Conflicts |
+|---|---|---|---|---|
+| 1 | `r21/rec-a` | `768c4667` | `66af2732` | none |
+| 2 | `r21/rec-b` | `d12f657f` | `5f873caf` | none |
+| 3 | `r21/rec-c` | `6e3fe321` | `6dddeb7b` | none |
+
+All three started from `bb070af5` and touch disjoint files: rec-a 27 (`CHANGELOG.md`, `ROADMAP.md`,
+the 0.2.2 What's new notes and the three files generated from them, the 0.2.2 and 0.2 release
+pages, the known limitations, twelve screenshots, the screenshot pipeline's manifest, steps,
+capture and take scripts, its record test and `docs/development/screenshots.md`), rec-b 7 (the
+Runbooks, Settings, Connect sources, Help Center home, design system and UI standard pages and
+`docs/USAGE.md`) and rec-c 6 (`AGENTS.md`, `Journal.md`, `docs/HANDOFF.md`, this file's sections 6,
+11.2 and 13.2, the research README and one line in `UIL/AS-BUILT.md`). The three worktrees were
+clean and are removed.
+
+### 16.2 Regeneration and the one seam
+
+| Generator | Result |
+|---|---|
+| `npm run gen:console-map` | no change |
+| `scripts/build_app_knowledge.py`, then `--check` | 1,562 to 1,608 chunks (rec-a's 0.2.2 release page, known limitations and What's new page, rec-b's pages), with the same five breadcrumb warnings section 6 lists; committed in `daa9a944`, after the seam fix below |
+| `npm run gen:types`, then `npm run check:types` | no change; no drift (358 paths) |
+| `scripts/build_release_notes.py`, then `--check` | current: 4 releases, newest update `0.2.2.2026-12-r21`; rewritten once by the seam fix |
+| `scripts/build_key_guides.py`, then `--check` | no change; 12 ready guides, 2 held, 30 drawings |
+| `scripts/build_hunt_usecases.py`, then `--check` | no change; 18 use cases |
+
+**The seam.** On the regenerated corpus, `test_app_knowledge.py` failed three cases, all for "How
+do I start a runbook on a case?" asked by a Tier 1 analyst:
+`test_start_runbook_answer_names_case_manager_take_action` (the answer opened with **What's new ›
+Not yet released** instead of **Case Manager › Work the runbook**),
+`test_round14_tasks_link_the_destination_they_reach` and
+`test_app_help_tool_links_the_round14_destination` (both gained a second link, Settings ›
+Integrations › Runbooks › Runbooks on cases). Neither records part could see it: rec-b ran these
+tests on a corpus built from its own pages (1,563 chunks, passing), and rec-a's pages reached the
+corpus only here. rec-a's highlight **Runbooks in trial show in Start runbook** scored 7.749 against
+Case Manager's 7.659 in the index: it holds "start" three times (Start runbook twice and "starts its
+published version") and "case" three times. The fix changes one word of the highlight's second
+detail in `docs/releases/notes/0.2.2.json`, "starts its published version" to "uses its published
+version", which says the same thing, and regenerates the What's new page and the Console notes from
+it (`3220abbd`). Case Manager then scores 7.659 against 7.371. Before the fix the knowledge file
+read 3 failed and 225 passed; after it, that file with the What's new, release notes and shipped
+content tests reads 285 passed, and `scripts/test_build_release_notes.py` 24. The product's own
+sentence ("It can be started on a case once it is published.", in `engine/runbook_runs.py` and the
+Start runbook picker) is unchanged.
+
+### 16.3 Gates on the closing head
+
+Every gate below ran on `daa9a944`, the head after the merges, the seam fix and the regeneration.
+The commits after it change records and documentation only (section 16.6).
+
+| Gate | Result |
+|---|---|
+| Backend, the full suite with the proxy and AWS variables unset (`-o addopts="" -q -p no:cacheprovider -o faulthandler_timeout=900 --durations=40`, in the background, 11:17:47 to 12:02:49 UTC, with the build and the shorter checks beside it) | **19,056 collected: 19,014 passed, 42 skipped, 0 failed, 0 errors**, in 2,684 s; 12 more than section 15.4's 19,044, all of them `test_round20_rel_screenshots.py`'s cases for rec-a's twelve new screenshot targets (145 to 157 in that file), with the same 42 skips; one warning, the `SecurityWarning` that `test_round4_wave2_poller_manager.py` prints on `c6293fdc` too; no test reached the 900 s faulthandler bound, and the slowest were an 81 s setup (`test_investigator_logs_corpus.py`) and a 43 s call (`test_round12_case_aggregate.py`) |
+| Runbook selection gate (`test_runbook_selection_gate.py`, the 12 `test_round21_selection_*` files and `test_runbook_selection_verdict_pressure.py`) | 14 files, 755 passed in 74 s, as section 15.4 |
+| Ruff fatal set (`E9,F63,F7,F82`) over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`, `scripts` | clean with ruff 0.16.9, and with the CI pin 0.12.5 (`--no-cache`), which prints section 9's 12 warnings for the `E704` codes in `noqa` comments |
+| `npm run build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, `daa9a944332682aa7f8b2016812c0ed3d5945fc3`, `2026-12-25T11:18:02Z`) | clean, 3,907 modules, no warnings; entry chunk 310,341 B (section 16.5) |
+| `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` | 43 of 43 |
+| `npm run test:strict` three times in a row (stamped build in place) | three runs (12:05 to 12:41 UTC): each 1,081 files, 13,028 passed, 1 skipped (the built `dist/` lets the first-paint cases run), 0 failed, nothing on stderr and no captured console output, exit 0, in 717, 712 and 726 s, at a one-minute load of 4 to 5 from Vitest alone; the same counts as section 15.4, since the records change no Console test |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run gates` | all passed: 37 tokens, contrast on 430 axes in both themes, no new arbitrary text size or raw hex, chart ramps separable for 3 dichromacies, 365 login accent composites |
+| `npm run check:types` | no drift (358 paths) |
+| `npm run docs:check` | consistent, app 0.2.2, docs 0.2 |
+| `scripts/check_version.py` | consistent, app 0.2.2, docs 0.2 (with and without `TLSOC_RELEASE_CHANNEL=testing`) |
+| `scripts/check_docs.py` | passed, 103 public pages |
+| `scripts/check_ci_contract.py` | passed, 3 workflows, 3 shipping Dockerfiles |
+| `build_app_knowledge.py --check`, `build_release_notes.py --check`, `build_key_guides.py --check`, `build_hunt_usecases.py --check` | current: 1,608 chunks with the five breadcrumb warnings; 4 releases, newest update `0.2.2.2026-12-r21`; 12 ready guides, 2 held, 30 drawings; 18 use cases |
+| Dash check on every line added since `dfbcd6bf` and since `bb070af5`, images left out, and on every commit message since `dfbcd6bf` | 0 em or en dashes (415 commits up to `daa9a944`, and the records commits after it) |
+| Commit identity since `bb070af5` | every commit authored and committed by Claude with both trailer lines, a blank line before them |
+| Spine check against `dfbcd6bf` (`engine/case_manager.py`, `engine/risk.py`, `engine/signatures.py`) | no change |
+
+### 16.4 Lanes
+
+Since `c6293fdc` the tree changes records, documentation, screenshots, the screenshot pipeline, the
+release notes and the knowledge corpus generated from them, and one count pin in
+`test_round20_rel_screenshots.py`; no backend or Console source, workflow, shell script, deploy
+file, updater file or requirements file changed. So the lanes that read records, documentation or
+the shipped data ran again on the closing head, and the others stand as section 15.6 records them.
+
+| Lane | What ran | Result |
+|---|---|---|
+| Help Center and docs | with the pinned MkDocs toolchain: `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `--check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,608 chunks; 4 releases, newest update `0.2.2.2026-12-r21`; 18 use cases; 12 ready guides, 2 held, 30 drawings; the strict bundle built at `/docs/0.2/` with no warning and is consistent (app 0.2.2, docs 0.2) |
+| Workflow and shell contracts, policy part | `check_ci_contract.py` and its unit tests in a fresh venv from `.ci/requirements.txt` (PyYAML 6.0.2, ruff 0.12.5); `bash -n` on every tracked `*.sh` | policy passed for 3 workflows and 3 shipping Dockerfiles, 84 tests OK; 4 scripts, 0 failed |
+| Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1, isolated) on a `git archive` of `daa9a944`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers and names `0.2.2.2026-12-r21` as its newest update |
+| Record and docs tests on the final head | the backend record, docs and release tests: every `tests/test_*` file whose name names records, docs, a release, What's new, the Help Center, shipped content, the knowledge corpus or screenshots, with `test_round16_xfr.py`, `test_runbook_model.py` and `test_runbooks_everywhere.py`, which read the docs too, on the tree this note is committed in | 49 files: 1,900 passed, 7 skipped, in 144 s |
+
+Not run again, with section 15.6's readings standing: the PostgreSQL and Redis acceptance, the
+verdict stability gate, the rollback lane and its unit tests, the Hunt evaluation gate, the deploy
+and updater contracts, actionlint and ShellCheck, and the backend startup smoke. Not run here, as
+in section 9: Bootstrap portability and the release image builds.
+
+### 16.5 Entry chunk
+
+Stamped as CI builds it, with the full `npm run build`: **310,341 B** on `daa9a944`, 4 B more than
+section 15.7's 310,337 B, 8,645 B inside the 318,986 B budget and under the 400,000 B ceiling.
+`c6293fdc`, built in a scratch copy with a stamp of the same lengths, reads 310,337 B again. With
+the chunk hashes and the build SHA taken out, the two entry chunks differ in one constant, the
+newest What's new update id: `0.2.2.2026-12`, the placeholder, became `0.2.2.2026-12-r21` (I40),
+the four characters the ledger's allocation kept for the 17-character id. No entry code changed.
+`bundle-first-paint` reads 43 of 43. The row is in `ENTRY-LEDGER.md`.
+
+### 16.6 Records brought to the closing head
+
+* One figures commit brings `AGENTS.md` (the section 7 and 8 counts and the Round 21 baseline),
+  `docs/HANDOFF.md` (the Round 21 bullet's status and figures, and the quick start counts) and
+  `docs/releases/0.2.2.md` (Verification evidence) to the figures above; the edited release page is in the knowledge corpus, so the corpus was regenerated after it in its own commit (`7addc952`, then `8b8b139e`; still 1,608 chunks, and `test_app_knowledge.py` 228 passed).
+* Section 9's Help Center row said section 6 names one of the five breadcrumb warnings; it now
+  says section 6 lists all five.
+* The record writers' Journal entries (REC part B at 10:46Z, REC part C at 10:55Z, REC-A at
+  11:13Z) and this step's entry follow the 10:27Z entry, in timestamp order.
+
+### 16.7 Open after the close
+
+**For a ruling or an owner**, unchanged from section 15.8: VSRC4-1 (the hollow `can_browse`
+assertion), NP-FLAKE-V2-1 (the Settings Health case and the drill-down act warning, seen only
+under heavy load; neither showed in this step's three strict runs, at a load of 4 to 5), the Sources list's row toggles and bulk actions, which still save
+without a revision, and the tours first-step Case Manager case under parallel load. **All four
+done** since, under rulings I41 to I44 (section 17): VSRC4-1 by I42, NP-FLAKE-V2-1 by I43, the
+list's switches and bulk actions by I41 and the tours first-step cases by I44.
+
+**Records**
+
+* Section 15.2 still lacks the flake final verifier's I37 verdict and the text of NP-FLAKE-V2-1,
+  and section 3 the three fix tracks' second verdicts: the workflow records that hold them were not
+  handed to the records step. **Done** under I45: REC copied both from the workflow records on
+  2026-12-26 (sections 3 and 15.2).
+* The Journal has no entries for the wave 3 work (REC part C's note).
+* `docs/analyst/case-manager.md` has no Why this runbook paragraph: any addition to its Work the
+  runbook section fails the knowledge routing cases of section 16.2, so the detail lives on the
+  Runbooks page (REC part B).
+* The `CHANGELOG.md` `[0.2.2]` placeholder heading, the notes' release date, the update's date and
+  `docs/releases/0.2.2.md` are dated by the frozen release preparation (I40).
+* Pending, as `docs/releases/0.2.2.md` lists: the round's pull request CI and the `Testing` push
+  run, the release image builds, the frozen release preparation, the promotion to `main`, the tag,
+  exact-tag CI and the signed-release run.
+
+### 16.8 The records review
+
+A records verifier read the records added since `dfbcd6bf` on `96ee3524` and checked 51 claims (46
+held), the open items of sections 8, 11.8, 13.10, 14.6 and 15.8, PLAN 5.11's lists, the What's new
+images, the Journal, style and the generators. It found one blocker, one major and seven minors
+(REC-V1 to REC-V9). Each is fixed in the records; no code changed.
+
+| Id | Record | Fix |
+|---|---|---|
+| REC-V1 | `docs/reference/api.md`, How a runbook is chosen | it said Round 21 adds "a choice of method"; it now says the setting has four built methods, Rules is the only one that can be chosen in this release, and the reads show what the others would choose (I40) |
+| REC-V2 | `RBS/AS-BUILT.md` section 44 | notes marked "Corrected under I39" at *What the aim reads now* and at the fourth round's REC hand-off: on an idle machine every method's code path read about 13 percent higher at p95 than `08248fa4` in one hour (section 13.8) and no slower in another (section 14.5), and Rules alone 11 to 16 percent higher in both, so the I22 (c) aim is not met for every method's code path in every reading |
+| REC-V3 | `AGENTS.md`, the Round 21 bullet | the churn sentence reads from about the same to about 13 percent higher at p95, and Rules alone about 11 to 16 percent higher |
+| REC-V4 | known limitations, Loading has a few bounds | the Cyber Defence Center read ready later in one paired run (209 against 148 ms) while the medians of three runs overlap (168 against 180 ms, `UIL/MEASURE.md`) |
+| REC-V5 | known limitations, Runbook selection timings | the event loop clause names each idle hour: the code before the caches read about the same in one (109 to 177 ms) and lower in the other (106 to 121 ms, where this release read above it in six of nine rounds) |
+| REC-V6 | section 16.2 | before the seam fix the knowledge file read 3 failed and 225 passed (it holds 228 tests), not 261 passed |
+| REC-V7 | sections 9 and 13.6 | the loopback addresses and ports, the server binary and header paths and the startup smoke's Redis port are gone, worded as section 15.6 words them |
+| REC-V8 | `Journal.md` | a wave 3 retrospective entry from `WAVE3.md` and `W3FIX.md`, dated when it was written; this closes section 16.7's Journal item |
+| REC-V9 | `CHANGELOG.md` | the `[0.2.2]` placeholder heading reads 2026-12-25, no longer before 0.2.1's 2026-12-23; the frozen release preparation still sets the tag date (I40) |
+
+The known limitations changes made the knowledge corpus stale; it was regenerated in its own commit
+(1,608 chunks, the same five breadcrumb warnings). The Console map, the types, the release notes,
+the key guides and the hunt use cases did not change. Section 16.7's other items stand.
+
+A second records verifier checked the nine fixes on `995c54f7` and found each fixed, with three
+minor wording problems of its own, fixed in the records by the orchestrator:
+
+| Id | Record | Fix |
+|---|---|---|
+| REC-V2V-1 | `Journal.md`, the wave 3 retrospective | its Status line said INT sections 9 to 14 ran the image builds later; they ran the PostgreSQL lane, the rollback scenarios and the idle timings, and the image builds are still not run here |
+| REC-V2V-2 | `RBS/AS-BUILT.md` section 44 | a third note marked "Corrected under I39" after "Its code path is no slower (the paused readings)": at p95 Rules alone with the collector paused read 3.34 against 2.86 ms in one idle hour (section 13.8) and the same in the other (section 14.5) |
+| REC-V2V-3 | `docs/reference/api.md`, How a runbook is chosen | the trials-affected read does not show what another method would choose, so the sentence now names the case selection read and Compare |
+
+## 17. Rulings I41 to I44
+
+SIGNOFF's last table (I41 to I45) sent what the I30 to I37 tracks and the records review left open
+to two tracks: the Sources list and the save window test (I41 and I42) and the Console load flakes
+(I43 and I44). I45 is REC's. `origin/Testing` holds nothing this round's branch lacks (its one
+commit, `1d5362b2`, merged at `c6293fdc`), and `origin/claude/round21` was `8789c1c7`, this step's
+base, so neither was merged. This section records the tracks, their verifiers, the two merges and
+the regeneration, the gates and lanes on the merged head `848b3b13`, the entry chunk and what is
+still open for the records. It ran on 2026-12-26 from 00:27 to 01:53 UTC.
+
+### 17.1 The two tracks
+
+| Track | Rulings | Branch, head | Commits, in order |
+|---|---|---|---|
+| list | I41, I42 | `r21/p5-list`, `213093e6` | `3a4eb530` I42 (VSRC4-1), the save window test opens More actions and reads Open in Logs; `11501b25` I41, the Sources list's switches, Make primary and bulk actions send the revision; `2561d7c0` I41, the setup wizard's Make primary sends the revision the list read; `b2cf2dfd` I41 docs, the Sources list's switches and bulk actions are refused the same way; `63af1841` SRC notes; `2d34481e` NP-LIST-V1-2, the list revision test waits for the list's sources; `2c8b6293` NP-LIST-V1-3, the wizard's refused Make primary names the source and reloads; `385d9ba9` NP-LIST-V1-3, the wizard's refusal path keeps fewer entry bytes; `213093e6` SRC notes, second round |
+| flake | I43, I44 | `r21/p5-flake`, `1d39be64` | `37f1838e` I43 (NP-FLAKE-V2-1), the Settings Health case loads the Health section and its groups before the file; `102f0af0` I43 (B34), drill-down B19 and B30 get the CPU budget B21 has; `e23415fe` I43 sweep, cases whose one second wait covered a cold lazy child load it first; `d3208e9d` I43 sweep, cases whose one second wait covered a chunk loaded on mount or first use load it first; `94972a49` I44, the tours first-step cases load their pages before the file; `99aef86f` FIX notes; `5cfcb1d5` NP-FLAKE-V1-R2, `login.quiet` loads the code step before the file; `03d809ff` I43 sweep, `appshell.search` presses Escape only once the palette is Radix's top layer; `1d39be64` FIX notes, second round (NP-FLAKE-V1-R1, NP-FLAKE-V1-R2) |
+
+* **list.** The Sources list's shared save helper in `pages/Sources.tsx` (a row's Enabled switch,
+  Make primary from the row menu and the phone rows, and the bulk Turn on and Turn off) and the
+  setup wizard's Make primary (`pages/Wizard.tsx`) send `expected_updated_at`, the `updated_at` of
+  the source as the list read it. A `409 source_changed`, read by `changedElsewhere` in
+  `pages/sources-primary.ts`, which the list and the wizard share, saves nothing for that source,
+  puts the switch back, names the source in a toast in the source page's VSRC3-1 words with list
+  wording (`changedSentence`: "Quiet ES was not turned off. Someone changed this source after the
+  list loaded, so nothing was saved. The list is reloading; check it and try again.") and reads
+  the list again; a bulk action counts its refusals apart from its port conflicts and failures and
+  names one. The other Console writers that rewrite an existing source were checked: the source
+  page's header saves (VSRC3-1) and its Configuration tab (I30) already send a revision, the Add
+  flow's save sends the revision it opened with, the Settings save leaves `sources` out of its
+  patch, and no Console code calls `setSourceSecrets`. The I31 save window test now opens the
+  reopened page's More actions and reads its Open in Logs item. `docs/sources/index.md` and
+  `docs/USAGE.md` say the list's switches and bulk actions are refused the same way. The record is
+  `SRC/AS-BUILT.md`, "I41 and I42" and its second round.
+* **flake.** No product code changed: 64 Console test files, two test helpers
+  (`__tests__/login-chunks.ts`, new, and `dashboard/__tests__/widget-chunks.ts`) and
+  `FIX/AS-BUILT.md`. The Settings Health case loads the Health section and its groups chunk in a
+  `beforeAll`. Drill-down B19 and B30 carry an explicit 15 s budget with a one line comment, as
+  B21 did, since each is processor work from start to end, so neither runs on into the next case.
+  A sweep under three scratch lazy gates found the cases whose default one second wait covered a
+  cold chunk loaded lazily, on mount or on first use; each file loads that chunk once in a
+  `beforeAll` with a comment naming I43, and the three files that check a chunk loads only when
+  needed wait for it inside the case instead. `login.quiet` loads the code step, and
+  `appshell.search` waits for the palette's dialog to carry `pointer-events: auto` before each
+  Escape. The tours first-step file loads its six pages and the Trials panel in a `beforeAll`
+  with a 60 s hook limit, so a case only renders. The record is `FIX/AS-BUILT.md` section 9, with
+  its load envelope table.
+
+### 17.2 The verifiers' verdicts
+
+The workflow record handed to this step holds both of the list track's verdicts in full and the
+flake track's first verdict in full. It stops inside the flake track's final verdict, in its
+reasoning for I43 ("Under load, every"), so that verdict's I44, its new problems, its tests and
+its Journal entry did not arrive; the flake worker's second round summary stops inside its Journal
+entry's Status line ("Left for a ruling: the RunbookEdit"), and the worker's first round summary
+is not in it. What follows copies what arrived and names what did not. REC copied the rest from
+the workflow record of the I41 to I44 tracks on 2026-12-26 (I45): the end of the final verifier's
+I43 reasoning, its I44 verdict, its new problem and its tests, marked as copied afterwards below,
+are that verifier's own readings, shortened, with its scratch locations left out. Its Journal
+entry, the flake worker's first round entry and the whole of its second round entry are in
+`Journal.md` (17:00Z and 21:59Z on 2026-12-25, 00:28Z on 2026-12-26).
+
+**Sources list, first verifier** (on `63af1841`, base `8789c1c7`): I41 **fixed**, I42 **fixed**.
+
+* **I41.** The Sources list's shared upsert helper now sends `expected_updated_at`, taken from the
+  source as the list read it. That covers the row Enabled switch, Make primary from the row menu
+  and the bulk Turn on and Turn off. The setup wizard's Make primary sends it too. The verifier
+  re-ran the 5 new cases at that head: 5 of 5 pass. Fail before: in a scratch copy with the base
+  `Sources.tsx` and `Wizard.tsx`, all 5 fail. Mutations at the head: with `changedElsewhere`
+  always false, all 4 list cases fail; with no reload after a row switch refusal, the row switch
+  case fails; with no reload after a Make primary refusal, the Make primary case fails; with no
+  list re-read after a wizard 409, the wizard case fails. So the tests check the toast and the
+  reload, not only the body. Browser check on its own seeded Demo, with Demo Mode turned off and
+  real sources (three webhooks, two Elasticsearch pull sources), a second actor renaming sources
+  through the API that the list had not read: the list's Turn off of Bravo was refused (it sent the
+  old revision, and the toast read "Bravo webhook was not turned off. Someone changed this source
+  after the list loaded, so nothing was saved. The list is reloading; check it and try again."),
+  their rename was kept, the source stayed on and the list reloaded with their name, and the next
+  switch was accepted on their revision; Make primary on the pull source Lake was refused with the
+  matching sentence, their rename kept and Prod still primary; a bulk Turn off of Alpha and Charlie,
+  with Charlie renamed elsewhere, read "1 turned off, 1 not. Charlie webhook changed after the list
+  loaded, so nothing was saved for it.", Alpha turned off and Charlie kept their name and stayed
+  on. The source page still behaves as I30 and VSRC3-1 made it: a header Turn off after a rename
+  elsewhere is refused with its own sentence and loads their change, and the next header save is
+  accepted; a Configuration save after a rename elsewhere shows the conflict alert and keeps their
+  name. The sentences in `sources/index.md` and USAGE match the code and what it saw. It also
+  confirmed the worker's recorded server behaviour: a list switch on a source someone deleted after
+  the list loaded answers 200 and creates the source again. As the ruling is worded the list sends
+  the revision exactly as the page does, so the verifier rated it fixed and reported the server-side
+  gap separately (NP-LIST-V1-1).
+* **I42.** In a scratch copy with `patchSource` in `pages/Sources.tsx` changed to `const next =
+  saved;`, the base save window test still passed 2 of 2 (the old check was hollow) and the new one
+  failed 1 of 2 ("Unable to find an accessible element with the role menuitem and name Open in
+  Logs"); with the real code the new file passes 2 of 2. The new step opens the reopened page's More
+  actions with Enter, finds Open in Logs inside the menu and closes it with Escape before the second
+  save. It passed in all 5 strict runs beside three busy loops and in the full strict run.
+* **New problems.**
+  * **NP-LIST-V1-1** (major, `backend/app/api/routes.py`). Someone else's Make primary on another
+    source is never refused, by the list or by the source page. The upsert route clears the old
+    primary with `model_copy(update={"is_primary": False})`, which keeps that source's
+    `updated_at`, so a list or page save built on the reading from before the change carries a
+    matching revision; it is accepted with `is_primary` true from the stale reading, the old source
+    is made primary again and the other person's choice is silently undone, and a Turn off ends
+    with a turned off source as the primary source. Evidence: with Prod search primary and the list
+    loaded, a second actor made Lake search primary through the API; Prod's `updated_at` stayed
+    exactly the same and its `is_primary` became false; the list's Turn off of Prod search sent
+    `{enabled: false, is_primary: true, expected_updated_at: <the unchanged revision>}`, the server
+    answered 200 and the toast read "Prod search turned off"; stored afterwards, Prod is primary and
+    turned off and Lake is no longer primary; the source page header's Turn off on Prod gave the
+    same result, so the gap predates this track (VSRC3-1). The new docs sentences say the list and
+    page saves are refused when the source was changed elsewhere, and this case is not. Proposed
+    fix: in `upsert_source._apply`, give a fresh `updated_at` to every source whose `is_primary` it
+    clears, with a route test that a save with the demoted source's old revision answers `409
+    source_changed`; the Console then refuses with its existing sentences, with one short window
+    (a save of the old primary on a page opened before the list reload lands is refused once); or
+    record a known limitation by ruling. **What became of it:** the route is outside the list
+    track's files, so the second round left it for a ruling. The worker ran the proposed fix on a
+    scratch copy of the backend: a route test (Prod primary, Lake made primary, then a stale Turn
+    off of Prod) answers 200 on the unpatched route and `409 source_changed` with the fix, Lake
+    still primary and Prod unchanged; on the patched copy the 14 files that save sources and read
+    the primary flag, `test_source_upsert_atomic.py` and that test (270 tests), and the 4 files that
+    read source audit rows or the revision refusal with the Demo read-only file (261 tests) pass.
+    Still open (section 17.9).
+  * **NP-LIST-V1-2** (major, `pages/__tests__/Sources.list-revision.round21.test.tsx`). All four
+    new list cases could fail with correct code: `listed()` waited only for the table named
+    Sources, which the list draws, header and loading rows, during its first load, and each case
+    then looked rows up and called `server.changeElsewhere` before the list had read the original
+    sources. Evidence: 1 failure in 5 strict runs of the three new files beside three busy loops
+    ("Unable to find an accessible element with the role link and name Quiet ES", the page showing
+    only the header row); with `listSources` delayed by 150 ms in a scratch copy all 4 cases fail
+    the same way, and with `listed()` also waiting for a row link all 4 pass. **What became of
+    it:** fixed in `2d34481e`. `listed()` waits for the Prod ES row link inside the table, and the
+    mock list read takes 25 ms so the loading rows draw in every case; with the old wait and the
+    delay kept, all 4 cases fail ("Quiet ES", "Actions for Broken ES", and twice "Select row
+    es-1"), and with the new one they pass, and passed 5 of 5 strict runs beside three busy loops,
+    8 of 8 tests each time.
+  * **NP-LIST-V1-3** (minor, `pages/Wizard.tsx`). When the wizard's Make primary was refused, the
+    panel "Couldn't update data sources" showed the server's sentence "Someone changed this source
+    after you opened it. Reload it to see their changes." The step then read the list again by
+    itself, but the panel stayed and still told the person to reload a list that already showed
+    their change, and it did not name the source. Proposed fix: on a 409 with `source_changed`,
+    a sentence that names the source and says the list has reloaded, in the list's wording, or
+    clear the panel once the reload lands and show the sentence as a toast. **What became of
+    it:** fixed in `2c8b6293` and `385d9ba9`. On `409 source_changed` the wizard shows the Sources
+    list's sentence as a toast ("Lake search was not made the primary source. Someone changed this
+    source after the list loaded, so nothing was saved. The list is reloading; check it and try
+    again.") and reads the list again; if that read fails, the step shows only "The list didn't
+    refresh" with Reload list; any other failure keeps the step's error. The check and the
+    sentence moved to `sources-primary.ts`, shared by the list and the wizard, and `385d9ba9`
+    shortened the check to one optional chain on the error body with the same behaviour. Both
+    wizard cases fail on the first round's `Wizard.tsx` and `sources-primary.ts` (a copy with the
+    toast assertions removed also fails both, on the stale heading and on the missing "The list
+    didn't refresh"), and pass at the head; a never-matching `changedElsewhere` fails all 6 list
+    and wizard cases.
+* **Its tests.** New and changed tests 7 of 7 at the head; fail before on the base files 5 of 5;
+  the four mutations above; I42 hollow on the base and failing with `can_browse` dropped. Strict
+  runs of the three new files beside three busy loops: 4 of 5 green (the fifth is NP-LIST-V1-2);
+  the list file alone at a load of about 14: 12 of 12 green. The strict harness on the Sources,
+  source page and Wizard files and the grammar, spelling and Demo guards: 41 files, 477 tests, no
+  stderr. One full `npm run test:strict` at a load of 9 to 18: 1,082 of 1,083 files and 13,005 tests
+  passed with 29 skipped, the one failure a timeout in the drill-down depth spec's B30 (the I43
+  area, not this track). `tsc --noEmit` and eslint on the 5 changed files clean; stamped entry
+  310,487 B and `bundle-first-paint` 43 of 43; the 12 backend files that read the edited docs, 471
+  passed; ruff clean; `check_docs` 103 pages; the knowledge corpus stale only at
+  `sources/index#the-sources-page`, as expected from the docs change; dash and spine checks clean.
+
+**Sources list, final verifier** (on `213093e6`): I41 **fixed**, I42 **fixed**.
+
+* **I41.** It reviewed `8789c1c7..213093e6` in full. The list's upsert helper (row Enabled switch,
+  Make primary from the row menu and the phone rows, bulk Turn on and Turn off) and the wizard's
+  Make primary send `expected_updated_at` from the source as the list read it; a `409
+  source_changed` is detected by `changedElsewhere`, shared by the list and the wizard; the refusal
+  saves nothing, reverts the switch, shows `changedSentence` and reloads, in the source page's
+  VSRC3-1 grammar with list wording; bulk counts refusals apart from port conflicts and failures
+  and names one source. Every other upsert caller was checked: the source page's header saves and
+  `saveDraft` already send a revision, and the Settings save leaves sources out through
+  `NON_EDITABLE_KEYS`. Fail before, in a scratch copy: the base `Sources.tsx`, `Wizard.tsx` and
+  `sources-primary.ts` fail all 6 new cases (4 list, 2 wizard); with the revision and toast
+  assertions stripped, the 4 list cases still fail on the base (`toast.success` is called and the
+  overwrite happens), so the tests catch the overwrite itself, not only the request body;
+  `changedElsewhere` forced never to match fails 6 of 6; the first round's `Wizard.tsx` and
+  `sources-primary.ts` fail both wizard cases (NP-LIST-V1-3); the old table-only wait in `listed()`
+  fails 4 of 4 (NP-LIST-V1-2), and the fix waits for data, with no retry or longer timeout. At the
+  head the 3 files pass 8 of 8, and 6 of 6 runs under its own load harness (three busy loops, the
+  strict runner, a load of 5 to 10 on four processors). Browser, its own seeded Demo with Demo Mode
+  off, 3 real webhook sources and 2 pull sources, each rename from a second signed-in context the
+  list had not read: a row Turn off of Webhook Bravo sent the old revision, got `409
+  source_changed` and the exact toast, the list reloaded showing "Webhook Bravo renamed elsewhere"
+  still on, and the stored source kept their name and `enabled` true, and the next switch was
+  accepted; Make primary from the list on the pull source Lake B was refused with "Lake B was not
+  made the primary source. ...", Lake A still primary and their rename kept; a bulk Turn off of
+  Webhook Alpha and Webhook Charlie (Charlie renamed elsewhere) read "1 turned off, 1 not. Webhook
+  Charlie changed after the list loaded, so nothing was saved for it.", Alpha off and Charlie on
+  with their name; the wizard's Make primary (rerun from Settings) showed the list's sentence naming
+  Lake B, no step error, their name and nothing saved; the source page header Turn on after a
+  rename showed the VSRC3-1 toast and then was accepted; the Configuration tab after a rename showed
+  the I30 conflict alert, and Reload showed their change; a page save and then straight back to the
+  list let the list's switch on that source be accepted (the I31 window); with Demo Mode back on,
+  every Demo row's switch is disabled, labelled "Managed by Demo Mode", and no POST is sent. The
+  `sources/index.md` and USAGE sentences match the code and the browser. The caveat, not new:
+  NP-LIST-V1-1 remains open for a ruling. A source someone else demoted from primary keeps its
+  revision; reproduced in the browser (the other context made Lake B primary, then the stale list's
+  Turn off of Lake A was accepted with `is_primary` true, so Lake A became primary again and Lake B
+  was demoted), and in a scratch route test (200 before, and 409 with the primary unchanged after
+  the proposed bump of the demoted source's `updated_at`). Until that ruling, the old and new doc
+  sentences overstate for that case and for a source someone else deleted.
+* **I42.** The first case of `Sources.save-window.round21.test.tsx`, after the remount, opens the
+  reopened page's More actions with Enter, asserts the Open in Logs menu item and closes the menu
+  with Escape. In a scratch copy with `patchSource` changed to `const next = saved;` the head test
+  fails 1 of 2 ("Unable to find an accessible element with the role menuitem and name Open in
+  Logs") and the base test passes 2 of 2, which confirms the old assertion was hollow. At the head
+  without the mutation the file passes 2 of 2, and 6 of 6 runs under its load harness beside the
+  other two files.
+* **New problems.**
+  * **NP-LIST-V2-1** (major, `pages/Wizard.tsx`). The track adds 422 B to the entry chunk, against
+    ruling W1's allowance of 0 B for every package other than UIG2 and TOUR. The wizard is eager,
+    so its revision, refusal check, sentence and refusal path are all entry code; the worker
+    disclosed this, but it breaks a binding ruling until the merge step rules on it. Evidence: its
+    own `vite build` in scratch copies with CI-length stamps read 310,341 B on the base `8789c1c7`
+    and 310,763 B at the head `213093e6`, +422 B, with the same 285 chunks and an identical
+    175-entry preload map, so all 422 B are entry code; the first round's revision-only wizard
+    change cost 109 B; SIGNOFF W1 reads "UIG2 at most 80 B, TOUR at most 350 B, every other
+    package 0 B, reserve at least 150 B"; the total stays inside the 318,986 B budget. Proposed
+    fix: either a ruling that accepts the bytes, with an ENTRY-LEDGER row, or the refusal path
+    taken out of the entry by loading the check and the sentence through a dynamic import on the
+    error path only, which leaves about the 109 B revision line and an import stub in the entry.
+    **What became of it:** this step is not a ruling. The merged head reads the same 310,763 B
+    (section 17.8), the ledger row records it, and whether the 422 B stand is open for a ruling
+    (section 17.9).
+  * **NP-LIST-V2-2** (minor, `pages/Sources.tsx`). The list's own saves never put the returned
+    source back into the list (no `patchSource`, unlike the page's I31 rule). A second save on the
+    same source built before the list reloaded is refused, and the toast says "Someone changed
+    this source after the list loaded" when the only change was the viewer's own; nothing is
+    overwritten. The Make primary confirm dialog keeps its snapshot (`pendingPrimary`) after the
+    reload lands, so the window lasts as long as the dialog is open. Evidence: a scratch test on
+    the track's mock revision server, not committed: Broken ES turned off from its switch with the
+    list read slowed to 600 ms, then the same row's menu, Make primary, a 900 ms wait so the reload
+    had landed, and confirm; the second POST carried the pre-toggle revision with `enabled` false,
+    and the result was 409 with "Broken ES was not made the primary source. Someone changed this
+    source after the list loaded, so nothing was saved. The list is reloading; check it and try
+    again.", with nobody else changing the source. The same applies to a bulk action on a just
+    toggled selected row before its reload lands; a failed reload is safe (the table is replaced by
+    "Could not load sources" with Retry, checked in the browser). Proposed fix: after a successful
+    list save, put the returned source into the list with `patchSource`, as the page's
+    `onSourceSaved` does; have `setPrimary` read the row's current version from the list by id
+    rather than the dialog's snapshot; add a test that the viewer's own switch, then Make primary
+    on the same row, is accepted. **What became of it:** no round followed; open (section 17.9).
+* **Its tests.** The 3 new or changed files 8 of 8 at the head; the fail before runs above, each
+  passing at the head; its load harness 6 of 6 runs at a load of 5 to 10; the strict harness over
+  the sources, Sources, SourcePage and Wizard files, the console grammar, copy spelling, fact
+  grammar and UIG2 grammar guards, both Demo guards, the tours and `src/lib/__tests__`: 96 files,
+  1,187 tests, exit 0; the other 61 files that mention Wizard or Sources, 40 files (1,020 passed, 29
+  dist-only skips) and 21 files (288 passed); `tsc --noEmit` and eslint on the 6 changed Console
+  files clean; stamped builds 310,341 B on the base and 310,763 B at the head with the same 285
+  chunks and preload map; the 12 backend doc and record readers 471 passed; the scratch route test
+  for NP-LIST-V1-1 200 unpatched and 409 with the bump; ruff clean; `check_docs` 103 pages; the
+  knowledge corpus stale only at `sources/index#the-sources-page`; dash check over the diff and all
+  9 commit messages and the spine diff against `dfbcd6bf` clean; all 9 commits with the house
+  identity and both trailers; its own Demo stopped by its process group.
+
+**Load flakes, first verifier** (on `99aef86f`, base `8789c1c7`): I43 **fixed**, I44 **fixed**.
+
+* **I43.** It reviewed `8789c1c7..99aef86f` in full: 66 test files or test helpers and FIX
+  AS-BUILT section 9, no product code, an empty spine diff. Every change is a `beforeAll` preload
+  of the chunk a default wait covered, or a processor budget under I44's terms; none is a retry,
+  sleep, skip, longer `findBy` or `waitFor`, or loosened assertion. It built its own scratch gate:
+  every dynamic `import()` of a product module goes through a hold, a module never evaluated in the
+  file resolves no sooner than 1.5 s, a later import joins a hold already in flight (as vite-node
+  joins a module's pending promise), and mocked and already evaluated modules pass at once; its
+  load harness was N copies of a file beside six busy loops. (a) The verdict draws only once both
+  the lazy `HealthSection` and the `HealthGroups` chunk are in (`HealthSection.tsx` sets the data
+  to null while the groups are undefined), so preloading both is the root fix. At one copy beside
+  six loops (load 7.9 to 9.1), the base failed the case in 4 of 4 runs and the head passed 7 of 7
+  in 4 of 4; under its gate at idle the base failed it and a sibling case and the head passed 7 of
+  7; an instrumented scratch copy at idle shows the verdict 551 ms after render cold and 224 ms
+  with the chunks warm. Limit: at two copies a side (load 4.5 to 14.5) the head still failed the
+  case in 8 of 8 with no chunk held; the instrumented copy at that load shows the health read
+  starting about 3.0 s after render and the verdict at 5.5 to 6.1 s, so what is left is the
+  Settings page's own async render chain under processor starvation, not a chunk. (b) The root
+  cause was confirmed independently: at idle with B30's limit lowered to 1.2 s, B30 is cut and its
+  body runs on into B34, which fails on `pointer-events: none`, and into B48. Under its gate the
+  file's durations are unchanged (B30 1.64 s idle), so the cost is processor time and the explicit
+  15 s budgets with one line comments meet I44's terms. At one copy beside six loops (load 9.1 to
+  11.3) the base's B30 timed out in 3 of 3 runs, with B34 failing in 1, and the head passed 13 of
+  13 in 3 of 3 with 0 bytes on stderr. Limit: at the record's own three copies a side, the head
+  still fails most cases with run-on failures (NP-FLAKE-V1-R1). (c) Under its gate at idle over the
+  64 changed test files, twice, the base failed 74 cases in 56 files and the head 1, with 0 act
+  warnings either side; over the whole suite under the gate the head failed 1 of 13,030, the same
+  case, with 0 act warnings, and the base 74 cases in 56 files. That case is `login.quiet` R10
+  (NP-FLAKE-V1-R2); it is gate only, passing in 20 loaded runs without the gate, 8 of them on the
+  head at four copies plus six loops (load up to 11). Real load also reproduces the Wizard case
+  "skips the prefetch offline": the base failed it in 3 of 3 runs alone beside six loops (load 9.7
+  to 11.5), with warnings, and the head passed 44 of 44 in 3 of 3 with 0 bytes on stderr.
+  Hollowness check: each lazy-load file still leaves out the chunk it times, counts or replaces
+  (the code step in `code-preload`, the setup card in `mfa-chunk`, the editable grid, the stage
+  module the Wizard file counts through `doMock`); the nav rail tooltip still needs the product's
+  own loader, because the test's import does not set the loader's state; the grid count assertion
+  was already implied by the `rgl-mock` element. Five changed files' preloads
+  (`nav-current-title.dom`, `round14-answer-location`, `EnableDialog`, `Sources`,
+  `Sources.save-window.round21`) are not confirmed as base failures by its gate; they are harmless
+  and assert nothing lazy.
+* **I44.** Root cause confirmed: each first-step case did `await import(...)` of its page inside
+  the case, the first transform and evaluation of that page's whole module graph. At idle the
+  base's Case Manager case took 2,450 ms and the Chat pending-layout case 1,128 ms; loading the six
+  pages and the Trials panel in the `beforeAll` (60 s hook limit, with a comment) brings the head
+  to 214 ms and 64 ms. Under load the base timed out both cases at 5 s in 7 of 7 runs (three single
+  copy runs beside six loops, load 4.3 to 9.5, with 5 of 9 cases failing each time, and four runs
+  at two copies a side, load 8.2 to 15.6, with 7 or 8 of 9 failing); the head passed 9 of 9 in all
+  7 runs with 0 bytes on stderr, Case Manager taking 946 to 1,355 ms and Chat 398 to 796 ms, well
+  under the 5 s limit, so no explicit 15 s timeout was needed, as the record says. The case bodies
+  are unchanged: they still import their page, now warm, and render it while its first read is
+  pending, so the check is not weakened. The file passes under its gate in the whole suite run.
+* **New problems.**
+  * **NP-FLAKE-V1-R1** (minor, `FIX/AS-BUILT.md`). Section 9 overstated how much load the head
+    withstands: its side by side figures for I43 (a) and (b) did not reproduce, and the head held
+    at one run beside six busy loops, not at two or three copies a side. Evidence: (b) at the
+    record's own setup, three copies a side plus six loops, one round at load 4.9 to 13.9, the head
+    failed 9 to 10 of 13 cases in 3 of 3 runs, B30 timing out at 17.0 to 19.0 s, past its new 15 s
+    budget, B18/B19 failing at 11.6 to 15.0 s on another case's run-on, and a run-on failure in
+    every head run; an earlier three copies round (load to 14.9) gave the head 8 to 10 timeouts and
+    1 to 2 run-on failures in 3 of 3; at two copies a side (load 11 to 13.5) the head failed 5 to
+    8 cases in 4 of 4; the record said the head passed 13 of 13 in 6 of 6 at three copies a side.
+    (a) At two copies a side over four rounds, the first at load 4.5 to 11.1 (inside the record's
+    9.6 to 11.3 band) and the rest at 11 to 14.5, the head failed the Health case in 8 of 8; the
+    record said 7 of 7 in 8 of 8. At one copy beside six loops both fixes hold: Health passed 4 of 4
+    and the drill-down 3 of 3, while the base failed each time. Proposed fix: state in section 9
+    and the REC records what holds, one run beside six busy loops, and that at two or more copies a
+    side both files still fail on the head (for the Health case the Settings page's own async chain,
+    with chunks warm the read starting about 3 s after render; in the drill-down file, cases of
+    about 0.5 s of processor time and B30 passing their budgets and running on), or measure again
+    and correct the figures. **What became of it:** fixed in the record, `1d39be64`. The second
+    round found both sets of figures hold: the kernel groups processes by session and shares the
+    processors between groups first, and the first worker's loops ran in the runs' session while
+    the verifier's each had a session of its own, so at the same load figure a run under the
+    verifier's loops got a quarter to a third of the processor time. Section 9 now gives each run's
+    share (its processor time over its wall time) in a load envelope table: the head holds where a
+    run gets about a quarter of a processor or more, the base fails the Health case even at 0.4 and
+    the drill-down's B30 at 0.37, and below about a fifth of a processor the head fails too, with no
+    chunk left to load; it traces the Health case's remaining cost (its own render with the sample,
+    and Testing Library printing the page into each failed poll) and leaves a suite-wide cheaper
+    query error for a ruling.
+  * **NP-FLAKE-V1-R2** (minor, `webui/src/soc/__tests__/login.quiet.test.tsx`). `login.quiet`'s
+    cases reach the code step, but its `beforeAll` loaded only the tiles and Remember me, while the
+    section 9 table row said the sign-in files load the code step where a case reaches it.
+    Evidence: under its gate, "Login: the code entry submits on its own, once (R10) / is one
+    labelled field drawn as two groups of three boxes" failed at the head in 3 of 3 gated runs at
+    about 1,050 to 1,090 ms, its `toMfaStep` default one second wait covering the `CodeStep` chunk
+    an earlier case had begun loading; `login.fxc`, `login.r17-review` and two other sign-in files
+    preload `CodeStep`; without the gate it was not reproduced (0 failures in 20 loaded runs).
+    Proposed fix: add `import('@/soc/components/auth/CodeStep')` to `login.quiet`'s `beforeAll`
+    beside `loadSignInChunks()`, or narrow the table row. **What became of it:** fixed in
+    `5cfcb1d5`. Under the verifier's own gate, copied to scratch, the case failed in 2 of 2 runs
+    before and the file passed 29 of 29 in 2 of 2 after, with no gate holds and 0 bytes on stderr;
+    at that head under that gate the 64 changed files pass 780 of 780 and the whole suite 13,001
+    with 29 skipped, 0 bytes on stderr and no act warnings.
+* **Found by the second round's worker.** A strict run failed `appshell.search`'s "restores focus
+  to the exact external palette opener after Escape": a Radix dialog learns it is the top layer
+  only on a re-render after the effect that adds it to its layer list, and ignores Escape until
+  then; the case pressed Escape as soon as the input appeared. Fixed in `03d809ff`: the case waits
+  for the palette's dialog to carry `pointer-events: auto` before each Escape. Under a scratch 3 ms
+  stall after each zero-delay timer it failed in 2 of 2 runs before and the file passed 14 of 14 in
+  3 of 3 after. The same stall finds one more case of the same kind outside the track's files,
+  `RunbookEditor`'s "applies a navigation request once, then asks the page to drop it" (it presses
+  Escape on the Stop trial dialog as soon as the dialog is found), left for a ruling.
+* **Its tests.** Base and head from exact scratch copies of `8789c1c7` and `99aef86f`. Settings
+  Health: idle 7 of 7 both sides; one copy plus six loops, 4 runs a side, the base failing the case
+  4 of 4 and the head 7 of 7 in 4 of 4; two copies a side, 4 rounds, the base failing 3 and the
+  head 1 per run; under the gate the base failing 2 and the head 7 of 7. The drill-down spec: idle
+  and gated 13 of 13 both sides; one copy plus six loops, 3 rounds, the base's B30 timing out 3 of
+  3 and the head 13 of 13 in 3 of 3; three and two copies a side, heavy failures both sides; B30's
+  limit lowered to 1.2 s at idle, B30 and B34 failing on `pointer-events` and B48 failing. The 64
+  changed files under the gate twice: the base 74 failed in 56 files, the head 1 failed and 779
+  passed. The whole suite under the gate: the head 1 failed, 13,000 passed and 29 skipped, the base
+  74 failed in 56 files. `login.quiet`: 20 loaded runs, all passed. The Wizard file set alone beside
+  six loops, 3 rounds: the base failing 1 each run, the head 44 of 44. The tours first-step file:
+  idle 9 of 9 both sides; 7 loaded runs, the base failing 5 to 8 of 9 each run and the head 9 of 9
+  each run. `npm run test:strict` three times in a row at that head: exit 0, 0 bytes on stderr,
+  13,001 passed and 29 skipped in 1,081 files each time, in 608, 722 and 669 s. `tsc --noEmit`
+  clean; eslint over the 66 changed files clean; ruff and `check_docs` (103 pages) passed; the spine
+  diff empty; the dash check over the diff and commit messages empty; the commit identity and both
+  trailers on all 6 commits; no local paths or ports in the diff.
+
+**Load flakes, final verifier** (on `1d39be64`, against `8789c1c7`, and for the second round's
+fixes against `99aef86f`, from scratch copies made with `git archive`): I43 and I44 **fixed**, one
+new minor problem (the I44 verdict and the rest copied afterwards from the workflow record).
+
+* **I43, as far as it arrived.** It built its own lazy gate rather than reuse the worker's: a Vite
+  transform that sends every product dynamic import through a hold, held 1.5 s only when that call
+  made the real module evaluate for the first time in the file; a test's own import of a module
+  still loading joins that load, and a mock is never held. Load came from its own harness of busy
+  loops, each in a session of its own, with each run's processor share measured as processor time
+  over wall time. (a) The Settings Health case, 6 own-session loops, share 0.38 to 0.40: the base
+  failed "with the grant, the section renders Health" in 4 of 4 runs, with 15,208 B of stderr each
+  time, and the head passed 7 of 7 in 4 of 4 with 0 B; under its gate the base failed 3 of the
+  file's 7 cases and the head passed 7 of 7. (b) Drill-down B30: B30 and B18/B19 are processor work
+  and grow as the share falls, about 1.1 to 1.6 s idle and 5 to 9 s at a share of 0.22 to 0.30. At
+  10 loops (share 0.29 to 0.30) the base's B30 timed out in 2 of 2 runs and the head passed 13 of 13
+  in 2 of 2; at 14 loops (share 0.22) the base's B30 timed out in 2 of 2, with B18/B19 and B33 also
+  failing in one run; with the test limit lowered to 1 s on an idle machine, the base's B30 overran
+  and the head's did not. The B34 act warning itself did not appear in its 8 base runs, only its
+  cause (B30 running past its limit and on into B34), and the head printed no act warning in any
+  run. The 15 s budgets each carry a one line comment, and no wait or assertion changed, which
+  matches I44's terms for a processor-bound case. At a share of 0.22 the head failed B33 (6.1 s,
+  default limit) in 1 of 2 runs: inside the record's stated envelope (the head holds from about a
+  quarter of a processor), but the record's 14-loop row says "passed 2 of 2", which did not repeat
+  for it. (c) The sweep, under its gate: over the 64 changed test files the base failed 77 cases in
+  58 files and the head passed 780 of 780 with 0 B of stderr; over the whole suite at the head
+  every failure was an artefact of its gate, each traced (`NavSidebar.nav-count` waits with
+  `vi.dynamicImportSettled`, which its hold escapes; four files failed only before it added join
+  semantics; seven suites that compare source text broke when its rewrite of test files changed
+  their string literals), and no case was missed. The second round's fixes: under its gate
+  `99aef86f` failed the first R10 case of `login.quiet` in 3 of 3 runs (15,212 B) and the head
+  passed 29 of 29 in 3 of 3 with 0 B; for `appshell.search`'s Escape, under its scheduler model
+  (the React scheduler's next slice runs 2 ms late after any slice that commits) `99aef86f` failed
+  at line 173 in 3 of 12 runs and the head in 0 of 12, and under 10 real loops (share 0.29)
+  `99aef86f` failed once in 4 runs (8,410 B) and the head 0 of 4; from the Radix source, the
+  readiness wait is sound, since the dialog's inline `pointer-events: auto` appears only after the
+  layer's effect and the re-render it forces. No fix is a retry, sleep, skip or loosened assertion.
+  The record handed to this step stopped at "Under load, every"; the sentence ends (copied
+  afterwards): every file with a new heavy `beforeAll` did as well as or better than the base, and
+  no new hook timed out.
+* **I44** (copied afterwards). The tours first-step render file, with each case's duration from
+  the JSON reporter: idle, the base's Case Manager case took 2,105 ms and Chat 925 ms, the head's
+  202 and 63 ms; beside 6 own-session loops (share 0.36) the base's Case Manager case timed out at
+  5.1 s and the head's took 418 ms, Chat 191 ms; at 10 loops (share 0.22) the base failed Case
+  Manager, Chat and Hunts (Demo true) and the head passed 9 of 9, its longest case 832 ms; at 8
+  loops, twice (share 0.23), the base failed 5 of 9 each time, Case Manager and Chat among them,
+  and the head passed 9 of 9 each time (Case Manager 893 to 908 ms, Chat 323 to 365 ms). Over 4
+  loaded runs a side the base failed Case Manager in 4 of 4 and Chat in 3 of 4, and the head passed
+  9 of 9 in 4 of 4. The cause was the cold import of each page's whole module graph inside the
+  case, and it is fixed at that root: the pages load in a `beforeAll` with an explicit 60 s hook
+  limit, and the cases keep the default 5 s limit and use well under a second of it.
+* **New, copied afterwards: NP-FLAKE-V2R2-1** (minor,
+  `runbooks/editor/__tests__/RunbookEditor.test.tsx`). Two `RunbookEditor` cases share the Escape
+  race `03d809ff` fixed in `appshell.search`, and the FIX record names only one, "applies a
+  navigation request once, then asks the page to drop it"; the second, "returns focus to Trial a
+  change when a Move back dialog a library row opened is cancelled", is not in its left-alone list.
+  Both press Escape on a dialog that renders outside act as soon as it is found. Evidence: under
+  its scheduler model (validated by `appshell.search`, where it fails `99aef86f` in 3 of 12 runs and
+  the head in 0 of 12) the two cases run together at the head failed in 3 of 6 runs, twice at line
+  2117 (the navigation request case) and once at line 2131 (the Move back case, the dialog still
+  open after Escape); in a scratch copy that waits for the dialog's `pointer-events: auto` before
+  Escape in both, 0 of 6. Its fix: that wait in both cases, recorded, and a sweep for other cases
+  that press Escape on a dialog found outside act; it needs a ruling, since the file is outside the
+  flake track. **What became of it:** open for a ruling (section 17.9).
+* **Its tests** (copied afterwards). `npm run test:strict` at the head three times in a row, each
+  exit 0 with 0 bytes on stderr, 13,001 passed and 29 skipped, 1,081 of 1,081 files, in 598, 667 and
+  639 s; `tsc --noEmit`, eslint over the 66 changed files and ruff clean; the spine diff, the dash
+  check over the diff and the 9 commit messages, the commit identity and both trailers, and the
+  added lines (no local paths, ports, hidden characters, US spellings or the retired word) all
+  clean. Its lazy gate: the 64 changed files, base 77 failed of 780 in 58 files, head 780 of 780;
+  the whole suite at the head twice, only failures traced to the gate; `login.quiet` and
+  `Settings.health` as above. Under load: the Health, drill-down, tours and `appshell.search`
+  figures above; six files with new heavy `beforeAll` hooks run together beside 8 loops, 2 runs a
+  side, with no new hook timing out and the head's failures a subset of the base's (on both sides
+  the I35 sign-in boot gates' 30 s hook timed out and one save window case failed, at about a tenth
+  of a processor per file). Not completed: two scheduler model runs (the whole suite, and the 102
+  files that press Escape) failed on timeouts unrelated to Escape under parallel load and were
+  stopped, so the `RunbookEditor` finding rests on the targeted runs.
+
+### 17.3 The merges
+
+Each merge used `git merge --no-ff`, in the order the task sets, one merge commit each:
+
+| Step | Branch | Head | Merge commit | Conflicts |
+|---|---|---|---|---|
+| 1 | `r21/p5-list` | `213093e6` | `53ab5e02` | none |
+| 2 | `r21/p5-flake` | `1d39be64` | `f7414809` | none |
+
+Both tracks started from `8789c1c7`. The list track touches 9 files (`pages/Sources.tsx`,
+`pages/Wizard.tsx`, `pages/sources-primary.ts`, the two new revision test files, the save window
+test, `docs/sources/index.md`, `docs/USAGE.md` and `SRC/AS-BUILT.md`), the flake track 67 (64
+Console test files, the two helpers and `FIX/AS-BUILT.md`). One file is in both,
+`pages/__tests__/Sources.save-window.round21.test.tsx`: the list track changed its first case (open
+More actions, read Open in Logs, Escape) and the flake track added a `beforeAll` that loads the
+source page chunk. The hunks are apart, so git merged them without a conflict, and the merged file
+keeps both: its `beforeAll` and its menu item check. On the merged tree the I42 check still bites:
+with `patchSource` changed in place to `const next = saved;` the file fails 1 of 2 ("Unable to find
+an accessible element with the role menuitem and name Open in Logs"), and restored it passes 2 of
+2; with the two revision files, 8 of 8.
+
+### 17.4 Regeneration
+
+| Generator | Result |
+|---|---|
+| `scripts/build_app_knowledge.py`, then `--check` | one chunk changed, `sources/index#the-sources-page:3` (the list track's sentence), still 1,608 chunks with the same five breadcrumb warnings; committed in `848b3b13`; `test_app_knowledge.py` 228 passed on it |
+| `npm run gen:console-map` | no change |
+| `npm run gen:types`, then `npm run check:types` | no change; no drift (358 paths) |
+| `scripts/build_release_notes.py`, then `--check` | no change; current, 4 releases, newest update `0.2.2.2026-12-r21` |
+| `scripts/build_key_guides.py --check` | current: 12 ready guides, 2 held, 30 drawings |
+| `scripts/build_hunt_usecases.py --check` | current: 18 use cases |
+
+No merge seam showed: nothing failed that the merges or the regeneration caused (section 17.6).
+
+### 17.5 Gates on the merged head
+
+Every gate below ran on `848b3b13`, the head after the two merges and the regenerated corpus; this
+note's commit after it changes records only.
+
+| Gate | Result |
+|---|---|
+| Backend, the full suite with the proxy and AWS variables unset (`-o addopts="" -q -p no:cacheprovider -o faulthandler_timeout=900 --durations=40`, in the background, 00:31:42 to 01:14:47 UTC, with the build, the shorter checks and the lanes of section 17.7 beside it) | **19,056 collected: 19,013 passed, 42 skipped, 1 failed, 0 errors**, in 2,571 s; the same 19,056 tests and 42 skips as section 16.3, since neither track changes a backend test. The one failure is `test_round13_polish_fixb.py::test_demo_numbers_keep_each_cases_own_date`, a clock-dependent Round 13 test that fails on the base too (section 17.6). One warning, the `SecurityWarning` that `test_round4_wave2_poller_manager.py` prints on the earlier heads too; no test reached the 900 s faulthandler bound, and the slowest were a 66 s setup (`test_investigator_logs_corpus.py`) and a 34 s call (`test_round12_case_aggregate.py`) |
+| Runbook selection gate (`test_runbook_selection_gate.py`, the 12 `test_round21_selection_*` files and `test_runbook_selection_verdict_pressure.py`) | 14 files, 755 passed in 79 s, as section 16.3 |
+| Ruff fatal set (`E9,F63,F7,F82`) over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`, `scripts` | clean with ruff 0.16.9, and with the CI pin 0.12.5 (`--no-cache`), which prints section 9's 12 warnings for the `E704` codes in `noqa` comments |
+| `npm run build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, `848b3b13a8f2bb16114c52e11ef02da3d8c810a6`, `2026-12-26T00:31:51Z`) | clean, 3,907 modules, no warnings, 285 chunks; entry chunk 310,763 B (section 17.8) |
+| `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` | 43 of 43 |
+| `npm run test:strict` three times in a row (stamped build in place) | three runs (01:18 to 01:48 UTC): each 1,083 files, 13,034 passed, 1 skipped (the built `dist/` lets the first-paint cases run), 0 failed, its 5 contract checks passed, nothing on stderr and no captured console output, exit 0, in 599, 560 and 613 s, at a one-minute load of about 4 to 5 from Vitest alone; two files and 6 tests more than section 16.3's 1,081 and 13,028, all the list track's (the list revision file's 4 cases and the wizard revision file's 2; I42 changes a case in place) |
+| `npx tsc --noEmit` | clean |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run gates` | all passed: 37 tokens, contrast on 430 axes in both themes, no new arbitrary text size or raw hex, chart ramps separable for 3 dichromacies, 365 login accent composites |
+| `npm run check:types` | no drift (358 paths) |
+| `npm run docs:check` | consistent, app 0.2.2, docs 0.2 |
+| `scripts/check_version.py` | consistent, app 0.2.2, docs 0.2 (with and without `TLSOC_RELEASE_CHANNEL=testing`) |
+| `scripts/check_docs.py` | passed, 103 public pages |
+| `scripts/check_ci_contract.py` | passed, 3 workflows, 3 shipping Dockerfiles |
+| `build_app_knowledge.py --check`, `build_release_notes.py --check`, `build_key_guides.py --check`, `build_hunt_usecases.py --check` | current: 1,608 chunks with the five breadcrumb warnings; 4 releases, newest update `0.2.2.2026-12-r21`; 12 ready guides, 2 held, 30 drawings; 18 use cases |
+| Dash check on every line added since `dfbcd6bf` and since `8789c1c7`, images left out, and on every commit message since `dfbcd6bf` | 0 em or en dashes (450 commits up to `848b3b13`, and this note's commit) |
+| Commit identity since `8789c1c7` | all 21 commits up to `848b3b13` (the tracks' 18, the two merges, the corpus) authored and committed by Claude with both trailer lines, and this note's commit |
+| Spine check against `dfbcd6bf` (`engine/case_manager.py`, `engine/risk.py`, `engine/signatures.py`) | no change |
+
+### 17.6 Failures and readings that are not merge seams
+
+* **The backend suite's one failure is the date, not the merge.**
+  `test_round13_polish_fixb.py::test_demo_numbers_keep_each_cases_own_date` (Round 13, `c00deef1`,
+  unchanged since) seeds the Demo with 365 days of history in the `{prefix}-{year}-{seq:04d}`
+  template and asserts that the case numbers carry two years ("The seeded year reaches back past
+  January 1 at any date"). It failed with `AssertionError: {'2026'}`, and fails again alone and in
+  its file (45 passed, 1 failed), at 01:17 UTC on 2026-12-26. The seeding does not reach back 365
+  days: `generate_historical_cases` caps the history at 60 cases at day offsets of
+  `(i * 365) // 60`, so the oldest is 358 days back with up to a day of jitter. A scratch script
+  (not committed) that sets the clock `enable_demo` reads to 01:17 UTC on chosen days shows the
+  oldest seeded case and the years the numbers carry: 20 December (2025-12-26; 2025 and 2026), 24
+  December (2025-12-30; both), 25 December (2025-12-31; both), 26 December (2026-01-01; 2026 only),
+  31 December (2026-01-06; 2026 only), 15 January 2027 (2026-01-21; 2026 and 2027) and 30 June 2027
+  (2026-07-06; both). So the test fails in the last six days of each December (UTC) and passes on
+  every other day; it passed in sections 15.4 and 16.3, which ran on 25 December. Nothing this
+  step merged touches the test, the Demo generator or `state.enable_demo`: since `8789c1c7` the
+  backend changes only in the regenerated corpus (one chunk), and a `git archive` copy of the base
+  `8789c1c7` fails it the same way today. It is
+  a test of the I36 kind, and it fails every backend run until 1 January 2027, CI's backend job on
+  this branch's pull request among them. It is not fixed here (outside a merge seam); it is open for
+  a ruling (section 17.9).
+* **No load flake showed in the three strict runs**, which had the machine to themselves (a
+  one-minute load of 4 to 5). As sections 15.5 and 16.3 found, a quiet run proves little for a case
+  that fails only under heavy load; the flake track's load envelope is in `FIX/AS-BUILT.md`
+  section 9.
+
+### 17.7 Lanes
+
+Since `c6293fdc`, where section 15.6 last ran every lane, the backend changes in data and one test
+(the knowledge corpus, regenerated since, `backend/app/whats_new_latest.json` and the
+count pin in `test_round20_rel_screenshots.py`, all from the records step), and `scripts/screenshots/`
+changes (the records step's pipeline, no shell script). No workflow, shell script, deploy file,
+updater file or requirements file changed, and the two tracks change no backend file. Because the
+wheel and the booted backend ship and read that data, the backend lanes ran again on the merged
+head, the way section 9 records them, between 00:33 and 00:43 UTC: the backend interpreter (Python
+3.11.18) with the proxy and AWS variables unset, a fresh scratch PostgreSQL 16.15 cluster on a
+loopback port (run as the mapped unprivileged user, as section 9 describes) and Redis 7.0.15 on
+another with no persistence, both stopped afterwards. No lane exposed a defect.
+
+| Lane | What ran | Result |
+|---|---|---|
+| PostgreSQL and Redis acceptance: boot and verify | `STATE_BACKEND=postgres`, `REDIS_URL` set, auth off, Elasticsearch store off | `/api/health/ready` answered exactly the job's document (`ready`, version 0.2.2, `PostgresStateStore`, `state_store` true); the readiness sentinel count is 1 and Redis answers `PING`; the pgvector extension count reads 0, the one assertion that fails, as in section 9 (the backend logged its "IN-MEMORY store" and "RAG uses JSON cosine" warnings, as on `c6293fdc`) |
+| PostgreSQL and Redis acceptance: the five modules with `POSTGRES_TEST_DB_URL`, `-rs` and `--junit-xml` | the job's modules | 31 tests: 29 passed, 2 failed, 0 skipped, in 16 s (`test_postgres_state_acceptance` 7 of 9, `test_postgres_json_nul` 14, `test_postgres_rollback_compat` 3, `test_postgres_runbook_fallback` 1, `test_postgres_case_json_casts` 4); the two failures are the ones section 9 names, both asserting the extension is installed (`test_pgvector_ranking_matches_the_matrix_and_python_paths`, `test_without_numpy_postgresql_ranks_in_the_database`) |
+| The job's report check | on that report, and on a rerun with the two deselected | fails on the two failures; with them deselected, 29 passed, 0 skipped, and the check passes |
+| Verdict stability gate | `tests/test_verdict_stability_gate.py`, `-rs` | 7 passed, 0 skipped, in 7 s |
+| Rollback lane: unit tests | `python -m unittest scripts.test_rollback_lane -v` from the root | 64 ran, OK, none skipped |
+| Rollback lane: both scenarios | `scripts/rollback_lane.py --database-url ... --work-dir ...` against the cluster | passed in 42 s with 74 ok lines, 37 for each scenario, the same ok lines as section 15.6's run line for line (the pinned v0.2.0 `57eab676` and self-forward scenarios); `backend/requirements.txt` is the same at the pin; the lane dropped its scratch databases |
+| Hunt evaluation gate | `HUNT_CANARY_SEEDS=50`, `HUNT_REQUIRE_LOGS_LANE=1`, the four hunt modules and `test_investigator_logs_corpus.py` | 159 passed, 0 skipped (tool gate 28, planner gate 49, canaries 57, scenario contract 9, investigator logs corpus 16), in 3 min 22 s beside the backend suite |
+| Workflow and shell contracts, policy part | `check_ci_contract.py` and its unit tests in a venv holding the pins of `.ci/requirements.txt` (PyYAML 6.0.2, ruff 0.12.5); `bash -n` on every tracked `*.sh` | policy passed for 3 workflows and 3 shipping Dockerfiles, 84 tests OK; 4 scripts, 0 failed |
+| Help Center and docs | with the pinned MkDocs toolchain: `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `--check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,608 chunks, with the five breadcrumb warnings and no other; 4 releases, newest update `0.2.2.2026-12-r21`; 18 use cases; 12 ready guides, 2 held, 30 drawings; the bundle built at `/docs/0.2/` and is consistent (app 0.2.2, docs 0.2) |
+| Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1, isolated) on a `git archive` of `848b3b13`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers and names `0.2.2.2026-12-r21` as its newest update |
+| Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
+
+Not run again, with section 15.6's readings standing, since no deploy, updater, workflow or shell
+file changed: the deploy and updater contracts, and actionlint with ShellCheck. Not run here, as in
+section 9: Bootstrap portability and the release image builds.
+
+### 17.8 Entry chunk
+
+Stamped as CI builds it, with the full `npm run build`: **310,763 B** on `848b3b13`, 422 B more than
+section 16.5's 310,341 B, 8,223 B inside the 318,986 B budget and under the 400,000 B ceiling, with
+285 chunks. It equals the list track's own figure for its head `213093e6` (its worker and its final
+verifier, each on scratch builds with stamps of CI's lengths), and the final verifier found the
+base and that head with the same 285 chunks and an identical 175-entry preload map, so all 422 B
+are entry code: the setup wizard is eager, and its I41 change (the revision it sends, 109 B in the
+first round, then the shared `source_changed` check, the list's sentence and the refusal path) is in
+the entry. The flake track changes no product file, and the regenerated corpus is not in the entry.
+SIGNOFF W1 gives every package but UIG2 and TOUR 0 B, and I41 names no allowance, so whether the
+422 B stand, or the refusal path moves behind a dynamic import (leaving about the 109 B revision
+line and an import stub), is open for a ruling (NP-LIST-V2-1, section 17.9). `bundle-first-paint`
+reads 43 of 43. The row is in `ENTRY-LEDGER.md`.
+
+### 17.9 Open for the records
+
+**For a ruling or an owner**
+
+* **The Round 13 Demo numbering test fails in the last six days of December** (section 17.6):
+  `test_demo_numbers_keep_each_cases_own_date` fails every backend run, CI's backend job on this
+  branch's pull request among them, until 1 January 2027 UTC, and again each year. A fix in the
+  test alone would set the clock `enable_demo` reads to an instant whose 358 day window crosses
+  1 January, or seed a window that does; the product is not wrong (each case keeps its own creation
+  year in its number).
+* **NP-LIST-V1-1** (major, server, Round 19 and VSRC3-1): a source someone else demoted from primary
+  keeps its revision, so a stale list or page save makes it primary again. The fix (a fresh
+  `updated_at` on every source the upsert route demotes) and its route test were proven on a scratch
+  copy of the backend (200 before, `409 source_changed` after); or a known limitation. Until then
+  the sentences in `docs/sources/index.md` and `docs/USAGE.md` overstate for this case.
+* **NP-LIST-V2-1** (major): 422 B of wizard entry code against W1's 0 B (section 17.8).
+* **NP-LIST-V2-2** (minor): the list's own save, then Make primary on the same row from a dialog
+  opened before the reload, is refused as if someone else changed it; nothing is overwritten. The
+  proposed fix is `patchSource` after the list's own saves and `setPrimary` reading the row by id.
+* **Round 19 server behaviour, seen by the list worker:** a save carrying a revision for a source
+  someone else deleted re-creates it (the docs sentences overstate for that case too).
+* **The Add flow's Save mappings** (`sources/add/AddSourceSteps.tsx`, Round 19) sends a revision it
+  has just read, so a change saved to the new source after the flow's own save is written over.
+* **`RunbookEditor`'s "applies a navigation request once, then asks the page to drop it"** presses
+  Escape on the Stop trial dialog as soon as it is found, the race `03d809ff` fixed in
+  `appshell.search`; outside the flake track's files. The final flake verifier's text (section
+  17.2, NP-FLAKE-V2R2-1) adds a second case of the same kind in that file, "returns focus to Trial
+  a change when a Move back dialog a library row opened is cancelled", and asks for the
+  `pointer-events: auto` wait in both and a sweep for others.
+* **The second verifiers' problems copied into section 3 under I45**, which reached no ruling:
+  V-INGEST-4 (`docs/sources/pull.md` says the check's total matches the source page's held-back
+  count, which differs on a data stream two feeds read), V-INGEST-5 (C8's "Future-dated events
+  counts" sentence), V2-DOCS-1 (two candidate promotion sentences on
+  `docs/operations/upgrades.md` name 0.2.1), V2-DOCS-2 (`docs/reference/compatibility.md` says
+  OpenSearch and Wazuh can be read), V2-DOCS-3 (`INSTALL.md` and `README.md` give 0.2.1 as this
+  source's version; the `docs/HANDOFF.md` line is fixed) and V-CON-2 (two key guides open on one
+  page give two regions named `Pictures`, axe's best-practice `landmark-unique`). Each is a
+  sentence in the documentation or in a check's message, or for V-CON-2 a region name in the
+  Console, each outside the records step's files.
+* **The load envelope** (`FIX/AS-BUILT.md` section 9): below about a fifth of a processor the Health
+  case and the drill-down's cases of about 0.6 s still fail on the head, with no chunk left to load;
+  a suite-wide cheaper Testing Library query error would cut the Health case's poll cost, at the
+  price of the page print in every failed query's message.
+
+**Records (I45)**
+
+* Copy into section 15.2 the flake final verifier's I37 verdict and the NP-FLAKE-V2-1 text, and into
+  section 3 the second verdicts of the ingest, docs and console tracks, as I45 asks; and into
+  section 17.2 the flake final verifier's I44 verdict, its new problems, its tests and its Journal
+  entry, and the flake worker's first round summary, which did not reach this step. **Done**
+  (I45, 2026-12-26): sections 3, 15.2 and 17.2; the Journal entries are in `Journal.md`.
+* Record I41 to I44 in the CHANGELOG, known limitations, ROADMAP and the Journal: the known
+  limitation and the ROADMAP line that say the Sources list's switches save without a revision go
+  (I41), and so do `docs/HANDOFF.md` line 35 and the lines in sections 15.8 and 16.7 that say so;
+  the limitations above that a ruling leaves standing are added. **Done** (I45): the CHANGELOG and
+  the 0.2.2 release page say the list's switches, bulk actions and the wizard's Make primary are
+  refused the same way; the ROADMAP marks VSRC4-1, NP-FLAKE-V2-1 with the tours first-step cases,
+  and the list's switches done; HANDOFF and sections 15.8 and 16.7 point here, and `AGENTS.md`,
+  HANDOFF and the 0.2.2 page's evidence read this section's figures. No ruling has decided the
+  items above yet, so none is added as a limitation, except as the next bullet says.
+* The `docs/sources/index.md` and `docs/USAGE.md` sentences hold except for NP-LIST-V1-1 and the
+  deleted source case; the records step words the known limitation to match the ruling on them.
+  **Done in part** (I45): with no ruling yet, the known limitation that said the list's switches
+  save without a revision is reworded to the two server cases that hold on `848b3b13` (a source
+  someone else demoted from primary keeps its revision; a save with a revision for a source someone
+  else deleted creates it again). A ruling that fixes NP-LIST-V1-1 narrows it to the deleted case.
+  The knowledge corpus was regenerated after these records (1,609 chunks, the same five breadcrumb
+  warnings).
+* Rules stays the only method that can be chosen until the G1 question is answered, and no record
+  says otherwise (I45).
+
+### 17.10 The records review
+
+A records verifier read the records added since `8789c1c7` on `a9c26b63` (the I45 records): the
+copied verifier text in sections 3, 15.2 and 17.2 against the workflow records that hold it, every
+line those copies cite on `848b3b13`, each I41 claim against the Sources list, setup wizard and
+shared row rule code, the reworded known limitation against the upsert route, the figures against
+the merge step's record, the pull request's CI and the remote refs, the new Journal entries, style
+and the generators. Every claim it checked holds, and no record says a method other than Rules can
+be chosen. It found three minor gaps (REC-V3-1 to REC-V3-3), each fixed in the records; no code
+changed.
+
+| Id | Record | Fix |
+|---|---|---|
+| REC-V3-1 | `ROADMAP.md` section M | it carried none of section 17.9's open items; it now has unticked lines for the source revisions (NP-LIST-V1-1, the deleted source, Save mappings, NP-LIST-V2-2, NP-LIST-V2-1), the open test items (the December Demo numbering test, NP-FLAKE-V2R2-1, the load envelope), the copied verifier problems (V-INGEST-4, V-INGEST-5, V2-DOCS-1 to V2-DOCS-3) and the key guide regions (V-CON-2) |
+| REC-V3-2 | `docs/research/2026-12-round21/README.md` | the SIGNOFF row reads I1 to I45, the INT row names the I41 to I44 tracks, the FIX row the flake rulings I43 and I44, and the SRC row the Sources list rulings I41 and I42 |
+| REC-V3-3 | `AGENTS.md`, the Round 21 bullet | its dates read 2026-12-22 to 26, as HANDOFF's do, since the I41 to I44 tracks merged on 2026-12-26 |
+
+None of these files is in the knowledge corpus, so nothing was regenerated. Section 17.9's items
+for a ruling stand.

@@ -263,7 +263,7 @@ async def test_a_run_a_person_or_a_job_started_waits_before_each_step(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("trigger", ["automatic", "drain", "detection", None])
 async def test_automatic_runs_and_calls_outside_a_run_never_wait(
-    monkeypatch: pytest.MonkeyPatch, trigger: str | None,
+    earlier_heap_frozen, monkeypatch: pytest.MonkeyPatch, trigger: str | None,
 ) -> None:
     monkeypatch.setattr(providers, "DEMO_INVESTIGATION_STEP_DELAY_S", 30)
     elapsed = await asyncio.wait_for(
@@ -274,7 +274,7 @@ async def test_automatic_runs_and_calls_outside_a_run_never_wait(
 
 @pytest.mark.asyncio
 async def test_chat_report_and_runbook_prompts_never_wait_even_inside_a_run(
-    monkeypatch: pytest.MonkeyPatch,
+    earlier_heap_frozen, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from app.agents.chat_events import CHAT_AGENT_SYSTEM_MARKER, REPORT_SUMMARY_SYSTEM_MARKER
     from app.agents.prompts import RUNBOOK_DRAFT_SYSTEM_MARKER, RUNBOOK_SUGGEST_SYSTEM_MARKER
@@ -313,7 +313,7 @@ async def test_the_pause_adds_no_call_and_changes_no_answer(monkeypatch: pytest.
 
 @pytest.mark.asyncio
 async def test_the_pauses_of_one_run_stay_within_a_share_of_its_time_cap(
-    monkeypatch: pytest.MonkeyPatch,
+    earlier_heap_frozen, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Under a 2 s time cap the four steps of a run may pause 0.5 s in all, not 4 x 0.5 s."""
     monkeypatch.setattr(providers, "DEMO_INVESTIGATION_STEP_DELAY_S", 0.5)
@@ -358,7 +358,7 @@ async def test_a_run_without_a_readable_start_or_cap_never_waits(
 
 
 def test_a_short_time_cap_never_turns_a_paced_demo_run_into_a_timeout(
-    demo: TestClient, monkeypatch: pytest.MonkeyPatch,
+    earlier_heap_frozen, demo: TestClient, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The shortest time cap Settings allows: the paced Reinvestigate still ends with the
     case's own benign false positive, not "Investigation exceeded the time cap".
@@ -423,7 +423,9 @@ def test_a_seeded_demo_reinvestigate_is_running_while_it_waits(
     )
 
 
-def test_an_automatic_demo_run_never_waits(demo: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_automatic_demo_run_never_waits(
+    earlier_heap_frozen, demo: TestClient, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A storyline pushed through the Demo ingest (the live ticker's path) is
     investigated at once, even with a long pause set."""
     monkeypatch.setattr(providers, "DEMO_INVESTIGATION_STEP_DELAY_S", 30)

@@ -12,7 +12,7 @@
  *    (which would jump to the latest turn), while a real thread change still does.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import { TooltipProvider } from '@/ui/tooltip';
 import type { ChatTranscriptItem } from '../../useChatEngine';
@@ -116,7 +116,9 @@ describe('Transcript — earlier messages', () => {
     const button = screen.getByRole('button', { name: /Show earlier messages/ });
     button.focus();
     rerender(view(exchanges(10, 12), { ...more, loading: true }));
-    const loading = screen.getByRole('button', { name: 'Loading earlier messages…' });
+    // Round 21 (UIL L7): the label stays; the glyph replaces the chevron while it loads.
+    const loading = screen.getByRole('button', { name: 'Show earlier messages' });
+    expect(within(loading).getByTestId('console-loading-glyph')).toBeInTheDocument();
     expect(loading).toBe(button);
     expect(loading).toHaveFocus();
     expect(loading).toHaveAttribute('aria-busy', 'true');

@@ -365,7 +365,7 @@ describe('Workspace Chat — starters', () => {
     renderChat();
     await screen.findByText('Brute force review answer');
     const line = await screen.findByTestId('thread-catch-up');
-    expect(line).toHaveTextContent('Since 09:12: 5 new cases (2 critical) and Wazuh quiet for 3 hours.');
+    expect(line).toHaveTextContent('Since 09:12 (Europe/London): 5 new cases (2 critical) and Wazuh quiet for 3 hours.');
     const read = starterReads().find((c) => c.url.includes('surface=thread'));
     expect(read?.url).toContain('conversation_id=c-older');
     // It sits directly above the composer.

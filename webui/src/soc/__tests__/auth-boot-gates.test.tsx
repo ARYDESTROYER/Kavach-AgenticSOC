@@ -11,7 +11,7 @@
  *    deny-by-default (super_admin excepted), not allow-all.
  */
 import * as React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -69,6 +69,8 @@ vi.mock('@/lib/api', () => {
 
 import { App } from '../App';
 import { AuthProvider, useAuth } from '../auth';
+import { loadWidgetChunks } from '@/soc/dashboard/__tests__/widget-chunks';
+import { loadSignInChunks } from './login-chunks';
 
 function deferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -79,6 +81,35 @@ function deferred<T>() {
   });
   return { promise, resolve, reject };
 }
+
+// I35: the first-run Wizard's later stages, the console's landing page (Home, the Dashboards library
+// and its board), the shell's extras loaded after first paint, its notification times and a page's
+// KPI numerals are lazy chunks. Load them once before the file, so a case's first render never waits
+// on a cold chunk that finishes loading after the case has ended, outside act. Loading them takes a
+// few seconds, longer under load, hence the hook's own timeout.
+// I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
+// login-chunks.ts). Load them once before the file too, so a case's one second wait for the form
+// never covers their first, cold load.
+beforeAll(async () => {
+  await loadSignInChunks();
+});
+
+beforeAll(async () => {
+  await import('@/soc/sources/add/WizardSourceFlow');
+  await import('@/soc/sources/add/AddSourceSteps');
+  await import('@/soc/pages/wizard/RuntimeReviewSteps');
+  await import('@/soc/pages/Dashboards');
+  await import('@/soc/dashboard/BoardView');
+  await loadWidgetChunks();
+  await import('@/soc/components/TimeText');
+  await import('@/soc/components/motion/AnimatedNumber');
+  await import('@/soc/pages/Home');
+  await import('@/soc/components/motion/RouteMotion');
+  await import('@/soc/components/HealthWatch');
+  await import('@/soc/chat-activity/ActivityEffects');
+  await import('@/soc/investigations/store');
+  await import('@/soc/nav-counts/poll');
+}, 30_000);
 
 beforeEach(() => {
   loginMock.mockReset();
@@ -121,11 +152,25 @@ describe('Boot gate: the hand-off spinner reveals late (sign-in hand-off)', () =
     // identity canvas, so the spinner sits on that canvas, painted at once (only the
     // spinner itself waits), and neither the boot nor the hand-off changes colour around
     // the sign-in page.
-    expect(spinner).toHaveClass('login-delayed-reveal', 'min-h-dvh');
+    // Round 21 (UIL): the status is an element inside the loader's box; the box carries
+    // the reveal and the height.
+    const box = spinner.closest('[data-loading-layout]') as HTMLElement;
+    expect(box).toHaveClass('login-delayed-reveal', 'min-h-dvh');
     const canvas = spinner.closest('.login-auth-canvas') as HTMLElement;
     expect(canvas).not.toBeNull();
     expect(canvas).toHaveClass('min-h-dvh');
     expect(canvas).not.toHaveClass('login-delayed-reveal');
+  });
+
+  it('the boot spinner keeps its own reveal and has no loading-reveal (Round 21, UIL 7.8)', async () => {
+    meMock.mockImplementation(() => new Promise(() => undefined));
+    render(<App />);
+    const spinner = await screen.findByRole('status', { name: 'Starting console…' });
+    // `reveal={false}`: the shared 200ms hold never reaches the boot, so its 300ms
+    // `login-delayed-reveal` stays the only delay, and nothing changes under reduced motion.
+    expect(spinner).not.toHaveClass('loading-reveal');
+    expect(document.querySelector('.loading-reveal')).toBeNull();
+    expect(spinner.closest('[data-loading-layout]')).toHaveAttribute('data-loading-layout', 'page');
   });
 });
 
@@ -157,6 +202,9 @@ describe('Boot gate — failed /api/setup/status', () => {
 
     await waitFor(() => expect(screen.queryByText(/can’t verify setup state/i)).toBeNull());
     expect(setupStatusMock).toHaveBeenCalledTimes(2);
+    // I35: the console opens on its landing page, a lazy route: wait for it to draw, so the case
+    // never ends while that page is still loading.
+    await waitFor(() => expect(screen.queryByTestId('route-loading-fallback')).toBeNull());
   });
 
   it('ignores an older setup failure after a newer post-auth check succeeds', async () => {

@@ -29,19 +29,21 @@ import {
   seenMirrorKey,
 } from './notes';
 import { WhatsNewDialog, type WhatsNewTarget } from './WhatsNewDialog';
+import { isTourId, tourAvailable, type TourId } from '../tours/catalog';
+import { startTour } from '../tours/entry';
+import {
+  anotherDialogOpen,
+  markPushed,
+  settleWhatsNew,
+  WHATS_NEW_OPEN_DELAY_MS,
+} from '../onboarding';
+
+// Round 21 (TOUR-D16): these live in `../onboarding` now, shared with the guided tours;
+// `anotherDialogOpen` also counts a tour step, so the welcome waits while one shows.
+export { anotherDialogOpen, WHATS_NEW_OPEN_DELAY_MS } from '../onboarding';
 
 /** How often the host looks again while another dialog is open. */
 const OTHER_DIALOG_POLL_MS = 1_000;
-
-/** After an update the page the person landed on shows first; the welcome follows. */
-export const WHATS_NEW_OPEN_DELAY_MS = 1_500;
-
-/** True while any other modal surface is open (Radix dialogs and alert dialogs). */
-export function anotherDialogOpen(root: ParentNode = document): boolean {
-  return Boolean(
-    root.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]'),
-  );
-}
 
 export interface WhatsNewHostProps {
   /** Show the welcome even when the marker is current (a re-open from the page). */
@@ -87,8 +89,18 @@ export default function WhatsNewHost({
   const [settled, setSettled] = React.useState(force || openDelayMs <= 0);
 
   React.useEffect(() => {
+    // Round 21 (TOUR-D3): the automatic welcome tells the tour offer it had nothing to show.
+    if (!plan && !force) settleWhatsNew('nothing');
     if (!plan) done.current?.();
-  }, [plan]);
+  }, [plan, force]);
+
+  // Round 21 (TOUR-D3): the automatic welcome opening marks this browser tab, so the tour
+  // offer never follows it in the same tab. A re-open from the page sets neither.
+  React.useEffect(() => {
+    if (!open || force) return;
+    settleWhatsNew('opened');
+    markPushed(username);
+  }, [open, force, username]);
 
   React.useEffect(() => {
     if (settled || !plan) return undefined;
@@ -119,11 +131,16 @@ export default function WhatsNewHost({
       setOpen(false);
       // "See all changes": the page marks as new what this person had not seen yet.
       if (target?.page === 'whats_new') rememberMarkerBeforeClose(marker);
-      if (target) navigate(target.page, target.opts);
+      if (target?.page) navigate(target.page, target.opts);
       done.current?.();
-      if (marker === latest) return;
+      // Round 21 (TOUR-D14): "Take the tour" writes the marker first (below), then starts it.
+      const tour = target?.tour;
+      if (marker === latest) {
+        if (tour) void startTour(tour);
+        return;
+      }
       // Written once, whatever closed the dialog. The save is audited on the server.
-      void Promise.resolve(patchMisc({ whats_new_seen: latest })).then((saved) => {
+      const write = Promise.resolve(patchMisc({ whats_new_seen: latest })).then((saved) => {
         if (saved) return;
         try {
           window.localStorage.setItem(seenMirrorKey(username), latest);
@@ -131,6 +148,7 @@ export default function WhatsNewHost({
           /* storage blocked: the dialog may show again in this browser */
         }
       });
+      if (tour) void write.then(() => startTour(tour));
     },
     [latest, marker, navigate, patchMisc, username],
   );
@@ -143,6 +161,7 @@ export default function WhatsNewHost({
       runningVersion={release.version}
       channelLabel={release.channelLabel}
       canOpen={(page): page is PageId => pageOpenable(page, hasPermission)}
+      canTour={(tour): tour is TourId => isTourId(tour) && tourAvailable(tour, hasPermission)}
       returnFocusTo={invoker}
       onClose={close}
     />

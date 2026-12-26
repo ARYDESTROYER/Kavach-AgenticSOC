@@ -24,7 +24,8 @@
  * (`bad_password`, `code_required`, `bad_code`, a lock) shows a fixed sentence.
  */
 import * as React from 'react';
-import { Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Lock, Eye, EyeOff } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { api, ApiError, setReauthHandler, type ReauthGate } from '@/lib/api';
 import { useOptionalAuth } from '@/soc/auth';
 import { retryingLoader } from '@/soc/lazy-retry';
@@ -274,7 +275,7 @@ export function ReauthDialog({ active }: ReauthDialogProps) {
               className="bg-warning text-warning-foreground shadow-sm hover:bg-warning/90 active:bg-warning/85"
               disabled={busy || !password}
             >
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+              {busy ? <LoadingGlyph size="xs" /> : null}
               Sign in
             </Button>
           </DialogFooter>

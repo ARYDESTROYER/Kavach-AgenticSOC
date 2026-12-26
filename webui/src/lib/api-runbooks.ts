@@ -22,6 +22,12 @@ import type {
   RunbookLibrary,
   RunbookLibraryQuery,
   RunbookLookupTestBody,
+  RunbookMatchPreviewBody,
+  RunbookCaseSelection,
+  RunbookSelectionCompareBody,
+  RunbookSelectionMethod,
+  RunbookSelectionComparison,
+  RunbookSelectionTrialsAffected,
   RunbookMetrics,
   RunbookProgressMap,
   RunbookPublishBody,
@@ -156,9 +162,50 @@ export function validateRunbook(body: RunbookSourceBody, signal?: AbortSignal): 
   return request<RunbookValidation>('POST', 'runbooks/validate', { body, signal });
 }
 
-/** `POST /api/runbooks/match-preview` (`runbooks:read` and `cases:read`); writes nothing. */
-export function previewRunbookMatch(body: RunbookSourceBody, signal?: AbortSignal): Promise<MatchPreview> {
-  return request<MatchPreview>('POST', 'runbooks/match-preview', { body, signal });
+/**
+ * `POST /api/runbooks/match-preview` (`runbooks:read` and `cases:read`); writes nothing.
+ * Round 21 (R21-RBS): `method` previews with a selection method (omitted, the method in
+ * force); a method other than Rules may answer `429 runbook_preview_busy`.
+ */
+export function previewRunbookMatch(body: RunbookMatchPreviewBody, signal?: AbortSignal): Promise<MatchPreview> {
+  // An absent method is left out (the server then previews with the method in force).
+  const sent = Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined && v !== null));
+  return request<MatchPreview>('POST', 'runbooks/match-preview', { body: sent, signal });
+}
+
+// ---- Runbook selection (Round 21, R21-RBS; read only, no model call) ---- //
+
+/**
+ * `GET /api/cases/{case_id}/runbooks/selection` (`runbooks:read` and `cases:read`): what each
+ * method would choose on the case now, at no cost. Not audited.
+ */
+export function getCaseRunbookSelection(caseId: string, signal?: AbortSignal): Promise<RunbookCaseSelection> {
+  return request<RunbookCaseSelection>('GET', `cases/${id(caseId)}/runbooks/selection`, { signal });
+}
+
+/**
+ * `POST /api/runbook-selection/compare` (`runbooks:read` and `cases:read`; the estimate's
+ * dollars need `cost:view`): every method over the recent cases, with an unsaved draft of the
+ * `runbooks.selection` block. Changes nothing; may answer `429 runbook_compare_busy`.
+ */
+export function compareRunbookSelection(
+  body: RunbookSelectionCompareBody,
+  signal?: AbortSignal,
+): Promise<RunbookSelectionComparison> {
+  return request<RunbookSelectionComparison>('POST', 'runbook-selection/compare', { body, signal });
+}
+
+/**
+ * `GET /api/runbook-selection/trials-affected` (`settings:read`; titles also need
+ * `runbooks:read`): the running runbook trials a change of method would end, and the methods a
+ * person may choose in this release. In Demo Mode `demo` is true and nothing is listed. `to`,
+ * the method chosen, leaves out the trials recorded under it, which the save keeps running.
+ */
+export function getRunbookSelectionTrialsAffected(
+  signal?: AbortSignal,
+  to?: RunbookSelectionMethod,
+): Promise<RunbookSelectionTrialsAffected> {
+  return request<RunbookSelectionTrialsAffected>('GET', 'runbook-selection/trials-affected', to ? { query: { to }, signal } : { signal });
 }
 
 /** `POST /api/runbooks/import`: Markdown source, always landing as a draft. */

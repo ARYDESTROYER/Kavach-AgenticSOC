@@ -93,6 +93,7 @@ import {
 } from './builtins';
 import { ALLOW_ALL, canUseWidget, getWidgetDef, reconcileWidgets, unavailableWidgetCount } from './registry';
 import { BOARD_WINDOWS, DEFAULT_BOARD_WINDOW, isDashboardWindow } from './widgets/requests';
+import { LoadingBar } from '@/design-system/loading-bar';
 
 // --------------------------------------------------------------------------- //
 // Shapes
@@ -222,6 +223,16 @@ function BoardControls({
       />
     </>
   );
+}
+
+/**
+ * A reload of a board already on screen (Round 21, UIL 7.7): a slim bar at the widget
+ * grid's top edge while the reads run, drawn over the gap so the grid never moves.
+ */
+function BoardReloadBar() {
+  const { loading, requests } = useDashboardData();
+  const shown = Object.values(requests).some((r) => r.data != null);
+  return <LoadingBar active={loading && shown} size="sm" label="Loading the dashboard" className="absolute inset-x-0 -top-2 z-10" />;
 }
 
 /** "2 panels need permissions your role does not have." for the widgets a viewer cannot see whole. */
@@ -729,6 +740,8 @@ export function BoardView({
           data-testid="dashboard-board-header"
         />
         <BoardAccessNote widgets={widgets} />
+        <div className="relative">
+        <BoardReloadBar />
         {target.kind === 'builtin' ? (
           <WidgetGrid widgets={target.board.widgets} />
         ) : layout ? (
@@ -750,6 +763,7 @@ export function BoardView({
             saveBlockedReason={createBlockedReason}
           />
         ) : null}
+        </div>
       </PageContainer>
 
       {target.kind !== 'new' ? (

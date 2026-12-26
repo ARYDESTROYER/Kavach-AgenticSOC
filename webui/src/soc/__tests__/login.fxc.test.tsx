@@ -14,7 +14,7 @@
  * Round 17 restored the Round 15 slab and its 48px fields and buttons, so the heights
  * and the logo size below follow it; every behaviour above is unchanged.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const { brandingMock, setupStatusMock, ssoMock, loginMock, verifyMock, changeMock, enrollSetupMock, enrollConfirmMock } =
@@ -70,6 +70,7 @@ import { ThemeProvider } from '../theme';
 import { TooltipProvider } from '@/ui/tooltip';
 import Login from '../pages/Login';
 import { ApiError as MockApiError } from '@/lib/api';
+import { loadSignInChunks } from './login-chunks';
 
 const BRANDING = { org_name: 'Acme SOC', product_name: 'Triage', login_subtitle: '' };
 
@@ -119,6 +120,25 @@ async function toEnrollStep() {
   await signIn();
   return (await screen.findByLabelText('3. Enter the 6-digit code to finish')) as HTMLInputElement;
 }
+
+// I35: the two-factor setup's QR code is a lazy chunk. Load it once before the file, so a case's
+// first render never waits on a cold chunk that finishes loading after the case has ended, outside
+// act.
+// I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
+// login-chunks.ts), and the code step and the two-factor setup card are chunks too. Load them
+// once before the file, so a case's one second wait for the form or a step never covers their
+// first, cold load.
+beforeAll(async () => {
+  await Promise.all([
+    loadSignInChunks(),
+    import('@/soc/components/auth/CodeStep'),
+    import('@/soc/components/MfaSetupCard'),
+  ]);
+});
+
+beforeAll(async () => {
+  await import('@/soc/components/QRCode');
+});
 
 beforeEach(() => {
   window.localStorage.clear();

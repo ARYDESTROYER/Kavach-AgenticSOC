@@ -1,0 +1,214 @@
+# Round 21: orchestrator sign-off on the specifications
+
+Recorded on 2026-12-22 after every package SPEC was written, critiqued independently and revised.
+The specs live beside this file, one folder per package (`FIX/`, `RBT/`, `UIL/`, `RBS/`, `KGD/`,
+`SRC/`, `UIG1/`, `UIG2/`, `TOUR/`), each with its `SPEC.md` and the `CRITIQUE.md` it answers.
+Where a spec and this note differ, this note wins.
+
+## User questions (PLAN section 4)
+
+The user has not answered the four questions yet. Every package builds on the recommended
+default, and each spec keeps an "If the user answers ..." section so a different answer changes
+only that section.
+
+| Question | Default in force |
+|---|---|
+| 1. Start a runbook's trial version by hand | No. Start runbook lists it under "In trial (not published yet)" with the reason and starts only a Published version (RBT part 3 is not built). |
+| 2. Vendor logos and vendor screenshots | No vendor logos or vendor screenshots. Original category marks with the vendor name in text; key guides from schematic drawings, our own Console screenshots and official links. |
+| 3. More log sources | Presets over the existing receivers plus the records-envelope streams. No native pull connector this round. |
+| 4. The fork's autorun | Not built. A narrower "AI assists the run" goes to ROADMAP. |
+
+## Cross-package decisions
+
+| Id | Decision |
+|---|---|
+| S1 | FIX-D13: `steps_skipped` stays a note-only Health check; it never degrades the verdict this round. |
+| S2 | RBT reads PLAN 5.2's "first_specific fix" as the pre-selection fix. Best match stays the case's top-ranked match (RBT-D7); one pre-selection rule everywhere (RBT-D8). |
+| S3 | UIL-D20 approved: UIL edits all four `RunbookEditor.tsx` placeholders; RBS part 4 owns the file after UIL. No `guard-allow/RBT.json`; UIL may change the one `LoadingGlyph` size attribute in `RuleEditor.tsx` after RBT merges. |
+| S4 | UIL takes SRC's two one-line import changes (`Wizard.tsx`, `NotificationBell.tsx` import `LoadingState` from `@/design-system/loading`), which keep the mark catalogue out of the entry chunk. |
+| S5 | RBS G10 corpus thresholds are approved as stated in RBS STEP-1. A method that misses its gate is built but stays out of the Settings choices and is recorded in known limitations; the orchestrator decides, not the builder. |
+| S6 | RBS Demo behaviour: prefer a Demo-scoped selection method (held in the Demo state, never written to the stored preferences, never ending a real trial) so a person evaluating in the seeded Demo can switch methods and see the result. Only if the Demo architecture cannot hold it without touching real stores does the spec's `409 runbook_selection_demo` lock apply, and then the Compare methods sheet must show every method on the Demo cases. |
+| S7 | KGD's guide data path is `docs/guides/keys/*.toml` (excluded from the Help Center build by the anchored `/guides/` pattern). FIX SPEC 14.3 and its file table, SRC SPEC 2.1 (`http-syslog.md` order) and SRC SPEC 2.2 and 4.9 (no `draft.ts` predicate) follow KGD. The `elastic.py` manifest edit is KGD part 1. |
+| S8 | KGD open point 1: the support matrix page links each connector's guide. Open point 2 (a page-level link in the wizard) is not built; the triggers under the credential fields cover the wizard's source flow. |
+| S9 | SRC-D23 approved: the ceiling resolver split in `engine/priority.py` fixes the pre-existing bug where a declared ceiling on a push source made every event Critical. Tests must cover pull and push sources. |
+| S10 | SRC-D9 approved, including the one-line `engine/demo_sources.py` edit that keeps the seeded history deterministic. |
+| S11 | SRC-D30: the Palo Alto Networks CEF preset is held (the vendor no longer supports CEF on current PAN-OS). The generic CEF preset ships. CrowdStrike SIEM Connector stays held. |
+| S12 | UIG1 part 2a (the Demo seed change for On hold cases) is not built this round; it goes to ROADMAP. UIG1's What's new highlight text must not depend on it. |
+| S13 | UIG1-D2 and the jobs table are reconciled to the existing token: a running job keeps the info tone; UIG1-D2 is amended to say so. |
+| S14 | UIG2 converts `Investigate.tsx` to UIG1's fact components (UIG2-D26) and deletes its guard allowance. |
+| S15 | UIG2 15.1 and 15.2 (reversing the Round 14 operator choices C9 A and C2) are not built: they reverse decisions the user made, so they wait for the user. |
+| S16 | The release pill change that amends AGENTS.md's release identity rule is declined; UIG2 15.3 applies (the version stays visible at every width, the accessible name gains the channel word). |
+| S17 | TOUR: the one-shot tour router key and the Demo chip item are dropped (entry bytes); tour deep links go to ROADMAP. All seven tours are required. The gate uses whichever store measures smaller on the stamped build, the counter store by default. |
+| S18 | PLAN 5.3 gains the rows the specs list: `state.py` (RBS part 1); `engine/runbook_trial_running.py`, `engine/demo_runbook_trial.py`, `api/routes_runbook_trials.py` (RBT, then RBS part 2); `models.py` `RunbookCandidate` (RBT, then RBS part 2); `lib/types-runbooks.ts` (RBT, then RBS part 4); `engine/priority.py` and `engine/demo_sources.py` (SRC part 1); `engine/demo_elastic.py` (FIX); `design-system/catalog.ts` (UIL, then SRC part 2, then UIG1); `webui/scripts/gate-contrast.mjs`, `gate-cvd.mjs` and `soc/__tests__/design-gates.test.ts` (UIG1); `bundle-first-paint.test.ts` (RBT, UIL, KGD part 2, UIG1, TOUR part 2, in merge order). |
+| S19 | Anchor grammar for the tour: `data-tour="<area>.<name>"`, set only where a tour step names it, added by TOUR part 2 after every UI package merges. |
+| S20 | Push-event band rounding (SRC open point) goes to ROADMAP. |
+
+## Process for the builds
+
+Wave 1: FIX, RBT, UIL, RBS part 1, KGD part 1, SRC part 1, each in its own worktree from the
+`claude/round21` base, built, reviewed through two independent lenses (contract and correctness;
+experience, copy and accessibility where there is Console work), fixed and verified, then merged in
+the order FIX, RBT, RBS part 1, KGD part 1, SRC part 1, UIL. The full backend suite and the full
+Console suite run once on the merged wave rather than in every package, which keeps the machine's
+load reasonable; each package runs its own targeted tests and gates.
+
+## Wave 1 rulings (2026-12-23)
+
+Wave 1 (FIX, RBT, RBS part 1, KGD part 1, SRC part 1, UIL) merged into `claude/round21` with every
+gate green (`WAVE1.md`). Rulings on what the packages left open:
+
+| Id | Ruling |
+|---|---|
+| W1 | UIL-R7: UIL's own 634 B of entry code is accepted against its 300 B allowance. The merged entry chunk is 310,091 B stamped, 7,968 B below the Round 21 base, because S4 took the design-system barrel out of the entry. The ledger's allowances are re-based on the new headroom: UIG2 at most 80 B, TOUR at most 350 B, every other package 0 B, reserve at least 150 B; no package may spend the S4 saving. |
+| W2 | RBS D-14 (S6) stands: the Demo holds a selection method in the Demo state, never in the stored preferences. RBS part 2 reads it from the Demo state on Demo paths, `GET /api/settings` overlays it while Demo is on, and RBS part 4 replaces the SPEC 9.1 refusal sentence with Demo copy that says the choice lasts for this Demo session and changes nothing stored. |
+| W3 | RBT-X5 (the rule editor names both ways out of a trial skip) is accepted. |
+| W4 | Journal headings carry the real UTC time of the work. |
+
+## Wave 2 rulings (2026-12-23)
+
+Wave 2 (SRC part 2, KGD part 2, UIG1, UIG2, RBS parts 2 to 4, TOUR part 1) merged into
+`claude/round21` at `6ab6f00a` with every gate green (`WAVE2.md`). Rulings on what it left open:
+
+| Id | Ruling |
+|---|---|
+| W5 | KGD C1 is accepted. The entry is unchanged; the SecretField chunk's 6,470 B (against SPEC 10's 4,000 B) and the 11,469 B of host UI are lazy and load only where a credential field shows. `ENTRY-LEDGER.md` records both figures; no known limitation. |
+| W6 | RBS-A3: Weighted score stays built and choosable for now; Rules stays the default. Wave 3 commissions a second holdout from `RBS/HOLDOUT-BRIEF.md` alone, written by an agent that has no file tools and no checkout, and runs G1 to G11 on it. The second holdout decides: a method other than Rules is choosable only if it passes there, and the first holdout becomes a development split. Similar description and AI picks may be retuned on the tune corpus and the first holdout only, frozen and hashed before the second holdout enters the tree; Weighted score's weights stay frozen. |
+| W7 | UIG2 UX-4 is approved: the optional `flush` prop of `components/logs/EventPhoneList.tsx` is UIG2's (a PLAN 5.3 row). |
+| W8 | UIG2 UX-10: one rule. The report's lead footer keeps its top rule and the last lead row draws no rule of its own beside it, so one hairline separates the rows from the footer. |
+| W9 | UIG2 UX-6 waits for the user (S15); the gap at 1920px stays in the known limitations. |
+| W10 | TOUR TX-8: SPEC 5.6 stands (a first step shows nothing until its anchor resolves), and part 2 makes every tour's first step resolve at once, centred or on an element present at its page's first paint, held by the anchor contract test. |
+| W11 | TOUR TX-9: part 2 ships the Help Center tours panel and the palette's tour group with the gate; the gate does not merge without them. |
+| W12 | TOUR TX-10: the section keywords stay (SPEC 5.9). |
+| W13 | TOUR TX-11: Don't show again stays one press with no confirmation. It writes the switch Settings shows, and the Help Center's tours page says where to turn tours back on. |
+| W14 | TOUR TX-14 (forced colours: the Switch thumb and the primary Button edge) is fixed in wave 3's leftovers with the reviewer's classes, and the design gates run again. |
+| W15 | TOUR part 2 may add at most 400 B to the entry (W1's 350 B plus 50 B from the reserve, which keeps at least 100 B); 350 B is the aim. |
+| W16 | Wave 3 leftovers, each with a test: RBS's rollback lane step for `Case.selection_facts` and a `pattern:` rule (D-27); the chosen selection card in forced colours (X8); KGD's `check-guides.mjs` step 6 opening Browse connectors from Sources; UIG1 L1-5 (`_scheduler_failure` stamps `last_attempt_at`); the Cases search matching the case number its placeholder promises; the Jobs and Inbox progress bar names and the Jobs table's focusable scroll region where they reproduce. SRC H3 and X5, UIG1 X8 and the idle-machine timings go to ROADMAP or the known limitations through REC. |
+| W17 | PLAN 5.9 item 1 reads: Settings shows the four methods, each case explains the method that chose its runbook, and Compare methods shows all four (three at $0); a method that misses its gate shows why and cannot be chosen. |
+| W18 | The Journal entries the agents returned are appended by REC with their real UTC times (taken from the commits they describe where a returned heading is wrong) and without dashes. |
+
+## Wave 3 rulings (2026-12-24)
+
+Wave 3 (the second runbook selection holdout and its gate, the wave 2 leftovers, TOUR part 2)
+merged into `claude/round21` at `c7c09af2` with every gate green (`WAVE3.md`). Rulings on what it
+left open:
+
+| Id | Ruling |
+|---|---|
+| W19 | RBS RS-057 and G1. Asked of the user on 2026-12-23: whether G1 should leave out a must-not pick that Rules makes too under the exact-match rule (RBS-D3, held by G11). Until the user answers, W6 stands as the gate step applied it: Rules is the only method that can be chosen, and INT reviews that state. If the user answers yes, a follow-up adds the exemption to G1, runs G1 to G11 again on both holdouts, makes Weighted score and AI picks choosable, keeps Similar description held back (G10), and the records say the rule was set after the second holdout was read. Dropping `suricata` from the built-in Scanning and reconnaissance runbook changes what Rules picks, so it goes to ROADMAP and is not done this round. |
+| W20 | The second holdout stands as written. Its two recorded breaches (7 opaque scenarios against the brief's least of 8; RS-030's rule value `impossible_travel`) favour no method, nothing was edited or excluded, and `HOLDOUT2_RECORDED_BREACHES` pins them. REC states both in the RBS records. |
+| W21 | TOUR's host chunk at 40,626 B is accepted and recorded as a known limitation with that figure. It is lazy and loads only when a tour starts; per-tour chunks would put a second load before the first step, which W10 rules out. TR2-C5 is accepted: a hosts chunk that fails to load renders nothing and throws nothing, as a failed lazy chunk did before. |
+| W22 | The top bar Notifications popover's axe findings (aria-progressbar-name on its job bars, one heading-order) are fixed in INT. The fix may add at most 96 B to the entry, measured stamped and recorded in `ENTRY-LEDGER.md`; the bell test's pinned name changes only if the new name is at least as true. |
+| W23 | INT's closing gates also run what wave 3 did not: the PostgreSQL acceptance lane against a local PostgreSQL 16, the rollback lane's two scenarios on the merged tree, and the idle-machine timings (the smoothness script's timing half and RBS D-20). The image builds need the registries this sandbox cannot reach; CI runs them on the pull request. |
+| W24 | INT reviews the merged tree with all seven lenses of PLAN 5.8 plus its seams. It does not report what a ruling settles, a known limitation an AS-BUILT note already states (unless the real behaviour is worse), or Round 21 records that REC writes next; Help Center pages that describe behaviour wrongly are in scope. |
+
+## Integration rulings (2026-12-24)
+
+The integration review of `30560754` (eight lenses, each with an adversarial verifier) confirmed 20
+findings and refuted 2 (SEAM-1, REC-3). Rulings for the fix tracks:
+
+| Id | Ruling |
+|---|---|
+| I1 | Severity values (CON-1, SAFE-1, REC-1). The four preset severity value maps are re-based so each vendor level lands in the band Logs, Case Manager, the severity rail and event routing show for it (a vendor Medium reads Medium and does not fire the default severity signal). The parse preview shows that same band, from the score the event is stored at. A source cannot hold both severity values and a ladder maximum: create, update, `PUT /api/settings` and the parse preview answer `422 source_severity_map_invalid`, and the Configuration tab disables the ladder field beside severity values with one sentence saying why. The pages say what is read, including that a mapped value never reads Informational in this release. Storing a push event's projected magnitude (S20) stays in ROADMAP. |
+| I2 | PERF-1. Normalisation turns each record into its event in one pass (a private generator); the public `normalise_ocsf` still returns a list. A deterministic test holds that at most two OCSF events are alive at once. |
+| I3 | SEAM-2. C24 counts what polling holds back: in-scope events of the indices each feed owns under the poll's ownership rule, carve-outs left out, summed over distinct indices, and its sentences claim only that. SEAM-1 is refuted; the `_count_future` docstring is corrected to the poll's rule. |
+| I4 | CON-4, EXP-3, REC-2. Settings shows the trial-ending sentence and the Demo notice only while a method other than the current one can be chosen. With Rules alone it says that Rules is the only method in this release and that Compare methods shows what the others would choose. The Help Center qualifies the same sentences. Both strings join the RBS AS-BUILT section 39 list of copy to change when a method ships. |
+| I5 | TST-3. The chat tour's first step resolves while the chat layout is still pending (its anchor is drawn visible then), and a rendered test on each first-step page holds W10. |
+| I6 | EXP-4 predates Round 21 and is fixed anyway: the open-row marker in the Case Manager queue reads in forced colours. EXP-1 and EXP-2 are fixed as their verifiers describe. W22's Notifications popover fix goes in the same track. |
+| I7 | The Help Center findings (CON-2, CON-3, REC-4 with a version guard test, SEC-1, REC-5) are fixed in one docs track. |
+| I8 | TST-1, TST-2 and TST-4 are fixed as their verifiers describe. |
+| I9 | Only the merge step regenerates the knowledge corpus, the Console map and the generated types; the tracks do not commit them. |
+| I10 | REC-3 is refuted as a release defect; REC indexes the research folder's README (SIGNOFF, WAVE2, WAVE3, W3FIX, INT and the package folders). |
+
+## Rulings on what the integration left open (2026-12-24)
+
+The integration merged its four fix tracks at `89b8aeba` with every gate green, ran the lanes and
+the browser checks, and recorded what stayed open in `INT.md` sections 8 to 10 (head `f07c089d`).
+Rulings:
+
+| Id | Ruling |
+|---|---|
+| I11 | NEW-1 is fixed before release, as its verifier describes: the Severity section keeps the ladder maximum it saw when it opened, says the held sentence only while the field still holds that value, says for any other value that a source with severity values takes no ladder maximum, and reads an empty field as it should be. A test clears the held value, types a new one and checks the sentence and the save. |
+| I12 | NP-1. A source that already holds both severity values and a ladder maximum reads as the refusal sentence says: while it holds a usable severity value map, its ladder maximum is ignored wherever a level is read, through the one per-source ceiling resolver, and the stored configuration is not rewritten. The Severity section says the held ladder maximum is ignored and offers to clear it. Saves keep the I1 rule and NP-1's leave-it-as-it-is rule. The pages, the SRC records and the known limitation say a source holding both reads by its severity values. No repair on load. |
+| I13 | RBS D-20. A performance track brings the selection code within SPEC 11's design targets on an idle machine without changing any output: picks, scores, explanations, reasons and the selection record stay byte-identical on the tune split, holdout 1, holdout 2 and a differential test against the code as it stands at `f07c089d`. G1 to G11 are run again and must read exactly as `RBS/AS-BUILT.md` records. The measuring script is committed. If a target cannot be met without changing an output, the track stops at the best identical result and the known limitation states the figures. |
+| I14 | The Explain hover line's axe `region` reading goes to ROADMAP. It is a best-practice rule, not a WCAG criterion, no budgeted check opens a hover line, and the Explain kit predates Round 21. It is not a known limitation. |
+| I15 | The Cases route header reading (104 ms against 100 in one run, then 90, 84 and 83 ms) stays in `INT.md` only. Three repeats are inside the budget, so it is not a known limitation. |
+| I16 | REC follows the I11 to I13 track. Besides PLAN 5.11 and `INT.md` section 8, it reconciles `INT.md` section 6 with the five breadcrumb warnings the knowledge check prints, copies the second verifiers' verdicts from the workflow record, marks `UIL/AS-BUILT.md`'s Chat at phone width note as superseded by `INT.md` section 10.4, and rewords the D-20 limitation with the figures I13 leaves. |
+
+## Rulings on what the I11 to I13 tracks left open (2026-12-24)
+
+The two tracks merged at `0a87e300` with every gate green and every SPEC 11 selection target met,
+the selection outputs byte-identical to `08248fa4` (pinned digest `8623d544`), and G1 to G11
+reading exactly as `RBS/AS-BUILT.md` section 33 records. The browser recheck on `c586b5f4` found no
+defect (`INT.md` sections 11 and 12). Rulings on what stayed open:
+
+| Id | Ruling |
+|---|---|
+| I17 | VSEV2-1. The Severity section tests scope to the section's real element (`source-section-severity`, or the region named Severity) with no fallback to the whole document. |
+| I18 | VSEV2-2. The Console decides that a source holds severity values by the same usable-map rule the server reads (`clean_severity_value_map`: the key pattern after lower-casing, a number from 0 to 1000, never a boolean). One golden table of keys and values with the expected answer is read by a backend test against the server rule and by a Console test against the Console rule, so the two cannot drift. |
+| I19 | The reload window after a source save (Round 19 code, found by the I11 work). Straight after a save the source page reads the source the save returned, so "Unsaved changes", the leave guard and the next save's expected revision read it too, and a second save before the list reload lands is not refused as a conflict. A test makes a second save in that window. The I11 `storedNow` work stays only if it is still needed after this. |
+| I20 | A parse preview by source id whose draft changes the source's type reads the draft's type. Fix it in the parse preview with a test if the change stays inside it; otherwise it is recorded in the SRC notes as API only, and it is not a known limitation. |
+| I21 | PERF2-V1. The reloaded catalogue test empties the shared caches first, as its sibling tests do. |
+| I22 | PERF2-V2. The measuring script's "every runbook new" rows change Applies when too and are timed with the collector running (the paused reading may be shown beside it), and `RBS/AS-BUILT.md` section 43 is corrected. The caches keep fewer objects the collector tracks per entry (snapshots as tuples, one shared callback, compiled forms the collector can leave alone where Python allows it) with the outputs unchanged: the pinned digest, the differentials and G1 to G11 as before. Aim: under definition churn with the collector running, every method is no slower than at `08248fa4`. If that cannot be met without changing an output, record the figures in section 43 and in the known limitations. `gc.freeze()` after start-up goes to ROADMAP and is not done in this round. |
+| I23 | PERF-V3. D-52 (the matcher's purity guard admits `weakref`) is ratified. D-56 (the definition caches take no lock) is ratified for the CPython the backend ships, where each table operation is one dictionary call; section 43's steps for adding the lock stay as the hand-off for a free-threaded build. The red intermediate commit `3a4f3f3c` stays in history; its merge parents and the merged head are green, and history is not rewritten. |
+| I24 | The `test_rule_filter_feed_fields` flake (Round 21 code) gets a root cause and a fix before release. No retry, skip or loosened assertion. The file passes 50 runs of 50, alone and in the full suite's order of its neighbours. |
+| I25 | The `InvestigationReads` act warning (a Round 20 test, the second time the `89b8aeba` mechanism has been seen) is fixed at its root. A sweep finds the other tests where lazy rows resolve after the test ends and fixes them the same way. `npm run test:strict` then reads 0 bytes of stderr in three runs in a row. |
+| I26 | The idle stretch in the merge step's first full run is explained. Find the test that waited (rerun that stretch with `faulthandler_timeout` set so a stack is printed). A wait that has no bound gets one. If the machine paused instead, record the evidence in `INT.md`. |
+| I27 | The `heading-order` reading on an open save-failure alert (`AlertTitle` is an `h5`) goes to ROADMAP, as I14 did. It is a best-practice rule, not a WCAG criterion, and the component predates Round 21. |
+| I28 | The Knowledge route header reading (104 and 112 ms against 100, where the section 10 build reads the same in that hour) stays in `INT.md` only, as I15 did. |
+| I29 | REC takes the Severity screenshots from the browser recheck only if they show no address, port or path, and it records the I11 to I28 outcomes. Rules stays the only method until the G1 question is answered. |
+
+## Rulings on what the I17 to I28 tracks left open (2026-12-25)
+
+The three tracks merged at `229e66fd` with every gate and lane green (19,039 backend tests with
+one clock-dependent Round 20 failure, `test:strict` three times with no stderr, both rollback
+scenarios), and the browser recheck on `eb219c52` found no Round 21 defect (`INT.md` sections 13
+and 14). Rulings on what stayed open:
+
+| Id | Ruling |
+|---|---|
+| I30 | The edited draft overwrite on the source page (Round 19, found by the I19 work) is fixed before release. A Configuration save sends the revision its draft started from. The page's own header saves (Turn on, Turn off, Make primary) move that revision forward and carry their own change into an edited draft, so a later Configuration save never undoes them. A change anyone else makes while a draft is edited is refused as a conflict with the existing alert, and that alert's Reload re-seeds the draft. A test covers each of the three paths. |
+| I31 | VSRC2-1. The saved reading survives a remount inside the save window: the sources list the page and the Sources list read is patched with the saved source (keeping `can_browse`) before the reload. A test remounts between two saves with the reload pending, and the Sources list shows the saved name in the window. |
+| I32 | VSRC2-2. The Console cannot know the stored order of numeral keys, because a parsed JSON object lists integer-like keys first. The golden table's comment says numeral key order is not pinned and why; the usable, held and savedBoth decisions do not depend on order. No code change. |
+| I33 | VSRC1-3. A severity value too large for a float answers `422 source_severity_map_invalid`, never 500: the value check refuses it before converting it. The golden table gains the case. |
+| I34 | The two Round 19 source page observations from the browser recheck are fixed: the saved toast names the source by its saved name, and the page's save bar takes the toast clearance, so toasts and the tour offer never cover its buttons. |
+| I35 | V2-FLAKE-1. The Runbooks trials cases wait inside each case for the lazy Trials panel, or load its chunk once before the file, and a sweep finds every other first-render lazy chunk of the same shape. `npm run test:strict` then reads no stderr in three runs in a row. V2-FLAKE-2: the FIX as-built paragraph says the no-drain results were taken one case at a time and names the cases that warn only without the drain. |
+| I36 | The clock-dependent Demo hunt test (Round 20) reads the same at every hour: it turns the Demo on at a fixed instant or picks a lead that kept its events. A run with the clock set at every half hour of a day proves it. The product is not changed unless it is wrong. |
+| I37 | The three Console cases that run close to Vitest's 5 s limit under load (the Hunts Schedule axe case, and CaseDetail structure's "opens every tab" and "Alt+5 opens Activity") are made faster where a cheap cause exists; otherwise each gets an explicit 15 s timeout with a comment saying why. A timeout is not an assertion. |
+| I38 | The tests that fail only under the flake worker's scheduler accelerant stay recorded in `INT.md`. The accelerant is not a CI condition, and none of them failed in a strict run. |
+| I39 | I22 (c) is met in part. REC adds the known limitation in words that hold for both idle readings (`INT.md` sections 13.8 and 14), and `RBS/AS-BUILT.md` section 44 is corrected to claim no more than those readings show. ROADMAP gains `gc.freeze()` after start-up, compiled forms kept only for content seen twice, the `AlertTitle` heading level (I27) and the Explain hover line region (I14). |
+| I40 | REC follows I30 to I37. It first merges `origin/Testing` (0.2.1 re-dated to 2026-12-23, #164) into the round branch and takes Testing's 0.2.1 records. It then writes the records PLAN 5.11 lists, with I16, I29 and `INT.md` sections 8, 11.8, 13.10 and 14. The What's new update id is `0.2.2.2026-12-r21`, after `0.2.1.2026-12-r20`. Rules stays the only method that can be chosen until the G1 question is answered, and no record says otherwise. |
+
+## Rulings on what the I30 to I37 tracks and the records review left open (2026-12-25)
+
+The two tracks merged at `c6293fdc` with `origin/Testing` (#164) and every gate and lane green
+(19,002 backend tests passed, `test:strict` three times with no stderr, both rollback scenarios),
+the records were written and merged, and the closing gates passed on `daa9a944` (`INT.md` sections
+15 and 16). Two records reviews found twelve wording problems, all fixed (section 16.8). Rulings on
+what stayed open:
+
+| Id | Ruling |
+|---|---|
+| I41 | The Sources list's row switches and bulk actions (Round 19) send the revision the list reads, as the page's header saves do since VSRC3-1. A refusal saves nothing for that source, says it changed elsewhere and reloads the list; a bulk action counts its refusals apart from its failures and names one. Every other Console caller that rewrites an existing source is checked for the same gap and fixed or recorded. A test covers a row switch and a bulk action after someone else's change, each failing before. The known limitation and ROADMAP line for the list switches go, and the Help Center and `docs/USAGE.md` say the list's switches are refused the same way. |
+| I42 | VSRC4-1. The I31 save window test asserts that the reopened page's More actions still lists Open in Logs, and fails when `patchSource` drops `can_browse`. |
+| I43 | NP-FLAKE-V2-1. The Settings Health case loads its lazy section once before the file, and the KpiDrilldownPanel act warning in the independent drill-down spec (B34) is fixed at its root. A sweep finds the other cases whose default one second wait covers a cold lazy chunk, and fixes them the same way. Shown under load (busy loops beside the run), fail before and pass after. No retry, skip or loosened assertion. |
+| I44 | The tours first-step Case Manager and Chat cases that time out under parallel load are made robust at their root, or get an explicit timeout with a comment saying why. |
+| I45 | REC copies into `INT.md` section 15.2 the flake final verifier's I37 verdict and the NP-FLAKE-V2-1 text, and into section 3 the second verdicts of the ingest, docs and console tracks, from the workflow records that hold them, and records I41 to I44 in the CHANGELOG, known limitations, ROADMAP, `INT.md` and the Journal. Rules stays the only method that can be chosen until the G1 question is answered. |
+
+## Rulings on what the I41 to I44 tracks and the records review left open (2026-12-26)
+
+The two tracks merged at `848b3b13` with every gate and lane green except one Round 13 backend
+test that fails from 26 to 31 December (UTC), and the records were written and reviewed twice
+(`INT.md` section 17). Rulings on what stayed open:
+
+| Id | Ruling |
+|---|---|
+| I46 | The Round 13 Demo numbering test (`test_demo_numbers_keep_each_cases_own_date`) is fixed in the test, since the product is right: `1798a715` seeds the Demo with the clock pinned around `enable_demo` at three instants (mid-year, 26 December, mid-January) and checks that each case's number carries its own UTC creation year, that the sequence never repeats, and that a history seeded outside December spans both years. A verifier proves it with the clock set on every day from 20 December to 20 January and on two mid-year days, on the base and at the head. A sweep runs the backend files that seed the Demo or read the calendar with the clock moved to the last days of December, 1 January and 29 February, and fixes any other test that assumes where today falls in the calendar the same way. |
+| I47 | NP-LIST-V1-1 is fixed in the server. Every source a save demotes from primary gets a fresh `updated_at`, on every path that clears `is_primary`, so a list or page save built on the reading from before someone else's Make primary is refused as `409 source_changed`. The viewer's own Make primary must not make their next save of the source it demoted refused: the Console takes the demoted source's new revision from the save's answer (an additive field) or holds that save until the reload lands. Route tests (200 before, 409 after) and a Console test of the viewer's own next save in the window. |
+| I48 | A save that carries `expected_updated_at` for a source id that is not stored is refused and never creates the source again. It answers `409 source_changed` with an additive field saying the source was removed, so a client that knows only the code still refuses it, and the Console's refusal sentences say someone removed the source when that field is set. A save without a revision still creates a new source. Route and Console tests. |
+| I49 | The Add flow's Save mappings sends the revision its own save returned, never one read just before, so a change someone else saved in between is refused with the existing conflict alert. A test fails before. |
+| I50 | NP-LIST-V2-2. The Sources list puts each successful save's returned source into the list (keeping `can_browse`, as I31 does for the page), and the Make primary confirmation reads the row's current version by id when it is confirmed. A test: the viewer's own switch, then Make primary on that row from a dialog opened before the reload, is accepted. |
+| I51 | NP-LIST-V2-1. The wizard's refusal check, sentence and refusal path leave the entry chunk and load on the error path only. The revision line stays in the entry and is accepted under W1 as a correctness fix, with its own ENTRY-LEDGER row. The I41 to I50 work adds at most 160 B to the 310,341 B entry, measured stamped; if it cannot, the worker records why and the merge step reports it. |
+| I52 | NP-FLAKE-V2R2-1. Both `RunbookEditor` cases wait until their dialog takes pointer events before pressing Escape, as `openPaletteInput` does, through one shared test helper if more than one file needs it. A sweep finds every other case that presses Escape or clicks outside on a Radix layer it found outside act, and fixes it the same way; fail before under the stall model, pass after, and `npm run test:strict` three times with no stderr. |
+| I53 | The load envelope (`FIX/AS-BUILT.md` section 9) stays as recorded: it needs less than about a fifth of a processor, which no CI runner or strict run has approached. No suite-wide change to Testing Library's query error, which would drop the page print from every failed query. It stays in ROADMAP section M as a test infrastructure item, not a product limitation. |
+| I54 | The verifier problems copied under I45 are fixed in their own files: V-INGEST-4 (`docs/sources/pull.md`, the verifier's wording: per feed the check counts the same events as the held-back count, its total counts each index once, so on a data stream two feeds read the source page's total can be higher), V-INGEST-5 (the C8 sentence reads "The Future-dated events check counts the ones polling holds back", with its pins), V2-DOCS-1 (the two candidate promotion sentences on `docs/operations/upgrades.md` name 0.2.2, the version of this source, guarded as the other pages are), V2-DOCS-2 (`docs/reference/compatibility.md` says what the code does: the OpenSearch and Wazuh connectors are registered but this backend cannot read them yet, `read_support="not_yet"`, with a test that reads the manifests), V2-DOCS-3 (`INSTALL.md` and `README.md` name 0.2.2 where they mean this source, with the Compose excerpts matching the Compose files they quote) and V-CON-2 (each key guide's picture region is named after its own guide, so two open guides give two distinct names, with an axe test with two guides open that runs `landmark-unique`). |
+| I55 | REC records I46 to I54 in the CHANGELOG, known limitations, ROADMAP, `INT.md` section 18, AGENTS, HANDOFF and the Journal, and fixes REC-V4-1 and REC-V4-2. REC-V4-3 is noted in the next Journal entry; the published entry is not rewritten. The known limitation on source revisions goes when I47 and I48 fix both server cases. Rules stays the only method that can be chosen until the G1 question is answered. |

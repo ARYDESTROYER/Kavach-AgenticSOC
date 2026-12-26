@@ -5,7 +5,7 @@
  */
 import * as React from 'react';
 import { axe, toHaveNoViolations } from 'jest-axe';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -90,6 +90,12 @@ function forwarding(over: Partial<CaseForwarding> = {}): CaseForwarding {
     ...over,
   };
 }
+
+// I43: the Event activity tools are a lazy chunk. Load it once before the file, so a case's one
+// second wait for them never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/pages/casedetail/records/EventActivityActions');
+});
 
 describe('awaitingWords for the events routing reasons', () => {
   it('maps the no-signal reason to the Console words, never the stored text', () => {

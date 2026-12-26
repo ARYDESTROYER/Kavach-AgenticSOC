@@ -22,7 +22,7 @@
  *  - a row's Remove waits while that row's Make primary runs (that write would re-create a
  *    removed source).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -120,6 +120,12 @@ async function openDataSources() {
   return { user, heading };
 }
 
+// I43: the AI runtime and review stages are a lazy chunk. Load it once before the file, so a
+// case's one second wait for a stage never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/pages/wizard/RuntimeReviewSteps');
+});
+
 describe('Wizard on the Round 14 console grammar', () => {
   beforeEach(() => {
     listConnectorsMock.mockReset().mockResolvedValue({ connectors: [CONNECTOR] });
@@ -164,7 +170,7 @@ describe('Wizard on the Round 14 console grammar', () => {
     const { user } = await openDataSources();
     expect(screen.queryByTestId('source-editor-stub')).toBeNull();
     await user.click(await screen.findByRole('button', { name: /Add your first source/i }));
-    const editor = await screen.findByRole('region', { name: 'Source editor' });
+    const editor = await screen.findByRole('region', { name: 'Add a source' });
     expect(await within(editor).findByTestId('source-editor-stub')).toHaveTextContent('new source form');
     expect(within(editor).getByText('New source')).not.toHaveClass('uppercase');
   });
@@ -492,9 +498,9 @@ describe('Wizard source editor chunk that cannot load', () => {
     await user.click(await screen.findByRole('button', { name: /Data sources/i }));
     await user.click(await screen.findByRole('button', { name: /Add your first source/i }));
     const notice = await screen.findByRole('alert');
-    expect(notice).toHaveTextContent('The source editor could not load. Reload the page to try again.');
+    expect(notice).toHaveTextContent('The Add a source step could not load. Reload the page to try again.');
     expect(within(notice).getByRole('button', { name: 'Reload' })).toBeEnabled();
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Source editor' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Add a source' })).toBeInTheDocument());
     vi.doUnmock('@/soc/sources/add/WizardSourceFlow');
   });
 });

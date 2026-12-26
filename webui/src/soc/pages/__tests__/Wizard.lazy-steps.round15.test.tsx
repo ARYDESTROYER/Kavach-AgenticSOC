@@ -19,7 +19,7 @@
  */
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -165,6 +165,14 @@ async function pressContinue(user: ReturnType<typeof userEvent.setup>, name: Reg
 function stripComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 }
+
+// I43: the first case to reach a stage paid the stage chunk's first, cold load (its transform),
+// which a loaded machine stretched past the case's one second wait. Load the module once before
+// the file: each case still resets the module registry, so its stages start unloaded and load
+// again when reached, but no longer cold.
+beforeAll(async () => {
+  await import('../wizard/RuntimeReviewSteps');
+});
 
 beforeEach(() => {
   gate.ready = Promise.resolve();
@@ -323,7 +331,7 @@ describe('Wizard lazy stages keep the step flow', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'Connect the models that investigate cases' });
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.queryByRole('status', { name: 'Loading this step' })).toBeNull();
-    expect(screen.getByLabelText(/OpenAI API key/i)).toBeVisible();
+    expect(screen.getByLabelText(/^OpenAI API key/i)).toBeVisible();
   });
 
   it('shows one loader for the review stage, then focuses its heading', async () => {
@@ -393,7 +401,7 @@ describe('Wizard lazy stages keep the step flow', () => {
     await renderFreshWizard();
 
     await user.click(screen.getByRole('button', { name: 'Step 3: AI runtime' }));
-    await user.type(await screen.findByLabelText(/Anthropic API key/i), '  sk-ant-typed  ');
+    await user.type(await screen.findByLabelText(/^Anthropic API key/i), '  sk-ant-typed  ');
     await pressContinue(user, /^Continue/);
     await waitFor(() => expect(updateSecretsMock).toHaveBeenCalledWith({ anthropic_api_key: 'sk-ant-typed' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Ready with limited capabilities' })).toBeVisible();

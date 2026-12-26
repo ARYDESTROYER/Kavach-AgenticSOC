@@ -1,9 +1,9 @@
 /**
  * The runbook strip at the top of a case's Runbook tab (Round 14, SPEC §4.10.11): which
- * runbook, which pinned version, how and when it attached, "Why attached", "Add runbook"
+ * runbook, which pinned version, how and when it attached, "Why this runbook", "Add runbook"
  * and the More menu (Switch version when a newer one is published, Abandon run, Export as
  * Markdown). Under 640px of pane width it is one line ("Brute force and password spray ·
- * v4", the Why attached icon, the menu) so the Next step card starts high on a phone; only
+ * v4", the Why this runbook icon, the menu) so the Next step card starts high on a phone; only
  * the title truncates there, so the pinned version always shows.
  *
  * With it, the progress line: "4 of 11 steps done · 1 not applicable · 5 required open ·
@@ -126,6 +126,8 @@ export interface RunbookStripProps {
   onExport: () => void;
   /** Open this runbook in the library (#/runbooks?id=...). */
   libraryHref?: string | null;
+  /** Round 21 (R21-RBS): the current title of another runbook on the case (Why this runbook). */
+  titleOf?: (id: string) => string | null;
   abandonError?: string | null;
   now?: Date;
 }
@@ -145,6 +147,7 @@ export function RunbookStrip({
   onAbandonClosed,
   onExport,
   libraryHref = null,
+  titleOf,
   abandonError = null,
   now = new Date(),
 }: RunbookStripProps) {
@@ -165,6 +168,10 @@ export function RunbookStrip({
   // active run can be abandoned.
   const workable = runWorkable(run);
   const atLimit = runCount >= MAX_RUNS_PER_CASE;
+  // Round 21 (R21-RBS 8.4): "Wrong runbook? Start another runbook." opens Start runbook for a
+  // holder of `runbooks:run` while another runbook can still start; focus returns to the Why
+  // button when the dialog closes.
+  const startAnother = canRun && canAdd && !atLimit ? (returnTo: HTMLElement | null) => onAdd(returnTo) : undefined;
   const titleId = React.useId();
   const limitId = React.useId();
 
@@ -257,7 +264,15 @@ export function RunbookStrip({
               </span>
             ) : null}
           </h2>
-          <WhyAttachedButton iconOnly run={run} newerVersion={newerVersion} nameOf={nameOf} now={now} />
+          <WhyAttachedButton
+            iconOnly
+            run={run}
+            newerVersion={newerVersion}
+            nameOf={nameOf}
+            titleOf={titleOf}
+            now={now}
+            onStartAnother={startAnother}
+          />
           {menu}
         </div>
       ) : (
@@ -285,7 +300,14 @@ export function RunbookStrip({
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
               <span>{attachedLine(run, nameOf, now)}</span>
-              <WhyAttachedButton run={run} newerVersion={newerVersion} nameOf={nameOf} now={now} />
+              <WhyAttachedButton
+                run={run}
+                newerVersion={newerVersion}
+                nameOf={nameOf}
+                titleOf={titleOf}
+                now={now}
+                onStartAnother={startAnother}
+              />
             </div>
             {progress ? <ProgressLine progress={progress} className="mt-0.5" /> : null}
             {run.status === 'abandoned' && run.abandoned_reason ? (

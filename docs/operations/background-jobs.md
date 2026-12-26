@@ -313,8 +313,9 @@ The Jobs page has three distinct scopes:
 3. **System workers** are read-only scheduler health shown only with `automation:read`.
    Rows cover `threshold_tuner`, `campaign_correlation`, `baseline_producer`, `batch_jobs`
    and `daily_event_review` (its next run, its zone and why it is paused); they never
-   create personal Inbox entries. `baseline_producer` is
-   event-driven (`cadence=on_ingest`) and reports ready/running when learning is enabled
+   create personal Inbox entries. Each worker's state is in the Health page's words and
+   tones: Running, Paused and Off, Failing in red and Stopped in amber. `baseline_producer` is
+   event-driven (`cadence=on_ingest`) and reads Running when learning is enabled
    outside Demo. The page-level `scheduler_runtime_running` flag applies only to the
    cadence loops, not this ingest-driven producer.
 

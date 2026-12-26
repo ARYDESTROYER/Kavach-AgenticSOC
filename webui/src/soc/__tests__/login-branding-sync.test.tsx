@@ -19,7 +19,7 @@
  * `login-jank-reserve.test.tsx`.
  */
 import * as React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, act, fireEvent, waitFor } from '@testing-library/react';
 
 const { getBrandingMock, getMock, putMock, setupStatusMock, ssoMock, loginMock, postMock } =
@@ -81,6 +81,7 @@ import { ThemeProvider } from '../theme';
 import { TooltipProvider } from '@/ui/tooltip';
 import Login from '../pages/Login';
 import { BrandingEditor } from '../components/BrandingEditor';
+import { loadSignInChunks } from './login-chunks';
 
 const BASE_BRANDING = {
   org_name: 'Acme SOC',
@@ -114,6 +115,13 @@ function renderLogin() {
     </ThemeProvider>,
   );
 }
+
+// I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
+// login-chunks.ts). Load them once before the file, so a case's one second wait for the form
+// never covers their first, cold load.
+beforeAll(async () => {
+  await loadSignInChunks();
+});
 
 describe('Login reflects a same-session branding save (regression #6)', () => {
   // A tiny in-memory branding singleton — the api mock's getBranding()/get('branding')

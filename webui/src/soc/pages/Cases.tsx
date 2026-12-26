@@ -31,9 +31,9 @@ import {
   Tag as TagIcon,
   SlidersHorizontal,
   CircleSlash,
-  LoaderCircle,
   Zap,
 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
@@ -94,27 +94,24 @@ import { CaseHoverCard } from '@/soc/components/CaseHoverCard';
 import { StartDemoButton } from '@/soc/components/StartDemoButton';
 import { useDemo } from '@/soc/demo';
 import { LoadingBar } from '@/soc/components/LoadingBar';
-import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { DemoNotice } from '@/soc/components/DemoNotice';
 import { SeverityWord } from '@/soc/components/SeverityWord';
 import { TimeText } from '@/soc/components/TimeText';
 import { useStripDensity } from '@/soc/components/strip-density';
 import { isDemoCase } from '@/soc/components/DemoBadge';
 import { OwnerMonogram } from '@/soc/components/OwnerMonogram';
+import { CaseStatus, CategoryBadge, severityBand, SEVERITY_BAND_ORDER } from '@/soc/components/badges';
 import {
-  CaseStatus,
-  VerdictBadge,
-  DispositionBadge,
-  OutcomeBadge,
-  RiskBadge,
-  ConfidenceBadge,
-  CategoryBadge,
-  UrgencyPill,
-  severityBand,
-  SEVERITY_BAND_ORDER,
-} from '@/soc/components/badges';
+  AiVerdictWord,
+  ConfidenceFigure,
+  DispositionWord,
+  OutcomeWord,
+  RiskFigure,
+  UrgencyWord,
+} from '@/soc/components/fact-words';
 import { severityProvenance } from '@/soc/components/ProvenanceTag';
-import { caseOutcome, pendingDispositionNote } from '@/soc/components/outcome';
+import { caseOutcome, pendingDispositionNote, verdictWords } from '@/soc/components/outcome';
 import { statusLabel as statusBadgeLabel } from '@/soc/components/semantic-labels';
 import {
   BulkCloseDialog,
@@ -553,8 +550,10 @@ function applyFilters(cases: Case[], f: CaseFilters): Case[] {
     }
 
     if (q) {
+      // The ID column shows the case number, which the search placeholder promises (W16).
       const hay = [
         c.title,
+        c.case_number,
         c.case_id,
         c.summary,
         c.entity?.value,
@@ -790,7 +789,7 @@ const CaseManagerHandoff: React.FC<{ target: CaseManagerHandoffTarget | null }> 
       >
         <div className="flex items-center gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-primary/35 bg-primary/10 text-primary">
-            <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden />
+            <LoadingGlyph size="xs" />
           </span>
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-foreground">
@@ -1414,7 +1413,8 @@ export default function Cases({
       id: 'severity',
       header: 'Severity',
       sortable: true,
-      width: '6.5rem',
+      // Round 21 (UIG1-D16): "Medium" with its glyph is 61.8px of the 68px content box.
+      width: '6.25rem',
       text: (c) => humanizeToken(caseSeverityBand(c) ?? '') || 'Not graded',
       cell: (c) => {
         const band = caseSeverityBand(c);
@@ -1437,9 +1437,11 @@ export default function Cases({
       header: 'Status',
       sortable: true,
       // Wide enough for the longest common label, "Open · awaiting analyst" (the F8 name
-      // of needs_human). With the widths below, every default column fits at 1440px beside
-      // a 280px title; narrower windows scroll the table with its edge fade.
-      width: '11.75rem',
+      // of needs_human, 145.8px with its glyph of a 152px content box). Round 21 (UIG1-D16):
+      // the default columns' sum is unchanged, so the defaults fit at 1440px beside a 280px
+      // title with the navigation collapsed, or for a person without bulk actions; with the
+      // navigation docked and both, the table scrolls 8px sideways with its edge fade.
+      width: '11.5rem',
       text: (c) => (c.status ? statusBadgeLabel(c.status) : 'Unknown'),
       // Round 19 (UIX SPEC 5.3): the one case status grammar, a glyph and the word.
       cell: (c) => <CaseStatus status={c.status} />,
@@ -1452,25 +1454,28 @@ export default function Cases({
       id: 'disposition',
       header: 'Outcome',
       sortable: true,
-      width: '9.25rem',
+      // Round 21 (UIG1-D16): "Review disagreed" with its glyph is 116.1px of 124px.
+      width: '9.75rem',
       // The cut text's tooltip is the whole outcome ("Auto-closed as false positive").
       text: (c) => caseOutcome(c).headline,
       cell: (c) => {
         const outcome = caseOutcome(c);
-        // Closing QA qa2-01: a settled outcome is the compact table badge, a short word
-        // ("Auto-closed", "Not recorded", "False positive") in the Status column's badge
-        // size, with the whole outcome in its tooltip and accessible name. Every label
-        // fits the 9.25rem column, so no badge is ever clipped.
-        if (outcome.source !== 'pending') return <OutcomeBadge outcome={outcome} compact />;
+        // Closing QA qa2-01, Round 21 (UIG1): a settled outcome is the compact outcome
+        // words, the actor glyph and a short word ("Auto-closed", "Not recorded", "False
+        // positive") in the Status column's word size, with the whole outcome in its tooltip
+        // and accessible name. Every label fits the 9.75rem column; a wider font cuts the
+        // end of a word, never the column.
+        if (outcome.source !== 'pending') return <OutcomeWord outcome={outcome} compact />;
         // Until an analyst classifies the case, the disposition shown is the one triage
-        // mapped from the AI verdict (D15), or "Undetermined" before there is one. It is
-        // the same table badge size as a settled outcome, so where it came from is in its
-        // read text as well as its tooltip (a title alone is mouse-only): it never reads
-        // like an analyst's call, and never claims a mapping that did not happen.
+        // mapped from the AI verdict (D15), or "Undetermined" before there is one. It keeps
+        // its own value glyph and axis colour (UIG1-D4), so a value glyph still means nobody
+        // has classified it; where it came from is in its read text as well as its tooltip
+        // (a title alone is mouse-only): it never reads like an analyst's call, and never
+        // claims a mapping that did not happen.
         const note = pendingDispositionNote(c);
         return (
-          <span className="inline-flex items-center gap-1" data-outcome-source="pending" title={note}>
-            <DispositionBadge disposition={c.disposition ?? null} className="px-1.5 text-2xs" />
+          <span className="inline-flex min-w-0 max-w-full items-center gap-1" data-outcome-source="pending" title={note}>
+            <DispositionWord disposition={c.disposition ?? null} />
             <span className="sr-only">{pendingOutcomeRead(note)}</span>
           </span>
         );
@@ -1516,23 +1521,35 @@ export default function Cases({
       // The confidence score is an AI (LLM) judgement: constant provenance for the whole
       // column, declared once at the header.
       provenance: 'ai',
-      cell: (c) => <ConfidenceBadge confidence={c.confidence} />,
+      // Round 21 (UIG1-D6): a plain figure; the product defines no confidence bands.
+      cell: (c) => <ConfidenceFigure confidence={c.confidence} className="text-xs" />,
     },
     {
       id: 'verdict',
       header: 'Verdict',
-      width: '8.5rem',
-      // The verdict is an AI (LLM) judgement: constant column provenance.
+      // Round 21 (UIG1-D16): "Needs human review" with its glyph is 135.1px of 144px.
+      width: '11rem',
+      // The verdict is an AI (LLM) judgement: constant column provenance. The Confidence
+      // column holds the confidence, so the words stand alone here.
       provenance: 'ai',
-      cell: (c) => <VerdictBadge verdict={c.verdict} />,
+      cell: (c) => (
+        <AiVerdictWord
+          verdict={c.verdict}
+          labelled={false}
+          className="max-w-full"
+          wordsClassName="min-w-0 truncate"
+          title={verdictWords(c.verdict)}
+        />
+      ),
     },
     {
       id: 'risk',
       header: 'Risk',
-      width: '6rem',
+      // Round 21 (UIG1-D5, D16): the figure and its band word, "100 Critical" 66.2px of 80px.
+      width: '7rem',
       // Risk is the DETERMINISTIC risk_score: constant column provenance.
       provenance: 'code',
-      cell: (c) => <RiskBadge score={c.risk_score} />,
+      cell: (c) => <RiskFigure score={c.risk_score} label={null} />,
     },
     {
       id: 'entity',
@@ -1569,7 +1586,7 @@ export default function Cases({
       header: 'Urgency',
       width: '6.5rem',
       cell: (c) => (
-        <UrgencyPill
+        <UrgencyWord
           createdAt={c.created_at}
           riskScore={c.risk_score}
           status={c.status}
@@ -1690,8 +1707,7 @@ export default function Cases({
     : error && cases.length === 0
       ? 'failed'
       : 'ready';
-  const tileValue = (count: number) =>
-    stripState === 'loading' ? <LoadingNumeral /> : stripState === 'failed' ? DASH : count.toLocaleString();
+  const tileValue = (count: number) => (stripState === 'failed' ? DASH : count.toLocaleString());
 
   // The strip's context lines: a share of the loaded cases ("19% of 77"), or, for a
   // truncated list, what the loaded slice can show.
@@ -2066,6 +2082,7 @@ export default function Cases({
           label="Case summary"
           density={stripDensity}
           data-testid="cases-summary-strip"
+          loading={stripState === 'loading'}
         >
           {lifecycleTiles.map(({ id, label, tile, facet, context }) => (
             <div key={id} className="grid min-w-0" title={tile.title} data-testid={`cases-summary-${id}`}>
@@ -2075,7 +2092,7 @@ export default function Cases({
                 countTo={stripState === 'ready' ? tile.count : undefined}
                 format={(n) => n.toLocaleString()}
                 context={stripState === 'ready' ? context : undefined}
-                sub={stripState === 'loading' ? 'Loading' : undefined}
+                loading={stripState === 'loading'}
                 testId={`cases-summary-${id}`}
                 pressed={filters.status === facet}
                 onClick={() => setFilter('status', filters.status === facet ? ANY : facet)}
@@ -2090,7 +2107,7 @@ export default function Cases({
                 countTo={stripState === 'ready' ? count : undefined}
                 format={(n) => n.toLocaleString()}
                 context={stripState === 'ready' ? context : undefined}
-                sub={stripState === 'loading' ? 'Loading' : undefined}
+                loading={stripState === 'loading'}
                 accent={band === 'critical' ? 'critical' : undefined}
                 breakBefore={band === 'critical' && !isMobile}
                 testId={`cases-summary-${band}`}
@@ -2206,6 +2223,8 @@ export default function Cases({
               showRowAction={false}
               loading={loading}
               loadingRows={8}
+              loadingPage="cases"
+              loadingPrimary
               density="compact"
               empty={emptyNode}
             />
@@ -2323,6 +2342,45 @@ const PHONE_PAGE = 50;
  * title; the status and the owner), each one 44px or taller and one button that opens
  * the case. Every value is plain text (#9).
  */
+/** The title line's frame widths, one per row, so the frame does not read as a grid. */
+const PHONE_FRAME_TITLES = ['w-3/4', 'w-1/2', 'w-4/5', 'w-2/3'] as const;
+
+/**
+ * The phone list's first load (Round 21, UIL L1, L2, L6): static rows of the list's own three
+ * lines under the page's one ring, the primary region of the Cases wait. The slim bar is only
+ * for a reload with rows on screen.
+ */
+function CasePhoneFrame() {
+  return (
+    <div className="relative" data-testid="cases-phone-frame" aria-busy="true">
+      <ul aria-hidden="true" className="divide-y divide-border/70 border-t border-border/70">
+        {Array.from({ length: 6 }, (_, index) => (
+          <li key={index} data-loading-row="" className="flex flex-col gap-1 px-4 py-3">
+            <span className="flex h-4 items-center gap-2">
+              <span className="block h-3 w-16 rounded-sm bg-muted/75" />
+              <span className="ml-auto block h-3 w-12 rounded-sm bg-muted/75" />
+            </span>
+            <span className="flex h-5 items-center">
+              <span className={cn('block h-3.5 rounded-sm bg-muted/75', PHONE_FRAME_TITLES[index % 4])} />
+            </span>
+            <span className="flex h-4 items-center gap-2">
+              <span className="block h-3 w-20 rounded-sm bg-muted/75" />
+              <span className="block h-3 w-16 rounded-sm bg-muted/75" />
+            </span>
+          </li>
+        ))}
+      </ul>
+      <RegionLoadingState
+        page="cases"
+        primary
+        layout="table"
+        label="Loading cases"
+        className="pointer-events-none absolute inset-0 min-h-0 items-start pt-10 [&_[data-loading-status]]:rounded-md [&_[data-loading-status]]:bg-card/95"
+      />
+    </div>
+  );
+}
+
 function CasePhoneList({
   rows,
   loading,
@@ -2339,11 +2397,7 @@ function CasePhoneList({
   onOpen: (c: Case) => void;
 }) {
   if (rows.length === 0) {
-    return loading ? (
-      <LoadingBar size="sm" label="Loading cases" className="mx-4 mb-4" />
-    ) : (
-      <div className="px-4 pb-4">{empty}</div>
-    );
+    return loading ? <CasePhoneFrame /> : <div className="px-4 pb-4">{empty}</div>;
   }
   return (
     <div data-testid="cases-phone-list">
@@ -2604,11 +2658,7 @@ const BulkActionBar: React.FC<{
           data-testid="cases-bulk-count"
         >
           {busy ? (
-            <LoaderCircle
-              className="mr-1 inline size-3.5 motion-safe:animate-spin"
-              aria-hidden
-              data-testid="cases-bulk-busy"
-            />
+            <LoadingGlyph size="xs" className="mr-1 size-3.5 align-[-0.125em]" data-testid="cases-bulk-busy" />
           ) : null}
           {count} selected
         </span>

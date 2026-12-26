@@ -153,9 +153,10 @@ describe('the header meta row (D8.2)', () => {
     expect(meta).toHaveTextContent('High severity');
     expect(within(meta).getByTestId('case-detail-status')).toHaveTextContent('Open');
     expect(within(meta).queryByTestId('case-detail-tags')).toBeNull();
-    // Round 16 (D8): the Risk chip joined the meta strip (its explanation one hover away);
-    // the factor reading stays in the inspector.
-    expect(within(meta).getByTestId('case-detail-risk')).toHaveTextContent(/^Risk \d+$/);
+    // Round 16 (D8): the risk joined the meta strip (its explanation one hover away);
+    // the factor reading stays in the inspector. Round 21 (UIG1-D5): the figure carries its
+    // band word, "Risk 21 Low".
+    expect(within(meta).getByTestId('case-detail-risk')).toHaveTextContent(/^Risk \d+ (Low|Medium|High|Critical)$/);
     expect(meta).not.toHaveTextContent('SAMPLE');
     expect(meta).not.toHaveTextContent('existing');
     expect(within(meta).queryByRole('button', { name: /Ask AI/ })).toBeNull();

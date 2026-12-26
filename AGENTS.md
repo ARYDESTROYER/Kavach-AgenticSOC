@@ -217,6 +217,21 @@ backend/app/
                      stays in `hunting.sources`; edited only through `PUT /api/hunts/schedule`,
                      `409 hunting_moved` from `PUT /api/settings`) and
                      `NotificationTriggers.on_daily_review` (off)
+                     + Round 21 `runbooks.selection` (RunbookSelectionConfig: `mode`
+                     `rules`, the default, today's Applies when matcher, or `scored`
+                     (Weighted score), `similar` (Similar description) or `ai_shortlist`
+                     (AI picks from a shortlist); `min_score`, `similar_min_score`,
+                     `similar_margin`, `ai_close_calls_only`, `ai_shortlist_size`,
+                     `use_source_techniques`; repaired on load, 422 on an out-of-range
+                     write through `api/runbook_selection_settings.py`;
+                     `RUNBOOK_SELECTION_AVAILABLE_MODES = ("rules",)`: the three other
+                     methods missed gates on the second holdout
+                     (`engine/runbook_selection_eval/gate.GATES_MISSED_HOLDOUT2`), so a
+                     stored mode outside the set reads `rules` on load and a write asking
+                     for one answers 422) + `Secrets.abusech_auth_key` (Round 21: the
+                     URLhaus, ThreatFox and MalwareBazaar providers are queried only once
+                     it is set) + the Teams channel's `payload_format` (Round 21:
+                     `adaptive_card` for a Workflows webhook, else the older MessageCard)
                      + BrandingConfig.login_*
                      bounded plain-text white-label [validator rejects any `<`, #9];
                      AutomationRule → CaseAutomationRule (alias kept, wire key
@@ -230,7 +245,9 @@ backend/app/
                      the limiter (`chat`, `investigation`, `review`), `PRE_SEND_STATUS`,
                      `JobKind.HUNT_RUN` (`hunt_run`), `HUNTS_NS` (`hunts`),
                      `HUNT_LEDGER_SURFACE` (`hunt`), `HUNT_ACTOR` (`daily_event_review`)
-                     and `NotificationCategory.HUNT_REPORT` (`hunt_report`)
+                     and `NotificationCategory.HUNT_REPORT` (`hunt_report`); Round 21
+                     `RUNBOOK_SELECTION_LEDGER_SURFACE` (`runbook_selection`, the usage
+                     surface of the one model call AI picks may make; not budget exempt)
   models.py          Pydantic data contracts (Case/AuditDoc/UsageDoc/Cursor/
                      RawEvent/...); Case build provenance is nullable+immutable,
                      `retrieval_history_status` is the authoritative lifetime marker,
@@ -265,17 +282,30 @@ backend/app/
                      `queries`, `InvestigationRead`, `InvestigationRunRef`,
                      `InvestigationReadsView`, the `InvestigatorLogsComparison` models,
                      `record_kind` on log rows, `ChatResponse.hunt` and the audit target
-                     type `hunt`
+                     type `hunt`; Round 21 the runbook selection models (`SelectionRecord`,
+                     `SelectionFactor`, `SelectionAi`, `RecordedGuidance`,
+                     `RecordedAiChoice`, `CaseSelectionFacts` as `Case.selection_facts`
+                     [bounded; a case created before it reads "not recorded"],
+                     `CaseSelectionComparison`, `SelectionComparison`,
+                     `SelectionTrialsAffected`), `RunbookCandidate.group` `in_trial` with
+                     `RunbookCandidateTrial` (RBT), and the `UserPrefs.misc` tour keys
+                     `tours_seen` (finished tours, at most 30, audited), `tours_offer` (the
+                     one-time offer `whats_new.py` stamps on a new account) and
+                     `tours_auto` (absent = on)
   models_hunts.py    Round 20 (HUNT, the `models_sources.py` pattern): the hunt outcome,
                      the daily event review's report, leads, schedule, plan reads, metrics
                      and library models (`HuntPromoted` carries `assignee` and
                      `assignee_kept`, whether Promote kept an open case's owner)
   models_health.py   Round 20 (HEALTH): the Health page's reading (`RuntimeHealth`, its
-                     sections and checks) and the support summary (`HealthSupportSummary`)
+                     sections and checks) and the support summary (`HealthSupportSummary`);
+                     Round 21 appends `steps_skipped`, the 46th check, a note that names the
+                     fail-open counts of the last hour and never changes the verdict
   models_sources.py  Round 19 (SRC): the Test connection, source page and key check wire
                      models (`SourceTestRequest`, `SourceTestGroupResult`, the stored
                      `SourceTestReport`, `SourceKeyPosture`, `ReceiverStatus`, the parse
-                     preview, `SourceInsights`), kept apart from `models.py`
+                     preview, `SourceInsights`), kept apart from `models.py`; Round 21
+                     the insights' `held_back` count (`{count, at_least, latest_at,
+                     checked_at}`) and manifests that carry `presets`
   whats_new.py       Round 16 (D7): the newest release-notes update id this build ships
                      (`whats_new_latest.json`, generated by `scripts/build_release_notes.py`),
                      stamped on every new account (`POST /api/users`, the SSO create
@@ -313,6 +343,18 @@ backend/app/
                      `last_poll_window_truncated` (Round 19); since Round 20 its read
                      paths match a data stream's backing index to its feed by the stream's
                      name (`_feed_for_read_index`; the poll path is unchanged)
+                     · presets (Round 21, SRC: 16 vendor presets and 10 held rows as
+                     trusted, validated data over the connectors already shipped, listed
+                     on `ConnectorManifest.presets`; a source stores only
+                     `config.preset_id`, which no engine module reads, #3) ·
+                     future_dated (Round 21, FIX-D6 and FIX-D7: every poll read is bounded
+                     at its start by this server's clock, and one background count per
+                     source of the events dated after it, the held-back count, lives in
+                     process memory only); base gains `ConnectorManifest.read_support`
+                     and `AuthField.generate` (KGD), and receivers/formats the records
+                     list (`records_path`) and severity value maps
+                     (`clean_severity_value_map`, at most 32 entries, values 0 to 1000,
+                     an integer outside that range refused before conversion)
                      · demo (DemoPullConnector: seeded OCSF;
                      TEST-ONLY, directly instantiated by tests, NOT auto-registered —
                      runtime Demo Mode uses demo_sources/demo_runtime) · receivers/ (webhook ·
@@ -330,7 +372,8 @@ backend/app/
                      Round 19 `member_count` as `long`, and since Round 20
                      `evidence.event_refs`, `evidence.read_refs` and `evidence.queries`,
                      the last stored and never indexed and left out when its mapping
-                     cannot be proven) · source_connection (Round 19, D38: the ONE
+                     cannot be proven, and since Round 21 `selection_facts`, stored and
+                     never indexed by the same rule) · source_connection (Round 19, D38: the ONE
                      connection resolver; a key is sent only to the address it was saved
                      for, the client is built from the address the checks compared (a URL
                      parsers read two ways, or an IPv4 address in an unusual numeric form,
@@ -597,7 +640,30 @@ backend/app/
                      and the CI gates); correlation `cluster_for_entity` (the trigger reason for
                      a caller-chosen entity) and chat_starters
                      `EVENT_ORIGIN_HISTORY_READ_LIMIT` (200). None of them imports
-                     `engine/case_manager.py` at module level
+                     `engine/case_manager.py` at module level · Round 21: runbook_select
+                     (RBS: one selector for every place a runbook is chosen, `select` and
+                     `select_all` over the method in force: `rules` [the Applies when
+                     matcher, unchanged in choice, the default], `scored`, `similar` and
+                     `ai_shortlist` [the one method that may ask a model, on close calls
+                     only, through the one gateway on the `runbook_selection` surface]; a
+                     pick that is not confident attaches for people only and guides
+                     nobody; `extract_selection_facts`; compiled Applies when and selection
+                     forms cached per definition and by content in
+                     `runbook_match.DefinitionCache`; since Round 21 an Applies when rule
+                     id starting with `pattern:` is a rule name pattern) ·
+                     runbook_selection_eval/ (the offline corpus: the tune split in
+                     `corpus.py`, `holdout.json` and `holdout2.json`, each written by an
+                     agent that saw no code and pinned by hash; `gate.py` with G1 to G11,
+                     `GATES_MISSED` and `GATES_MISSED_HOLDOUT2`; `planner.py` with the
+                     scripted, none and adversarial planners; no model call, no log read) ·
+                     demo_runbook_selection (the selection facts of the seeded Demo cases)
+                     · runbook_trial_running (RBT: the one read-only reader of running
+                     runbook trials, for Start runbook, the attach path and the trial
+                     chips) · fail_open (FIX-D13: named counts of the background steps
+                     allowed to fail, one-minute buckets in process memory, read by the
+                     Health note `steps_skipped`); priority `reads_by_severity_values` (a
+                     receiver holding a usable severity value map reads by it and ignores
+                     its ladder maximum, I12). None of them imports `engine/case_manager.py`
   engine/replay/     the replay harness (Item I): text (the ONE unmeasurability +
                      limitations statement, byte-identical in every output) · params
                      (the submit contract; `extra=forbid` makes a comparison against
@@ -783,7 +849,7 @@ backend/app/
                      POST /chat + per-user /chat/conversations list/detail/rename/delete;
                      Round-4: acknowledge → INVESTIGATING + GET /api/logs [unified
                      scatter-gather over browse-capable sources] + /cases/{id}/forwarding
-                     + /sources/health) + **56 `routes_*.py` feature routers** (Round 12 added routes_chat_library and routes_chat_entity; Round 13 added routes_chat_starters; Round 14 added routes_audit, routes_rule_summary and routes_case_runbooks; Round 15 added routes_rbac, routes_team, routes_case_files and routes_auto_close_review; Round 16 added routes_investigations, routes_case_events and routes_case_usage; Round 17 added routes_runbook_trials; Round 18 added routes_log_event; Round 19 added routes_event_activity, routes_logs_explore, routes_nav, routes_source_insights and routes_source_test; Round 20 added routes_health, routes_hunts and routes_investigator_logs), ALL
+                     + /sources/health) + **57 `routes_*.py` feature routers** (Round 12 added routes_chat_library and routes_chat_entity; Round 13 added routes_chat_starters; Round 14 added routes_audit, routes_rule_summary and routes_case_runbooks; Round 15 added routes_rbac, routes_team, routes_case_files and routes_auto_close_review; Round 16 added routes_investigations, routes_case_events and routes_case_usage; Round 17 added routes_runbook_trials; Round 18 added routes_log_event; Round 19 added routes_event_activity, routes_logs_explore, routes_nav, routes_source_insights and routes_source_test; Round 20 added routes_health, routes_hunts and routes_investigator_logs; Round 21 added routes_runbook_selection), ALL
                      auto-discovered at boot (`main.py::discover_feature_routers()` walks
                      `app.api.routes_*`, requires a top-level `router: APIRouter` — no
                      manual registration needed): Round-3's routes_metrics ·
@@ -985,7 +1051,20 @@ backend/app/
                      group, field and check also needs its own grant), one shared reading
                      built at most every 5 seconds, writing nothing and calling no network;
                      the support summary after one coalesced `health.support_copied` row
-                     per viewer every ten minutes] ·
+                     per viewer every ten minutes] · routes_runbook_selection [Round 21:
+                     three read routes that call no model, write nothing and are not
+                     audited: `GET /api/cases/{case_id}/runbooks/selection` (`runbooks:read`
+                     and `cases:read`, each method's pick on the case now), `POST
+                     /api/runbook-selection/compare` (every method over the last 500 cases
+                     of 30 days, before the verdict, in a worker thread under a process
+                     limiter of 2, `429 runbook_compare_busy`, a 30 s cache per viewer and
+                     body; the AI estimate's dollars need `cost:view`) and `GET
+                     /api/runbook-selection/trials-affected` (`settings:read`, the running
+                     trials a change of method would end); runbook_selection_settings is
+                     the `PUT /api/settings` write check, not a router: 422 on an
+                     out-of-range block or a method this release does not offer,
+                     `runbooks.selection: null` changes nothing, and in Demo Mode a change
+                     of method is held in the Demo run and never stored] ·
                      routes_reports [`/api/reports*` owner-scoped reports,
                      server-resolved add, one-call AI summary with dry-run estimate;
                      Round 12: `from-answer`, `from-conversation`, 60 items,
@@ -1003,6 +1082,9 @@ backend/app/
                      the fourth scheduler loop, `_hunt_scheduler_loop`, with its
                      `daily_event_review` health row) · main.py
 backend/tests/       offline tests (fake ES + mock LLM; SQL store on SQLite) — green
+                     (Round 21 helpers, never shipped: runbook_selection_golden.py, the
+                     golden Rules table, and runbook_selection_digest.py, the digest of
+                     every selection output pinned from `08248fa4` for I13)
 webui/               PRIMARY surface: standalone Vite+React+TS+Tailwind+shadcn/Radix SPA
   package.json       Node 22; Tailwind + Radix primitives; `npm run build` bundles the
                      version-matched Help Center, then runs tsc --noEmit + Vite
@@ -1171,7 +1253,36 @@ webui/               PRIMARY surface: standalone Vite+React+TS+Tailwind+shadcn/R
                      SubsystemStrip, HealthTrend, CopyDiagnostics, useRuntimeHealth, copy,
                      format, explain, health-view, parts, groups/**) with
                      pages/settings/health.tsx, lib/types-health.ts, lib/api-health.ts and
-                     lib/provider-labels.ts +
+                     lib/provider-labels.ts + Round 21: runbooks/selection/** (RBS:
+                     SelectionCards, ConfirmMethodChange, CompareMethodsSheet, WhySelection,
+                     SelectionDetailsSheet, OtherMethods, FactorBars, method-words, config,
+                     case-line, factor-text) with pages/settings/runbooks-selection.tsx (How
+                     a runbook is chosen, its own lazy chunk) and lib/explain/selection.ts
+                     · runbooks/run/picker.ts (RBT: Start runbook's pure picker rules, the
+                     In trial group and the one pre-selection rule) · key-guides/** (KGD:
+                     KeyGuideTrigger, KeyGuidePanel, GuideFigure, HowToConnect,
+                     ConnectorGuideList, GeneratedSecret, SetupHelpText, core, lookup,
+                     patterns, token, read-support, marks and the generated
+                     guides.gen.json and guide-index.gen.json; lazy behind each trigger,
+                     never on first paint) · tours/** (TOUR: the engine [runner, plan,
+                     place, anchors, layers, marker, storage, entry], TourHost, TourCard,
+                     TourSheet, Spotlight, OfferToast, TourStart, ToursPanel, copy,
+                     catalog.json and catalog.ts [the one source of tour ids, which the
+                     release notes generator and a backend parity test read too] and the
+                     seven tours under defs/), soc/onboarding.ts (helpers What's new and the
+                     tours share) and whats-new/OnboardingHosts.tsx (the lazy hosts the
+                     entry gate loads) · sources/ presets.ts, preset-lookup.ts, PresetMark,
+                     add/PresetSetup and ParsePreviewPanel, browse/BrowseConnectors,
+                     ConnectorDetail and GuideSlot, sections/PushRoleSection and
+                     sections/severity-values.contract.json (the golden table of usable
+                     severity values that a backend test and a Console test both read,
+                     I18) · design-system/category-mark.tsx, assets/category-marks.ts and
+                     mark-geometry.tsx (SRC: ten category marks beside ten redrawn source
+                     marks, no vendor logos, lazy only) · UIL: components/RegionLoadingState
+                     (useLoadingTurn) and PageBodyFrame · UIG1: components/fact-words,
+                     system-states and pages/casedetail/queue-rail.ts · UIG2:
+                     components/kpi-strip-phone.ts, components/logs/explorer/source-width.ts
+                     and hunts/page-wait.ts +
                      settings/* data-driven section files grouped into five panels [was a
                      2673-line god-file, now a section registry; includes Organization
                      Storage & retention capability/status/preview/apply]; components/* incl. Can RBAC
@@ -1188,7 +1299,8 @@ archive/             FROZEN legacy code (not built/tested/shipped) — see archi
 deploy/              docker-compose.agnostic.yml (Postgres+Redis+backend+webui) ·
                      docker-compose.tlsoc.yml (legacy ELK merge) · mappings/ (Round 19:
                      tlsoc-agent-cases.template.json gains `member_count` as `long`; Round
-                     20 the evidence references) ·
+                     20 the evidence references; Round 21 `selection_facts`, stored and
+                     never indexed) ·
                      dashboards/
 docs/                USAGE.md · TROUBLESHOOTING.md · ENVIRONMENT.md · VIGIL_STUDY.md ·
                      HANDOFF.md · research/2026-06-round2/ · research/2026-06-round3/
@@ -1206,7 +1318,13 @@ docs/                USAGE.md · TROUBLESHOOTING.md · ENVIRONMENT.md · VIGIL_S
                      sources and ui; ui/AS-BUILT.md), and hunting/PLAN.md) ·
                      research/2026-12-round20/ (Round 20: logs, hunt, chatui, health and
                      rel, each with its SPEC, critique, hand-offs and as-built notes) ·
-                     stylesheets/fonts/ (Round 20: the Help Center's self-hosted JetBrains
+                     research/2026-12-round21/ (Round 21: the seven research notes, PLAN,
+                     SIGNOFF, the wave, W3FIX and INT records, the entry ledger and one
+                     folder per package with its SPEC, critique, as-built note and
+                     measurement scripts; its README indexes it) · guides/keys/*.toml
+                     (Round 21, KGD: the key guide data, one file per guide, outside the
+                     Help Center build) · stylesheets/fonts/ (Round 20: the Help
+                     Center's self-hosted JetBrains
                      Mono and Inter, the Console's Fontsource WOFF2 files, with their SIL
                      Open Font License texts)
 scripts/             Round 16 build_release_notes.py (stdlib generator with `--check`:
@@ -1221,7 +1339,14 @@ scripts/             Round 16 build_release_notes.py (stdlib generator with `--c
                      build_hunt_usecases.py (writes docs/analyst/hunt-use-cases.md,
                      `--check` in CI), measure_investigator_tokens.py and screenshots/
                      (REL: the documentation screenshot pipeline, take.py, capture.mjs,
-                     manifest.json and steps.json; never shipped)
+                     manifest.json and steps.json; never shipped); Round 21
+                     build_key_guides.py (the key guides from `docs/guides/keys/*.toml`:
+                     the schematic drawings, `docs/sources/keys.md`,
+                     `docs/administration/keys.md` and the Console's guide data, `--check`
+                     in CI) with test_build_key_guides.py, check_guide_links.py (the guides'
+                     official links over the network, by hand before a release, never in
+                     CI) and measure_runbook_selection.py (the RBS D-20 timings against
+                     their design targets)
 .env.example  README.md  DEPLOY.md  COMPATIBILITY.md  AGENTS.md  Journal.md  ROADMAP.md
 LICENSE       Apache-2.0 (Round 16), with byte-identical copies in backend/ and updater/
 ```
@@ -1280,7 +1405,11 @@ LICENSE       Apache-2.0 (Round 16), with byte-identical copies in backend/ and 
     default (Round 19 D22): it reads the customer's SIEM on a schedule, so an operator turns
     it on after a passing source test. Round 20's investigator log access keeps
     `investigator_logs.mode` at `v1`, the original access, until an operator chooses `v2`,
-    which reads every log source; neither touches `decide()` or the routing gate.
+    which reads every log source; neither touches `decide()` or the routing gate. Round 21's
+    runbook selection keeps `runbooks.selection.mode` at `rules`, today's Applies when
+    matcher, and in this release no other method can be chosen
+    (`RUNBOOK_SELECTION_AVAILABLE_MODES`); a runbook guides people and the investigator
+    and never touches `decide()`.
 11. Spine first & tested (Gate 1); breadth degrades gracefully (Gate 2).
 12. Read-only consumer; upstream untouched; cold-deployable.
 
@@ -1322,7 +1451,8 @@ LICENSE       Apache-2.0 (Round 16), with byte-identical copies in backend/ and 
   cases: `risk_breakdown.inputs` stored and never indexed, and an explicit
   `awaiting_reason`; Round 19 adds `member_count` as `long` and Round 20 the evidence
   references `evidence.event_refs`, `evidence.read_refs` and `evidence.queries` to the same
-  cases extension, and the config extension gains every missing config property, the eight
+  cases extension, and Round 21 `selection_facts`, stored and never indexed, and the config
+  extension gains every missing config property, the eight
   `hunt_*_json` fields among them), and a property that exists is never changed.
 
 ## 6. Environment (build/dev sandbox AND deploy target)
@@ -1391,17 +1521,17 @@ See `docs/ENVIRONMENT.md` for the full detail. Summary:
 ## 7. Build / run / test cheatsheet
 
 ```bash
-# Backend tests (offline; MUST stay green). Latest recorded full run: 17,542 tests (see Journal for the exact current count)
+# Backend tests (offline; MUST stay green). Latest recorded full run: 19,056 tests (see Journal for the exact current count)
 cd backend && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
-python -m pytest -q                         # -> latest recorded full run: 17,510 passed, 32 skipped, 0 failed with proxy/AWS vars unset (see Journal)
+python -m pytest -q                         # -> latest recorded full run: 19,013 passed, 42 skipped, 1 failed (a Round 13 Demo test that fails from 26 to 31 December, UTC; INT.md section 17.6) with proxy/AWS vars unset (see Journal)
 
 # Backend run locally (in-memory store, mock LLM if no keys)
 uvicorn app.main:app --port 8088
 
 # Web UI + installed Help Center build, tests, and lint (Node 22)
 cd webui && npm install && npm run build   # MkDocs bundle + tsc --noEmit + Vite -> webui/dist/
-npm run docs:check                         # validate app 0.2.1 against bundled docs 0.2
-npm run test:strict                        # -> latest recorded full run: 11,881 passed, 22 skipped / 969 files; zero stderr/console output
+npm run docs:check                         # validate app 0.2.2 against bundled docs 0.2
+npm run test:strict                        # -> latest recorded full run: 13,034 passed, 1 skipped / 1,083 files with the stamped build in place; zero stderr/console output
 npm run lint                               # 0 errors, 0 warnings; jsx-a11y at error
 
 # Shipping backend acceptance also runs `python -m pip check` inside the final
@@ -1447,7 +1577,7 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
     feedback grammar, original theme-adaptive `SourceMark` asset catalog, and the
     JSON-serializable `DESIGN_SYSTEM_CATALOG`. Import from `@/design-system`; do not
     invent a page-local blocking loader or source mark. The catalog is an input for
-    future agent/MCP tooling; version 0.2.1 does **not** ship an MCP server. Since Round
+    future agent/MCP tooling; version 0.2.2 does **not** ship an MCP server. Since Round
     16 the Explain kit (`ExplainTrigger`, `ExplainPanel`) is its own subpath,
     `@/design-system/explain`, which never reaches the entry chunk.
   - **SOC-domain components** live in `webui/src/soc/components/*`
@@ -1465,8 +1595,8 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
   `/api` proxy forwards arbitrary JSON). Keep `webui/src/lib/types.ts` in sync with
   `models.py`.
 - **Secrets:** env only; UI shows booleans (`configured ✓`) never values.
-- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 17,510 passed, 32 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
-  `npm run build` clean + `npm run test:strict` (latest recorded full run: 11,881 passed, 22 skipped / 969 files) +
+- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 19,013 passed, 42 skipped; 1 failed, a Round 13 Demo test that fails from 26 to 31 December, UTC, with the sandbox's proxy and AWS variables unset) +
+  `npm run build` clean + `npm run test:strict` (latest recorded full run: 13,034 passed, 1 skipped / 1,083 files with the stamped build in place) +
   `npm run lint` (0 errors, jsx-a11y at error) before
   every commit. (Counts rise each round — see `Journal.md` for the exact current totals.)
 - **Git:** active branch `Testing`. Commit focused changes; push when asked. The
@@ -1567,7 +1697,35 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
 
 ## 10. Current status & roadmap
 
-**The 0.2.1 release preparation is the newest work** (2026-12-21, re-dated 2026-12-22 and 2026-12-23): the
+**Round 21 is the newest work**: nine packages on branch `claude/round21` (from `dfbcd6bf`, the
+0.2.1 re-date on `Testing`; `origin/Testing` merged in at `c6293fdc` after the 0.2.1 records were
+re-dated to 2026-12-23, PR #164). They fold into the untagged **0.2.2** Testing candidate on
+documentation line 0.2. Seven research notes and the round plan came first, then nine
+specifications, each critiqued independently and revised, and the sign-off (SIGNOFF S1 to S20);
+the packages were built in three waves, each part reviewed through two lenses and fixed, then an
+integration review of the wave 3 tree from eight lenses (22 findings, 20 confirmed) and fix tracks
+under rulings I1 to I44, each checked by an adversarial verifier. What shipped: runbook selection
+(RBS), one selector for every place a runbook is chosen, with four methods built (Rules, Weighted
+score, Similar description and AI picks from a shortlist), **How a runbook is chosen** in Settings
+with Compare methods, **Why this runbook** on each case and the selection facts recorded on the
+case; only Rules can be chosen in this release, because the other three missed gate G1 on the
+second holdout and Similar description also missed G10 (W6, W19), so Weighted score, Similar
+description and AI picks show only in Compare methods and in the explanation; trial runbooks in
+Start runbook (RBT), listed under In trial (not published yet) with the reason for people who
+manage or publish runbooks; key guides, "Where do I find this?" (KGD), 12 ready and 2 held, from
+schematic drawings, this Console's screenshots and official links, with the abuse.ch providers
+queried only once their key is set and a Teams Workflows payload; 16 vendor presets over the
+existing receivers, the records list and severity value maps, Browse connectors (also in Demo
+Mode) and ten category marks beside ten redrawn source marks, no vendor logos (SRC); one loading
+language (UIL), one fact grammar with the Case Manager queue rail for unanswered Critical and High
+cases (UIG1) and one header grammar with Hunts and Logs on panels (UIG2); seven guided tours,
+offered once to new accounts (TOUR); and the fork review's fixes: bounded polls with held-back
+counts, ignored carve-outs muted on every read, feed rule scopes, quiet updater disconnects,
+fail-open counts on Health and a portability guard (FIX). See the Round 21 bullet in the round
+summary below; the notes, specifications, as-built notes and merge records are in
+`docs/research/2026-12-round21/`, which its README indexes.
+
+**The 0.2.1 release preparation is the newest release work** (2026-12-21, re-dated 2026-12-22 and 2026-12-23): the
 user approved the 0.2.1 release. Round 20 merged into `Testing` as `6a2bd975` (PR #159,
 2026-12-17), and that push run passed every CI lane and the `CI passed` aggregate. The frozen
 release preparation (REL SPEC section 5.5, `docs/research/2026-12-round20/rel/SPEC.md`), on
@@ -1586,19 +1744,19 @@ into `Testing` as `92ff4810` (PR #160) and was promoted to `main` as `1575c0d2` 
 through `Testing` (REL-D25) and `1575c0d2` is never tagged; the re-dated records merged as
 `dfbcd6bf` (PR #162) and were promoted as `4ef76639` (PR #163), whose `main` run and browser
 check passed, but no tag was pushed on 2026-12-22 either, so the records were re-dated to
-2026-12-23 and `4ef76639` is never tagged. Next, in order: the re-date's pull
-request into `Testing` and its push run, a fresh tree-replacement promotion to `main` and its
-`main` push run, the browser check of a Stable-stamped build of the new `main` commit
-(`RECEIPT_STAGE=main`, What's new reading "Released 23 Dec 2026"; REL SPEC sections 5.6 step 6
-and 5.9), the maintainer's annotated `v0.2.1` tag (M4) on 2026-12-23 UTC, and the release and
-Documentation workflows. A tag not pushed on that UTC day re-dates the records through `Testing`
-again first. The tag, its runs and the published digests are recorded after they happen, in a
+2026-12-23 and `4ef76639` is never tagged. The 2026-12-23 re-date merged into `Testing` as
+`1d5362b2` (PR #164) and was promoted to `main` as `1212b34e` (PR #165) on 2026-12-23, whose tree
+equals `Testing`'s; the `main` CI and Documentation runs passed, and the browser check of a
+Stable-stamped build of the new `main` commit `1212b34e` (`RECEIPT_STAGE=main`, What's new
+reading "Released 23 Dec 2026") passed. The maintainer's annotated `v0.2.1` tag (M4) was due
+on 2026-12-23 UTC; no `v0.2.1` tag exists yet, and the tag is the maintainer's step. The
+tag, its runs and the published digests are recorded after they happen, in a
 records change on `Testing` (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the
 Console update from a bootstrapped 0.2.0 with the supervisor's self-replacement, and the
 rollback to 0.2.0) is open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release
 verified as installable.
 
-**Round 20 is the newest round**: five packages on branch `claude/round20` (from `92ace0fe`,
+**Round 20 preceded Round 21**: five packages on branch `claude/round20` (from `92ace0fe`,
 Round 19's merge into `Testing`, PR #158), each specified, critiqued independently and revised,
 built in parts, reviewed and fixed, then merged with a chat integration agent and an integration
 review of the merged tree from six lenses (48 findings, 42 confirmed, fixed in three tracks with
@@ -1687,7 +1845,8 @@ See the "Deep-audit hardening" bullet in the round summary and the 2026-07-15 `J
 entry. The product release is now Version **`0.2.1`** (documentation line 0.2), the first
 patch on top of 0.2.0, into which the never-tagged 0.1.13 candidate folded: changes must
 integrate and pass acceptance on `Testing`, then the exact accepted commit promotes to the
-Stable `main` branch and receives the immutable `v0.2.1` tag. Use `git log -1`, `VERSION`, and the latest `Journal.md` entry for the
+Stable `main` branch and receives the immutable `v0.2.1` tag. Version 0.2.2 (Round 21) is the
+Testing candidate that follows it. Use `git log -1`, `VERSION`, and the latest `Journal.md` entry for the
 exact current snapshot rather than an embedded HEAD hash. Round 9c (`559ce88`, PR
 #27) is historical;
 `feature/round7-ui-overhaul` (Rounds 7–8) merged via PR #23/#24, Round 9 via PR #25,
@@ -1742,14 +1901,18 @@ protection, required-check, and `github-pages` environment policy remain adminis
 controls and must be verified independently of source changes; SPEC §4.11 lists the
 maintainer actions M1 to M7 the 0.2.0 release depends on (among them the default branch back
 to `main`, done, and a required dress rehearsal in a disposable repository). Version 0.2.1 is the
-current release, in its frozen release preparation with the intended tag date 2026-12-23
-(re-dated from 2026-12-21, then 2026-12-22, when the tag slipped) and canonical acceptance (M5) open; it changes
+current release: its frozen release preparation, with records dated 2026-12-23 (re-dated from
+2026-12-21, then 2026-12-22, when the tag slipped), is on `main` as `1212b34e` (PR #165, promoted
+on 2026-12-23) and is not tagged yet; the annotated `v0.2.1` tag is the maintainer's step (M4),
+and canonical acceptance (M5) is open; it changes
 no state schema, updater protocol, signed-plan schema, process privilege or frozen-base bytes,
 keeps the `ARYDESTROYER/Kavach-AgenticSOC` update repository, and adds three key-value
 namespaces: `runbook_trials` (Round 17), which a cases reset clears, `source_tests` (Round 19),
 which the sources and factory resets clear, and `hunts` (Round 20), whose reports, leads and
 metrics the cases and sources resets remove while the review's schedule and suppressions stay,
-and which a factory reset clears.
+and which a factory reset clears. Version 0.2.2 is the Testing candidate Round 21 builds on
+`claude/round21`, untagged; it adds no key-value namespace, index or table, and one additive cases
+mapping property, `selection_facts`, stored and never indexed.
 
 **Process rule (Round 16): every update that reaches users adds a What's new entry with
 screenshots.** The entry goes into `docs/releases/notes/<VERSION>.json` (schema 1, one curated
@@ -1768,8 +1931,9 @@ stored as text and never indexed) and, since Round 16, the cases index (`risk_br
 stored and never indexed, and an explicit `awaiting_reason`; Round 19 adds `member_count` as
 `long` and Round 20 the evidence references, `evidence.event_refs` as an object of keywords,
 `evidence.read_refs` as a keyword and `evidence.queries` stored and never indexed, which a case
-leaves out while the mapping cannot be proven to hold it; so it is still one additive extension
-per contract, and a property that exists is never changed). The
+leaves out while the mapping cannot be proven to hold it, and Round 21 `selection_facts`, stored
+and never indexed by the same rule; so it is still one additive extension per contract, and a
+property that exists is never changed). The
 shipped client reads index templates since Round 16, so an upgraded deployment gains them; a
 client that cannot read a template leaves the recorded inputs out and the case reads "not
 recorded" (`backend/app/es/indices.py`).
@@ -1789,6 +1953,44 @@ design gates pass (37 tokens, contrast on 166 axes in both themes, no new arbitr
 raw hex, chart ramps colour-vision separable, 364 login accent composites); `check:types` without
 drift (293 paths); `docs:check`, `check_version`, `check_ci_contract` (3 workflows, 3 shipping
 Dockerfiles), `check_docs` (84 pages) and `build_app_knowledge --check` (877 chunks) pass.
+
+**Round 21 baseline (2026-12-26, the gates on `claude/round21` at `848b3b13`, after the merges of
+rulings I41 to I44 (the Sources list's revisions and the load flakes) and the regenerated knowledge
+corpus; `docs/research/2026-12-round21/INT.md` section 17):** backend
+**19,056 pytest** collected: 19,013 passed, 42 skipped, 1 failed and 0 errors with the sandbox's
+proxy and AWS variables unset as CI runs, in 2,571 s, with no test reaching the 900 s faulthandler
+bound. The failure is `test_round13_polish_fixb.py::test_demo_numbers_keep_each_cases_own_date`, a
+Round 13 test that assumes the seeded Demo history crosses 1 January; the history reaches about 358
+days back, so the test fails in the last six days of each December, UTC, on the rulings' base
+`8789c1c7` too, and passed in the closing gates of 25 December (INT.md section 17.6, open for a
+ruling). The runbook selection gate (14 files) 755 passed; ruff fatal clean with 0.16.9 and with
+the CI pin 0.12.5. webui **13,034 Vitest** specs passed, 1 skipped / 1,083 files, in three `npm run
+test:strict` runs in a row with the stamped build in place, each with exit 0, 0 bytes of stderr and
+no captured console output; full docs+app build clean, stamped as CI builds it (3,907 modules, 285
+chunks, no warnings); entry chunk **310,763 B**, 8,223 B inside the 318,986 B budget (the
+`PRE_REVAMP_ENTRY_BYTES` baseline 317,962 B plus 1,024 B, which Round 21 did not change) and under
+the 400,000 B ceiling, 422 B more than the closing figure of 310,341 B, all of it the setup
+wizard's I41 change (its revision, the shared refusal check, the list's sentence and the refusal
+path), which SIGNOFF W1 gives no allowance, so it is open for a ruling (NP-LIST-V2-1);
+bundle-first-paint 43 of 43 with `REQUIRE_DIST_BUILD=1`; eslint **0 errors, 0 warnings**; the
+design gates (37 tokens, contrast on 430 axes, colour-vision checks for 3 dichromacies, 365 login
+accent composites), `check:types` (no drift, 358 paths), `docs:check` (app 0.2.2, docs 0.2),
+`check_version` (with and without the testing channel), `check_docs` (103 pages),
+`check_ci_contract` (3 workflows, 3 Dockerfiles) and every `--check` generator (the knowledge
+corpus, 1,608 chunks with the five breadcrumb warnings INT.md section 6 names; the release notes, 4
+releases, newest update `0.2.2.2026-12-r21`; the key guides, 12 ready, 2 held, 30 drawings; the
+hunt use cases, 18) pass; the dash check over the round's diff and commit messages reads 0 and the
+spine diff against `dfbcd6bf` is empty. The lanes ran again on `848b3b13`, the way INT.md section 9
+records them, on a scratch PostgreSQL 16.15 and Redis 7.0.15: the PostgreSQL and Redis acceptance
+boot and 29 of its 31 tests (the two pgvector failures need CI's `pgvector/pgvector:pg16` image),
+the verdict stability gate (7), the rollback lane's 64 unit tests and both scenarios (the pinned
+v0.2.0 `57eab676` and self-forward, 74 ok lines), the Hunt evaluation gate (159), the CI policy
+tests (84), the docs lane, the 0.2.2 wheel (494 files, 57 feature routers) and the SQLite smoke;
+the deploy and updater contracts (109 updater tests) and actionlint with ShellCheck stand from
+`c6293fdc`, since no deploy, updater, workflow or shell file changed; Bootstrap portability (macOS
+Bash 3.2) and the image builds did not run here (the registries are blocked). Open: the December
+test, NP-LIST-V1-1 (a source someone else demoted from primary keeps its revision), the 422 B and
+the other items INT.md section 17.9 lists.
 
 **Round 20 baseline (2026-12-17, Round 20 closing gates on `claude/round20` at `4d42bd53`, which
 holds every Round 20 change after the integration review fixes, the release records and the
@@ -2434,6 +2636,71 @@ a retelling — do not re-derive round detail from here.
   `engine/case_manager.py` untouched (#3); every model call through the one gateway (#6); no new
   index, table or dependency (#12). The round's limitations are in
   `docs/releases/known-limitations.md` under Version 0.2.1.
+- **Round 21** (2026-12-22 to 26, branch `claude/round21` from `dfbcd6bf`, with `origin/Testing`
+  merged in at `c6293fdc`, folding into the untagged 0.2.2 candidate on documentation line 0.2):
+  eight asks (better runbook choice with a setting to switch methods, trial runbooks missing from
+  Start runbook, research on learning from people's runbook overrides, a standard interface with
+  more sources and marks and calmer loading, key guides, a guided tour, a review of a fork's
+  `Testing` branch, the highest quality). Seven research notes (RBSEL, TRBUG, RBOVR, UIX,
+  KEYGUIDE, TOUR, EXT), a plan (D1 to D20; the four questions for the user are still open, and
+  each package built on the recommended default: no trial version started by hand, no vendor
+  logos or screenshots, presets over the existing receivers, the fork's autorun not built), nine
+  specifications with independent critiques and a
+  sign-off, three build waves and an integration with its own review. **Runbook selection** (RBS):
+  `engine/runbook_select.py` is one selector for the investigator's guidance, the attachment, Start
+  runbook's Best match, the editor's match preview, trial populations and Compare; four methods are
+  built behind `runbooks.selection.mode` (Rules, Weighted score, Similar description, and AI picks
+  from a shortlist, which asks a model on close calls only, through the one gateway on the
+  `runbook_selection` surface); Settings shows **How a runbook is chosen** with **Compare
+  methods** (`api/routes_runbook_selection.py`), each case shows **Why this runbook** and records
+  `Case.selection_facts`, and Applies when takes `pattern:` rule name patterns with editor
+  warnings. An offline corpus with two holdouts written by agents that saw no code and gates G1 to
+  G11 (`engine/runbook_selection_eval/`) decides what can be chosen: on the second holdout every
+  method other than Rules guided with a must-not runbook on one scenario (G1) and Similar
+  description also missed G10, so `RUNBOOK_SELECTION_AVAILABLE_MODES` holds Rules alone (W6, W19,
+  I40) until the user answers whether G1 should leave out a must-not pick that Rules makes too.
+  The selection code meets every SPEC 11 target on an idle machine with every output
+  byte-identical to the signed-off code (a pinned digest over 13,246 records, I13); under definition
+  churn it reads from about the same to about 13 percent higher at p95 than before its caches, and
+  Rules alone about 11 to 16 percent higher (I22, I39). **Trial runbooks in Start
+  runbook** (RBT): `engine/runbook_trial_running.py`; the In trial (not published yet) group with
+  its reason for people who manage or publish runbooks; a Published version marked when its next
+  version is in trial; `409 runbook_state` on a direct start, with the in-trial sentence for those
+  people; one pre-selection rule. **Key guides** (KGD): 14 guides in `docs/guides/keys/*.toml`,
+  12 ready and 2
+  held (OpenSearch and Wazuh), built by `scripts/build_key_guides.py` into 30 schematic drawings,
+  two Help Center pages and the Console's lazy **Where do I find this?** panels
+  (`webui/src/soc/key-guides/**`); the abuse.ch providers are queried only once their Auth-Key is
+  set, and Teams gains a Workflows payload. **Sources** (SRC): 16 vendor presets over the existing
+  receivers (10 held), the records list and severity value maps (a mapped value reads as the band
+  of its own name; a source holding a usable map ignores its ladder maximum, and a save that would
+  hold both answers `422 source_severity_map_invalid`), the Windows evidence fields for the
+  Elasticsearch preset, **Browse connectors** also in Demo Mode, ten category marks beside ten
+  redrawn source marks with no vendor logos and a trademark notice, the HEC manifest's real
+  address, and on the source page saves that send the revision their draft started from, header
+  saves refused when someone else changed the source and the saved name in the toast (I30 to I34),
+  and the Sources list's switches and bulk actions and the setup wizard's Make primary refused the
+  same way (I41).
+  **The interface** (UIL, UIG1, UIG2): one loading language (L1 to L12: a page draws its own
+  outline, with one ring where its data is coming), one fact grammar (states as glyph and words,
+  numbers as figures, the queue rail only for unanswered Critical and High cases, one vocabulary
+  for system rows) and one header grammar (Hunts and Logs on panels, one zone spelling, phone
+  strips). **Guided tours** (TOUR): seven tours, offered once to new accounts and reachable from
+  What's new, the Help Center's tours page, the palette and page help; `tours_seen` audited; a ring
+  with a light dim on desktop and the ring alone on phones. **Fork fixes** (FIX, EXT A1 to A6, B3,
+  B8): the event-born deferred drain's PostgreSQL casts, every poll read bounded at its start with
+  held-back counts of future-dated events (Test connection's C24), ignored carve-outs muted on
+  every read, feed rule scopes, quiet updater disconnects, fail-open counts behind the Health note
+  `steps_skipped` and a portability guard over shipped content. **Integration** (INT): a review of
+  the wave 3 tree through eight lenses (22 findings, 20 confirmed, 2 refuted), four fix tracks,
+  then rulings I11 to I44 in further tracks (the severity held-both reading, the selection
+  performance and its churn cost, the source page's save window and revisions, the Sources
+  list's revisions, flaky tests fixed at their roots), each checked by an adversarial verifier, with browser rechecks. One feature
+  router (57 in all), one usage surface (`runbook_selection`), one additive cases mapping property
+  (`selection_facts`), no new KV namespace, index, table, CI lane or dependency; `decide()`,
+  `engine/risk.py` and `engine/signatures.py` untouched (#3); every model call through the one
+  gateway (#6). The round's limitations go in `docs/releases/known-limitations.md` under Version
+  0.2.2.
 
 **Auth is DEFAULT OFF** (`Secrets.auth_enabled`) so the no-auth profile and the
 offline test suite keep working unchanged; `TLSOC_AUTH_ENABLED=true` turns on the

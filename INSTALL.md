@@ -554,8 +554,10 @@ ID** derived from it, which is used in links and the API and cannot be changed l
 | 5 | **Test connection** | Runs the test on this draft. Nothing is saved yet |
 
 When this deployment already has an Elasticsearch read key, **Where is the data?** also offers
-**This deployment's Elasticsearch connection**, which needs no URL or key of its own. **How to
-create a read-only key** shows the request that creates the key `agentic-soc-read`.
+**This deployment's Elasticsearch connection**, which needs no URL or key of its own. **Where do
+I find this?** under **Elasticsearch URL** and under **API key (read-only)** opens a step by step
+guide: where to find an Elastic Cloud endpoint, and how to create the read-only key
+`agentic-soc-read`, with the request already naming the patterns this source reads.
 
 ![The Test step after a run: the summary Works, with 3 warnings and its counts, 14 passed, 3 warnings, 1 not permitted and 3 info, above the Connection group, with numbered callouts on the summary, the URL check reading 'elasticsearch' resolves to 172.18.0.4; port 9200, and the Reach and TLS check naming the certificate issued by Example internal CA (documentation).](docs/assets/screenshots/install-04c-test.webp)
 

@@ -66,17 +66,46 @@ A warning finding (for example a poll window cut short) shows beside the word. *
 test** reads **Ready**, **N warnings**, **N problems**, **Incomplete** or **Not
 tested**, and **changed since** when the source's settings changed after that test.
 
-Select a source to open its page. The tabs are **Overview** (status, findings, the
-figures for the last 24 hours against the usual band, volume, polls, cases, the last
-test), **Feeds**, **Fields** (what the test saw for each mapped field), **Events** (the
-newest 25 events in the last 24 hours), **Test**, **Configuration** and **History** (the
-source's audit rows and polls). A push receiver has no Feeds or Fields tab. The header
-offers **Test now**, **Open in Logs** and, under **More**, **Make primary**, **Turn
-off** and **Remove source**. **Configuration** edits the source in sections
+Select a source to open its page. Its header has **All sources** to go back, the
+source's name, its status and one action: **Test now** for a viewer who manages sources,
+otherwise **Open in Logs**. **More actions** holds the rest: **Open in Logs**, **Make
+primary**, **Turn on** or **Turn off** and **Remove source**. When **Open in Logs** is the
+only other action, as in Demo mode, it is a button of its own rather than a menu. **Turn on**
+is refused, with the reason, while another enabled syslog source listens on the same port.
+The tabs are **Overview**,
+**Feeds**, **Fields** (what the test saw for each mapped field), **Events** (the newest 25
+events in the last 24 hours), **Test**, **Configuration** and **History** (the source's
+audit rows and polls). A push receiver has no Feeds or Fields tab.
+
+The Overview starts with **About this source**: the status and its reason, the connector,
+the preset it started from, how it ingests, whether it is the primary source, its role,
+and its last test. When a feed holds events dated in the future, **Held until their time**
+says how many, and **Read position** says how far ahead a read position stands; both link
+to the Feeds tab, where each feed gives its own count, the latest such event and when it
+was counted. Then come the figures for the last 24 hours against the usual band, volume,
+polls and cases. Chart labels are in your time zone, which each chart names once.
+
+Without the Manage sources permission, or in Demo mode, the page offers **Browse
+connectors** in place of **Add source**; see
+[Browse connectors](presets.md#browse-connectors). **Configuration** edits the source in sections
 (Connection, Feeds, Field mapping, Display, Correlation, Severity) and saves the
-source and its key in one request; **Test changes** tests the unsaved settings first. If
-the source was changed elsewhere since you opened it, the save is refused (`409
-source_changed`) and nothing is overwritten.
+source and its key in one request; **Test changes** tests the unsaved settings first. The
+saved notice names the source by the name it was saved with, and notices stack above the save
+bar rather than over its buttons. Straight after a save the page and the Sources list read the
+source that save returned, so a second save made before the list reloads is not refused.
+
+A save is checked against the version of the source your changes started from. If someone
+else changed the source since then, the save is refused (`409 source_changed`) and nothing is
+overwritten: the tab says "Someone changed this source after you opened it." and keeps your
+changes until you choose **Reload**, which shows their changes and drops yours. **Turn on**,
+**Turn off** and **Make primary** in the page's header are refused the same way when the
+source was changed elsewhere since the page last read it: nothing is saved, a notice says so,
+and the page loads their change. When one of them succeeds while you have unsaved changes on
+**Configuration**, the change is carried into them, so a later save keeps it. On the Sources
+list, a row's **Enabled** switch, **Make primary** in its row menu and the bulk **Turn on** and
+**Turn off** are refused the same way when the source was changed elsewhere after the list
+loaded: nothing is saved for that source, a notice names it, and the list reloads with their
+change. A bulk action counts those sources apart from any that failed and names one of them.
 
 ## Source lifecycle
 
@@ -125,6 +154,7 @@ boundary in the [support matrix](support-matrix.md).
 
 ## Related pages
 
+- [Vendor presets](presets.md)
 - [Pull sources](pull.md)
 - [HTTP and syslog](http-syslog.md)
 - [Queues and object stores](queues-object-stores.md)

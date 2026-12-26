@@ -9,9 +9,11 @@
  *   day       "12 Dec 2026"              a day (no zone: a day has none to print)
  *   clock     "21:26:31"                 under a column header that names the zone
  *   relative  "5m ago"                   a relative reading of the instant
+ *   stamp     "18:50:13 UTC"             when a reading was taken: the time of day today,
+ *                                        else "21 Dec 2026, 18:50 UTC" (Round 21 UIG2-D3)
  *
- * The full instant behind a short reading (`relative`, `clock`) is never a mouse-only
- * affordance (ui-standard, Accessibility):
+ * The full instant behind a short reading (`relative`, `clock`, a `stamp` of today) is never
+ * a mouse-only affordance (ui-standard, Accessibility):
  *
  *   - a screen reader always hears it: it follows the visible words as visually hidden text
  *     ("5m ago, 2026-12-12 21:26:31 UTC");
@@ -29,7 +31,7 @@ import { toMs, type TimeInput } from '@/lib/time';
 import { useTimeFormat } from '@/soc/appearance';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/tooltip';
 
-export type TimeTextKind = 'event' | 'dayTime' | 'day' | 'clock' | 'relative';
+export type TimeTextKind = 'event' | 'dayTime' | 'day' | 'clock' | 'relative' | 'stamp';
 
 export interface TimeTextProps {
   value: TimeInput;
@@ -54,10 +56,14 @@ export function TimeText({ value, kind = 'dayTime', detail = false, className }:
           ? t.clock(at)
           : kind === 'relative'
             ? t.relative(at)
-            : t.dayTime(at);
+            : kind === 'stamp'
+              ? t.stamp(at)
+              : t.dayTime(at);
   if (at === null) return <span className={className}>{text}</span>;
-  // A relative or clock reading names its full instant in the viewer's zone, for everyone.
-  const full = kind === 'relative' || kind === 'clock' ? t.eventTime(at) : null;
+  // A relative or clock reading, and a stamp that shows only the time of day, names its full
+  // instant in the viewer's zone, for everyone.
+  const full =
+    kind === 'relative' || kind === 'clock' || (kind === 'stamp' && t.stampIsClock(at)) ? t.eventTime(at) : null;
   const element = (
     <time
       dateTime={new Date(at).toISOString()}

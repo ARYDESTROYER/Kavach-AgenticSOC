@@ -1,0 +1,46 @@
+{
+  "package": "UIL",
+  "note": "Round 21 UIL ratchet for the four loading rules (inline-spinner, page-local-pulse, text-only-loading, page-layout-in-page). Part A started every entry at the base tree's count; part B lowered each in the change that fixed it. What remains are the permanent floors of SPEC 6.11: the time range picker's two Live dots and the terminal timeline marker (live markers), the pending window caption in Human vs AI, the header counts of Campaigns, Cases and Sources, the hidden case title, and the Overview's pending caption and switcher value. The RuleEditor and StartRunbookDialog entries went at the wave 1 merge, once RBT's rewrite (RBT-D13) was in the tree.",
+  "entries": [
+    {
+      "rule": "page-local-pulse",
+      "file": "soc/components/TimeRangePicker.tsx",
+      "max": 2
+    },
+    {
+      "rule": "page-local-pulse",
+      "file": "soc/pages/casedetail/StageTimeline.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/components/HumanVsAiCard.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/Campaigns.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/CaseDetail.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/Cases.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/Overview.tsx",
+      "max": 2
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/Sources.tsx",
+      "max": 1
+    }
+  ]
+}

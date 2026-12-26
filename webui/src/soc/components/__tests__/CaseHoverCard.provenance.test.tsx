@@ -3,7 +3,8 @@
  *
  * The hover preview must tell the SAME provenance story as the Cases list / CaseDetail:
  *   - a SEVERITY chip carries a per-case ProvenanceTag (SIEM-asserted vs code-derived),
- *   - a self-hiding "Auto-closed by AI" badge appears only when the AI auto-closed it.
+ *   - an automatic close reads its outcome words ("Auto-closed as false positive") only when
+ *     the AI auto-closed it (Round 21, UIG1: words in place of the "Auto-closed by AI" chip).
  *
  * Radix HoverCard portals its content and only mounts it when OPEN, so we mock the
  * primitive to render the content unconditionally (same approach as
@@ -50,8 +51,9 @@ describe('CaseHoverCard provenance + auto-closed (#12)', () => {
         <span>trigger</span>
       </CaseHoverCard>,
     );
-    // The severity chip renders its band label...
-    expect(screen.getByText('High')).toBeInTheDocument();
+    // The severity word renders its band label (Round 21: the risk figure beside it says
+    // "Risk 60 High" too, so the severity is found by its own attribute)...
+    expect(document.querySelector('[data-severity="high"]')).toHaveTextContent('High');
     // ...and its provenance flips to `source` (SIEM-asserted).
     const tag = document.querySelector('[data-provenance="source"]');
     expect(tag).not.toBeNull();
@@ -69,29 +71,33 @@ describe('CaseHoverCard provenance + auto-closed (#12)', () => {
     expect(document.querySelector('[data-provenance="source"]')).toBeNull();
   });
 
-  it('renders "Auto-closed by AI" only when the AI auto-closed the case', () => {
+  it('reads the automatic close as its outcome words only when the AI auto-closed the case', () => {
     render(
       <CaseHoverCard case={mk({ status: 'closed', decision_by: 'agent' })}>
         <span>trigger</span>
       </CaseHoverCard>,
     );
-    expect(screen.getByText('Auto-closed by AI')).toBeInTheDocument();
+    const outcome = screen.getByTestId('case-outcome');
+    expect(outcome).toHaveAttribute('data-outcome-source', 'agent_auto');
+    expect(outcome).toHaveTextContent(/^Auto-closed/);
+    expect(screen.queryByText('Auto-closed by AI')).toBeNull();
   });
 
-  it('hides the auto-closed badge for an analyst-closed / open case', () => {
+  it('shows no automatic close for an analyst-closed or open case', () => {
     const { rerender } = render(
       <CaseHoverCard case={mk({ status: 'closed', decision_by: 'analyst' })}>
         <span>trigger</span>
       </CaseHoverCard>,
     );
-    expect(screen.queryByText('Auto-closed by AI')).toBeNull();
+    expect(screen.queryByText(/^Auto-closed/)).toBeNull();
 
     rerender(
       <CaseHoverCard case={mk({ status: 'open', decision_by: 'agent' })}>
         <span>trigger</span>
       </CaseHoverCard>,
     );
-    expect(screen.queryByText('Auto-closed by AI')).toBeNull();
+    expect(screen.queryByText(/^Auto-closed/)).toBeNull();
+    expect(screen.queryByTestId('case-outcome')).toBeNull();
   });
 });
 

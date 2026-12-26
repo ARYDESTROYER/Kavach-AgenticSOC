@@ -197,9 +197,9 @@ def demo_trial_runbook(now: datetime) -> Any:
 class DemoRunbookLibraryView:
     """The runbook library as the active Demo stack shows it: the real library plus the
     Demo runbooks the stack holds in memory (critique 5). Reads only: ``get``,
-    ``require``, ``list_rows``, ``read_index``, ``published_catalog`` and ``count``
-    add the Demo runbooks; every other attribute is the real library's (its writes
-    refuse in Demo Mode, ``409 runbook_demo_readonly``)."""
+    ``require``, ``list_rows``, ``read_index``, ``published_catalog``, ``count`` and
+    (Round 21) ``manual_catalog`` add the Demo runbooks; every other attribute is the
+    real library's (its writes refuse in Demo Mode, ``409 runbook_demo_readonly``)."""
 
     def __init__(self, real: Any, extra: Mapping[str, Any],
                  display_only: frozenset[str] = DEMO_DISPLAY_ONLY) -> None:
@@ -259,6 +259,20 @@ class DemoRunbookLibraryView:
             for rid, r in self._extra.items() if r.runbook.live is not None and rid not in self._display_only
         )
         return published + extra
+
+    async def manual_catalog(self) -> tuple[Any, ...]:
+        """Round 21 (RBT-D9): the display-only Demo runbooks that have a live version,
+        sorted by id, as ``PublishedRunbook`` records. They are started by hand on Demo
+        cases only: ``runbook_runs.load_catalog`` adds them to ``RunbookCatalog.manual``,
+        never to the published catalog, so they never match, guide, replace a built-in
+        or enter the AI suggestion pool. Read only."""
+        from ..stores.runbook_library import PublishedRunbook
+
+        return tuple(
+            PublishedRunbook(runbook=r.runbook, live=r.runbook.live, revision=r.revision)
+            for rid, r in sorted(self._extra.items())
+            if rid in self._display_only and r.runbook.live is not None
+        )
 
 
 # --------------------------------------------------------------------------- #
@@ -667,13 +681,18 @@ def demo_runbooks(now: datetime) -> dict[str, Any]:
     }
 
 
-def demo_trial_meta(*, seed: int, now: datetime, content_hash: str) -> RunbookTrialMeta:
+def demo_trial_meta(*, seed: int, now: datetime, content_hash: str,
+                    selection_method: str | None = "rules") -> RunbookTrialMeta:
+    """The Demo trial's metadata. Round 21 (R21-RBS 5.8): ``selection_method`` is the Demo
+    settings' method when it is seeded; a method held later in the Demo run never ends it
+    (``runbook_trial_running.method_in_force`` reads no method while Demo Mode is on)."""
     started = now - timedelta(days=DEMO_TRIAL_DAYS)
     digest = hashlib.sha256(f"demo-trial-id:{seed}".encode("utf-8")).hexdigest()
     return RunbookTrialMeta(
         trial_id=f"trial-{digest[:12]}", runbook_id=DEMO_TRIAL_RUNBOOK_ID, version=1,
         content_hash=content_hash, started_at=_iso(started), started_by=DEMO_TRIAL_STARTER,
         settings=RunbookTrialSettings(max_cases_per_day=DEMO_TRIAL_MAX_CASES_PER_DAY),
+        selection_method=selection_method,  # type: ignore[arg-type]
     )
 
 
@@ -699,7 +718,10 @@ async def seed_demo_runbook_trial(
     try:
         now = datetime.fromtimestamp(now_millis / 1000, tz=timezone.utc)
         version = record.runbook.in_review
-        meta = demo_trial_meta(seed=seed, now=now, content_hash=stored_hash(version))
+        from .runbook_select import context_from_prefs
+
+        meta = demo_trial_meta(seed=seed, now=now, content_hash=stored_hash(version),
+                               selection_method=context_from_prefs(prefs).effective_method)
         started = _parse(meta.started_at) or now
         cases = list(cases)
         by_id = {str(c.case_id): c for c in cases}

@@ -7,7 +7,7 @@
  * Add your first source), so the footer's forward button and the list's Add source are
  * secondary there. Every other step keeps the footer's forward button as its one primary.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -111,6 +111,12 @@ async function openStep(name: RegExp, heading: RegExp) {
   await screen.findByRole('heading', { level: 1, name: heading });
   return { user };
 }
+
+// I35: the Wizard's later stages are a lazy chunk. Load it once before the file, so a case's first
+// render never waits on a cold chunk that finishes loading after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/pages/wizard/RuntimeReviewSteps');
+});
 
 describe('Wizard: one filled primary action per step (Round 20 REL)', () => {
   beforeEach(() => {

@@ -48,7 +48,7 @@ export type HealthRestriction =
   | 'audit'
   | 'runtime_versions';
 
-/** The 45 checks of HEALTH SPEC 4.8.2, in catalogue order. */
+/** The 46 checks of HEALTH SPEC 4.8.2 (Round 21 FIX-D13 appends `steps_skipped`), in catalogue order. */
 export type HealthCheckId =
   | 'store_unreachable'
   | 'schema_migration_failed'
@@ -94,7 +94,8 @@ export type HealthCheckId =
   | 'jobs_failed'
   | 'build_unstamped'
   | 'breaker_open'
-  | 'source_reads_refused';
+  | 'source_reads_refused'
+  | 'steps_skipped';
 
 /** A check's link: a Health anchor or a page the viewer can open (HEALTH SPEC 4.8.1). */
 export type HealthLink =

@@ -28,6 +28,7 @@ import { useElementWidth } from '@/soc/hooks/useElementWidth';
 
 import { nextStep, numberedSteps, phaseCounts, phaseTabName, runProgress, type NumberedStep } from '@/soc/runbooks/run/model';
 import { PHASE_LABEL } from '@/soc/runbooks/shared/labels';
+import { PEOPLE_ONLY_CHIP, selectionOfReason, summaryChip } from '@/soc/runbooks/selection/case-line';
 
 import { HATCH_MUTED, SrList, TRACK } from './parts';
 import { SummaryLink, SummaryModule } from './SummaryModule';
@@ -126,6 +127,9 @@ export function ResponseModule({ run, open, onOpenStep, className }: ResponseMod
   const total = progress.total;
   const finished = progress.done + progress.not_applicable;
   const title = (run.title || '').trim();
+  // Round 21 (R21-RBS 8.5, RBS-D22): the method chip, only for a run another method chose or
+  // one attached for people only; Rules and older runs show none.
+  const chip = run.attached_by === 'rule' ? summaryChip(selectionOfReason(run.attached_reason)) : null;
   const cells = total <= CELLS_MAX;
   const [stripEl, setStripEl] = React.useState<HTMLDivElement | null>(null);
   const stripWidth = useElementWidth(stripEl);
@@ -165,9 +169,21 @@ export function ResponseModule({ run, open, onOpenStep, className }: ResponseMod
       className={className}
     >
       {title ? (
-        // Published runbook text: plain text, cut with the whole name in its title.
-        <p className="-mt-1 mb-2 truncate text-xs text-muted-foreground" title={title} data-summary-value="quoted" data-testid="summary-response-runbook">
-          {title}
+        <p className="-mt-1 mb-2 flex min-w-0 items-center gap-2" data-testid="summary-response-runbook-row">
+          {/* Published runbook text: plain text, cut with the whole name in its title. */}
+          <span className="min-w-0 truncate text-xs text-muted-foreground" title={title} data-summary-value="quoted" data-testid="summary-response-runbook">
+            {title}
+          </span>
+          {chip ? (
+            <span
+              className="shrink-0 rounded-sm border border-border px-1.5 py-0.5 text-xs leading-none text-foreground"
+              data-testid="summary-response-method"
+            >
+              {/* A screen reader hears what the chip is about (review RBS-X16). */}
+              <span className="sr-only">{chip === PEOPLE_ONLY_CHIP ? 'Attached ' : 'Chosen by '}</span>
+              {chip}
+            </span>
+          ) : null}
         </p>
       ) : null}
       <p className="flex items-baseline gap-2" data-testid="summary-response-progress">

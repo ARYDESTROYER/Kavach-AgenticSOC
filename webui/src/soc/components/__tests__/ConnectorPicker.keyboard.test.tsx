@@ -2,6 +2,8 @@
  * Round 19 SRC fix (SRC-X16): the connector cards are one tab stop with arrow keys inside,
  * ArrowDown in Search moves to the first match and Enter there chooses it, each card has a
  * one-line description, and OpenSearch and Wazuh say this backend does not read them yet.
+ * Round 21 (SRC part 2): a card shows the first sentence of its description in full (up to
+ * three lines), and "Not read by this backend yet" comes from the manifest's `read_support`.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,9 +14,9 @@ import { ConnectorPicker, oneLine } from '../ConnectorPicker';
 const connectors = [
   { source_type: 'elasticsearch', display_name: 'Elasticsearch / ELK', category: 'siem', ingest_modes: ['pull'],
     description: 'Poll a read-only Elasticsearch index pattern. Uses the read-only key.' },
-  { source_type: 'opensearch', display_name: 'OpenSearch', category: 'siem', ingest_modes: ['pull'],
+  { source_type: 'opensearch', display_name: 'OpenSearch', category: 'siem', ingest_modes: ['pull'], read_support: 'not_yet',
     description: 'Poll a read-only OpenSearch index pattern (the security plugin). The OpenSearch search API is compatible with the Elasticsearch 7.10 query DSL this suite emits.' },
-  { source_type: 'wazuh', display_name: 'Wazuh indexer', category: 'edr_xdr', ingest_modes: ['pull'], description: 'Wazuh alerts.' },
+  { source_type: 'wazuh', display_name: 'Wazuh indexer', category: 'edr_xdr', ingest_modes: ['pull'], read_support: 'not_yet', description: 'Wazuh alerts.' },
   { source_type: 'webhook', display_name: 'Generic Webhook', category: 'transport', ingest_modes: ['push_http'], description: 'Receive JSON.' },
 ] as unknown as ConnectorManifest[];
 
@@ -47,7 +49,8 @@ describe('ConnectorPicker keyboard and copy', () => {
 
   it('gives each card one line and marks the connectors this backend does not read yet', () => {
     render(<ConnectorPicker connectors={connectors} onSelect={vi.fn()} />);
-    expect(screen.getByText('Poll a read-only OpenSearch index pattern')).toBeInTheDocument();
+    // The card drops a parenthetical aside (SRC2 X7); the detail keeps the full description.
+    expect(screen.getByText('Poll a read-only OpenSearch index pattern.')).toBeInTheDocument();
     expect(screen.getAllByText('Not read by this backend yet')).toHaveLength(2);
     expect(oneLine('', 'webhook')).toBe('webhook');
     expect(oneLine('x '.repeat(80), 'f').length).toBeLessThanOrEqual(93);

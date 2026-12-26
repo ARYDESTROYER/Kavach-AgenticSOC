@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import socketserver
 import stat
+import sys
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -17,6 +18,9 @@ from .service import ServiceError, UpdateService
 
 JOB_PATH = re.compile(r"^/v1/jobs/([A-Za-z0-9-]{1,80})(?:/(cancel|rollback|receipt))?$")
 MAX_TERMINAL_JOBS = 64
+#: The ways a client that hung up ends a reply or a kept-alive connection. Every job
+#: transition is durable, so a reply with nowhere to go loses nothing.
+_DISCONNECTS = (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)
 
 
 def terminal_page(service: UpdateService, limit: int) -> dict[str, Any]:
@@ -80,6 +84,14 @@ class UnixHTTPServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer)
     daemon_threads = True
     allow_reuse_address = True
 
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        # A client that resets a kept-alive connection ends it while the handler reads
+        # the next request line, outside any reply; that is not an error worth a
+        # traceback. Anything else keeps the default report.
+        if isinstance(sys.exc_info()[1], _DISCONNECTS):
+            return
+        super().handle_error(request, client_address)
+
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "AgenticSOCUpdater/1"
@@ -96,13 +108,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def _json(self, status: int, value: Any) -> None:
         payload = json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(payload)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.end_headers()
-        self.wfile.write(payload)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(payload)
+        except _DISCONNECTS:
+            # The backend's bounded-timeout client hung up; every job transition is
+            # durable, so the reply has nowhere to go and nothing is lost.
+            self.close_connection = True
 
     def _body(self) -> dict[str, Any]:
         try:

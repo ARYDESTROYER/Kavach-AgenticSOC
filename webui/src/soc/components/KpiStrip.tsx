@@ -26,7 +26,9 @@ import * as React from 'react';
 
 import { Panel } from '@/design-system/panel';
 import { cn } from '@/lib/cn';
+import { Button } from '@/ui/button';
 
+import { PHONE_STRIP_HIDE, PHONE_STRIP_TILES, SHOW_ALL_FIGURES, SHOW_FEWER_FIGURES } from './kpi-strip-phone';
 import { createKpiStepStore, KpiStripContext, KpiTileGrid, type KpiStripContextValue } from './KpiTile';
 
 export type KpiStripDensity = KpiStripContextValue['density'];
@@ -42,7 +44,21 @@ export interface KpiStripProps {
   className?: string;
   /** Classes for the tile grid inside the panel. */
   gridClassName?: string;
+  /**
+   * Round 21 (UIL L5, UIL-D9): the strip's first load. The group is busy and says "Loading
+   * figures" once to a screen reader, silent for its first 200ms like the ring, so a fast
+   * load says nothing. Pair it with `KpiTile loading` on each tile.
+   */
+  loading?: boolean;
+  /**
+   * Round 21 (UIG2-D11): below 640px a strip of more than four tiles shows its first four and
+   * a "Show all figures (n)" button; pressing a hidden tile (a filter toggle) opens the strip.
+   * Default true. A status strip that must never hide a failing part passes `false`.
+   */
+  phoneCollapse?: boolean;
   'data-testid'?: string;
+  /** A guided tour anchor (`<area>.<name>`, Round 21 TOUR-D24), set on the strip's panel. */
+  'data-tour'?: string;
 }
 
 /**
@@ -55,30 +71,88 @@ export function KpiStrip({
   children,
   className,
   gridClassName,
+  loading = false,
+  phoneCollapse = true,
   'data-testid': testId,
+  'data-tour': tour,
 }: KpiStripProps) {
   const tiles = React.Children.toArray(children).filter(Boolean);
+  const collapsible = phoneCollapse && tiles.length > PHONE_STRIP_TILES;
+  const [open, setOpen] = React.useState(false);
+  const gridId = React.useId();
+  const gridRef = React.useRef<HTMLDivElement | null>(null);
+  // A pressed tile the collapse would hide (a filter the viewer chose) opens the strip
+  // before paint, so the active filter is never out of sight and nothing shifts.
+  const pressedHidden = React.useRef(false);
+  React.useLayoutEffect(() => {
+    if (!collapsible) return;
+    const grid = gridRef.current;
+    if (!grid) return;
+    const hiddenPressed = Array.from(grid.children)
+      .slice(PHONE_STRIP_TILES)
+      .some((child) => child.matches('[aria-pressed="true"]') || child.querySelector('[aria-pressed="true"]'));
+    // Only a change to "a hidden tile is pressed" opens it, so Show fewer figures still closes
+    // the strip until the next press.
+    if (hiddenPressed && !pressedHidden.current) setOpen(true);
+    pressedHidden.current = hiddenPressed;
+    // A tile's pressed state changes only when the page renders new children.
+  }, [collapsible, children]);
   // Round 19 (UIF): one numeral size per strip. Each tile reports the step it needs to a
   // store the strip owns; a tile shows the largest step (the smallest size) reported for its
   // scale, so the headline never reads smaller than its neighbours.
   const [steps] = React.useState(createKpiStepStore);
   const context = React.useMemo<KpiStripContextValue>(() => ({ density, steps }), [density, steps]);
-  return (
+  const strip = (
     <KpiStripContext.Provider value={context}>
       <Panel
         as="div"
         padding="none"
         role="group"
         aria-label={label}
+        aria-busy={loading || undefined}
         data-kpi-strip={density}
         data-testid={testId}
+        data-tour={tour}
         className={cn(className)}
       >
-        <KpiTileGrid count={tiles.length} surface="panel" className={gridClassName}>
+        {loading ? (
+          <span className="sr-only loading-reveal" role="status" data-loading-status="">
+            Loading figures
+          </span>
+        ) : null}
+        <KpiTileGrid
+          ref={gridRef}
+          id={collapsible ? gridId : undefined}
+          count={tiles.length}
+          surface="panel"
+          className={cn(collapsible && !open && PHONE_STRIP_HIDE, gridClassName)}
+        >
           {tiles}
         </KpiTileGrid>
       </Panel>
     </KpiStripContext.Provider>
+  );
+  if (!collapsible) return strip;
+  // The panel grid draws only the rule above and before each cell and hangs the first row's
+  // and first column's outside its clip, so the hidden cells leave no stray rule and the four
+  // shown form two closed rows.
+  return (
+    <div data-kpi-strip-wrap="">
+      {strip}
+      {/* Below 640px only: a normal tab stop after the strip; not remembered. */}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="mt-2 w-full sm:hidden"
+        aria-expanded={open}
+        aria-controls={gridId}
+        data-kpi-strip-more=""
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? SHOW_FEWER_FIGURES : SHOW_ALL_FIGURES(tiles.length)}
+      </Button>
+    </div>
   );
 }
 

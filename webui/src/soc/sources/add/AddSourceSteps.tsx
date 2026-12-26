@@ -11,18 +11,28 @@
  *
  * One atomic save; a 422 refusal returns to Connect with the server's findings and nothing
  * saved. Every server string is plain text (#9).
+ *
+ * Round 21 (SRC SPEC 6.2): the first step also lists vendor presets. Choosing one fills the
+ * draft from the preset (every value visible and editable before the save, SRC-D1), opens
+ * Connect or Configure with "Started from the {name} preset" and the sender's steps, adds the
+ * push role control, the syslog port line and the sample preview, and the Review rows. A save
+ * the server refuses for a preset key returns to the step that holds the key.
  */
 import * as React from 'react';
-import { ArrowLeft, ArrowRight, Copy, Radio, Save, Send } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Copy, ExternalLink, Radio, Save, Send } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
 import { parsePreview, runSourceTestGroup, sourceRefusal } from '@/lib/api-sources';
 import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
-import type { ConnectorManifest, SourceInstance } from '@/lib/types';
+import { docsArticleUrl } from '@/lib/docs-url';
+import { CONSOLE_RELEASE_IDENTITY } from '@/lib/release';
+import type { ConnectorManifest, ConnectorPreset, SourceInstance } from '@/lib/types';
 import type { ReceiverParseResult } from '@/lib/types-sources';
-import { LoadingGlyph } from '@/design-system/loading';
+import { LoadingGlyph, LoadingState } from '@/design-system/loading';
+import { Callout } from '@/design-system/callout';
+import { useTimeFormat } from '@/soc/appearance';
 import { CodeBlock } from '@/soc/components/CodeBlock';
 import { Alert, AlertDescription, AlertTitle } from '@/ui/alert';
 import { Button } from '@/ui/button';
@@ -45,20 +55,26 @@ import {
   MAPPING_KEYS,
   MAPPING_LABEL,
   newSourceId,
+  syslogListener,
+  syslogPortProblem,
   type FeedRole,
   type MappingKey,
   type SourceDraft,
 } from '../draft';
+import { applyPreset, evidenceFieldsSentence, plainDraft, presetById, serverHasPresets } from '../presets';
 import { saveDraft } from '../save';
 import { ConnectionSection, ingestAddress } from '../sections/ConnectionSection';
 import { FeedsSection, FEEDS_INTRO, type PatternCheckResult } from '../sections/FeedsSection';
 import { applyMappingSuggestions, FieldMappingSection } from '../sections/FieldMappingSection';
 import { fieldHintsFrom } from '../sections/hints';
 import { SeveritySection } from '../sections/OtherSections';
+import { pushRole, PushRoleSection } from '../sections/PushRoleSection';
 import { SectionLevelContext } from '../sections/SectionShell';
 import { TestPanel, useTestSession } from '../test/TestPanel';
 import { runOverall, type TestRunState } from '../test/useSourceTestRun';
 import { ConnectorPicker } from '@/soc/components/ConnectorPicker';
+import { ParsedEventItem, parsedSummary, ParsePreviewPanel } from './ParsePreviewPanel';
+import { PresetSetup } from './PresetSetup';
 
 type PullStep = 'choose' | 'connect' | 'test' | 'data' | 'map' | 'review';
 type PushStep = 'choose' | 'configure' | 'mapping' | 'review' | 'delivery';
@@ -94,6 +110,10 @@ export interface AddSourceStepsProps {
   onDirtyChange?: (dirty: boolean) => void;
   /** The step heading level (the sheet uses h2, the wizard h3). */
   headingLevel?: 2 | 3;
+  /** Round 21: the saved sources, so two syslog sources never take one port (SRC-D6). */
+  sources?: SourceInstance[];
+  /** `events_routing.mode`, so the Events help says how this deployment routes (absent: signal). */
+  routingMode?: string | null;
 }
 
 function alertShareWhy(state: TestRunState, feedId: string, role: FeedRole): string | null {
@@ -106,7 +126,42 @@ function alertShareWhy(state: TestRunState, feedId: string, role: FeedRole): str
   return `Suggested: ${word}, because ${pct}% of documents are event.kind: alert.`;
 }
 
-export function AddSourceSteps({ connectors, existingIds, existing, defaultPrimary, onSaved, onDirtyChange, headingLevel = 2 }: AddSourceStepsProps) {
+/**
+ * SRC-D6, section 10: a syslog source receives nothing until the backend publishes its port,
+ * which a Compose override does (the frozen base publishes none of the preset ports).
+ */
+export function PublishPortLine({ draft, manifest }: { draft: SourceDraft; manifest: ConnectorManifest }) {
+  if (manifest.source_type !== 'syslog') return null;
+  const listener = syslogListener(draft.config, manifest);
+  return (
+    <p className="text-sm text-foreground" data-testid="publish-port-line">
+      Senders reach this source only once the Agentic SOC backend publishes {listener.socket === 'udp' ? 'UDP' : 'TCP'} port{' '}
+      {listener.port}.{' '}
+      <a
+        href={docsArticleUrl('sources/http-syslog/#publish-the-port', CONSOLE_RELEASE_IDENTITY.version)}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        How to publish the port
+        <ExternalLink className="size-3.5" aria-hidden />
+        <span className="sr-only">(opens in a new tab)</span>
+      </a>
+    </p>
+  );
+}
+
+export function AddSourceSteps({
+  connectors,
+  existingIds,
+  existing,
+  defaultPrimary,
+  onSaved,
+  onDirtyChange,
+  headingLevel = 2,
+  sources,
+  routingMode,
+}: AddSourceStepsProps) {
   const initialManifest = existing ? connectors.find((c) => c.source_type === existing.source_type) ?? null : null;
   const [manifest, setManifest] = React.useState<ConnectorManifest | null>(initialManifest);
   const [draft, setDraftState] = React.useState<SourceDraft | null>(() =>
@@ -123,7 +178,16 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
   const [savedResponse, setSavedResponse] = React.useState<{ sources?: SourceInstance[] }>({});
   const [deploymentAvailable, setDeploymentAvailable] = React.useState(false);
   const [runState, setRunState] = React.useState<TestRunState | null>(null);
+  // Round 21: the preset a new source started from (a saved source shows its own, closed).
+  const [preset, setPreset] = React.useState<ConnectorPreset | null>(() =>
+    existing ? presetById(connectors, existing.source_type, existing.config?.preset_id) : null,
+  );
+  const [presetError, setPresetError] = React.useState<string | null>(null);
+  const [recordsError, setRecordsError] = React.useState<string | null>(null);
+  const [mapError, setMapError] = React.useState<string | null>(null);
   const headingRef = React.useRef<HTMLHeadingElement>(null);
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  const sendCeiling = serverHasPresets(connectors);
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
 
   const pull = manifestIsPull(manifest, existing ?? undefined);
@@ -159,18 +223,43 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
     headingRef.current?.focus();
   }, [step]);
 
-  const choose = (m: ConnectorManifest) => {
-    const fresh = draftFrom(m, null);
-    const next = { ...fresh, id: newSourceId(m.display_name), isPrimary: Boolean(defaultPrimary) && manifestIsPull(m) };
+  const start = (m: ConnectorManifest, next: SourceDraft, chosen: ConnectorPreset | null) => {
     initialKey.current = draftKey(next);
     setManifest(m);
     setDraftState(next);
+    setPreset(chosen);
     setIdEdited(false);
     setShowValidation(false);
     setRefusal(null);
     setFailure(null);
+    setPresetError(null);
+    setRecordsError(null);
+    setMapError(null);
     setStep(manifestIsPull(m) ? 'connect' : 'configure');
   };
+  const choose = (m: ConnectorManifest) => {
+    const fresh = draftFrom(m, null);
+    start(m, { ...fresh, id: newSourceId(m.display_name), isPrimary: Boolean(defaultPrimary) && manifestIsPull(m) }, null);
+  };
+  // Round 21 (SRC-D1): the preset's seeds go into the draft, where the person sees them all.
+  const choosePreset = (p: ConnectorPreset, m: ConnectorManifest) => {
+    const fresh = { ...draftFrom(m, null), isPrimary: Boolean(defaultPrimary) && manifestIsPull(m) };
+    start(m, { ...applyPreset(fresh, p, m), id: newSourceId(p.name) }, p);
+  };
+  // "Use the plain connector instead": the bare connector, the id kept.
+  const usePlain = () => {
+    if (!manifest || !draft || !preset) return;
+    setDraftState(plainDraft(draft, preset, manifest));
+    setPreset(null);
+    // The button leaves with its callout: focus goes to the step heading, not the sheet (SRC2 X6).
+    window.requestAnimationFrame(() => headingRef.current?.focus());
+  };
+
+  // A refused records list field takes focus where the person fixes it (SRC SPEC 6.2).
+  React.useEffect(() => {
+    if (!recordsError || (step !== 'connect' && step !== 'configure')) return;
+    rootRef.current?.querySelector<HTMLElement>('[id$="-records_path"]')?.focus();
+  }, [recordsError, step]);
 
   // The draft test (the Test step, Check pattern and Test again).
   const testTarget = React.useMemo(() => {
@@ -215,11 +304,15 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
     const st = session.controller.state;
     let next = applySuggestions(draft, st.suggestions);
     if (!next.feeds.length) {
-      const role = (st.suggestions?.roles?.[''] as FeedRole | undefined) ?? null;
+      const tested = (st.suggestions?.roles?.[''] as FeedRole | undefined) ?? null;
+      // Round 21: with no suggestion from the test, a pull preset's role is pre-selected.
+      const fromPreset = !tested && preset && manifestIsPull(manifest) ? (preset.role as FeedRole) : null;
+      const role = tested ?? fromPreset;
       const feed = emptyFeed(next.pattern.trim(), role);
+      const why = tested ? alertShareWhy(st, '', tested) : fromPreset && preset ? `Suggested by the ${preset.name} preset.` : null;
       next = {
         ...next,
-        feeds: [{ ...feed, suggested: role, suggestedWhy: role ? alertShareWhy(st, '', role) : null }],
+        feeds: [{ ...feed, suggested: role, suggestedWhy: why }],
       };
     }
     setDraftState(next);
@@ -230,7 +323,10 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
     if (!manifest || !draft) return;
     setFailure(null);
     setRefusal(null);
-    const problems = draftProblems(draft, manifest, existing?.configured_secrets ?? [], existing?.config);
+    setPresetError(null);
+    setRecordsError(null);
+    setMapError(null);
+    const problems = draftProblems(draft, manifest, existing?.configured_secrets ?? [], existing?.config, sources);
     if (problems.length) {
       setShowValidation(true);
       return;
@@ -257,6 +353,16 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
         setStep(pull ? 'connect' : 'configure');
       } else if (r?.code === 'source_changed') {
         setFailure('Someone changed this source after you opened it. Close this and open it again.');
+      } else if (r?.code === 'source_preset_unknown') {
+        // The catalogue's error line (SRC SPEC 6.2): choose again.
+        setPresetError(r.message);
+        setStep('choose');
+      } else if (r?.code === 'source_records_path_invalid') {
+        setRecordsError(r.message);
+        setStep(pull ? 'connect' : 'configure');
+      } else if (r?.code === 'source_severity_map_invalid') {
+        setMapError(r.message);
+        setStep(pull ? 'map' : 'mapping');
       } else {
         setFailure(r?.message ?? (error instanceof Error ? error.message : 'The source could not be saved.'));
       }
@@ -266,11 +372,12 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
   };
 
   if (!connectors.length) {
-    return <p className="text-sm text-muted-foreground">Loading the connector catalogue</p>;
+    return <LoadingState layout="panel" shape="rows" shapeRows={6} label="Loading the connector catalogue" />;
   }
 
   const stepName = steps[index]?.name ?? '';
-  const problems = manifest && draft ? draftProblems(draft, manifest, existing?.configured_secrets ?? [], existing?.config) : [];
+  const problems = manifest && draft ? draftProblems(draft, manifest, existing?.configured_secrets ?? [], existing?.config, sources) : [];
+  const portProblem = manifest && draft ? syslogPortProblem(draft, manifest, sources) : null;
   const idTaken = Boolean(draft && !existing && existingIds.includes(draft.id));
   const idInvalid = Boolean(draft && !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(draft.id));
 
@@ -286,15 +393,20 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
   const overall = runState && testDone ? runOverall(runState, false) : null;
   const d9 = Boolean(runState?.stopReason?.includes(TOO_POWERFUL));
   if (step === 'connect' || step === 'configure') {
-    const blocked = !draft || idTaken || idInvalid || !draft.displayName.trim();
+    const blocked = !draft || idTaken || idInvalid || !draft.displayName.trim() || Boolean(portProblem);
+    // A blocked step says where: a taken port moves focus to the Port field, whose error is read out.
+    const stop = () => {
+      setShowValidation(true);
+      if (portProblem) rootRef.current?.querySelector<HTMLElement>('[data-field-key="port"] input')?.focus();
+    };
     primary =
       step === 'connect' ? (
-        <Button type="button" onClick={() => (blocked ? setShowValidation(true) : setStep('test'))}>
+        <Button type="button" onClick={() => (blocked ? stop() : setStep('test'))}>
           Test connection
           <ArrowRight className="size-4" aria-hidden />
         </Button>
       ) : (
-        <Button type="button" onClick={() => (blocked ? setShowValidation(true) : setStep('mapping'))}>
+        <Button type="button" onClick={() => (blocked ? stop() : setStep('mapping'))}>
           Continue
           <ArrowRight className="size-4" aria-hidden />
         </Button>
@@ -383,7 +495,10 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {manifest ? (
-          <ol className="hidden w-56 shrink-0 space-y-1 border-r border-border p-4 lg:block" aria-label="Steps">
+          // Round 21 (KGD review KX-6): nested under a host's own steps (the setup wizard,
+          // heading level 3), the flow names its step in line and leaves its rail out, so its
+          // form keeps the width a key guide's picture viewer needs (KGD-D14).
+          <ol className={cn('hidden w-56 shrink-0 space-y-1 border-r border-border p-4', headingLevel === 2 && 'lg:block')} aria-label="Steps">
             {steps.map((s, i) => (
               <li
                 key={s.id}
@@ -398,12 +513,12 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
             ))}
           </ol>
         ) : null}
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
+        <div ref={rootRef} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
           <div className="space-y-1">
             {manifest ? (
               <p className="text-xs text-muted-foreground">
                 Step {index + 1} of {steps.length}
-                <span className="lg:hidden">: {stepName}</span>
+                <span className={headingLevel === 2 ? 'lg:hidden' : undefined}>: {stepName}</span>
               </p>
             ) : null}
             <Heading ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-foreground focus-visible:outline-none">
@@ -430,10 +545,32 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
             </Alert>
           ) : null}
 
-          {step === 'choose' ? <ConnectorPicker connectors={connectors} onSelect={choose} /> : null}
+          {step === 'choose' ? (
+            <div className="space-y-4">
+              {presetError ? (
+                <Callout intent="error" title="That preset could not be used.">
+                  {presetError}
+                </Callout>
+              ) : null}
+              <ConnectorPicker
+                connectors={connectors}
+                onSelect={choose}
+                onSelectPreset={choosePreset}
+                headingLevel={headingLevel === 2 ? 3 : 4}
+              />
+            </div>
+          ) : null}
 
           {(step === 'connect' || step === 'configure') && manifest && draft ? (
             <div className="space-y-5">
+              {preset ? (
+                <PresetSetup
+                  preset={preset}
+                  saved={Boolean(existing)}
+                  onPlain={existing ? undefined : usePlain}
+                  headingLevel={headingLevel === 2 ? 3 : 4}
+                />
+              ) : null}
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="add-name">Display name</Label>
@@ -479,7 +616,16 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
                 showValidation={showValidation}
                 deploymentAvailable={deploymentAvailable && manifestIsElasticFamily(manifest)}
                 savedId={existing?.id ?? null}
+                // SRC-D6: the taken port is said under the Port field, which it marks invalid.
+                fieldErrors={portProblem ? { port: portProblem.sentence } : undefined}
               />
+              {recordsError ? (
+                <Callout intent="error" title="Records list field">
+                  {recordsError}
+                </Callout>
+              ) : null}
+              <PublishPortLine draft={draft} manifest={manifest} />
+              {!pull ? <PushRoleSection draft={draft} onChange={setDraft} routingMode={routingMode} /> : null}
               {pull ? (
                 <div className="space-y-1.5">
                   <Label htmlFor="add-pattern">Index pattern to test</Label>
@@ -528,7 +674,14 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
           {step === 'data' && draft ? (
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">{FEEDS_INTRO}. Each feed needs a role.</p>
-              <FeedsSection draft={draft} onChange={setDraft} showValidation={showValidation} onCheckPattern={checkPattern} bare />
+              <FeedsSection
+                draft={draft}
+                onChange={setDraft}
+                showValidation={showValidation}
+                routingMode={routingMode}
+                onCheckPattern={checkPattern}
+                bare
+              />
             </div>
           ) : null}
 
@@ -545,15 +698,44 @@ export function AddSourceSteps({ connectors, existingIds, existing, defaultPrima
                 bare
                 push={!pull}
               />
-              <SeveritySection draft={draft} onChange={setDraft} suggested={session.controller.state.suggestions?.severity_scale_max ?? null} />
+              <SeveritySection
+                draft={draft}
+                onChange={setDraft}
+                suggested={session.controller.state.suggestions?.severity_scale_max ?? null}
+                push={!pull}
+                mapError={mapError}
+              />
+              {step === 'mapping' ? (
+                <ParsePreviewPanel
+                  manifest={manifest}
+                  draft={draft}
+                  preset={preset}
+                  sendCeiling={sendCeiling}
+                  headingLevel={headingLevel === 2 ? 3 : 4}
+                  onUseSuggestions={(suggestions) => {
+                    const { draft: next, filled } = applyMappingSuggestions(draft, suggestions);
+                    setDraftState(next);
+                    toast.success(filled.length ? `Filled ${filled.length} mappings.` : 'No empty mapping matched this payload.');
+                  }}
+                />
+              ) : null}
             </div>
           ) : null}
 
           {step === 'review' && draft && manifest ? (
-            <ReviewStep draft={draft} manifest={manifest} runState={runState} forceDisabled={forceDisabled} problems={showValidation ? problems.map((p) => p.sentence) : []} />
+            <ReviewStep
+              draft={draft}
+              manifest={manifest}
+              runState={runState}
+              forceDisabled={forceDisabled}
+              problems={showValidation ? problems.map((p) => p.sentence) : []}
+              preset={existing ? null : preset}
+            />
           ) : null}
 
-          {step === 'delivery' && savedId && manifest && draft ? <DeliveryStep sourceId={savedId} manifest={manifest} draft={draft} setDraft={setDraft} /> : null}
+          {step === 'delivery' && savedId && manifest && draft ? (
+            <DeliveryStep sourceId={savedId} manifest={manifest} draft={draft} setDraft={setDraft} preset={preset} />
+          ) : null}
         </div>
       </div>
 
@@ -582,13 +764,34 @@ function ReviewStep({
   runState,
   forceDisabled,
   problems,
+  preset,
 }: {
   draft: SourceDraft;
   manifest: ConnectorManifest;
   runState: TestRunState | null;
   forceDisabled: boolean;
   problems: string[];
+  /** The preset a new source started from (its Review rows, SRC SPEC 6.2). */
+  preset: ConnectorPreset | null;
 }) {
+  // The Windows preset's evidence row reads the global list it copies (SRC-D16); without the
+  // settings read, the row still says what is copied.
+  const extra = preset?.evidence_fields_extra ?? [];
+  const [globalFields, setGlobalFields] = React.useState<string[] | null>(null);
+  React.useEffect(() => {
+    if (!extra.length) return undefined;
+    let live = true;
+    api
+      .getSettings()
+      .then((res) => {
+        const list: unknown = res?.prefs?.evidence_fields;
+        if (live && Array.isArray(list)) setGlobalFields(list.filter((x): x is string => typeof x === 'string'));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [extra.length]);
   const pull = manifestIsPull(manifest);
   const overall = runState && runState.status !== 'idle' && runState.status !== 'running' ? runOverall(runState, false) : null;
   const url = typeof draft.config.es_url === 'string' ? draft.config.es_url : '';
@@ -598,6 +801,16 @@ function ReviewStep({
     ['Source ID', <span key="id" className="font-mono text-xs">{draft.id}</span>],
     ['Connector', manifest.display_name],
   ];
+  if (preset && draft.config.preset_id === preset.id) rows.push(['Started from', preset.name]);
+  if (!pull) {
+    const role = pushRole(draft);
+    rows.push(['Records are', role === 'alerts' ? 'Alerts' : role === 'events' ? 'Events' : role === 'ignore' ? 'Ignored' : 'Not chosen']);
+  }
+  if (draft.severityScaleMax.trim()) rows.push(['Severity ladder maximum', draft.severityScaleMax.trim()]);
+  if (preset && draft.config.preset_id === preset.id && extra.length) {
+    const sentence = evidenceFieldsSentence(extra, globalFields);
+    if (sentence) rows.push(['Evidence fields', sentence]);
+  }
   if (manifestIsElasticFamily(manifest)) rows.push(['Address', draft.useDeployment ? "This deployment's Elasticsearch connection" : url || 'not set']);
   if (!pull && (manifest.source_type === 'webhook' || manifest.source_type === 'hec')) rows.push(['Address', <span key="a" className="break-all font-mono text-xs">{ingestAddress(draft.id)}</span>]);
   if (pull)
@@ -657,17 +870,21 @@ function DeliveryStep({
   manifest,
   draft,
   setDraft,
+  preset,
 }: {
   sourceId: string;
   manifest: ConnectorManifest;
   draft: SourceDraft;
   setDraft: (next: SourceDraft) => void;
+  /** A preset source: its sample starts the payload box (SRC SPEC 6.2). */
+  preset?: ConnectorPreset | null;
 }) {
+  const t = useTimeFormat();
   const http = manifest.source_type === 'webhook' || manifest.source_type === 'hec';
   const target = React.useMemo(() => ({ kind: 'saved' as const, sourceId, push: true }), [sourceId]);
   const session = useTestSession(target);
   const [listening, setListening] = React.useState<{ left: number; result: string | null } | null>(null);
-  const [payload, setPayload] = React.useState('');
+  const [payload, setPayload] = React.useState(preset?.sample ?? '');
   const [parsed, setParsed] = React.useState<ReceiverParseResult | null>(null);
   const [parsing, setParsing] = React.useState(false);
   const [savingMappings, setSavingMappings] = React.useState(false);
@@ -690,7 +907,14 @@ function DeliveryStep({
   const preview = async () => {
     setParsing(true);
     try {
-      setParsed(await parsePreview({ source_id: sourceId, config: draftConfig(draft, manifest), payload }));
+      setParsed(
+        await parsePreview({
+          source_id: sourceId,
+          config: draftConfig(draft, manifest),
+          payload,
+          ...(preset?.sample_content_type && payload === preset.sample ? { content_type: preset.sample_content_type } : {}),
+        }),
+      );
     } catch (e) {
       const r = sourceRefusal(e);
       setParsed({ format: '', records: 0, events: [], suggestions: {}, truncated: false, error: r?.message ?? 'The payload could not be parsed.' });
@@ -736,9 +960,12 @@ function DeliveryStep({
           <CodeBlock value={curl} caption="Example request (placeholders, no secret)" wrap />
         </div>
       ) : manifest.source_type === 'syslog' ? (
-        <p className="text-sm text-foreground">
-          Senders send to {host}:{String(port)} over {String(draft.config.protocol ?? 'udp').toUpperCase()}.
-        </p>
+        <div className="space-y-1">
+          <p className="text-sm text-foreground">
+            Senders send to {host}:{String(port)} over {String(draft.config.protocol ?? 'udp').toUpperCase()}.
+          </p>
+          <PublishPortLine draft={draft} manifest={manifest} />
+        </div>
       ) : null}
 
       <TestPanel session={session} target={target} name={draft.displayName} typeLabel={manifest.display_name} sourceType={manifest.source_type} canManage autoRun compact headingLevel={3} />
@@ -780,18 +1007,10 @@ function DeliveryStep({
             <p className="text-sm text-critical-text">{parsed.error}</p>
           ) : (
             <div className="space-y-2 text-sm">
-              <p className="text-muted-foreground">
-                {parsed.records} {parsed.records === 1 ? 'record' : 'records'} parsed as {parsed.format}
-                {parsed.truncated ? ', the first 20 shown' : ''}. Nothing was ingested.
-              </p>
+              <p className="text-muted-foreground">{parsedSummary(parsed)}</p>
               <ul className="space-y-1">
                 {parsed.events.map((e, i) => (
-                  <li key={i} className="rounded-md bg-muted/40 p-2 text-xs">
-                    <span className="text-foreground">{e.ocsf.message || 'No message'}</span>
-                    <span className="block text-muted-foreground">
-                      Source IP {e.ocsf.src_ip ?? 'not set'}, user {e.ocsf.user ?? 'not set'}, host {e.ocsf.host ?? 'not set'}, rule {e.ocsf.rule ?? 'not set'}
-                    </span>
-                  </li>
+                  <ParsedEventItem key={i} event={e} formatTime={t.eventTime} />
                 ))}
               </ul>
             </div>

@@ -55,7 +55,7 @@ def test_dns_resolution_of_public_host_is_blocked() -> None:
         socket.gethostbyname("example.com")
 
 
-def test_blocking_is_fast_not_a_timeout() -> None:
+def test_blocking_is_fast_not_a_timeout(earlier_heap_frozen) -> None:
     """The guard must raise SYNCHRONOUSLY — that is the whole point (no slow timeout)."""
     start = time.monotonic()
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -104,7 +104,7 @@ def test_allow_network_marker_opts_out() -> None:
 # The real hazard: a keyless-provider dispatch against a PUBLIC IP must fail
 # open FAST (this is the test_threat_context-style path that used to hang).
 # --------------------------------------------------------------------------- #
-async def test_real_keyless_dispatch_on_public_ip_fails_open_fast() -> None:
+async def test_real_keyless_dispatch_on_public_ip_fails_open_fast(earlier_heap_frozen) -> None:
     """The default config turns several keyless providers ON. Dispatching a public IP
     through the REAL registry must NOT hit the network: every provider degrades without
     a live lookup, FAST, and the call never raises.

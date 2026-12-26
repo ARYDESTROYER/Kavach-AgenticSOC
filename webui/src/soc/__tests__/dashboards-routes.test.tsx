@@ -88,6 +88,7 @@ import { boardAlias } from '@/soc/dashboard/builtins';
 import { canUseWidget, getWidgetDef } from '@/soc/dashboard/registry';
 import { BUILTIN_BOARDS } from '@/soc/dashboard/builtins';
 import type { DashboardLayout, DashboardWidget } from '@/lib/types';
+import { loadWidgetChunks } from '@/soc/dashboard/__tests__/widget-chunks';
 
 import {
   AGENT_IMPROVEMENT,
@@ -171,6 +172,9 @@ const boardTitle = (name: string) => screen.findByRole('heading', { level: 1, na
 
 beforeAll(async () => {
   await import('@/soc/dashboard/BoardView');
+  // I35: a board's widget bodies and its editable grid are lazy chunks too. Loaded here, a case's
+  // first render never waits on a cold chunk that finishes loading after the case has ended.
+  await loadWidgetChunks();
 });
 
 function authOff() {
@@ -411,6 +415,25 @@ describe('Board page', () => {
     const before = fetchPostureMock.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Refresh dashboard' }));
     await waitFor(() => expect(fetchPostureMock.mock.calls.length).toBeGreaterThan(before));
+  });
+
+  it('a reload of a board on screen shows the slim bar, a first load does not, and the refresh glyph turns only after a press (Round 21, UIL 7.7)', async () => {
+    renderAt('#/dashboards?board=builtin%3Aexecutive-summary');
+    await boardTitle('Executive summary');
+    await waitFor(() => expect(fetchPostureMock).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Loading the dashboard' })).toBeNull());
+    const refresh = screen.getByRole('button', { name: 'Refresh dashboard' });
+    expect(refresh).not.toHaveAttribute('data-refresh-spinning');
+    let release: () => void = () => {};
+    const impl = fetchPostureMock.getMockImplementation();
+    fetchPostureMock.mockImplementationOnce(
+      (...args: unknown[]) => new Promise((res) => { release = () => res(impl ? impl(...args) : undefined); }),
+    );
+    fireEvent.click(refresh);
+    expect(await screen.findByRole('progressbar', { name: 'Loading the dashboard' })).toBeInTheDocument();
+    await waitFor(() => expect(refresh).toHaveAttribute('data-refresh-spinning'));
+    release();
+    await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Loading the dashboard' })).toBeNull());
   });
 
   it('a Demo switch reads the board again', async () => {

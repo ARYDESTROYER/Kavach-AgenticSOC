@@ -462,7 +462,7 @@ class SlowBlankKV(MemoryKV):
         await super().put(namespace, key, value)
 
 
-async def test_an_evicted_conversation_is_cleaned_up_off_the_turn_path() -> None:
+async def test_an_evicted_conversation_is_cleaned_up_off_the_turn_path(earlier_heap_frozen) -> None:
     """Retention cleanup of an evicted (long) conversation never delays the answer
     that evicted it: the new answer is saved and returned while the old documents
     are still being blanked, and they are all blanked afterwards."""

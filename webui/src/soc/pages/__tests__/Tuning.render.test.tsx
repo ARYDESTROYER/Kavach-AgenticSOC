@@ -14,7 +14,7 @@
  * The api module is fully mocked; the config-save path is exercised via the apply
  * button (a full StickySaveBar flow is left to manual QA).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 const {
@@ -55,13 +55,15 @@ vi.mock('@/soc/pages/Tuning.api', async (importOriginal) => {
   };
 });
 
-vi.mock('@/soc/auth', () => ({
-  useAuth: () => ({
+vi.mock('@/soc/auth', () => {
+  const auth = () => ({
     username: 'tester',
     hasPermission: hasPermissionMock,
     authEnabled: false,
-  }),
-}));
+  });
+  // The rule sheet a RuleLink opens reads the optional hook (I35: the cases wait for it to draw).
+  return { useAuth: auth, useOptionalAuth: auth };
+});
 
 vi.mock('@/soc/hooks/useMediaQuery', () => ({
   useMediaQuery: mediaQueryMock,
@@ -164,6 +166,12 @@ function DirtyProbe() {
   return <output data-testid="tuning-dirty-probe">{useHasUnsavedChanges() ? 'dirty' : 'clean'}</output>;
 }
 
+// I35: the rule sheet is a lazy chunk. Load it once before the file, so a case's first render never
+// waits on a cold chunk that finishes loading after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/components/RuleSheet');
+});
+
 describe('Tuning page', () => {
   beforeEach(() => {
     recsMock.mockReset();
@@ -251,9 +259,10 @@ describe('Tuning page', () => {
     renderTuning();
     await waitFor(() => expect(recsMock).toHaveBeenCalled());
 
-    expect(await screen.findByText('Auto-tuning')).toBeInTheDocument();
+    // The header is drawn over the first-load frame too, so wait for the rows themselves.
     // Rule id renders as escaped plain text in the review workspace.
-    expect(screen.getAllByText('auth-brute').length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('auth-brute')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Auto-tuning')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Inspect rule auth-brute' }));
     // The focused inspector names conservative evidence and compares it with policy.
     expect(
@@ -305,15 +314,15 @@ describe('Tuning page', () => {
     expect(screen.queryByText('Tuning policy')).not.toBeInTheDocument();
   });
 
-  it('uses one shared centered blocking loader on the initial page load', () => {
+  it('draws the page body frame with one ring on the initial page load, never a page loader (Round 21, UIL L4)', () => {
     recsMock.mockReturnValue(new Promise(() => {}));
     getConfigMock.mockReturnValue(new Promise(() => {}));
     const view = renderTuning();
 
-    expect(screen.getByRole('status', { name: 'Loading auto-tuning' })).toHaveAttribute(
-      'data-loading-layout',
-      'page',
-    );
+    const status = screen.getByRole('status', { name: 'Loading auto-tuning' });
+    expect(status.closest('[data-loading-layout]')).toHaveAttribute('data-loading-layout', 'table');
+    expect(status.closest('[data-page-body-frame]')).not.toBeNull();
+    expect(view.container.querySelector('[data-loading-layout="page"]')).toBeNull();
     expect(
       view.container.querySelectorAll('[data-loading-motion="indeterminate-ring"]'),
     ).toHaveLength(1);
@@ -488,6 +497,9 @@ describe('Tuning page', () => {
     fireEvent.click(inspect);
     expect(inspect).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('complementary', { name: 'Detail for rule auth-brute' })).toBeInTheDocument();
+    // I35: the rule sheet the link opened is a lazy chunk: wait inside the case for it to draw,
+    // so it never lands after the case has ended, outside act.
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
   it('draws the selection accent on the inspect control, never on a divided row', async () => {
@@ -768,8 +780,9 @@ describe('Tuning page', () => {
     );
     renderTuning();
 
-    expect(await screen.findByText('Auto-tuning')).toBeInTheDocument();
-    expect(screen.getAllByText('auth-brute').length).toBeGreaterThan(0);
+    // The header is drawn over the first-load frame too, so wait for the rows themselves.
+    expect((await screen.findAllByText('auth-brute')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Auto-tuning')).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Outcomes' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Observed outcomes' })).not.toBeInTheDocument();
   });

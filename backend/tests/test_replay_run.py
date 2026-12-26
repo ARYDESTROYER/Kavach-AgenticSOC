@@ -755,7 +755,10 @@ async def test_the_runbook_catalog_is_frozen_at_job_start(app_state, mock_provid
         replay_job._run_cell = original
     assert job.status.value == "succeeded"
     report = report_of(app_state, job)
-    assert report["runbooks"] == {"fingerprint": expected, "count": len(live.matchable)}
+    # Round 21 (R21-RBS 5.9): the report also names the selection method, and that replay never
+    # asked a model to choose.
+    assert report["runbooks"] == {"fingerprint": expected, "count": len(live.matchable),
+                                  "selection": {"method": "rules", "model_calls": False}}
     investigator = [c for c in mock_provider.calls if c["role"] == "investigator"]
     assert len(investigator) == 2
     assert all(RUNBOOK_HEADING in json.dumps(c["messages"]) for c in investigator)

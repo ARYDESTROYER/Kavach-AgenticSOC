@@ -81,15 +81,12 @@ export const batchApi = {
   jobs: fetchBatchJobs,
 };
 
-/** Badge variant + human label for a batch-job state (controlled tokens, plain text). */
-export const BATCH_STATE_META: Record<
-  string,
-  { label: string; variant: 'success' | 'warning' | 'info' | 'secondary' | 'critical' }
-> = {
-  submitted: { label: 'Submitted', variant: 'secondary' },
-  polling: { label: 'Polling', variant: 'info' },
-  retrieving: { label: 'Retrieving', variant: 'info' },
-  retrieved: { label: 'Retrieved', variant: 'success' },
-  errored: { label: 'Errored', variant: 'critical' },
-  expired: { label: 'Expired', variant: 'warning' },
+/** The human label for a batch-job state (controlled tokens, plain text); its tone is `batchState` (Round 21, UIG1). */
+export const BATCH_STATE_META: Record<string, { label: string }> = {
+  submitted: { label: 'Submitted' },
+  polling: { label: 'Polling' },
+  retrieving: { label: 'Retrieving' },
+  retrieved: { label: 'Retrieved' },
+  errored: { label: 'Errored' },
+  expired: { label: 'Expired' },
 };

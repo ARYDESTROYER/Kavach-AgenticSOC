@@ -2,7 +2,7 @@
 
 This module also installs an **autouse network guard** (see ``_no_outbound_network``)
 so the offline suite can never make a real outbound connection. That matters now that
-several keyless enrichment providers (Shodan InternetDB / IPinfo / abuse.ch / RDAP)
+several keyless enrichment providers (Shodan InternetDB / IPinfo / RDAP)
 default ON: a test that constructs a real ``EnrichTool`` against a *public* IP would
 otherwise fan out live HTTP/DNS calls that fail-open only after a multi-second timeout
 — slow and flaky in CI. The guard blocks any connect/resolve to a non-loopback address
@@ -186,6 +186,66 @@ def _steady_starter_budgets(request: pytest.FixtureRequest, monkeypatch: pytest.
     monkeypatch.setattr(chat_starters, "BUILD_TIMEOUT_S", STEADY_STARTER_BUDGET_S)
 
 
+#: The source test's bounds while a test reads what its checks say (see
+#: ``_steady_source_test_deadlines``). Far above any run on the in-memory fake, and still a
+#: bound: a check that never answers fails the test in seconds, not minutes.
+STEADY_SOURCE_TEST_DEADLINE_S = 30.0
+
+
+@pytest.fixture(autouse=True)
+def _steady_source_test_deadlines(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch):
+    """Autouse: the source test's wall-clock bounds are raised for the suite (Round 21).
+
+    Test connection runs each group under a deadline on the event loop's clock
+    (``GROUP_DEADLINE_S``, 4 to 6 s), each read under ``CALL_TIMEOUT_S`` (4 s), the key check
+    a save runs under ``POSTURE_DEADLINE_S`` (6 s), and C21 warns on a read over
+    ``SLOW_CALL_S`` (2 s). A check the deadline stops reads ``skipped``, and the key check
+    then reads ``unknown``. Against the in-memory fake a group takes milliseconds, but a full
+    garbage collection over the heap a long run keeps holds the whole process for seconds
+    (on four shared CPUs about 1 s early in a full run, 6 to 9 s in its second half), so a test
+    that reads how a check classifies a key, an index or a reply failed when one landed inside
+    its group: C4 read ``skipped`` instead of ``fail`` (pull request 166, 26 December). So the
+    bounds are raised here (``STEADY_SOURCE_TEST_DEADLINE_S``). The deadline itself is product
+    behaviour and keeps its tests: a test that sets its own bound still wins, as its
+    ``monkeypatch`` runs after this one (``test_stalled_cluster_hits_the_deadline``), and a test
+    of the real bounds opts out with ``@pytest.mark.real_source_test_deadlines``."""
+    if request.node.get_closest_marker("real_source_test_deadlines") is not None:
+        return
+    from app.engine import source_test
+
+    for group in list(source_test.GROUP_DEADLINE_S):
+        monkeypatch.setitem(source_test.GROUP_DEADLINE_S, group, STEADY_SOURCE_TEST_DEADLINE_S)
+    monkeypatch.setattr(source_test, "CALL_TIMEOUT_S", STEADY_SOURCE_TEST_DEADLINE_S)
+    monkeypatch.setattr(source_test, "POSTURE_DEADLINE_S", STEADY_SOURCE_TEST_DEADLINE_S)
+    monkeypatch.setattr(source_test, "SLOW_CALL_S", STEADY_SOURCE_TEST_DEADLINE_S)
+
+
+@pytest.fixture
+def earlier_heap_frozen():
+    """A wall-clock bound pays for the collector over the test's own objects only (Round 21).
+
+    The suite runs in one process, and the heap the earlier tests leave grows through a full
+    run (in one here, about 1.2 million tracked objects after 500 tests and 6 million from 9,500
+    on), so each full garbage collection holds the process longer as the run goes on: on four
+    shared CPUs about 1 s early on, 6.5 s inside the poller volume case half way through, and up
+    to 9 s later. A test that bounds how long its own work takes failed when one landed inside
+    the bound: the poller's tick 2 read 8.38 s against 8 s on CI, 5.4 s of it outside the
+    poller's stages (pull request 166, 26 December). The product never carries that heap. So
+    this collects it once and freezes it (``gc.freeze``): the collector still runs during the
+    test, over what the test allocates, as it does in the product, and never over the tests
+    before. Unfrozen afterwards, so that heap is collected again. Request it before the fixtures
+    whose objects the test measures (``app_state``), so they are not frozen with the earlier
+    heap."""
+    import gc
+
+    gc.collect()
+    gc.freeze()
+    try:
+        yield
+    finally:
+        gc.unfreeze()
+
+
 @pytest.fixture(autouse=True)
 def _fresh_source_read_limiter():
     """Autouse: every test starts with full per-source read buckets (Round 20, LOGS SPEC 4.4).
@@ -218,6 +278,65 @@ def _fresh_enrichment_rate_buckets():
 
 
 @pytest.fixture(autouse=True)
+def _fresh_fail_open_and_future_counts(monkeypatch: pytest.MonkeyPatch):
+    """Autouse: every test starts with no fail-open counts and no held-back readings, and polls
+    start no held-back count (Round 21, FIX-D6, FIX-D13).
+
+    Both are process memory (``engine.fail_open.COUNTERS``, ``connectors.future_dated``) and the
+    suite runs in one process: without this, a Health reading in one test would name a step an
+    earlier test made fail, and a poll would leave a background count running into the next
+    test. The tests of the count turn ``COUNT_ON_POLL`` back on. A restart clears them the
+    same way."""
+    from app.connectors import future_dated
+    from app.engine import fail_open
+
+    fail_open.reset()
+    future_dated.reset()
+    monkeypatch.setattr(future_dated, "COUNT_ON_POLL", False)
+    yield
+    future_dated.reset()
+    fail_open.reset()
+
+
+@pytest.fixture
+def freeze_poll_until(monkeypatch: pytest.MonkeyPatch):
+    """Freeze the bound of every poll read (Round 21, FIX-D3) at a chosen epoch millisecond.
+
+    ``freeze_poll_until(ms)`` sets it and returns ``ms``; call it again to move the bound. A test
+    that polls events dated after the real clock freezes the bound past them; the bound is never
+    widened to make a test pass."""
+    from app.connectors import elastic
+
+    def freeze(ms: int) -> int:
+        monkeypatch.setattr(elastic, "_poll_until_ms", lambda: int(ms))
+        return int(ms)
+
+    return freeze
+
+
+@pytest.fixture
+def index_wildcards(monkeypatch: pytest.MonkeyPatch):
+    """Teach the in-memory fake the ``_index`` wildcard a real cluster evaluates (its own
+    ``wildcard`` reads document fields only). Moved here from ``test_logs_rule_filter.py``
+    (Round 21) so the carve-out and feed rule scope tests share it."""
+    from typing import Any
+
+    from app.es import fake
+
+    original = fake._matches
+
+    def matches(query: dict[str, Any], doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+        spec = query.get("wildcard") if isinstance(query, dict) else None
+        if isinstance(spec, dict) and set(spec) == {"_index"}:
+            value = spec["_index"]
+            pattern = value.get("value") if isinstance(value, dict) else value
+            return fake._wildcard_regex(str(pattern), False).fullmatch(index) is not None
+        return original(query, doc_id, src, index)
+
+    monkeypatch.setattr(fake, "_matches", matches)
+
+
+@pytest.fixture(autouse=True)
 def _reset_case_page_cache():
     """Autouse: clear the shared short-TTL case-page cache between tests.
 
@@ -242,6 +361,12 @@ def pytest_configure(config: pytest.Config) -> None:
         "markers",
         "real_starter_budgets: keep the chat starter build's real wall-clock bounds "
         "(FAMILY_TIMEOUT_S, BUILD_TIMEOUT_S) for a test of the bounds themselves.",
+    )
+    config.addinivalue_line(
+        "markers",
+        "real_source_test_deadlines: keep the source test's real wall-clock bounds "
+        "(GROUP_DEADLINE_S, CALL_TIMEOUT_S, POSTURE_DEADLINE_S, SLOW_CALL_S) for a test of "
+        "the bounds themselves.",
     )
 
 

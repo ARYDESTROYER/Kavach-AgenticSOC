@@ -53,8 +53,16 @@ def poll_query(
     cursor: Cursor,
     cold_start_from_millis: int,
     batch_size: int | None = None,
+    *,
+    until_millis: int | None = None,
 ) -> dict[str, Any]:
     """Body for one frontier page, oldest first.
+
+    Round 21 (FIX-D3): ``until_millis`` is the read's own start time by this server's
+    clock. When given, a separate ``lte`` filter bounds the page there, so an event dated
+    in the future is left for a later read and the cursor never passes the present. When
+    None the body is byte-identical to the earlier one (the legacy test and any caller
+    that does not pass it).
 
     The bound remains inclusive in semantics, but source-index-qualified ids that
     were already consumed at the exact cursor timestamp are excluded server-side.
@@ -107,6 +115,17 @@ def poll_query(
                 }
             }
         )
+    if until_millis is not None:
+        filters.append(
+            {
+                "range": {
+                    prefs.time_field: {
+                        "lte": int(until_millis),
+                        "format": "epoch_millis",
+                    }
+                }
+            }
+        )
     body: dict[str, Any] = {
         "size": batch_size or prefs.poll_batch_size,
         "sort": [{prefs.time_field: {"order": "asc"}}],
@@ -114,6 +133,41 @@ def poll_query(
         "track_total_hits": False,
     }
     return body
+
+
+def future_dated_query(prefs: Preferences, after_millis: int) -> dict[str, Any]:
+    """The in-scope events dated after ``after_millis``, per index (one size-0 read).
+
+    Round 21 (FIX-D6): the held-back count a poll starts in the background. A shard holds
+    one index, so each ``_index`` bucket's count is exact; more than 100 indices leave a
+    ``sum_other_doc_count`` and make the count a lower bound."""
+    return {
+        "size": 0,
+        "track_total_hits": False,
+        "timeout": "5s",
+        "query": {
+            "bool": {
+                "filter": scope_filters(prefs)
+                + [
+                    {
+                        "range": {
+                            prefs.time_field: {
+                                "gt": int(after_millis),
+                                "format": "epoch_millis",
+                            }
+                        }
+                    }
+                ],
+                "must_not": scope_must_not(prefs),
+            }
+        },
+        "aggs": {
+            "by_index": {
+                "terms": {"field": "_index", "size": 100},
+                "aggs": {"latest": {"max": {"field": prefs.time_field}}},
+            }
+        },
+    }
 
 
 def late_arrival_query(

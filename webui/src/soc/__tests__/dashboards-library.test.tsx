@@ -280,6 +280,8 @@ describe('Library: Yours', () => {
     expect(create).toBeDisabled();
     expect(create).toHaveAccessibleName('New dashboard');
     expect(create).not.toHaveAttribute('href');
+    // Round 21 (UIG2-D22): the tile says why; the disabled button carries no native title.
+    expect(create).not.toHaveAttribute('title');
   });
 
   it('below the limit the New tile and the header action are links to the draft', async () => {

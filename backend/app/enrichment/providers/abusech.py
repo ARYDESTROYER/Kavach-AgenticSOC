@@ -1,11 +1,15 @@
-"""abuse.ch trio enrichment providers (Round 3 Wave 2) — URLhaus / ThreatFox / MalwareBazaar.
+"""abuse.ch trio enrichment providers (Round 3 Wave 2): URLhaus, ThreatFox and MalwareBazaar.
 
-Three providers backed by abuse.ch's free community APIs. Each is KEYLESS by default (the
-``use_urlhaus`` / ``use_threatfox`` / ``use_malwarebazaar`` toggles need no key). As of
-Round 3 Wave 2b, an OPTIONAL ``Secrets.abusech_auth_key`` is wired: when configured, the
-providers send it as the ``Auth-Key`` header (abuse.ch now requires it on some endpoints
-/ for higher rate limits); when unset, they call the public endpoints exactly as before
-(the keyless path is byte-identical), failing open on the auth-required path:
+Three providers backed by abuse.ch's free community APIs. Since abuse.ch made the Auth-Key
+mandatory on 30 June 2025, every lookup needs ``Secrets.abusech_auth_key``, sent as the
+``Auth-Key`` header. Round 21 (KGD-D8): the trio is key-gated. Each manifest declares the
+one shared ``abusech_auth_key`` secret field, so the registry runs a provider only when the
+key is set (``key_present``) and the Console can set it on any of the three panels. The
+``use_urlhaus``, ``use_threatfox`` and ``use_malwarebazaar`` toggles stay on, so the trio
+starts as soon as the key is saved. A lookup abuse.ch does not answer (a wrong or revoked
+key, an outage) stays the neutral clean miss it always was, so the legacy reputation path is
+unchanged (#3), but carries ``raw={"query_status": "no_answer"}`` so Try a lookup shows it.
+The three providers:
 
   * **URLhaus** — malicious-URL / host database. Handles URL + DOMAIN. A listed
     indicator scores 90 (it is, by definition, in a malware-URL feed).
@@ -25,7 +29,7 @@ from typing import Any
 from ...constants import IndicatorKind
 from ...models import ProviderResult
 from ...utils import now_utc
-from ..base import EnrichmentProvider, ProviderManifest
+from ..base import EnrichmentProvider, ProviderManifest, ProviderSecretField
 from ._common import http_json_soft as http_json
 
 _URLHAUS_URL = "https://urlhaus-api.abuse.ch/v1/host/"
@@ -35,14 +39,54 @@ _BAZAAR_URL = "https://mb-api.abuse.ch/api/v1/"
 
 
 def _auth_headers(provider: EnrichmentProvider) -> dict[str, str] | None:
-    """The optional abuse.ch ``Auth-Key`` header for ``provider`` when
-    ``Secrets.abusech_auth_key`` is set, else ``None`` (keyless public-endpoint path,
-    byte-identical to the prior behaviour). The key is SECRET-tier; only the header is
-    sent — it is never returned to the UI (#10)."""
+    """The abuse.ch ``Auth-Key`` header for ``provider`` when ``Secrets.abusech_auth_key``
+    is set, else ``None``. Round 21 (KGD-D8): the registry runs the trio only with the key,
+    so ``None`` is reached only when a provider is built directly without it. The key is
+    SECRET-tier; only the header is sent, and it is never returned to the UI (#10)."""
     key = provider._secret("abusech_auth_key")
     if key:
         return {"Auth-Key": str(key)}
     return None
+
+
+#: Round 21 (KGD-D8): the one secret field the three abuse.ch providers share. Saving it on
+#: any of their panels sets it for all three.
+_AUTH_KEY_FIELD = ProviderSecretField(
+    key="abusech_auth_key", label="abuse.ch Auth-Key", required=True,
+    help=("One free key for URLhaus, ThreatFox and MalwareBazaar, sent as the Auth-Key "
+          "header. Saving it here sets it for all three."),
+    help_link="https://auth.abuse.ch/",
+)
+
+#: Round 21 (KGD-D8): the setup steps the three abuse.ch panels share.
+_SETUP_STEPS = [
+    "Sign in at auth.abuse.ch with an X, LinkedIn, Google or GitHub account.",
+    "Connect a second sign-in method as a backup, then select Save profile.",
+    "In the Optional section, create your personal Auth-Key and paste it into the key "
+    "field below. One key serves URLhaus, ThreatFox and MalwareBazaar.",
+    "To check the key, look up a domain you have not looked up recently in Try a lookup "
+    "on the Enrichment page. If the details under the URLhaus result show no_answer as "
+    "its query_status, abuse.ch did not answer, most often because the key is wrong.",
+    "A key saved here lasts until the backend restarts. To keep it, set "
+    "TLSOC_ABUSECH_AUTH_KEY in the deployment's .env file; until then, the Console "
+    "installs no update.",
+]
+
+#: Round 21 (KGD-D8): the ``query_status`` of a lookup abuse.ch did not answer.
+NO_ANSWER = "no_answer"
+
+
+def _query_status(data: Any) -> str:
+    """abuse.ch's own ``query_status``, or ``no_answer`` when the call got no answer.
+
+    ``http_json_soft`` returns ``None`` on any transport or HTTP error (a 401 for a wrong
+    or revoked key among them) and on an empty or non-JSON body; that is marked
+    ``no_answer``. An answered lookup keeps abuse.ch's status (``ok``, ``no_results``...)."""
+    if data is None:
+        return NO_ANSWER
+    if isinstance(data, dict):
+        return str(data.get("query_status") or "")
+    return ""
 
 
 def _confidence_to_score(level: Any) -> int:
@@ -63,21 +107,17 @@ class URLhausProvider(EnrichmentProvider):
         return ProviderManifest(
             name=cls.name,
             display_name="URLhaus (abuse.ch)",
-            description="abuse.ch malicious-URL / host database. Keyless.",
+            description=("abuse.ch database of malicious URLs and hosts. Needs a free "
+                         "abuse.ch Auth-Key."),
             indicator_kinds=[IndicatorKind.URL, IndicatorKind.DOMAIN],
             config_key="use_urlhaus",
-            secret_fields=[],
-            keyless=True,
-            free_tier="Keyless community API",
-            docs_url="https://urlhaus-api.abuse.ch/",
+            secret_fields=[_AUTH_KEY_FIELD.model_copy()],
+            keyless=False,
+            free_tier="Free with an abuse.ch Auth-Key",
+            docs_url="https://urlhaus.abuse.ch/api/",
+            # The use_* toggle stays on; key_present gates every run (KGD-D8).
             default_enabled=True,
-            setup_steps=[
-                "Nothing required: URLhaus is keyless and ships enabled.",
-                "Optional: create a free abuse.ch account, generate an Auth-Key and "
-                "set TLSOC_ABUSECH_AUTH_KEY in .env (compose maps it to "
-                "ABUSECH_AUTH_KEY). One key lifts the rate caps for URLhaus, "
-                "ThreatFox and MalwareBazaar together.",
-            ],
+            setup_steps=list(_SETUP_STEPS),
             example=(
                 "A proxied download URL that URLhaus lists as an active Emotet "
                 "payload host turns a 'user visited unusual URL' alert into a "
@@ -93,8 +133,8 @@ class URLhausProvider(EnrichmentProvider):
         else:  # DOMAIN / host
             data = await http_json(_URLHAUS_URL, method="POST", data={"host": value},
                                    headers=headers)
+        status = _query_status(data)
         data = data if isinstance(data, dict) else {}
-        status = str(data.get("query_status") or "")
         if status != "ok":
             # no_results / invalid → clean miss.
             return ProviderResult(
@@ -130,22 +170,19 @@ class ThreatFoxProvider(EnrichmentProvider):
         return ProviderManifest(
             name=cls.name,
             display_name="ThreatFox (abuse.ch)",
-            description="abuse.ch IOC database (IPs, domains, URLs, hashes). Keyless.",
+            description=("abuse.ch database of indicators of compromise: addresses, "
+                         "domains, URLs and file hashes. Needs a free abuse.ch Auth-Key."),
             indicator_kinds=[
                 IndicatorKind.IP, IndicatorKind.DOMAIN, IndicatorKind.URL, IndicatorKind.FILE_HASH,
             ],
             config_key="use_threatfox",
-            secret_fields=[],
-            keyless=True,
-            free_tier="Keyless community API",
-            docs_url="https://threatfox-api.abuse.ch/",
+            secret_fields=[_AUTH_KEY_FIELD.model_copy()],
+            keyless=False,
+            free_tier="Free with an abuse.ch Auth-Key",
+            docs_url="https://threatfox.abuse.ch/api/",
+            # The use_* toggle stays on; key_present gates every run (KGD-D8).
             default_enabled=True,
-            setup_steps=[
-                "Nothing required: ThreatFox is keyless and ships enabled.",
-                "Optional: set TLSOC_ABUSECH_AUTH_KEY in .env (shared abuse.ch "
-                "Auth-Key; compose maps it to ABUSECH_AUTH_KEY) to lift the keyless "
-                "rate caps.",
-            ],
+            setup_steps=list(_SETUP_STEPS),
             example=(
                 "Matches an outbound connection against known IOCs with malware "
                 "attribution: '198.51.100.7 = Cobalt Strike C2, confidence 90' is "
@@ -159,8 +196,8 @@ class ThreatFoxProvider(EnrichmentProvider):
             json_body={"query": "search_ioc", "search_term": value},
             headers=_auth_headers(self),
         )
+        status = _query_status(body)
         body = body if isinstance(body, dict) else {}
-        status = str(body.get("query_status") or "")
         rows = body.get("data") or []
         if status != "ok" or not rows:
             return ProviderResult(
@@ -201,20 +238,17 @@ class MalwareBazaarProvider(EnrichmentProvider):
         return ProviderManifest(
             name=cls.name,
             display_name="MalwareBazaar (abuse.ch)",
-            description="abuse.ch malware-sample database keyed by file hash. Keyless.",
+            description=("abuse.ch database of malware samples, looked up by file hash. "
+                         "Needs a free abuse.ch Auth-Key."),
             indicator_kinds=[IndicatorKind.FILE_HASH],
             config_key="use_malwarebazaar",
-            secret_fields=[],
-            keyless=True,
-            free_tier="Keyless community API",
+            secret_fields=[_AUTH_KEY_FIELD.model_copy()],
+            keyless=False,
+            free_tier="Free with an abuse.ch Auth-Key",
             docs_url="https://bazaar.abuse.ch/api/",
+            # The use_* toggle stays on; key_present gates every run (KGD-D8).
             default_enabled=True,
-            setup_steps=[
-                "Nothing required: MalwareBazaar is keyless and ships enabled.",
-                "Optional: set TLSOC_ABUSECH_AUTH_KEY in .env (shared abuse.ch "
-                "Auth-Key; compose maps it to ABUSECH_AUTH_KEY) to lift the keyless "
-                "rate caps.",
-            ],
+            setup_steps=list(_SETUP_STEPS),
             example=(
                 "A quarantined file's hash resolving to a known AgentTesla sample "
                 "(with family and file-type tags) confirms the EDR verdict and hands "
@@ -228,8 +262,8 @@ class MalwareBazaarProvider(EnrichmentProvider):
             data={"query": "get_info", "hash": value},
             headers=_auth_headers(self),
         )
+        status = _query_status(body)
         body = body if isinstance(body, dict) else {}
-        status = str(body.get("query_status") or "")
         rows = body.get("data") or []
         if status != "ok" or not rows:
             return ProviderResult(

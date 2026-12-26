@@ -93,7 +93,8 @@ describe('B36: confidence only where an agent scored the proposal', () => {
     const ack = await card('Automation review proposal');
     expect(within(ack).queryByText(/confidence/i)).toBeNull();
     const sup = await card('Suppression proposal');
-    expect(within(sup).getByText(/82% confidence/)).toBeInTheDocument();
+    // Round 21 (UIG1-D6): a plain figure, "82%" with "confidence" after it.
+    expect(sup.querySelector('[data-confidence="82"]')).toHaveTextContent('82% confidence');
   });
 
   it('names the agent as the drafter only when an agent drafted the proposal', async () => {

@@ -12,21 +12,19 @@
  */
 import * as React from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Clock3,
   DatabaseZap,
   Info,
-  Loader2,
   Play,
   Radar,
   ShieldCheck,
   Undo2,
   X,
 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import {
@@ -39,7 +37,6 @@ import { errorMessage } from '@/lib/errorMessage';
 import { cn } from '@/lib/cn';
 import { useNavigateOptional, type Navigate } from '@/soc/router';
 
-import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 import { Label } from '@/ui/label';
 import { Switch } from '@/ui/switch';
@@ -63,7 +60,7 @@ import { AgentEffectivenessSummary } from './AgentEffectiveness';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { RefreshButton } from '@/soc/components/RefreshButton';
 import { PageHeader } from '@/soc/components/PageHeader';
-import { LoadingState, Panel, StatusDot } from '@/design-system';
+import { Panel, StatusDot } from '@/design-system';
 import { KpiStrip } from '@/soc/components/KpiStrip';
 import { LoadingBar } from '@/soc/components/LoadingBar';
 import { KpiTile } from '@/soc/components/KpiTile';
@@ -80,6 +77,7 @@ import { LabeledSlider } from '@/soc/components/LabeledSlider';
 import { FilterBar } from '@/soc/components/FilterBar';
 import { useStripDensity } from '@/soc/components/strip-density';
 import { TimeText } from '@/soc/components/TimeText';
+import { schedulerWorkerState, tuningRuleState } from '@/soc/components/system-states';
 import { EffectiveConfigPreview } from '@/soc/components/rules/EffectiveConfigPreview';
 import { StickySaveBar } from '@/soc/components/SettingsGrid';
 import { useMediaQuery } from '@/soc/hooks/useMediaQuery';
@@ -106,6 +104,10 @@ import {
   type SchedulerHealthResponse,
   type TelemetryRecommendationsResponse,
 } from './Tuning.api';
+import { PageBodyFrame } from '@/soc/components/PageBodyFrame';
+
+/** The health strip's tiles, in order: the loaded strip and its first-load frame (Round 21, UIL 6.6). */
+export const TUNING_TILES = ['Needs attention', 'Collecting evidence', 'Within target'] as const;
 
 const CADENCES: TuningCadence[] = ['hourly', 'nightly', 'weekly', 'manual'];
 
@@ -280,29 +282,18 @@ export function inertNote(rule: RuleNoise): InertNote | null {
   );
 }
 
-function RuleStateBadge({ state }: { state: RuleState }) {
-  if (state === 'attention') {
-    return (
-      <Badge variant="high">
-        <AlertTriangle className="size-3" aria-hidden />
-        Needs attention
-      </Badge>
-    );
-  }
-  if (state === 'collecting') {
-    return (
-      <Badge variant="secondary">
-        <Clock3 className="size-3" aria-hidden />
-        Collecting
-      </Badge>
-    );
-  }
-  return (
-    <Badge variant="success">
-      <ShieldCheck className="size-3" aria-hidden />
-      Within target
-    </Badge>
-  );
+/**
+ * A rule's tuning state as a status dot (Round 21, UIG1-D2): Needs attention in the warning
+ * tone, Collecting and Within target neutral. The dot is the mark, so no glyph.
+ */
+function RuleStateDot({ state }: { state: RuleState }) {
+  const s = tuningRuleState(state);
+  return <StatusDot tone={s.tone}>{s.words}</StatusDot>;
+}
+
+/** A ledger change's state: Active or Rolled back, both neutral (UIG1-D2). */
+function LedgerStateDot({ active }: { active: boolean }) {
+  return <StatusDot tone="neutral">{active ? 'Active' : 'Rolled back'}</StatusDot>;
 }
 
 interface RuleExplanation {
@@ -870,11 +861,7 @@ function TuningBody({ onNavigate }: TuningProps) {
         cell: (row) => (
           <div className="space-y-1">
             <TimeText kind="relative" value={row.applied_at ?? null} className="block text-xs text-muted-foreground" />
-            {isLedgerRowActive(row) ? (
-              <Badge variant="info">Active</Badge>
-            ) : (
-              <Badge variant="secondary">Rolled back</Badge>
-            )}
+            <LedgerStateDot active={isLedgerRowActive(row)} />
           </div>
         ),
       },
@@ -893,7 +880,7 @@ function TuningBody({ onNavigate }: TuningProps) {
                 onClick={() => rollbackRule(row.rule_id)}
               >
                 {busyKeys.has(`rule:${row.rule_id}`) ? (
-                  <Loader2 className="mr-1 size-3.5 animate-spin" aria-hidden />
+                  <LoadingGlyph size="xs" className="mr-1 size-3.5" />
                 ) : (
                   <Undo2 className="mr-1 size-3.5" aria-hidden />
                 )}
@@ -908,17 +895,17 @@ function TuningBody({ onNavigate }: TuningProps) {
 
   const kpis: Array<{ label: string; value: number; sub: string }> = [
     {
-      label: 'Needs attention',
+      label: TUNING_TILES[0],
       value: needsAttention,
       sub: `${fmtNumber(recommendations.length)} bounded ${recommendations.length === 1 ? 'change' : 'changes'}`,
     },
     {
-      label: 'Collecting evidence',
+      label: TUNING_TILES[1],
       value: collecting,
       sub: `Below ${fmtNumber(data?.min_samples ?? 0)} samples`,
     },
     {
-      label: 'Within target',
+      label: TUNING_TILES[2],
       value: withinTarget,
       sub: 'Enough evidence, no change',
     },
@@ -942,11 +929,14 @@ function TuningBody({ onNavigate }: TuningProps) {
       />
 
       {loading && !data ? (
-        <LoadingState
+        // The page's own frame under the header (Round 21, UIL 7.1).
+        <PageBodyFrame
+          page="tuning"
           label="Loading auto-tuning"
-          description="Reading rule feedback, bounded recommendations, and policy state."
-          layout="page"
-          shape="page"
+          tiles={TUNING_TILES}
+          stripLabel="Health summary"
+          panels={['rows']}
+          rows={10}
         />
       ) : null}
 
@@ -1462,7 +1452,7 @@ function RuleList({
                       className="relative z-20 max-w-full truncate text-xs font-semibold text-foreground"
                     />
                   </span>
-                  <RuleStateBadge state={state} />
+                  <RuleStateDot state={state} />
                 </span>
                 {/* Tabular figures on the number only: on prose Inter's tabular hyphen
                     opens a gap ("analyst - confirmed", [uib] TU2). */}
@@ -1508,16 +1498,14 @@ function RuleList({
                     {actionLabel}
                   </span>
                   {recs.length ? (
-                    <Badge
-                      variant={recs.every((rec) => rec.auto_apply) ? 'info' : 'warning'}
-                    >
+                    <StatusDot tone={recs.every((rec) => rec.auto_apply) ? 'neutral' : 'warning'}>
                       {recs.every((rec) => rec.auto_apply)
                         ? 'Safety check eligible'
                         : 'Approval required'}
-                    </Badge>
+                    </StatusDot>
                   ) : null}
                   {/* Why a noisy rule gets NO correlation_n recommendation. */}
-                  {rowInert ? <Badge variant="secondary">Threshold change would not help</Badge> : null}
+                  {rowInert ? <StatusDot tone="neutral">Threshold change would not help</StatusDot> : null}
                 </span>
                 <span className="mt-1 block line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                   {action.instruction}
@@ -1671,7 +1659,7 @@ function RuleDetailPanel({
             <RuleLink rule={rule.rule_id} origin="Auto-tuning" />
           </p>
           <div className="mt-2">
-            <RuleStateBadge state={state} />
+            <RuleStateDot state={state} />
           </div>
         </div>
         {variant === 'aside' ? (
@@ -1716,7 +1704,7 @@ function RuleDetailPanel({
             >
               A threshold change would not help
             </h3>
-            <Badge variant="secondary">{inert.label}</Badge>
+            <StatusDot tone="neutral">{inert.label}</StatusDot>
           </div>
           <p className="text-sm leading-relaxed text-muted-foreground">{inert.detail}</p>
         </section>
@@ -1736,13 +1724,11 @@ function RuleDetailPanel({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-foreground">{copy.title}</p>
                   {recommendation ? (
-                    <Badge
-                      variant={recommendation.auto_apply && autoApplyConfirmed ? 'info' : 'warning'}
-                    >
+                    <StatusDot tone={recommendation.auto_apply && autoApplyConfirmed ? 'neutral' : 'warning'}>
                       {recommendation.auto_apply && autoApplyConfirmed
                         ? 'Can apply after safety check'
                         : 'Approval required'}
-                    </Badge>
+                    </StatusDot>
                   ) : null}
                 </div>
                 <p className="mt-1.5 text-sm leading-relaxed text-foreground">
@@ -1781,7 +1767,7 @@ function RuleDetailPanel({
               aria-label={`Process all changes for ${rule.rule_id}`}
             >
               {processing ? (
-                <Loader2 className="mr-1 size-3.5 animate-spin" aria-hidden />
+                <LoadingGlyph size="xs" className="mr-1 size-3.5" />
               ) : (
                 <Play className="mr-1 size-3.5" aria-hidden />
               )}
@@ -1870,9 +1856,7 @@ function RuleDetailPanel({
                   <span className="tabular-nums text-muted-foreground">
                     {fmtUtc(row.applied_at ?? null)}
                   </span>
-                  <Badge variant={isLedgerRowActive(row) ? 'info' : 'secondary'}>
-                    {isLedgerRowActive(row) ? 'Active' : 'Rolled back'}
-                  </Badge>
+                  <LedgerStateDot active={isLedgerRowActive(row)} />
                 </div>
                 <ChangeArrow before={row.before} after={row.after} />
               </li>
@@ -1943,9 +1927,9 @@ function TelemetryOpportunities({
                   <span>{row.source_label}</span>
                 </div>
                 <p className="mt-1 font-mono text-xs text-muted-foreground">{row.field}</p>
-                <Badge className="mt-2" variant="secondary">
+                <p className="mt-2 text-xs tabular-nums text-muted-foreground">
                   {fmtNumber(row.affected_case_count)} affected cases
-                </Badge>
+                </p>
               </div>
               <div>
                 <p className="text-xs font-medium text-muted-foreground">
@@ -2024,22 +2008,8 @@ function SchedulerHealth({ health }: { health: SchedulerHealthResponse | null })
       ) : (
         <div className="divide-y divide-border/70 border-y border-border/70">
           {rows.map(([key, worker]) => {
-            const state = worker.last_error
-              ? 'Error'
-              : worker.running
-                ? 'Running'
-                : !worker.enabled
-                  ? 'Disabled'
-                  : worker.gated
-                    ? 'Waiting'
-                    : 'Ready';
-            const variant = worker.last_error
-              ? 'critical'
-              : worker.running
-                ? 'success'
-                : worker.enabled
-                  ? 'info'
-                  : 'secondary';
+            // Round 21 (UIG1-D12): the Health page's worker words and tones.
+            const state = schedulerWorkerState(worker);
             return (
               <article
                 key={key}
@@ -2051,7 +2021,7 @@ function SchedulerHealth({ health }: { health: SchedulerHealthResponse | null })
                     {humanizeToken(worker.cadence || 'manual')} cadence
                   </p>
                 </div>
-                <Badge variant={variant}>{state}</Badge>
+                <StatusDot tone={state.tone}>{state.words}</StatusDot>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                   <div>
                     <dt className="text-muted-foreground">Last success</dt>

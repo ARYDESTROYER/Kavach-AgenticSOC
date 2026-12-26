@@ -23,7 +23,7 @@ import { Activity } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
-import { LoadingState, Panel } from '@/design-system';
+import { Panel } from '@/design-system';
 import { errorMessage } from '@/lib/errorMessage';
 import type { BaselineConfig } from '@/lib/types';
 import { humanizeToken } from '@/lib/format';
@@ -50,9 +50,11 @@ import { ProtectedRoute, Can, useCan } from '@/soc/components/Can';
 import { BaselineStatsOverview } from '@/soc/components/BaselineGauge';
 import { Field } from '@/soc/components/Field';
 import { NumberField } from '@/soc/components/NumberField';
-import { StickySaveBar } from '@/soc/components/SettingsGrid';
+import { SETTINGS_ROW_CONTENT_MAX_WIDTH, StickySaveBar } from '@/soc/components/SettingsGrid';
 import { useConfigEditor } from '@/soc/components/rules';
 import { fetchBaselineStats, type BaselineStats } from '@/soc/Baseline.api';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
+import { LoadingBar } from '@/design-system/loading-bar';
 
 /** Backend defaults (mirror `config.BaselineConfig`: on by default since Round 10). */
 const DEFAULT_BASELINE_CONFIG: Required<BaselineConfig> = {
@@ -145,9 +147,8 @@ export function BaselineInner() {
 
       {/* ── Warm-up overview (read-only) ─────────────────────────────────── */}
       {initialLoading ? (
-        <LoadingState
+        <RegionLoadingState page="baseline" primary
           label="Loading anomaly baseline"
-          description="Preparing warm-up coverage and entity percentiles."
           layout="panel"
           shape="panel"
         />
@@ -168,7 +169,11 @@ export function BaselineInner() {
               onRetry={() => void load()}
             />
           ) : null}
-          <BaselineStatsOverview stats={stats} />
+          {/* A reload with the baseline on screen (Round 21, UIL 7.7): a slim bar on top. */}
+          <div className="relative">
+            <LoadingBar active={loading} size="sm" label="Loading the baseline" className="absolute inset-x-0 -top-1.5 z-10" />
+            <BaselineStatsOverview stats={stats} />
+          </div>
         </>
       ) : (
         <Panel as="div">
@@ -205,40 +210,52 @@ export function BaselineInner() {
           id="baseline-policy"
           title="Baseline policy"
           caption="On by default. An off detector emits no candidates and changes nothing."
-          className="max-w-[44rem] scroll-mt-24"
+          // The page's full width (Round 21 UIG2-D17); the switch row keeps within reach of
+          // its label and the fields take three columns from 1280px.
+          className="scroll-mt-24"
           data-testid="baseline-policy"
         >
             {cfg.loading ? (
               // Never show the default-valued form while the persisted policy loads;
               // that flashes a misleading "disabled" state, then snaps to the saved
               // values. Use the shared blocking-panel grammar until it resolves.
-              <LoadingState
+              <RegionLoadingState page="baseline"
                 label="Loading baseline policy"
-                description="Preparing the saved detector configuration."
                 layout="panel"
                 shape="panel"
               />
             ) : (
-            <fieldset disabled={!canManage} className="divide-y divide-border/70">
+            // One rule, between the switch row and the fields, across the panel (Round 21
+            // UIG2): `divide-y` here also ruled above the switch row, since the sr-only legend
+            // is the fieldset's first child, and the row cap shortened that rule.
+            <fieldset disabled={!canManage}>
               <legend className="sr-only">Baseline policy</legend>
-              <div className={cn(POLICY_ROW, 'pt-0 sm:items-center')}>
-                <div className="min-w-0 space-y-0.5">
-                  <Label htmlFor="baseline-enabled" className="text-base font-medium">
-                    Enable anomaly baseline
-                  </Label>
-                  <p className="text-sm text-muted-foreground">
-                    When on, per-signature sketches warm up and flag deviations as
-                    detection candidates.
-                  </p>
+              <div data-testid="baseline-enable-row">
+                <div
+                  className={cn(POLICY_ROW, 'pt-0 sm:items-center', SETTINGS_ROW_CONTENT_MAX_WIDTH)}
+                  data-testid="baseline-enable-content"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <Label htmlFor="baseline-enabled" className="text-base font-medium">
+                      Enable anomaly baseline
+                    </Label>
+                    <p className="text-sm text-muted-foreground">
+                      When on, per-signature sketches warm up and flag deviations as
+                      detection candidates.
+                    </p>
+                  </div>
+                  <Switch
+                    id="baseline-enabled"
+                    checked={draft.enabled}
+                    onCheckedChange={(v) => cfg.update({ enabled: v })}
+                  />
                 </div>
-                <Switch
-                  id="baseline-enabled"
-                  checked={draft.enabled}
-                  onCheckedChange={(v) => cfg.update({ enabled: v })}
-                />
               </div>
 
-              <div className="grid gap-x-6 gap-y-4 py-4 sm:grid-cols-2">
+              <div
+                className="grid gap-x-6 gap-y-4 border-t border-border/70 py-4 sm:grid-cols-2 xl:grid-cols-3"
+                data-testid="baseline-fields"
+              >
                 <NumberField
                   label="Half-life"
                   description="EWMA decay half-life. Longer remembers more history."

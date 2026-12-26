@@ -17,7 +17,7 @@
  *   4. change: driving the password form (must_change_password) reveals the form.
  */
 import * as React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 // ---- Mock the typed api client BEFORE importing the component ------------- //
@@ -96,6 +96,7 @@ import { TooltipProvider } from '@/ui/tooltip';
 import Login from '../pages/Login';
 // The MOCKED ApiError (status, message) — for driving 401 expired-pending paths.
 import { ApiError as ApiErrorFromMock } from '@/lib/api';
+import { loadSignInChunks } from './login-chunks';
 
 /** Every accessible name on the sign-in screen, the appearance buttons included. */
 function loginAriaLabels(): string[] {
@@ -134,6 +135,25 @@ async function advanceSigninToPassword(username = 'alice') {
   expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
   return { usernameInput, passwordInput };
 }
+
+// I35: the two-factor setup's QR code is a lazy chunk. Load it once before the file, so a case's
+// first render never waits on a cold chunk that finishes loading after the case has ended, outside
+// act.
+// I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
+// login-chunks.ts), and the code step and the two-factor setup card are chunks too. Load them
+// once before the file, so a case's one second wait for the form or a step never covers their
+// first, cold load.
+beforeAll(async () => {
+  await Promise.all([
+    loadSignInChunks(),
+    import('@/soc/components/auth/CodeStep'),
+    import('@/soc/components/MfaSetupCard'),
+  ]);
+});
+
+beforeAll(async () => {
+  await import('@/soc/components/QRCode');
+});
 
 describe('Login — four-mode render', () => {
   beforeEach(() => {

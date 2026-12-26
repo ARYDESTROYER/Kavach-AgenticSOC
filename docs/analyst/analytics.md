@@ -423,7 +423,7 @@ select it for the full calculation:
   +5"). The "was" figure is not a count taken when the window began: it is the same
   count over the cases open now that were created before the window, so a case that has
   closed since is in neither count;
-- a case's risk chip shows the weighted sum it was scored with, as in the Case Manager
+- a case's risk figure shows the weighted sum it was scored with, as in the Case Manager
   queue;
 - a case's age is the snapshot time minus when the case was detected, or created, shown
   as its two largest units ("12d 4h");

@@ -5,7 +5,7 @@
  * what the server confirmed.
  */
 import * as React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ConnectorManifest, SourceInstance } from '@/lib/types';
@@ -15,8 +15,11 @@ vi.mock('@/lib/api', async () => {
   return { ...actual, api: { ...actual.api, setupStatus: vi.fn().mockResolvedValue({ configured: {} }) } };
 });
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() } }));
+// SRC2 C5: the wizard reads the routing mode for the Events help.
+vi.mock('@/lib/api-events-routing', () => ({ getEventsRouting: vi.fn().mockResolvedValue({ mode: 'volume' }) }));
 
 import { sourceSaveNotice, WizardSourceFlow } from '../WizardSourceFlow';
+import { WEBHOOK } from '../../__tests__/preset-fixtures';
 
 const ES = {
   source_type: 'elasticsearch',
@@ -34,9 +37,16 @@ describe('WizardSourceFlow', () => {
   it('renders the flow inline, starting at Choose a connector', async () => {
     render(<WizardSourceFlow connectors={[ES]} onSaved={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByTestId('wizard-source-flow')).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { level: 3, name: 'Choose a connector' })).toBeInTheDocument();
+    // The steps are a lazy chunk; a loaded machine can take over a second to import them.
+    expect(await screen.findByRole('heading', { level: 3, name: 'Choose a connector' }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+  });
+
+  it("words a push source's Events help for the deployment's routing mode (SRC2 C5)", async () => {
+    render(<WizardSourceFlow connectors={[ES, WEBHOOK]} onSaved={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Generic Webhook/ }, { timeout: 5000 }));
+    expect(await screen.findByText(/a cluster goes to an investigation when its routing score reaches the floor/)).toBeInTheDocument();
   });
 
   it('opens Edit on Connect with the saved values', async () => {
@@ -49,11 +59,16 @@ describe('WizardSourceFlow', () => {
       configured_secrets: ['es_api_key'],
     };
     render(<WizardSourceFlow connectors={[ES]} existing={existing} onSaved={vi.fn()} />);
-    expect(await screen.findByRole('heading', { name: 'Connect' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Connect' }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByLabelText('Display name')).toHaveValue('Prod ES');
     expect(screen.getByLabelText('Source ID')).toBeDisabled();
     expect(screen.getByRole('textbox', { name: 'Elasticsearch URL' })).toHaveValue('https://es:9200');
     expect(screen.getByText('Saved')).toBeInTheDocument();
+    // Round 21 (KGD review KX-6): under the wizard's own steps the flow keeps no rail at any
+    // width and names its step in line, so a key guide gets the form's full width.
+    const rail = screen.getByRole('list', { name: 'Steps', hidden: true });
+    expect(rail).not.toHaveClass('lg:block');
+    expect(screen.getByText(/^Step \d+ of \d+/).querySelector('span')).not.toHaveClass('lg:hidden');
   });
 
   it('says only what the server confirmed', () => {

@@ -54,6 +54,7 @@ import type { CatalogState, ModelOption } from './useComposerCatalog';
 import type { SavedPromptsController } from './SavedPrompts';
 import { isPromptbook, orderPrompts } from './prompt-library';
 import { BOTTOM_FADE, useMoreBelow } from './useMoreBelow';
+import { LoadingGlyph } from '@/design-system/loading';
 
 /** How many of the analyst's prompts the Prompts submenu lists. */
 const MENU_PROMPTS = 8;
@@ -263,7 +264,9 @@ export function ComposerOptions(props: ComposerOptionsProps) {
         ))}
       </DropdownMenuRadioGroup>
       {modelsState === 'loading' ? (
-        <DropdownMenuItem disabled>Loading models…</DropdownMenuItem>
+        <DropdownMenuItem disabled>
+          <LoadingGlyph size="xs" />Loading models
+        </DropdownMenuItem>
       ) : modelsState === 'error' || modelsState === 'denied' ? (
         <DropdownMenuItem disabled>Models could not be listed.</DropdownMenuItem>
       ) : null}
@@ -273,7 +276,11 @@ export function ComposerOptions(props: ComposerOptionsProps) {
   /** The Prompts entries: in the Prompts submenu, or inline on a phone-width screen. */
   const promptChoices = (
     <>
-      {prompts?.state === 'loading' ? <DropdownMenuItem disabled>Loading…</DropdownMenuItem> : null}
+      {prompts?.state === 'loading' ? (
+        <DropdownMenuItem disabled>
+          <LoadingGlyph size="xs" />Loading prompts
+        </DropdownMenuItem>
+      ) : null}
       {prompts?.state === 'error' ? (
         <DropdownMenuItem disabled>{prompts.error ?? 'Saved prompts could not be loaded.'}</DropdownMenuItem>
       ) : null}

@@ -104,7 +104,10 @@ describe('Inbox page (read-state)', () => {
     listMock.mockReturnValue(new Promise(() => {}));
     const { container } = renderInbox();
 
-    expect(await screen.findByRole('status', { name: 'Loading inbox' })).toBeInTheDocument();
+    // Round 21 (UIL 7.1): the Notifications panel with one region, never a page ring.
+    expect(await screen.findByRole('status', { name: 'Loading notifications' })).toBeInTheDocument();
+    expect(screen.getByTestId('inbox-panel')).toBeInTheDocument();
+    expect(container.querySelector('[data-loading-layout="page"]')).toBeNull();
     expect(screen.getAllByTestId('console-loading-glyph')).toHaveLength(1);
     expect(container.querySelector('.animate-pulse')).toBeNull();
   });
@@ -244,6 +247,14 @@ describe('Inbox page (read-state)', () => {
     await screen.findByText('Export is running');
     expect(screen.getByRole('status', { name: '2 of 6 scopes complete' })).toBeInTheDocument();
     expect(screen.getByRole('status', { name: '4 of 10 requests complete' })).toBeInTheDocument();
+    // Every job bar has a name, a running one and a finished one alike (W16, axe
+    // aria-progressbar-name): the item it belongs to.
+    expect(screen.getAllByRole('progressbar').map((bar) => bar.getAttribute('aria-label'))).toEqual([
+      'Progress of Export is running',
+      'Progress of Case work complete',
+      'Progress of Export complete',
+      'Progress of LLM batch job',
+    ]);
     expect(screen.getByText('Related LLM Batch running')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Download' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
@@ -441,6 +452,10 @@ describe('Inbox page (read-state)', () => {
     expect(within(header).getByRole('button', { name: 'About Inbox' })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: 'Refresh inbox' })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: /preferences/i })).toBeInTheDocument();
+    // Round 21 (UIG2-D23): Preferences sits in the header's menu slot as a ghost button.
+    const menu = header.querySelector('[data-page-header-menu]') as HTMLElement;
+    const preferences = within(menu).getByRole('button', { name: /preferences/i });
+    expect(preferences.className).not.toMatch(/\bborder-input\b/);
     // The plain-text disclaimer moved into the help tip: no footer line.
     expect(screen.queryByText(/never executed as markup/i)).toBeNull();
     await screen.findByText('Case escalated: brute force');

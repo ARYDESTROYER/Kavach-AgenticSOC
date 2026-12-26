@@ -1,0 +1,1339 @@
+# R21-FIX: as built
+
+Package R21-FIX, built on branch `r21/fix` from the Round 21 base `05583ede` in three parts,
+one commit each, following `SPEC.md` with the resolutions of `CRITIQUE.md` (SPEC section 16)
+and `../SIGNOFF.md` (S1, S7, S18). This note replaces the per-part hand-off notes SPEC section
+12 names: it records what shipped, the deviations with their reasons, the measurements, and
+what later packages and R21-REC take from here.
+
+| Part | Commit | Scope |
+|---|---|---|
+| 1 | `3d8f8e47` | A1 drain casts, `engine/fail_open.py`, the PostgreSQL lane module, `ci.yml`, A5 updater disconnects, B8 portability guard and its one content fix |
+| 2 | `cb721bec` | A2 poll bound and background held-back counts, Test connection C8, C24 and C16, source insights keys, A3 mute on every read, A4 feed rule scopes |
+| 3 | `74ebaae1` | B3 Health note `steps_skipped` (backend and Console), Console types, generated API types, README, the API description and receivers comment, Help Center pages, knowledge corpus |
+
+The spine is untouched: `git diff 92ace0fe -- backend/app/engine/case_manager.py
+backend/app/engine/risk.py backend/app/engine/signatures.py` is empty (#3).
+
+## 1. What shipped
+
+### A1: the event-born deferred drain on PostgreSQL
+
+* `stores/sql/repositories.py`: `_json_bigint(doc, path)` reads a JSON number as text and
+  casts it once to `BIGINT`. `list_event_deferred_candidates` reads `routing.decided_at_ms`
+  through it, and the `member_count` sort uses it too, so neither overflows a 32-bit integer
+  on PostgreSQL with asyncpg. SQLite reads the same values as before.
+* `engine/poller_manager.py`: a failed drain read notes `event_drain_read` (B3) beside the
+  existing log line.
+* `tests/test_postgres_case_json_casts.py` (new, 4 tests, PostgreSQL only) holds the drain
+  read with `decided_at_ms` near 1.77e12, the `member_count` sort with a value of three
+  billion and a legacy row without it, and the PostgreSQL `only` and `exclude` test moved
+  from `test_case_list_activity.py`. It imports its helpers from
+  `tests.test_case_list_activity` and no `test_` name (FIX-D16). It joins
+  `ACCEPTANCE_MODULES` in `.github/workflows/ci.yml`, so the PostgreSQL lane runs it.
+* `tests/test_sql_epoch_casts.py` (new, 4 tests) pins the compiled SQL on both dialects.
+
+### A2: polls bounded at their start time
+
+* `es/querybuilder.py`: `poll_query(..., until_millis=None)` adds an `lte` range at the
+  bound; `future_dated_query(prefs, after_millis)` is the background count (size 0, a five
+  second timeout, `terms` on `_index` with 100 buckets and a `max` of the time field).
+* `connectors/future_dated.py` (new, standard library only): the process memory registry of
+  held-back readings per source and feed (`due`, `mark_attempt`, `busy`, `start`, `record`,
+  `reading`, `settle`, `reset`, and since the review `cancel` and `cancel_and_wait`), at most
+  one count every five minutes per feed and one in flight per source, capped at 1,000 entries.
+  A poller rebuilt after a source edit or removal cancels the counts in flight before it closes
+  its clients, and a poller stopped at shutdown also waits for them (review FIX-R2), so neither
+  reads as a skipped step.
+* `connectors/elastic.py`: `_poll_until_ms()` is this server's clock at the read's start and
+  the frontier body is bounded at it (FIX-D3). After a poll that was not truncated, the
+  connector schedules the held-back count in the background (never awaited by the poll) on
+  the indices the feed owns, with `at_least` when buckets overflow (FIX-D6). A failed or
+  timed-out count notes `future_count_read`. `ElasticConnector.count_held_back` (default on)
+  is turned off by the Demo's Elasticsearch source (`engine/demo_elastic.py`).
+* `engine/source_insights.py`: each feed row gains `held_back` (`count`, `at_least`,
+  `latest_at`, `checked_at`, or `null`) and `cursor_ahead_seconds` (or `null`); the Demo's rows
+  read `null` for both.
+* `engine/source_test.py`, `models_sources.py`: **C24 Future-dated events** in the data
+  group right after C8; C8 reads freshness from a `present` filter aggregation (the newest
+  event at or before the test's time), and a feed whose events are all in the future reads
+  C8 `info` pointing at C24; C16's poll preview is bounded like the poll and warns when a
+  read position is ahead (`until_millis` and `cursor_ahead_seconds` on its rows). The check
+  id pattern accepts C24. No new request: C24 is two filter aggregations in the existing
+  profile body. `ahead_text` rounds down, never below one minute.
+
+### A3: the carve-out mute on every read
+
+`_log_filter_extra` now adds the ignored feeds' `must_not` on `_index` to every query type,
+not only filtered reads, so a page of Logs, chat or investigation rows is never emptied by
+muted events. `_winning_patterns` is extracted from `carve_out_clauses` and shared with A4.
+
+### A4: a feed's own rule fields in rule filters
+
+`FeedRuleScope` matches a feed's own rule (and rule name) field on that feed's concrete
+indices (`terms` on `_index`), in union with the source's own rule field on every index
+(FIX-D10). The KQL rendering names the feed's pattern minus the patterns that win part of it,
+with the data stream backing form when the scope holds backing indices. Scopes are built
+once per read: `feed_rule_scopes` (one cached index list, read again when the read's window
+ends after it was fetched), `rule_scopes_from` for callers that already hold the list (the
+Logs explorer's `_prepare_native`), the chat `where` builder in `agents/chat_tools/logs.py`,
+and hunts (`HuntSource.rule_scopes`, read in the async `prepare_native`, passed by the
+synchronous `compile_context`). `filter_grammar.CompileContext.rule_scopes` carries them to
+`@rule`. A plain `rule` read on a source whose feeds override only the rule name field reads
+nothing (`rule_field_only`). An index list that cannot be read notes `rule_scope_read` and
+the filter matches as in 0.2.1.
+
+Every reader that re-checks a native rule read's rows in Python reads the same fields (review
+FIX-R1): `engine/log_rows.feed_rule_fields` gives `event_rule_identities` the rule fields of the
+overriding feed an event's index belongs to, and `pull_filtered_reader` (`GET /api/logs?rule=`,
+chat's fan-out reads), the Demo's native filtered read, the rule sheet's sample and fallback
+reads (`api/routes_rule_summary.py`) and chat's `_rule_rechecked` (`search_logs` on one source)
+pass it, so the rows, their exact total and the rule sheet's count agree. A feed whose rule
+fields add no field the source does not already match on every index is not an override (review
+FIX-R3): no index list is read and the body is unchanged.
+
+### A5: the updater's reply to a client that hung up
+
+`updater/agentic_soc_updater/server.py`: `Handler._json` closes the connection quietly on
+`BrokenPipeError`, `ConnectionResetError` or `ConnectionAbortedError`, and
+`UnixHTTPServer.handle_error` drops those three without a traceback and keeps the default
+for anything else (FIX-D12). Five tests in `updater/tests/test_updater.py`.
+
+### B3: named fail-open counts and the Health note
+
+* `engine/fail_open.py` (new): the closed catalogue `event_drain_read`, `future_count_read`
+  and `rule_scope_read` with their labels, counted per minute on
+  `runtime_health.MinuteCounters`; `note`, `totals(minutes=60)`, `reset`. Call sites import
+  it lazily; `runtime_health.collect()` reads the totals and `reset()` clears them.
+* `engine/health_assess.py`, `models_health.py`: the 46th check, `steps_skipped`, a note in
+  the background group with the SPEC 7.1 words. It never changes the verdict (S1, FIX-D13).
+  Every check title groups its count ("1,214") as the Console does (review FIX-X3).
+* Console: `lib/types-health.ts` gains the id; `soc/health/copy.ts` exports `STEP_LABELS`
+  and the title and detail; `copy.contract.test.ts` pins the labels to the server's
+  `CHECK_ARGS` and to `fail_open.py`'s `LABELS`; `copy.steps.test.ts` (new) pins the words.
+  The copy lives in the lazy Health chunk.
+
+### B8: the portability guard
+
+`tests/test_shipped_content_portable.py` (new, 31 tests) scans the shipped content sets
+(built-in runbooks and hunts strictly; the Help Center pages, the knowledge maps and the
+release notes, where a private address is allowed only inside code) for IP literals outside
+the documentation ranges, internal host names, the Demo organisation's name and e-mail
+addresses outside the example domains. A hit is fixed in the content, never allowlisted.
+Its one hit was the Promote example in `docs/analyst/daily-event-review.md`, a private
+address in prose that now comes from the documentation range; the knowledge corpus was
+regenerated with it.
+
+### A6: README and API description
+
+`webui/README.md` "What's here" describes the Console as it is today (SPEC 4.8), the
+docstring of the deprecated `POST /api/connectors/test` names Test connection's route, and the
+`receivers/common.py` comment names the Add a source flow. `tests/test_webui_readme.py` (new,
+2 tests) checks the save sentence.
+
+### Docs
+
+`docs/operations/health-backup.md`, `docs/reference/api.md`, `docs/INGESTION.md`,
+`docs/sources/pull.md`, `docs/sources/feeds-mapping.md`, `docs/analyst/logs-search.md`,
+`docs/operations/troubleshooting.md` (two new sections), `docs/USAGE.md` and
+`docs/TROUBLESHOOTING.md` carry the SPEC 11.1 text. `webui/openapi.json` and
+`webui/src/lib/api-types.gen.ts` are regenerated; `webui/src/lib/types-sources.ts` gains the
+two optional insights keys. The knowledge corpus is regenerated (1,494 chunks); the console
+map is unchanged.
+
+## 2. Deviations from the SPEC
+
+1. **One as-built note** in `FIX/AS-BUILT.md` instead of `fix/HANDOFF-part<N>.md` per part,
+   as the build task asked; each part's commit message states its scope.
+2. **A4 winners filtered by overlap.** `rule_scopes_from` keeps a winning pattern in a
+   scope's KQL only when it can overlap the feed's pattern (`_may_overlap`, a literal prefix
+   test). Without it an unrelated pattern (another feed's) was rendered as subtracted from a
+   feed it cannot touch. The carve-out clause itself is unchanged.
+3. **A4 rule name field dropped when it adds nothing.** A scope's `rule_name_field` is left
+   out when it equals the feed's own rule field or the source's rule or rule name field, so
+   no clause repeats a field already matched.
+4. **README kept one Round 15 sentence.** `test_docs_round15_records.py` pins "Without a key
+   the default models can call, the AI agent investigates nothing: new cases wait for a
+   person as Needs human review." It stays beside the SPEC 4.8 text, which is otherwise
+   verbatim.
+5. **The whole backend suite was not run** (the build task and the sign-off's process leave
+   it to the merge step). Broad related sets ran instead (section 3). The poll bound made
+   one existing test read an event dated after the present:
+   `test_cursor_poller.py::test_no_event_skipped_after_first_poll` now freezes the bound with
+   the new `freeze_poll_until` fixture (FIX-D9). If the merged suite finds another test that
+   indexes events after the real present and polls them, the same fixture is the fix.
+6. **Test-only helpers moved to `conftest.py`:** `index_wildcards` (from
+   `test_logs_rule_filter.py`), `freeze_poll_until`, and an autouse fixture that resets
+   `fail_open` and `future_dated` and turns `COUNT_ON_POLL` off unless a test turns it on.
+7. **The legacy route docstring** wraps over two lines to stay inside the line length.
+8. **Gates not run here:** axe and the reduced-motion check, the walk of the seeded Demo,
+   `npm run test:strict` over the whole suite, `npm run lint` over the whole tree, and
+   `npm run gates`. FIX adds no interactive element, token, colour or component; the Health
+   note renders in the existing Notes list, and the C24 row and held-back words are drawn by
+   SRC part 2. The Demo's behaviour is pinned by `test_turning_demo_on_runs_no_held_back_count`
+   (with `COUNT_ON_POLL` on) and the Demo Test connection pin (`"C24": "pass"`). The whole
+   Console suite runs once on the merged wave.
+
+## 3. Measurements and tests
+
+* **Entry chunk:** stamped `npm run build` (version 0.2.2, Testing, the part 2 SHA, 3,828
+  modules, no warnings): **318,059 B**, equal to the R21-BASE figure (0 B change, budget
+  318,986 B). `bundle-first-paint` with `REQUIRE_DIST_BUILD=1`: 34 of 34 passed.
+* **Backend, every FIX test file on the final tree** (18 files): 691 passed, 4 skipped (the
+  PostgreSQL module without a database). New files: `test_postgres_case_json_casts.py` 4,
+  `test_sql_epoch_casts.py` 4, `test_fail_open.py` 7, `test_shipped_content_portable.py` 31,
+  `test_poll_future_dated.py` 21, `test_source_insights_held_back.py` 4,
+  `test_rule_filter_feed_fields.py` 23, `test_webui_readme.py` 2; changed:
+  `test_logs_rule_filter.py`, `test_source_test_checks.py` (12 new), `test_source_test_route.py`,
+  `test_cursor_poller.py`, `test_case_list_activity.py`, `test_health_assess.py`,
+  `test_runtime_health.py`, `test_routes_health.py`.
+* **PostgreSQL lane module** on a local PostgreSQL 16 with asyncpg: 4 passed on the final
+  tree; with the old casts the drain and sort tests fail with the 32-bit overflow. CI's
+  PostgreSQL lane is the binding evidence.
+* **Broad related sets** (the read paths, polling, Demo, Health): part 1, 379 passed; part 2,
+  128 files with 2,854 passed and 2 skipped, and a second set of 886 passed.
+* **Updater lane** (`python -m unittest discover -s tests`): 109 tests OK.
+* **Ruff fatal** (CI-pinned 0.12.5, `E9,F63,F7,F82` over `backend/app`, `backend/tests`,
+  `updater/agentic_soc_updater`, `scripts`): all checks passed.
+* **Console:** `tsc --noEmit` clean; eslint on the changed files 0 errors, 0 warnings;
+  `npm run gen:types` then `npm run check:types` without drift; Vitest over the Health
+  folder, the console map contract and the sources folder all pass (two cases,
+  `HealthSection.review` and one Add a source flow case, failed once under machine load and
+  passed when run alone).
+* **Docs and records gates:** `npm run docs:check`, `scripts/check_docs.py` (99 pages),
+  `scripts/build_app_knowledge.py --check` (1,494 chunks), `scripts/check_version.py`
+  (0.2.2, documentation line 0.2), `scripts/build_release_notes.py --check`,
+  `scripts/build_hunt_usecases.py --check` (18), `check_ci_contract`: all pass.
+* **Test connection's data group layout** (review FIX-X9, the seeded Demo): the group reserves
+  8 rows while it runs and draws 9 when it answers; the layout shift measured 0.018 at 1440 px
+  and 0 at 390 px, after the input window and under the 0.1 budget. SRC part 2's reserved C24 row
+  takes it to 0 (FIX-D19).
+* **Dash check** over every added line against `05583ede`: none. No address, port, local
+  path or credential is added outside the documentation ranges the guard allows.
+
+## 4. Hand-offs
+
+### R21-SRC part 2
+
+* The reserved row `{ id: 'C24', title: 'Future-dated events' }` right after C8 in
+  `GROUP_CHECKS.data` of `webui/src/soc/sources/test/useSourceTestRun.ts`, and the
+  `TestPanel.test.tsx` case "the data group reserves nine rows while it runs, C24 right after
+  C8" (FIX-D19). Until then the panel shows C24 when the data group answers.
+* Contract: `feeds[].held_back` (`count`, `at_least`, `latest_at`, `checked_at`) and
+  `feeds[].cursor_ahead_seconds` on `GET /api/sources/{id}/insights`, both `null` when there
+  is nothing to say (always in the Demo); C24's results; C8's `newest` now the newest event at
+  or before the test's time; C16 rows' `until_millis` and `cursor_ahead_seconds`. The types
+  are in `webui/src/lib/types-sources.ts` and the generated API types.
+* Suggested words (SPEC 14.1): held back, "{n} events dated more than a minute ahead are held
+  until their time; the latest is dated {time}." ("At least {n}" when `at_least`) with
+  "Counted {relative time}."; read position ahead, "The read position is {ahead} in the
+  future." No sentence when the key is `null`.
+* **A C24 evidence view is required, not optional** (review FIX-X1). Until it lands the expanded
+  C24 row shows the raw keys "Future total" and "Slack seconds", and the generic view drops the
+  per-feed list. Add `case 'C24'` to `CheckEvidence` in `webui/src/soc/sources/test/evidence.tsx`:
+  an `EvidenceTable` captioned "Events dated more than a minute ahead, per feed" with the columns
+  Feed (`feed_id`, or "All data"), Events (`future`) and Latest (`t.dayTime(latest)`, or "none");
+  add `slack_seconds` to `HIDDEN_KEYS` (the sentence already says "more than a minute") and the
+  `EVIDENCE_LABELS` entry `future_total: 'Events dated in the future'`, which a stored report's
+  metrics also use. Patterns are quoted as text.
+* **C16's evidence uses the check's own words** (review FIX-X2): `C16View` reads ", read position
+  {time}" instead of ", cursor {time}", and shows a row's `cursor_ahead_seconds` as "{ahead} in
+  the future" when present, rounded as the server's `ahead_text` rounds (down, never below one
+  minute).
+* **Focus after Re-run this check** (review FIX-X7, before FIX): activating it from the keyboard
+  leaves focus on the document body on every row, C8 and C24 included. When the re-run lands,
+  return focus to the row's toggle button (a ref focused once `rerunning` drops the id), or keep
+  the Re-run button mounted and disabled while it runs.
+* **Focused rows under the sticky toolbar** (review FIX-X8, before FIX): at phone width the
+  sticky Test toolbar (about 210 px) covers a focused row scrolled into view (WCAG 2.4.11). Give
+  check rows a `scroll-margin-top` equal to the toolbar's height, or set `scroll-padding-top` on
+  the scroll container.
+
+### R21-UIL
+
+The four Wizard strings of SPEC 14.2 in `webui/src/soc/pages/Wizard.tsx` (the source editor
+wording becomes the Add a source step) and the two Wizard tests that name them. FIX did not
+touch the Wizard.
+
+### R21-KGD and R21-RBS
+
+* KGD's guide data, `docs/guides/keys/*.toml` (S7), joins `CONTENT_SETS` in
+  `backend/tests/test_shipped_content_portable.py` as a `strict` set when it lands. KGD part 1
+  edits the `elastic.py` manifest after FIX merges.
+* RBS's corpus is a fixture outside B8's scope; any wording RBS ships in the runbook library
+  is inside it.
+* A later package that adds a step allowed to fail adds its name and label to
+  `engine/fail_open.py` `LABELS`, `health_assess.STEP_LABELS` and `CHECK_ARGS`, and the
+  Console's `STEP_LABELS` in `soc/health/copy.ts`; the contract test fails until all four
+  agree.
+
+### R21-INT
+
+Seams to review (SPEC 14.4): the mute and the rule scopes against the Logs explorer, chat
+log tools and Test connection; the poll bound against the correlation window read and the
+drain; the background count against Demo Mode (a rebuild after a source change and the
+poller's stop now cancel the counts in flight, review FIX-R2); the Health note against any
+fail-open name another package adds. In the merged backend suite, watch for tests that index
+events after the real present and poll them (deviation 5).
+
+### R21-REC
+
+* **CHANGELOG `[Unreleased]`**, Fixed: "On PostgreSQL, event investigations held back for
+  budget room start again: the queue read no longer overflows a 32-bit integer." "A sender
+  whose clock runs ahead no longer moves a feed's read position into the future and makes
+  later events skip: each poll reads up to this server's present time, and such events wait
+  for their time." "Logs, chat and investigation reads leave out ignored feeds natively, so a
+  page is never emptied by muted events." "A rule filter matches a feed's own rule field on
+  that feed's indices." "The update supervisor no longer prints a traceback when the backend
+  hangs up." Added: "Test connection's Future-dated events check; Freshness now reads the
+  newest event dated at or before now." "Health notes background steps that failed and were
+  skipped." Contracts: `steps_skipped`, C24, the two insights keys. Credit: the PostgreSQL
+  integer overflow in the event-born deferred drain was first reported in the Journal of the
+  Nexus6926/Kavach-AgenticSOC fork.
+* **What's new 0.2.2**, one highlight: title "Steadier collection"; body "Each poll now reads
+  up to this server's present time, so a sender whose clock runs ahead can no longer make
+  later events skip: events it dates in the future wait for their time, and Test connection
+  counts them. On PostgreSQL, event investigations waiting for budget room start again.
+  Health notes any background step that failed and was skipped." Figure: the Test connection
+  data group with the Future-dated events row (the Demo shows Pass), taken after SRC part 2 has
+  added both the reserved row and the C24 evidence view (review FIX-X1).
+* **Help Center:** written by FIX (section 1, Docs). REC only regenerates what its own
+  changes need.
+* **Known limitations (0.2.2):** polling trusts this server's clock, so a server clock that
+  runs behind delays every event by as much (keep time synchronisation on); rows and rule
+  breakdowns keep the rule the source's mapping gives, though a rule filter also matches a
+  feed's own rule field (FIX-D11); a read position an earlier version moved ahead is not
+  rewound, and polling resumes when the time passes it (FIX-D5); held-back counts are process
+  memory, empty after a restart until the next count; a carve-out pattern an index wildcard
+  cannot express is dropped after the read, and counts may include it; a feed rule scope
+  whose pattern an index wildcard cannot express names its indices in the audited query
+  text, which can then be cut at 4,000 characters; a background step that fails on every
+  attempt reads as a Health note, not a degraded verdict (FIX-D13), so while the note is
+  held the verdict still reads "Every check passed" and the Background work tile reads OK
+  above it (review FIX-X6; the `jobs_failed` note behaves the same); a third-party pull
+  connector keeps its own poll bound.
+* **ROADMAP (Round 21 section):** project union-read rows and rule breakdowns by the owning
+  feed's mapping; a per-source "read this window again" action; attempt counts and a degraded
+  Health reading for a step that fails on every attempt; a reading of this server's clock
+  against its sources' clocks; render the record kind filter's indices by feed pattern in the
+  audited query text; HUC-17 per-host silence (B2); observed events in runbook AI prompts
+  (B4); `event.code` in the global evidence fields (B6); hardened built-in runbook wording
+  with version bumps and a measured replay (B7); an AD identity content pack (B9); mypy as a
+  ratcheted lane (B10); a split backend lane (C1); Dependabot PRs with their guard edits (C2,
+  needs the maintainer). The item "attempt counts and a degraded Health reading" also covers
+  the verdict sentence naming the notes it holds ("Every check passed; N notes.", review
+  FIX-X6).
+* **AGENTS.md:** layout lines for `engine/fail_open.py` (the closed catalogue of steps allowed
+  to fail, counted per minute for Health's `steps_skipped`) and `connectors/future_dated.py`
+  (the held-back readings per source and feed, process memory); the `engine/source_test`
+  layout line "C1 to C18 and C21 to C23" becomes "C1 to C18 and C21 to C24" (the Round 19
+  summary lines that say 21 checks are history and stay); Health's catalogue is 46 checks
+  (the `health_assess` line and the Round 20 Health bullet's current-state wording);
+  `tests/test_shipped_content_portable.py` as the B8 guard; the PostgreSQL lane gains
+  `tests/test_postgres_case_json_casts.py`. `docs/HANDOFF.md` says 45 checks where it
+  describes Health today; that becomes 46.
+
+## 5. Review
+
+Two independent reviews of `6a10ded2` (contract and correctness; experience, copy and
+accessibility on the seeded Demo). Each finding was verified here; the table gives the verdict
+and what changed. The fixes are commits `1efd37bd` to `8b3e49c1`.
+
+| Id | Verdict | Resolution |
+|---|---|---|
+| FIX-R1 | Confirmed | The Python re-checks of a native rule read (`GET /api/logs?rule=`, the rule sheet, chat `search_logs`) read a feed's own rule fields through `feed_rule_fields`; route tests show exact totals and `search_logs` agreeing with `log_stats` (commit `1efd37bd`). |
+| FIX-R2 | Confirmed | `future_dated.cancel` and `cancel_and_wait`; the poller's rebuild cancels and its stop cancels and waits; a read that fails while it is cancelled notes nothing; three tests (commit `d6b56c8d`). |
+| FIX-R3 | Confirmed | `_scope_name_field` decides whether a feed's rule name field adds a field; such a feed is no override, reads no index list and leaves the body unchanged; parametrised test (commit `6b70dd43`). |
+| FIX-X1 | Confirmed | Hand-off: section 4 makes the C24 evidence view required for SRC part 2 and names its table, hidden key and label; the What's new figure waits for it. |
+| FIX-X2 | Confirmed | Hand-off: section 4 gives SRC part 2 the C16 view's "read position" words and the ahead line. |
+| FIX-X3 | Confirmed | Check titles group their counts as the Console does; server pins for 1,214 and 1,500 (commit `a420694f`). |
+| FIX-X4 | Confirmed | The Health page note now says a count that keeps growing means the step fails each time it tries (commit `8b3e49c1`). |
+| FIX-X5 | Confirmed | Troubleshooting names the note **Background steps failed and were skipped** and links the Health page (commit `8b3e49c1`). |
+| FIX-X6 | Confirmed, no change (S1) | Recorded for REC in section 4: a known limitation beside FIX-D13 and the ROADMAP item's verdict sentence. |
+| FIX-X7 | Confirmed, before FIX | Hand-off to SRC part 2 (section 4): return focus to the row's toggle after Re-run this check. |
+| FIX-X8 | Confirmed, before FIX | Hand-off to SRC part 2 (section 4): a scroll margin under the sticky Test toolbar. |
+| FIX-X9 | Confirmed, no change | The layout shift figure is recorded in section 3 for SRC part 2 to take to 0. |
+| FIX-X10 | Confirmed, before FIX | The Console README has no dash punctuation and says colours, with a guard in `test_webui_readme.py`; the feeds table header reads Behaviour; the knowledge corpus is regenerated (commit `8b3e49c1`). |
+
+Gates after the review fixes (head before this note `8b3e49c1`): the 129 backend test files
+that hold FIX's tests or import what the fixes changed (`engine/log_rows`, the rule summary,
+chat's log tools, the poller manager, `future_dated`, `health_assess`, rule filters) pass
+6,322 with 4 skipped (the PostgreSQL module offline) and none failed; the PostgreSQL module was
+not rerun, since nothing under `backend/app/stores` or its tests changed after `6a10ded2`,
+where the contract review ran it 4 of 4. Updater lane 109 OK; ruff fatal (0.12.5, the CI
+invocation) clean; `check_docs` (99 pages), `build_app_knowledge --check` (1,494 chunks),
+`check_version`, `build_release_notes --check`, `build_hunt_usecases --check` (18) and
+`check_ci_contract` pass. Stamped `npm run build`: 3,828 modules, entry chunk 318,059 B (no
+change); `docs:check` passes; `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` 34 of 34; the
+Health Vitest folder 162 of 162; `check:types` without drift. The spine diff against
+`92ace0fe` is empty, and no added line or commit message carries a dash.
+
+## 6. Integration fixes
+
+The integration review of the round tree (`30560754`) sent five ingest findings to this track
+under rulings I2, I3 and I8 of `../SIGNOFF.md`. Commits `57acc7eb` to `54234fb2` on
+`r21/int-ingest`.
+
+| Id | Ruling | Resolution |
+|---|---|---|
+| PERF-1 | I2 | SRC part 1's `PayloadReceiver._normalise_records` built every OCSF event of a pushed payload before any `RawEvent`, so a large webhook, HEC or object store batch held them all and the cyclic collector rescanned them. A private generator, `_iter_normalised`, now yields each event as it is built and `_normalise_records` drops it once its `RawEvent` exists; the public `normalise_ocsf` still returns a list (a preset test reads it twice). A deterministic test holds that at most two OCSF events are alive at once over 500 records (500 before the fix). Output is byte-identical on 3,000 records and 300 `normalise_ocsf` pairs. CPU per record, minimum of 5, interleaved runs: batch 1 39 to 44 us before, 39 to 41 after; batch 2,000 70 to 79 us before, 41 to 42 after; batch 10,000 72 to 86 us before, 42 to 43 after (a 10,000 record payload about 0.8 s against 0.42 s). |
+| SEAM-2 | I3 | C24 counted every event a feed's pattern matched (FIX SPEC 4.2.6's by-pattern basis), so overlapping feeds counted one index twice, an IGNORE carve-out read as if polling would read it, scope filters were ignored, and the warn sentence said polling reads each one. Ruling I3 replaces that basis: the profile's `future` aggregation is now the poll's held-back count (`future_dated_query`: in-scope events dated more than a minute after the test's time, `terms` on `_index`, 100 buckets), still in the one profile request, and each feed keeps only the indices it owns under the poll's rule (`ElasticConnector._counts_index`, not `_feed_for_read_index`). `future_total` sums distinct indices; `at_least` (top level and per feed) marks overflowed buckets. The sentences say "polling reads from {p}" and "held until its time"; the Console's C24 view reads "Events held back until their time" with "at least" when the server says so; `docs/sources/pull.md` and `docs/operations/troubleshooting.md` say what is and is not counted. Tests pin C24 to the poll's own count on the three-feed fixture ({logs: 2, logs-alerts: 3}, total 5; before the fix logs read 9 and the total 12), a severity threshold case, a repeated index and the overflow case. |
+| SEAM-1 | I3 (refuted) | No change to the count: it uses the poll's concrete-index ownership rule, so on data streams it counts what each feed's poll reads, carve-outs included, as `docs/releases/known-limitations.md` says the poll does. The `_count_future` docstring now says so instead of claiming a muted carve-out never reads as held back. |
+| TST-1 | I8 | `test_the_real_bound_is_this_servers_present` polls with the real `_poll_until_ms`: the event an hour ahead stays unread and the bound sent lies between the clock read before and after the poll. It fails with the bound moved 6 hours later (the event is read) and 30 seconds later (the bound is outside the window). |
+| TST-2 | I8 | `test_the_held_back_count_ships_switched_on` loads a fresh copy of `connectors/future_dated.py`, which the autouse fixture never patches, and asserts `COUNT_ON_POLL is True`; it fails with the default set to `False`. |
+
+The knowledge corpus is not regenerated here (ruling I9): `build_app_knowledge --check` reports
+the two changed pages, which the merge step regenerates. Section 1's "two filter aggregations"
+for C24 and C8 still holds; the C24 one now carries the per-index buckets.
+
+### Second round
+
+The verifier of `0232b78c` confirmed all five and found three new problems in the C24 change,
+each fixed with a test that fails before it (commits `9fcc6598` to `09825060`).
+
+| Id | Resolution |
+|---|---|
+| V-INGEST-1 | When every one of the 100 index buckets belongs to another feed or to an ignored one and more indices hold future-dated events, C24 now reads "More than 100 indices of {p} hold events dated in the future. The 100 counted all belong to another feed or to an ignored one, so polling may hold back events from {p} that are not counted here." (it read "more than one count reads"). The Console's C24 view no longer returns early on a zero count when `at_least` is set: the count reads "none counted, some may be held" and the per-feed table is drawn, so the evidence never says a flat 0 under that summary. A backend overflow fixture (100 carve-out indices ahead, one owned index in the remainder) and a Console case pin it. |
+| V-INGEST-2 | C8 reads the whole pattern and C24 only what polling reads, so C8's "See Future-dated events." could send the reader to a check that passes. C8 now says "Future-dated events counts the ones polling holds back.", true on either basis. A test pairs C8 and C24 on a scope filter fixture and on an IGNORE carve-out. |
+| V-INGEST-3 | Both Help Center pages said a carve-out's events are not counted. On a data stream the poll matches feeds against the backing index's own name, so it reads a carve-out and C24 counts it. `docs/sources/pull.md` now says so with a link to the data stream known limitation, and `docs/operations/troubleshooting.md` links to that paragraph. A test pins that every paragraph saying a carve-out is not counted also names the data stream case. |
+
+## 7. I24 to I26
+
+Rulings I24 to I26 of `../SIGNOFF.md` (track `r21/p3-flake`), each fixed with a test that fails
+before it.
+
+**I24** (this package's A4 code). `test_an_index_created_after_the_list_was_read_is_scoped`
+failed in about one run of its file in five because the second search's window ended in the
+millisecond the first search's index list was fetched in (a probe of the failing runs showed
+both at the same epoch millisecond, under 1 ms apart). `log_explore.index_list_with_time` kept a
+cached list unless it was fetched before the window's end, so in that millisecond it served a
+list read before the new index existed: a real, if narrow, stale read. A cached list now answers
+only when it was fetched in a later millisecond than the window's end; a list the call has just
+read still answers at once (the caller took the end, capped at now, before the call), so one
+connector search never reads it twice, which is why the earlier `fetched <= fresh_after_ms`
+attempt made the file worse. The hunt path is the one exception: when `source_kind_indices` read
+the list in the window end's own millisecond, the feed rule scopes read it once more, one more
+metadata call (the comment in `hunt_targets.py` says so). Two tests hold the clock on one
+millisecond and fail before: the search case misses the new index, and the direct case pins one
+read for the call that reads and a second for the cached list. The file then passed 50 runs of
+50 alone and 50 of 50 with its neighbours in the suite's order (`test_rule_catalog.py`, the
+file, `test_rule_summary.py`), and the 21 files that read the list (record kinds, the Logs
+explorer, chat, hunts, investigator logs) 706 of 706 three times.
+
+**I25** (the Console). The `InvestigationReads` act warning came from an effect that closed
+every disclosure when a run's reads arrived, which left one render for after the rows were on
+screen; under load it landed after the test's last wait, while axe ran, and the run picker's
+item text updated outside act (four `SelectItemText` warnings). The same effect drew a newly
+picked run's rows once with the old run's disclosures open. The reset now happens in the render
+that draws the run. A new case checks every commit while it picks another run whose first row
+has the same key (two stale commits before, none after); a scratch probe that lets the wait end
+before React's next task reproduced the four warnings before the fix and none after. The sweep
+ran the files that run axe right after rows that load (a find or a wait) or that render a lazy
+chunk (59 files), 30 times with stderr captured: 28 runs printed nothing (967 tests), and in the
+other two a test timed out at 5 s on the loaded machine (load average 5 to 10 on four
+processors), once in the Hunts axe case alone and once in `CaseDetail.structure.test.tsx`, where
+the timed-out test's work went on into the next test and printed act warnings there. An earlier,
+wider pass saw the same in `overview.drilldown.depth.test.tsx`. In those 30 runs no file warned
+without a timed-out test before it, and the six files involved, run 30 times together on a quiet
+machine, printed nothing (88 of 88 each time). That loop missed five siblings, which only show
+when React's scheduler yields after each task, as it does on a loaded machine. The verifier
+found the first two with an accelerant that moves the clock 6 ms on every read; a narrower one
+that moves only the scheduler's clock (so no timing test breaks) run over the whole suite found
+the rest. Each case moved on, or paused outside act, before a second read or a render after the
+first had landed, and that render's Radix or Recharts updates then warned. The Case Manager
+Event activity axe case ran axe while the side-by-side queue was still opening its first case,
+which re-renders the view menu's trigger (V-FLAKE-1). The drill-down case of
+`overview.trends.test.tsx` slept 350 ms while the panel's rows and source filter arrived (the
+verifier had set this file aside as a clock artefact, but it passed 11 of 11 under that
+accelerant and warns the same with only the scheduler's clock moved). B23 of
+`spec-independent-drilldown.test.tsx` paused 50 ms while the swapped metric's page and its live
+region announcement arrived. The Start runbook In trial axe case ran axe while the best match's
+phases were read and the radio group took its tab stop. The Hunts Metrics axe cases ran axe
+while Leads per day drew its axes from the reports read. Each case now waits inside the async
+wrapper for its settled page: the opened case, the three rows, the completeness badge and the
+announcement, the Phases list and the tab stop, the drawn axis. With the scheduler's clock moved
+and three busy processes the old cases warned in 5, 3, 1, 1 and 4 runs of 10 and the new ones in
+none of 10; with Testing Library's drain removed, and each case run on its own (one case at a
+time, never a whole file), every old case warned in 3 of 3 and no new one did (the trend case,
+run on its own, prints one notice that a lazy chunk of the tiles finished loading, which the
+earlier cases load when the file runs whole). Without the drain, run one case at a time, other
+cases warn too: four other Event activity cases, the first trend case, the other Start runbook
+dialog cases, the Hunts Leads case, the InvestigationReads run picker and Retry cases, and the
+Hunts Metrics case whose router update lands late. They end on their last wait, so the late
+render meets the teardown; with the drain kept they printed nothing in any loaded run, and they
+were left as they are. The whole suite under the scheduler-only accelerant then printed no
+act warning (12,909 passed). Under it 22 or 23 tests in 19 files fail instead, most on a lookup
+or an assertion that reads what has not been drawn yet, a set that shifts a little from run to
+run; none has failed in a strict run, none is in a file this track touched, and they are left
+for the integrator as a list in the track's report. `npm run test:strict` then passed three
+times in a row with no byte on stderr, 12,931 passed and 29 skipped in 1,079 files each time, in
+735, 626 and 692 s. That did not make the stderr rule hold: the final flake verifier's first
+strict run (INT section 13.5) failed it on an act warning in `Runbooks.trials.test.tsx`, a lazy
+chunk that finished loading after its case had ended, which this sweep did not reach. A strict
+run could fail there until I35 (section 8).
+
+**I26**. The idle half hour sat in the files that call
+`runbook_runs.wait_for_background_lookups` and ended when the last of them did. Its registry of
+background lookups is process wide, and a lookup left pending when its test's event loop
+closed (pytest-asyncio closes the loop without cancelling tasks) can never finish, so every
+later wait sat out its whole timeout on it. The stretch's 70 calls add up to 1,640 s, the run's
+extra time to within a minute file by file (`test_runbook_trial_shadow.py` alone 37 calls,
+1,110 s). The wait now covers only lookups of the running loop and forgets any whose loop has
+closed, and the queue bound no longer counts one as waiting; two tests fail before. The stretch
+reruns (three, plus two with probes) found no other wait without a bound that held a test: the
+tests there that awaited an event, a lock or a semaphore with none now wait at most 10 s, and
+the one subprocess without a timeout has 120 s. The likeliest source of the stranded lookup is
+the run's one failure: `test_stale_nrt_ledger_total_never_erases_current_run_cost` (before the
+first slow file) shuts its state down, which cancels its lookups, only after the assertion that
+failed; a scratch test that ends its work there makes the next 30 s wait take 30.0 s before the
+fix and 0.0 s after. Why its 1 s cap fired early in that run was not found; it passed in every
+rerun, and no rerun stranded a lookup.
+
+## 8. I35 to I37
+
+Rulings I35 to I37 of `../SIGNOFF.md` (track `r21/p4-flake`). No product code changed; each
+change is in a test or a test helper. Section 7's I25 paragraph is corrected for V2-FLAKE-2: its
+results without Testing Library's drain were read one case at a time, it names the cases that
+warn only without the drain, and it says a strict run could fail on `Runbooks.trials.test.tsx`
+until I35.
+
+**I35**. React prints "A suspended resource finished loading inside a test, but the event was
+not wrapped in act" when a `React.lazy` chunk finishes loading while the act environment is on
+and no act scope is open, and it does so after the case's tree is unmounted too, since the
+listener stays on the chunk's promise. A case that renders a page with a lazy child on its first
+render and ends on a wait that does not include that child warns whenever the chunk is cold and
+slower than the rest of the case: the first case of a file to need it, on a loaded machine. That
+failed the strict run in `Runbooks.trials.test.tsx`, whose cases end on the trial view while the
+library's Trials panel (lazy in `Runbooks.tsx`) is still loading. Each case there that renders
+Runbooks with `cases:read` now waits inside the case for the panel to draw, and the file loads
+the panel's chunk once in a `beforeAll`.
+
+To show the warning on demand, a scratch Vite plugin (never committed) put a gate at the top of
+each of the Console's 121 dynamic import targets: a target first evaluated inside a case is held
+until that case has ended or a limit has passed (400 ms unless said otherwise), then released
+with the act environment still on, and the case's teardown waits 250 ms for what it released.
+Under it the old `Runbooks.trials.test.tsx` printed the warning three times in each of three runs
+and the new one none in three; without it the file passes 13 of 13 with nothing on stderr.
+
+The sweep. A first pass that released each held target after 400 ms, with no wait at teardown,
+over the whole suite on the base (1,080 files), found the warning in 32 files. Those files, and the
+files of the same shape beside them, now load the lazy child's chunk once in a `beforeAll`, with a
+comment naming I35. The first round claimed this covered every such file; it did not, and the second
+round below names the eleven files it missed:
+
+| Chunks loaded | Files |
+|---|---|
+| The Trials panel | `Runbooks.trials`, `Runbooks.management`, `tours/first-step.render`, `loading-language.round21` (also the two below) |
+| The auto-close review module and the Trials link row | `analytics-consolidation`, `nav-current-title.dom`; `AgentEffectiveness.fold` the link row only |
+| The palette's report search | `appshell.search`, `registry-router-round6` |
+| The QR code | `login.fxc`, `login.render`, `login.r17-review`, `security-mfa.embedded`, `MfaSetupCard.code-entry` |
+| The KPI numerals | `metrics-posture`, `overview.drilldown`, `overview.drilldown.depth`, `overview.deepinspection`, `overview.kpimodal.a11y`, `spec-independent-drilldown`, `standup-explain.fxd2`, `standup-report` |
+| The Advanced settings' comparison and events share, and the numerals | `settings.render` |
+| Notification times | `NotificationBell.severity` |
+| The board grid and the twelve widgets, through the new helper `dashboard/__tests__/widget-chunks.ts` | `dashboard-builder`, `dashboards-routes`, `dashboard-provider-requests`, `edit-list`, `widget-grid-a11y` |
+| The case's runbook panel, screenshots and close screenshots | the seven `CaseDetail` files `header-actions`, `keyboard`, `requested-tab`, `resolved`, `runbook-close`, `collaboration-errors` and `grading`, and `structure` (also the chat, I37) |
+| The Reports library and the answer blocks | `Reports` |
+| The rule sheet | `Tuning.render` |
+| The runbook selection cards | `SelectionCards`, `settings/runbooks.guidance` |
+| The trial panel | `RunbookEditor` |
+| The Wizard's review steps | `Wizard.one-primary.round20` |
+| The Wizard's source steps and review steps, the landing page (Home, the Dashboards library and its board), the shell's extras loaded after first paint, times and numerals | `auth-boot-gates` (in a hook with a 30 s timeout, since loading them takes a few seconds) |
+
+A chunk loaded first still makes the first render suspend; it only resolves in microtasks, so a
+case that ended synchronously after its render then warned every time. Those cases now wait
+inside the case: the Tuning case that opens a rule sheet waits for its dialog (the file's
+`@/soc/auth` mock gains `useOptionalAuth`, which the sheet reads), the three runbook guidance
+settings cases wait for the selection cards (the file runs on fake timers, so the wait is one
+empty async act), and the failed setup status case of `auth-boot-gates` waits for the console's
+landing page to draw. `AgentEffectiveness.fold` loads only the Trials link row: the file mocks
+the review module with a chunk it holds open, and loading that one in the hook timed out.
+
+With the gate held for 3 s, over the 45 test files this track changed: on the base 37 printed the
+warning in a passing case (among them `Runbooks.trials` and `CaseDetail.structure`) and 3 more
+only in a failing one; on the head none prints it in a passing case, in two runs. The router and
+Wizard files showed it only in a head sweep of the whole suite and are fixed the same way. Under
+the 3 s gate 20 cases of those files fail on the head, each waiting a second for a lazy child that
+the gate holds three: an artefact of the gate, left as it is, as are its two others (a held
+target inside an import cycle evaluates half built, which throws unhandled rejections in
+`NavSidebar`, and a static import of a held target adds its hold to the importer's, so the Case
+Manager first tour step times out and the rule editor's preview never goes idle). Without the
+gate the 45 files pass, 915 of 915, with nothing on stderr.
+
+**I36**. `test_the_demo_reads_serve_the_seven_reports` took the newest report's first lead and
+asserted its rows. Which lead comes first follows the hour the Demo was turned on, and from about
+22:30 to 22:50 UTC it is a first-seen lead, which keeps no event references by design (its pairs
+are counted from aggregations and open in Logs instead), so its rows read empty. The product is
+right and is unchanged; the test now takes the newest lead that kept its events and checks the
+rows' total against its references. With a scratch pytest plugin that moves the clock
+(`time.time`, `time.time_ns` and `datetime` and `date` reads), the old test failed at 22:30 and
+22:40 UTC and passed at 23:00; the new one passed at every one of the 48 half hours of a day, and
+the whole file (38 tests) passed at 22:40 and at the real time.
+
+**I37**. Timed with a profile under load, each case's cost was:
+
+- Hunts Schedule axe: finding the library 0.8 to 1.2 s, then a fixed 500 ms sleep inside act for
+  the expected reads, which are read again 400 ms after the form settles, then axe over the
+  form's 481 nodes, 0.55 to 0.73 s (twice a file, once a theme). The sleep is now a wait, inside the async wrapper, for the
+  second answer to draw (its "0 of 60" where the first read "10 of 60"), so that read can no
+  longer land while axe runs. The rest is CPU, so the case has a 15 s timeout and a one-line
+  comment.
+- Case page "opens every tab": the render, 350 to 400 ms, then six tabs drawn in turn, 50 to
+  220 ms each, all CPU; its lazy chunks load before the file (I35). A 15 s timeout and a comment.
+- Case page "Alt+5 opens Activity": up to 5 s waiting on the chat tab's chunk, which the first
+  case had started loading. The file now loads it before its cases, so the case needs no timeout.
+
+Before and after, three runs each, in ms, while another Vitest run used the machine (one-minute
+load average 2.7 to 7.7 on four processors):
+
+| Case | Before | After |
+|---|---|---|
+| Hunts Schedule axe, light | 2,598, 2,579, 2,767 | 1,595, 2,021, 1,874 |
+| Hunts Schedule axe, dark | 2,045, 2,227, 1,813 | 1,474, 1,837, 1,582 |
+| Opens every tab | 1,574, 1,281, 1,527 | 1,533, 1,651, 1,373 |
+| Alt+5 opens Activity | 3,203, 4,250, 3,836 | 832, 950, 798 |
+
+The ruling's 3.8 to 4.0 s were read under a heavier load than these runs had.
+
+Checks. `npm run test:strict` then passed three times in a row with no byte on stderr, 12,985
+passed and 29 skipped in 1,080 files each time, in 642, 631 and 636 s. `tsc --noEmit` and eslint
+over the changed files are clean, the backend change passes ruff, and the spine is untouched.
+
+### Second round
+
+The verifier of the first round found the sweep incomplete (NP-FLAKE-V1-1) and a first-load wait
+that the page's own frame satisfies (NP-FLAKE-V1-2). Again no product code changed.
+
+**NP-FLAKE-V1-1**. `settings/__tests__/advanced-caps-bounds` and `pages/__tests__/icon-hit-targets`
+render the Advanced section, whose investigator log comparison is a lazy chunk on the first render,
+and their cases end at once. Both files now load that chunk in a `beforeAll`, and each case that
+renders the section lets the comparison draw, and its read settle, in one empty async act before it
+goes on: a chunk loaded first still makes the first render suspend for a moment, so loading it alone
+would move the warning into every run.
+
+The two gates of the first round each held or delayed a lazy target for a set time, so a chunk that
+happened to resolve inside a later case's act went unseen. A third scratch plugin (never committed)
+delays nothing: it counts every dynamic import the product code starts during a case, and when a case
+ends with any still loading, it waits, outside act with the act environment on, until they settle. A
+lazy child that a case did not wait for then always finishes after the case, where React warns. Over
+the whole suite, with the two files above already fixed, it found the warning in nine more files, 13
+warnings, every case passing. Over the sixteen test files this round changed, at the first round's
+head, it shows the warning in eleven files (15 warnings); after this round, in none, in two runs, and
+none in the whole suite again. The nine, and what each now does:
+
+| Lazy child | Files | Fix |
+|---|---|---|
+| The rolling KPI numeral | `KpiTile.hero-bound`, `KpiTile.round12` | The cases end as soon as they render, so a `beforeAll` draws one tile and waits for the spring to replace the count-up; the helper is `components/__tests__/kpi-chunks.tsx` |
+| The KPI sparkline | `KpiTile.round7` | The same helper draws a tile with a sparkline in the file's `beforeAll` |
+| The rolling KPI numeral | `LoadingNumeral` | The case reads the count-up on the first render, so the file loads the chunk and the two count cases end on an empty async act |
+| The budget's events share | `BudgetCard` | The chunk loads in a `beforeAll`; the cases already wait |
+| A report item's answer blocks | `chat/report/__tests__/investigation-brief-advisory` | The chunk loads in a `beforeAll`; the case lets the blocks land before it unmounts the first document |
+| The widget bodies | `dashboard/__tests__/widget-grid-view` | The new `loadWidgetBodies` in `widget-chunks.ts` loads the bodies without the editable grid, since the edit mode case checks the drag library loads only on editing; the view mode case waits for a body |
+| How a runbook is chosen | `settings/__tests__/runbooks` | Most cases end as soon as they render, so a `beforeAll` draws the section once and waits for the selection rows to replace their frame |
+| How a runbook is chosen, and the comparison | `settings/__tests__/settings-rows.round14` | Both chunks load in a `beforeAll`; each case lets them land in one empty async act after it mounts its section |
+
+A file that draws the lazy child in its `beforeAll` leaves `React.lazy` resolved for the rest of the
+file, so no case's first render suspends on it, whatever order the cases run in.
+
+**NP-FLAKE-V1-2**. In `Models.tab` the case "opens Cost & budget when the route names cost" waited for
+the Cost & budget tab, selected, which the page's first-load frame already draws; the budget card only
+the loaded page draws was then read before the catalogue's answer had landed. The same file's Catalog
+case waited for the Catalog tab and then picked Providers, which the frame keeps disabled. Both now
+wait for what only the loaded page draws: the budget card, and the catalogue's summary strip.
+
+The sweep. A fourth scratch setup (never committed) delivers every mock's async answer 150 ms later
+than it would, so a case that waits for something the page draws before its data, then reads or uses
+what only the loaded page draws, fails every time. It ran over the 24 test files of the pages that draw
+a first-load frame (Models, Cost, Standup, Auto-tuning, the Reports library and the Metrics Operational
+strip). At the first round's head 22 cases failed in five files; 20 are this pattern and now wait for
+the loaded page:
+
+- `Models.tab`: the two cases above.
+- `Models.custom`: three cases waited for the Providers tab or the "Model summary" group, both drawn by
+  the frame; they now wait for the loaded summary strip.
+- `Reports`: three cases waited for the "Saved reports" panel, which holds the table's loading rows
+  from the first paint; they now wait for the first-use state or the loaded table.
+- `Tuning.render`: two cases waited for the page title, drawn over the frame; they now wait for the
+  rule rows.
+- `analytics-consolidation`: ten cases. Nine waited for the Operational strip, which the first load
+  draws busy with static numerals; they now wait for the loaded strip, which is a new element and not
+  busy. Two, one of those nine and the Agent health case, pressed Refresh straight after a range
+  change, while it is disabled for the read in flight; they now wait for Refresh to be enabled.
+
+The other two, the Reports rename and delete case and the Auto-tuning refresh case, wait for the loaded
+page and then depend on a mock's answer that, undelayed, always lands in the same microtask checkpoint
+(the delete's announcement, the first load's two follow-up reads); only the delay breaks them, so they
+are left as they are. After this round the same run fails only those two.
+
+Before and after, the changed files: without either scratch setup they pass, 243 of 243, with nothing
+on stderr.
+
+Checks, rerun on this round's head. The import tracker over the eleven files shows the warning 15
+times, in all eleven, at the first round's head and nothing at this head. The verifier's own gate (a
+400 ms wait at the top of each dynamic import target, drained after each case with the act
+environment on) shows it three times in the two Advanced files in each of two runs before and in
+neither run after; over the whole suite at this head it prints no act warning, 12,985 passed and 29
+skipped in 1,080 files, and its six unhandled rejections in the `NavSidebar` files are the import
+cycle artefact described in the first round. The slow answer setup fails 22 cases in the five files
+before and only the two named above after. The I36 case passed again at all 48 half hours, and the
+old one failed again at 22:30 and 22:40 UTC and passed at 23:00. The 58 Console test files this track
+changed pass, 1,054 of 1,054, with nothing on stderr; `tsc --noEmit`, eslint over the 60 changed
+files, ruff, the backend file (38 passed) and the spine check are clean. `npm run test:strict` then
+passed three times in a row with no byte on stderr, 12,985 passed and 29 skipped in 1,080 files each
+time, in 701, 621 and 583 s.
+
+## 9. I43 and I44
+
+Rulings I43 and I44 of `../SIGNOFF.md` (track `r21/p5-flake`). No product code changed; each change
+is in a test or a test helper. "Under load" below means six busy loops beside the run on the four
+shared processors, started in the same session as the runs, and "side by side" means the base and
+the head ran at the same time, so both saw the same load. The kernel here groups processes by
+session and shares the processors between groups first, so a loop started in a session of its own,
+as the first verifier's were, weighs as much as all the runs together: at the same load figure a run
+then gets a quarter to a third of the processor time it gets with the loops in its own session. "Load envelope" below gives, for the two files whose
+figures depend on it, the share each run got (its processor time over its wall time) and where the
+head stops holding (NP-FLAKE-V1-R1).
+
+**I43 (a), NP-FLAKE-V2-1**. "With the grant, the section renders Health" waited its default second
+for the Health verdict. The verdict draws only once two chunks have loaded: the Health section
+itself (lazy in `pages/settings/health.tsx`) and its groups, a second chunk the section loads on
+mount (`import('./HealthGroups')` in `HealthSection.tsx`, not `React.lazy`). The case is the file's
+first to need either, so its one second covered both cold loads. The file now loads both in a
+`beforeAll`. Side by side under load, two copies a side, four rounds (load 9.6 to 11.3): the base
+failed that case in 8 of 8 runs (the verdict not found, as in the strict run) and the head passed 7
+of 7 in 8 of 8, with nothing on stderr. The second round measured it again the same way, three rounds
+(load 8.8 to 10.8, each run at 0.40 to 0.48 of a processor): the base failed the case in 6 of 6 runs
+and the head passed 7 of 7 in 6 of 6. At about a fifth of a processor the head failed it in 1 of 3
+runs, and at an eighth in 6 of 6 (see "Load envelope").
+
+**I43 (b), the B34 warning**. B30 (1.15 s of CPU on an idle machine) and B18/B19 (0.68 s) are the
+file's dearest cases after B21 (1.66 s), which already had a 15 s budget. Under load they passed
+Vitest's 5 s limit, and Vitest began the next case while the cut case's body ran on: its next menu
+read opened the status menu in the next case's freshly drawn panel (B34 then failed on
+`pointer-events: none`), and its waits landed as `KpiDrilldownPanel`, `SelectItemText` and other
+Radix updates outside act, attributed to the next case. In the interrupted attempt's base runs
+(three copies at once, load 7.8 to 12.2), B30 overran in 6 of 9 runs and B18/B19 in the other 3; B34
+failed after B30 in 4 of the 6 and printed 47 act warnings in one, and after B18/B19 overran, B33
+printed 12 `KpiDrilldownPanel` and 30 `SelectItemText` warnings in one. Both cases are CPU from
+start to end (a profile of B30: React rendering two full pages of rows and jsdom queries, no lazy
+load, the KPI numerals loaded before the file since I35; B18/B19 pages the same rows), so each now
+has a 15 s budget with a one-line comment, as B21 had; no wait or assertion changed. Side by side
+under load, three copies a side, two rounds (load 8.1 and 12.9): B30 overran in 6 of 6 base runs and
+the head passed 13 of 13 in 6 of 6 with nothing on stderr; at load 12.9 the head's B30 took 7.0 to
+7.9 s, B19 4.1 to 4.9 s, B21 9.0 to 10.3 s and every other case under 3.5 s. With Vitest's limit
+lowered to 1 s, base B30 overran and nothing on the head did. The second round measured it again
+the same way, two rounds (load 8.5 to 14.2, each run at 0.36 or 0.37 of a processor): B30 timed out
+in 6 of 6 base runs, with act warnings in 2, and the head passed 13 of 13 in 6 of 6 with nothing on
+stderr. Cases of about 0.6 s on an idle machine (B23, B33, B34) reach 5 s at about an eightfold
+slowdown: with the file alone at about a fifth of a processor, B23 took 5.1 s in 2 of 2 runs and
+still passed. They keep the default limit, so the file fails on the head too once a run gets much
+less than a fifth of a processor (see "Load envelope").
+
+**I43 (c), the sweep**. Three scratch gates, never committed. The first held each cold product
+`React.lazy` chunk 1.5 s; over the whole suite before the sweep's fixes it failed 42 cases in 29
+files. The second judged a chunk cold by whether its modules had been evaluated; over the 34 files
+of that first round it failed 40 cases in 31 files at the base and one at the head (an editable grid
+case, below). A third gate then put a hold at the top of each of the Console's 121 dynamic import
+targets: the first evaluation of a target inside a case waits 1.5 s, as a cold transform does under
+load, while one in a hook, or a target already evaluated in the file, passes at once. It catches
+what the first two cannot: a chunk loaded by a plain `import()` on mount or on a first interaction,
+and a nested chunk such as the Health groups. Over the whole suite after the first round it failed
+36 cases in 29 files, 28 of them not yet changed.
+
+Each case found waits its default second for something only a cold chunk draws. Each file now loads
+that chunk once in a `beforeAll`, with a comment naming I43, so no case's wait covers a first load:
+
+| Chunks loaded | Files |
+|---|---|
+| The command palette's chat and report search, and in `appshell.search` the palette itself | `appshell.search`, `command-palette`, `command-palette-chat`, `command-palette.a11y`, `command-palette.tours`, `nav-target.round14` |
+| The release badge's popover body | `AppShell.topbar.round19` |
+| The shell's extras loaded after first paint | `appshell.health`; with the Analytics page, its charts and times, `nav-current-title.dom` |
+| The sign-in page's tiles and Remember me, loaded on mount before the form draws (new helper `__tests__/login-chunks.ts`), and where a case reaches them the code step, the two-factor setup card, the fresh sign-in code entry and the single sign-on error sentences | `auth-boot-gates`, `auth.remember`, `login-branding-sync`, `login-jank-reserve`, `login-layout-fixes`, `login.code-chunk` (Remember me only; the file replaces the tiles), `login.code-length`, `login.code-preload` and `login.mfa-chunk` (not the chunk each file times or replaces), `login.fxc`, `login.quiet`, `login.r17-review`, `login.remember`, `login.render`, `login.sso-errors`, `ReauthDialog.mfa` |
+| The QR code | `MfaSetupCard.pending` |
+| The Health groups | `HealthSection`, `HealthSection.review`, `health.a11y` |
+| The widget bodies (`loadWidgetBodies`), with the rule sheet or a board where a file opens one | `dashboard-explain.board`, `dashboard-rule-sheet`, `dashboard-widget-states`, `widgets.facts.round21`, `dashboard-widget-grid`, `dashboards-page` |
+| The event sheet | `round18-logq` |
+| The step inspector, Add to case, an answer's blocks, each block's card and its times | `round12-message`, `round14-answer-location` (all but the first two), `inspector-host` (the inspector only) |
+| The chart image export, loaded on the first download | `chat/blocks/round12` |
+| The library's Trials panel, and the archive writer behind Export all | `Runbooks.focus`, `Runbooks.header.round21`, `runbookExamples` |
+| How a runbook is chosen, its Compare methods sheet and its details sheet | `Settings.demoSelection`, `review-fixes`, `SelectionCards`, `WhySelection` |
+| The Wizard's AI runtime and review stages | `Wizard.onboarding`, `Wizard.round14`, `Wizard.round15`, `Wizard.lazy-steps.round15` |
+| The Event activity tools | `AwaitingReason.events` |
+| The key guide panel | `keys.composition`, `sources/sections/keyguides` |
+| The rule sheet's preview | `DetectionRulesHome`, `RuleLifecycleSheet` |
+| A source's page, Browse connectors, and the last test read the hunt dialog loads | `Sources.save-window.round21`, `Sources`, `EnableDialog` |
+
+Three files check that a chunk loads only when it is needed, so they cannot load it first. Their
+cases wait for the load inside the case instead: right after the edit mode render, the two grid
+files wait inside act for the editable grid module that render has started loading (the new
+`editableGridLoaded` in `dashboard/__tests__/widget-chunks.ts`), and the first rail layer case
+waits, after the focus that starts the load, for the layer's module itself (not through the loader,
+which would load the layer). The Wizard stage file resets its modules before each case on purpose,
+so each case still loads the stages; its `beforeAll` warms the stages' module once, and only the
+first case to reach a stage paid the cold transform. That case, "skips the prefetch offline", failed
+under real load without any gate: run side by side with the four other files that test a lazy load,
+under load (9.7 to 10.6), the base failed it in 3 of 3 runs, each time with a suspended resource
+warning in the next case, and the head passed 52 of 52 in 3 of 3 with nothing on stderr.
+
+Before and after. Under the third gate and the busy loops over the 64 test files this track changed,
+the base failed 93 cases in 62 files and printed 63 act warnings; the head failed one case and
+printed none. That case, the first wait of `Settings.demoSelection`, had no chunk held (the Settings
+page's first render ran past its second under the gate and the loops together); run alone under the
+gate and the loops twice, the head passed it both times and the base failed both, and without the
+gate both pass in three loaded rounds each. Without either gate the 64 files pass, 780 of 780, with
+nothing on stderr. Over the whole suite at the head, the third gate then failed one case of 13,001
+(13,000 passed and 29 skipped, in 1,081 files) and printed no act warning: the office report's print
+export, below. Its eight unhandled rejections are section 8's import cycle artefact (a held module
+inside a cycle evaluates half built).
+
+The first verifier's gate held a cold first import 1.5 s and let a later import of the same module
+join the hold in flight, as Vitest's module loader does with a module it is still loading. It failed one more case on
+the head, which the third gate had passed: `login.quiet`'s first R10 case, whose one second wait for
+the code field covered the rest of the code step chunk that an earlier case's failed sign-in had
+started loading (NP-FLAKE-V1-R2). The file now loads the code step in its `beforeAll` beside the
+tiles and Remember me, as the other sign-in files that reach it do. Under that gate the case failed
+in 2 of 2 runs before and the file passed 29 of 29 in 2 of 2 after, with nothing on stderr. At that
+head the 64 changed files pass 780 of 780 under the gate, and the whole suite passes under it,
+13,001 passed and 29 skipped in 1,081 files, with nothing on stderr.
+
+One strict run of the second round then failed a case no gate holds: `appshell.search`'s "restores
+focus to the exact external palette opener after Escape", the palette still open a second after
+Escape. Radix adds a dialog to its layer list in an effect and learns that it is the top layer only
+on the re-render that follows, a scheduler task; until then the dialog has no inline
+`pointer-events: auto` and ignores Escape. The case pressed Escape as soon as the palette's input
+was in the page, and on a loaded machine Testing Library's settle timer can fire before that
+re-render. The case now waits for the palette's dialog to carry `pointer-events: auto` before each
+Escape. A scratch stall of 3 ms after each zero-delay timer, standing in for that load, made the case
+fail in 2 of 2 runs before and the file pass 14 of 14 in 3 of 3 after; the 64 changed files pass 780
+of 780 under the stall. Over the whole suite the stall finds one more case of the same kind, outside
+this track's files and left for a ruling: `RunbookEditor`'s "applies a navigation request once, then
+asks the page to drop it", which presses Escape on the Stop trial dialog as soon as the dialog is
+found.
+
+Left as they are: the office report's print export case, which has no default wait (it awaits the
+export, which loads three chunks one after another, so the gate's three holds came near the 5 s
+limit; under the gate it failed in one of the two whole-suite runs); the What's new tour case, whose
+chunk is the test's own mock that the case releases itself (the second gate held it after the
+release; nothing is left to load, and the third gate does not hold a mock); the six other cases of
+the Wizard stage file under the second gate (an artefact of the file resetting its modules); and the
+two gate artefacts section 8's final verifier named (`KeyGuideTrigger`, `Standup.facts.round21`).
+
+**I44**. The tours first-step cases imported their page inside the case (`await import(...)` of Case
+Manager, Chat, Logs, Sources, Runbooks and Hunts), the first time each page's whole module graph is
+transformed and evaluated, so importing was most of the case. The file now loads the six pages, with
+the Trials panel I35 loaded, in its `beforeAll`, which has 60 s since loading them takes several
+seconds, more under load; a case only renders. Side by side under load, two copies a side, three
+rounds (load 9.0 to 11.6), in ms:
+
+| Case | Base | Head |
+|---|---|---|
+| Case Manager | 5,094, 5,375, 5,275, 5,267, 5,059, 5,096 (timed out each time) | 428, 420, 610, 429, 573, 720 |
+| Chat, while the chat layout is pending | 5,326, 5,196, 5,019, 5,004, 5,004, 5,005 (timed out each time) | under 300 in five runs, 303 in one |
+
+The base failed 2 to 7 of the file's 9 cases in each of the six runs, the head none. In the
+interrupted attempt's single-copy runs under load (5.7 to 14.7), importing Case Manager took 19.4 s
+and Chat 14.8 to 18.2 s on the base; on the head the hook took 14.3 to 21.2 s and the two renders
+0.87 to 0.95 s and 0.35 to 0.54 s. With only other work on the machine (load about 7), the base
+imports took 2.5 s and 1.1 s, and the head's hook 3.3 s with renders of 210 and 84 ms. What remains
+of either case is well under a second, so neither needs a longer limit. The first verifier, with its
+loops in sessions of their own, saw the same at two copies a side (load 8.2 to 15.6): the base
+failed 7 or 8 of the 9 cases in each of 4 runs and the head passed 9 of 9 in 4 of 4.
+
+**Load envelope, NP-FLAKE-V1-R1**. The first verifier could not reproduce the side by side figures
+for I43 (a) and (b): with its loops each in a session of its own, the head still failed the Health
+case and most drill-down cases at two or three copies a side. Both sets of figures hold; they come
+from different shares of the processors. The second round ran the two files again both ways, and
+alone beside more loops, each run's share being its processor time over its wall time:
+
+| How the load was made | Share per run (Health; drill-down) | Health case, base | Health case, head | Drill-down, base | Drill-down, head |
+|---|---|---|---|---|---|
+| Two copies a side (Health) or three (drill-down), six loops in the runs' session | 0.40 to 0.48; 0.36 or 0.37 | failed, 6 of 6 | passed, 6 of 6 | B30 timed out, 6 of 6 | passed, 6 of 6 |
+| Alone, six loops in sessions of their own | 0.38 to 0.42; 0.46 to 0.48 | failed, 3 of 3 | passed, 3 of 3 | passed, 2 of 2 | passed, 2 of 2 |
+| Alone, ten such loops | 0.25 to 0.27; 0.29 or 0.30 | not run | passed, 3 of 3 | not run | passed, 2 of 2 |
+| Alone, fourteen such loops | 0.19; 0.22 or 0.23 | not run | passed, 2 of 3 | not run | passed, 2 of 2, B23 at 5.1 s |
+| Two copies a side (Health) or three (drill-down), six loops in sessions of their own | 0.12 or 0.13; 0.09 or 0.10 | failed with two other cases, 6 of 6 | failed, 6 of 6 | 8 to 12 of 13 failed, 3 of 3 | 10 or 11 of 13 failed, 3 of 3 |
+
+The head holds where a run gets about a quarter of a processor or more; the base fails the Health
+case even at 0.4 and the drill-down's B30 at 0.37. Below about a fifth of a processor the head fails
+too, with no chunk left to load in either file. The drill-down cases are processor work from start to
+end, as above. The Health case, with both chunks loaded, still spends about 0.3 s of processor time
+from render to verdict at idle and 0.4 to 0.65 s under load. Of that, 0.22 s at idle and 0.25 to
+0.34 s under load is the Health page's first render with the sample, and under load 0.07 to 0.17 s
+is the query's failed polls: testing library's default query error prints the page into each failed
+poll's message, and the polls grow in number as the case slows. With the bare message instead, in a
+scratch copy run beside the default under the same load, the case spent that much less processor
+time and its health read began 0.7 to 1.7 s sooner. A cheaper query error for the whole suite would
+cut that share, at the price of the page print in every failed query's message; it is a suite-wide
+change, left for a ruling. The strict run that failed the Health case at a load of about 11 did not
+record its share.
+
+Checks. `npm run test:strict` then passed three times in a row with no byte on stderr, 13,001 passed
+and 29 skipped in 1,081 files each time, in 736, 728 and 729 s. `tsc --noEmit` and eslint over the
+66 changed files are clean, ruff passes, no backend file changed, and the spine is untouched.
+
+In the second round, the second of three strict runs after the `login.quiet` fix failed the
+`appshell.search` case above, its only failure, with 8,200 bytes on stderr; the other two were
+clean. After that case's fix `npm run test:strict` passed three times in a row with no byte on
+stderr, 13,001 passed and 29 skipped in 1,081 files each time, in 696, 738 and 670 s. The 64
+changed test files pass 780 of 780 without a gate, `tsc --noEmit` and eslint over the two files
+changed in this round are clean, ruff and the documentation check pass, and the spine is untouched.
+
+## 10. CI timing failures on 26 December
+
+Track `r21/p6-ci`, from `a16f8992`. The backend job of pull request 166 on `a16f8992` failed two
+cases: `test_poller_volume.py::test_a_100000_an_hour_tick_stays_inside_its_bounds` read tick 2 at
+8.38 s against its 8 s bound, with 2.95 s in its printed stages, and
+`test_source_test_checks.py::test_d9_each_index_privilege_stops[manage_data_stream_lifecycle]` read
+C4 `skipped` instead of `fail`. One product change (the cross-source stage below); every other
+change is in a test or `conftest.py`.
+
+**The cause: full garbage collections over the session heap.** The suite runs in one process, and
+each full collection walks every tracked object while it holds the process, so every event loop
+and every bound on the clock stops with it. A full run here in the CI order, on `a16f8992` with a
+scratch plugin that logs each collection with the running test and the heap every 500 tests (four
+shared processors, other agents' runs beside it, 3,975 s), measured:
+
+| Tests run | Tracked objects | Full collections in the stretch, median and longest |
+|---|---|---|
+| 500 | 1.21 million | 0.94 s, 1.31 s |
+| 3,000 | 1.57 million | 1.77 s, 2.14 s |
+| 7,500 | 2.47 million | 3.53 s, 4.28 s |
+| 8,000 | 5.27 million | 5.09 s, 6.73 s |
+| 9,500 to 19,000 | 5.9 to 7.2 million | 4.6 to 10.2 s, up to 12.2 s |
+
+274 full collections ran during tests, 1,030 s in all (26 percent of the run); 117 took 4 s or
+more and 48 took 6 s or more. One of 6.55 s (1,123,071 objects collected) landed inside the poller
+volume case: tick 1 read 8.85 s with 2.1 s in its stages, the pause again outside them (the bound
+for tick 1 is 15 s, so the case passed there; on CI the pause fell in tick 2). Around the source
+test files (97 percent of the run) collections took 7.8 s; in this run none fell inside a group of
+`test_source_test_checks.py`, but one did in `test_demo_event_logs.py::test_size_and_build_time`,
+which failed: a 3.79 s collection inside the Demo corpus build, which read 4.01 s against 3 s. The
+run's two other failures were the sandbox's AWS variables (`test_round3_wave2b_config.py`).
+
+The step at 8,000 tests is three test files that keep their evaluation corpora in module-level
+caches, which outlive their files. After a full collection at each file's end, measured alone:
+`test_hunt_corpus.py` (its `@cache` corpus builder) left 2,470,831 more tracked objects alive,
+`test_hunt_scenarios_contract.py` (`lru_cache` of the loaded corpus) 675,632 and
+`test_investigator_logs_corpus.py` (`@cache` of its corpus) 643,696; together a full collection
+right after them took 4.36 s, with 4.13 million objects, where it takes 0.33 s with 632,000. They
+sit at 41 to 45 percent of the run, before both failing cases.
+
+Ruled out: the poller volume case wires no event funnel, so nothing waits there; of a tick's work
+outside the five stages, the cross-source pass took 0.15 to 0.51 s a tick, the poll audit row 0.06
+to 0.08 s in tick 1 and nothing later, and the cursor saves under 1 ms, with no sleep, name lookup,
+timeout or blocking call among them. In a short session that held the same 4.1 million objects,
+the case's ticks spent 0.02 to 0.03 s in collections and none was full, so the pause is not the
+poller's own: it falls wherever the session's pending survivors cross the collector's threshold.
+Each identity read on the in-memory fake completes in its first step, so `asyncio.wait_for` cannot
+time it out across a pause; only the deadline check before the next read can, which is what
+skipped C4.
+
+**What changed.**
+
+- `conftest.py` `_steady_source_test_deadlines` (autouse; commit `6a1f7bc7`): `GROUP_DEADLINE_S`
+  (every group), `CALL_TIMEOUT_S`, `POSTURE_DEADLINE_S` and `SLOW_CALL_S` read 30 s in the suite,
+  as `_steady_starter_budgets` does for the chat starters. It is in `conftest.py` because the key
+  check runs on every save of an Elasticsearch, OpenSearch or Wazuh source with a key, in any file.
+  A test that sets its own bound keeps it (`test_stalled_cluster_hits_the_deadline` and the route
+  file's deadline case keep 0.2 s and 0.1 s), and `test_c21_bands`, which reads the real bands, opts
+  out with the new marker `real_source_test_deadlines`. Before: with the first identity read
+  blocking the process for 4.2 s, as a collection does, the 14 D9 index privilege cases failed 14
+  of 14 with `assert ('skipped' == 'fail'`, as on CI; with one 6.5 s block in each test's first
+  fake read over the 13 files that run the groups or the key check, 62 failed and 294 passed.
+  After: 14 of 14 pass, and with the same 108 blocks 354 pass and 2 fail, both by design: the
+  deadline case keeps its own 0.2 s, and the five feed case bounds its own run's time (next item).
+- `conftest.py` `earlier_heap_frozen` (commits `02264ea8`, `4b977f48`): collects the session heap
+  once and freezes it (`gc.freeze`) before the test's own fixtures, and unfreezes it afterwards.
+  The collector still runs during the test, over what the test allocates, as in the product. Used
+  by the poller volume cases (their 15 s and 8 s bounds unchanged), `test_five_feed_run_is_fast`
+  (3 s, the sources SPEC's acceptance 6) and `test_size_and_build_time` (3 s). Before, with
+  10,000,000 lists held and full collections forced at the point CI's pause fell: the old poller
+  case read tick 2 at 10.49 s (four collections of 1.80 to 2.10 s in the cross-source pass) and
+  failed `assert 10.486546461004764 <= 8.0`; the five feed run read 3.19 s and the Demo build
+  3.13 s (three collections of about 1 s each), both failing `< 3.0`. After, the same collections
+  take 0.0 to 0.06 s: tick 2 reads 3.81 s, and both 3 s cases pass.
+- `engine/poller.py` (commit `c94476bd`, the product change): `stats["stage_ms"]` gains a sixth
+  stage, `cross_source`, so a tick's stages account for its time (tick 2 here: 2.13 s, stages
+  2.13 s, `cross_source` 229.4 ms). It was the one pass of a tick with clusters that no stage
+  measured, which is why CI's pause read as time "outside the stages". It is not slow: it reads the
+  open case for each of the tick's 500 clusters and one page of 200 recent cases, in memory on the
+  fake. Nothing but the volume case reads `stage_ms`; SPEC 4.6 of the Round 19 events routing
+  package names five stages. Its commit message says the CI pauses landed in this pass; measured,
+  they landed outside the five stages, and this pass is the only part of that work that allocates
+  much.
+- The three corpus files (commit `1f7d3990`): a module-scoped autouse fixture clears each cache
+  when its file ends, so each corpus is still built once for its file. After: they leave 2,617, 312
+  and 284,582 objects (the last is the app modules that file's lane imports first when it runs
+  alone: weak references, builtin methods, functions). With `test_hunt_config.py` and the poller
+  volume file, 214 passed and 1 skipped both ways, in 164 s after and 171 s before. Only references
+  are dropped.
+
+**The full run after.** The whole suite on the head, in the CI order with the same probe and the
+proxy and AWS variables unset: 19,016 passed and 42 skipped, none failed, in 3,268 s. From 9,500
+tests on the heap held 2.4 to 3.0 million objects instead of 5.9 to 7.2 million. Full collections
+during tests: 385 instead of 274 (a smaller heap reaches the collector's threshold sooner), median
+1.76 s instead of 3.34 s, longest 4.71 s instead of 12.2 s, 3 of 4 s or more instead of 117 and
+none of 6 s or more instead of 48. Their total, 735 s against 1,030 s, and the run's, 3,268 s
+against 3,975 s, come from two runs on a shared machine under different loads, so they are not a
+controlled comparison. In the poller volume case the only full collection was the fixture's own,
+in setup (1.66 s); tick 2 read 2.25 s with its stages 2.24 s.
+
+**What is left.** The tests that bound their own time on the clock now take `earlier_heap_frozen`
+(10.1), and so do those whose short wait a pause can end early (10.2), except those a pause cannot
+fail, those on a fake clock and those whose margin is far above any pause measured; limits the
+product sets by default and the tests leave alone were not swept (10.2). In the product, the
+receiver self check (`engine/receiver_test.py`, UDP) waits 1 s for its own datagram and tests the
+deadline before it looks, so a pause of over a second right after the send reads as not received
+even when the datagram arrived. Two suite-wide measures are proposed, not made: a `gc.freeze()`
+after collection in `conftest.py` would take the 1.2 million objects collection leaves out of every
+later full collection, two fifths to a half of each pause on the head; and the rest of the growth,
+1.2 to 2.5 million objects by 7,500 tests, is not yet traced to its files. Neither has been measured
+over a full run.
+
+### 10.1 The other timed cases
+
+Track `r21/p6-ci2`, from `51ae43f4`. Test signatures only: no product change, no bound changed,
+no retry or skip added.
+
+**Which tests took the fixture.** 48 test functions (64 cases with their parameters) in 25 files
+now request `earlier_heap_frozen`, first in the signature, before `app_state`, `demo`, `box`, `es`
+or any other fixture whose objects the test times. From the list above (18 functions, 33 cases):
+
+- `test_chat_tools_round12_final.py`: `test_log_stats_runs_on_the_long_budget_and_reads_periods_together` (2 s).
+- `test_filter_grammar_compile.py`: `test_a_pathological_pattern_over_a_long_value_finishes_at_once` (0.5 s).
+- `test_marker_normaliser.py`: `test_pathological_nesting_terminates_without_a_marker` (2 s) and
+  `test_pathological_non_ascii_input_terminates` (3 s).
+- `test_round16_xfdemo.py`: `test_automatic_runs_and_calls_outside_a_run_never_wait` and
+  `test_chat_report_and_runbook_prompts_never_wait_even_inside_a_run` (5 s),
+  `test_the_pauses_of_one_run_stay_within_a_share_of_its_time_cap` (0.9 s),
+  `test_a_short_time_cap_never_turns_a_paced_demo_run_into_a_timeout` (3 s) and
+  `test_an_automatic_demo_run_never_waits` (10 s).
+- `test_round21_tour_prefs.py`: `test_a_long_seen_list_is_normalised_in_linear_time` (0.5 s).
+- `test_round3_wave2b_netguard.py`: `test_blocking_is_fast_not_a_timeout` (0.5 s) and
+  `test_real_keyless_dispatch_on_public_ip_fails_open_fast` (2 s).
+- `test_routes_health.py`: `test_a_hanging_dependency_is_an_unknown_within_three_and_a_half_seconds` (3.5 s).
+- `test_runbook_lookup_binding.py`: `test_a_long_filter_or_group_by_list_stops_at_the_issue_cap` (0.2 s).
+- `test_runbook_lookups_exec.py`: `test_loading_the_case_events_counts_against_the_lookup_bound`
+  (0.9 s) and `test_a_lookup_stranded_on_a_closed_loop_is_never_waited_for` (2.5 s).
+- `test_runbook_model.py`: `test_validation_of_hostile_text_is_fast` and
+  `test_parsing_hostile_lines_is_fast` (3 s).
+
+The sweep's other finds, upper bounds on `perf_counter`, `monotonic`, `time.time`, the loop's
+clock or `process_time` that the list did not name (30 functions, 31 cases):
+
+- `test_chat_engine_unlimited.py`: the three Stop cases (1 s) and
+  `test_bounded_mode_never_lets_one_call_outlast_the_question` (2 s).
+- `test_chat_starters_engine.py`: `test_a_slow_population_read_does_not_drop_the_population_families`
+  (the build's real 1.5 s), `test_a_population_read_past_the_build_bound_skips_only_its_families`
+  (its other families must answer inside their real 0.8 s) and
+  `test_a_background_reading_gives_way_to_a_build` (0.8 s, then 0.05 s).
+- `test_chat_starters_route.py`: the Demo and the 20,000 case replies (the best of three under 0.6 s).
+- `test_chat_followups.py`: `test_selection_is_bounded_whatever_the_header_and_the_turn_hold` (the
+  best of three under 0.05 s).
+- `test_round12_agg_final_fixes.py`: `test_a_slow_population_read_never_stalls_the_event_loop` (no
+  loop stall of 0.3 s).
+- `test_round16_wp06_performance.py`: `test_two_thousand_chunks_answer_in_under_50_ms_warm_on_sqlite`
+  (the best of 15).
+- `test_round16_xfb_crosscut.py` and `test_round16_investigation_registry.py`: the seven cases that
+  wait through their `_wait_for` (2 s on `monotonic`), among them the link write's 0.3 s.
+- `test_round21_selection_perf.py`: all three (a 20 ms 95th percentile on `process_time`, 10 s, and
+  no loop gap of 0.1 s).
+- `test_round21_selection_contract.py`: `test_pattern_glob_matches_case_insensitive_and_linear`
+  (0.05 s a shape) and `test_pattern_whole_catalogue_worst_case` (2 s and 0.02 s, best of three).
+- `test_runbook_governance.py`: the two reprojection waits (5 s).
+- `test_receivers_time_chain.py`: `test_fallback_clock_context` (5 s between the receipt stamp and now).
+- `test_investigator_logs_adapter.py`: `test_no_case_deadline_uses_the_lookup_time` (the deadline read
+  within 1 s of being set).
+- `test_provider_circuit_breaker.py`: `test_the_open_deadline_uses_full_jitter` (1 s of slack over
+  the jittered wait).
+- `test_source_test_checks.py`: `test_stalled_cluster_hits_the_deadline` (its first search inside
+  the group's 0.2 s, from the paragraph above).
+
+**What was left, and why.**
+
+- The nine functions (15 cases) in `test_runbook_model.py` that time through `_timed`, with `_fast`
+  and `_grows_linearly`: `_timed` already disables the collector for the timed call
+  (`gc.disable()`), so no automatic collection can run inside it, on `thread_time` or on the wall
+  clock, and nothing in `backend/app` calls `gc.collect()`. Measured below.
+- Lower bounds and brackets, which a pause only satisfies: `elapsed >= _STEP`, the running and
+  finish times of `test_a_seeded_demo_reinvestigate_is_running_while_it_waits`,
+  `test_rfc3164_gets_receipt_time`, `test_a_kind_list_fetched_before_the_window_end_is_read_again`
+  and `test_the_held_back_count_runs_at_most_once_per_five_minutes_per_feed`.
+- Bounds a pause only makes easier to meet: `test_no_sent_body_timeout_exceeds_the_call_deadline` (a
+  pause lowers the timeouts it sends), `test_a_wait_that_leaves_no_time_is_busy_at_once_and_read_scope_marks_the_record`,
+  the route file's `test_deadline_ends_with_skipped_checks` (a pause only skips more),
+  `test_a_family_that_raises_or_sleeps_is_skipped` (the evergreen cards come back whatever times
+  out) and `test_without_the_published_only_projection_no_reindex_is_asked`.
+- Fake or driven clocks: the chat fuse's `_LookupClock`, the starters route's `_monotonic`, the
+  metrics, runtime health and read limiter clocks, the circuit breaker's driven clock, and the
+  cases in `test_chat_turn_seen.py`, `test_release_discovery.py`, `test_rule_filter_feed_fields.py`
+  and `test_demo_native_sources.py`. The attach buffer's `_wall_clock` sets a fake clock 2 s ahead
+  of the wall clock; with it set 10 s behind instead, its file passes 102 of 102.
+- Margins far above any pause measured (12.2 s before section 10, 4.71 s after): the 60 s job waits
+  (`test_round14_bulk_close_job_reason.py`, `test_jobs_request_audit.py`, `test_audit_export.py`,
+  `test_job_artifact_permission.py`, `test_jobs_artifact_audit.py`), the Demo reports' 180 s, the
+  paced Reinvestigate's 30 s loop, the hunt reads' 20 s deadline, 60 s fresh sign-in windows, a
+  30 s code step and token lifetimes in days.
+- Not a bound: `test_the_telemetry_route_reads_each_store_once_and_caches` prints its time.
+- The timeouts of `asyncio.wait_for` (162 calls in 41 files) and the other short waits are swept
+  in 10.2, `test_a_run_without_a_readable_start_or_cap_never_waits` among them.
+
+**Fail before and pass after.** A scratch plugin (not committed) held 10,000,000 lists from the
+session's start (10.33 million tracked objects) and, at the first call in the test body of a
+function the measured code calls, ran full collections before that call, inside the bound. On the
+old signature each took 0.79 to 1.10 s; on the new one 0.0 s (up to 0.003 s in the chat tool case,
+and 0.08 to 0.14 s in the Demo client cases, which collect the Demo state the test builds after the
+freeze). The same plugin and count, old signature, then new:
+
+| Case | Collections | Old signature | New signature |
+|---|---|---|---|
+| marker normaliser, nesting (sync) | 4 | 3.45 s, fails `< 2.0` | passes |
+| marker normaliser, non-ASCII | 4 | 3.62 s, fails `< 3.0` | passes |
+| filter grammar, pathological pattern | 2 | 2.01 s, fails `< 0.5` | passes |
+| runbook model hostile text and lines, 11 cases | 4 each | 11 fail `< 3.0` (3.31 to 3.66 s of collections each) | 11 pass, 1 to 4 ms each |
+| chat `log_stats` with three periods (async) | 2 | 2.36 s, fails `< 2.0` | passes |
+| Demo pauses within the cap's share | 2 | 1.71 s, fails `< 0.9` | passes, 0.50 s |
+| Demo short time cap | 4 | 4.85 s, fails `< 3` | passes |
+| Demo never waits: four triggers, and the chat and report prompts | 6 | 5 of 5 fail (5.37 and 5.77 s against 5, the others at their 5 s `wait_for`) | 5 pass, 1 to 386 ms |
+| automatic Demo run | 11 | fails at its 10 s `wait_for` | passes, 2.05 s |
+| chat Stop while the provider is silent | 2 | 1.81 s, fails `< 1.0` | passes |
+| chat bounded mode | 3 | 2.85 s, fails `< 2.0` | passes, 0.51 s |
+| starters background reading gives way | 1 | 1.46 s, fails `< 0.8` | passes |
+| metrics population read, in its worker thread | 1 | a 0.99 s loop stall, fails `< 0.3` | passes |
+
+The `_timed` cases, with the same plugin set to let the measured code's own allocations start the
+full collections (the collector's long-lived total reset just before the call and its thresholds at
+100, 1 and 1): no collection ran inside `_timed` in any of its 15 cases. As a contrast, with
+`gc.disable()` made a no-op, full collections of 0.81 to 0.89 s ran inside it in three
+(`test_markdown_links_are_checked_in_linear_time`,
+`test_many_duplicate_phases_are_checked_in_linear_time` and
+`test_parse_frontmatter_stays_linear_on_long_legacy_documents`). They pass both ways: one
+collection of that size fits their 1 s and 2 s budgets, and the linear growth checks take the best
+of three.
+
+**File runs.** Each of the 25 files in full, alone, without the plugin: 1,570 passed, none failed
+or skipped. All 25 in one process after `test_hunt_corpus.py` and `test_poller_volume.py`: 1,591
+passed and 1 skipped (the poller's 1,000,000 an hour case, printed on demand), in 233 s. There, with
+a probe that logs every full collection, the 66 cases that run with the fixture saw 23 full
+collections in their test bodies, median 0.05 s and longest 0.44 s (the 20,000 case reply, over its
+own cases), against 41 in the other cases' bodies, median 0.47 s and longest 1.81 s.
+
+**Cost.** Each case with the fixture collects the session heap once in its setup: 66 collections
+in that run, median 0.39 s, 26 s in all, over a heap of up to 0.73 million objects. In a full run,
+where section 10 measured a median full collection of 1.76 s after its fixes, the 64 new cases can
+add up to about 2 minutes; less in practice, as each forced collection also resets the count that
+starts the next automatic one. Not measured over a full run.
+
+### 10.2 The short wait timeouts
+
+Track `r21/p6-ci3`, from `faeace73`. Test signatures only: no product change, no timeout changed,
+no retry or skip added.
+
+**What was swept.** Every wait in `backend/tests` and its helper modules that a real-time limit
+under 10 s decides: `asyncio.wait_for` (the 162 calls in 41 files of 10.1) and `asyncio.wait` with
+a timeout; a thread's `Event.wait` or `join` with a timeout, alone or under `asyncio.to_thread`;
+socket timeouts; polling loops on a wall deadline; a real sleep after which the test asserts that
+other work is done; a limit a test passes to product code or sets on a product constant (a chat tool
+or per-source limit, an investigation cap, `wait_drained`, `cancel_all`, the Logs explorer's
+`timeout_s`); and a clock window a test opens (a token 3 s before it expires, the breaker's open
+wait, a loop lag bound, the Health reading's 5 s). The tests use no `asyncio.timeout`,
+`async_timeout`, `anyio.fail_after` or queue `get(timeout=)`. Limits the product sets by default
+and the tests leave alone were not swept (below).
+
+**Why a pause cannot end most of them.** On Python 3.11, CI's, `asyncio.wait_for` sets its timer,
+runs the awaited step as a task, and when the timer fires checks that task first: a result that is
+ready when the waiting task resumes is returned, however late the timer was. A full collection
+stops the loop; after it the overdue timer fires on the next pass and the waiting task resumes on
+the pass after, behind any step already queued, so the wait is cut only when the awaited step still
+needs three passes of the loop or more. In-memory fakes that never suspend finish in one.
+`asyncio.wait` behaves the same way. A thread's wait counts in the kernel and a clock window reads
+the clock: neither has that check.
+
+**How it was measured.** A scratch plugin (not committed) held 10,000,000 lists from the session's
+start (one full collection over them took 0.74 to 1.08 s) and, in each test body, queued on the
+loop at the start of each such wait (`loop.call_soon`: after the wait's timer was set, before the
+awaited step's first pass) as many full collections as outlast its timeout, the number fixed from
+the time of one. That is the worst place for a pause, with the most of the step still to run. A
+first pass paused every wait called from a test file; a second also those in the product modules
+that apply the limits the tests set (the chat engine and tools, the pipeline, the log fan-out, the
+Logs explorer, the mutation gate, the chat registry and history), a test's own sleeps under 1 s,
+and a thread's waits, from another thread. The clock windows took 10.1's target plugin, run at a
+chosen call: the second `require_auth`, the first, second or fourth `ProviderHealth.allows`, the
+third `complete` of the fake gateway, the third `shared_reading`.
+
+**Classification.** 338 test functions hold such a wait.
+
+- (a) 44 functions, 46 cases: a pause can end the wait early, and the test then fails, reads a
+  wrong result or hangs. These took the fixture.
+- (b) 36: the limit is what the test checks and expiring is its expected outcome, so a pause only
+  ends it sooner: the abandoned call rows and their receipts, the summary 504s, the slow lookup,
+  part, case event and breakdown read limits, the time-capped runs left out of a trial, the
+  `_interleave` wait in `test_round16_xfb_crosscut.py`, a paused stub search, and two from 10.1's
+  list. Where the call must be issued before the limit ends it, it is issued in the call's first
+  pass, before the timer can fire.
+- (c) 234: 104 where expiry would fail the test but a pause cannot cut the wait, each measured (it
+  passed on the old signature with collections longer than its timeout at the start of each of its
+  waits, the first six of a test); 77 at 10 s or more (the 60 s job waits, the 30 s trial drains,
+  the 10 s guards); 53 on a fake or driven clock, an iteration-count loop (a pause uses up no
+  iterations), a lower bound, or no wait at all.
+- 24 had the fixture from 10.1.
+
+Of the 162 `wait_for` calls, 56 are at 10 s or more, 7 expire by design and 99 would fail their
+test; 37 of those 99 are in the 24 tests a pause at the start of the window broke, and the other 62
+in tests it did not.
+
+**Which tests took the fixture.** 44 functions in 22 files, first in the signature. From the first
+pass, a test's own waits:
+
+- `test_chat_turn_authority.py`: seven turns the session and account routes stop, each waiting 5 s
+  for the stop to end the stream:
+  `test_admin_revoke_all_stops_the_turn_mid_call_and_forgets_its_ring`,
+  `test_logout_stops_only_the_turns_that_session_started`,
+  `test_sign_out_other_devices_keeps_this_devices_turn`,
+  `test_disabling_or_deleting_the_account_through_the_routes_stops_its_turns`,
+  `test_blocking_chat_answers_401_when_the_session_ends`,
+  `test_a_turn_stopped_before_its_first_step_still_ends_cleanly` and
+  `test_a_refreshed_session_keeps_its_turn_until_the_refreshed_sign_in_ends`. In five of them the
+  wait cut was the one after the stop, and in the blocking one the first, for the provider call to
+  start; the turn stopped before its first step has only the one.
+- `test_chat_routes_stream.py`: `test_cancel_all_right_after_start_settles_an_unstarted_turn`,
+  `test_reset_closing_the_gate_as_a_turn_starts_still_drains` and
+  `test_a_turn_cancelled_outside_cancel_all_before_its_first_step_is_settled` (2 s).
+- `test_chat_round12_api.py`: `test_the_context_estimate_renders_the_turns_lookups_at_once` (5 s;
+  its bounded case was cut, its unlimited one not).
+- `test_durable_jobs_adversarial.py`:
+  `test_independent_heartbeat_prevents_reclaim_during_blocked_effect` (three of 1 s) and
+  `test_factory_closes_existing_sse_before_waiting_for_http_drain` (3 s).
+- `test_es_ledger_claims.py`: `test_projection_lease_prevents_rollover_between_concurrent_creates`
+  (2 s; after the pause its follower had already finished).
+- `test_reports_routes.py`: `test_summary_single_flight_second_request_is_409` (5 s).
+- `test_round12_agg_final_fixes.py`: `test_a_windowed_read_never_queues_behind_an_all_time_read`
+  (2 s).
+- `test_round16_security.py`: `test_b23_one_code_redeemed_twice_concurrently_signs_in_once` (a 5 s
+  barrier, both cases).
+- `test_round16_wp01_foundations.py`:
+  `test_publish_many_delivers_one_frame_with_one_id_to_a_subscriber_on_all_topics` (0.5 and 0.3 s;
+  it hangs, below).
+- `test_round16_xfb_crosscut.py`:
+  `test_a_full_run_with_automation_and_notify_finishes_without_deadlock` (5 s).
+- `test_round3_wave1_sse.py`: `test_heartbeat_emitted_on_idle` (3 s).
+
+From the second pass, limits the tests set on product code, and thread waits:
+
+- `test_chat_tools_entity_review.py`:
+  `test_a_fan_out_source_that_times_out_is_still_audited_with_its_query` (a 3 s tool limit, 1 s
+  a source), `test_a_busy_address_in_a_fan_out_keeps_every_source` (4 s, 2 s a source) and
+  `test_a_wide_fan_out_writes_one_row_per_source` (the fan-out's own 8 s a source).
+- `test_round3_wave5_isolation.py`: `test_investigation_timeout_accounts_partial_ledger_cost` and
+  `test_stale_nrt_ledger_total_never_erases_current_run_cost` (a 1 s investigation cap that their
+  first call must finish inside).
+- `test_durable_jobs_adversarial.py`:
+  `test_factory_http_mutation_gate_drains_and_recovery_paths_stay_bounded` (the gate's 2 s
+  `wait_drained`).
+- `test_chat_round12_fixes.py`: `test_an_evicted_conversation_is_cleaned_up_off_the_turn_path`
+  (`cancel_all(timeout=5)`, then a 0.05 s drain that must find nothing left).
+- `test_routes_logs_explore.py`: `test_context_checks_its_parameters_and_writes_event_viewed` and
+  `test_a_turned_off_source_is_searched_when_the_query_names_it` (the explorer route's own 8 s).
+- Thread waits: `test_round16_security.py::test_b18_a_request_is_answered_while_ten_logins_hash`
+  (2 s), `test_export_archive.py::test_cancelled_blocking_writer_finishes_before_archive_unlink`
+  (1 and 2 s),
+  `test_round21_selection_perf.py::test_cancelled_request_keeps_its_slot_until_the_thread_returns`
+  (5 s) and `test_source_key_posture.py::test_reset_cancels_a_refresher_running_on_another_thread`
+  (5 s).
+
+Clock windows:
+
+- `test_chat_turn_authority.py`:
+  `test_a_token_expiring_during_admission_keeps_the_turn_bound_to_its_sign_in` authenticates 3 s
+  before the token expires.
+- `test_chat_engine_loop.py::test_turn_timeout_stops_new_steps`: its first lookup batch must start
+  inside the turn's 0.01 s.
+- `test_provider_circuit_breaker.py`: the seven that check a key is open after it tripped, on
+  `_fast()`'s open wait, a draw between 0 and 1 s:
+  `test_an_open_breaker_routes_to_needs_human_and_never_closes`,
+  `test_open_completion_key_writes_zero_usage_rows_and_one_transition`,
+  `test_open_embedding_key_returns_fallback_vectors_and_never_raises`,
+  `test_a_partial_per_role_failure_regime_opens_only_the_failing_role`,
+  `test_an_operator_defined_role_keys_like_any_other`,
+  `test_an_immediate_trip_class_opens_the_coarse_key_across_every_role` and
+  `test_a_model_test_bypasses_the_breaker_so_a_fixed_key_is_verifiable`.
+- `test_round16_wp06_performance.py::test_the_loop_lag_gauge_rises_with_a_blocking_coroutine`: a
+  calm worst lag under 200 ms.
+- `test_routes_health.py::test_two_reads_within_five_seconds_build_one_reading`: the reading's 5 s.
+
+**What was left, and why.**
+
+- `test_round16_xfdemo.py::test_a_run_without_a_readable_start_or_cap_never_waits` (4 cases): with
+  5.6 to 6.2 s of collections at the start of its 5 s `wait_for`, all four pass on the old
+  signature. The Demo provider answers within a pass of the loop, so no pause can end the wait.
+- The other 103 measured the same way, among them 32 Logs explorer cases (`tests/explore_support.py`
+  gives each source read 5 s; the in-memory reads never suspend) and one that reads nothing, the
+  seven fan-outs of `test_engine_extractions.py` (0.05 to 8 s), the gateway's rolled-up calls, the
+  provider-entered waits of the other chat turn cases, the realtime frame reads, the step and tool
+  limits of `test_chat_engine_loop.py` and `test_chat_engine_unlimited.py`, and the sleeps the chat
+  budget, Stop and Logs supersede cases wait out.
+- The breaker cases kept a risk the fixture does not remove: their open wait is a draw over 0 to
+  1 s, and a draw shorter than the time from the trip to the check half-opens the key with no pause
+  at all. `test_the_completion_and_embedding_channels_are_independent` pins the draw at its upper
+  bound for that reason. The seven now take the same pin through a fixture in their file,
+  `full_open_wait`. None of them waits for its key to half-open (the ones that need a half-open key
+  set `open_until` themselves), so the pin costs no time and no bound moves;
+  `test_the_open_deadline_uses_full_jitter` keeps the real draw. With a scratch plugin that makes
+  every draw one millionth of its range, the seven failed on the old signatures (7 of 7) and pass
+  with the pin; the whole file passes 67 of 67 without the plugin.
+- Three of the thread waits took the fixture although the plugin's thread mode did not fail them
+  (`test_export_archive.py`, `test_round21_selection_perf.py`, `test_source_key_posture.py`). Their
+  window is the few milliseconds between a thread starting its wait and the test releasing it, and
+  the plugin's collections, on a thread the waiting one started, began after it. A collection that
+  starts inside that window and outlasts the limit fails them, and a thread's wait has no check like
+  `wait_for`'s.
+- Limits the product sets by default and the tests leave alone were not swept. Some are short: the
+  runtime health probes (1 to 3 s), a source page part (2 s), the case and Logs event reads (8 s),
+  the Logs explorer route (8 s for a search). The three cases the second pass cut at one of them are
+  in the list above.
+
+**A hang.** Under the pause,
+`test_publish_many_delivers_one_frame_with_one_id_to_a_subscriber_on_all_topics` did not fail: it
+hung, the loop idle in `select`, until stopped. Its second `_collect` expects its 0.3 s to run out
+after one frame. With the pause, that timer and the frame fall on one pass, the event bus's own
+`wait_for` around `sub.drain()` returns the frame and drops the cancellation (a Python 3.11
+behaviour, gone in 3.12), and the collector's `async for` goes on waiting through 60 s heartbeats it
+skips while its caller waits for it to end. A dump of the tasks 12 s in showed the collector's task
+cancelling but still waiting on the generator, and the bus's `drain` pending. With the fixture it
+passes.
+
+**Fail before and pass after.** All 22 cases the first pass failed or hung and all 16 of the
+second pass pass on the new signature under the same plugin, and so do the targeted ones. The pause
+is the collections' time: over the 10,000,000 lists on the old signature (on a shared machine under
+load, so longer than their count times 0.8 s), over the test's own objects on the new.
+
+| Case | Old signature | New signature |
+|---|---|---|
+| heartbeat during a blocked job effect, three 1 s waits | 2.5 to 2.6 s at each, `TimeoutError` | passes, 0.0 s at each |
+| factory reset closes the open event stream first, 3 s | 4.1 to 4.5 s, `TimeoutError` | passes, 0.0 s |
+| factory mutation gate drain, the gate's 2 s `wait_drained` | 4.1 s in it, `TimeoutError` | passes, 0.0 s |
+| admin revoke-all stops a turn mid call, 5 s | 7.5 and 7.7 s, `TimeoutError` at the wait after the stop | passes, 0.001 s at each |
+| `cancel_all` right after a turn starts, 2 s | 3.5 s, `TimeoutError` | passes, 0.0 s |
+| idle heartbeat frame, 3 s | 4.2 s, `TimeoutError` | passes, 0.0 s |
+| one code redeemed twice, a 5 s barrier, both cases | 9.0 to 10.2 s, `TimeoutError` | passes, 0.02 to 0.03 s |
+| health while ten logins hash, threads waiting 2 s | 3.5 to 13.3 s beside them, fails "the health check waited for a login's PBKDF2" | passes, 0.01 to 0.17 s |
+| token 3 s before it expires | 3.9 s at the second `require_auth`, 401 | passes, 0.05 s |
+| breaker open after a trip, seven cases | 1.6 to 1.8 s at the check, 7 of 7 fail | 7 pass, 0.0 to 0.04 s |
+| the turn's 0.01 s before its first batch | 0.92 s in the first call, the batch skipped | passes, 0.001 s |
+| Health reading inside 5 s | 8.7 s at the third read, built twice | passes, 1.1 s |
+| loop lag gauge, calm worst under 200 ms | 1.2 s in the first sleep, fails | passes, 0.0 s |
+| publish-many collector, 0.3 s | 0.9 s at its second wait, hangs | passes, 0.0 s |
+
+**File runs.** Each of the 22 files in full, alone, without the plugin: 623 passed, none failed or
+skipped. All 22 in one process after `test_hunt_corpus.py` and `test_poller_volume.py`: 644 passed
+and 1 skipped (the poller's 1,000,000 an hour case), in 189 s. There, with the probe from 10.1, the
+46 new cases saw one full collection in their test bodies (0.0 s), and the 59 cases with the
+fixture five (median 0.05 s, longest 0.10 s), against 25 in the other cases' bodies, median 0.50 s
+and longest 2.20 s.
+
+**Cost.** Each of the 46 cases collects the session heap once in its setup: 46 collections in that
+run, median 0.31 s, longest 0.52 s, 15 s in all, over a heap that held 0.69 million objects at the
+run's end. In a
+full run, at section 10's median full collection of 1.76 s after its fixes, they can add about 80 s;
+less in practice, as each forced collection also resets the count that starts the next automatic
+one. Not measured over a full run. The 104 functions a pause cannot cut took no fixture, so they
+add nothing.

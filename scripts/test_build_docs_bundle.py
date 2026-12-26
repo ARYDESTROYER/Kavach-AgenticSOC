@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -76,6 +77,23 @@ class DocumentationBundleTests(unittest.TestCase):
                 ["/docs/", "/docs/installed/"],
             )
             self.assertIn("/docs/0.1/", (output / "index.html").read_text(encoding="utf-8"))
+
+
+def _exclude_docs_entries() -> list[str]:
+    """The entries of ``mkdocs.yml``'s ``exclude_docs`` block, comments dropped."""
+    entries: list[str] = []
+    inside = False
+    for line in (bundle.ROOT / "mkdocs.yml").read_text(encoding="utf-8").splitlines():
+        if line.startswith("exclude_docs:"):
+            inside = True
+            continue
+        if inside:
+            if line and not line.startswith(" "):
+                break
+            entry = line.strip()
+            if entry and not entry.startswith("#"):
+                entries.append(entry)
+    return entries
 
 
 def _fake_built_tree(output: Path, docs_version: str, pages: tuple[str, ...]) -> None:
@@ -172,24 +190,65 @@ class LegacyRedirectTests(unittest.TestCase):
                 bundle.validate_bundle(output, version="0.2.0", docs_version="0.2")
 
     def test_mkdocs_excludes_every_folder_the_bundle_check_refuses(self) -> None:
-        """The ``exclude_docs`` block names ``releases/notes/``, so MkDocs never copies
-        the curated What's new notes into the Help Center (and so into the image)."""
-        excluded: set[str] = set()
-        inside = False
-        for line in (bundle.ROOT / "mkdocs.yml").read_text(encoding="utf-8").splitlines():
-            if line.startswith("exclude_docs:"):
-                inside = True
-                continue
-            if inside:
-                if line and not line.startswith(" "):
-                    break
-                entry = line.strip()
-                if entry and not entry.startswith("#"):
-                    excluded.add(entry)
+        """The ``exclude_docs`` block names ``releases/notes/`` and ``/guides/``, so MkDocs
+        never copies the curated What's new notes or the key guide data into the Help
+        Center (and so into the image)."""
+        excluded = set(_exclude_docs_entries())
         self.assertTrue(excluded, "mkdocs.yml has no exclude_docs block")
         for folder in bundle.NON_BUNDLED_DOC_DIRS:
-            self.assertIn(f"{folder}/", excluded)
+            self.assertTrue(f"{folder}/" in excluded or f"/{folder}/" in excluded, folder)
             self.assertTrue((bundle.ROOT / "docs" / folder).is_dir(), folder)
+
+    def test_guides_exclusion_is_anchored(self) -> None:
+        """Round 21 (KGD-D1): ``/guides/`` drops ``docs/guides/`` and nothing else. MkDocs
+        reads ``exclude_docs`` as a gitignore spec, where ``guides/`` alone would match any
+        folder named guides, ``docs/assets/guides/`` and every key guide picture with it."""
+        entries = _exclude_docs_entries()
+        self.assertIn("/guides/", entries)
+        self.assertNotIn("guides/", entries)
+        try:
+            from pathspec.gitignore import GitIgnoreSpec
+        except ImportError:  # pragma: no cover (the docs lane installs docs/requirements.txt)
+            if os.environ.get("CI"):
+                raise
+            self.skipTest("pathspec is installed with docs/requirements.txt")
+        spec = GitIgnoreSpec.from_lines(entries)
+        self.assertTrue(spec.match_file("guides/keys/g.toml"))
+        self.assertTrue(spec.match_file("releases/notes/0.2.2.json"))
+        for kept in ("assets/guides/g/open-light.svg", "assets/guides/console/x.webp",
+                     "sources/keys.md", "administration/keys.md"):
+            self.assertFalse(spec.match_file(kept), kept)
+        # The unanchored form is the trap this test guards against.
+        trap = GitIgnoreSpec.from_lines(["guides/"])
+        self.assertTrue(trap.match_file("assets/guides/g/open-light.svg"))
+
+    def test_the_bundle_check_requires_every_key_guide_picture(self) -> None:
+        """Round 21 (KGD-D1): the reverse of the leak check. Every file under
+        ``docs/assets/guides/`` must be in the built line, and a missing one is named."""
+        with tempfile.TemporaryDirectory() as raw_temp:
+            root = Path(raw_temp)
+            output = root / "out"
+            self._bundle(output)
+            docs = root / "docs"
+            for name in ("assets/guides/g/open-light.svg", "assets/guides/console/x.webp"):
+                (docs / name).parent.mkdir(parents=True, exist_ok=True)
+                (docs / name).write_text("x", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, r"/docs/0\.2/assets/guides/console/x\.webp"):
+                bundle.validate_bundle(output, version="0.2.0", docs_version="0.2", docs_source=docs)
+            built = output / "0.2" / "assets" / "guides"
+            shutil.copytree(docs / "assets" / "guides", built)
+            bundle.validate_bundle(output, version="0.2.0", docs_version="0.2", docs_source=docs)
+            (built / "g" / "open-light.svg").unlink()
+            self.assertEqual(
+                bundle.missing_required_assets(output / "0.2", docs),
+                ["/docs/0.2/assets/guides/g/open-light.svg"],
+            )
+
+    def test_the_repository_ships_its_key_guide_pictures(self) -> None:
+        """The real tree has key guide pictures, so the check is never vacuous."""
+        self.assertIn("assets/guides", bundle.REQUIRED_DOC_ASSET_DIRS)
+        pictures = list((bundle.DOCS_SOURCE / "assets" / "guides").rglob("*.svg"))
+        self.assertTrue(pictures, "docs/assets/guides holds no drawing")
 
     def test_the_target_can_never_close_the_script(self) -> None:
         script = bundle._fragment_script("/docs/0.2/</script><b>/")

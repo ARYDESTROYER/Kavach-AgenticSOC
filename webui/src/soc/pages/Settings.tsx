@@ -51,14 +51,15 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/ui/sheet';
-import { Callout, LoadingState } from '@/design-system';
+import { Callout } from '@/design-system';
 
 import { PageHeader } from '@/soc/components/PageHeader';
+import { useDemo } from '@/soc/demo';
 import { settingsTopic } from '@/soc/components/ask-topics';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { LoadError } from '@/soc/components/LoadError';
 import { Can, Unauthorized } from '@/soc/components/Can';
-import { SETTINGS_FORM_MAX_WIDTH, StickySaveBar } from '@/soc/components/SettingsGrid';
+import { StickySaveBar } from '@/soc/components/SettingsGrid';
 import {
   changedKeys as computeChangedKeys,
   changedPatch,
@@ -84,6 +85,7 @@ import { useAuth } from '@/soc/auth';
 import { GRANTS_UNKNOWN_TITLE, GrantsUnknownNotice, usePageGrants } from './PageAccess';
 import { usePrefersReducedMotion } from '@/soc/hooks/usePrefersReducedMotion';
 import { useUnsavedChanges } from '@/soc/hooks/useDirtyDraft';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 /* -------------------------------------------------------------------- page -- */
 
@@ -476,6 +478,26 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
     void load();
   }, [load]);
 
+  // Round 21 (R21-RBS review RBS-A1): while Demo Mode is on the settings read overlays the
+  // method the Demo holds, so when Demo Mode turns on or off the page reads the settings again
+  // and never saves a Demo value as stored. Only a confirmed answer counts (a failed status
+  // read is not Demo Mode ending).
+  const demo = useDemo();
+  const demoSeen = React.useRef<boolean | null>(null);
+  const dirtyRef = React.useRef(false);
+  dirtyRef.current = dirty;
+  React.useEffect(() => {
+    if (demo.confirmed !== true) return;
+    if (demoSeen.current === null) {
+      demoSeen.current = demo.active;
+      return;
+    }
+    if (demoSeen.current === demo.active) return;
+    demoSeen.current = demo.active;
+    if (dirtyRef.current) toast.message('Demo Mode changed, so the saved settings were read again. Unsaved changes were cleared.');
+    void load();
+  }, [demo.active, demo.confirmed, load]);
+
   // Round 20 (LOGS SPEC 6.4): the last refused save's message, shown at the field it names.
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const update = React.useCallback((patch: Partial<Preferences>) => {
@@ -631,15 +653,17 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
   /* ------------------------------------------------------------- states ---- */
 
   if (loading) {
+    // The header, then the page's own grid: a static rail frame and the content column's
+    // region (Round 21, UIL 7.1).
     return (
       <PageContainer variant="wide">
         <PageHeader title="Settings" help={SETTINGS_HELP} />
-        <LoadingState
-          label="Loading settings"
-          description="Retrieving your preferences and access controls."
-          layout="page"
-          shape="panel"
-        />
+        <div className="grid border-t border-border lg:grid-cols-[248px_minmax(0,1fr)]" data-testid="settings-loading">
+          <span className="route-frame__rail hidden lg:block" aria-hidden />
+          <div className="min-w-0 py-6 lg:pl-6">
+            <RegionLoadingState page="settings" layout="panel" shape="panel" label="Loading settings" />
+          </div>
+        </div>
       </PageContainer>
     );
   }
@@ -807,7 +831,6 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
   // Without settings:manage the server refuses every save, so Save stays off whatever the
   // lock says (the lock's own exception, turning it off, needs the same permission).
   const saveLocked = !canSave || (readOnly && !unlockingNow);
-  const saveWidth = fullWidth ? 'full' : 'form';
 
   return (
     <PageContainer variant="wide">
@@ -927,14 +950,14 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
             <Callout
               intent="warning"
               title="You can view these settings but not change them"
-              className={cn('mb-6 xl:mb-8', saveWidth === 'form' && SETTINGS_FORM_MAX_WIDTH)}
+              className="mb-6 xl:mb-8"
               data-testid="settings-view-only"
             >
               Changing them needs the settings management permission. Ask an administrator.
             </Callout>
           ) : saveGrantUnknown ? (
             <GrantsUnknownNotice
-              className={cn('mb-6 xl:mb-8', saveWidth === 'form' && SETTINGS_FORM_MAX_WIDTH)}
+              className="mb-6 xl:mb-8"
               onRetry={grants.reload}
               fallback="Try again to check whether you can change these settings."
             />
@@ -942,15 +965,14 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
           {renderSection(activeDef)}
 
           {/* One Settings-wide save and discard bar for ordinary preferences and
-              write-only secret drafts, capped to the section's width. Each API keeps its
-              narrow partial-update contract. */}
+              write-only secret drafts, as wide as the section's title row (Round 21,
+              UIG2-D13). Each API keeps its narrow partial-update contract. */}
           <StickySaveBar
             visible={dirty || pendingSecretCount > 0}
             busy={saving}
             saveDisabled={saveLocked}
             onSave={() => void save()}
             onDiscard={discard}
-            width={saveWidth}
             saveLabel={unlockingNow ? 'Unlock and save' : 'Save changes'}
             message={
               !canSave
@@ -971,10 +993,7 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
 
           {showSaveNote ? (
             <p
-              className={cn(
-                'mt-10 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground',
-                saveWidth === 'form' && SETTINGS_FORM_MAX_WIDTH,
-              )}
+              className="mt-10 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"
               data-testid="settings-save-note"
             >
               <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />

@@ -327,7 +327,7 @@ describe('StartScreen', () => {
     const user = userEvent.setup();
     const { onActivate } = renderStart({ starters: controller(makeInfo({ catch_up: CATCH_UP })) });
     const line = screen.getByTestId('catch-up-line');
-    expect(line).toHaveTextContent('Since 09:12: 5 new cases (2 critical) and Wazuh quiet for 3 hours.');
+    expect(line).toHaveTextContent('Since 09:12 (Europe/London): 5 new cases (2 critical) and Wazuh quiet for 3 hours.');
     expect(screen.queryByText(CAPABILITY_LINE)).toBeNull();
     const clause = within(line).getByRole('button', { name: '5 new cases (2 critical)' });
     expect(clause).toHaveAccessibleDescription(CATCH_UP.clauses[0].starter.prompt);
@@ -528,14 +528,14 @@ describe('StartScreen', () => {
 
   it('takes a hidden card\'s clause off the catch-up line, and Undo puts it back', async () => {
     const user = userEvent.setup();
-    const LINE = 'Since 09:12: 5 new cases (2 critical) and Wazuh quiet for 3 hours.';
+    const LINE = 'Since 09:12 (Europe/London): 5 new cases (2 critical) and Wazuh quiet for 3 hours.';
     renderStart({ starters: controller(makeInfo({ catch_up: CATCH_UP })) });
     expect(screen.getByTestId('catch-up-line')).toHaveTextContent(LINE);
     // NEW_CASES (slot 1) is hidden: its clause sends the same question, so it goes too.
     act(() => mainCards()[1].focus());
     await user.keyboard('{Delete}');
     const line = screen.getByTestId('catch-up-line');
-    expect(line).toHaveTextContent('Since 09:12: Wazuh quiet for 3 hours.');
+    expect(line).toHaveTextContent('Since 09:12 (Europe/London): Wazuh quiet for 3 hours.');
     expect(within(line).queryByRole('button', { name: '5 new cases (2 critical)' })).toBeNull();
     expect(within(line).getAllByRole('button').map((b) => b.dataset.starter)).toEqual(['silent_source']);
     act(() => (toastMock.mock.calls[0][1] as { action: { onClick: () => void } }).action.onClick());
@@ -838,7 +838,9 @@ describe('StartScreen', () => {
     const skeletons = screen.getByTestId('starter-skeletons');
     expect(skeletons).toHaveAttribute('aria-hidden', 'true');
     expect(skeletons.children).toHaveLength(3);
-    for (const el of Array.from(skeletons.children)) expect(el.className).toContain('motion-safe:animate-pulse');
+    // Round 21 (UIL L2): the starter frames are static; the region's ring says what loads.
+    for (const el of Array.from(skeletons.children)) expect(el.className).not.toContain('animate-pulse');
+    expect(screen.getByRole('status', { name: 'Loading suggestions' })).toBeInTheDocument();
     expect(screen.getByText(CAPABILITY_LINE)).toBeInTheDocument();
     unmount();
     stackWidth = 900;

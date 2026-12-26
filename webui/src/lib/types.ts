@@ -15,7 +15,14 @@
  */
 import type { AuditExportJobParams } from './types-audit';
 import type { HuntOutcome, HuntingConfig } from './types-hunts';
-import type { MatchExplanation, RunbookGuidanceStatus, RunbookTrialView } from './types-runbooks';
+import type {
+  CaseSelectionFacts,
+  MatchExplanation,
+  RunbookGuidanceStatus,
+  RunbookSelectionMethod,
+  RunbookSelectionPosture,
+  RunbookTrialView,
+} from './types-runbooks';
 
 // --------------------------------------------------------------------------- //
 // Auth (optional; the gate is a no-op when `enabled` is false).
@@ -595,6 +602,11 @@ export interface AuthField {
   help_link?: string;
   help_code?: string;
   help_code_language?: string;
+  /**
+   * Round 21 (KGD-D11): the Console may offer to generate this secret. `token` offers 32
+   * random bytes, base64url; absent or `''` offers nothing (an older server sends neither).
+   */
+  generate?: '' | 'token';
 }
 
 export type ConnectorCategory =
@@ -623,8 +635,53 @@ export interface ConnectorManifest {
   /**
    * A concise "how to add this source" guide (F9), authored per connector. Markdown-
    * ish plain text (trusted) — rendered as plain text, never as live markup.
+   * Round 21 (KGD-D7): one `N. ` step per line with only `**UI name**` and `code` marks.
    */
   setup_help?: string;
+  /**
+   * Round 21 (KGD-D6): `not_yet` when this backend cannot read the source yet (OpenSearch,
+   * the Wazuh indexer). Absent reads as `supported` (an older server).
+   */
+  read_support?: 'supported' | 'not_yet';
+  /** Round 21: vendor presets over this connector (absent on an older server). */
+  presets?: ConnectorPreset[];
+}
+
+/** Round 21 (SRC SPEC 3.5): a preset's product category, which picks its category mark. */
+export type PresetCategory = 'firewall' | 'endpoint' | 'identity' | 'cloud_audit' | 'threat_finding'
+  | 'ids' | 'network_monitor' | 'host_events' | 'structured_log' | 'log_pipeline';
+/** How much of each record a preset maps. */
+export type PresetCapability = 'fields_mapped' | 'partly_mapped' | 'message_only';
+/** A page a preset was checked against: an allowlisted https link or a `help:` article. */
+export interface PresetLink { label: string; href: string; publisher: string }
+/**
+ * Round 21 (SRC SPEC 3.1): a named starting point over a connector Agentic SOC already
+ * ships (mirrors `connectors/presets.py` `ConnectorPreset`). Trusted copy authored in
+ * code; `sample` is synthetic data, shown as text.
+ */
+export interface ConnectorPreset {
+  id: string;
+  name: string;
+  vendor: string;
+  category: PresetCategory;
+  base_type: string;
+  summary: string;
+  capability: PresetCapability;
+  unmapped_note: string;
+  keywords: string[];
+  config: Record<string, unknown>;
+  field_mapping: Partial<Record<MappingKeyName, string>>;
+  severity_scale_max: number | null;
+  role: 'alerts' | 'events';
+  data_view_pattern: string | null;
+  evidence_fields_extra: string[];
+  steps: string[];
+  warnings: string[];
+  sample: string;
+  sample_content_type: string | null;
+  links: PresetLink[];
+  verified_on: string;
+  verified_against: string;
 }
 
 export interface ConnectorsResponse {
@@ -729,6 +786,10 @@ export interface FieldMappingsExtra {
   severity_field?: string;
   rule_field?: string;
 }
+
+/** Round 21: the eight field mapping keys a preset may seed (`connectors/presets.py` `MAPPING_KEYS`). */
+export type MappingKeyName = 'time_field' | 'source_ip_field' | 'user_field' | 'host_field'
+  | 'rule_field' | 'rule_name_field' | 'severity_field' | 'message_field';
 
 /**
  * How a source derives the primary entity for a cluster. `auto` lets the backend
@@ -2816,6 +2877,13 @@ export interface Case {
   precedent_signal?: PrecedentSignalRecord | null;
   /** The operator declaration that closed this case with no model call, when one did. */
   analyst_policy?: AnalystPolicyRecord | null;
+  /**
+   * Round 21 (R21-RBS): the selection facts recorded before the verdict (rule names, the
+   * techniques the source reported, the AI's recorded choice, the latest investigation's
+   * guidance). Untrusted and shown as text; absent on a case created before Round 21 ("not
+   * recorded"). Nothing reads it to decide the case (#3).
+   */
+  selection_facts?: CaseSelectionFacts | null;
   title?: string;
   summary?: string;
   /** The case's own AI spend; `null` for a viewer without `cost:view`. */
@@ -5923,6 +5991,12 @@ export interface RationaleRunbook {
   /** The match tier (3 rule, 2 technique, 1 other criteria, 0 the fallback), when one matched. */
   tier: MatchExplanation['tier'] | null;
   explanation: MatchExplanation | null;
+  /**
+   * Round 21 (R21-RBS 8.5): the method that chose the runbook and how sure it was. Absent
+   * on a run recorded before Round 21.
+   */
+  selection_method?: RunbookSelectionMethod;
+  posture?: RunbookSelectionPosture;
 }
 
 /** One procedure selected for the latest run, kept distinct from consultation. */
@@ -6984,6 +7058,17 @@ export interface TriageRelatedCase {
 export interface WhatsNewPrefsMisc {
   whats_new_seen?: string;
   whats_new_auto?: boolean;
+}
+
+/**
+ * Round 21 (TOUR): the guided tour keys of `UserPrefs.misc` (normalised on load by the backend):
+ * `tours_seen` the tours finished (`<tour>.<version>`), `tours_offer` the one-time offer
+ * (`<tour>:<times left>`), `tours_auto` the "Offer guided tours" switch (absent means on).
+ */
+export interface TourPrefsMisc {
+  tours_seen?: string[];
+  tours_offer?: string | null;
+  tours_auto?: boolean;
 }
 
 // --------------------------------------------------------------------------- //

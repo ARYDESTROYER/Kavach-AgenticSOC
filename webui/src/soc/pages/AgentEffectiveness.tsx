@@ -37,7 +37,8 @@ import { cn } from '@/lib/cn';
 import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
-import { LoadingState, Panel, PANEL_GAP } from '@/design-system';
+import { Panel, PANEL_GAP } from '@/design-system';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { LoadingBar } from '@/soc/components/LoadingBar';
 import { ComparisonMetric, type ComparisonMetricStatus } from '@/soc/components/ComparisonMetric';
 import {
@@ -346,9 +347,9 @@ export function AgentEffectivenessSummary({
       />
 
       {loading && !data ? (
-        <LoadingState
+        <RegionLoadingState
+          page="effectiveness"
           label="Loading observed outcome evidence"
-          description="Comparing complete UTC cohorts and safety guardrails."
           layout="panel"
           shape="panel"
         />
@@ -530,19 +531,39 @@ function AgentEffectivenessView(_props: AgentEffectivenessPageProps = {}) {
             />
           </>
         }
-        actions={<UpdatedStamp at={evidence.data?.generated_at} />}
+        actions={
+          evidence.data ? (
+            <UpdatedStamp at={evidence.data.generated_at} />
+          ) : (
+            // The stamp's line, held while the first read runs, so the header keeps its
+            // height when it lands (Round 21, UIL L8).
+            <span aria-hidden className="invisible whitespace-nowrap text-sm">
+              Updated
+            </span>
+          )
+        }
       />
-      {healthAvailable() ? <HealthDiagnostics windowHours={hours} refreshKey={healthRefresh} /> : null}
-      <React.Suspense
-        fallback={<LoadingState label="Loading the auto-close review" layout="panel" shape="panel" />}
-      >
-        <AutoCloseReviewModule hours={hours} refreshKey={healthRefresh} />
+      {healthAvailable() ? <HealthDiagnostics windowHours={hours} refreshKey={healthRefresh} loadingPage="effectiveness" /> : null}
+      <React.Suspense fallback={<AutoCloseReviewFallback />}>
+        <AutoCloseReviewModule hours={hours} refreshKey={healthRefresh} loadingPage="effectiveness" />
       </React.Suspense>
       <React.Suspense fallback={null}>
         <TrialsLinkRow />
       </React.Suspense>
       <EvidenceReport {...evidence} />
     </PageContainer>
+  );
+}
+
+/**
+ * The auto-close review chunk's fallback: the module's own panel and box, a region of the
+ * page's one wait (Round 21, UIL L1), so the ring moves down as each region lands.
+ */
+function AutoCloseReviewFallback() {
+  return (
+    <Panel title="Auto-close review" caption="the selected range">
+      <RegionLoadingState page="effectiveness" label="Loading the auto-close review" layout="inline" className="min-h-96 max-sm:min-h-[41rem]" />
+    </Panel>
   );
 }
 
@@ -574,9 +595,9 @@ function EvidenceReport({ data, loading, error, load }: EvidenceState) {
 
   if (loading && !data) {
     return (
-      <LoadingState
+      <RegionLoadingState
+        page="effectiveness"
         label="Loading agent effectiveness evidence"
-        description="Comparing complete UTC cohorts and safety guardrails."
         layout="panel"
         shape="panel"
       />

@@ -16,7 +16,8 @@
  *   pending sign-in and returns to the username step.
  */
 import * as React from 'react';
-import { Loader2, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { Button } from '@/ui/button';
 import { Label } from '@/ui/label';
 import { FieldError, LOGIN_ERROR_ID, LoginTextInput } from '@/soc/components/auth/loginParts';
@@ -143,7 +144,7 @@ export function CodeStep({
         className="h-12 w-full"
         busy={busy}
         disabled={busy}
-        icon={busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+        icon={busy ? <LoadingGlyph size="xs" /> : null}
       >
         {busy ? 'Verifying…' : 'Verify and continue'}
       </ShineButton>
