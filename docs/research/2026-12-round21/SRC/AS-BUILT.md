@@ -1466,7 +1466,9 @@ I56, I63, I64 and I65) were built on `r21/p7-src` from `59904823`: `efb15439` (I
   only changed top-level keys and never `sources` (`NON_EDITABLE_KEYS` in
   `pages/settings-dirty.ts`); the other callers of `api.putSettings` send their own blocks
   (`session_policy` from the session policy editor, `rule_catalog`, `threshold_automation` and
-  `baseline` from the rules editor, `sso` from Security); the setup wizard does not call it; the
+  `baseline` from the rules editor, `sso` from Security), and `pages/automation.ts` writes the
+  autopilot profile with its caps and budget, and `background_scan_enabled`, through `api.put`
+  (added in round two, below); the setup wizard does not call it; the
   rollback lane script sends `runbooks`, `events_routing` and `notifications` only; no page in
   `docs/` shows a body with `sources`. So no Console page can write an older source over a newer
   one through it. The route now gives a fresh `updated_at` to each stored source whose content the
@@ -1481,40 +1483,41 @@ I56, I63, I64 and I65) were built on `r21/p7-src` from `59904823`: `efb15439` (I
   back, and the unchanged source took the body's revision (a page save built on it then answered
   409).
 * **I65, the wizard's own Add a source flow** (`pages/Wizard.tsx`,
-  `sources/add/WizardSourceFlow.tsx`). The step passes the wizard's setter (`setSources`) and its
-  visible list (`sources`) to the flow; when the flow's save answers `demoted`, the flow replaces
-  the list with each demoted source no longer primary and at its new revision (`withDemoted`), as
-  the Sources list does under I47. The list it patches is the step's visible one, so a row the step
-  already hides as removed stays hidden. With `sources` given, the flow uses that list for its port
-  and draft checks instead of reading the list itself. Test
+  `sources/add/WizardSourceFlow.tsx`). The step passes the wizard's setter (`setSources`) to the
+  flow; when the flow's save answers `demoted`, the flow puts each demoted source in the wizard's
+  list no longer primary and at its new revision (`withDemoted`, a functional update), as the
+  Sources list does under I47. The patch is defensive: the real Add flow offers no primary choice
+  and makes a new source primary only when the wizard lists no sources (`defaultPrimary`), so a
+  source the server demotes is not in the wizard's list. A list that holds none of the demoted
+  sources is left as it is (the same array), so a row the step hides as removed stays hidden. The
+  flow reads the source list itself when it opens, for its port and draft checks (the first build
+  passed the wizard's list instead; corrected in round two, NP-SRC-P7-V1-3 below). Test
   (`pages/__tests__/Wizard.add-demoted.round21.test.tsx`, the real step and flow, the steps reduced
-  to their save with the real `draftFrom` and `saveDraft`): the Add flow saves a new source marked
-  primary, the server demotes Prod search, and with the list read after the save held an Edit of
-  Prod search is built on its new revision and accepted. On the base the row still read Primary,
-  and with that check taken out the Edit was built on the old revision with `is_primary` true and
-  refused.
+  to their save with the real `draftFrom` and `saveDraft`): the mocked Add flow saves a new source
+  marked primary while Prod search is listed (a state a person cannot reach, which the test's
+  comment says), the server demotes Prod search, and with the list read after the save held an
+  Edit of Prod search is built on its new revision and accepted. On the base the row still read
+  Primary, and with that check taken out the Edit was built on the old revision with `is_primary`
+  true and refused.
 * **Entry bytes.** Built with `vite build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`,
   `TLSOC_RELEASE_CHANNEL=testing`, a 40-character `TLSOC_BUILD_SHA`, an ISO `TLSOC_BUILD_DATE`):
-  310,493 B on `59904823` and **310,557 B** at the head, +64 B, inside the 64 B allowed, with 286
-  chunks and the same four preloads. All of it is the wizard's wiring (the setter passed to the
-  step and its destructuring, and the two props passed to the flow, about 49 B, with the
+  310,493 B on `59904823` and **310,557 B** at `97c11186`, +64 B, inside the 64 B allowed, with
+  286 chunks and the same four preloads. All of it is the wizard's wiring (the setter passed to
+  the step and its destructuring, and the two props passed to the flow, about 49 B, with the
   minifier's renames); `withDemoted` and the patch are in the flow's chunk and the I56 code in the
-  Sources chunk. `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`. The ledger row is the
-  merge step's.
+  Sources chunk. Round two's figure is in its note below. `bundle-first-paint` 43 of 43 with
+  `REQUIRE_DIST_BUILD=1`. The ledger row is the merge step's.
 * **Pages.** `sources/index.md`, `docs/USAGE.md` and `docs/reference/api.md` say that a tuning
   change to a feed's severity floor and its rollback change the source, that the list's Make
-  primary waits for the row's own save, and that the wizard's list holds a source its Add flow
-  demoted at its new version; USAGE and the API reference say what `PUT /api/settings` does with a
-  changed and an unchanged source, and the API reference's tuning paragraph and its `409
+  primary waits for the row's own save; USAGE and the API reference say what `PUT /api/settings`
+  does with a changed and an unchanged source, and the API reference's tuning paragraph and its `409
   source_changed` row name the new writers. The knowledge corpus is stale for two chunks of
   `sources/index` until the merge step regenerates it (ruling I9).
 * **Seen on the way, left as they are.** A list read in the wizard that started before the Add
   flow's save and lands after it puts the demoted row back at its old revision; an Edit opened
   then is refused, never written over (the I47 list keeps a saved row across such a read; the
-  wizard has no such store and none of its reads is normally in flight then). The wizard's notice
-  after an Add flow save that the person marked primary reads "Source saved", since its primary
-  wording follows the step's own default (only the first source), not the box the person ticked.
-  The Sources list's **Enabled** switch is not held while a bulk action saves that row (I56 covers
+  wizard has no such store and none of its reads is normally in flight then). The Sources list's
+  **Enabled** switch is not held while a bulk action's save of that row is in flight (I56 covers
   Make primary; the switch's save there is built on the list's reading and is refused, never
   written over). In one run of the track's Console suites at a load average of about 25 (other
   work on the shared machine), `Sources.save-window.round21.test.tsx` "reads the saved source
@@ -1536,3 +1539,92 @@ I56, I63, I64 and I65) were built on `r21/p7-src` from `59904823`: `efb15439` (I
   Spine diff against `dfbcd6bf` empty. No browser check was run on a seeded Demo: the cases run
   the real list, page, wizard step and flow against mock servers that keep the route's revision
   check, and the route tests cover the server.
+
+## I56 and I65, round two: NP-SRC-P7-V1-1 to V1-3 (2026-12-26)
+
+The verifier of the note above found I56, I63, I64 and I65 fixed and confirmed three new problems
+with evidence; this round fixes them on `r21/p7-src` from `97c11186`: `303fc8ae` (V1-3 and the
+test half of V1-2), `6e1ad800` (V1-1), `0c643549` (the pages) and this note.
+
+* **NP-SRC-P7-V1-1, a bulk action and Make primary on a row it has not reached yet**
+  (`pages/Sources.tsx`). The bulk action took its rows when it started, so a Make primary the
+  viewer saved on a row it had not reached was followed by the bulk's save of that row on the old
+  revision: refused, with a notice that blamed someone else, and the row not turned off. The same
+  held for a primary source that Make primary demoted, which the bulk then saved on its old
+  revision with `is_primary` true. Each save the list makes is now built on the row as the
+  viewer's own earlier saves left it (`latest`): the list keeps, by the revision each save
+  replaced, the source the save returned and, for each source it demoted, that source no longer
+  primary at its new revision (`ownSaves`, in memory while the list is open). A bulk action also
+  waits for the list's saves in flight before it saves each row, so a Make primary still saving
+  lands first. A change someone else saved is not in that record and is still refused. Tests
+  (`pages/__tests__/Sources.source-revisions.round21.test.tsx`, four cases): the verifier's steps
+  (two rows, the bulk's first save held, Make primary on the second saved, the bulk released);
+  the bulk reaching the primary source that a Make primary confirmed during the bulk demoted; the
+  same with Make primary confirmed while the bulk's save of that row was held; and a Make primary
+  still saving when the bulk reaches its row. Each ends with both of the viewer's saves accepted,
+  "2 sources turned off" and no warning. With `97c11186`'s `Sources.tsx` all four fail (the bulk
+  sent the old revision, twice with `is_primary` true for a demoted source, or saved the row
+  before the Make primary landed); at the head the file reads 14 passed.
+* **NP-SRC-P7-V1-3, the wizard's Add flow reads the list itself again** (`pages/Wizard.tsx`,
+  `sources/add/WizardSourceFlow.tsx`). The first build passed the wizard's list to the flow, so
+  its syslog port check (SRC-D6, the only port check: the server does not check ports) used the
+  wizard's last read and missed a source someone added since. The wizard now passes only its
+  setter; the flow reads the list when it opens, as on the base, and puts each demoted source in
+  the wizard's list through a functional update. `withDemoted` returns the same list when it holds
+  none of the demoted sources, so the step's rows hidden as removed (kept only while its list is
+  the one they were removed from) stay hidden. Tests: `Wizard.flow-list.round21.test.tsx` (the
+  real step, flow and steps: the wizard reads no sources, the list read when the flow opens holds
+  Edge firewalls on TCP 5515, and the FortiGate preset is refused under its Port field) fails with
+  `97c11186`'s files and passes on the base and at the head; a `withDemoted` case in
+  `WizardSourceFlow.test.tsx` (the same list when none is demoted) fails with `97c11186`'s
+  version; `Wizard.add-demoted.round21.test.tsx` still fails on the base and passes at the head.
+* **NP-SRC-P7-V1-2, records of a wizard path a person cannot take.** The Add flow offers no
+  primary choice (`AddSourceSteps` sets it only from `defaultPrimary`, which the wizard sets for an
+  empty list, or from the source being edited). The residual about the notice for "the box the
+  person ticked" is removed, the I65 bullet above says the patch is defensive, and the wizard
+  sentence in `docs/USAGE.md` and `docs/sources/index.md` is dropped. The I65 test's comment says
+  its mocked steps reach a state the real flow cannot, and it no longer pins the notice for that
+  state.
+* **The I64 survey, completed.** The verifier noted that the survey of `PUT /api/settings`
+  clients left out `pages/automation.ts`, which writes the autopilot profile (with its caps and
+  budget) and `background_scan_enabled` through `api.put`. Neither body holds `sources`, so the
+  survey's finding stands; the I64 bullet above now names it.
+* **Pages.** USAGE and the Sources page say that a bulk action builds each source on what the
+  viewer's own saves left, so a Make primary confirmed on a row it has not reached yet is not
+  refused, nor are the bulk's later saves of that row or of the primary source it replaced. The
+  knowledge corpus is stale for `sources/index#the-sources-page:3` (changed) and `:4` (added)
+  until the merge step regenerates it (ruling I9).
+* **Browser check** (own seeded Demo, Demo Mode off, three Elasticsearch sources and a syslog
+  source created through the API, Playwright with the first `POST /api/sources` held). Two rows
+  selected, bulk Turn off, Make primary on the second confirmed and saved, then the held save
+  released: at the head the saves were the first row off (200), the second made primary (200) and
+  the second off built on the Make primary's revision with `is_primary` true (200), with "2
+  sources turned off" and "Quiet ES is now the primary source"; with `97c11186`'s `Sources.tsx`
+  the third save was refused (409) and the notice read "1 turned off, 1 not. Quiet ES changed
+  after the list loaded, so nothing was saved for it." With the primary source selected in place
+  of the second row, the head built its save on the demoted revision with `is_primary` false
+  (200); `97c11186` sent `is_primary` true on the old revision (409, "Prod ES changed after the
+  list loaded"). In the wizard (Re-run setup wizard, Data sources), a syslog source on TCP 5515
+  added through the API after the step loaded, then Add source and the FortiGate preset: the head
+  showed "Edge firewalls already listens on TCP port 5515. Choose another port." with the Port
+  field invalid; `97c11186`'s files showed no alert.
+* **Entry bytes.** Stamped as CI builds it, the same stamp for both builds: 310,493 B with the
+  base's `Sources.tsx`, `Wizard.tsx` and `WizardSourceFlow.tsx` in place and **310,547 B** at the
+  head, +54 B (10 B less than `97c11186`, since the wizard no longer passes its list), 286 chunks
+  and four preloads both times. `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`.
+* **Left as they are.** The list's **Enabled** switch confirmed while a bulk action's save of that
+  row is in flight is still built on the list's reading and refused, never written over; one made
+  after that save landed is now built on it. `ownSaves` lives while the list is open: a bulk
+  action left running when the person opens a source's page keeps its own record. In the wizard, a
+  save that demoted a source the step lists while it also hides a removed row would show that row
+  again until the next read; the Add flow cannot reach that state (see V1-2).
+* **Tests.** Console: `npx tsc --noEmit` clean; eslint on the seven changed files clean; the
+  track's suites (`Sources*`, `Wizard*` and `src/soc/sources/**`, 39 files) 445 passed. Backend,
+  proxy and AWS variables unset (no backend change this round; the pages changed): the 131
+  distinct files that touch the tuner, call `/api/settings`, post to `/api/sources` or read the
+  Help Center pages, `test_source_revision_writers.py` among them, 3,991 passed and 10 skipped.
+  The new Console cases fail as described with `97c11186`'s files and pass at the head; the
+  browser check above was run at the head and with `97c11186`'s three Console files in place, the
+  same Demo for both. Ruff `E9,F63,F7,F82` clean;
+  `check_docs` 103 pages; `build_app_knowledge --check` stale only for the two chunks above. Spine
+  diff against `dfbcd6bf` empty.
