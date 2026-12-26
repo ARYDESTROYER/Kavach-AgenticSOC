@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Any
 
 import pytest
@@ -296,7 +297,11 @@ async def test_the_demo_seed_attaches_runs_to_the_cases_a_person_works() -> None
                 assert run.status == "active"
                 worked_open += done >= 1
             for st in run.steps.values():
-                assert st.completed_at is None or st.completed_at <= now_utc().isoformat().replace("+00:00", "Z")
+                # Compared as instants: a seeded step capped at the plan's now reads in whole
+                # seconds ("...:55Z"), and as text it sorted after a now in the same second
+                # with a fraction ("...:55.008693Z"), so the check failed whenever it ran
+                # within the second the plan was made.
+                assert st.completed_at is None or datetime.fromisoformat(st.completed_at) <= now_utc()
             statuses.add(run.status)
         assert statuses == {"active", "completed"}
         assert worked_open >= 1
