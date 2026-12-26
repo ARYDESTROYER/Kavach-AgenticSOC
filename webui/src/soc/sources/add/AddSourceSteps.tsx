@@ -28,7 +28,7 @@ import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 import { docsArticleUrl } from '@/lib/docs-url';
 import { CONSOLE_RELEASE_IDENTITY } from '@/lib/release';
-import type { ConnectorManifest, ConnectorPreset, SourceInstance } from '@/lib/types';
+import type { ConnectorManifest, ConnectorPreset, SourceInstance, SourceRevision } from '@/lib/types';
 import type { ReceiverParseResult } from '@/lib/types-sources';
 import { LoadingGlyph, LoadingState } from '@/design-system/loading';
 import { Callout } from '@/design-system/callout';
@@ -104,8 +104,8 @@ export interface AddSourceStepsProps {
   /** A saved source to edit (the wizard's "Edit"): opens on Connect with its values. */
   existing?: SourceInstance | null;
   defaultPrimary?: boolean;
-  /** After a save: the saved id and the server's answer. */
-  onSaved: (id: string, response: { sources?: SourceInstance[] }, forceDisabled: boolean) => void;
+  /** After a save: the saved id and the server's answer (`demoted`, ruling I47, included). */
+  onSaved: (id: string, response: { sources?: SourceInstance[]; demoted?: SourceRevision[] }, forceDisabled: boolean) => void;
   /** Whether the flow holds something unsaved (for the discard prompt). */
   onDirtyChange?: (dirty: boolean) => void;
   /** The step heading level (the sheet uses h2, the wizard h3). */
@@ -186,7 +186,7 @@ export function AddSourceSteps({
   const [saving, setSaving] = React.useState(false);
   const [forceDisabled, setForceDisabled] = React.useState(false);
   const [savedId, setSavedId] = React.useState<string | null>(null);
-  const [savedResponse, setSavedResponse] = React.useState<{ sources?: SourceInstance[] }>({});
+  const [savedResponse, setSavedResponse] = React.useState<{ sources?: SourceInstance[]; demoted?: SourceRevision[] }>({});
   // Ruling I49: the source as this flow's own last save stored it, so Save mappings sends the
   // revision that save returned and a change someone else saved since is refused.
   const [savedSource, setSavedSource] = React.useState<SourceInstance | null>(null);

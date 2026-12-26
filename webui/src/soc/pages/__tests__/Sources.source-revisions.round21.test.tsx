@@ -71,6 +71,22 @@ vi.mock('@/lib/api-sources', async (importOriginal) => ({
 vi.mock('@/lib/api-events-routing', () => ({ getEventsRouting: vi.fn().mockResolvedValue({ mode: 'signal', undeclared: [] }) }));
 vi.mock('@/lib/api-audit', () => ({ listAuditPage: vi.fn().mockResolvedValue({ records: [], next_cursor: null }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), message: vi.fn() }, Toaster: () => null }));
+// The Add a source flow, reduced to its save: a new pull source saved as the primary source.
+vi.mock('@/soc/sources/add/AddSourceFlow', () => ({
+  default: ({ onSaved }: { onSaved: (id: string, response: unknown) => void }) => (
+    <button
+      type="button"
+      onClick={async () =>
+        onSaved(
+          'es-9',
+          await h.saveSourceAtomic({ id: 'es-9', source_type: 'elasticsearch', display_name: 'New ES', enabled: true, is_primary: true, config: {} }),
+        )
+      }
+    >
+      Save the new primary source
+    </button>
+  ),
+}));
 
 import { toast } from 'sonner';
 import { ApiError, api } from '@/lib/api';
@@ -155,7 +171,7 @@ function revisionServer() {
       }
     }
     stored.set(id, {
-      ...(current as SourceInstance),
+      ...(current ?? { id, source_type: body.source_type as string, ingest_mode: 'pull' }),
       display_name: body.display_name as string,
       enabled: body.enabled as boolean,
       is_primary: body.is_primary === true,
@@ -291,6 +307,29 @@ describe('the viewer’s own Make primary and the source it demoted (I47)', () =
     // The viewer's choice stands: Lake ES is primary and Prod ES is off and not primary.
     expect(server.stored('es-2')).toMatchObject({ is_primary: true });
     expect(server.stored('es-1')).toMatchObject({ is_primary: false, enabled: false });
+  });
+
+  it('accepts the list’s next save of the source a new primary source from Add source demoted', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    const reads = heldReads(server.listed());
+    renderRoute();
+    await listed();
+    await user.click(screen.getByRole('button', { name: 'Add source' }));
+    await user.click(await screen.findByRole('button', { name: 'Save the new primary source' }));
+    await waitFor(() => expect(server.stored('es-9')).toMatchObject({ is_primary: true }));
+    const demotedRevision = server.stored('es-1')?.updated_at;
+    expect(demotedRevision).not.toBe(SOURCES[0].updated_at);
+    // The list reload the save started is still waiting; Prod ES is turned off in that window.
+    await waitFor(() => expect(reads.length).toBeGreaterThan(0));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('switch', { name: 'Prod ES turned on' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(2));
+    expect(server.bodies[1]).toMatchObject({ id: 'es-1', is_primary: false, expected_updated_at: demotedRevision });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Prod ES turned off'));
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(server.stored('es-9')).toMatchObject({ is_primary: true });
   });
 
   it('accepts the next save of the demoted source from its own page before the reload lands', async () => {

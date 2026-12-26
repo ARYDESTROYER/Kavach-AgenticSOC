@@ -1218,9 +1218,13 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
             defaultPrimary={sources.length === 0}
             sources={sources}
             routingMode={routingMode}
-            onSaved={(id) => {
+            onSaved={(id, response) => {
               setAdding(false);
               requestTestRun(id, false);
+              // Ruling I47: a new primary source demoted the old one; until the reload lands the
+              // list holds that source's new revision, so a save of it in the window is accepted.
+              const added = response.sources?.find((x) => x.id === id);
+              if (added && response.demoted?.length) patchSource(added, response.demoted);
               void load().then(() => navigate('sources', { sourceId: id }));
             }}
           />
