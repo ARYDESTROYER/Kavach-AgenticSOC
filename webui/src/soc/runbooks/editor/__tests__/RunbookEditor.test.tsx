@@ -473,7 +473,9 @@ describe('the outline', () => {
     renderEditor();
     const tree = await screen.findByRole('tree', { name: 'Phases and steps' });
     const steps = () => within(tree).getAllByRole('treeitem').filter((el) => el.getAttribute('aria-level') === '2');
-    expect(steps().map((el) => el.getAttribute('aria-selected'))).toContain('true');
+    // The first step is selected by an effect after the runbook loads, which can land after
+    // the tree is drawn.
+    await waitFor(() => expect(steps().map((el) => el.getAttribute('aria-selected'))).toContain('true'));
     const first = steps().find((el) => el.textContent?.includes('Is the source a sanctioned scanner?')) as HTMLElement;
     act(() => first.focus());
     fireEvent.keyDown(first, { key: 'ArrowDown', altKey: true });

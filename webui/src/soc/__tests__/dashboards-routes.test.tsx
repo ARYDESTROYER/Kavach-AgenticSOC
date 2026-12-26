@@ -296,7 +296,8 @@ describe('Routes', () => {
       await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('That dashboard is not available.'));
       expect(toastMock.error).toHaveBeenCalledTimes(1);
       await waitFor(() => expect(window.location.hash).toBe('#/dashboards'));
-      expect(route()).toBe('dashboards|');
+      // The address changes at once; the router's re-render that reads it can land later.
+      await waitFor(() => expect(route()).toBe('dashboards|'));
     },
   );
 
