@@ -18,7 +18,7 @@ import { AlertTriangle, Beaker, RotateCcw, Save } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { sourceRefusal } from '@/lib/api-sources';
-import type { ConnectorManifest, SourceHealthRow, SourceInstance } from '@/lib/types';
+import type { ConnectorManifest, SourceHealthRow, SourceInstance, SourceRevision } from '@/lib/types';
 import { LoadingGlyph } from '@/design-system/loading';
 import { DemoNotice } from '@/soc/components/DemoNotice';
 import { useToastClearance } from '@/soc/hooks/useToastClearance';
@@ -66,9 +66,10 @@ export interface ConfigurationTabProps {
   /**
    * After a save: the source the save returned (`null` when the response did not carry it). The
    * page reads it as the stored source at once, until its list reload lands (ruling I19), and
-   * marks the draft saved.
+   * marks the draft saved. `demoted` (ruling I47): the sources the save demoted from primary, with
+   * the revisions it gave them, from the save's answer.
    */
-  onSaved: (updated: SourceInstance | null) => void;
+  onSaved: (updated: SourceInstance | null, demoted?: readonly SourceRevision[]) => void;
   /** Reload after a 409 (drops the draft). */
   onReload: () => void;
   canManage: boolean;
@@ -144,7 +145,7 @@ export function ConfigurationTab({
       const label = updated?.display_name || draft.displayName.trim() || manifest.display_name || source.id;
       toast.success(response.key_check?.sentence ? `'${label}' saved. ${response.key_check.sentence}` : `'${label}' saved`);
       setShowValidation(false);
-      onSaved(updated);
+      onSaved(updated, response.demoted);
     } catch (error) {
       const r = sourceRefusal(error);
       if (r?.code === 'source_changed') setConflict(r.removed ? 'removed' : 'changed');

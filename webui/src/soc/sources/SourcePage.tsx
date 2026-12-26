@@ -21,7 +21,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { getEventsRouting } from '@/lib/api-events-routing';
 import { getSourceInsights, getSourceTestReport, runSourceTestGroup, sourceRefusal, type SourceSaveRequest } from '@/lib/api-sources';
-import type { ConnectorManifest, EventsRoutingSummary, SourceHealthRow, SourceInstance } from '@/lib/types';
+import type { ConnectorManifest, EventsRoutingSummary, SourceHealthRow, SourceInstance, SourceRevision } from '@/lib/types';
 import type { SourceInsights, SourceTestReport } from '@/lib/types-sources';
 import { StatusDot } from '@/design-system/status-dot';
 import { properName } from '@/lib/proper-names';
@@ -73,8 +73,10 @@ export interface SourcePageProps {
   /**
    * Ruling I31: puts the source a save returned in the list the page and the Sources list read,
    * before the reload, so the saved reading survives the page being opened again in that window.
+   * Ruling I47: with the sources the save demoted from primary and their new revisions
+   * (`demoted` in the save's answer), so their next save is not refused as someone else's change.
    */
-  onSourceSaved?: (saved: SourceInstance) => void;
+  onSourceSaved?: (saved: SourceInstance, demoted?: readonly SourceRevision[]) => void;
   loading: boolean;
 }
 
@@ -187,7 +189,7 @@ function SourcePageBody({
   health?: SourceHealthRow;
   tabWord?: string;
   reload: () => Promise<void> | void;
-  patchList?: (saved: SourceInstance) => void;
+  patchList?: (saved: SourceInstance, demoted?: readonly SourceRevision[]) => void;
   sources: SourceInstance[];
 }) {
   // Ruling I19: straight after a save, the source the save returned until the list reload lands.
@@ -352,8 +354,9 @@ function SourcePageBody({
       // still refused as a conflict.
       const updated = saved.sources?.find((s) => s.id === source.id) ?? null;
       rememberSaved(updated);
-      // Ruling I31: the list holds the saved source before its reload lands.
-      if (updated) patchList?.(updated);
+      // Ruling I31: the list holds the saved source before its reload lands, and (I47) the
+      // sources this save demoted, with the revisions it gave them.
+      if (updated) patchList?.(updated, saved.demoted);
       if (updated && manifest) {
         const fresh = draftFrom(manifest, updated);
         const was = base.current;
@@ -600,9 +603,9 @@ function SourcePageBody({
                       dirty={dirty}
                       expectedRevision={() => base.current.revision}
                       onDiscard={reseed}
-                      onSaved={(updated) => {
+                      onSaved={(updated, demoted) => {
                         rememberSaved(updated);
-                        if (updated) patchList?.(updated);
+                        if (updated) patchList?.(updated, demoted);
                         if (updated && manifest) {
                           const fresh = draftFrom(manifest, updated);
                           base.current = { key: draftKey(fresh), revision: updated.updated_at ?? null };

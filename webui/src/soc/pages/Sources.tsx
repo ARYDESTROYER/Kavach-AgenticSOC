@@ -22,7 +22,9 @@
  * revision of the source as the list read it. A source someone else changed since is refused
  * (409 `source_changed`): nothing is saved for it, a notice names it and the list reloads. A
  * source someone removed is refused the same way and never created again (ruling I48), and the
- * notice says it was removed.
+ * notice says it was removed. Ruling I50: each save the list makes puts the source it returned in
+ * the list before the reload, as a source page's saves do (I31), with the new revisions of any
+ * source it demoted from primary (I47), and Make primary reads the row as it is when confirmed.
  */
 import * as React from 'react';
 import { ArrowUpRight, Blocks, Check, Database, KeyRound, Link2, MoreHorizontal, Pencil, Play, Plug, Plus, Star, Trash2, X } from 'lucide-react';
@@ -31,7 +33,7 @@ import { toast } from 'sonner';
 import type { NavOpts } from '@/soc/nav-types';
 import { useNavigateOptional, useRoute } from '@/soc/router';
 import { api } from '@/lib/api';
-import type { ConnectorManifest, SourceCoverage, SourceHealthRow, SourceInstance } from '@/lib/types';
+import type { ConnectorManifest, SourceCoverage, SourceHealthRow, SourceInstance, SourceRevision } from '@/lib/types';
 import { fmtNumber, DASH } from '@/lib/format';
 import { properName } from '@/lib/proper-names';
 import { cn } from '@/lib/cn';
@@ -242,16 +244,29 @@ function useSourcesData() {
     void load();
   }, [load]);
   /** Puts the source a save returned in the list (keeping the list's `can_browse`, which a save
-   * answer does not carry and a save never changes), before the reload that follows the save. */
-  const patchSource = React.useCallback((saved: SourceInstance) => {
+   * answer does not carry and a save never changes), before the reload that follows the save.
+   * Ruling I47: each source the save demoted from primary (`demoted`, from the save's answer) is
+   * put in the list too, no longer primary and with the revision the demotion gave it, so the
+   * next save of it is built on that revision and is not refused as someone else's change. */
+  const patchSource = React.useCallback((saved: SourceInstance, demoted: readonly SourceRevision[] = []) => {
     setSources((prev) => {
-      const listed = prev.find((s) => s.id === saved.id);
-      if (!listed) return prev;
-      const replaced = new Set(patched.current.get(saved.id)?.replaced ?? []);
-      if (listed.updated_at && listed.updated_at !== saved.updated_at) replaced.add(listed.updated_at);
-      const next = saved.can_browse === undefined && listed.can_browse !== undefined ? { ...saved, can_browse: listed.can_browse } : saved;
-      patched.current.set(saved.id, { source: next, replaced });
-      return withPatched(prev, [next]);
+      const kept: SourceInstance[] = [];
+      const keep = (id: string, make: (listed: SourceInstance) => SourceInstance) => {
+        const listed = prev.find((s) => s.id === id);
+        if (!listed) return;
+        const next = make(listed);
+        const replaced = new Set(patched.current.get(id)?.replaced ?? []);
+        if (listed.updated_at && listed.updated_at !== next.updated_at) replaced.add(listed.updated_at);
+        patched.current.set(id, { source: next, replaced });
+        kept.push(next);
+      };
+      keep(saved.id, (listed) =>
+        saved.can_browse === undefined && listed.can_browse !== undefined ? { ...saved, can_browse: listed.can_browse } : saved,
+      );
+      for (const d of demoted) {
+        if (d.id !== saved.id) keep(d.id, (listed) => ({ ...listed, is_primary: false, updated_at: d.updated_at }));
+      }
+      return kept.length ? withPatched(prev, kept) : prev;
     });
   }, []);
   return { loading, error, connectors, sources, setSources, health, coverage, undeclared, routingMode, load, patchSource };
@@ -314,7 +329,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
   const navigate = (onNavigate ?? routerNavigate) as (page: string, opts?: NavOpts) => void;
   const t = useTimeFormat();
   const mobile = useIsMobile();
-  const { loading, error, connectors, sources, setSources, health, coverage, undeclared, routingMode, load } = data;
+  const { loading, error, connectors, sources, setSources, health, coverage, undeclared, routingMode, load, patchSource } = data;
 
   const [adding, setAdding] = React.useState(false);
   const [browsing, setBrowsing] = React.useState(false);
@@ -364,7 +379,13 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       // `source_changed`) instead of written over.
       ...(s.updated_at ? { expected_updated_at: s.updated_at } : {}),
     };
-    return api.upsertSource(body);
+    const saved = await api.upsertSource(body);
+    // Ruling I50 (as I31 on the source page): the list holds the source this save returned, and
+    // the sources it demoted (I47), before its reload lands, so the next save of either is built
+    // on the revision this one stored instead of being refused as someone else's change.
+    const updated = saved.sources?.find((x) => x.id === s.id);
+    if (updated) patchSource(updated, saved.demoted);
+    return saved;
   };
 
   /** The sentence for a save refused as `source_changed` (changed or removed), else `null`. */
@@ -1210,7 +1231,9 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
         open={!!pendingPrimary}
         onOpenChange={(o) => !o && setPendingPrimary(null)}
         returnFocusRef={primaryOpener.ref}
-        onConfirm={() => pendingPrimary && void setPrimary(pendingPrimary)}
+        // Ruling I50: the row as the list holds it now (a save of it since the dialog opened has
+        // put its new revision there), not the dialog's snapshot.
+        onConfirm={() => pendingPrimary && void setPrimary(sources.find((x) => x.id === pendingPrimary.id) ?? pendingPrimary)}
         title="Make this the primary source?"
         description="Chat and Logs read the primary source first."
         confirmLabel="Make primary"

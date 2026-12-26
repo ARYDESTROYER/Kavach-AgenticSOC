@@ -239,4 +239,37 @@ describe('Wizard Data sources step: Make primary sends the revision (I41)', () =
     expect(screen.queryByText(REMOVED)).not.toBeInTheDocument();
     expect(toast.success).not.toHaveBeenCalled();
   });
+
+  it('holds Edit while its own Make primary reads the list, so no editor opens on the source it demoted (I47)', async () => {
+    const prod: SourceInstance = { ...PULL_ES, id: 'es-1', display_name: 'Prod search', is_primary: true, updated_at: '2026-12-26T09:00:00.000001+00:00' };
+    let stored: SourceInstance[] = [prod, { ...PULL_ES }];
+    // The first list read lands at once; the one after Make primary waits until the case lets it.
+    const waiting: (() => void)[] = [];
+    h.listSources.mockResolvedValueOnce({ sources: stored.map((x) => ({ ...x })) });
+    h.listSources.mockImplementation(
+      () => new Promise((resolve) => waiting.push(() => resolve({ sources: stored.map((x) => ({ ...x })) }))),
+    );
+    h.upsertSource.mockImplementation(async (body: Record<string, unknown>) => {
+      // As the server since I47: the source it demotes gets a fresh revision.
+      stored = stored.map((x) =>
+        x.id === body.id
+          ? { ...x, is_primary: true, updated_at: '2026-12-26T10:00:02.000001+00:00' }
+          : x.is_primary
+            ? { ...x, is_primary: false, updated_at: '2026-12-26T10:00:01.000001+00:00' }
+            : x,
+      );
+      return { ok: true, sources: stored.map((x) => ({ ...x })), demoted: [{ id: 'es-1', updated_at: '2026-12-26T10:00:01.000001+00:00' }] };
+    });
+    const { user } = await openDataSources();
+    await screen.findByText('Prod search');
+    await user.click(within(rowOf('Lake search')).getByRole('button', { name: 'Make primary' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lake search is now the primary source'));
+    await waitFor(() => expect(waiting).toHaveLength(1));
+    // Until the list read lands the rows read the list from before (Prod search still primary),
+    // and no Edit opens an editor on it.
+    expect(within(rowOf('Prod search')).getByRole('button', { name: 'Edit' })).toBeDisabled();
+    waiting[0]();
+    await waitFor(() => expect(within(rowOf('Prod search')).getByRole('button', { name: 'Edit' })).toBeEnabled());
+    expect(within(rowOf('Prod search')).queryByText('Primary')).toBeNull();
+  });
 });

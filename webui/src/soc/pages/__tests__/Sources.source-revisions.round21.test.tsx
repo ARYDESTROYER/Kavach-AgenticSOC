@@ -1,9 +1,17 @@
 /**
- * Ruling I48 on the Sources route (the list and a source's page).
+ * Rulings I47, I48 and I50 on the Sources route (the list and a source's page).
  *
+ * - I47: a save that makes a source primary gives the source it demotes a fresh revision on the
+ *   server, and answers that revision as `demoted`. The list and the page put it in the list at
+ *   once, so the viewer's own next save of the demoted source, before the reload lands, is built
+ *   on it and accepted (it is not refused as someone else's change, and it never makes the
+ *   demoted source primary again).
  * - I48: a save for a source someone removed is refused as `source_changed` with `removed`, and
  *   the list's, the page header's, the Configuration tab's and a bulk action's sentences say
  *   someone removed it.
+ * - I50: each save the list makes puts the source it returned in the list before the reload, and
+ *   Make primary reads the row as it is when confirmed, so the viewer's own switch followed by
+ *   Make primary from a dialog opened before that switch landed is accepted.
  *
  * The whole route under the real router, against a mock server that keeps the revision check as
  * `POST /api/sources` does: a fresh revision for every source a save demotes, `demoted` in the
@@ -257,6 +265,58 @@ afterEach(() => {
   window.location.hash = '';
 });
 
+describe('the viewer’s own Make primary and the source it demoted (I47)', () => {
+  it('accepts the list’s next save of the demoted source before the reload lands', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    const reads = heldReads(server.listed());
+    renderRoute();
+    await listed();
+    await user.click(screen.getByRole('button', { name: 'Actions for Lake ES' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Make primary' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Make primary' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lake ES is now the primary source'));
+    const demotedRevision = server.stored('es-1')?.updated_at;
+    expect(demotedRevision).not.toBe(SOURCES[0].updated_at);
+    // The save's list reload is still waiting.
+    await waitFor(() => expect(reads.length).toBeGreaterThan(0));
+    // Prod ES, which the switch demoted, is turned off from the list in that window.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('switch', { name: 'Prod ES turned on' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(2));
+    expect(server.bodies[1]).toMatchObject({ id: 'es-1', is_primary: false, expected_updated_at: demotedRevision });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Prod ES turned off'));
+    expect(toast.error).not.toHaveBeenCalled();
+    // The viewer's choice stands: Lake ES is primary and Prod ES is off and not primary.
+    expect(server.stored('es-2')).toMatchObject({ is_primary: true });
+    expect(server.stored('es-1')).toMatchObject({ is_primary: false, enabled: false });
+  });
+
+  it('accepts the next save of the demoted source from its own page before the reload lands', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    const reads = heldReads(server.listed());
+    renderRoute();
+    await listed();
+    await openPage('es-2');
+    await headerAction(user, 'Lake ES', 'Make primary');
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lake ES is now the primary source'));
+    const demotedRevision = server.stored('es-1')?.updated_at;
+    await waitFor(() => expect(reads.length).toBeGreaterThan(0));
+    // Prod ES's page, opened before the reload lands, reads it demoted with its new revision.
+    await leave();
+    await openPage('es-1');
+    await headerAction(user, 'Prod ES', 'Turn off');
+    await waitFor(() => expect(server.bodies).toHaveLength(2));
+    expect(server.bodies[1]).toMatchObject({ id: 'es-1', is_primary: false, expected_updated_at: demotedRevision });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Prod ES turned off'));
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(server.stored('es-2')).toMatchObject({ is_primary: true });
+    expect(server.stored('es-1')).toMatchObject({ is_primary: false, enabled: false });
+  });
+});
+
 describe('a save for a source someone removed (I48)', () => {
   it('says the list’s switch found the source removed', async () => {
     const server = revisionServer();
@@ -321,5 +381,38 @@ describe('a save for a source someone removed (I48)', () => {
     expect(screen.getByText('Nothing was saved. Your changes are kept below until you reload, which shows that the source is gone.')).toBeInTheDocument();
     expect(screen.queryByText('Someone changed this source after you opened it.')).toBeNull();
     expect(server.stored('es-3')).toBeUndefined();
+  });
+});
+
+describe('the list’s own saves and Make primary (I50)', () => {
+  it('accepts Make primary from a dialog opened while the row’s own switch was saving', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    const reads = heldReads(server.listed());
+    renderRoute();
+    await listed();
+    // The switch's save stays in flight while the row's Make primary dialog is opened.
+    const release = server.holdNextSave();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('switch', { name: 'Quiet ES turned on' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: 'Actions for Quiet ES' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Make primary' }));
+    const dialog = await screen.findByRole('alertdialog');
+    // The switch's save lands; its list reload stays waiting.
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Quiet ES turned off'));
+    const switched = server.stored('es-3')?.updated_at;
+    await waitFor(() => expect(reads.length).toBeGreaterThan(0));
+    await user.click(within(dialog).getByRole('button', { name: 'Make primary' }));
+    await waitFor(() => expect(server.bodies).toHaveLength(2));
+    // Built on the revision the viewer's own switch stored, not the dialog's older reading.
+    expect(server.bodies[1]).toMatchObject({ id: 'es-3', is_primary: true, enabled: false, expected_updated_at: switched });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Quiet ES is now the primary source'));
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(server.stored('es-3')).toMatchObject({ is_primary: true, enabled: false });
   });
 });

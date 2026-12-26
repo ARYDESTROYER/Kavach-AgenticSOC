@@ -1283,7 +1283,9 @@ function SourcesStep({
                             Make primary
                           </Button>
                         ) : null}
-                        <Button variant="ghost" size="sm" onClick={() => setEditing(source)}>
+                        {/* Ruling I47: while a Make primary runs (until its list read lands) no editor
+                            opens on the list from before it, whose source it may have demoted. */}
+                        <Button variant="ghost" size="sm" onClick={() => setEditing(source)} disabled={busyId !== null}>
                           <Pencil className="h-4 w-4" aria-hidden /> Edit
                         </Button>
                         <Button

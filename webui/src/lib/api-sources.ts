@@ -6,7 +6,7 @@
  * remediation, which are fixed server sentences.
  */
 import { ApiError, request } from './api';
-import type { SourceInstance, SourceUpsert } from './types';
+import type { SourceInstance, SourceRevision, SourceUpsert } from './types';
 import type {
   ReceiverParseRequest,
   ReceiverParseResult,
@@ -57,6 +57,8 @@ export interface SourceSaveResponse {
   sources: SourceInstance[];
   /** The key check this save ran, or `null` when the connection did not change. */
   key_check?: SourceKeyCheck | null;
+  /** Ruling I47: the sources this save demoted from primary, with the revisions they now carry. */
+  demoted?: SourceRevision[];
 }
 
 export function saveSourceAtomic(body: SourceSaveRequest): Promise<SourceSaveResponse> {

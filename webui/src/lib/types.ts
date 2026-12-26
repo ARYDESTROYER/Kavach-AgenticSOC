@@ -1154,6 +1154,16 @@ export interface SourceUpsert {
   severity_scale_max?: number | null;
 }
 
+/**
+ * Ruling I47: a source a `POST /api/sources` save demoted from primary, with the revision
+ * (`updated_at`) the demotion gave it. The save answers them as `demoted`, so the next save of
+ * one of them sends the new revision instead of being refused as `source_changed`.
+ */
+export interface SourceRevision {
+  id: string;
+  updated_at: string;
+}
+
 // --------------------------------------------------------------------------- //
 // Setup wizard.
 // --------------------------------------------------------------------------- //
