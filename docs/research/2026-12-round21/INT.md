@@ -129,9 +129,16 @@ TST-2, V-INGEST-1, V-INGEST-2 and V-INGEST-3 **fixed**.
   * **V-INGEST-5** (`engine/source_test.py`, C8's info sentence): "Future-dated events counts the
     ones polling holds back" uses the check's title as a bare singular subject; its fix is "The
     Future-dated events check counts the ones polling holds back", with the two pins updated.
-* **What became of them:** neither reached the merge step, section 8 or a ruling, so neither was
-  fixed. On `848b3b13` both read as the verifier found them (`docs/sources/pull.md` line 128,
-  `engine/source_test.py` line 2283). Open (section 17.9).
+* **What became of them:** neither reached the merge step, section 8 or a ruling at the time, so
+  neither was fixed then. On `848b3b13` both read as the verifier found them
+  (`docs/sources/pull.md` line 128, `engine/source_test.py` line 2283), and REC-V3-1 put them on
+  ROADMAP section M's unticked line for the copied verifier problems (section 17.10). Ruling I54
+  had both fixed in their own files on the docs track, merged at `882ca25b` (section 18):
+  `b2ba6fb3` gives `pull.md` the verifier's wording (for each feed the check counts the same
+  events as that feed's held-back count, its total counts each index once, and a backing index
+  two feeds read is counted under both, so the source page's **Held until their time** can be
+  higher than the check's total), and `cde861c9` has C8 read "The Future-dated events check counts
+  the ones polling holds back.", with its pins. Both docs verifiers marked them fixed.
 
 ### Severity (`r21/int-sev`, head `07d12291`)
 
@@ -214,10 +221,22 @@ CON-4, EXP-3, REC-2 and V-DOCS-2 **fixed**; REC-4 and V-DOCS-1 **partly**.
   * **V2-DOCS-3** (outside the track): `INSTALL.md`, `README.md` and `docs/HANDOFF.md` give 0.2.1
     as the version of this source: the release badge example, and in `INSTALL.md` a Compose
     excerpt defaulting to `0.2.1`, where `deploy/docker-compose.tlsoc.yml` defaults to 0.2.2.
-* **What became of them:** none reached the merge step, section 8 or a ruling. On `848b3b13` the
-  `upgrades.md` and `compatibility.md` lines read as the verifier found them, and so do
-  `INSTALL.md` (lines 685, 1216 and 1220) and `README.md` (line 651); the `docs/HANDOFF.md` badge
-  line moved to 0.2.2 in this records step. Open (section 17.9).
+* **What became of them:** none reached the merge step, section 8 or a ruling at the time. On
+  `848b3b13` the `upgrades.md` and `compatibility.md` lines read as the verifier found them, and so
+  do `INSTALL.md` (lines 685, 1216 and 1220) and `README.md` (line 651); the `docs/HANDOFF.md`
+  badge line moved to 0.2.2 in the I45 records step, and REC-V3-1 put the three on ROADMAP section
+  M's unticked line for the copied verifier problems (section 17.10). Ruling I54 had them fixed in
+  their own files on the docs track, merged at `882ca25b` (section 18): `efde87ca` names 0.2.2 in
+  the two `upgrades.md` promotion sentences (V2-DOCS-1) and on the `INSTALL.md` and `README.md`
+  badge lines, with Path D's Console excerpt defaulting `TLSOC_VERSION` to 0.2.2 as the backend
+  block of `deploy/docker-compose.tlsoc.yml` does (V2-DOCS-3), each guarded; and `328cb4ac` has
+  `compatibility.md` say that three pull connectors are registered and only Elasticsearch is read,
+  OpenSearch and the Wazuh Indexer being registered but not read yet (`read_support` `not_yet`),
+  with a test that reads the connector manifests (V2-DOCS-2). Both docs verifiers marked the three
+  fixed. Two neighbours stay open for a ruling (section 18.10): the same read claim on `DEPLOY.md`,
+  `docs/concepts/architecture.md` and `docs/ENVIRONMENT.md` (the rest of NP-DOCS-V1-2, whose README
+  part `93aaa3eb` fixed), and Path D's checkout of `v0.2.1` beside its 0.2.2 excerpt
+  (NP-DOCS-V2-1).
 
 ### Console (`r21/int-console`, head `74e55f4b`)
 
@@ -267,10 +286,17 @@ EXP-2, EXP-4, TST-3, W22 and V-CON-1 **fixed**; V-CON-2 **not fixed**.
   over the 40,626 B SIGNOFF W21 accepted, so REC should record 40,801 B.
 * **What became of them:** V2-CON-1 is done: the known limitation "Guided tours have bounds" and
   the ROADMAP tours line name 40,801 B. V-CON-2 reached neither the merge step, section 8 nor a
-  ruling, and is in neither the known limitations nor the ROADMAP; on `848b3b13`
-  `KeyGuidePanel.tsx` still names every viewer region `Pictures`. The browser rechecks' key guide
-  checks (sections 10.3, 12.2 and 14.2) run axe with the WCAG rule sets only, and `landmark-unique`
-  is a best-practice rule, so their 22 of 22 does not cover it. Open (section 17.9).
+  ruling at the time, and was in neither the known limitations nor the ROADMAP until REC-V3-1 gave
+  it a ROADMAP line (section 17.10); on `848b3b13` `KeyGuidePanel.tsx` still named every viewer
+  region `Pictures`. The browser rechecks' key guide checks (sections 10.3, 12.2 and 14.2,
+  `KGD/check-guides.mjs`) ran axe with the WCAG rule sets only, and `landmark-unique` is a
+  best-practice rule, so their 22 of 22 did not cover it. Ruling I54 had it fixed on the polish
+  track, merged at `3fe672be` (section 18): `43d895f8` names each viewer region
+  `Pictures, <guide title>`, with a `KeyGuidePanel` test that opens both of a source's guides and
+  runs axe `landmark-unique`, and `4e8d748a` adds check 4b to `KGD/check-guides.mjs`, which opens
+  both guides and runs `landmark-unique` beside the WCAG sets. Both polish verifiers marked it
+  fixed: on their own seeded Demo the check read 24 of 24 at the head in light and dark, and 22 of
+  24, 4b failing, with the earlier panel.
 
 The step that started this merge received the severity track's fix report and second verdict in
 full, and the ingest track's fix report without its second verdict; the docs and console summaries
@@ -278,9 +304,10 @@ reached it only as their branches, records and scratch folders, so the first par
 of those three tracks' tables is taken from those. REC copied the three second verdicts from the
 workflow record of the integration fix tracks on 2026-12-26 (I45): the paragraphs headed "Second
 verifier, in its own words" are the verifiers' own readings, shortened, with their scratch
-locations left out. Of the problems they name, only V2-CON-1 was recorded since; V-INGEST-4,
-V-INGEST-5, V2-DOCS-1 to V2-DOCS-3 and V-CON-2 reached no ruling and are listed as open in section
-17.9.
+locations left out. Of the problems they name, only V2-CON-1 was recorded before REC-V3-1, which
+gave the rest unticked ROADMAP lines (section 17.10); V-INGEST-4, V-INGEST-5, V2-DOCS-1 to
+V2-DOCS-3 and V-CON-2 reached no ruling until I54, under which all six were fixed in their own
+files, verified and merged (section 18), and the I55 records tick their ROADMAP lines.
 
 ## 4. Merge order and conflicts
 
@@ -3378,26 +3405,45 @@ reads 43 of 43. The row is in `ENTRY-LEDGER.md`.
   branch's pull request among them, until 1 January 2027 UTC, and again each year. A fix in the
   test alone would set the clock `enable_demo` reads to an instant whose 358 day window crosses
   1 January, or seed a window that does; the product is not wrong (each case keeps its own creation
-  year in its number).
+  year in its number). **Settled** by I46: `1798a715` pins the clock around `enable_demo` in the
+  test, the docs track's clock sweep fixed five more tests that assumed where today falls, both
+  docs verifiers proved the test on every day from 20 December to 20 January, and it passes in the
+  merged head's full run on 26 December (sections 18.2 and 18.7).
 * **NP-LIST-V1-1** (major, server, Round 19 and VSRC3-1): a source someone else demoted from primary
   keeps its revision, so a stale list or page save makes it primary again. The fix (a fresh
   `updated_at` on every source the upsert route demotes) and its route test were proven on a scratch
   copy of the backend (200 before, `409 source_changed` after); or a known limitation. Until then
   the sentences in `docs/sources/index.md` and `docs/USAGE.md` overstate for this case.
+  **Settled** by I47: the upsert route gives every source it demotes a fresh `updated_at` and
+  answers them in an additive `demoted`, and the Console takes the new revisions from the answer;
+  the pages cover the case (sections 18.1 and 18.2).
 * **NP-LIST-V2-1** (major): 422 B of wizard entry code against W1's 0 B (section 17.8).
+  **Settled** by I51: the refusal check, sentences and path moved to the lazy `sources-refusal`
+  chunk, and the entry reads 310,493 B, 152 B over 310,341 B, inside the 160 B allowed (section
+  18.9).
 * **NP-LIST-V2-2** (minor): the list's own save, then Make primary on the same row from a dialog
   opened before the reload, is refused as if someone else changed it; nothing is overwritten. The
   proposed fix is `patchSource` after the list's own saves and `setPrimary` reading the row by id.
+  **Settled** by I50, with that fix (section 18.2); a narrower case, a Make primary confirmed while
+  the row's own switch save is still in flight, is NP-SRC-V2-1, open (section 18.10).
 * **Round 19 server behaviour, seen by the list worker:** a save carrying a revision for a source
   someone else deleted re-creates it (the docs sentences overstate for that case too).
+  **Settled** by I48: such a save answers `409 source_changed` with an additive `removed: true`
+  and never creates the source again, and every refusal sentence says someone removed it (section
+  18.2).
 * **The Add flow's Save mappings** (`sources/add/AddSourceSteps.tsx`, Round 19) sends a revision it
   has just read, so a change saved to the new source after the flow's own save is written over.
+  **Settled** by I49: Save mappings is built on the flow's own last save, and its refusal alert
+  comes into view and takes focus (NP-SRC-V1-1; section 18.2).
 * **`RunbookEditor`'s "applies a navigation request once, then asks the page to drop it"** presses
   Escape on the Stop trial dialog as soon as it is found, the race `03d809ff` fixed in
   `appshell.search`; outside the flake track's files. The final flake verifier's text (section
   17.2, NP-FLAKE-V2R2-1) adds a second case of the same kind in that file, "returns focus to Trial
   a change when a Move back dialog a library row opened is cancelled", and asks for the
   `pointer-events: auto` wait in both and a sweep for others.
+  **Settled** by I52: both cases and the sweep's cases wait through the shared `layerReady` helper,
+  and the second round made the state reads wait too (section 18.2); three Escape cases safe only
+  in file order (NP-POLISH-V2-1) and one unwaited read (NP-POLISH-V2-2) are open (section 18.10).
 * **The second verifiers' problems copied into section 3 under I45**, which reached no ruling:
   V-INGEST-4 (`docs/sources/pull.md` says the check's total matches the source page's held-back
   count, which differs on a data stream two feeds read), V-INGEST-5 (C8's "Future-dated events
@@ -3407,11 +3453,16 @@ reads 43 of 43. The row is in `ENTRY-LEDGER.md`.
   source's version; the `docs/HANDOFF.md` line is fixed) and V-CON-2 (two key guides open on one
   page give two regions named `Pictures`, axe's best-practice `landmark-unique`). Each is a
   sentence in the documentation or in a check's message, or for V-CON-2 a region name in the
-  Console, each outside the records step's files.
+  Console, each outside the records step's files. **Settled** by I54: all six were fixed in their
+  own files, verified and merged (sections 3 and 18); the same read claim on three other pages
+  (the rest of NP-DOCS-V1-2) and the neighbours NP-DOCS-V2-1 to NP-DOCS-V2-3 are open (section
+  18.10).
 * **The load envelope** (`FIX/AS-BUILT.md` section 9): below about a fifth of a processor the Health
   case and the drill-down's cases of about 0.6 s still fail on the head, with no chunk left to load;
   a suite-wide cheaper Testing Library query error would cut the Health case's poll cost, at the
-  price of the page print in every failed query's message.
+  price of the page print in every failed query's message. **Settled** by I53: it stays as
+  recorded, with no suite-wide change to the query error, as a test infrastructure item in ROADMAP
+  section M (section 18.11).
 
 **Records (I45)**
 
@@ -4330,7 +4381,8 @@ I46 **fixed**, V-INGEST-4 **fixed**, V-INGEST-5 **fixed**, V2-DOCS-1 **fixed**, 
 ### 18.3 Journal entries in the record
 
 The record carries ten Journal entries: each verifier's, and the src and polish workers' for both
-rounds. The docs worker's two entries did not arrive (section 18.2). They are copied here as they
+rounds. The docs worker's two entries did not arrive (section 18.2); they reached the records step
+with its task and are in `Journal.md` (section 18.11). They are copied here as they
 arrived, each heading set as a bold line, for REC to place in `Journal.md` (I55). Where an entry
 names `FIX/AS-BUILT.md` section 10 for a track's note, that note is section 11 (polish) or 12
 (docs) after the merge (section 18.4).
@@ -4605,14 +4657,59 @@ the entry. `bundle-first-paint` reads 43 of 43. The row is in `ENTRY-LEDGER.md`.
   server cases on this head; ROADMAP section M's lines for NP-LIST-V1-1, the deleted source, Save
   mappings, NP-LIST-V2-2, NP-LIST-V2-1, the December Demo numbering test, NP-FLAKE-V2R2-1,
   V-INGEST-4, V-INGEST-5, V2-DOCS-1 to V2-DOCS-3 and V-CON-2 are done, and the items above that a
-  ruling leaves standing are added.
+  ruling leaves standing are added. **Done** (I55, section 18.11).
 * `docs/reference/api.md` names the additive `demoted` answer and the `removed` field of a
   `409 source_changed` on `POST /api/sources`; it still says `source_changed` means only that
-  someone saved since (lines 1249 and 1374), outside the src track's files.
+  someone saved since (lines 1249 and 1374), outside the src track's files. **Done** (I55).
 * Place the Journal entries of section 18.3 in `Journal.md`. The docs worker's two entries and its
   first round summary did not reach this step (section 18.2); `FIX/AS-BUILT.md` section 12 holds
-  that track's own record.
+  that track's own record. **Done** (I55), with the docs worker's two entries, which reached the
+  records step (section 18.11).
 * `AGENTS.md`, `HANDOFF.md` and the 0.2.2 page's evidence read this section's figures (sections
-  18.6 and 18.9).
+  18.6 and 18.9). **Done** (I55).
 * Rules stays the only method that can be chosen until the G1 question is answered, and no record
   says otherwise (I55).
+
+### 18.11 The I55 records
+
+The records step (ruling I55) ran on 2026-12-26 from 13:15 UTC on `0748e6ca`, with no code
+change. It received the merge step's report and its own copy of the verifier record, which stops
+earlier than the merge step's: inside the docs track's first verdict, in NP-DOCS-V1-1's proposed
+fix. Against that copy it checked section 18.2: the src track's first and final verdicts, the
+polish track's first and final verdicts and the docs track's first verdict up to that point (each
+item's reasoning, each new problem with its evidence and proposed fix, and the tests run) are all
+there, in plain prose with the scratch locations left out; past that point it had nothing to check
+them against. Its task also carried the docs worker's two Journal entries (08:06Z, the first round,
+and 09:27Z, the second), which sections 18.2 and 18.3 say did not reach the merge step; they are now
+in `Journal.md`. They summarise both docs rounds in Journal form; the rounds' full summaries still
+did not arrive, and `FIX/AS-BUILT.md` section 12 stays that track's own record.
+
+| Record | Change |
+|---|---|
+| `INT.md` section 17.9 | each item a ruling of I46 to I54 decided reads **Settled** with its ruling and a pointer to this section: the December Demo test (I46), NP-LIST-V1-1 (I47), NP-LIST-V2-1 (I51), NP-LIST-V2-2 (I50), the deleted source (I48), Save mappings (I49), the `RunbookEditor` Escape cases (I52), the six copied verifier problems (I54) and the load envelope, which stays as recorded (I53) |
+| `INT.md` section 3 | the "What became of them" paragraphs of the ingest, docs and console tracks, and the paragraph after the console track, say what I54 did with V-INGEST-4, V-INGEST-5, V2-DOCS-1 to V2-DOCS-3 and V-CON-2, with their commits and the merge, and that REC-V3-1 had given them ROADMAP lines (REC-V4-2) |
+| `CHANGELOG.md` `[Unreleased]` | the source saves bullet names I47 to I50 and says what they changed: a save built on the reading from before someone else's Make primary, and a save for a removed source, are refused (`demoted`, `removed`); the list keeps its own saves; the Add flow's Save mappings sends its own revision and its alert takes focus. The compatibility list names the `409` for a removed source, and a new Fixed bullet records the I54 documentation and message corrections. The `[0.2.2]` placeholder heading and the other release sections are untouched |
+| `docs/releases/known-limitations.md`, Version 0.2.2 | "A revision does not cover a source demoted or deleted elsewhere" is gone: on this head the upsert route gives a demoted source a new revision and refuses a revision for a removed source (`api/routes.py`, `_apply` and `_refuse_stale_source_revision`). Nothing was added: no ruling has decided an item of section 18.10 yet, and as in section 17.9 such an item stays an unticked ROADMAP line rather than a limitation. No other Version 0.2.2 entry was made untrue by I46 to I54 |
+| `docs/releases/0.2.2.md` | the source saves line and the Sources API bullet name the demoted and removed cases; the verification evidence reads this section's head `1937aec5` and its figures, with CI on pull request 166 passed on `090db1f1` and the later commits pending |
+| `docs/reference/api.md` | `POST /api/sources` names `demoted` and the `removed` field of `409 source_changed`, and the error row says when a save is refused |
+| `ROADMAP.md` section M | the source revisions, key guide regions, December Demo test, Escape race and copied verifier lines are ticked as done under their rulings; the load envelope stays unticked as a test infrastructure item (I53); new unticked lines carry section 18.10's items (the source revision cases left, the test items left, the documentation left). The key guide line now says the browser rechecks' key guide checks, `KGD/check-guides.mjs`, ran axe with the WCAG rule sets only, and that check 4b now runs `landmark-unique` (REC-V4-1) |
+| `AGENTS.md` | the section 7 and 8 test count lines, the section 10 ruling range (I1 to I54), the Round 21 baseline paragraph (this section's head and figures) and the Round 21 bullet's ruling range and source save sentence; the bullet's dates, 2026-12-22 to 26, still hold |
+| `docs/HANDOFF.md` | the Round 21 status (pull request 166 into `Testing`, CI passed on `090db1f1`, the later commits not pushed, the G1 question open, 0.2.1 on `main` awaiting its tag), the open items of section 18.10 and the quick start counts |
+| `docs/research/2026-12-round21/README.md` | the SIGNOFF row reads I1 to I55, the INT row names the I46 to I54 tracks in section 18, the FIX row its sections 10 to 12, the KGD row section 17 and the SRC row the rulings I47 to I51 |
+| `Journal.md` | the orchestrator's five entries of 26 December from 02:50Z to 08:58Z, the thirteen entries of this workflow (the ten of section 18.3, the docs worker's two and the merge step's) in timestamp order, and the records step's own entry, which notes REC-V4-3: the 02:34Z entry's second run was the two files plus ten of the eleven, 12 files; that published entry is not rewritten |
+| Knowledge corpus | regenerated in its own commit after these records: one chunk removed (the source revision limitation), one added and five changed on the 0.2.2 page, still 1,609 chunks with the five breadcrumb warnings |
+
+The orchestrator's entries file held four more entries after the 02:50Z one the task named
+(03:27Z, the chat fuse case; 06:36Z, 07:15Z and 08:58Z, the CI timing tracks behind
+`FIX/AS-BUILT.md` section 10); none was in `Journal.md`, so all five were placed in timestamp order.
+Each entry is as written; none held a dash, a local path, a port, a credential or an email address.
+
+Checks on the records: `check_docs` (103 pages), `check_version` (with and without the testing
+channel), `build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`) and
+`build_app_knowledge --check` (1,609 chunks) pass; the backend record and docs tests (the files
+matching docs, release, whats_new, records, changelog, journal, known_limit and version, with
+`test_app_knowledge`, `test_shipped_content_portable` and `test_round21_int_seams`, 33 files) gave
+1,016 passed and 7 skipped. The dash check over the records' diff and commit messages and a search
+of the diff for local paths, addresses and email addresses print nothing, and the spine diff
+against `dfbcd6bf` is empty. Rules stays the only method that can be chosen until the G1 question is
+answered, and no record says otherwise.
