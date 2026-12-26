@@ -966,5 +966,22 @@ with the machine's load near 10 and passes alone at that instant and on the wall
   in `test_round21_help_center_docs.py` reads the pull connector manifests and the page; it fails on
   the old page, and again with OpenSearch's manifest patched to `supported`.
 
-Found and left, outside I54's words: the same compatibility page says Agentic SOC registers 19
-enrichment provider classes, where `enrichment/registry.BUILTIN_PROVIDERS` holds 38.
+**The verifier's problems (second round).**
+
+* NP-DOCS-V1-1 (`1db2f9e5`): the leads' clock date above, corrected from a bracket on a scratch copy
+  of `ff831285` with that one pin removed.
+* NP-DOCS-V1-2 (`93aaa3eb`): the README's first stage said "Three pull connectors read your SIEM or
+  log store"; it now says three are registered, this backend reads Elasticsearch, and OpenSearch
+  and the Wazuh indexer can be saved but are not read yet. The guard in
+  `test_round21_help_center_docs.py` now reads the README and the compatibility page against the
+  pull connector manifests: no sentence or table row names a connector marked `not_yet` beside a
+  read verb without saying it is not read, and none counts more pull connectors reading than read.
+  It fails on the old README and on the old compatibility page, and a second case shows it flags
+  each shape the pages used. The same claim on `DEPLOY.md` ("One deployment can read from
+  Elasticsearch, OpenSearch, Wazuh"), `docs/concepts/architecture.md` (stage 1, "reads security
+  sources through 3 pull connectors") and `docs/ENVIRONMENT.md` ("Pull sources today:
+  Elasticsearch / OpenSearch / Wazuh") is outside this track's files and is left for a ruling; run
+  over those pages, the guard flags the first two and not the third, which has no read verb.
+* NP-DOCS-V1-3 (`b76cea01`): the compatibility page said Agentic SOC registers 19 enrichment
+  provider classes; it now says 38 built-in ones, the length of
+  `enrichment/providers.BUILTIN_PROVIDERS`, which a test reads.
