@@ -164,7 +164,7 @@ async def test_a_100000_an_hour_tick_stays_inside_its_bounds(earlier_heap_frozen
     assert counters.saves == ENTITIES
     assert counters.frames == ENTITIES  # one save, one refresh, one frame per case
     assert rows_after - rows_before == ENTITIES + 1
-    assert set(stats["stage_ms"]) == {"read", "correlate", "handle", "noise", "baseline"}
+    assert set(stats["stage_ms"]) == {"read", "correlate", "handle", "noise", "cross_source", "baseline"}
 
     saves1 = counters.saves
     clock.t += 30
