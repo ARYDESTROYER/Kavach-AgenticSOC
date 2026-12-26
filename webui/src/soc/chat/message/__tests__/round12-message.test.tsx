@@ -943,7 +943,9 @@ describe('add to case', () => {
     const user = userEvent.setup();
     renderMessage({ item: assistantItem() });
     await openAddToCase(user);
-    const dialog = await screen.findByRole('dialog', { name: 'Add this answer to a case' });
+    // I57: Add to case is a lazy chunk that draws outside act when it is still cold; typing in
+    // its search box waits until it is the top layer.
+    const dialog = await layerReady(await screen.findByRole('dialog', { name: 'Add this answer to a case' }));
     const group = await within(dialog).findByRole('radiogroup', { name: 'Matching cases' });
     expect(within(dialog).getByRole('status')).toHaveTextContent('3 cases');
     const radios = within(group).getAllByRole('radio');

@@ -235,7 +235,9 @@ describe('Auto-tuning', () => {
     const pageHost = inspectorLink.dataset.ruleHost;
     expect(pageHost).toBeTruthy();
     fireEvent.click(inspectorLink);
-    const sheet = await expectSheet('auth-brute', 'Auto-tuning');
+    // I57: the rule sheet is a lazy chunk that draws outside act when it is still cold; Escape
+    // waits until it is the top layer.
+    const sheet = await layerReady(await expectSheet('auth-brute', 'Auto-tuning'));
     // On Auto-tuning already: the sheet keeps its tuning facts but offers no link to the
     // page the person is on.
     const about = await within(sheet).findByRole('region', { name: 'About this rule' });
