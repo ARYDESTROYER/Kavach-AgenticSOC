@@ -20,6 +20,9 @@
  *      shows, the viewer with a loaded picture.
  *   4  Sources, Elasticsearch (ECS logs), Configuration: both triggers, the viewer, the code
  *      with the source's feed patterns and its line, no Generate button.
+ *  4b  The same tab with both guides open (V-CON-2, I54): two picture viewers, each named
+ *      after its own guide, and axe 0 on the page's main region with the best practice rule
+ *      landmark-unique run beside the WCAG sets, which leave it out.
  *   5  Settings, Secret keys: the Elasticsearch and OpenAI triggers, the viewer, the code with
  *      the deployment's pattern and its line.
  *   6  Browse connectors, opened from the Sources page (a sheet with no address of its own;
@@ -189,12 +192,14 @@ async function viewerReport(scope) {
   return { viewer: true, pictures };
 }
 
-async function axe(page, selector) {
+/** axe on one element: the WCAG sets, and any further rules named in `extra` (enabled by name). */
+async function axe(page, selector, extra = []) {
   await page.evaluate(AXE);
-  return page.evaluate(async (sel) => {
-    const res = await window.axe.run(document.querySelector(sel), { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] });
+  return page.evaluate(async ({ sel, extra }) => {
+    const rules = Object.fromEntries(extra.map((id) => [id, { enabled: true }]));
+    const res = await window.axe.run(document.querySelector(sel), { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'], rules });
     return res.violations.map((v) => `${v.id} (${v.nodes.length})`);
-  }, selector);
+  }, { sel: selector, extra });
 }
 
 async function openProvider(page, name, title) {
@@ -363,6 +368,43 @@ async function checkSource(page, theme, width, { blocked = false } = {}) {
     `triggers ${triggers}; viewer ${report.viewer}; pictures loaded ${loaded}; patterns ${patterns.join(', ')} named ${named}; line "${line}"; Generate buttons ${generate}`);
 }
 
+/**
+ * 4b (V-CON-2, I54): both of the source's guides open at once. Their picture viewers are two
+ * landmarks, so each must have a name of its own; axe's landmark-unique is a best practice rule
+ * the WCAG sets leave out, so it is run by name here.
+ */
+async function checkSourceBoth(page, theme, width) {
+  const id = '4b-source-both-guides';
+  const source = await demoSource(page);
+  if (!source) {
+    record(id, theme, width, false, 'no Elasticsearch source in this Demo');
+    return;
+  }
+  await go(page, `#/sources?sourceId=${encodeURIComponent(source.id)}&tab=configuration`);
+  const section = page.locator('main');
+  const fields = ['es_url', 'es_api_key'];
+  for (const key of fields) {
+    const field = section.locator(`[data-guide-field="${key}"]`).first();
+    const trigger = field.locator('[data-testid="key-guide-trigger"]').first();
+    await trigger.waitFor({ timeout: WAIT });
+    // Check 4 left the API key guide open on this same address, so a guide already open is
+    // kept open (a second press would close it).
+    if ((await trigger.getAttribute('aria-expanded')) === 'true') {
+      await field.locator('[data-testid="key-guide-stamp"]').first().waitFor({ timeout: WAIT });
+    } else {
+      await openGuide(field);
+    }
+  }
+  const names = await section
+    .locator('[data-testid="key-guide-viewer"]')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') || ''));
+  const distinct = names.length === fields.length && new Set(names).size === names.length && names.every((n) => n.startsWith('Pictures, '));
+  const violations = await axe(page, 'main', ['landmark-unique']);
+  await shot(page, 'source-both-guides', theme, width);
+  record(id, theme, width, distinct && violations.length === 0,
+    `viewers ${names.map((n) => `"${n}"`).join(' and ') || 'none'}; axe with landmark-unique ${violations.join(', ') || 0}`);
+}
+
 async function checkSecretKeys(page, theme, width) {
   await go(page, '#/settings?s=keys');
   const triggers = page.locator('[data-testid="key-guide-trigger"]');
@@ -525,6 +567,7 @@ async function run() {
             await checkVirusTotal(page, theme, width);
             await checkUrlhaus(page, theme, width);
             await checkSource(page, theme, width);
+            await checkSourceBoth(page, theme, width);
             await checkSecretKeys(page, theme, width);
             await checkBrowse(page, theme, width);
             const own = errors.filter((e) => !/Failed to load resource/.test(e));

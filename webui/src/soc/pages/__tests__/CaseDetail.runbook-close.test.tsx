@@ -81,6 +81,7 @@ import { RouterProvider } from '../../router';
 import { TooltipProvider } from '@/ui/tooltip';
 import { CaseDetail } from '../CaseDetail';
 import { makeData } from '@/soc/runbooks/run/__tests__/fixtures';
+import { layerReady } from '@/test/radix-layer';
 
 function renderCase(presentation?: 'embedded') {
   return render(
@@ -192,7 +193,9 @@ describe('CaseDetail: requests to land in the Runbook tab', () => {
     act(() => takeAction.focus());
     await user.keyboard('{Enter}');
     await user.click(await screen.findByRole('menuitem', { name: 'Start runbook' }));
-    expect(await screen.findByTestId('start-runbook-dialog', undefined, { timeout: 5000 })).toBeInTheDocument();
+    // I52: the dialog is a lazy chunk that draws outside act, so Escape waits until it is the top
+    // layer.
+    await layerReady(await screen.findByTestId('start-runbook-dialog', undefined, { timeout: 5000 }));
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('start-runbook-dialog')).toBeNull());
 

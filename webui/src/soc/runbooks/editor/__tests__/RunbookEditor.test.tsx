@@ -100,6 +100,7 @@ vi.mock('@/soc/hooks/useMediaQuery', () => ({
 }));
 
 import { ApiError } from '@/lib/api';
+import { layerReady } from '@/test/radix-layer';
 import type { RunbookDefinition, RunbookDetail } from '@/lib/types-runbooks';
 import { RouterProvider } from '@/soc/router';
 import { Toaster } from '@/ui/sonner';
@@ -472,7 +473,9 @@ describe('the outline', () => {
     renderEditor();
     const tree = await screen.findByRole('tree', { name: 'Phases and steps' });
     const steps = () => within(tree).getAllByRole('treeitem').filter((el) => el.getAttribute('aria-level') === '2');
-    expect(steps().map((el) => el.getAttribute('aria-selected'))).toContain('true');
+    // The first step is selected by an effect after the runbook loads, which can land after
+    // the tree is drawn.
+    await waitFor(() => expect(steps().map((el) => el.getAttribute('aria-selected'))).toContain('true'));
     const first = steps().find((el) => el.textContent?.includes('Is the source a sanctioned scanner?')) as HTMLElement;
     act(() => first.focus());
     fireEvent.keyDown(first, { key: 'ArrowDown', altKey: true });
@@ -2108,7 +2111,9 @@ describe('Round 19: Trial a change and Move back to trial', () => {
     mocks.getRunbookDetail.mockResolvedValue({ ...makeDetail({ draft: null, in_review: makeVersion(2, 'in_review') }), trial });
     const onNavApplied = vi.fn();
     const { rerender } = renderEditor({ nav: { action: 'stop-trial' }, onNavApplied });
-    const dialog = await screen.findByRole('dialog');
+    // I52: the dialog opens once the runbook has loaded, outside act, so Escape waits until
+    // Radix has made it the top layer.
+    const dialog = await layerReady(await screen.findByRole('dialog'));
     expect(within(dialog).getByText('Stop the trial of v2')).toBeTruthy();
     expect(onNavApplied).toHaveBeenCalledTimes(1);
     // A running trial opens on the Trial view by default.
@@ -2128,7 +2133,8 @@ describe('Round 19: Trial a change and Move back to trial', () => {
     mocks.getRunbookDetail.mockResolvedValue(published());
     mocks.getRunbookTrialPreview.mockResolvedValue(returnPreview());
     renderEditor({ nav: { action: 'return-to-trial' } });
-    const dialog = await screen.findByRole('dialog');
+    // I52: as above, the dialog a navigation request opens takes Escape once it is the top layer.
+    const dialog = await layerReady(await screen.findByRole('dialog'));
     await waitFor(() => expect(dialog.querySelector('[data-meanwhile-option="previous"]')).toBeTruthy());
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

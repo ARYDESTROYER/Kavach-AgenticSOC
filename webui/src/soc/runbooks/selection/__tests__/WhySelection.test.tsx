@@ -19,6 +19,7 @@ vi.mock('@/lib/api-runbooks', async (importOriginal) => ({
 import type { RunbookRun } from '@/lib/types-runbooks';
 import { makeRun } from '@/soc/runbooks/run/__tests__/fixtures';
 import { WhyAttachedButton, WhyAttachedContent } from '@/soc/runbooks/run/WhyAttached';
+import { layerReady } from '@/test/radix-layer';
 
 import { WhySelection } from '../WhySelection';
 import { AI, CASE_SELECTION, PEOPLE_ONLY, SCORED, SIMILAR, record } from './fixtures';
@@ -133,7 +134,9 @@ describe('Why this runbook popover', () => {
     await user.click(why);
     const popover = await screen.findByRole('dialog', { name: 'Why this runbook' });
     await user.click(within(popover).getByRole('button', { name: 'Details' }));
-    const sheet = await screen.findByTestId('selection-details-sheet');
+    // I52: the details sheet is a lazy chunk that draws outside act, so Escape waits until it is
+    // the top layer (its focused title says nothing about that).
+    const sheet = await layerReady(await screen.findByTestId('selection-details-sheet'));
     expect(screen.queryByRole('dialog', { name: 'Why this runbook' })?.closest('[data-radix-popper-content-wrapper]') ?? null).toBeNull();
     await waitFor(() => expect(within(sheet).getByRole('heading', { name: 'Why this runbook' })).toHaveFocus());
     await user.keyboard('{Escape}');

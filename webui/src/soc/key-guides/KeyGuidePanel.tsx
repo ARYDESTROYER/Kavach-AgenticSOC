@@ -252,10 +252,13 @@ export default function KeyGuidePanel({ guideId, patterns, headingLevel = 4 }: K
         </p>
       ) : null}
 
+      {/* Named after its guide (V-CON-2, I54): two guides open on one page, as on an
+          Elasticsearch source's Configuration tab, are two landmarks of two names (axe
+          landmark-unique). Never the heading alone: the trigger's region already has it. */}
       {wide && current && !missing ? (
         <section
           ref={viewerRef}
-          aria-label="Pictures"
+          aria-label={`Pictures, ${guide.title}`}
           className="space-y-2 rounded-lg border border-border bg-card p-3"
           data-testid="key-guide-viewer"
         >

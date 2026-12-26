@@ -58,6 +58,7 @@ vi.mock('@/lib/useEventStream', async (importOriginal) => {
 import { TooltipProvider } from '@/ui/tooltip';
 import { RouterProvider } from '@/soc/router';
 
+import { layerReady } from '@/test/radix-layer';
 import HuntsPage, { headerState } from '../HuntsPage';
 import { listAllHuntReports } from '../useHunts';
 import { DEMO_SENTENCE, LOAD_ERROR, NEVER_RUN, OFF_BANNER, RUNNING_TOOLTIP, STORE_DOWN } from '../text';
@@ -347,8 +348,10 @@ describe('a lead in the address on the Leads tab (X3X-7)', () => {
     const row = leadsSample().items![0];
     const key = row.lead_id.slice(row.lead_id.lastIndexOf('.') + 1);
     renderPage(`#/hunts?tab=leads&lead=${key}`);
-    expect(await screen.findByTestId('hunt-lead-sheet')).toBeInTheDocument();
-    fireEvent.keyDown(screen.getByTestId('hunt-lead-sheet'), { key: 'Escape' });
+    // I52: the sheet opens once the rows load, outside act, so Escape waits until it is the top
+    // layer.
+    const sheet = await layerReady(await screen.findByTestId('hunt-lead-sheet'));
+    fireEvent.keyDown(sheet, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('hunt-lead-sheet')).toBeNull());
     await waitFor(() => expect(window.location.hash).not.toContain('lead='));
   });

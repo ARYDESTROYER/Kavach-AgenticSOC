@@ -1411,7 +1411,8 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
     // equals visual order — the cells are laid out left to right by the grid, with no
     // `order-*` utility anywhere — so this is a reading-order change, not a WCAG 1.3.2
     // regression, and it must never be "fixed" with `xl:order-*`.
-    const queue = screen.getByRole('region', { name: /Latest cases/i });
+    // The header draws at once; the modules draw after the first load, which can land later.
+    const queue = await screen.findByRole('region', { name: /Latest cases/i });
     const timing = screen.getByRole('region', { name: 'Response time' });
 
     expect(screen.queryByRole('region', { name: /Cases burndown/i })).toBeNull();
@@ -1421,7 +1422,8 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
   it('reads timing from the SERVER posture, honoring the honest "not measured" DASH', async () => {
     render(<Overview onNavigate={vi.fn()} />);
     await screen.findByTestId('page-hero');
-    const timingRegion = screen.getByRole('region', { name: 'Response time' });
+    // The header draws at once; the modules draw after the first load, which can land later.
+    const timingRegion = await screen.findByRole('region', { name: 'Response time' });
     expect(timingRegion).toBeInTheDocument();
     // MTTD has no posture block here → an explicit "not measured", never a fabricated number.
     await waitFor(() => expect(screen.getByText(/not measured/i)).toBeInTheDocument());
@@ -1706,6 +1708,8 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
   it('folds the secondary bands (connectors, volume, full timing) into Deeper analytics', async () => {
     render(<Overview onNavigate={vi.fn()} />);
     await screen.findByTestId('page-hero');
+    // The header draws at once; the modules draw after the first load, which can land later.
+    const humanVsAi = await screen.findByTestId('human-vs-ai');
     // Folded away by default.
     expect(screen.queryByRole('region', { name: /Ingest coverage/i })).toBeNull();
     // The duplicate "Autonomous vs human" fold-out is GONE: the landing page states
@@ -1718,7 +1722,7 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
     // against the real component in HumanVsAiCard's own suite.
     expect(screen.queryByRole('region', { name: /Autonomous vs human/i })).toBeNull();
     expect(
-      within(screen.getByTestId('human-vs-ai')).getByRole('button', {
+      within(humanVsAi).getByRole('button', {
         name: /About Human vs AI attribution/i,
       }),
     ).toBeInTheDocument();

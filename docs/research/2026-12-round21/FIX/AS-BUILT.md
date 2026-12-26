@@ -1337,3 +1337,146 @@ full run, at section 10's median full collection of 1.76 s after its fixes, they
 less in practice, as each forced collection also resets the count that starts the next automatic
 one. Not measured over a full run. The 104 functions a pause cannot cut took no fixture, so they
 add nothing.
+
+## 11. I52
+
+Ruling I52 of `../SIGNOFF.md` (track `r21/p6-polish`), NP-FLAKE-V2R2-1. No product code changed;
+each change is in a test or a test helper.
+
+**The wait.** A Radix layer (a dialog, sheet, alert dialog, modal menu or select list) registers
+itself in an effect and learns it is the top layer only on the re-render that follows, a
+scheduler task when it mounted outside act. Until then it ignores Escape, its outside press
+listener (a zero-delay timer started in the same effects) may not be attached, and a modal layer
+inherits the page's `pointer-events: none`, so user-event refuses a click inside it. The
+re-render that makes a modal layer the top layer gives it an inline `pointer-events: auto`. The
+new shared helper `layerReady` in `webui/src/test/radix-layer.ts` waits for that style on the
+layer that holds the element it is given, and returns the element; `appshell.search`'s
+`openPaletteInput` now calls it instead of its own wait. Only a modal layer, or one inside a
+modal layer, carries the style, so the helper is for modal layers.
+
+**The stall model.** A scratch Vitest config outside the repository runs every Radix package
+through Vite and rewrites the dismissable layer: a layer that first renders outside act stays not
+ready for 300 ms whatever re-renders it (it is not the top layer for Escape, its outside press
+handler ignores presses, a modal one carries `pointer-events: none`), and its outside press
+listener starts 300 ms late; a layer that first renders inside act is ready at once, as act
+flushes its re-render. A second, closer to React, only delays by 40 ms the update event Radix
+dispatches to force that re-render, so any other re-render of the layer still makes it ready.
+Both RunbookEditor cases and each sweep case, before (the base copy of the file, run beside the
+head copy) and after:
+
+| Case | Late layer, 300 ms: base | head | Late re-render, 40 ms: base | head |
+|---|---|---|---|---|
+| RunbookEditor, applies a navigation request once | failed 7 of 7 | passed 7 of 7 | failed 6 of 6 | passed 6 of 6 |
+| RunbookEditor, Move back dialog a library row opened | failed 7 of 7 | passed 7 of 7 | passed 6 of 6 | passed 6 of 6 |
+| RuleLink, the rule view could not be loaded | failed 3 of 3 | passed 3 of 3 | failed 2 of 3 | passed 3 of 3 |
+| Tuning.rule-links, the rule sheet from the row | failed 3 of 3 | passed 3 of 3 | passed 3 of 3 | passed 3 of 3 |
+| HuntsPage.states, lead= opens that lead's sheet | failed 3 of 3 | passed 3 of 3 | passed 3 of 3 | passed 3 of 3 |
+| CaseDetail.runbook-close, Start runbook once | failed 3 of 3 | passed 3 of 3 | passed 3 of 3 | passed 3 of 3 |
+| WhySelection, the details sheet after the popover | failed 3 of 3 | passed 3 of 3 | failed 2 of 3 | passed 3 of 3 |
+| round12-message, a lookup in the step inspector | failed 3 of 3 | passed 3 of 3 | passed 3 of 3 | passed 3 of 3 |
+| round12-message, Add to case after a pick | failed 3 of 3 | passed 3 of 3 | passed 3 of 3 | passed 3 of 3 |
+| ExplainTrigger, Escape dismisses the hover line | failed 5 of 5 | passed 5 of 5 | passed 3 of 3 | passed 3 of 3 |
+| inspector-host, the host says when a record is shown | failed 5 of 5 | passed 5 of 5 | passed 3 of 3 | passed 3 of 3 |
+
+Every base failure under the late layer model is the layer still open after Escape (for
+inspector-host, the host never told the sheet closed), or, for the two round12-message cases,
+user-event refusing a click inside a dialog with `pointer-events: none`. In the same runs the
+eight head files of the first nine rows passed 237 of 237 each time; the last two rows ran on
+their own, each head file in full beside its base copy. Under the closer model
+one head run timed out at 5 s in another RunbookEditor case (a removed step's id, a load timeout
+like those under the checks below) while the cases of the table passed, and the Move back case
+passes at the base too: the preview it loads re-renders the dialog before the
+case's own wait for an option ends, and that re-render makes the layer ready. The failure the
+final flake verifier recorded at that case's line under its scheduler model was the case's
+default one second `findByRole('dialog')` timing out (its error was "Unable to find role
+dialog"), not an ignored Escape: under the scratch models here that yield after every commit the
+dialog opened after 1.5 to 4.7 s, at the base and the head alike. The wait is added as the ruling
+asks; it makes the case independent of that preview.
+
+**The sweep.** 115 Console test files press Escape or press outside (a grep for `Escape`,
+`pointerDown(`, `[MouseLeft]` and clicks on `document.body`). One run of them under the 40 ms
+model failed only the navigation request case (and one axe case that timed out under load); the
+repeated runs of the table caught RuleLink and WhySelection too. Under the 300 ms model, with the
+RunbookEditor cases
+fixed, eleven failed: the seven above, two `overview.drilldown.depth` cases that pass when their
+file runs alone under the model (machine load: section 7 saw the same file time out on a loaded
+machine), and two cases on a non-modal layer:
+
+* `ExplainTrigger`, "shows the one-line formula on keyboard focus, and Escape dismisses it": a
+  hover card that opens on a 300 ms timer, outside act;
+* `inspector-host`, "the host says when a record is shown and when it closes": the step inspector
+  beside its host, a non-modal sheet drawn by a lazy component after the click.
+
+A non-modal layer on its own never carries the inline style, so nothing on the page shows that
+it is ready and the wait cannot apply. Each of the two cases instead opens its layer inside act,
+which flushes the re-render that makes it the top layer before it returns: `ExplainTrigger`
+moves focus to the trigger and runs the hover line's timer under fake timers inside act (focus
+moves inside act too, as Tab moves it, since user-event's own waits need real timers), and
+`inspector-host` clicks Inspect inside an async act, so the lazy inspector's load and that
+re-render both finish before act returns. Neither waits or retries, and both assertions are
+unchanged. The two round12-message cases click inside a modal layer rather than press Escape;
+the mechanism and the remedy are the same, so they are fixed with the rest. With every fix in
+place, one run of the 300 ms model over the 115 files passed all 2,448 of their cases, with no
+act warning (an earlier run, before the two non-modal fixes, had failed those two and load
+timeouts only, each timed out file passing when run alone under the model).
+
+**Checks.** At the track's head `npm run test:strict` passed three times in a row with nothing on
+stderr, 13,008 passed and 29 skipped in 1,083 files each time, in 687, 935 and 808 s (load
+average 6 to 7). Earlier strict runs on this track, before the two non-modal fixes, failed twice
+in four, each time in a file outside this ruling: the first wait of `Settings.demoSelection`
+("How a runbook is chosen", its default one second) timed out under a load average of 6 to 10,
+the load sensitivity this file's section 9 records for that case; it passed in the other runs
+and in all three above, and is left to a ruling. tsc and eslint over the changed files are clean.
+
+### Second round
+
+The first round's verifier confirmed both items and found two new problems. Again no product
+code changed.
+
+**NP-POLISH-V1-2**. Four cases read React state at once after waiting for something else. The
+three `dashboards-routes` cases "board=... that names no board shows the library with a toast"
+read the route probe as soon as the address read `#/dashboards`, but the page changes the address
+before the router's re-render that reads it. `RunbookEditor`'s "is a tree, and Alt with an arrow
+key moves a step and says where" read the selected step as soon as the tree was drawn, before the
+effect that selects the first step. Each read now waits, as the other reads in those files do; no
+assertion changed.
+
+A third scratch model (never committed) slows React's scheduler and nothing else: each slice of
+work it starts outside act begins 1 to 6 ms late on a timer, with a seeded jitter, and ends after
+one task, so a commit and the effects it schedules land in separate late slices. A second setting
+starts each slice 5 to 25 ms late and does not split it. The base copy of each file ran beside the
+head file:
+
+| Case | 1 to 6 ms, split: base | head | 5 to 25 ms: base | head |
+|---|---|---|---|---|
+| RunbookEditor, the outline tree | failed 8 of 8 | passed 8 of 8 | passed 8 of 8 | passed 8 of 8 |
+| dashboards-routes, board=dash-gone | failed 8 of 8 | passed 8 of 8 | passed 8 of 8 | passed 8 of 8 |
+| dashboards-routes, board=builtin:no-such-board | failed 7 of 8 | passed 8 of 8 | failed 6 of 8 | passed 8 of 8 |
+| dashboards-routes, board=u:00000000 | failed 6 of 8 | passed 8 of 8 | failed 4 of 8 | passed 8 of 8 |
+
+Every base failure is the read seeing the earlier state: the unknown board still in the route, or
+no step selected. Both whole files, base copy beside head, ran twice under the split setting: the
+four cases failed at the base each time, and every other case passed on both sides.
+
+One run of the split setting over the 137 files that press Escape, press outside or assert on the
+document body (the verifier's wider grep), at this head, passed 2,770 cases and failed 5, with no
+act warning. Four were timeouts at a load average of 7, two `HuntsPage.states` cases and two
+`CaseManager` cases, each passing twice when run alone under the model (the one that presses
+Escape opens its dialog with a click, inside act). The fifth was the same read in
+`overview.render`, "folds the secondary bands (connectors, volume, full timing) into Deeper
+analytics": it waited for the page header, which draws at once, then read the Human vs AI module,
+which draws only after the first load. A scan of every Console test for a read before any other
+wait after the page header wait found two more in that file, "orders the detect/respond pair ahead
+of the live queue" and "reads timing from the SERVER posture", and none elsewhere. The three now
+find the module first, so the first case's absence checks also run after the load, where they mean
+something. Run on their own under the split setting, the base copies failed 5 of 5 each and the
+head passed 5 of 5 each. Plain runs of the three files: 209 passed, nothing on stderr.
+
+**NP-POLISH-V1-1** is for the merge step: two tracks append a section 10 to this file, and since
+they branched the integration branch has gained a section 10 of its own, so the merge numbers the
+two track sections in merge order. Neither names its own number.
+
+**Checks.** At this round's head `npm run test:strict` passed three times in a row with nothing on
+stderr, 13,008 passed and 29 skipped in 1,083 files each time, in 989, 696 and 646 s (load average 5
+to 7). The 13 test files this track changed pass 379 of 379 with nothing on stderr; tsc, and eslint
+over the 15 files the track changed, are clean.

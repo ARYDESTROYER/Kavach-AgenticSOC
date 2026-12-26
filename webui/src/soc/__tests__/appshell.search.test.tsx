@@ -72,6 +72,7 @@ import { TooltipProvider } from '@/ui/tooltip';
 import { AppShell } from '../AppShell';
 import { clearChatActivity, putChatActivity } from '../chat-activity/activity';
 import type { PageId } from '../nav';
+import { layerReady } from '@/test/radix-layer';
 
 const WIDE_TRIGGER = 'Search cases, sources, and actions';
 const MOBILE_OPENER = 'Open search';
@@ -116,16 +117,12 @@ function renderShell(onNavigate = vi.fn(), page: PageId = 'overview') {
 }
 
 /**
- * The open palette, once it takes Escape (I43 sweep, seen in a strict run). Radix adds the dialog
- * to its layer list in an effect and learns it is the top layer only on the re-render that
- * follows, a scheduler task that a loaded machine can run after the test's next line; until then
- * the dialog has no inline `pointer-events: auto` and ignores Escape, so a case waits for that
- * style before it presses Escape.
+ * The open palette, once it takes Escape (I43 sweep, seen in a strict run; I52 moved the wait
+ * into the shared `layerReady`): the palette draws outside act, and its dialog ignores Escape
+ * until Radix has made it the top layer, which its inline `pointer-events: auto` shows.
  */
 async function openPaletteInput(): Promise<HTMLElement> {
-  const input = await screen.findByPlaceholderText(PALETTE_INPUT);
-  await waitFor(() => expect(input.closest('[role="dialog"]')).toHaveStyle({ pointerEvents: 'auto' }));
-  return input;
+  return layerReady(await screen.findByPlaceholderText(PALETTE_INPUT));
 }
 
 // I35: the palette's search is a lazy chunk. Load it once before the file, so a case's first render

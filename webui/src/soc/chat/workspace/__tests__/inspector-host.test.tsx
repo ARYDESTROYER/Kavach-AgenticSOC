@@ -124,8 +124,11 @@ describe('inspectorInsetPx (review X1)', () => {
     render(<Two beside onShownChange={shown} />);
     expect(shown).toHaveBeenLastCalledWith(false);
     await openRunLogs(user);
-    await user.click(screen.getByRole('button', { name: 'Inspect step 2: Counted cases' }));
-    await screen.findByTestId('step-inspector');
+    // I52: the inspector is a lazy component; outside act it would draw after the click and
+    // become the top layer, the one that takes Escape, on a later re-render that a non-modal
+    // sheet shows no sign of. Inside act its load and that re-render finish before act returns.
+    await act(() => user.click(screen.getByRole('button', { name: 'Inspect step 2: Counted cases' })));
+    expect(screen.getByTestId('step-inspector')).toBeInTheDocument();
     expect(shown).toHaveBeenLastCalledWith(true);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(shown).toHaveBeenLastCalledWith(false));
