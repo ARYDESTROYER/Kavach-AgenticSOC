@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -17,16 +18,25 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.engine import hunt_leads as hl
+from app.engine import hunt_schedule as sched
 from app.stores.hunts import SUPPRESSIONS_KEY, hunt_store_for, leads_key, metrics_key
-from hunt_run_support import audit_rows, make_state, report, scheduled_run
+from hunt_run_support import audit_rows, day0, make_state, report, scheduled_run
 from tests.conftest import mount_moved_routers
 
 
 @pytest.fixture
-def box() -> Any:
+def box(monkeypatch) -> Any:
     from app.api.routes import router
     from app.api.routes_hunts import router as hunts_router
 
+    # Ruling I46: the run reviews a fixed date (``day0() - 1``), and ``GET /api/hunts/leads``
+    # reads the last 14 reviewed dates up to today by default and marks a suppression by its
+    # expiry, so the clocks the routes read (the schedule's and the leads') are pinned to the
+    # run's own fire time; read on the wall clock, the default list missed the run's leads
+    # from 28 December 2026 (UTC) on.
+    fire = day0() + timedelta(hours=6, minutes=1)
+    monkeypatch.setattr(sched, "now_utc", lambda: fire)
+    monkeypatch.setattr(hl, "now_utc", lambda: fire)
     holder: dict[str, Any] = {}
 
     @asynccontextmanager

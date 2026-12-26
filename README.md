@@ -252,9 +252,10 @@ band never calls a model, the middle band admits only some candidates to a model
 bottom band decides, records and shows the result. A dashed orange outline marks untrusted,
 source-derived data.
 
-1. **Connectors.** Three pull connectors read your SIEM or log store with a read-only,
-   scoped key. Sixteen receivers accept webhook, Splunk HEC, syslog, file, queue, stream and
-   object-store data.
+1. **Connectors.** Three pull connectors are registered: this backend reads Elasticsearch
+   with a read-only, scoped key, and OpenSearch and the Wazuh indexer can be saved but are not
+   read yet (see [COMPATIBILITY.md](COMPATIBILITY.md)). Sixteen receivers accept webhook,
+   Splunk HEC, syslog, file, queue, stream and object-store data.
 2. **Normalise to OCSF.** Each record becomes an OCSF 1.4 event with its source provenance.
    The `unmapped` and `raw_data` fields are kept and always treated as untrusted.
 3. **Poll and ingest.** Pull sources are read on a durable cursor per source and feed. Push
@@ -648,8 +649,8 @@ check and how to run it locally.
   line: Stable from the exact accepted `main` commit that carries the annotated tag `v0.2.1`.
   `v0.2.0` was tagged and published on 2026-12-02. The Console header always shows the
   running version and channel, for example `v0.2.1 · Stable` on a build of the accepted
-  `main` commit or its `v0.2.1` tag stamped Stable, and `v0.2.1 · Testing` on any other
-  build.
+  `main` commit or its `v0.2.1` tag stamped Stable, and Testing on any other build, such as
+  `v0.2.2 · Testing` on a build of this source.
 - A tag is installable only when its signed GitHub Release, public digest-pinned images and
   canonical runtime acceptance all exist. The canonical acceptance of 0.2.0 and of 0.2.1 (the
   v0.1.1 bootstrap, the Console update from 0.2.0 and the rollback to it) is still open, so

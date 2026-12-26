@@ -1139,7 +1139,12 @@ async def test_ledger_month_cap_evicts_and_marks_the_month_partial(monkeypatch) 
     assert len(month.rows) == sum(1 for r in results if r.stored)
 
 
-async def test_ledger_months_past_retention_are_swept_once_per_month() -> None:
+async def test_ledger_months_past_retention_are_swept_once_per_month(monkeypatch) -> None:
+    # Ruling I46: ``read_ledger_window`` keeps the months retained as of the store's clock
+    # (``retained_months()``, the current UTC month and the 12 before it), so the clock is
+    # pinned to ``NOW``, the instant the rows below are written at; on the wall clock the
+    # window lost September 2026 from 1 October 2027 (UTC) on.
+    monkeypatch.setattr(runs_mod, "now_utc", lambda: NOW)
     kv = EsKVStore(InMemoryESClient())
     store = RunbookRunStore(kv)
     stale = runs_mod._encode_ledger("2025-08", [_row("old", datetime(2025, 8, 3, tzinfo=timezone.utc))], 0)

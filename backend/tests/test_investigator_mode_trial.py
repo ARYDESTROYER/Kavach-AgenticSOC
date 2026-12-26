@@ -29,6 +29,7 @@ from app.engine import investigator_mode_trial as MT
 from app.engine import runbook_trial as RT
 from app.engine import runbook_trial_shadow as SH
 from app.models import RunbookTrialSettings
+from app.utils import iso_now
 
 from tests.test_runbook_trial_shadow import (
     _drain,
@@ -63,13 +64,15 @@ V2_SECTION = "## Reading the logs"
 
 
 async def _comparison(state, *, settings: RunbookTrialSettings | None = None, actor: str = "admin"):
-    """An active comparison, straight in the store (the routes are tested apart)."""
+    """An active comparison, straight in the store (the routes are tested apart). It starts
+    now (ruling I46): a fixed start date ran into the trial's 90-day limit (``max_days``),
+    which ended sampling from 16 March 2027 and failed the cases that sample."""
     config = state.prefs.runbooks.trial
     meta = MT.new_meta(
         trial_id=RT.new_trial_id(), actor=actor,
         settings=settings or MT.settings_for(config, target_pairs=100, min_days=14, max_cases_per_day=20)
         .model_copy(update={"sample_rate": 1.0}),
-        now="2026-12-16T00:00:00Z",
+        now=iso_now(),
     )
     await state.real_runbook_trials.start(meta, max_active=int(config.max_active_trials))
     state.real_trial_shadows.note_trials_changed()
@@ -356,7 +359,7 @@ async def test_a_separate_investigation_in_flight_finishes_and_is_recorded_after
     await _set_mode(app_state, "v2")
     ended = await MT.end_if_mode_changed(
         app_state.real_runbook_trials, await app_state.real_runbook_trials.current(meta.runbook_id),
-        app_state.prefs, at="2026-12-16T01:00:00Z", env=app_state.real_trial_shadows.env)
+        app_state.prefs, at=iso_now(), env=app_state.real_trial_shadows.env)
     assert ended is not None and ended.end_reason == "mode_changed"
     release.set()
     await _drain(app_state)
