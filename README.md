@@ -252,9 +252,10 @@ band never calls a model, the middle band admits only some candidates to a model
 bottom band decides, records and shows the result. A dashed orange outline marks untrusted,
 source-derived data.
 
-1. **Connectors.** Three pull connectors read your SIEM or log store with a read-only,
-   scoped key. Sixteen receivers accept webhook, Splunk HEC, syslog, file, queue, stream and
-   object-store data.
+1. **Connectors.** Three pull connectors are registered: this backend reads Elasticsearch
+   with a read-only, scoped key, and OpenSearch and the Wazuh indexer can be saved but are not
+   read yet (see [COMPATIBILITY.md](COMPATIBILITY.md)). Sixteen receivers accept webhook,
+   Splunk HEC, syslog, file, queue, stream and object-store data.
 2. **Normalise to OCSF.** Each record becomes an OCSF 1.4 event with its source provenance.
    The `unmapped` and `raw_data` fields are kept and always treated as untrusted.
 3. **Poll and ingest.** Pull sources are read on a durable cursor per source and feed. Push
