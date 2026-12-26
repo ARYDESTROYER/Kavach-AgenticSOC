@@ -105,15 +105,15 @@ removed this source after you opened it.") and keeps your changes until you choo
 which shows their changes and drops yours, or, for a removed source, shows that it is gone.
 **Turn on**, **Turn off** and **Make primary** in the page's header are refused the same way
 when the source was changed or removed elsewhere since the page last read it: nothing is saved,
-a notice says which, and the page reads the source again. When one of them succeeds while you have unsaved changes on **Configuration**, the
-change is carried into them, so a later save keeps it. On the Sources list, a row's **Enabled**
-switch, **Make primary** in its row menu and the bulk **Turn on** and **Turn off** are refused
-the same way when the source was changed or removed elsewhere after the list loaded: nothing is
-saved for that source, a notice names it and says which, and the list reloads with their
-change. A bulk action counts those sources apart from any that failed and names one of them.
-The setup wizard's **Make primary** is refused the same way. In the Add a source flow, **Save
-mappings** is built on the flow's own save, so a change someone else saved to the new source
-in between is refused with the flow's conflict notice.
+a notice says which, and the page reads the source again. When one of them succeeds while you
+have unsaved changes on **Configuration**, the change is carried into them, so a later save keeps
+it. On the Sources list, a row's **Enabled** switch, **Make primary** in its row menu and the
+bulk **Turn on** and **Turn off** are refused the same way when the source was changed or removed
+elsewhere after the list loaded: nothing is saved for that source, a notice names it and says
+which, and the list reloads with their change. A bulk action counts those sources apart from any
+that failed and names one of them. The setup wizard's **Make primary** is refused the same way.
+In the Add a source flow, **Save mappings** is built on the flow's own save, so a change someone
+else saved to the new source in between is refused with the flow's conflict notice.
 
 ## Source lifecycle
 
