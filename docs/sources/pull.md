@@ -6,8 +6,9 @@ description: Configure, test and validate a read-only Elasticsearch source in Ag
 # Pull sources
 
 This guide applies to **Agentic SOC 0.2** and is for operators connecting Elasticsearch,
-OpenSearch, or a Wazuh indexer. Agentic SOC polls each enabled source and feed on its own
-cursor and also uses a primary pull source for ad-hoc read-only investigation queries.
+OpenSearch, or a Wazuh indexer. Agentic SOC polls each enabled Elasticsearch source and feed
+on its own cursor and also uses a primary pull source for ad-hoc read-only investigation
+queries. OpenSearch and Wazuh indexer sources save, but Agentic SOC cannot read them yet.
 
 ## Supported connectors
 

@@ -59,9 +59,9 @@ superuser/admin credential at runtime.
         ▼           ▼                            ▼                        ▼             │
   ┌──────────────────────────┐   ┌────────────────────────┐   ┌──────────────────────┐ │
   │ LOG SOURCES (READ-ONLY)  │   │ OWN STATE              │   │ LLM (7 providers)     │ │
-  │  pull: ES/OpenSearch/    │   │  ES tlsoc-agent-* OR   │   │ Enrich: 19 providers  │ │
-  │   Wazuh; push: webhook/  │   │  Postgres+pgvector OR  │   │  (AbuseIPDB, VT, ...) │ │
-  │   HEC/syslog/queues/…    │   │  SQLite                │   │ Cache:  Redis         │ │
+  │  pull: Elasticsearch;    │   │  ES tlsoc-agent-* OR   │   │ Enrich: 19 providers  │ │
+  │   push: webhook/HEC/     │   │  Postgres+pgvector OR  │   │  (AbuseIPDB, VT, ...) │ │
+  │   syslog/queues/…        │   │  SQLite                │   │ Cache:  Redis         │ │
   │  — UNTRUSTED DATA        │   │  — suite bookkeeping   │   └──────────────────────┘ │
   └──────────────────────────┘   └────────────────────────┘                            │
         └──────────────────────────────────────────────────────────────────────────────┘

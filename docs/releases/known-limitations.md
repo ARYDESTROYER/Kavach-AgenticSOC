@@ -656,7 +656,7 @@ last seen cover every matching event in the window on an Elasticsearch source. *
 
 **Required change:** none.
 
-### Sources other than Elasticsearch, OpenSearch and Wazuh match an entity in their newest events
+### Sources other than Elasticsearch match an entity in their newest events
 
 Push receivers, the Demo's simulated sources and other connectors have no native entity
 query: chat reads their newest events and keeps the ones that hold the value, so their

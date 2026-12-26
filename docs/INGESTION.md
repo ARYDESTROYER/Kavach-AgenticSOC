@@ -12,10 +12,11 @@ Every source is one of two physical shapes, sharing one SPI (`connectors/base.py
 
 - **`PullConnector`** — *we drive it.* We poll a search/query API on a durable
   cursor (and run ad-hoc structured searches for the agent's `es_query` tool).
-  **Built (3):** Elasticsearch, OpenSearch, Wazuh (its indexer reuses the
-  OpenSearch connector) — plus a 4th, `DemoPullConnector`, active only in Demo
-  Mode. **Roadmap slots — `SourceType` enum members with no connector class yet
-  (7):** Splunk, Sentinel (Microsoft Sentinel), QRadar, Chronicle, CrowdStrike,
+  **Built (3):** Elasticsearch, which this backend reads, and OpenSearch and Wazuh
+  (its indexer reuses the OpenSearch connector), which are registered and save but
+  cannot be read yet (`read_support` `not_yet`); plus a 4th, `DemoPullConnector`,
+  active only in Demo Mode. **Roadmap slots, `SourceType` enum members with no
+  connector class yet (7):** Splunk, Sentinel (Microsoft Sentinel), QRadar, Chronicle, CrowdStrike,
   SentinelOne, Defender (Microsoft Defender hunting).
 - **`PushReceiver`** — *it drives us.* We run a listener / consume a broker / poll
   an object store, and events arrive asynchronously, fed into the **same**
@@ -146,8 +147,10 @@ deployments running on five pipes) has almost entirely shipped. Current state:
 - **Built — all 16 push/queue/object-store receivers:** `webhook` (+`hec`),
   `syslog`, `kafka`, `aws_sqs`, `aws_kinesis`, `azure_event_hub`, `gcp_pubsub`,
   `rabbitmq`, `nats`, `mqtt`, `redis_streams`, `s3`, `gcs`, `azure_blob`, `file`.
-- **Built — all 3 pull connectors:** `elasticsearch`, `opensearch`, `wazuh`
-  (reuses the OpenSearch connector), plus the Demo-Mode-only `DemoPullConnector`.
+- **Built, all 3 pull connectors:** `elasticsearch`, which this backend reads,
+  and `opensearch` and `wazuh` (reuses the OpenSearch connector), which are
+  registered and save but are not read yet (`read_support` `not_yet`); plus the
+  Demo-Mode-only `DemoPullConnector`.
 - **Not yet built (4 transports):** `otlp`, `beats` (relay-only by design —
   Lumberjack v2 has no practical pure-Python server; relay via Logstash/OTel
   stays the supported path, like WEF/NXLog), `fluentd`, `pulsar`. Each shares the
