@@ -1031,6 +1031,76 @@ def test_the_help_center_qualifies_the_carve_out_on_data_streams() -> None:
             assert "On a data stream" in para and "carve-out" in para, (rel, para)
 
 
+class _StreamClient(InMemoryESClient):
+    """The fake with Elasticsearch's data stream resolution (a pattern such as ``logs-*``
+    matches the stream ``logs-alerts-default`` and so its backing indices), as in
+    ``test_record_kind.py``; the shared fake resolves only concrete index names."""
+
+    def _matching_indices(self, pattern: str) -> list[str]:
+        import fnmatch
+        import re
+
+        names = super()._matching_indices(pattern)
+        for name in self.docs:
+            m = re.match(r"^\.ds-(?P<stream>.+)-\d{4}\.\d{2}\.\d{2}-\d{6}$", name)
+            if m and name not in names and any(fnmatch.fnmatch(m.group("stream"), part.strip())
+                                               for part in pattern.split(",")):
+                names.append(name)
+        return names
+
+
+def _three_stream_client() -> InMemoryESClient:
+    """The three-feed fixture on data streams: 2, 3 and 4 events dated in the future in the
+    backing indices of ``logs-events-default``, ``logs-alerts-default`` and ``logs-noisy-default``."""
+    c = _StreamClient()
+    c.log_date_fields = {"@timestamp"}
+    for stream, ahead in (("logs-events-default", 2), ("logs-alerts-default", 3), ("logs-noisy-default", 4)):
+        index = f".ds-{stream}-2026.12.16-000001"
+        c.add_log(index, _doc(5), doc_id=f"{stream}-now")
+        for i in range(ahead):
+            c.add_log(index, _doc(-60 - i), doc_id=f"{stream}-ahead-{i}")
+    return c
+
+
+async def test_c24_on_a_data_stream_two_feeds_read_matches_each_feed_and_counts_an_index_once() -> None:
+    """Integration verifier V-INGEST-4 (ruling I54): on a data stream two feeds read, each
+    backing index is counted under both feeds, as the poll's own held-back count does, so per
+    feed C24 and the poll agree while C24's total counts each index once. The source page's
+    **Held until their time** adds the feeds' counts (``heldBackTotal`` in
+    ``webui/src/soc/sources/status.ts``), so there it reads more than C24's total."""
+    client = _three_stream_client()
+    r = await _run(_target(client, _saved({"index_patterns": _THREE_FEEDS})), "data", check="C24")
+    c24 = _c(r, "C24")
+    per_feed = {row["feed_id"]: row["future"] for row in c24.evidence["feeds"]}
+    assert per_feed == await _poll_held_back(client, Preferences())
+    assert per_feed == {"logs": 9, "logs-alerts": 3}
+    assert c24.evidence["future_total"] == 9
+    assert sum(per_feed.values()) == 12 > c24.evidence["future_total"]
+
+
+def test_the_help_center_says_the_check_total_counts_each_index_once() -> None:
+    """Integration verifier V-INGEST-4 (ruling I54): ``docs/sources/pull.md`` says the check
+    counts the same events as the held-back count for each feed, that its total counts each
+    index once, and that on a data stream two feeds read the feeds' counts and the source
+    page's total can be higher; it never says the check's total equals the page's count. The
+    page's total is the sum ``heldBackTotal`` makes of the feeds' counts."""
+    import re
+    from pathlib import Path
+
+    root = Path(st.__file__).resolve().parents[3]
+    text = " ".join((root / "docs/sources/pull.md").read_text(encoding="utf-8").split())
+    assert "the same events as the source page's held-back count" not in text
+    assert "For each feed it counts the same events as that feed's held-back count" in text
+    assert "its total counts each index once" in text
+    assert ("a backing index two feeds read is counted under both of them, so there the feeds' counts, "
+            "and the source page's **Held until their time**, which adds them up, can be higher than the "
+            "check's total") in text
+    status = (root / "webui/src/soc/sources/status.ts").read_text(encoding="utf-8")
+    body = status[status.index("export function heldBackTotal"):]
+    body = body[:body.index("\n}\n")]
+    assert re.search(r"for \(const f of feeds \?\? \[\]\)", body) and "count += held.count" in body
+
+
 async def test_c24_reruns_alone(es) -> None:
     r = await _run(_target(es, _saved()), "data", check="C24")
     assert list(r["by"]) == ["C24"]
