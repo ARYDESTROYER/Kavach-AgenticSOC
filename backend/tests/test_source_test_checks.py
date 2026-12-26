@@ -759,6 +759,7 @@ async def test_c17_pit_refused(es) -> None:
     assert _c(ok, "C21").status == "pass"
 
 
+@pytest.mark.real_source_test_deadlines  # the bands at their real 2 s and 4 s
 def test_c21_bands() -> None:
     assert st.c21_latency([{"label": "identity", "ms": 10, "timed_out": False}], partial_run=False).status == "pass"
     slow = st.c21_latency([{"label": "search on 'x'", "ms": 2500, "timed_out": False}], partial_run=False)

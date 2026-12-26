@@ -186,6 +186,40 @@ def _steady_starter_budgets(request: pytest.FixtureRequest, monkeypatch: pytest.
     monkeypatch.setattr(chat_starters, "BUILD_TIMEOUT_S", STEADY_STARTER_BUDGET_S)
 
 
+#: The source test's bounds while a test reads what its checks say (see
+#: ``_steady_source_test_deadlines``). Far above any run on the in-memory fake, and still a
+#: bound: a check that never answers fails the test in seconds, not minutes.
+STEADY_SOURCE_TEST_DEADLINE_S = 30.0
+
+
+@pytest.fixture(autouse=True)
+def _steady_source_test_deadlines(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch):
+    """Autouse: the source test's wall-clock bounds are raised for the suite (Round 21).
+
+    Test connection runs each group under a deadline on the event loop's clock
+    (``GROUP_DEADLINE_S``, 4 to 6 s), each read under ``CALL_TIMEOUT_S`` (4 s), the key check
+    a save runs under ``POSTURE_DEADLINE_S`` (6 s), and C21 warns on a read over
+    ``SLOW_CALL_S`` (2 s). A check the deadline stops reads ``skipped``, and the key check
+    then reads ``unknown``. Against the in-memory fake a group takes milliseconds, but a full
+    garbage collection over the heap a long run keeps holds the whole process for seconds
+    (on four shared CPUs about 1 s early in a full run, 6 to 9 s in its second half), so a test
+    that reads how a check classifies a key, an index or a reply failed when one landed inside
+    its group: C4 read ``skipped`` instead of ``fail`` (pull request 166, 26 December). So the
+    bounds are raised here (``STEADY_SOURCE_TEST_DEADLINE_S``). The deadline itself is product
+    behaviour and keeps its tests: a test that sets its own bound still wins, as its
+    ``monkeypatch`` runs after this one (``test_stalled_cluster_hits_the_deadline``), and a test
+    of the real bounds opts out with ``@pytest.mark.real_source_test_deadlines``."""
+    if request.node.get_closest_marker("real_source_test_deadlines") is not None:
+        return
+    from app.engine import source_test
+
+    for group in list(source_test.GROUP_DEADLINE_S):
+        monkeypatch.setitem(source_test.GROUP_DEADLINE_S, group, STEADY_SOURCE_TEST_DEADLINE_S)
+    monkeypatch.setattr(source_test, "CALL_TIMEOUT_S", STEADY_SOURCE_TEST_DEADLINE_S)
+    monkeypatch.setattr(source_test, "POSTURE_DEADLINE_S", STEADY_SOURCE_TEST_DEADLINE_S)
+    monkeypatch.setattr(source_test, "SLOW_CALL_S", STEADY_SOURCE_TEST_DEADLINE_S)
+
+
 @pytest.fixture(autouse=True)
 def _fresh_source_read_limiter():
     """Autouse: every test starts with full per-source read buckets (Round 20, LOGS SPEC 4.4).
@@ -301,6 +335,12 @@ def pytest_configure(config: pytest.Config) -> None:
         "markers",
         "real_starter_budgets: keep the chat starter build's real wall-clock bounds "
         "(FAMILY_TIMEOUT_S, BUILD_TIMEOUT_S) for a test of the bounds themselves.",
+    )
+    config.addinivalue_line(
+        "markers",
+        "real_source_test_deadlines: keep the source test's real wall-clock bounds "
+        "(GROUP_DEADLINE_S, CALL_TIMEOUT_S, POSTURE_DEADLINE_S, SLOW_CALL_S) for a test of "
+        "the bounds themselves.",
     )
 
 
