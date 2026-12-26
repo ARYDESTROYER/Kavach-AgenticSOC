@@ -1589,3 +1589,259 @@ with the machine's load near 10 and passes alone at that instant and on the wall
 * NP-DOCS-V1-3 (`b76cea01`): the compatibility page said Agentic SOC registers 19 enrichment
   provider classes; it now says 38 built-in ones, the length of
   `enrichment/providers.BUILTIN_PROVIDERS`, which a test reads.
+
+## 13. I66 to I69
+
+Track `r21/p7-btiming`, from `59904823`. Two product changes, the UDP self check in
+`engine/receiver_test.py` and the subscriber's wait in `realtime.py`; everything else is in tests
+and `conftest.py`. No product limit and no test bound changed, and nothing was skipped or retried.
+Commits: `3e330b77` (I66), `e12378eb` (I67), `47026ddc` and `91051617` (I68), `993be398` and
+`ce577bfa` (I69). Python here is 3.11.18; CI pins `PYTHON_VERSION` 3.11.
+
+### 13.1 I66: the UDP self check looks once more after its deadline
+
+The receiver reads its datagrams on the event loop the check runs on. The check tested its 1 s
+deadline before each look, so a pause of the whole process longer than the wait, right after the
+send, ended the loop before the receiver had read the datagram and reported it as not received.
+Each look now follows a `sleep(0.05)` that lets the receiver run, and the deadline is tested after
+the look, so the last look always comes after the deadline has passed. The wait is still 1 s.
+
+`test_receiver_checks.py::test_a_pause_after_the_send_still_finds_the_datagram` blocks the process
+for 1.2 s in the first callback after the send and, in its second case, inside the first look.
+Before, both cases failed (`R4` read `fail`); after, both pass.
+`test_an_unanswered_datagram_is_reported_after_the_one_second_wait` shows that a check nothing
+answers still waits at least 1 s and says "The listener did not answer a test from this backend."
+
+### 13.2 I67: the realtime bus never loses a cancellation
+
+On Python 3.11, `asyncio.wait_for` runs the awaited step as a task of its own and waits on a
+separate future. When the waiting task is cancelled and the step is already done, it returns the
+step's result and the cancellation is gone. In `EventBus.subscribe`, a frame published and the
+subscriber's task cancelled on one loop pass (its client gone) therefore returned the frame, and the
+stream went on waiting through its heartbeats. The wait is now `async with asyncio.timeout(...)`
+around `await sub.drain()`. The drain is awaited in the subscriber's own task, so a cancellation
+either cancels the future the drain waits on or, when that future is already done, makes the task
+raise `CancelledError` at its next step: it always reaches the stream. The timeout's own expiry is
+a cancellation too, and `Timeout.__aexit__` turns it into `TimeoutError` only while the task's
+cancel count shows no other request (`uncancel()` no higher than at entry); an outside cancellation
+on the same pass keeps the count above that and goes on as `CancelledError`. That is the code of
+3.11.18, and from 3.12 on `wait_for` is itself written on `asyncio.timeout`, so the bus behaves the
+same on both. The other candidate, a check of `cancelling()` after `wait_for`, would have to re-raise
+by hand what `asyncio.timeout` already raises. Frames, ids, replay and heartbeats are unchanged; in a
+race where the heartbeat deadline and a frame land on one pass, the heartbeat can now come first, as
+it already did on 3.12.
+
+`test_round3_wave1_sse.py::test_a_subscriber_cancelled_as_a_frame_lands_ends_at_once` publishes a
+frame and cancels the subscriber on one pass, in its second case with the 1 s heartbeat timer due
+on that pass too (a 1.05 s block), and gives the task 3 s to end, so the old behaviour fails
+instead of hanging the suite. Before, both cases failed with "the subscriber went on after its
+cancellation" and two heartbeats after the frame; after, both pass. With the pause plugin of 10.2
+(10,000,000 lists held, a pause past each wait's limit queued at its start) and `earlier_heap_frozen`
+taken off `test_publish_many_delivers_one_frame_with_one_id_to_a_subscriber_on_all_topics`, the old
+bus hung after its two pauses (1.44 s and 1.40 s at its 0.5 s and 0.3 s waits) until the run was
+stopped at 90 s; the new one passes, with pauses of 2.83 s and 1.21 s. The test keeps the fixture.
+Every test file that touches the bus or the event stream, 33 files, passes on the head: 1,097
+passed.
+
+### 13.3 I68: the short limits the product sets by default
+
+**What was swept.** A scratch plugin over a full run in the CI order recorded each wait under 10 s
+that code in `backend/app` starts (`asyncio.wait_for`, `asyncio.wait` with a timeout,
+`asyncio.timeout`) with the test that reached it: 51 sites in 1,786 test cases.
+
+- The modules the ruling names (the runtime health probes, a source page's parts, the case and Logs
+  event reads, the Logs explorer search): 15 sites, reached by 181 cases, 136 of them at a product
+  default.
+- Twelve other sites that apply a product default: the Knowledge case labels' 0.3 s read
+  (`api/case_labels.py`), the chat starters' 0.5 s wait for the daily review's store and their
+  refresher's 2 s shutdown wait, the held-back count's 5 s request (`connectors/elastic.py`) and the
+  5 s wait for cancelled counts (`connectors/future_dated.py`), the log fan-out's 8 s read a source
+  (two sites in `engine/log_rows.py`), the TCP receiver self check's 2 s connect, the release
+  discovery's 5 s request, the 8 s guard of the rules routes (`api/routes_rules.py`), the key
+  posture refresher's 1 s stop and the source test's 2 s and 3 s call limits: 371 cases, 270
+  functions in 56 files.
+- The jobs runner's 0.5 s idle wait (`engine/jobs.py`), reached by 1,398 cases: it is how the
+  runner idles, and when it expires the runner only looks again.
+- The rest take limits the tests set (chat tool and turn limits, investigation request timeouts,
+  drain bounds, the starters' build budgets under `real_starter_budgets`): 10.2's sweep.
+
+Two kinds of short window a test reads on the real clock without a wait were found by reading the
+modules: the 5 s case page, population and breakdown caches (`api/metrics_shared.py`,
+`api/routes_metrics.py`) and the Demo's 5 s manual incident cooldown (`engine/demo_runtime.py`).
+The Health reading's 5 s is in 10.2.
+
+**How it was measured.** The pause plugin of 10.2, with two changes. One pause a loop pass: a wait
+that starts while a pause is queued and has not run raises that pause's limit instead of queueing
+another, as one collection holds every waiting coroutine at once. And a pause stops once it has
+outlasted its limit by 0.25 s, or once it has run 2.5 times the count of full collections that would
+outlast it at the speed of the first, so over a frozen heap it stays that count of short collections.
+Every pause in a case without the fixture outlasted its limit. The windows took the target plugin at
+a chosen call: the second or third read inside a cache's 5 s, the second trigger of an incident.
+
+**Classification.**
+
+- (a) 22 functions a pause failed. They take `earlier_heap_frozen`, requested first, or a clock that
+  stands still. In `47026ddc`: the Health sampler read a third store probe, a source page lost its
+  cases part, and four reads through the 5 s caches read the store again. In `91051617`:
+  `test_receiver_checks.py::test_tls_self_check_is_a_tcp_connect` (the connect cut, `fail`), three
+  cases of `test_poll_future_dated.py` that hold a held-back count in flight (its 5 s request cut, so
+  the count was no longer running), nine cases of `test_round19_rag_case_labels.py` (the 0.3 s read
+  cut, so no labels), and the three Demo incident cases, whose second trigger was not refused. Two of
+  those take the fixture; `test_demo_native_sources.py::test_manual_incident_is_five_source_zero_network_and_cooldown_aware`
+  builds its own `DemoSimulator` and gives it a clock that stands still (`monotonic=`), as
+  `test_seeded_manual_incident_cooldown_expires_on_monotonic_time` already did.
+- (b) The jobs runner's idle wait.
+- (c) The rest passed with a pause past each limit: in the named modules, 510 of the 512 tests of the
+  31 files that reach them; of the twelve other sites, 246 functions without the fixture, whose read
+  finished within its first pass of the loop, so the timer had nothing to cut, or whose outcome holds
+  whether the read finishes or not.
+  `test_chat_entity_ask.py::test_every_kind_answers_in_demo_without_sending_the_value_out` passes for
+  all seven kinds under one pause of 8.7 to 9.4 s at its fan-out. With a pause queued for each of its
+  six reads (six in a row, about 100 s) five kinds failed at the chat tool's own 45 s lookup limit,
+  which is not a limit under 10 s.
+- 11 functions of the twelve sites already took the fixture (10.1, 10.2). Three of them failed under
+  the plugin only because it forces collections over their own heap in each try, with the machine's
+  load near 11: the starters route's Demo and 20,000 case replies (0.62 s and 0.72 s against 0.6 s,
+  best of three, one forced collection of 0.03 to 0.17 s in each try) and `test_round16_xfdemo.py`'s
+  short time cap (3.2 s against 3 s). Without the plugin, at a load of 16, all three pass.
+
+The commit message of `47026ddc` counts 117 cases at the named limits' defaults; recounted from the
+census at the product's default values it is 136, and both passes ran every test of the files.
+
+**Fail before and pass after.** The same plugin and the same pauses, on the old test, then the new.
+
+| Case | Pause at | Old test | New test |
+|---|---|---|---|
+| Health sampler, a store probe every third tick | each 1.5 to 2.5 s probe wait | 2.4 to 4.3 s, a third probe, fails `== 2` | passes, 0.05 to 0.28 s |
+| source page cases part, 2 s | the part's wait | 3.2 s, `KeyError: 'per_day'` | passes, 0.24 to 0.39 s |
+| case page cache, 5 s | the second read | 5.3 s, the store read twice | passes, 0.00 s |
+| population cache, five routes in one burst | the second population read | 5.8 s, a third read | passes, 0.14 s |
+| population cache, single flight | the third read | 5.6 s, read again | passes, 0.00 s |
+| breakdown answer, 5 s | the second answer | 6.6 s, read again | passes, 0.08 s |
+| TCP receiver self check, 2 s connect | the connect | 4.2 s, `fail` | passes, 0.00 s |
+| held-back count in flight, 5 s request, three cases | the request | 5.7 to 7.1 s, the count not running | pass, 0.00 to 0.01 s |
+| Knowledge case labels, 0.3 s, nine cases | the read | 0.9 to 1.5 s, no labels | pass, 0.00 to 0.31 s |
+| Demo incident cooldown, 5 s, three cases | the second trigger | 8.3 to 10.2 s, triggered again | pass: 3.4 and 3.8 s over the test's own heap; the third on its still clock |
+
+**What is left.** `test_round19_rag_case_labels.py::test_demo_mode_reads_the_demo_case_store` turns
+the Demo on inside the test, after the freeze, so the Demo is the test's own heap: under three forced
+collections of it in a row (0.31 s, the plugin's 2.5 times count) its 0.3 s read is still cut; under
+the count that would outlast 0.3 s over the earlier heap (two collections, 0.28 s) it passes, and
+with no fixture one collection of that heap (1.08 s) fails it. The jobs idle wait is not swept; a
+pause only makes it look again.
+
+### 13.4 I69: a session freeze, and what the tests keep alive
+
+**The session freeze.** `pytest_collection_finish` in `conftest.py` collects once and freezes
+(`gc.freeze`) the heap collection leaves, about 1.15 million objects that live for the whole run
+(the app, every test module, every test item), so no later full collection walks it again.
+`earlier_heap_frozen` used to unfreeze after its test, and `gc.unfreeze()` releases every frozen
+object, the session's too; the collector cannot release a part. While the session freeze is on, the
+fixture now leaves its own freeze in place and marks the file, and when the file ends
+`_refreeze_session_heap` unfreezes, collects and freezes again. So what the fixture froze and the
+file then dropped (a file's module fixtures, cycles among its app objects) is collected once, at
+the file's end, and is not kept to the end of the run. Without the session freeze the fixture
+unfreezes as before. `test_conftest_heap_freeze.py` holds both: the session freeze is in place, the
+fixture keeps it and marks the file, a cycle the fixture froze and the test dropped is out of every
+collection's reach until the refreeze and gone after it, and a cycle a test makes is still
+collected. Before the refreeze (the first design, which only skipped the unfreeze), a scratch pair
+of files showed the cycle the first file froze and dropped still alive in the second: 1 failed;
+with it, 3 passed.
+
+**The full runs.** Two pairs, each run at the same time on this machine (four shared processors,
+other agents' runs beside them), in the CI order (`python -m pytest -q` from `backend`, with the
+repository's `addopts`), with a probe that times every collection through `gc.callbacks`.
+
+| | Base, no freeze | Base, first freeze design | Head, no freeze | Head, as committed |
+|---|---|---|---|---|
+| Commit | `59904823` | `59904823` | `ce577bfa` | `ce577bfa` |
+| Result | 19,031 passed, 42 skipped | 19,030 passed, 42 skipped, 1 failed | 19,036 passed, 42 skipped | 19,041 passed, 42 skipped |
+| Run | 5,157 s | 4,756 s | 3,899 s | 3,599 s |
+| Collections, all generations | 555,217, 1,474 s | 561,541, 977 s | 534,628, 1,031 s | 537,914, 684 s |
+| Longest collection | 9.13 s | 3.52 s | 3.52 s | 2.63 s |
+| Full collections during tests | 486, 1,285 s, median 2.59 s | 3,363, 776 s, median 0.16 s | 610, 912 s, median 1.48 s | 3,205, 563 s, median 0.10 s |
+| Of 2 s or more | 306 | 12 | 69 | 3 |
+| Peak memory | 2,208 MB | 2,016 MB | 1,951 MB | 1,915 MB |
+
+The first pair ran from 14:26 UTC on the base, before the release below and the refreeze (the
+fixture then only skipped its unfreeze). The second ran from 17:15 UTC on `ce577bfa`; its run without
+the freeze is the same tree with `pytest_collection_finish` freezing nothing and
+`test_conftest_heap_freeze.py`, which tests the freeze, taken out (five tests, hence 19,036). The
+session freeze took 1,151,151 objects. With it, full collections come far more often and each is far
+shorter: Python 3.11 starts one when the objects that survived since the last one exceed a quarter of
+those it then held, and frozen objects are not counted, so the quarter is a quarter of a much smaller
+heap. The refreeze ran at the end of the 54 files that froze their earlier heap: 54 full collections
+over the whole heap, 65.6 s in all and 1.89 s at most, in teardown, where no test is timed. At the end
+of the run with the freeze, 1,743,275 objects were frozen; one collection after unfreezing them found
+414,789 unreachable, against 342,398 at the end of the run without it, and 15 descriptors were open
+in both. Between the pairs the release, the I68 fixtures and the machine's load changed, so the pairs
+are not a controlled comparison of each other; within a pair both runs shared the same hours.
+
+The one failure of the first pair,
+`test_runbooks_everywhere.py::test_the_demo_seed_attaches_runs_to_the_cases_a_person_works`, compared
+two ISO times as text: a step capped at the plan's now reads `...:55Z` when that now falls on a whole
+second, and as text it sorts after a now in the same second with a fraction (`...:55.008693Z`). It
+failed whenever the check ran within that second, freeze or not; `993be398` compares the instants
+(with a scratch clock on a whole second and the check 8.693 ms later it fails before and passes
+after).
+
+**What else kept the heap growing.** A full collection at the end of each file, over the first 245
+files (8,600 tests) on the base, then with the release below (the figure is the tracked objects
+alive after that collection, frozen ones aside):
+
+| Tests run | Base | With the release |
+|---|---|---|
+| collection | 773,630 | 775,063 |
+| 3,390 (after `test_chat_golden_set.py`) | 1,727,548 | 1,090,574 |
+| 6,041 | 1,855,657 | 1,166,324 |
+| 7,456 (after `test_hunt_audit_before_send.py`) | 2,097,121 | 1,399,504 |
+| 7,503 | 2,100,107 | 1,400,852 |
+
+By 7,500 tests the base had grown 1.33 million objects over the heap collection leaves; the top
+files: `test_chat_golden_set.py` (596,350), `test_hunt_audit_before_send.py` (105,788),
+`test_audit_record_fields.py` (93,750), `test_chat_entity_ask.py` (41,159), `test_audit_export.py`
+(38,786), `test_chat_starters_engine.py` (34,179), `test_analyst_classification_wins.py` (30,335),
+`test_demo_native_sources.py` (27,877), `test_g1_ground_truth_intake.py` (20,002) and
+`test_audit_read_api.py` (18,333). After the golden set, a walk from every module's globals found
+its retained objects in three product caches, none in a test module:
+
+- `app.stores.chat_feedback._STORES`, and the same registry in `chat_starters`, `hunts` and
+  `source_tests` (205,040 and 55,706 objects there): each maps a KV store weakly to a value that
+  holds that store (`ChatFeedbackStore(kv)` keeps `self._kv`), so no entry ever goes, and every
+  app a test built stayed alive with its store.
+- `app.engine.demo_hunts._TASKS` (321,272 objects): the Demo's computed hunt reports keep the whole
+  Demo they were computed on until another Demo computes its own (it holds one).
+
+The release (`ce577bfa`): a module autouse fixture in `conftest.py` clears the four registries and
+calls `demo_hunts.reset()` when each file ends, after the file's own module fixtures, as `1f7d3990`
+did for the corpus files; each is filled again on its next use. With it the golden set leaves
+14,396 objects instead of 596,350, `test_chat_entity_ask.py` 8,419 instead of 41,159, and at 7,503
+tests the heap holds 0.63 million objects over collection instead of 1.33 million (0.52 million
+without the one app the limiter holds there, below). What is left, by
+its holders after the release: `app.main` (88,000 objects, the app built at import, constant), the
+LangGraph and LangChain module caches (99,000, bounded: `_create_model_cached` keeps 256 models),
+pytest's own reports (`terminalreporter.stats`, about 12 objects a test, 89,000 by 7,900 tests), the
+in-memory Elasticsearch fake's `_str_comparable` cache (bounded at 262,144 entries), and
+`source_read_limiter.LIMITER`, which holds the last app that configured it through its bound
+methods: 105,000 objects at `test_hunt_audit_before_send.py`, released when the next app reads the
+limiter (102,849 fewer at `test_hunt_chat_words.py`), so one app at a time.
+
+**Setup collection cost.** Over the head pair, the collections that landed in fixture setup took 516.9 s
+without the freeze: 214,325 in all, most of them of the young generations, and 305 full ones, 467.2 s,
+of which 134 forced by `earlier_heap_frozen` (168.5 s, median 1.22 s, longest 2.10 s) and 171
+automatic (298.7 s). With the freeze, 275.6 s: 1,326 full ones, 223.9 s, of which 136 forced (7.8 s
+in all, median 0.00 s, longest 0.60 s, since they walk only what was allocated after the last freeze)
+and 1,190 automatic (216.1 s). On the base pair the forced ones were 113, 275.3 s (median 2.31 s)
+without the freeze and 7.4 s with it. The refreeze adds the 65.6 s above, at the ends of files.
+
+**Adoption.** Adopted (`ce577bfa`). On the head the run with the freeze passes, 19,041 passed and
+42 skipped with none failed, and its longest collection falls from 3.52 s to 2.63 s; the collections'
+total falls from 1,031 s to 684 s, full ones of 2 s or more from 69 to 3, and the run from 3,899 s
+to 3,599 s. The figures beyond the longest pause come from two runs beside other agents' work, so
+they are indicative. `earlier_heap_frozen` keeps working with it, as above.
+
+**For a ruling.** The four KV store registries keep every store they ever saw: in the product a store
+lives as long as its app state, so this holds the Demo's store and data after Demo Mode is turned off
+or reset until the process ends (one more for each Demo start). A `WeakKeyDictionary` whose value
+does not hold its key, or a value that holds the store weakly, would let them go. That is product
+code outside this track and is not changed here.
