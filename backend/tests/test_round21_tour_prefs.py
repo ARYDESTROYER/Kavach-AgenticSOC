@@ -157,7 +157,7 @@ def test_tour_keys_are_normalised_on_load() -> None:
     assert UserPrefs().tours_auto is True and UserPrefs().tours_seen == [] and UserPrefs().tours_offer is None
 
 
-def test_a_long_seen_list_is_normalised_in_linear_time() -> None:
+def test_a_long_seen_list_is_normalised_in_linear_time(earlier_heap_frozen) -> None:
     """Review TOUR1-R1: a long list of distinct valid items is cut to the newest 30 in
     order without quadratic work (the old normaliser took seconds at 20,000 items)."""
     import time

@@ -1073,7 +1073,7 @@ def test_runbook_core_source_imports_only_pure_modules(module: str) -> None:
     "<a " + "x" * 200_000,
     "Text " + " " * 200_000 + "x",
 ], ids=["template-spaces", "brackets", "images", "open-links", "open-tag", "space-run"])
-def test_validation_of_hostile_text_is_fast(hostile: str) -> None:
+def test_validation_of_hostile_text_is_fast(earlier_heap_frozen, hostile: str) -> None:
     import time
 
     step = _step(instructions=hostile, focus=hostile[:5_000], title=hostile[:5_000])
@@ -1093,7 +1093,7 @@ _HEADING = "### Is the source internal or external? {#source-scope kind=check}"
     ("- confirmed: Confirmed compromise", "- confirmed: label" + " " * 200_000 + "| skips: a"),
     ("- confirmed: Confirmed compromise", "- confirmed: " + "|" * 200_000),
 ], ids=["heading-spaces", "heading-braces", "key-line", "option-line", "option-bars"])
-def test_parsing_hostile_lines_is_fast(anchor: str, replacement: str) -> None:
+def test_parsing_hostile_lines_is_fast(earlier_heap_frozen, anchor: str, replacement: str) -> None:
     import time
 
     text = SPEC_EXAMPLE.replace(anchor, replacement)

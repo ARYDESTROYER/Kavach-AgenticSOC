@@ -414,7 +414,9 @@ def test_the_default_limit_never_reads_as_a_problem() -> None:
     LookupTemplate(tool="log_stats", filter={"event.outcome": "failure"}, group_by=["user.name"] * 20_000),
     LookupTemplate(tool="log_stats", filter={"event.outcome": "failure"}, group_by=["!"] * 20_000),
 ], ids=["bad-keys", "unknown-values", "repeated-fields", "bad-fields"])
-def test_a_long_filter_or_group_by_list_stops_at_the_issue_cap(lookup: LookupTemplate) -> None:
+def test_a_long_filter_or_group_by_list_stops_at_the_issue_cap(
+    earlier_heap_frozen, lookup: LookupTemplate,
+) -> None:
     import time
 
     started = time.perf_counter()
