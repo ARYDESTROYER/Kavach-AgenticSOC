@@ -185,7 +185,9 @@ def test_every_gateway_error_handler_also_catches_breaker_open() -> None:
 
 
 @pytest.mark.asyncio
-async def test_an_open_breaker_routes_to_needs_human_and_never_closes(app_state) -> None:
+async def test_an_open_breaker_routes_to_needs_human_and_never_closes(
+    earlier_heap_frozen, app_state,
+) -> None:
     """End to end: an open breaker fails the case to a human, exactly like any outage.
 
     Not closed, not escalated, not dropped — and the operator-visible explanation
@@ -241,7 +243,9 @@ async def test_an_open_breaker_routes_to_needs_human_and_never_closes(app_state)
 # A refused completion is free: zero ledger rows, one transition record
 # =========================================================================== #
 @pytest.mark.asyncio
-async def test_open_completion_key_writes_zero_usage_rows_and_one_transition() -> None:
+async def test_open_completion_key_writes_zero_usage_rows_and_one_transition(
+    earlier_heap_frozen,
+) -> None:
     es = InMemoryESClient()
     policy = _fast()
     provider = _RaisingProvider(status=401)
@@ -311,7 +315,9 @@ def test_an_absent_policy_block_is_a_no_op() -> None:
 # Embeddings NEVER raise
 # =========================================================================== #
 @pytest.mark.asyncio
-async def test_open_embedding_key_returns_fallback_vectors_and_never_raises() -> None:
+async def test_open_embedding_key_returns_fallback_vectors_and_never_raises(
+    earlier_heap_frozen,
+) -> None:
     es = InMemoryESClient()
     policy = _fast()
     provider = _RaisingProvider(status=401)
@@ -399,7 +405,7 @@ def test_unsupported_never_trips_immediately() -> None:
 # =========================================================================== #
 # Keying: (provider, channel, ROLE, model)
 # =========================================================================== #
-def test_a_partial_per_role_failure_regime_opens_only_the_failing_role() -> None:
+def test_a_partial_per_role_failure_regime_opens_only_the_failing_role(earlier_heap_frozen) -> None:
     """The whole reason ROLE is in the key.
 
     A failing router and a healthy investigator share provider, channel and model. A
@@ -417,7 +423,7 @@ def test_a_partial_per_role_failure_regime_opens_only_the_failing_role() -> None
     assert tracker.breaker_snapshot()["open_keys"] == ["openai:completion:router:gpt-5.6-luna"]
 
 
-def test_an_operator_defined_role_keys_like_any_other() -> None:
+def test_an_operator_defined_role_keys_like_any_other(earlier_heap_frozen) -> None:
     """Roles are free strings on the wire, so a custom role must key unchanged."""
     tracker = ph.ProviderHealth(policy=_fast())
     for _ in range(4):
@@ -441,7 +447,9 @@ def test_the_completion_and_embedding_channels_are_independent(monkeypatch) -> N
     assert tracker.allows("openai", "completion", "router", "m")[0] is True
 
 
-def test_an_immediate_trip_class_opens_the_coarse_key_across_every_role() -> None:
+def test_an_immediate_trip_class_opens_the_coarse_key_across_every_role(
+    earlier_heap_frozen,
+) -> None:
     """A rejected credential is not role-specific, so the coarse key exists."""
     tracker = ph.ProviderHealth(policy=_fast())
     tracker.record_failure("openai", "unauthenticated", "gpt-5.6-luna", "completion",
@@ -563,7 +571,9 @@ def test_the_open_deadline_uses_full_jitter(earlier_heap_frozen) -> None:
 # The model-test surface must bypass the breaker
 # =========================================================================== #
 @pytest.mark.asyncio
-async def test_a_model_test_bypasses_the_breaker_so_a_fixed_key_is_verifiable() -> None:
+async def test_a_model_test_bypasses_the_breaker_so_a_fixed_key_is_verifiable(
+    earlier_heap_frozen,
+) -> None:
     """Refusing this surface would make the fix unverifiable and the breaker unclearable
     by the one operator action that should clear it."""
     es = InMemoryESClient()

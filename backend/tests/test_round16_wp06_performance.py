@@ -925,7 +925,7 @@ def test_the_matrix_builder_normalises_rows_and_reports_every_dimension() -> Non
 # =========================================================================== #
 # The event-loop lag gauge
 # =========================================================================== #
-async def test_the_loop_lag_gauge_rises_with_a_blocking_coroutine() -> None:
+async def test_the_loop_lag_gauge_rises_with_a_blocking_coroutine(earlier_heap_frozen) -> None:
     monitor = LoopLagMonitor(interval=0.01, window=60.0)
     monitor.start()
     try:
