@@ -9,6 +9,12 @@
  * The real step and the real wizard flow (`WizardSourceFlow`) against a mock server that keeps
  * the revision check and demotes as `POST /api/sources` does. The flow's steps are reduced to
  * their save, built with the real `draftFrom` and `saveDraft`.
+ *
+ * The real Add flow offers no primary choice (NP-SRC-P7-V1-2): it makes a new source primary only
+ * when the wizard lists no sources (`defaultPrimary`), so a demoted source is not in the wizard's
+ * list and the patch is defensive. The mocked steps below save a new source marked primary while
+ * a source is listed, a state a person cannot reach, to show the patch holds when the server
+ * demotes a listed source; the notice the step shows for that state is not pinned.
  */
 import * as React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -210,8 +216,7 @@ describe('Wizard Data sources step: the Add flow’s save that demotes a source 
     await waitFor(() => expect(server.bodies).toHaveLength(1));
     const demotedRevision = server.stored('es-1')?.updated_at;
     expect(demotedRevision).not.toBe(pull('es-1', '').updated_at);
-    // The step's notice for a save of the Add flow (its primary wording follows the step's default).
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Source saved'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
     // The list read after the save is still waiting.
     await waitFor(() => expect(server.waiting.length).toBeGreaterThan(0));
     await screen.findByText('Prod search');
@@ -223,6 +228,7 @@ describe('Wizard Data sources step: the Add flow’s save that demotes a source 
     await waitFor(() => expect(server.bodies).toHaveLength(2));
     expect(server.bodies[1]).toMatchObject({ id: 'es-1', is_primary: false, expected_updated_at: demotedRevision });
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+    // An Edit of a source that is not primary.
     expect(toast.success).toHaveBeenLastCalledWith('Source saved');
     expect(screen.queryByText('The save was refused')).toBeNull();
     // The viewer's choice stands: the new source is primary and Prod search is not.

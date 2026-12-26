@@ -18,7 +18,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), message: v
 // SRC2 C5: the wizard reads the routing mode for the Events help.
 vi.mock('@/lib/api-events-routing', () => ({ getEventsRouting: vi.fn().mockResolvedValue({ mode: 'volume' }) }));
 
-import { sourceSaveNotice, WizardSourceFlow } from '../WizardSourceFlow';
+import { sourceSaveNotice, withDemoted, WizardSourceFlow } from '../WizardSourceFlow';
 import { WEBHOOK } from '../../__tests__/preset-fixtures';
 
 const ES = {
@@ -82,5 +82,17 @@ describe('WizardSourceFlow', () => {
       text: 'Source saved. Only a pull source can be the primary source.',
     });
     expect(sourceSaveNotice({ sources: [src] }, 'a', { primaryRequested: false, demo: false, savedOff: true }).text).toMatch(/turned off/);
+  });
+
+  it('puts a demoted source in the list at its new revision, and leaves a list that holds none as it is (I65)', () => {
+    const a: SourceInstance = { id: 'a', source_type: 'elasticsearch', is_primary: true, updated_at: 'r1' };
+    const b: SourceInstance = { id: 'b', source_type: 'elasticsearch', is_primary: false, updated_at: 'r2' };
+    const list = [a, b];
+    const next = withDemoted(list, [{ id: 'a', updated_at: 'r3' }]);
+    expect(next).toEqual([{ ...a, is_primary: false, updated_at: 'r3' }, b]);
+    expect(next[1]).toBe(b);
+    // The wizard's step hides rows it removed only while its list is the one they were removed
+    // from, so a save that demoted none of the listed sources keeps that list.
+    expect(withDemoted(list, [{ id: 'gone', updated_at: 'r4' }])).toBe(list);
   });
 });

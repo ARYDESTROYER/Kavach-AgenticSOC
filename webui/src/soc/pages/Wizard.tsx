@@ -979,7 +979,7 @@ function SourcesStep({
   headingRef: React.RefObject<HTMLHeadingElement>;
   connectors: ConnectorManifest[];
   sources: SourceInstance[];
-  setSources: (next: SourceInstance[]) => void;
+  setSources: React.Dispatch<React.SetStateAction<SourceInstance[]>>;
   demoMode: boolean;
   onChanged: () => Promise<void> | void;
   onEditorStateChange: (open: boolean) => void;
@@ -1356,11 +1356,11 @@ function SourcesStep({
           <React.Suspense
             fallback={<LoadingState label="Loading the Add a source step" layout="panel" startedAt={flowOpenedAt.current} />}
           >
-            {/* Ruling I65: the flow puts the sources its save demoted in this list. */}
+            {/* Ruling I65: the flow puts the sources its save demoted in the wizard's list; it
+                reads the list itself for its checks (NP-SRC-P7-V1-3). */}
             <SourceFlow
               startedAt={flowOpenedAt.current}
               connectors={connectors}
-              sources={listed}
               setSources={setSources}
               existing={editing || undefined}
               defaultPrimary={listed.length === 0}

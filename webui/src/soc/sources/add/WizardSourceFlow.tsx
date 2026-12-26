@@ -80,19 +80,28 @@ export interface SourceEditorProps {
    */
   sources?: SourceInstance[];
   /**
-   * Ruling I65: replaces the wizard's list (the `sources` above) with each source the save
-   * demoted from primary put in it with its new revision, as the Sources list does (I47), so an
-   * Edit opened on the demoted row before the list read after the save lands is accepted.
+   * Ruling I65: the wizard's own list setter. Each source the save demoted from primary is put in
+   * the wizard's list with its new revision, as the Sources list does (I47), so an Edit opened on
+   * the demoted row before the list read after the save lands is accepted. It updates the
+   * wizard's list only: the flow's checks keep the list it read when it opened (NP-SRC-P7-V1-3).
    */
-  setSources?: (next: SourceInstance[]) => void;
+  setSources?: React.Dispatch<React.SetStateAction<SourceInstance[]>>;
 }
 
-/** The list with each source a save demoted from primary no longer primary, at its new revision. */
-export function withDemoted(list: readonly SourceInstance[], demoted: readonly SourceRevision[]): SourceInstance[] {
-  return list.map((s) => {
+/**
+ * The list with each source a save demoted from primary no longer primary, at its new revision;
+ * the same list when it holds none of them, so a list the wizard's step reads by identity (the
+ * rows it hides as removed) is left as it is.
+ */
+export function withDemoted(list: SourceInstance[], demoted: readonly SourceRevision[]): SourceInstance[] {
+  let changed = false;
+  const next = list.map((s) => {
     const d = demoted.find((x) => x.id === s.id);
-    return d ? { ...s, is_primary: false, updated_at: d.updated_at } : s;
+    if (!d) return s;
+    changed = true;
+    return { ...s, is_primary: false, updated_at: d.updated_at };
   });
+  return changed ? next : list;
 }
 
 export function WizardSourceFlow({
@@ -157,9 +166,8 @@ export function WizardSourceFlow({
           routingMode={routingMode}
           onDirtyChange={onDirtyChange}
           onSaved={(id, response, savedOff) => {
-            if (sources && setSources && response.demoted?.length) {
-              setSources(withDemoted(sources, response.demoted));
-            }
+            const demoted = response.demoted;
+            if (setSources && demoted?.length) setSources((list) => withDemoted(list, demoted));
             onSaved(
               sourceSaveNotice(response, id, {
                 primaryRequested: Boolean(
