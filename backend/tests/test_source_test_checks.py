@@ -759,6 +759,7 @@ async def test_c17_pit_refused(es) -> None:
     assert _c(ok, "C21").status == "pass"
 
 
+@pytest.mark.real_source_test_deadlines  # the bands at their real 2 s and 4 s
 def test_c21_bands() -> None:
     assert st.c21_latency([{"label": "identity", "ms": 10, "timed_out": False}], partial_run=False).status == "pass"
     slow = st.c21_latency([{"label": "search on 'x'", "ms": 2500, "timed_out": False}], partial_run=False)
@@ -798,7 +799,9 @@ async def test_stalled_cluster_hits_the_deadline(es, monkeypatch) -> None:
     assert c21.status == "fail"
 
 
-async def test_five_feed_run_is_fast(es) -> None:
+async def test_five_feed_run_is_fast(earlier_heap_frozen, es) -> None:
+    """Every group of a five feed run on the fake within 3 s (sources SPEC, acceptance 6); the
+    collector's time over the earlier tests' heap is not the run's (``earlier_heap_frozen``)."""
     import time
 
     feeds = [{"pattern": "logs-app-*", "role": "events", "id": f"f{i}"} for i in range(5)]

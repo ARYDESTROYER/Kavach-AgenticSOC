@@ -60,6 +60,15 @@ def corpus(seed: int = 0, profile: str = "full", variant: str | None = None) -> 
     return build_corpus(seed, NOW, profile=profile, variant=variant)  # type: ignore[arg-type]
 
 
+@pytest.fixture(autouse=True, scope="module")
+def _release_the_corpora():
+    """Each corpus is built once for this file and released when the file ends (Round 21). Kept
+    for the rest of a full run, they held about 2.5 million tracked objects, which every later
+    full garbage collection walked: the heap about doubled here and so did each collection."""
+    yield
+    corpus.cache_clear()
+
+
 def _get(doc: Any, path: str) -> Any:
     cur = doc
     for part in path.split("."):

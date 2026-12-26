@@ -498,8 +498,10 @@ class Poller:
         prefs = prefs or self._get_prefs()
         cold_from = to_millis(now_utc()) - prefs.cold_start_lookback_minutes * 60 * 1000
         # Round 19 (EVR, 4.6): per-stage wall time of this tick (logs and the volume test).
+        # Round 21: the cross-source pass is a stage of its own, so the stages account for the
+        # tick (it was the one pass of a tick with clusters that no stage measured).
         stage_ms: dict[str, float] = {"read": 0.0, "correlate": 0.0, "handle": 0.0,
-                                      "noise": 0.0, "baseline": 0.0}
+                                      "noise": 0.0, "cross_source": 0.0, "baseline": 0.0}
         _stage_start = time.perf_counter()
 
         # Wave 6: read each FEED on its OWN durable cursor (so a fast alerts feed and a
@@ -805,6 +807,7 @@ class Poller:
             if prefs.cross_source_correlation.enabled:
                 from ..engine.ingest import link_cross_source
 
+                _stage_start = time.perf_counter()
                 try:
                     # ``pipeline``: each link is written to the case as stored now,
                     # under its case write lock (Round 16 B09, the cross-cutting review).
@@ -813,6 +816,7 @@ class Poller:
                     )
                 except Exception as exc:  # noqa: BLE001 — never break the poll loop
                     logger.warning("cross-source correlation failed: %s", exc)
+                stage_ms["cross_source"] += (time.perf_counter() - _stage_start) * 1000.0
 
         # Round-7: ingested = ALL accepted new alerts this tick (new_events + durably
         # accepted funnel events),
