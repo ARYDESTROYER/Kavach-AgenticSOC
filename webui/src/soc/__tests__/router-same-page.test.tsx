@@ -51,8 +51,12 @@ function mount(hash: string) {
 
 const probe = () => screen.getByTestId('probe').textContent;
 
-afterEach(() => {
+afterEach(async () => {
   window.location.hash = '';
+  // I57: jsdom fires hashchange on a zero-delay timer, so a case that set the hash and ended
+  // left its events for the next case's router, which read them as a Back or Forward. Let them
+  // fire here.
+  await new Promise((resolve) => setTimeout(resolve, 0));
 });
 
 describe('same-page hash changes', () => {

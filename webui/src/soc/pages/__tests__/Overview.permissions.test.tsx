@@ -232,7 +232,8 @@ describe('Cyber Defence Center reads follow the viewer’s grants', () => {
     expect(h.metricsTrends).toHaveBeenCalled();
     expect(h.noiseReduction).toHaveBeenCalled();
 
-    expect(screen.getByRole('region', { name: /Response time/ })).toBeInTheDocument();
+    // I57: Response time draws once the posture read lands, after the call the wait above saw.
+    expect(await screen.findByRole('region', { name: /Response time/ })).toBeInTheDocument();
     expect(screen.getByTestId('case-state').className).toContain('3xl:col-span-8');
     expect(screen.getByTestId('latest-cases-cell').className).toContain('xl:col-span-4');
 
