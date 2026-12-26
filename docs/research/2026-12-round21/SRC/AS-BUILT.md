@@ -1523,8 +1523,8 @@ I56, I63, I64 and I65) were built on `r21/p7-src` from `59904823`: `efb15439` (I
   to 26) passed 439 of 439, and its path (the source page's Configuration save) is not touched by
   this track; the load envelope of `FIX/AS-BUILT.md` section 9 covers such cases.
 * **Tests.** Backend, proxy and AWS variables unset: `test_source_revision_writers.py` 4 passed (on
-  the base: the two I63 cases fail with the old routes, the two I64 cases with the old settings
-  route); the 45 files that touch the tuner or save sources through the settings route, 1,739
+  the base: the two I63 cases fail with the old tuner writers, the two I64 cases with the old
+  settings route); the 45 files that touch the tuner or save sources through the settings route, 1,739
   passed and 7 skipped; 16 more files that call `/api/settings`, 392 passed and 3 skipped; the 39
   files that post to `/api/sources`, 857 passed; the 32 files that read the Help Center pages, 1,746
   passed. Ruff `E9,F63,F7,F82` over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`
