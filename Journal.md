@@ -17009,3 +17009,152 @@
 - Tests: build_release_notes, build_key_guides, build_hunt_usecases and build_app_knowledge with --check, check_version (app 0.2.2, docs 0.2), check_docs (103 pages), docs:check and check:types (no drift) pass; the Console map is unchanged. Backend: the knowledge, hidden character, What's new, release notes and shipped content tests 297 passed; 33 record, docs, release, version, Journal and screenshot files 1,160 passed and 7 skipped. Ruff fatal set clean; no dashes in added lines or commit messages; spine diff empty.
 - Status: done; committed, not pushed.
 - Next: the push and the pull request into Testing once authorised. INT 16.7's other items stand (VSRC4-1, NP-FLAKE-V2-1, the Sources list row toggles, the tours first-step case under load, the missing verifier text, and the dates the frozen preparation sets).
+
+### 2026-12-25 13:25Z, second records verifier (Round 21), the records fixer's nine fixes checked on claude/round21 at 995c54f7
+- Context: Check that each of REC-V1 to REC-V9 is fixed on claude/round21 after the records fixer's nine commits from 96ee3524, under SIGNOFF I39 and I40. Run the generators with --check, check_version, check_docs and the dash check, and look for new problems the fixes introduced. Read only.
+- Did:
+  - Cross-read every corrected figure against its source: INT sections 13.8, 14.5, 15.8, 16.2 and 16.7; UIL MEASURE line 475; RBS AS-BUILT section 44 and the second holdout section; WAVE3.md; W3FIX.md; config.py; and the SIGNOFF rulings.
+  - Verdicts: all nine findings are fixed, I40 is fixed, and I39 is partly met.
+  - Three new minors. (1) The wave 3 Journal entry says INT later ran the image builds; it never did, because the registries are blocked. (2) RBS AS-BUILT section 44 still says Rules alone's code path is no slower in the paused readings, but INT 13.8's idle hour read 3.34 against 2.86 ms at p95. (3) The new API reference sentence says all three selection reads show what the other methods would choose, but the trials-affected read does not.
+- Tests:
+  - Generators with --check, check_version, check_docs, docs:check and check:types all pass.
+  - Backend record and docs files: 1,160 passed, 7 skipped.
+  - The knowledge test file collects 228; the release notes script tests: 24 OK.
+  - Ruff fatal set clean. No dashes in added lines or commit messages, the spine diff is empty, and every commit has the right identity and trailers.
+- Status: done. The records are accurate except for the three minors, none of which blocks the merge.
+- Next: The records owner fixes REC-V2V-1 (one clause in the wave 3 Journal entry), REC-V2V-2 (a correction note on the paused-reading sentence in RBS AS-BUILT section 44) and REC-V2V-3 (one sentence in the API reference), then reruns check_docs and the dash check. After that: the push and the pull request into Testing, once authorised.
+
+### 2026-12-25 13:32Z, orchestrator, Round 21 closing run reviewed, three record fixes, rulings I41 to I45 and the pull request into Testing
+- Context: The closing run (I30 to I37 tracks, the Testing merge, the records and two records reviews) finished. Its result was read in full against SIGNOFF I30 to I40.
+- Did:
+  - Fixed the second records review's three minors in the records only (REC-V2V-1 the wave 3 Journal entry's Status line, REC-V2V-2 a third I39 note in RBS AS-BUILT section 44, REC-V2V-3 the API reference sentence on the selection reads) and recorded them in INT 16.8.
+  - Ruled I41 to I45 in SIGNOFF on what stayed open: the Sources list switches and bulk actions send the revision (I41), the save window test asserts Open in Logs (I42), the load-sensitive Health and drill-down cases (I43), the tours first-step cases (I44), and the records (I45). Rules stays the only method that can be chosen.
+  - Pushed claude/round21 and opened pull request 166 into Testing, subscribed to its activity.
+- Tests: check_docs 103 pages, the knowledge corpus current (1,608 chunks), 539 record and docs tests passed with 7 skipped; dash check 0.
+- Status: in progress. The follow-up run for I41 to I45 starts now; its commits go to the same branch.
+- Next: Review the follow-up run, push it to pull request 166 and drive CI to green. The G1 question and the 0.2.1 re-date and promotion stay open for the maintainer.
+
+### 2026-12-25 13:58Z, list track (I41, I42), Sources list and setup wizard send the revision they read
+- Context: Rulings I41 and I42 from the last SIGNOFF table. The Sources list's row switches, Make primary and bulk Turn on and Turn off saved without a revision, the setup wizard's Make primary did the same, and the I31 save window test's can_browse check was hollow (VSRC4-1).
+- Did: The list's shared save helper and the wizard's Make primary now send expected_updated_at from the source as the list read it. A 409 source_changed saves nothing, shows a toast naming the source in the source page's wording, and reloads the list; bulk actions count refusals apart from port conflicts and failures and name one. The save window test now opens More actions and checks Open in Logs. Five new revision-checking tests cover the list (row switch, row Make primary, two bulk cases) and the wizard. The Connect sources and USAGE sentences are updated, and the SRC AS-BUILT note "I41 and I42" records the other writers checked, the entry bytes and two Round 19 behaviours left for a ruling: a revision save re-creates a source someone deleted, and the Add flow's Save mappings sends a revision it has just read.
+- Tests: All five new cases fail on the base files and pass at head. With the revision assertion removed, the base files overwrite the other person's rename. I42 fails 1 of 2 with can_browse dropped and passes 2 of 2 at head. Sources, source page and route tests 80 of 80, wizard 84 of 84, guards 171 of 171, tsc and eslint clean, bundle-first-paint 43 of 43 on a stamped build, entry chunk 310,341 B to 310,487 B (+146 B: 109 B wizard code, 37 B preload map), backend doc readers 471 passed, ruff clean, check_docs passed. In the wide run the tours first-step file failed 7 cases at a load of about 9.8; alone it passed 9 of 9 three times (I44's flake).
+- Status: done on r21/p5-list, five commits, not pushed.
+- Next: The records step removes the list-switch known limitation and ROADMAP line and updates HANDOFF and INT.md 15.8 and 16. The merge step regenerates the knowledge corpus, Console map and types and adds the ledger row. Rulings are wanted on the deleted-source re-create on the server and on the Add flow's Save mappings revision.
+
+### 2026-12-25 14:49Z, list verifier round 1 (I41, I42), Sources list and wizard revision checks verified
+- Context: Adversarial check of the list track (r21/p5-list, five commits from 8789c1c7) against rulings I41 and I42.
+- Did:
+  - Reviewed the full diff and re-ran the new tests.
+  - Proved fail-before in scratch copies: base Sources and Wizard files, four targeted mutations, and can_browse dropped from patchSource.
+  - Drove the real Sources list on my own seeded Demo with Demo Mode off, with webhook and pull sources and a second actor working through the API: a row switch, Make primary and a bulk Turn off after renames elsewhere, the source page's header and Configuration saves, a source someone else made primary, and a deleted source.
+- Tests:
+  - New cases 7 of 7 at HEAD. All 5 I41 cases fail on base; the I42 case fails with can_browse dropped while the old check passed.
+  - Browser: the refusal toasts, reloads and bulk count read as the ruling asks, and the other person's changes were kept.
+  - Strict subset 477 passed with no stderr. Full strict once: 13,005 passed, one I43 area timeout under heavy load.
+  - tsc and eslint clean. Stamped entry 310,487 B, bundle-first-paint 43 of 43. Backend doc readers 471 passed, ruff clean, check_docs passed. Knowledge stale only from the docs change. Dash and spine checks clean.
+- Status: I41 fixed and I42 fixed. Three new problems:
+  - NP-LIST-V1-1, major, server side: a source someone else demoted from primary keeps its revision, so a stale list or page save makes it primary again (seen on the list and the page).
+  - NP-LIST-V1-2, major: the list revision tests can race the first list read (1 of 5 under load, deterministic with a slower read).
+  - NP-LIST-V1-3, minor: the wizard's refusal panel says to reload after the step has already reloaded, and does not name the source.
+- Next: a ruling or fix for the demoted primary revision in the upsert route; make listed() in the list revision test wait for a row; reword the wizard refusal. The records step still removes the list switch known limitation and the ROADMAP line.
+
+### 2026-12-25 15:28Z, list worker round 2 (I41, I42), verifier's new problems on the Sources list track
+- Context: The list verifier rated I41 and I42 fixed and confirmed three new problems: NP-LIST-V1-1 (server side), NP-LIST-V1-2 (a timing race in the list revision test) and NP-LIST-V1-3 (the wizard's refused Make primary left a stale reload error and did not name the source). An interrupted earlier attempt had already committed two of the fixes.
+- Did:
+  - NP-LIST-V1-2: the list revision test now waits for a source's row and its mock list read takes 25 ms (2d34481e).
+  - NP-LIST-V1-3: the wizard's refusal now shows the Sources list's sentence naming the source, reads the list again and leaves no stale error (2c8b6293). The check and the sentence moved to the shared source row rules. A follow-up cut the refusal path's entry bytes with the same behaviour (385d9ba9).
+  - NP-LIST-V1-1: left for a ruling, since the route is outside this track. A fix giving a demoted primary a new revision was proven on a scratch copy of the backend.
+  - The SRC AS-BUILT note records all three (213093e6).
+- Tests:
+  - NP-LIST-V1-2: the old wait fails 4 of 4; the new one passes, and passed 5 strict runs beside busy loops.
+  - NP-LIST-V1-3: the wizard cases fail on the first round's files and pass at head. A never-matching check fails all 6 list and wizard cases.
+  - Track run 60 files, 720 tests, no stderr. tsc and eslint clean.
+  - Stamped entry 310,763 B with the base's chunk set and preload map; bundle-first-paint 43 of 43.
+  - Backend doc readers 658 passed. Ruff clean. check_docs passed. The knowledge corpus is stale only from the docs change.
+  - Dash and spine checks clean.
+- Status: NP-LIST-V1-2 and NP-LIST-V1-3 fixed. NP-LIST-V1-1 is open for a ruling: the server change, with its scratch route test going from 200 before to 409 after, or a known limitation.
+- Next:
+  - A ruling on NP-LIST-V1-1, and on whether the wizard's 422 B of entry code stand under W1.
+  - Merge step: the ledger row and regenerated artefacts.
+  - Records step (I45): the list switch limitation and ROADMAP line.
+
+### 2026-12-25 15:56Z, list verifier round 2 (I41, I42), Sources list revision checks
+- Context: An adversarial check of the list track's second round (head 213093e6, base 8789c1c7) against rulings I41 and I42, and the worker's fixes for NP-LIST-V1-2 and NP-LIST-V1-3.
+- Did:
+  - Reviewed the full diff.
+  - Re-ran every new test, and showed each fails without its change in a scratch copy: base files, the first round's wizard, a check that never matches, the old list wait, and patchSource dropping can_browse.
+  - Ran an own load harness and the strict track runs.
+  - Drove the real Sources list on an own seeded Demo with Demo Mode off and real webhook and pull sources. Covered: a row switch, Make primary, a bulk Turn off with one source changed elsewhere, the wizard, the source page header and Configuration tab, the save window and Demo rows.
+  - Rebuilt base and head with stamps to measure the entry.
+- Tests:
+  - New tests: 8 of 8 at head, and 6 of 6 runs under load.
+  - Strict track run: 96 files, 1,187 tests. Other related files: 61 files pass.
+  - tsc and eslint clean.
+  - Backend doc readers: 471 passed. Ruff clean. check_docs passed. The knowledge corpus is stale only from the docs change.
+  - Entry: 310,341 B on the base, 310,763 B at head, with the same chunk set and preload map.
+  - Dash and spine checks clean.
+- Status:
+  - I41 fixed and I42 fixed.
+  - NP-LIST-V1-1 is still open for a ruling; reproduced in the browser and with a scratch route test.
+  - New: NP-LIST-V2-1 (major): 422 B of wizard entry code against W1's 0 B allowance, which needs a ruling or a lazy refusal path. NP-LIST-V2-2 (minor): the list's own save, then Make primary on the same row from a dialog opened before the reload, is refused as if someone else changed it.
+- Next:
+  - Rulings on NP-LIST-V1-1 and NP-LIST-V2-1.
+  - Optionally fix NP-LIST-V2-2 by putting the returned source into the list after its own saves.
+  - Merge step: the ledger row and regenerated artefacts. Records step (I45): the known limitation, ROADMAP and HANDOFF lines.
+
+### 2026-12-25 17:00Z, flake track (r21/p5-flake), I43 and I44 load flakes
+- Context: rulings I43 (NP-FLAKE-V2-1: the Settings Health case, the KpiDrilldownPanel act warning in B34, and a sweep of cases whose one second wait covers a cold lazy chunk) and I44 (the tours first-step Case Manager and Chat timeouts under parallel load). I resumed an interrupted attempt and audited its uncommitted work first.
+- Did:
+  - Health: the case now loads the Health section and its groups chunk before the file.
+  - B34: the warning came from B30 or B18/B19 overrunning 5 s under load and running on into the next case. Both cases are CPU, so they now have 15 s budgets as B21 has.
+  - Sweep: three scratch gates (two holding React.lazy chunks, one delaying the first in-case evaluation of every dynamic import target) found 64 test files. Each now loads its chunk in a beforeAll, with a new sign-in chunk helper. Three files that test a lazy load wait for it inside act instead.
+  - Tours: the first-step file loads its six pages before the file.
+  - Record: FIX AS-BUILT section 9. No product code changed.
+- Tests:
+  - Side by side under six busy loops: Health base failed 8 of 8, head passed 8 of 8. Drill-down base B30 overran 6 of 6, head passed 6 of 6. Wizard stage base failed 3 of 3, head passed 3 of 3. Tours base timed out both cases 6 of 6, head passed 9 of 9 in 6 of 6 (Case Manager 420 to 720 ms).
+  - Third gate over the changed files: base 93 failed, head 1 (CPU, no chunk held).
+  - test:strict three times: 13,001 passed, 29 skipped, 0 bytes on stderr each time.
+  - tsc, eslint, ruff, docs check, dash and spine checks clean.
+- Status: done. Six commits, not pushed.
+- Next: REC records I43 and I44 (INT section 15, CHANGELOG, known limitations, ROADMAP) under I45. Left as gate artefacts: the office print export (serial chunk loads, no default wait) and the What's new tour mock.
+
+### 2026-12-25 19:44Z, verifier for the flake track, I43 and I44 load flakes round 1
+- Context: Adversarial check of track r21/p5-flake (rulings I43 and I44, commits 37f1838e to 99aef86f on base 8789c1c7), resuming an interrupted attempt and keeping its scratch evidence.
+- Did: Reviewed the full diff. It is test only, the spine is untouched, and there are no retries, sleeps, skips or loosened assertions. Built my own lazy gate, where a cold first dynamic import is held 1.5 s and later imports join it, and a load harness of copies beside six busy loops. Reproduced each problem on the base and checked the head: the Health case, the drill-down run-on into B34 (shown at idle with B30's limit lowered), the sweep under the gate, the Wizard stage case, and the tours first-step imports. Instrumented a scratch copy to time the Health verdict. Checked the lazy-load files for hollowness.
+- Tests: Health base failed 4 of 4 and head passed 4 of 4 at one copy beside the loops. Drill-down base B30 timed out 3 of 3 and head passed 13 of 13 in 3 of 3. Under the gate over the 64 changed files twice, base failed 74 cases in 56 files and head 1, which is gate only. Wizard base failed 3 of 3 and head passed 3 of 3. Tours base timed out 7 of 7 and head passed 9 of 9 in 7 of 7 (Case Manager 0.95 to 1.36 s). test:strict three times: 13,001 passed, 29 skipped, 0 bytes on stderr each time. tsc, eslint, ruff, docs check, dash and spine checks clean.
+- Status: I43 fixed, I44 fixed. Two minor new problems. NP-FLAKE-V1-R1: section 9's side by side figures do not reproduce; at two or three copies a side the head still fails the Health case and most drill-down cases. NP-FLAKE-V1-R2: login.quiet does not load the code step, which its R10 case reaches.
+- Next: The integrator copies the verdicts. The REC step states the load envelope that holds (one run beside six busy loops) in the records, and either adds CodeStep to login.quiet's beforeAll or narrows the table row.
+
+### 2026-12-25 21:59Z, flake track second round (r21/p5-flake), I43 and I44 verifier follow-ups
+- Context: The verifier ruled I43 and I44 fixed and raised two minor problems. NP-FLAKE-V1-R1: section 9's side by side figures did not reproduce. NP-FLAKE-V1-R2: login.quiet did not load the code step its R10 case reaches.
+- Did: Added the code step to the login.quiet beforeAll (5cfcb1d5). Found why the two load measurements disagree: the kernel groups processes by session, and the verifier's busy loops each had a session of their own. Measured each run's processor share both ways and alone beside six, ten and fourteen loops, then traced the Health case's remaining cost (its own render, plus Testing Library printing the page on every failed poll). A strict run then failed an appshell.search case. Radix ignores Escape until a new dialog learns it is the top layer, and the case pressed Escape before that; it now waits for the dialog's pointer-events auto (03d809ff). Rewrote section 9 of the FIX as-built record with the share table, the costs, both fixes and the checks (1d39be64).
+- Tests: login.quiet under the verifier's lazy gate failed 2 of 2 before and passed 29 of 29 in 2 of 2 after. The whole suite under that gate passes 13,001 with 29 skipped. Under a scratch 3 ms stall, the appshell case failed 2 of 2 before and the file passed 14 of 14 in 3 of 3 after. The 64 changed files pass 780 of 780 plain, gated and stalled. test:strict passed three times in a row with 0 bytes on stderr (13,001 passed, 29 skipped, 1,081 files). tsc, eslint, ruff and the docs check are clean, and the spine is untouched.
+- Status: done. Left for a ruling: the RunbookEditor Stop trial dialog case has the same Escape race in a file outside this track. A suite-wide cheaper query error would cut the poll cost in slow cases.
+- Next: The REC step copies the load envelope (the head holds from about a quarter of a processor), the two new fixes and the RunbookEditor lead into INT.md, the known limitations and the CHANGELOG under I45.
+
+### 2026-12-26 00:28Z, flake track verifier round 2, I43 and I44 verdicts
+- Context: Second adversarial check of track r21/p5-flake at head 1d39be64 (base 8789c1c7, round 1 head 99aef86f) for rulings I43 and I44, including the round 2 fixes for login.quiet and appshell.search.
+- Did: Reviewed the full diff. Built my own lazy gate: a Vite transform that holds a product dynamic import 1.5 s only when that call first evaluates the module in the file, lets a test import join a load still in flight, and never holds a mock. Built a load harness with busy loops in sessions of their own and measured each run's processor share. Built a scheduler model in which React's next slice runs late after any slice that commits. Reproduced each problem on the base and showed it gone at head. Found that a second RunbookEditor case shares the Escape race.
+- Tests: test:strict passed three times in a row (13,001 passed, 29 skipped, 1,081 files, 0 bytes on stderr). Under my gate the 64 changed files failed 77 cases at base and passed 780 of 780 at head. Health case under load: base failed 4 of 4, head passed 4 of 4. Drill-down B30: timed out on base 4 of 4 and never on head. Tours first-step: base failed Case Manager 4 of 4, head passed 9 of 9 in 4 of 4. login.quiet under the gate: round 1 head failed 3 of 3, head passed 3 of 3. appshell.search Escape: round 1 head failed 3 of 12 under the model and 1 of 4 under load, head 0 of 16. tsc, eslint, ruff, dash and spine checks clean.
+- Status: I43 fixed, I44 fixed. One new minor problem: two RunbookEditor cases press Escape before the dialog takes it, and the record names one.
+- Next: A ruling on applying the pointer-events readiness wait to both RunbookEditor cases and sweeping for others of that kind. REC copies these verdicts into INT.md under I45.
+
+### 2026-12-26 01:55Z, integrator, rulings I41 to I44 merged with full gates and lanes
+- Context: Merge the list track (I41, I42) and the flake track (I43, I44) into claude/round21, regenerate what they made stale, run the full gates and the affected lanes on the merged head, and write INT section 17 and the ledger row. origin/Testing and origin/claude/round21 held nothing new.
+- Did: Merged r21/p5-list (53ab5e02) and r21/p5-flake (f7414809) with no conflicts. The one shared test file keeps both intents, shown by a mutation check on the merged tree. Regenerated the knowledge corpus (one chunk changed, 848b3b13). The Console map, types, release notes, key guides and hunt use cases were already current. Wrote INT section 17 and the ENTRY-LEDGER row (0d05c69a): the two tracks, the verifiers' verdicts as far as the workflow record reached, the merges, the gates, the lanes, the entry chunk and the open items.
+- Tests: Backend 19,056 collected: 19,013 passed, 42 skipped, 1 failed. The failure is a clock-dependent Round 13 Demo numbering test that fails in the last six days of December, on the base too; shown alone, in its file and with a scratch clock sweep. Selection gate 755 passed. Ruff clean on both pins. Stamped build clean; entry 310,763 B, 422 B over the closing figure, all wizard code; bundle-first-paint 43 of 43. test:strict three times: 1,083 files, 13,034 passed, 1 skipped, no stderr. tsc, lint, gates, type drift, docs, version, CI contract and every generator check clean. PostgreSQL, rollback, Hunt gate, wheel, SQLite smoke, CI policy and docs lanes rerun and green, apart from the known pgvector cases. Dash and spine checks clean.
+- Status: done, not pushed. Open for a ruling: the December test (it fails CI until 1 January), NP-LIST-V1-1, the 422 B entry cost (NP-LIST-V2-1), NP-LIST-V2-2, the deleted source re-create, the Add flow's Save mappings revision, the RunbookEditor Escape race and the load envelope.
+- Next: Orchestrator rulings on those items. REC (I45) copies the missing verifier text and records I41 to I44 in the CHANGELOG, known limitations, ROADMAP, HANDOFF and Journal.
+
+### 2026-12-26 02:11Z, records writer (I45), the missing verifier words copied and I41 to I44 recorded
+- Context: Ruling I45 on claude/round21 after the I41 to I44 merge step (gated head 848b3b13, records head 0d05c69a). Copy the verifiers' words that never reached INT.md, record I41 to I44 in the CHANGELOG, known limitations, the 0.2.2 page, ROADMAP, AGENTS, HANDOFF and the Journal, and regenerate the knowledge corpus. Rules stays the only runbook selection method that can be chosen.
+- Did:
+  - INT section 3: the second verdicts of the ingest, docs and console fix tracks, copied from the workflow record and marked so. They name problems no step had carried forward: V-INGEST-4 (pull.md's held-back total on a data stream two feeds read), V-INGEST-5 (C8's "Future-dated events counts"), V2-DOCS-1 to V2-DOCS-3 (0.2.1 left in upgrades.md, compatibility.md saying OpenSearch and Wazuh can be read, the 0.2.1 badge and Compose lines in INSTALL.md and README.md) and V-CON-2 (two key guide regions named Pictures, axe landmark-unique). Each was checked on 848b3b13 and still reads as found; they are listed open in section 17.9. V2-CON-1 was already recorded (40,801 B).
+  - INT section 15.2: the flake final verifier's I36 ending, its I37 verdict with its timings, and the NP-FLAKE-V2-1 text. Section 17.2: the I41 to I44 flake final verifier's I43 ending, its I44 verdict, NP-FLAKE-V2R2-1 (a second RunbookEditor Escape case) and its tests. Sections 15.8, 16.7 and 17.9 mark VSRC4-1, NP-FLAKE-V2-1, the Sources list switches, the tours first-step cases and the copy work done.
+  - CHANGELOG [Unreleased]: the list's switches, bulk actions and the wizard's Make primary are refused the same way, with the toast's words checked against the code. The [0.2.2] heading is untouched.
+  - Known limitations: the list switch entry is reworded to the two server cases still true on 848b3b13, read from the upsert route: a demoted primary keeps its revision, and a revision save for a deleted source creates it again. The 0.2.2 page names the list behaviour and moves its evidence to 848b3b13, the December test, the 310,763 B entry and the pull request's CI (passed on 8789c1c7 on 2026-12-25; the new commits not pushed).
+  - ROADMAP section M: the three items marked done. AGENTS sections 7, 8 and 10, the round bullet and the Round 21 baseline; HANDOFF's status, open items and quick start counts, and its badge example now naming 0.2.2.
+  - The Journal entries above, in timestamp order, and the knowledge corpus regenerated twice in its own commits (1,609 chunks).
+- Tests: check_docs passed (103 pages) after it caught a research path in the 0.2.2 page, fixed in its own commit; check_version consistent with and without the testing channel; build_release_notes --check current (4 releases, newest 0.2.2.2026-12-r21); build_app_knowledge --check current (1,609 chunks, the five breadcrumb warnings); test_app_knowledge 228 passed; the 33 record and docs test files 1,006 passed and 7 skipped before the Journal entries; dash check over the diff and commit messages empty; no local paths, ports or addresses added; spine diff against dfbcd6bf empty. No product code changed, so no fail-before applies.
+- Status: done, not pushed. Every record keeps Rules as the only method that can be chosen.
+- Next: Rulings on INT section 17.9: the December test, NP-LIST-V1-1 (a fix narrows the reworded limitation to the deleted case), the 422 B, NP-LIST-V2-2, the deleted source, the Add flow's Save mappings, the two RunbookEditor cases, the load envelope and the copied V-INGEST-4, V-INGEST-5, V2-DOCS-1 to V2-DOCS-3 and V-CON-2. Then the push to pull request 166 and its CI.
