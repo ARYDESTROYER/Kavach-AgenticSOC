@@ -966,3 +966,56 @@ in four, each time in a file outside this ruling: the first wait of `Settings.de
 ("How a runbook is chosen", its default one second) timed out under a load average of 6 to 10,
 the load sensitivity this file's section 9 records for that case; it passed in the other runs
 and in all three above, and is left to a ruling. tsc and eslint over the changed files are clean.
+
+### Second round
+
+The first round's verifier confirmed both items and found two new problems. Again no product
+code changed.
+
+**NP-POLISH-V1-2**. Four cases read React state at once after waiting for something else. The
+three `dashboards-routes` cases "board=... that names no board shows the library with a toast"
+read the route probe as soon as the address read `#/dashboards`, but the page changes the address
+before the router's re-render that reads it. `RunbookEditor`'s "is a tree, and Alt with an arrow
+key moves a step and says where" read the selected step as soon as the tree was drawn, before the
+effect that selects the first step. Each read now waits, as the other reads in those files do; no
+assertion changed.
+
+A third scratch model (never committed) slows React's scheduler and nothing else: each slice of
+work it starts outside act begins 1 to 6 ms late on a timer, with a seeded jitter, and ends after
+one task, so a commit and the effects it schedules land in separate late slices. A second setting
+starts each slice 5 to 25 ms late and does not split it. The base copy of each file ran beside the
+head file:
+
+| Case | 1 to 6 ms, split: base | head | 5 to 25 ms: base | head |
+|---|---|---|---|---|
+| RunbookEditor, the outline tree | failed 8 of 8 | passed 8 of 8 | passed 8 of 8 | passed 8 of 8 |
+| dashboards-routes, board=dash-gone | failed 8 of 8 | passed 8 of 8 | passed 8 of 8 | passed 8 of 8 |
+| dashboards-routes, board=builtin:no-such-board | failed 7 of 8 | passed 8 of 8 | failed 6 of 8 | passed 8 of 8 |
+| dashboards-routes, board=u:00000000 | failed 6 of 8 | passed 8 of 8 | failed 4 of 8 | passed 8 of 8 |
+
+Every base failure is the read seeing the earlier state: the unknown board still in the route, or
+no step selected. Both whole files, base copy beside head, ran twice under the split setting: the
+four cases failed at the base each time, and every other case passed on both sides.
+
+One run of the split setting over the 137 files that press Escape, press outside or assert on the
+document body (the verifier's wider grep), at this head, passed 2,770 cases and failed 5, with no
+act warning. Four were timeouts at a load average of 7, two `HuntsPage.states` cases and two
+`CaseManager` cases, each passing twice when run alone under the model (the one that presses
+Escape opens its dialog with a click, inside act). The fifth was the same read in
+`overview.render`, "folds the secondary bands (connectors, volume, full timing) into Deeper
+analytics": it waited for the page header, which draws at once, then read the Human vs AI module,
+which draws only after the first load. A scan of every Console test for a read before any other
+wait after the page header wait found two more in that file, "orders the detect/respond pair ahead
+of the live queue" and "reads timing from the SERVER posture", and none elsewhere. The three now
+find the module first, so the first case's absence checks also run after the load, where they mean
+something. Run on their own under the split setting, the base copies failed 5 of 5 each and the
+head passed 5 of 5 each. Plain runs of the three files: 209 passed, nothing on stderr.
+
+**NP-POLISH-V1-1** is for the merge step: two tracks append a section 10 to this file, and since
+they branched the integration branch has gained a section 10 of its own, so the merge numbers the
+two track sections in merge order. Neither names its own number.
+
+**Checks.** At this round's head `npm run test:strict` passed three times in a row with nothing on
+stderr, 13,008 passed and 29 skipped in 1,083 files each time, in 989, 696 and 646 s (load average 5
+to 7). The 13 test files this track changed pass 379 of 379 with nothing on stderr; tsc, and eslint
+over the 15 files the track changed, are clean.
