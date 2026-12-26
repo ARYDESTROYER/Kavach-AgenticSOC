@@ -7,7 +7,7 @@
  */
 
 import { api } from "@/lib/api";
-import type { ConnectorManifest, SourceInstance } from "@/lib/types";
+import type { ConnectorManifest, SourceInstance, SourceRevision } from "@/lib/types";
 import { useDemoGuard } from "@/soc/demo";
 import {
   primaryConfirmed,
@@ -79,6 +79,20 @@ export interface SourceEditorProps {
    * save. When absent the flow reads the list itself, so the wizard needs no change.
    */
   sources?: SourceInstance[];
+  /**
+   * Ruling I65: replaces the wizard's list (the `sources` above) with each source the save
+   * demoted from primary put in it with its new revision, as the Sources list does (I47), so an
+   * Edit opened on the demoted row before the list read after the save lands is accepted.
+   */
+  setSources?: (next: SourceInstance[]) => void;
+}
+
+/** The list with each source a save demoted from primary no longer primary, at its new revision. */
+export function withDemoted(list: readonly SourceInstance[], demoted: readonly SourceRevision[]): SourceInstance[] {
+  return list.map((s) => {
+    const d = demoted.find((x) => x.id === s.id);
+    return d ? { ...s, is_primary: false, updated_at: d.updated_at } : s;
+  });
 }
 
 export function WizardSourceFlow({
@@ -90,6 +104,7 @@ export function WizardSourceFlow({
   onDirtyChange,
   startedAt,
   sources,
+  setSources,
 }: SourceEditorProps) {
   const demo = useDemoGuard().active;
   const [listed, setListed] = React.useState<SourceInstance[] | undefined>(sources);
@@ -141,7 +156,10 @@ export function WizardSourceFlow({
           sources={listed}
           routingMode={routingMode}
           onDirtyChange={onDirtyChange}
-          onSaved={(id, response, savedOff) =>
+          onSaved={(id, response, savedOff) => {
+            if (sources && setSources && response.demoted?.length) {
+              setSources(withDemoted(sources, response.demoted));
+            }
             onSaved(
               sourceSaveNotice(response, id, {
                 primaryRequested: Boolean(
@@ -150,8 +168,8 @@ export function WizardSourceFlow({
                 demo,
                 savedOff,
               }),
-            )
-          }
+            );
+          }}
         />
       </React.Suspense>
       {onCancel ? (

@@ -633,6 +633,7 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
                       headingRef={headingRef}
                       connectors={connectors}
                       sources={sources}
+                      setSources={setSources}
                       demoMode={demoMode}
                       onChanged={refreshStatus}
                       onEditorStateChange={setSourceEditorOpen}
@@ -969,6 +970,7 @@ function SourcesStep({
   headingRef,
   connectors,
   sources,
+  setSources,
   demoMode,
   onChanged,
   onEditorStateChange,
@@ -977,6 +979,7 @@ function SourcesStep({
   headingRef: React.RefObject<HTMLHeadingElement>;
   connectors: ConnectorManifest[];
   sources: SourceInstance[];
+  setSources: (next: SourceInstance[]) => void;
   demoMode: boolean;
   onChanged: () => Promise<void> | void;
   onEditorStateChange: (open: boolean) => void;
@@ -1353,9 +1356,12 @@ function SourcesStep({
           <React.Suspense
             fallback={<LoadingState label="Loading the Add a source step" layout="panel" startedAt={flowOpenedAt.current} />}
           >
+            {/* Ruling I65: the flow puts the sources its save demoted in this list. */}
             <SourceFlow
               startedAt={flowOpenedAt.current}
               connectors={connectors}
+              sources={listed}
+              setSources={setSources}
               existing={editing || undefined}
               defaultPrimary={listed.length === 0}
               onSaved={(notice) => {
