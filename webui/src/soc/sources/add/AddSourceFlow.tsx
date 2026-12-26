@@ -5,7 +5,7 @@
  */
 import * as React from 'react';
 
-import type { ConnectorManifest, SourceInstance } from '@/lib/types';
+import type { ConnectorManifest, SourceInstance, SourceRevision } from '@/lib/types';
 import { ConfirmDialog } from '@/soc/components/ConfirmDialog';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/ui/sheet';
 import { SideSheet, SideSheetContent } from '@/ui/side-sheet';
@@ -20,8 +20,11 @@ export interface AddSourceFlowProps {
   defaultPrimary?: boolean;
   /** Round 21: the saved sources (two syslog sources never take one port, SRC-D6). */
   sources?: SourceInstance[];
-  /** After the save: the new source's id (the page opens on it). */
-  onSaved: (sourceId: string) => void;
+  /**
+   * After the save: the new source's id (the page opens on it) and the save's answer, whose
+   * `demoted` (ruling I47) names the source a new primary source replaced, with its new revision.
+   */
+  onSaved: (sourceId: string, response: { sources?: SourceInstance[]; demoted?: SourceRevision[] }) => void;
   /** `events_routing.mode`, for the Events help (absent: signal). */
   routingMode?: string | null;
 }
@@ -61,9 +64,9 @@ export default function AddSourceFlow({
               sources={sources}
               routingMode={routingMode}
               onDirtyChange={setDirty}
-              onSaved={(id) => {
+              onSaved={(id, response) => {
                 setDirty(false);
-                onSaved(id);
+                onSaved(id, response);
               }}
             />
           </div>

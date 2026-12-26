@@ -368,17 +368,28 @@ a push source has no Feeds or Fields tab:
 **Saving a source and someone else's change.** A Configuration save sends, as
 `expected_updated_at`, the revision of the source its draft started from, so a change someone
 else saved meanwhile is refused (`409 source_changed`) and nothing is overwritten; the tab keeps
-the edits until **Reload**, which shows the other change and drops them. The header's **Turn
-on**, **Turn off** and **Make primary** send the revision of the source the page reads and are
-refused the same way (nothing saved, a notice, the list loaded again); when one succeeds while
-the draft is edited, its change is carried into the draft, so a later Configuration save never
-undoes it. Straight after any save the page and the Sources list read the source the save
-returned until the list reload lands, so a second save in that window is not refused. The saved
-notice names the source by its saved name, and toasts stack above the save bar. The Sources
-list's **Enabled** switches, a row's **Make primary** and the bulk **Turn on** and **Turn off**
-send the revision of each source as the list read it and are refused the same way: nothing is
-saved for that source, a notice names it and the list loads again; a bulk action counts those
-refusals apart from its failures and names one.
+the edits until **Reload**, which shows the other change and drops them. A save that makes a
+source primary gives the source it replaces a new revision, so a save built on a reading from
+before someone else's **Make primary** is refused too and never makes the old source primary
+again; the save's answer lists the sources it replaced, with their new revisions, as `demoted`.
+A save that sends a revision for a source someone else removed is refused the same way, with
+`removed: true`, and never creates the source again; a save without a revision still creates
+one. The header's **Turn on**, **Turn off** and **Make primary** send the revision of the
+source the page reads and are refused the same way (nothing saved, a notice that says whether
+the source changed or was removed, the list loaded again); when one succeeds while the draft is
+edited, its change is carried into the draft, so a later Configuration save never undoes it.
+Straight after any save the page and the Sources list read the source the save returned, and
+the sources it made no longer primary with their new revisions, until the list reload lands, so
+a second save in that window is not refused. The saved notice names the source by its saved
+name, and toasts stack above the save bar. The Sources list's **Enabled** switches, a row's
+**Make primary** (which reads the row as it is when confirmed) and the bulk **Turn on** and
+**Turn off** send the revision of each source as the list read it and are refused the same way:
+nothing is saved for that source, a notice names it and says which, and the list loads again; a
+bulk action counts those refusals apart from its failures and names one. The setup wizard's
+**Make primary** is refused the same way, and its **Edit** buttons are off while its own Make
+primary reads the list again. The Add a source flow's **Save mappings** sends the revision the
+flow's own save returned, so a change someone else saved in between is refused with the flow's
+conflict notice.
 
 | Action | Endpoint |
 |---|---|

@@ -62,14 +62,7 @@ import { headingOf, useReturnFocus } from '@/soc/hooks/useReturnFocus';
 import { prefetchChunks, retryingLoader } from '@/soc/lazy-retry';
 import { skipToTarget } from '@/soc/skip-link';
 
-import {
-  canBePrimary,
-  changedElsewhere,
-  changedSentence,
-  DEMO_MANAGED_REASON,
-  PRIMARY_PULL_ONLY,
-  primaryConfirmed,
-} from './sources-primary';
+import { canBePrimary, DEMO_MANAGED_REASON, PRIMARY_PULL_ONLY, primaryConfirmed } from './sources-primary';
 import type { RuntimeReviewStageProps } from './wizard/RuntimeReviewSteps';
 import { StepHeading } from './wizard/StepHeading';
 
@@ -1074,8 +1067,8 @@ function SourcesStep({
     setError(null);
     try {
       // Ruling I41: the write is built on the source as the list read it, so it sends that
-      // revision; a change someone else saved since is refused (409 `source_changed`) instead
-      // of written over.
+      // revision (a source without one sends none: JSON leaves out an undefined value); a change
+      // someone else saved since is refused (409 `source_changed`) instead of written over.
       const body: SourceSaveRequest = {
         id: source.id,
         source_type: source.source_type,
@@ -1084,23 +1077,23 @@ function SourcesStep({
         is_primary: true,
         ingest_mode: source.ingest_mode ?? null,
         config: (source.config as Record<string, unknown>) || {},
-        ...(source.updated_at ? { expected_updated_at: source.updated_at } : {}),
+        expected_updated_at: source.updated_at,
       };
       const name = source.display_name || properName(source.source_type);
-      let saved: Awaited<ReturnType<typeof api.upsertSource>> | null = null;
-      try {
-        saved = await api.upsertSource(body);
-      } catch (nextError) {
-        if (!changedElsewhere(nextError)) {
-          // A failed write says the change was not applied; nothing was saved.
-          setError(nextError);
-          return;
-        }
-        // Ruling I41 (NP-LIST-V1-3): nothing was saved. The Sources list's sentence names the
-        // source, and the list is read again below, so the row shows their change and the next
-        // Make primary is built on it. No error stays on the step asking for a reload already done.
-        toast.error(changedSentence(`${name} was not made the primary source`));
-      }
+      // Ruling I41 (NP-LIST-V1-3): a refusal saved nothing. The Sources list's sentence names the
+      // source (and says when someone removed it, I48) and the answer is `null`, so the list is
+      // read again below, the row shows their change and the next Make primary is built on it; no
+      // error stays on the step asking for a reload already done. Any other failure, or a chunk
+      // that cannot load, is the step's error and the answer is `undefined`. Ruling I51: the
+      // check and the sentence load on this path only, so they stay out of the entry chunk.
+      const saved = await api.upsertSource(body).catch((nextError: unknown) =>
+        import('./sources-refusal').then(
+          (m) => m.primaryFailed(nextError, name, setError),
+          () => setError(nextError),
+        ),
+      );
+      // A failed write says the change was not applied; nothing was saved.
+      if (saved === undefined) return;
       // The server answers 200 even when it keeps the source non-primary (B46), so the
       // returned list decides what the toast says.
       if (saved) {
@@ -1290,7 +1283,9 @@ function SourcesStep({
                             Make primary
                           </Button>
                         ) : null}
-                        <Button variant="ghost" size="sm" onClick={() => setEditing(source)}>
+                        {/* Ruling I47: while a Make primary runs (until its list read lands) no editor
+                            opens on the list from before it, whose source it may have demoted. */}
+                        <Button variant="ghost" size="sm" onClick={() => setEditing(source)} disabled={busyId !== null}>
                           <Pencil className="h-4 w-4" aria-hidden /> Edit
                         </Button>
                         <Button

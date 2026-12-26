@@ -1198,13 +1198,7 @@ async def upsert_source(
     )
 
     stored_source = state.prefs.source_by_id(body.id)
-    if (body.expected_updated_at is not None and stored_source is not None
-            and str(stored_source.updated_at) != str(body.expected_updated_at)):
-        raise HTTPException(status_code=409, detail={
-            "code": "source_changed",
-            "message": "Someone changed this source after you opened it. Reload it to see their changes.",
-            "updated_at": stored_source.updated_at,
-        })
+    _refuse_stale_source_revision(body.expected_updated_at, stored_source)
     secrets_in = dict(body.secrets or {})
     # SEC-6: a source key sent in the config goes to the secret tier, never the
     # document; a secret field stored there before is kept, unseen.
@@ -1236,6 +1230,9 @@ async def upsert_source(
         # "N secrets" subline, the delete-confirm warning, and the Creation Date column
         # would all lie. Carry them forward from the existing source.
         existing = next((s for s in p.sources if s.id == body.id), None)
+        # Rulings I47 and I48: the revision is checked again against the freshest stored
+        # copy, so a change or a removal that lands while the key check runs is refused too.
+        _refuse_stale_source_revision(body.expected_updated_at, existing)
         # The row says "updated" or "added" from what was stored when the request
         # arrived. A source deleted, or added by another request, while that row was
         # appended is refused here (the failure row says why), never re-created under
@@ -1280,11 +1277,14 @@ async def upsert_source(
             instance.config["data_view_pattern"] = live_dv
         # Upsert by id; a new primary unsets any previous primary. The others are
         # copied, never changed in place: the transform is pure (the audited write
-        # records the stored document as it was before the edit).
+        # records the stored document as it was before the edit). Ruling I47: a source
+        # this save demotes gets a fresh revision, so a save built on the reading from
+        # before (which still says it is primary) is refused as ``source_changed``
+        # instead of making it primary again.
         others = [s for s in p.sources if s.id != body.id]
         if instance.is_primary:
             others = [
-                s.model_copy(update={"is_primary": False}) if s.is_primary else s
+                s.model_copy(update={"is_primary": False, "updated_at": iso_now()}) if s.is_primary else s
                 for s in others
             ]
         return p.model_copy(update={"sources": others + [instance]})
@@ -1320,8 +1320,38 @@ async def upsert_source(
     await remember_saved_posture(state, body.id, key_check)
     state.rebuild_log_source()
     await state.reconcile_receivers()
+    # Ruling I47 (additive): the sources this save demoted from primary, with the revisions
+    # they now carry, so the caller's next save of one of them sends the new revision.
+    was_primary = {s.id for s in _before.sources if s.is_primary and s.id != body.id}
+    demoted = [{"id": s.id, "updated_at": s.updated_at}
+               for s in prefs.sources if s.id in was_primary and not s.is_primary]
     return {"ok": True, "sources": [withhold_config_secrets(s.model_dump(mode="json")) for s in prefs.sources],
-            "key_check": public_key_check(key_check)}
+            "key_check": public_key_check(key_check), "demoted": demoted}
+
+
+def _refuse_stale_source_revision(expected: str | None, stored: Any) -> None:
+    """Round 19 (SRC SPEC 4.6) with rulings I47 and I48: a save that carries the revision
+    (``expected_updated_at``) it was built on answers ``409 source_changed`` when the stored
+    source has another one, and when the source is no longer stored (someone removed it), so
+    such a save never creates it again. ``removed`` says which, additively: a client that
+    reads only the code refuses both. A save without a revision is not checked (a new source
+    is created that way)."""
+    if expected is None:
+        return
+    if stored is None:
+        raise HTTPException(status_code=409, detail={
+            "code": "source_changed",
+            "message": "Someone removed this source after you opened it, so nothing was saved.",
+            "updated_at": None,
+            "removed": True,
+        })
+    if str(stored.updated_at) != str(expected):
+        raise HTTPException(status_code=409, detail={
+            "code": "source_changed",
+            "message": "Someone changed this source after you opened it. Reload it to see their changes.",
+            "updated_at": stored.updated_at,
+            "removed": False,
+        })
 
 
 def _check_source_config_extras(st: SourceType, stored: Any, config: dict[str, Any]) -> dict[str, Any]:

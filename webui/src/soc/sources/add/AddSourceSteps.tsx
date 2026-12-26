@@ -28,7 +28,7 @@ import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 import { docsArticleUrl } from '@/lib/docs-url';
 import { CONSOLE_RELEASE_IDENTITY } from '@/lib/release';
-import type { ConnectorManifest, ConnectorPreset, SourceInstance } from '@/lib/types';
+import type { ConnectorManifest, ConnectorPreset, SourceInstance, SourceRevision } from '@/lib/types';
 import type { ReceiverParseResult } from '@/lib/types-sources';
 import { LoadingGlyph, LoadingState } from '@/design-system/loading';
 import { Callout } from '@/design-system/callout';
@@ -104,8 +104,8 @@ export interface AddSourceStepsProps {
   /** A saved source to edit (the wizard's "Edit"): opens on Connect with its values. */
   existing?: SourceInstance | null;
   defaultPrimary?: boolean;
-  /** After a save: the saved id and the server's answer. */
-  onSaved: (id: string, response: { sources?: SourceInstance[] }, forceDisabled: boolean) => void;
+  /** After a save: the saved id and the server's answer (`demoted`, ruling I47, included). */
+  onSaved: (id: string, response: { sources?: SourceInstance[]; demoted?: SourceRevision[] }, forceDisabled: boolean) => void;
   /** Whether the flow holds something unsaved (for the discard prompt). */
   onDirtyChange?: (dirty: boolean) => void;
   /** The step heading level (the sheet uses h2, the wizard h3). */
@@ -124,6 +124,17 @@ function alertShareWhy(state: TestRunState, feedId: string, role: FeedRole): str
   const pct = Math.round((((Number(kinds.alert) || 0) + (Number(kinds.signal) || 0)) / feed.total) * 100);
   const word = role === 'alerts' ? 'Alerts' : role === 'events' ? 'Events' : 'Ignore';
   return `Suggested: ${word}, because ${pct}% of documents are event.kind: alert.`;
+}
+
+/**
+ * What the flow's conflict alert says when a save is refused as `source_changed`: someone changed
+ * the source after the flow opened or saved it, or (ruling I48) removed it, which a save never
+ * undoes.
+ */
+function conflictSentence(removed: boolean): string {
+  return removed
+    ? 'Someone removed this source after you opened it, so nothing was saved.'
+    : 'Someone changed this source after you opened it. Close this and open it again.';
 }
 
 /**
@@ -175,7 +186,10 @@ export function AddSourceSteps({
   const [saving, setSaving] = React.useState(false);
   const [forceDisabled, setForceDisabled] = React.useState(false);
   const [savedId, setSavedId] = React.useState<string | null>(null);
-  const [savedResponse, setSavedResponse] = React.useState<{ sources?: SourceInstance[] }>({});
+  const [savedResponse, setSavedResponse] = React.useState<{ sources?: SourceInstance[]; demoted?: SourceRevision[] }>({});
+  // Ruling I49: the source as this flow's own last save stored it, so Save mappings sends the
+  // revision that save returned and a change someone else saved since is refused.
+  const [savedSource, setSavedSource] = React.useState<SourceInstance | null>(null);
   const [deploymentAvailable, setDeploymentAvailable] = React.useState(false);
   const [runState, setRunState] = React.useState<TestRunState | null>(null);
   // Round 21: the preset a new source started from (a saved source shows its own, closed).
@@ -187,6 +201,20 @@ export function AddSourceSteps({
   const [mapError, setMapError] = React.useState<string | null>(null);
   const headingRef = React.useRef<HTMLHeadingElement>(null);
   const rootRef = React.useRef<HTMLDivElement>(null);
+  // NP-SRC-V1-1: the flow's failure alert sits at the top of the step, and Save source and
+  // Save mappings at the bottom, so each failure shown brings the alert into view and moves
+  // focus to it (a count, so the same sentence a second time does so again).
+  const failureRef = React.useRef<HTMLDivElement>(null);
+  const [failureShown, setFailureShown] = React.useState(0);
+  const showFailure = React.useCallback((sentence: string) => {
+    setFailure(sentence);
+    setFailureShown((n) => n + 1);
+  }, []);
+  React.useEffect(() => {
+    if (!failureShown) return;
+    failureRef.current?.scrollIntoView?.({ block: 'nearest' });
+    failureRef.current?.focus({ preventScroll: true });
+  }, [failureShown]);
   const sendCeiling = serverHasPresets(connectors);
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
 
@@ -344,6 +372,7 @@ export function AddSourceSteps({
       } else {
         setSavedId(draft.id);
         setSavedResponse(response);
+        setSavedSource(response.sources?.find((s) => s.id === draft.id) ?? null);
         setStep('delivery');
       }
     } catch (error) {
@@ -352,7 +381,7 @@ export function AddSourceSteps({
         setRefusal({ message: r.message, findings: r.findings, remediation: r.remediation });
         setStep(pull ? 'connect' : 'configure');
       } else if (r?.code === 'source_changed') {
-        setFailure('Someone changed this source after you opened it. Close this and open it again.');
+        showFailure(conflictSentence(r.removed));
       } else if (r?.code === 'source_preset_unknown') {
         // The catalogue's error line (SRC SPEC 6.2): choose again.
         setPresetError(r.message);
@@ -364,7 +393,7 @@ export function AddSourceSteps({
         setMapError(r.message);
         setStep(pull ? 'map' : 'mapping');
       } else {
-        setFailure(r?.message ?? (error instanceof Error ? error.message : 'The source could not be saved.'));
+        showFailure(r?.message ?? (error instanceof Error ? error.message : 'The source could not be saved.'));
       }
     } finally {
       setSaving(false);
@@ -539,7 +568,7 @@ export function AddSourceSteps({
             </Alert>
           ) : null}
           {failure ? (
-            <Alert variant="destructive" role="alert">
+            <Alert ref={failureRef} tabIndex={-1} variant="destructive" role="alert" className="scroll-mt-4 focus-visible:outline-none">
               <AlertTitle>The source could not be saved.</AlertTitle>
               <AlertDescription>{failure}</AlertDescription>
             </Alert>
@@ -734,7 +763,19 @@ export function AddSourceSteps({
           ) : null}
 
           {step === 'delivery' && savedId && manifest && draft ? (
-            <DeliveryStep sourceId={savedId} manifest={manifest} draft={draft} setDraft={setDraft} preset={preset} />
+            <DeliveryStep
+              sourceId={savedId}
+              manifest={manifest}
+              draft={draft}
+              setDraft={setDraft}
+              preset={preset}
+              saved={savedSource}
+              onMappingsSaved={(source) => {
+                setFailure(null);
+                if (source) setSavedSource(source);
+              }}
+              onRefused={(removed) => showFailure(conflictSentence(removed))}
+            />
           ) : null}
         </div>
       </div>
@@ -871,6 +912,9 @@ function DeliveryStep({
   draft,
   setDraft,
   preset,
+  saved,
+  onMappingsSaved,
+  onRefused,
 }: {
   sourceId: string;
   manifest: ConnectorManifest;
@@ -878,6 +922,12 @@ function DeliveryStep({
   setDraft: (next: SourceDraft) => void;
   /** A preset source: its sample starts the payload box (SRC SPEC 6.2). */
   preset?: ConnectorPreset | null;
+  /** Ruling I49: the source as the flow's own last save stored it (its revision guards Save mappings). */
+  saved: SourceInstance | null;
+  /** After Save mappings: the source that save stored (`null` when the answer did not carry it). */
+  onMappingsSaved: (source: SourceInstance | null) => void;
+  /** Save mappings refused as `source_changed`: the flow's conflict alert says so. */
+  onRefused: (removed: boolean) => void;
 }) {
   const t = useTimeFormat();
   const http = manifest.source_type === 'webhook' || manifest.source_type === 'hec';
@@ -932,12 +982,15 @@ function DeliveryStep({
   const saveMappings = async () => {
     setSavingMappings(true);
     try {
-      const sources = await api.listSources();
-      const existing = sources.sources.find((s) => s.id === sourceId) ?? null;
-      await saveDraft(draft, manifest, { existing });
+      // Ruling I49: built on the source as this flow's own last save stored it, never on one read
+      // just now, so a change someone else saved to it since is refused instead of written over.
+      const response = await saveDraft(draft, manifest, { existing: saved });
+      onMappingsSaved(response.sources?.find((s) => s.id === sourceId) ?? null);
       toast.success('Mappings saved');
     } catch (e) {
-      toast.error(sourceRefusal(e)?.message ?? 'The mappings could not be saved.');
+      const r = sourceRefusal(e);
+      if (r?.code === 'source_changed') onRefused(r.removed);
+      else toast.error(r?.message ?? 'The mappings could not be saved.');
     } finally {
       setSavingMappings(false);
     }

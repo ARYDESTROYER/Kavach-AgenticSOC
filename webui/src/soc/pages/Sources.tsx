@@ -20,7 +20,11 @@
  *
  * Ruling I41: a row's switch, its Make primary and the bulk Turn on and Turn off send the
  * revision of the source as the list read it. A source someone else changed since is refused
- * (409 `source_changed`): nothing is saved for it, a notice names it and the list reloads.
+ * (409 `source_changed`): nothing is saved for it, a notice names it and the list reloads. A
+ * source someone removed is refused the same way and never created again (ruling I48), and the
+ * notice says it was removed. Ruling I50: each save the list makes puts the source it returned in
+ * the list before the reload, as a source page's saves do (I31), with the new revisions of any
+ * source it demoted from primary (I47), and Make primary reads the row as it is when confirmed.
  */
 import * as React from 'react';
 import { ArrowUpRight, Blocks, Check, Database, KeyRound, Link2, MoreHorizontal, Pencil, Play, Plug, Plus, Star, Trash2, X } from 'lucide-react';
@@ -29,7 +33,7 @@ import { toast } from 'sonner';
 import type { NavOpts } from '@/soc/nav-types';
 import { useNavigateOptional, useRoute } from '@/soc/router';
 import { api } from '@/lib/api';
-import type { ConnectorManifest, SourceCoverage, SourceHealthRow, SourceInstance } from '@/lib/types';
+import type { ConnectorManifest, SourceCoverage, SourceHealthRow, SourceInstance, SourceRevision } from '@/lib/types';
 import { fmtNumber, DASH } from '@/lib/format';
 import { properName } from '@/lib/proper-names';
 import { cn } from '@/lib/cn';
@@ -70,14 +74,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 // Before the status and explain helpers: their shared chunk keeps its name (SRC SPEC 12).
 import { SourceOrPresetMark } from '@/soc/sources/PresetMark';
 import { PageAccess } from './PageAccess';
-import {
-  canBePrimary,
-  changedElsewhere,
-  changedSentence,
-  DEMO_MANAGED_REASON,
-  PRIMARY_PULL_ONLY,
-  primaryConfirmed,
-} from './sources-primary';
+import { canBePrimary, DEMO_MANAGED_REASON, PRIMARY_PULL_ONLY, primaryConfirmed } from './sources-primary';
 import {
   explainCasesOpened,
   explainEvents24h,
@@ -133,13 +130,23 @@ function sourceProtocol(s: SourceInstance): string {
   return (typeof v === 'string' && v.trim()) || properName(s.ingest_mode);
 }
 
-/** Ruling I41: what a bulk action says of the sources it left alone because they changed. */
-function changedInBulk(changed: readonly SourceInstance[]): string {
+/**
+ * Ruling I41: what a bulk action says of the sources it left alone because they changed after
+ * the list loaded, or (ruling I48) because someone removed them.
+ */
+function changedInBulk(changed: readonly SourceInstance[], removed = false): string {
   const first = sourceLabel(changed[0]);
+  const verb = removed ? (changed.length === 1 ? 'was removed' : 'were removed') : 'changed';
   return changed.length === 1
-    ? `${first} changed after the list loaded, so nothing was saved for it.`
-    : `${first} and ${changed.length - 1} more changed after the list loaded, so nothing was saved for them.`;
+    ? `${first} ${verb} after the list loaded, so nothing was saved for it.`
+    : `${first} and ${changed.length - 1} more ${verb} after the list loaded, so nothing was saved for them.`;
 }
+
+/**
+ * Ruling I51: the refusal check and its sentences (`./sources-refusal`), loaded on the refusal
+ * path only, as the setup wizard loads them. A chunk that cannot load reads as a failure.
+ */
+const refusalModule = () => import('./sources-refusal').catch(() => null);
 
 const LAST_TEST_TONE: Record<LastTestReading['kind'], string> = {
   ready: 'text-muted-foreground',
@@ -237,16 +244,29 @@ function useSourcesData() {
     void load();
   }, [load]);
   /** Puts the source a save returned in the list (keeping the list's `can_browse`, which a save
-   * answer does not carry and a save never changes), before the reload that follows the save. */
-  const patchSource = React.useCallback((saved: SourceInstance) => {
+   * answer does not carry and a save never changes), before the reload that follows the save.
+   * Ruling I47: each source the save demoted from primary (`demoted`, from the save's answer) is
+   * put in the list too, no longer primary and with the revision the demotion gave it, so the
+   * next save of it is built on that revision and is not refused as someone else's change. */
+  const patchSource = React.useCallback((saved: SourceInstance, demoted: readonly SourceRevision[] = []) => {
     setSources((prev) => {
-      const listed = prev.find((s) => s.id === saved.id);
-      if (!listed) return prev;
-      const replaced = new Set(patched.current.get(saved.id)?.replaced ?? []);
-      if (listed.updated_at && listed.updated_at !== saved.updated_at) replaced.add(listed.updated_at);
-      const next = saved.can_browse === undefined && listed.can_browse !== undefined ? { ...saved, can_browse: listed.can_browse } : saved;
-      patched.current.set(saved.id, { source: next, replaced });
-      return withPatched(prev, [next]);
+      const kept: SourceInstance[] = [];
+      const keep = (id: string, make: (listed: SourceInstance) => SourceInstance) => {
+        const listed = prev.find((s) => s.id === id);
+        if (!listed) return;
+        const next = make(listed);
+        const replaced = new Set(patched.current.get(id)?.replaced ?? []);
+        if (listed.updated_at && listed.updated_at !== next.updated_at) replaced.add(listed.updated_at);
+        patched.current.set(id, { source: next, replaced });
+        kept.push(next);
+      };
+      keep(saved.id, (listed) =>
+        saved.can_browse === undefined && listed.can_browse !== undefined ? { ...saved, can_browse: listed.can_browse } : saved,
+      );
+      for (const d of demoted) {
+        if (d.id !== saved.id) keep(d.id, (listed) => ({ ...listed, is_primary: false, updated_at: d.updated_at }));
+      }
+      return kept.length ? withPatched(prev, kept) : prev;
     });
   }, []);
   return { loading, error, connectors, sources, setSources, health, coverage, undeclared, routingMode, load, patchSource };
@@ -309,7 +329,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
   const navigate = (onNavigate ?? routerNavigate) as (page: string, opts?: NavOpts) => void;
   const t = useTimeFormat();
   const mobile = useIsMobile();
-  const { loading, error, connectors, sources, setSources, health, coverage, undeclared, routingMode, load } = data;
+  const { loading, error, connectors, sources, setSources, health, coverage, undeclared, routingMode, load, patchSource } = data;
 
   const [adding, setAdding] = React.useState(false);
   const [browsing, setBrowsing] = React.useState(false);
@@ -359,7 +379,20 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       // `source_changed`) instead of written over.
       ...(s.updated_at ? { expected_updated_at: s.updated_at } : {}),
     };
-    return api.upsertSource(body);
+    const saved = await api.upsertSource(body);
+    // Ruling I50 (as I31 on the source page): the list holds the source this save returned, and
+    // the sources it demoted (I47), before its reload lands, so the next save of either is built
+    // on the revision this one stored instead of being refused as someone else's change.
+    const updated = saved.sources?.find((x) => x.id === s.id);
+    if (updated) patchSource(updated, saved.demoted);
+    return saved;
+  };
+
+  /** The sentence for a save refused as `source_changed` (changed or removed), else `null`. */
+  const refusalSentence = async (error: unknown, refused: string): Promise<string | null> => {
+    const m = await refusalModule();
+    const kind = m?.listRefusal(error) ?? null;
+    return m && kind ? m.listRefusalSentence(refused, kind) : null;
   };
 
   const setPrimary = async (s: SourceInstance) => {
@@ -371,9 +404,10 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       else toast.warning(PRIMARY_PULL_ONLY);
       await load();
     } catch (error) {
-      if (changedElsewhere(error)) {
+      const said = await refusalSentence(error, `${sourceLabel(s)} was not made the primary source`);
+      if (said) {
         // Nothing was saved: the list reads their change.
-        toast.error(changedSentence(`${sourceLabel(s)} was not made the primary source`));
+        toast.error(said);
         await load();
       } else toast.error('Could not change the primary source');
     } finally {
@@ -421,9 +455,10 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       await load();
     } catch (error) {
       setSources((prev) => prev.map((x) => (x.id === s.id ? { ...x, enabled: s.enabled } : x)));
-      if (changedElsewhere(error)) {
+      const said = await refusalSentence(error, `${sourceLabel(s)} was not ${next ? 'turned on' : 'turned off'}`);
+      if (said) {
         // Nothing was saved: the list reads their change.
-        toast.error(changedSentence(`${sourceLabel(s)} was not ${next ? 'turned on' : 'turned off'}`));
+        toast.error(said);
         await load();
       } else toast.error('Could not update the source');
     } finally {
@@ -557,8 +592,9 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     let pool: SourceInstance[] = sources.slice();
     const refused: string[] = [];
     // Ruling I41: sources someone else changed after the list loaded (nothing saved for them),
-    // counted apart from the port conflicts and the failures.
+    // counted apart from the port conflicts and the failures; ruling I48: and those removed.
     const changed: SourceInstance[] = [];
+    const gone: SourceInstance[] = [];
     for (const s of targets) {
       const conflict = next ? await portConflict(s, pool) : null;
       if (conflict) {
@@ -570,14 +606,17 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
         ok += 1;
         pool = pool.map((x) => (x.id === s.id ? { ...x, enabled: next } : x));
       } catch (error) {
-        if (changedElsewhere(error)) changed.push(s);
+        const kind = (await refusalModule())?.listRefusal(error) ?? null;
+        if (kind === 'removed') gone.push(s);
+        else if (kind) changed.push(s);
         else failed += 1;
       }
     }
     const verb = next ? 'turned on' : 'turned off';
-    if (refused.length || changed.length) {
-      const said = [`${ok} ${verb}, ${refused.length + changed.length + failed} not.`];
+    if (refused.length || changed.length || gone.length) {
+      const said = [`${ok} ${verb}, ${refused.length + changed.length + gone.length + failed} not.`];
       if (changed.length) said.push(changedInBulk(changed));
+      if (gone.length) said.push(changedInBulk(gone, true));
       if (refused.length) said.push(refused[0]);
       if (failed) said.push(`${failed} failed.`);
       toast.warning(said.join(' '));
@@ -1179,9 +1218,13 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
             defaultPrimary={sources.length === 0}
             sources={sources}
             routingMode={routingMode}
-            onSaved={(id) => {
+            onSaved={(id, response) => {
               setAdding(false);
               requestTestRun(id, false);
+              // Ruling I47: a new primary source demoted the old one; until the reload lands the
+              // list holds that source's new revision, so a save of it in the window is accepted.
+              const added = response.sources?.find((x) => x.id === id);
+              if (added && response.demoted?.length) patchSource(added, response.demoted);
               void load().then(() => navigate('sources', { sourceId: id }));
             }}
           />
@@ -1192,7 +1235,9 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
         open={!!pendingPrimary}
         onOpenChange={(o) => !o && setPendingPrimary(null)}
         returnFocusRef={primaryOpener.ref}
-        onConfirm={() => pendingPrimary && void setPrimary(pendingPrimary)}
+        // Ruling I50: the row as the list holds it now (a save of it since the dialog opened has
+        // put its new revision there), not the dialog's snapshot.
+        onConfirm={() => pendingPrimary && void setPrimary(sources.find((x) => x.id === pendingPrimary.id) ?? pendingPrimary)}
         title="Make this the primary source?"
         description="Chat and Logs read the primary source first."
         confirmLabel="Make primary"

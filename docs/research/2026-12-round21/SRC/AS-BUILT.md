@@ -1290,3 +1290,134 @@ and is left for a ruling.
   `test_source_upsert_atomic.py` and the new test (270 tests), and the 4 that read source audit
   rows or the revision refusal, with the Demo read-only file (261 tests), pass. Whether to make that change or record a
   known limitation is a ruling's; the records step owns the known limitation.
+
+## I47 to I51 (2026-12-26)
+
+The sign-off's rulings on what the I41 to I44 tracks left open for this package (`SIGNOFF.md`,
+I47 to I51) were built on `r21/p6-src` from `da99f84c`: `c2467673` (I47 and I48, the server),
+`302ae8b3` (I48 and I51, the Console's refusals), `7f2c4006` (I47 and I50), `bfb84dac` (I49),
+`8646e8d2` (I47, the Add flow), `8ef4fceb` (the pages), `e9733e9a` (an I48 test) and this note.
+
+* **I47, the server** (NP-LIST-V1-1; `api/routes.py`). Every source the upsert route demotes from
+  primary gets a fresh `updated_at` in the same write, so a save built on the reading from before
+  someone else's Make primary (the old source still primary) is refused as `409 source_changed`
+  and never makes it primary again. The route is the only path that clears `is_primary`: `PUT
+  /api/settings` stores the sources its body sends as sent (it clears nothing itself, and the
+  Console's Settings save leaves `sources` out), and the Demo overlays build their own rows. The
+  save's answer gains an additive `demoted`, each demoted source's id and new revision. Route test
+  (`test_source_upsert_atomic.py`): Prod primary, Lake made primary through the route, then a Turn
+  off of Prod with the revision read before; on the base it answers `200` and stores Prod primary
+  again (Lake demoted), after it answers `409` with Lake still primary and Prod unchanged, and a
+  save with the revision `demoted` gave is accepted.
+* **I47, the Console.** The list's `patchSource` takes the save's `demoted` and puts each demoted
+  source in the list at once, no longer primary and with its new revision, kept across a read that
+  started before the save as the saved source is (I31). The source page's header saves and its
+  Configuration save pass `demoted` on (`ConfigurationTab` hands it to `onSaved`), and so does the
+  Sources list's Add a source flow, whose save of a new primary source demotes the old one
+  (`AddSourceFlow` now hands the save's answer to the list). The setup wizard has no such list
+  state: its Make primary holds every row's **Edit** while it reads the list again (`disabled` on
+  `busyId`), so no editor opens on the reading from before it, and its Make primary on the demoted
+  row is not offered until that read lands (the row still reads Primary). `SourceRevision` is
+  typed in `lib/types.ts`, beside `SourceUpsert`, and `demoted` on `api.upsertSource`'s answer and
+  on `SourceSaveResponse`. Tests (`pages/__tests__/Sources.source-revisions.round21.test.tsx`,
+  the whole route against a mock server that demotes as the route does, list reads held): the
+  list's switch on the demoted source in the window, the demoted source's own page opened in the
+  window and its header Turn off, and the list's switch after Add source saved a new primary source;
+  each sends the demoted revision and is accepted, and on the base each sends the old revision and
+  is refused. The wizard case (`Wizard.sources-revision.round21.test.tsx`): Edit is disabled while
+  its own Make primary's list read is held and enabled once it lands; on the base it is enabled.
+* **I48, the server.** A save that carries `expected_updated_at` for a source id that is not
+  stored answers `409 source_changed` with an additive `removed: true` (and `updated_at: null`, the
+  message "Someone removed this source after you opened it, so nothing was saved."), and never
+  creates the source again; a save without a revision still creates one. A changed-source refusal
+  carries `removed: false`. The check (`_refuse_stale_source_revision`) runs before the key check
+  and again inside the locked write against the freshest stored copy, so a change or a removal
+  saved while the key check runs is refused too (before, a rename landing there was written over,
+  and a removal there answered `404`). Route tests: a revision for a removed source answers `200`
+  and creates it on the base, `409` with `removed` after, with one `source.created` row; a rename,
+  then a removal, landing during the key check are refused after.
+* **I48, the Console.** `sourceRefusal` reads `removed`, and every refusal sentence says someone
+  removed the source when it is set, in the grammar of the changed one: the Sources list's switch
+  and Make primary ("Quiet ES was not turned off. Someone removed this source after the list loaded,
+  so nothing was saved. The list is reloading."), a bulk action ("Quiet ES was removed after the
+  list loaded, so nothing was saved for it.", counted apart from the changed ones), the source page's
+  header ("Quiet ES was not turned off. Someone removed this source after you opened it, so nothing
+  was saved."), its Configuration alert ("Someone removed this source after you opened it." with
+  "Nothing was saved. Your changes are kept below until you reload, which shows that the source is
+  gone."), the setup wizard's Make primary (the list's sentence) and the Add flow ("Someone removed
+  this source after you opened it, so nothing was saved."). Tests: the list switch, the bulk action,
+  the page header and the Configuration save in the route file, the wizard case and the Add flow case;
+  each fails on the base, which said the source changed.
+* **I49, Save mappings** (`add/AddSourceSteps.tsx`). The Add flow keeps the source its own last
+  save stored (the first save, then each Save mappings) and builds Save mappings on it, never on a
+  list read just before. A `source_changed` refusal shows the flow's existing alert ("The source
+  could not be saved." with "Someone changed this source after you opened it. Close this and open it
+  again.", or the removed sentence). Tests (`AddSourceFlow.test.tsx`): someone else saves the new
+  source between the flow's save and Save mappings; the save is refused with the alert. On the base
+  it sent their revision, read just before, and was accepted. A second Save mappings is built on the
+  first one's revision.
+* **I50** (NP-LIST-V2-2; `pages/Sources.tsx`). Each successful save the list makes (a row's switch,
+  Make primary, each save of a bulk Turn on or Turn off) puts the returned source in the list with
+  the page's patch, keeping `can_browse`, and the Make primary confirmation reads the row by id when
+  it is confirmed. Test: the row's switch saving (held), Make primary opened on that row, the switch
+  landing with its reload held, then the confirmation; it sends the switch's revision and is
+  accepted. On the base it sends the dialog's older revision and is refused, and it fails with
+  either half taken out (without the read by id, or without the patch).
+* **I51, the entry chunk** (NP-LIST-V2-1). The refusal check and the list sentences leave
+  `pages/sources-primary.ts` (which the eager wizard puts in the entry) for a new small module,
+  `pages/sources-refusal.ts` (its own 847 B chunk), which the wizard loads by a dynamic import on
+  its refusal path only; a chunk that cannot load reads as the step's failure. The Sources list
+  loads it the same way, so its route's preload list is unchanged. The wizard keeps its revision
+  line (now the field itself, `expected_updated_at: source.updated_at`: JSON leaves out an undefined
+  value, so the wire is the same) and the import stub. Built with the full `npm run
+  build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `TLSOC_RELEASE_CHANNEL=testing`, a
+  40-character `TLSOC_BUILD_SHA`, an ISO `TLSOC_BUILD_DATE`), the entry reads **310,493 B** at the
+  head against 310,763 B on `da99f84c` (measured the same way): 152 B over the 310,341 B before
+  I41, inside the 160 B the ruling allows, with 286 chunks (the new one) and no new preload map
+  entry (the module needs nothing the entry has not loaded). Of the 152 B, 18 B are the wizard's
+  Edit hold (I47; 310,475 B without it), and the rest are the revision line, the import stub and
+  the three outcomes of the save (saved, refused, failed); the check, the sentences and the toast
+  moved out. On the way: 310,542 B with an `async` catch and a guarded import, 310,505 B with a
+  `then` pair, 310,475 B with the step's error handed to the module and the revision as the field.
+  `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`.
+  The ledger row is the merge step's.
+* **Pages.** `sources/index.md` and `docs/USAGE.md` now cover both server cases truthfully: Make
+  primary changes the source it replaces, so a save built on the reading from before is refused;
+  a save for a removed source is refused and never creates it again, and the notices say which;
+  straight after a save the page and the list read the sources it demoted with their new
+  revisions; and the wizard's Make primary and the Add flow's Save mappings are refused the same
+  way. USAGE names `demoted` and `removed`. The knowledge corpus is stale for two chunks of
+  `sources/index` until the merge step regenerates it (ruling I9).
+* **Left for others.** `docs/reference/api.md` (the `POST /api/sources` contract) does not name
+  `demoted` or `removed` and is outside these files. The known limitation "A revision does not cover
+  a source demoted or deleted elsewhere" no longer holds on this head and is the records step's (I55).
+  The setup wizard's own Add a source flow, when it saves a source marked primary that demotes
+  another (only the first source defaults to primary there), reads the list again without the
+  demoted revision; an Edit opened on the demoted row during that read is built on the reading from
+  before and its save is refused, never written over. `PUT /api/settings` stamps no revision on the
+  sources it writes (Round 19 behaviour, unchanged).
+* **Seen on the way, for a ruling (Round 4 behaviour, outside these files): an applied threshold
+  tuning change keeps the source's revision.** `engine/threshold_tuner.py` writes a feed's new
+  `severity_floor` into the source's config with `model_copy`, which keeps `updated_at`, so a list
+  or page save built on the reading from before the change carries a revision that still matches
+  and writes the old floor back. Giving the tuned source a fresh `updated_at` in the same write, as
+  I47 does for a demoted source, would close it.
+
+### I47 to I51, second round (NP-SRC-V1-1, 2026-12-26)
+
+The verifier found I47 to I51 fixed and one new minor problem, which `3ea088a5` fixes.
+
+* **NP-SRC-V1-1, the refused Save mappings alert was out of view** (`add/AddSourceSteps.tsx`). Save
+  mappings sits at the bottom of Check delivery and the flow's alert at the top of the step, so a
+  refusal set the alert where the person could not see it, focus stayed on the page and no toast
+  was shown; the next visible action, Done, closed the flow without the mappings. Each failure the
+  flow now shows (a refused or failed Save source, a refused Save mappings) scrolls the alert into
+  view (`block: 'nearest'`, with a 1rem scroll margin) and moves focus to it (`tabIndex={-1}`, as the
+  step heading takes focus). The effect runs on a count, not on the sentence, so a second refusal
+  with the same sentence brings it back again. Tests (`AddSourceFlow.test.tsx`): a refused Save
+  mappings focuses the alert and scrolls it into view, twice in a row; the refused Save source of a
+  removed source focuses the alert. Both fail on `2b459602`, and keying the effect on the sentence
+  fails the second refusal. Browser, on an own seeded Demo with Demo Mode off and a new Generic
+  Webhook source that someone else renamed: on `2b459602` the alert measured 105 px above the step's
+  scroll view with focus on the page; with the fix it measured 16 px inside the view's top edge with
+  focus on the alert, after the first and the second refusal. No entry bytes (the flow is lazy).

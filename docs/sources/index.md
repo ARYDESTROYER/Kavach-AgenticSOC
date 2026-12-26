@@ -92,20 +92,28 @@ connectors** in place of **Add source**; see
 source and its key in one request; **Test changes** tests the unsaved settings first. The
 saved notice names the source by the name it was saved with, and notices stack above the save
 bar rather than over its buttons. Straight after a save the page and the Sources list read the
-source that save returned, so a second save made before the list reloads is not refused.
+source that save returned, and any source it made no longer primary, so a second save made
+before the list reloads, of either source, is not refused.
 
 A save is checked against the version of the source your changes started from. If someone
 else changed the source since then, the save is refused (`409 source_changed`) and nothing is
-overwritten: the tab says "Someone changed this source after you opened it." and keeps your
-changes until you choose **Reload**, which shows their changes and drops yours. **Turn on**,
-**Turn off** and **Make primary** in the page's header are refused the same way when the
-source was changed elsewhere since the page last read it: nothing is saved, a notice says so,
-and the page loads their change. When one of them succeeds while you have unsaved changes on
-**Configuration**, the change is carried into them, so a later save keeps it. On the Sources
-list, a row's **Enabled** switch, **Make primary** in its row menu and the bulk **Turn on** and
-**Turn off** are refused the same way when the source was changed elsewhere after the list
-loaded: nothing is saved for that source, a notice names it, and the list reloads with their
+overwritten. Making a source primary changes the one it replaces, so a save built on a reading
+from before someone else's **Make primary** is refused too and never makes the old source
+primary again. A save for a source someone else removed is refused the same way and never
+creates it again. The tab says "Someone changed this source after you opened it." (or "Someone
+removed this source after you opened it.") and keeps your changes until you choose **Reload**,
+which shows their changes and drops yours. **Turn on**, **Turn off** and **Make primary** in the
+page's header are refused the same way when the source was changed or removed elsewhere since
+the page last read it: nothing is saved, a notice says which, and the page reads the source
+again. When one of them succeeds while you have unsaved changes on **Configuration**, the
+change is carried into them, so a later save keeps it. On the Sources list, a row's **Enabled**
+switch, **Make primary** in its row menu and the bulk **Turn on** and **Turn off** are refused
+the same way when the source was changed or removed elsewhere after the list loaded: nothing is
+saved for that source, a notice names it and says which, and the list reloads with their
 change. A bulk action counts those sources apart from any that failed and names one of them.
+The setup wizard's **Make primary** is refused the same way. In the Add a source flow, **Save
+mappings** is built on the flow's own save, so a change someone else saved to the new source
+in between is refused with the flow's conflict notice.
 
 ## Source lifecycle
 
