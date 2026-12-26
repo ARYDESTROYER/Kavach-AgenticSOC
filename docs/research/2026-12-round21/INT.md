@@ -3406,9 +3406,9 @@ reads 43 of 43. The row is in `ENTRY-LEDGER.md`.
   test alone would set the clock `enable_demo` reads to an instant whose 358 day window crosses
   1 January, or seed a window that does; the product is not wrong (each case keeps its own creation
   year in its number). **Settled** by I46: `1798a715` pins the clock around `enable_demo` in the
-  test, the docs track's clock sweep fixed five more tests that assumed where today falls, both
-  docs verifiers proved the test on every day from 20 December to 20 January, and it passes in the
-  merged head's full run on 26 December (sections 18.2 and 18.7).
+  test, the docs track's clock sweep fixed five more findings (eleven test cases in six files) that
+  assumed where today falls, both docs verifiers proved the test on every day from 20 December to
+  20 January, and it passes in the merged head's full run on 26 December (sections 18.2 and 18.7).
 * **NP-LIST-V1-1** (major, server, Round 19 and VSRC3-1): a source someone else demoted from primary
   keeps its revision, so a stale list or page save makes it primary again. The fix (a fresh
   `updated_at` on every source the upsert route demotes) and its route test were proven on a scratch
@@ -3487,7 +3487,9 @@ reads 43 of 43. The row is in `ENTRY-LEDGER.md`.
   someone else demoted from primary keeps its revision; a save with a revision for a source someone
   else deleted creates it again). A ruling that fixes NP-LIST-V1-1 narrows it to the deleted case.
   The knowledge corpus was regenerated after these records (1,609 chunks, the same five breadcrumb
-  warnings).
+  warnings). **Done** (I55): I47 and I48 fixed both server cases, so the known limitation is gone
+  rather than narrowed, and `docs/sources/index.md` and `docs/USAGE.md` cover both cases (sections
+  18.1 and 18.11).
 * Rules stays the only method that can be chosen until the G1 question is answered, and no record
   says otherwise (I45).
 
@@ -3510,6 +3512,20 @@ changed.
 
 None of these files is in the knowledge corpus, so nothing was regenerated. Section 17.9's items
 for a ruling stand.
+
+A second records verifier checked the three fixes (`3bff8655` to `02e2d77e`) and found three minor
+problems of its own. They reached SIGNOFF I55, which counts this review and the one above as the
+two reviews of the I45 records; no Journal entry from it reached the records. I55 fixed REC-V4-1
+and REC-V4-2 and had REC-V4-3 noted in the next Journal entry (section 18.11):
+
+| Id | Record | Fix |
+|---|---|---|
+| REC-V4-1 | `ROADMAP.md` section M, the key guide regions line | it named the browser rechecks generally as running axe with the WCAG rule sets only; it now names their key guide checks, `KGD/check-guides.mjs`, and says their check 4b runs `landmark-unique` beside the WCAG sets (I55, section 18.11) |
+| REC-V4-2 | `INT.md` section 3 | the console track's "What became of them" said V-CON-2 was in neither the known limitations nor the ROADMAP, and the paragraph after it that only V2-CON-1 was recorded since, after REC-V3-1 had given the others ROADMAP lines; both, and the ingest and docs tracks' paragraphs, now say REC-V3-1 gave them ROADMAP lines (I55, section 18.11) |
+| REC-V4-3 | `Journal.md`, the 02:34Z records fixer entry | its second run was the two files plus ten of the eleven, 12 files; the published entry is not rewritten, and the 13:30Z records entry notes it (I55, section 18.11) |
+
+These ids are this review's and are distinct from section 16.8's REC-V4 (the known limitation
+"Loading has a few bounds").
 
 ## 18. Rulings I46 to I54
 
@@ -4713,3 +4729,32 @@ matching docs, release, whats_new, records, changelog, journal, known_limit and 
 of the diff for local paths, addresses and email addresses print nothing, and the spine diff
 against `dfbcd6bf` is empty. Rules stays the only method that can be chosen until the G1 question is
 answered, and no record says otherwise.
+
+### 18.12 The records review
+
+A records verifier read the I55 records on `ba5877d3` (the eight records commits after
+`0748e6ca`, reviewed over `da99f84c..ba5877d3`): each I47 to I51 claim against the upsert route,
+the refusal module and the Sources list, source page, Configuration tab and Add flow; the I54
+claims against C8, `docs/sources/pull.md`, `docs/reference/compatibility.md`, INSTALL Path D and
+the Compose file; V-CON-2 and REC-V4-1 against the axe options of `KGD/check-guides.mjs` and the
+smoothness script; the figures against sections 18.6 and 18.9; the pull request, its CI and the
+remote refs; the copied verdicts and the Journal entries against the workflow record; style and
+the generators. Every claim it checked holds, REC-V4-1 to REC-V4-3 are fixed or noted, and no
+record says a method other than Rules can be chosen. It found seven minor gaps (NP-REC-I55-1 to
+NP-REC-I55-7), each fixed in the records; no code changed.
+
+| Id | Record | Fix |
+|---|---|---|
+| NP-REC-I55-1 | `INT.md` section 17.9 | the third Records (I45) bullet still read **Done in part** and said a ruling that fixes NP-LIST-V1-1 narrows the limitation; it now ends **Done** (I55): I47 and I48 fixed both server cases, so the known limitation is gone rather than narrowed, and the two pages cover both cases |
+| NP-REC-I55-2 | `docs/releases/0.2.2.md`, `AGENTS.md` | the release page's source saves line left out I50; it now says the list keeps its own saves, so **Make primary** confirmed on a row after that row's switch has saved is accepted, even from a dialog opened before, which makes the 13:30Z Journal entry's claim true. The AGENTS Round 21 bullet filed I50 under the refusals; it now reads refused too (I47 to I49), and the list's own saves no longer refused as someone else's change (I50) |
+| NP-REC-I55-3 | `CHANGELOG.md` `[Unreleased]` | the compatibility list now says that a save that makes a source primary gives the source it replaces a new `updated_at` (answered in an additive `demoted`), so a later save of that source carrying its earlier revision answers `409 source_changed`, where it was accepted before |
+| NP-REC-I55-4 | `docs/releases/0.2.2.md`, `INT.md` section 17.9, `ROADMAP.md` section M | "five more tests" counted findings as tests: the sweep had five findings over eleven test cases in six files (`FIX/AS-BUILT.md` section 12; 2, 1, 5, 2 and 1 cases), and the three lines now say so |
+| NP-REC-I55-5 | `docs/sources/index.md` | **Reload** after a refusal for a removed source shows that the source is gone, as the Configuration tab says, not someone else's changes |
+| NP-REC-I55-6 | `docs/HANDOFF.md` | the open list now names `PUT /api/settings` stamping no revision on the sources it writes and the setup wizard's own Add flow not taking `demoted`, beside the threshold tuner case, as section 18.10 does |
+| NP-REC-I55-7 | `INT.md` section 17.10 | the second review of the I45 records, which found REC-V4-1 to REC-V4-3, is recorded with a table that points to their I55 fixes, and a line says these ids are distinct from section 16.8's REC-V4 |
+
+The sources page and the 0.2.2 page are in the knowledge corpus, so it was regenerated in its own
+commit (four chunks changed, still 1,609 chunks with the same five breadcrumb warnings); none of
+the other edited files is in the corpus. The verifier's Journal entry and the fixer's are in
+`Journal.md` in timestamp order. Section 18.10's items for a ruling or an owner stand, and Rules
+stays the only method that can be chosen until the G1 question is answered.
