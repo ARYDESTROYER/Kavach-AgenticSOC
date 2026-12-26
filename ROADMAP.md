@@ -981,6 +981,17 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   reading of this server's clock against its sources' clocks; the record kind filter's indices by
   feed pattern in the audited query text; HUC-17 per-host silence (B2); an AD identity content
   pack (B9).
+- ☐ **Source revisions, for a ruling** (SIGNOFF I41; `INT.md` sections 17.8 and 17.9): a source
+  someone else demoted from primary keeps its revision, so a stale list or page save makes it
+  primary again (NP-LIST-V1-1, major; a fresh `updated_at` on every source the upsert route
+  demotes, proven on a scratch copy, or a known limitation); a save with a revision for a source
+  someone else deleted creates it again; the Add flow's Save mappings sends a revision it has just
+  read, so a change saved to the new source after the flow's own save is written over; the list's
+  own save, then Make primary on the same row from a dialog opened before the reload, is refused as
+  if someone else changed it, with nothing overwritten (NP-LIST-V2-2); and the setup wizard's
+  422 B of entry code against W1's 0 B, which stand or move the refusal path behind a dynamic
+  import (NP-LIST-V2-1, major). The known limitation "A revision does not cover a source demoted
+  or deleted elsewhere" covers the first two.
 
 Interface and tours (UIL, UIG1, UIG2, TOUR):
 
@@ -1000,6 +1011,11 @@ Interface and tours (UIL, UIG1, UIG2, TOUR):
   sits outside the page's landmarks (axe's best-practice `region` rule), and an open save-failure
   alert's `AlertTitle` is an `h5` (`heading-order`); give the hover card's content a landmark or
   role and the alert title a heading level that follows its place.
+- ☐ **Key guide regions** (V-CON-2, `INT.md` sections 3 and 17.9): with two key guides open on
+  one page, as on a source's Configuration tab, axe's best-practice `landmark-unique` rule reports
+  two regions named `Pictures` (`KeyGuidePanel.tsx`), in light and dark; the browser rechecks run
+  axe with the WCAG rule sets only, so they do not cover it. Name each viewer region by its guide's
+  heading and add an axe case with two guides open.
 
 Quality lanes and open test items:
 
@@ -1019,6 +1035,24 @@ Quality lanes and open test items:
   behaviour); guard them, with a bulk action's partial refusals. DONE under SIGNOFF I41: they and
   the setup wizard's Make primary send the revision the list read, and a refusal saves nothing,
   names the source and reloads the list (`INT.md` section 17).
+- ☐ **Open test items, for a ruling** (`INT.md` section 17.9): the Round 13 Demo numbering test
+  (`test_demo_numbers_keep_each_cases_own_date`) fails in the last six days of each December, UTC,
+  so CI's backend job fails on it until 1 January 2027 unless the test's clock or seeded window is
+  set to cross 1 January (the product keeps each case's own creation year in its number); two
+  `RunbookEditor` cases ("applies a navigation request once, then asks the page to drop it" and
+  "returns focus to Trial a change when a Move back dialog a library row opened is cancelled")
+  press Escape before the dialog takes it, the race `03d809ff` fixed in `appshell.search`
+  (NP-FLAKE-V2R2-1; the `pointer-events: auto` wait in both and a sweep for others); and the load
+  envelope, where below about a fifth of a processor the Health case and the drill-down's cases of
+  about 0.6 s still fail on the head (`FIX/AS-BUILT.md` section 9).
+- ☐ **Copied verifier problems, for a ruling** (`INT.md` sections 3 and 17.9), each a sentence in
+  the documentation or a check's message: `docs/sources/pull.md` says the check's total matches
+  the source page's held-back count, which differs on a data stream two feeds read (V-INGEST-4);
+  C8's "Future-dated events counts" sentence (V-INGEST-5); two candidate promotion sentences on
+  `docs/operations/upgrades.md` name 0.2.1 (V2-DOCS-1); `docs/reference/compatibility.md` says
+  OpenSearch and Wazuh can be read (V2-DOCS-2); and `INSTALL.md` and `README.md` give 0.2.1 as
+  this source's version, the `docs/HANDOFF.md` line being fixed (V2-DOCS-3). V-CON-2 is the key
+  guide regions line above.
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
