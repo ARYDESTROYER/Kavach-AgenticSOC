@@ -643,6 +643,11 @@ _PROMOTION_TAG = r"Tag the accepted `main` commit `v(\d+\.\d+\.\d+)`"
 _PROMOTION_SEMVER = r"Promoting `(\d+\.\d+\.\d+)` from Testing to Stable"
 _BADGE_SOURCE_BUILD = r"`v(\d+\.\d+\.\d+) · Testing` for a source build"
 _BADGE_THIS_SOURCE = r"`v(\d+\.\d+\.\d+) · Testing` on a build of this source"
+#: Ruling I59, NP-DOCS-V3-6: what "this backend" reads in a named version. This backend is the
+#: one this source builds, so a version named there is this one; ``INSTALL.md`` said "in 0.2.1"
+#: four times on a source that is 0.2.2.
+_THIS_BACKEND_READS_IN = r"[Ii]n (\d+\.\d+\.\d+),? this backend reads"
+_THIS_BACKEND_READS_ONLY_IN = r"this backend reads (?:Elasticsearch only )?in (\d+\.\d+\.\d+)"
 SOURCE_VERSION_SENTENCES: tuple[tuple[str, str], ...] = (
     ("docs/development/index.md", r"feature branch -> Testing -> main \(Stable\) -> v(\d+\.\d+\.\d+)"),
     ("docs/development/index.md", r"Semantic Version \*\*(\d+\.\d+\.\d+)\*\*"),
@@ -692,6 +697,8 @@ SOURCE_VERSION_SHAPES: tuple[str, ...] = (
     _PROMOTION_SEMVER,
     _BADGE_SOURCE_BUILD,
     _BADGE_THIS_SOURCE,
+    _THIS_BACKEND_READS_IN,
+    _THIS_BACKEND_READS_ONLY_IN,
 )
 
 
@@ -737,6 +744,24 @@ def test_no_root_guide_states_another_version_as_the_source_version() -> None:
                 if match.group(1) != VERSION:
                     offenders.append(f"{name}: {match.group(0)!r}")
     assert not offenders, f"these name a version other than the source's {VERSION}:\n" + "\n".join(offenders)
+
+
+def test_the_install_guide_dates_the_not_read_cards_as_the_limitation_does() -> None:
+    """Ruling I59, NP-DOCS-V3-6: the connector step of ``INSTALL.md`` says the OpenSearch and
+    Wazuh indexer cards read **Not read by this backend yet** since the release the known
+    limitation gives (the Console's ``NOT_READ_YET_TITLE``, ``key-guides/read-support.ts``). It
+    said this backend reads Elasticsearch only "in 0.2.1, so their cards read" it, a card 0.2.1
+    never showed."""
+    title = re.search(
+        r"NOT_READ_YET_TITLE = '([^']+)'",
+        (ROOT / "webui/src/soc/key-guides/read-support.ts").read_text(encoding="utf-8"),
+    ).group(1)
+    limitations = re.sub(r"\s+", " ", (ROOT / "docs/releases/known-limitations.md").read_text(encoding="utf-8"))
+    since = re.findall(r"Since (\d+\.\d+\.\d+) the connector catalogue and the connection form say so", limitations)
+    assert len(since) == 1, "the known limitation that dates the not-read cards is gone; update this guard"
+    rows = [line for line in (ROOT / "INSTALL.md").read_text(encoding="utf-8").splitlines() if f"**{title}**" in line]
+    assert len(rows) == 1, rows
+    assert f"this backend reads Elasticsearch only; since {since[0]} their cards say so, **{title}**" in rows[0]
 
 
 def _install_yaml_blocks() -> list[str]:
