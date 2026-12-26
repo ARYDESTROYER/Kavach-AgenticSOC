@@ -981,17 +981,29 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   reading of this server's clock against its sources' clocks; the record kind filter's indices by
   feed pattern in the audited query text; HUC-17 per-host silence (B2); an AD identity content
   pack (B9).
-- ☐ **Source revisions, for a ruling** (SIGNOFF I41; `INT.md` sections 17.8 and 17.9): a source
-  someone else demoted from primary keeps its revision, so a stale list or page save makes it
-  primary again (NP-LIST-V1-1, major; a fresh `updated_at` on every source the upsert route
-  demotes, proven on a scratch copy, or a known limitation); a save with a revision for a source
-  someone else deleted creates it again; the Add flow's Save mappings sends a revision it has just
-  read, so a change saved to the new source after the flow's own save is written over; the list's
-  own save, then Make primary on the same row from a dialog opened before the reload, is refused as
-  if someone else changed it, with nothing overwritten (NP-LIST-V2-2); and the setup wizard's
-  422 B of entry code against W1's 0 B, which stand or move the refusal path behind a dynamic
-  import (NP-LIST-V2-1, major). The known limitation "A revision does not cover a source demoted
-  or deleted elsewhere" covers the first two.
+- ☑ **Source revisions** (SIGNOFF I41; `INT.md` sections 17.8 and 17.9): a source someone else
+  demoted from primary kept its revision, so a stale list or page save made it primary again
+  (NP-LIST-V1-1, major); a save with a revision for a source someone else deleted created it
+  again; the Add flow's Save mappings sent a revision it had just read; the list's own save, then
+  Make primary on the same row from a dialog opened before the reload, was refused as if someone
+  else changed it (NP-LIST-V2-2); and the setup wizard carried 422 B of entry code against W1's
+  0 B (NP-LIST-V2-1, major). DONE under SIGNOFF I47 to I51: every source a save demotes gets a
+  fresh revision, answered as an additive `demoted`; a revision for a source that is not stored
+  answers `409 source_changed` with an additive `removed: true` and never creates it again; Save
+  mappings is built on the flow's own save, and its refusal alert comes into view and takes focus
+  (NP-SRC-V1-1); the list patches its own saves and Make primary reads the row by id; the refusal
+  path is a lazy chunk and the entry reads 310,493 B, inside I51's 160 B (`INT.md` section 18).
+  The known limitation "A revision does not cover a source demoted or deleted elsewhere" is gone.
+- ☐ **Source revisions left after I47 to I51, for a ruling** (`INT.md` section 18.10,
+  `SRC/AS-BUILT.md` "I47 to I51"): a Make primary confirmed while that row's own switch save is
+  still in flight is built on the old revision, so the second of the viewer's two saves is refused
+  and the toast blames someone else, with nothing overwritten (NP-SRC-V2-1, minor; hold the confirm
+  while the row is busy, as the switch is); an applied threshold tuning change writes a feed's
+  `severity_floor` and keeps the source's revision, so a stale list or page save writes the old
+  floor back (a fresh `updated_at` in that write would close it); `PUT /api/settings` stamps no
+  revision on the sources it writes (Round 19 behaviour); and the setup wizard's own Add a source
+  flow does not take `demoted` (practically unreachable, since it makes a source primary only when
+  the list is empty).
 
 Interface and tours (UIL, UIG1, UIG2, TOUR):
 
@@ -1011,11 +1023,13 @@ Interface and tours (UIL, UIG1, UIG2, TOUR):
   sits outside the page's landmarks (axe's best-practice `region` rule), and an open save-failure
   alert's `AlertTitle` is an `h5` (`heading-order`); give the hover card's content a landmark or
   role and the alert title a heading level that follows its place.
-- ☐ **Key guide regions** (V-CON-2, `INT.md` sections 3 and 17.9): with two key guides open on
-  one page, as on a source's Configuration tab, axe's best-practice `landmark-unique` rule reports
-  two regions named `Pictures` (`KeyGuidePanel.tsx`), in light and dark; the browser rechecks run
-  axe with the WCAG rule sets only, so they do not cover it. Name each viewer region by its guide's
-  heading and add an axe case with two guides open.
+- ☑ **Key guide regions** (V-CON-2, `INT.md` sections 3 and 17.9): with two key guides open on
+  one page, as on a source's Configuration tab, axe's best-practice `landmark-unique` rule reported
+  two regions named `Pictures` (`KeyGuidePanel.tsx`), in light and dark; the browser rechecks' key
+  guide checks (`KGD/check-guides.mjs`) ran axe with the WCAG rule sets only, so they did not cover
+  it. DONE under SIGNOFF I54: each viewer region is named `Pictures, <guide title>`, with a panel
+  test that opens two guides and runs `landmark-unique`, and the key guide check's 4b opens both of
+  a source's guides and runs `landmark-unique` beside the WCAG sets (`INT.md` section 18).
 
 Quality lanes and open test items:
 
@@ -1035,24 +1049,51 @@ Quality lanes and open test items:
   behaviour); guard them, with a bulk action's partial refusals. DONE under SIGNOFF I41: they and
   the setup wizard's Make primary send the revision the list read, and a refusal saves nothing,
   names the source and reloads the list (`INT.md` section 17).
-- ☐ **Open test items, for a ruling** (`INT.md` section 17.9): the Round 13 Demo numbering test
-  (`test_demo_numbers_keep_each_cases_own_date`) fails in the last six days of each December, UTC,
-  so CI's backend job fails on it until 1 January 2027 unless the test's clock or seeded window is
-  set to cross 1 January (the product keeps each case's own creation year in its number); two
-  `RunbookEditor` cases ("applies a navigation request once, then asks the page to drop it" and
-  "returns focus to Trial a change when a Move back dialog a library row opened is cancelled")
-  press Escape before the dialog takes it, the race `03d809ff` fixed in `appshell.search`
-  (NP-FLAKE-V2R2-1; the `pointer-events: auto` wait in both and a sweep for others); and the load
-  envelope, where below about a fifth of a processor the Health case and the drill-down's cases of
-  about 0.6 s still fail on the head (`FIX/AS-BUILT.md` section 9).
-- ☐ **Copied verifier problems, for a ruling** (`INT.md` sections 3 and 17.9), each a sentence in
-  the documentation or a check's message: `docs/sources/pull.md` says the check's total matches
-  the source page's held-back count, which differs on a data stream two feeds read (V-INGEST-4);
-  C8's "Future-dated events counts" sentence (V-INGEST-5); two candidate promotion sentences on
-  `docs/operations/upgrades.md` name 0.2.1 (V2-DOCS-1); `docs/reference/compatibility.md` says
-  OpenSearch and Wazuh can be read (V2-DOCS-2); and `INSTALL.md` and `README.md` give 0.2.1 as
-  this source's version, the `docs/HANDOFF.md` line being fixed (V2-DOCS-3). V-CON-2 is the key
-  guide regions line above.
+- ☑ **The December Demo numbering test** (`test_demo_numbers_keep_each_cases_own_date`, Round 13;
+  `INT.md` section 17.9) failed in the last six days of each December, UTC, so CI's backend job
+  would have failed on it until 1 January 2027. DONE under SIGNOFF I46: `1798a715` pins the clock
+  around `enable_demo` in the test, a clock sweep found five more tests that assumed where today
+  falls and pinned the clock each reads (the hunt leads, two trial, the hunt run and the runbook
+  ledger retention tests), and both docs verifiers proved the test on every day from 20 December
+  to 20 January (`INT.md` section 18).
+- ☑ **Escape before the dialog takes it** (NP-FLAKE-V2R2-1): two `RunbookEditor` cases pressed
+  Escape on a dialog found outside act, the race `03d809ff` fixed in `appshell.search`. DONE under
+  SIGNOFF I52: both cases, `appshell.search` and a sweep's cases wait through the shared
+  `layerReady` test helper for the layer's inline `pointer-events: auto`, the two non-modal layers
+  open inside act, and the second round made seven state reads wait too (three Dashboards cases,
+  the runbook outline and three Overview cases; `FIX/AS-BUILT.md` section 11, `INT.md` section
+  18).
+- ☐ **The load envelope**, a test infrastructure item, not a product limitation (SIGNOFF I53;
+  `FIX/AS-BUILT.md` section 9): below about a fifth of a processor the Health case and the
+  drill-down's cases of about 0.6 s still fail; no CI runner or strict run has come near it. No
+  suite-wide change to Testing Library's query error, which would drop the page print from every
+  failed query.
+- ☐ **Open test items left after I52, for a ruling** (`INT.md` section 18.10): three Escape cases
+  of the I52 shape pass only in file order, two in `round12-message` ("retries a failed lookup"
+  and "quotes the clarified question") and one in `RuleLink.hosts` ("keeps a letter typed in the
+  rule sheet"; NP-POLISH-V2-1, wrap each find in `layerReady`); `CaseDetail.requested-tab` line
+  627 reads the "Loading the trace" status without waiting (NP-POLISH-V2-2); the Demo source test
+  pins C21 (Latency) to pass, which warns when a call takes more than 2 s of real time, so it can
+  fail under load (NP-DOCS-V2-2, `test_source_test_route.py`); and `Settings.demoSelection`'s
+  first one second wait timed out in 2 of 4 strict runs of an interrupted polish attempt under
+  heavy load and has passed in every strict run since.
+- ☑ **Copied verifier problems** (`INT.md` sections 3 and 17.9), each a sentence in the
+  documentation or a check's message: `docs/sources/pull.md` said the check's total matches the
+  source page's held-back count, which differs on a data stream two feeds read (V-INGEST-4); C8's
+  "Future-dated events counts" sentence (V-INGEST-5); two candidate promotion sentences on
+  `docs/operations/upgrades.md` named 0.2.1 (V2-DOCS-1); `docs/reference/compatibility.md` said
+  OpenSearch and Wazuh can be read (V2-DOCS-2); and `INSTALL.md` and `README.md` gave 0.2.1 as
+  this source's version (V2-DOCS-3). DONE under SIGNOFF I54, each in its own file with a guard or
+  pin; the README's first stage and the compatibility page's enrichment count were corrected on the
+  way (NP-DOCS-V1-2 in part, NP-DOCS-V1-3; `INT.md` sections 3 and 18). V-CON-2 is the key guide
+  regions line above.
+- ☐ **Documentation left after I54, for a ruling** (`INT.md` section 18.10): `DEPLOY.md` (line 64
+  and section 3.5), `docs/concepts/architecture.md` (stage 1) and `docs/ENVIRONMENT.md` (the pull
+  sources line) still say OpenSearch and the Wazuh indexer are read (the rest of NP-DOCS-V1-2; the
+  manifest guard reads only the README and the compatibility page); `INSTALL.md` Path D checks out
+  `v0.2.1` while its Console excerpt defaults `TLSOC_VERSION` to 0.2.2 (NP-DOCS-V2-1); and README
+  stage 5 says event clusters go on at risk 70 or more by default, which the Round 19 signal mode
+  superseded for feeds declared as Events (NP-DOCS-V2-3).
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
