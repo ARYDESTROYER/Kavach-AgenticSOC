@@ -77,8 +77,8 @@ All providers are called through the same usage/cost-ledger gateway. A provider 
 listed does not imply that every model name, region, or account feature has been
 certified; test the configured model from the Console/API.
 
-Agentic SOC registers 19 enrichment provider classes. Providers are selected by indicator
-kind, enablement, and key availability. Keyless services and Redis/in-memory cache
+Agentic SOC registers 38 built-in enrichment provider classes. Providers are selected by
+indicator kind, enablement, and key availability. Keyless services and Redis/in-memory cache
 fallbacks reduce setup requirements, but third-party service availability, rate limits,
 licensing, and response contracts remain external dependencies.
 

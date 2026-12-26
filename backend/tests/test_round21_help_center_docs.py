@@ -556,3 +556,21 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
         "| SIEM and log stores | Elasticsearch, OpenSearch, Wazuh indexer | Pull, read-only key |",
     ):
         assert _read_claims(fine) == [], fine
+
+
+# --------------------------------------------------------------------------- #
+# NP-DOCS-V1-3 (ruling I54): the enrichment provider count
+# --------------------------------------------------------------------------- #
+def test_the_compatibility_page_counts_the_built_in_enrichment_providers() -> None:
+    """``reference/compatibility.md`` gives the number of built-in enrichment provider classes
+    the registry registers (``enrichment/providers.BUILTIN_PROVIDERS``, each registered by
+    ``enrichment/registry``); it said 19, the count before Round 11's providers."""
+    from app.enrichment.providers import BUILTIN_PROVIDERS
+    from app.enrichment.registry import get_provider_registry
+
+    count = len(BUILTIN_PROVIDERS)
+    assert len({cls.name for cls in BUILTIN_PROVIDERS}) == count
+    assert {cls.name for cls in BUILTIN_PROVIDERS} <= set(get_provider_registry().names())
+    section = _flat(_section(_page(COMPATIBILITY), "## Models and enrichment"))
+    assert f"Agentic SOC registers {count} built-in enrichment provider classes." in section
+    assert re.findall(r"registers (\d+) (?:built-in )?enrichment provider", section) == [str(count)]
