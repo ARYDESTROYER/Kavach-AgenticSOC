@@ -375,7 +375,10 @@ the draft is edited, its change is carried into the draft, so a later Configurat
 undoes it. Straight after any save the page and the Sources list read the source the save
 returned until the list reload lands, so a second save in that window is not refused. The saved
 notice names the source by its saved name, and toasts stack above the save bar. The Sources
-list's row toggles and bulk actions send no revision.
+list's **Enabled** switches, a row's **Make primary** and the bulk **Turn on** and **Turn off**
+send the revision of each source as the list read it and are refused the same way: nothing is
+saved for that source, a notice names it and the list loads again; a bulk action counts those
+refusals apart from its failures and names one.
 
 | Action | Endpoint |
 |---|---|

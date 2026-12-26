@@ -40,6 +40,7 @@ import type {
   SetupStatus,
   SourceInstance,
 } from '@/lib/types';
+import type { SourceSaveRequest } from '@/lib/api-sources';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { properName } from '@/lib/proper-names';
@@ -61,7 +62,14 @@ import { headingOf, useReturnFocus } from '@/soc/hooks/useReturnFocus';
 import { prefetchChunks, retryingLoader } from '@/soc/lazy-retry';
 import { skipToTarget } from '@/soc/skip-link';
 
-import { canBePrimary, DEMO_MANAGED_REASON, PRIMARY_PULL_ONLY, primaryConfirmed } from './sources-primary';
+import {
+  canBePrimary,
+  changedElsewhere,
+  changedSentence,
+  DEMO_MANAGED_REASON,
+  PRIMARY_PULL_ONLY,
+  primaryConfirmed,
+} from './sources-primary';
 import type { RuntimeReviewStageProps } from './wizard/RuntimeReviewSteps';
 import { StepHeading } from './wizard/StepHeading';
 
@@ -1065,35 +1073,45 @@ function SourcesStep({
     setBusyId(source.id);
     setError(null);
     try {
-      // A failed write says the change was not applied; nothing was saved.
-      const saved = await api
-        .upsertSource({
-          id: source.id,
-          source_type: source.source_type,
-          display_name: source.display_name,
-          enabled: source.enabled,
-          is_primary: true,
-          ingest_mode: source.ingest_mode ?? null,
-          config: (source.config as Record<string, unknown>) || {},
-        })
-        .catch((nextError: unknown) => {
+      // Ruling I41: the write is built on the source as the list read it, so it sends that
+      // revision; a change someone else saved since is refused (409 `source_changed`) instead
+      // of written over.
+      const body: SourceSaveRequest = {
+        id: source.id,
+        source_type: source.source_type,
+        display_name: source.display_name,
+        enabled: source.enabled,
+        is_primary: true,
+        ingest_mode: source.ingest_mode ?? null,
+        config: (source.config as Record<string, unknown>) || {},
+        ...(source.updated_at ? { expected_updated_at: source.updated_at } : {}),
+      };
+      const name = source.display_name || properName(source.source_type);
+      let saved: Awaited<ReturnType<typeof api.upsertSource>> | null = null;
+      try {
+        saved = await api.upsertSource(body);
+      } catch (nextError) {
+        if (!changedElsewhere(nextError)) {
+          // A failed write says the change was not applied; nothing was saved.
           setError(nextError);
-          return null;
-        });
-      if (!saved) return;
+          return;
+        }
+        // Ruling I41 (NP-LIST-V1-3): nothing was saved. The Sources list's sentence names the
+        // source, and the list is read again below, so the row shows their change and the next
+        // Make primary is built on it. No error stays on the step asking for a reload already done.
+        toast.error(changedSentence(`${name} was not made the primary source`));
+      }
       // The server answers 200 even when it keeps the source non-primary (B46), so the
       // returned list decides what the toast says.
-      if (primaryConfirmed(saved, source.id)) {
-        toast.success(
-          `${source.display_name || properName(source.source_type)} is now the primary source`,
-        );
-      } else {
-        toast.warning(PRIMARY_PULL_ONLY);
+      if (saved) {
+        if (primaryConfirmed(saved, source.id)) toast.success(`${name} is now the primary source`);
+        else toast.warning(PRIMARY_PULL_ONLY);
       }
       try {
         await refreshList();
       } catch (nextError) {
-        // The write went through: say only that the list did not reload.
+        // The write went through, or was refused and saved nothing: say only that the list did
+        // not reload.
         setChangedListTitle('The list didn’t refresh');
         setChangedListError(nextError);
       }
