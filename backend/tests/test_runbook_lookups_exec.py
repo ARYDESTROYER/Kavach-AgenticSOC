@@ -398,7 +398,9 @@ async def test_an_unreadable_campaign_registry_is_an_error_never_no_campaigns(ap
 
 
 @pytest.mark.asyncio
-async def test_loading_the_case_events_counts_against_the_lookup_bound(app_state, monkeypatch) -> None:
+async def test_loading_the_case_events_counts_against_the_lookup_bound(
+    earlier_heap_frozen, app_state, monkeypatch,
+) -> None:
     monkeypatch.setattr(R, "LOOKUP_TIMEOUT_S", 0.6)
 
     async def slow_events(_state: Any, _case: Any) -> None:
@@ -513,7 +515,7 @@ async def test_past_the_queue_bound_a_runs_lookups_are_not_started(app_state, mo
     assert result.run is not None and calls == []
 
 
-def test_a_lookup_stranded_on_a_closed_loop_is_never_waited_for(monkeypatch) -> None:
+def test_a_lookup_stranded_on_a_closed_loop_is_never_waited_for(earlier_heap_frozen, monkeypatch) -> None:
     """I26: a background lookup whose event loop closed before it finished can never finish.
     It is dropped from the registry, so a later wait never sits out its whole timeout on it
     (one full run spent half an hour idle so), and a lookup of the running loop is still
