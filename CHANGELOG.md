@@ -27,8 +27,10 @@ their start time, carve-outs muted on every read and a feed's own rule fields in
 Compatibility changes: `PUT /api/settings` refuses a `runbooks.selection.mode` other than
 `rules` (`422`); a source cannot hold severity values and a severity ladder maximum together
 (`422 source_severity_map_invalid`); `POST /api/cases/{case_id}/runbooks` answers `409
-runbook_state` with the in-trial sentence for a runbook in trial with no published version; and
-abuse.ch lookups send nothing until the abuse.ch key is saved. No SQL migration, no new
+runbook_state` with the in-trial sentence for a runbook in trial with no published version;
+`POST /api/sources` answers `409 source_changed` (with an additive `removed: true`) for a save
+that carries a revision of a source no longer stored, where it created the source again before;
+and abuse.ch lookups send nothing until the abuse.ch key is saved. No SQL migration, no new
 key-value namespace, index or table; one additive property, `selection_facts`, joins the cases
 mapping extension on Elasticsearch.
 
@@ -223,21 +225,33 @@ mapping extension on Elasticsearch.
   offers **Clear**; nothing rewrites the stored pair. A severity value too large for a number
   answers `422`, never `500`.
 
-- **The source page's saves** (Round 21, integration rulings I19, I20, I30, I31, I34, I41; Round
-  19 behaviour). Straight after a save the page reads the source the save returned, so **Unsaved
-  changes**, the leave guard and the next save read it too, and the Sources list shows the saved
-  source before its reload lands. A Configuration save sends the revision its draft started
-  from, so a change someone else saved meanwhile is refused with the existing alert instead of
-  being overwritten; **Turn on**, **Turn off** and **Make primary** send the revision the page
-  reads, carry their change into an edited draft, and a refusal saves nothing, says so and
-  reloads. The Sources list's **Enabled** switches, **Make primary** from a row and the bulk
+- **The source page's saves** (Round 21, integration rulings I19, I20, I30, I31, I34, I41, I47 to
+  I50; Round 19 behaviour). Straight after a save the page reads the source the save returned, so
+  **Unsaved changes**, the leave guard and the next save read it too, and the Sources list shows
+  the saved source before its reload lands. A Configuration save sends the revision its draft
+  started from, so a change someone else saved meanwhile is refused with the existing alert
+  instead of being overwritten; **Turn on**, **Turn off** and **Make primary** send the revision
+  the page reads, carry their change into an edited draft, and a refusal saves nothing, says so
+  and reloads. The Sources list's **Enabled** switches, **Make primary** from a row and the bulk
   **Turn on** and **Turn off**, and the setup wizard's **Make primary**, send the revision of each
   source as the list read it and are refused the same way: nothing is saved for that source, a
   toast names it ("Someone changed this source after the list loaded, so nothing was saved") and
   the list reloads, and a bulk action counts those refusals apart from its failures and names one.
-  The saved toast names the source by its saved name, and toasts and the tour offer no longer
-  cover the save bar. A parse preview by source id whose draft changes the type reads the draft's
-  type.
+  **Make primary** gives the source it replaces a new revision, so a list or page save built on
+  the reading from before someone else's Make primary is refused too, and no longer makes the old
+  source primary again; the save's answer lists the sources it replaced with their new revisions
+  (an additive `demoted`), so the Sources list takes them at once from its own saves, the source
+  page's and its Add a source flow's, the setup wizard holds **Edit** until its own list read
+  lands, and the viewer's own next save of the replaced source is accepted. A save that sends a
+  revision for a source someone else removed is refused (`409 source_changed` with an additive
+  `removed: true`) and never creates it again, and every refusal notice says the source was
+  removed; a save without a revision still creates a source. The list puts each of its own saves
+  into the list, so **Make primary** confirmed after the row's own switch has saved is accepted,
+  even from a dialog opened before. The Add a source flow's **Save mappings** sends the revision
+  its own save returned, so a change someone else saved meanwhile is refused with the flow's
+  alert, which comes into view and takes focus. The saved toast names the source by its saved
+  name, and toasts and the tour offer no longer cover the save bar. A parse preview by source id
+  whose draft changes the type reads the draft's type.
 
 - **Push normalisation in one pass** (Round 21, integration ruling I2). Each pushed record
   becomes its event in one pass, so a large webhook, HEC or object store payload no longer holds
@@ -253,6 +267,16 @@ mapping extension on Elasticsearch.
   notification keys with spaces or special characters are read; a settings write that changes a
   source reaches its running receiver without a restart; the Test panel's bar no longer covers a
   focused row, and **Re-run this check** keeps focus.
+
+- **Documentation and messages** (Round 21, integration ruling I54). Freshness (C8) names
+  **Future-dated events** as a check. Two key guides open on one page name their picture regions
+  after their own guides. The Help Center says, for each feed, that the Future-dated events check
+  counts the same events as the source page's held-back count, and that on a data stream two feeds
+  read the page's total can be higher than the check's; the compatibility page says three pull
+  connectors are registered and only Elasticsearch is read, and counts 38 enrichment providers;
+  the README's first stage says the same of the pull connectors; the upgrade page's promotion
+  steps, the install guide and the README name 0.2.2 where they mean this source, with Path D's
+  Console excerpt matching the Compose file.
 
 ### Removed
 
