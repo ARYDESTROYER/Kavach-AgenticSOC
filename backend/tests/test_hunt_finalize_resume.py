@@ -17,7 +17,7 @@ from collections import Counter
 from typing import Any
 
 import pytest
-from hunt_run_support import day0, make_state, report
+from hunt_run_support import day0, make_state, purge_on_the_fire_date, report
 from test_hunt_run import _claimed_job
 
 from app.constants import JobStatus
@@ -32,6 +32,12 @@ STATUS = {"succeeded": JobStatus.SUCCEEDED, "partial": JobStatus.PARTIAL, "faile
 
 class _Crash(BaseException):
     """The process stops here: nothing in the handler or the runner catches it."""
+
+
+@pytest.fixture(autouse=True)
+def _purge_on_the_fire_date(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Ruling I46: the metrics months these cases read are the corpus's (December 2026).
+    purge_on_the_fire_date(monkeypatch)
 
 
 @pytest.fixture
