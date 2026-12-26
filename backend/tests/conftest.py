@@ -14,6 +14,8 @@ fails open on). A test that genuinely needs the network can opt out with
 from __future__ import annotations
 
 import socket
+import sys
+from typing import Any
 
 import pytest
 import pytest_asyncio
@@ -220,6 +222,73 @@ def _steady_source_test_deadlines(request: pytest.FixtureRequest, monkeypatch: p
     monkeypatch.setattr(source_test, "SLOW_CALL_S", STEADY_SOURCE_TEST_DEADLINE_S)
 
 
+#: Whether ``pytest_collection_finish`` froze the heap collection leaves, how many objects it
+#: froze, and whether a test of the file now running froze its earlier heap on top of it, so
+#: the end of the file collects that heap again (Round 21, I69).
+_SESSION_HEAP: dict[str, Any] = {"frozen": False, "count": 0, "refreeze": False}
+
+
+def pytest_collection_finish(session: pytest.Session) -> None:
+    """Freeze the heap collection leaves, once, before the first test (Round 21, I69).
+
+    Collection imports the app and every test module and builds every test item: about 1.2
+    million tracked objects that stay alive for the whole run, and every full garbage
+    collection walked them again while it held the process. Collected once and frozen
+    (``gc.freeze``), the collector skips them from then on; it still collects everything the
+    tests allocate. ``earlier_heap_frozen`` keeps this freeze (see there)."""
+    import gc
+
+    gc.collect()
+    gc.freeze()
+    _SESSION_HEAP.update(frozen=True, count=gc.get_freeze_count())
+
+
+def _refreeze_session_heap() -> None:
+    """Collect what the frozen heap holds that has died since, and freeze what lives (I69).
+
+    ``gc.unfreeze()`` releases every frozen object and the collector cannot release a part, so
+    while the session freeze is on ``earlier_heap_frozen`` leaves its own freeze in place. What
+    it froze and the test file then drops (its app objects, cycles once its fixtures are torn
+    down) is collected here, when the file ends: one full collection over the whole heap, and
+    what is still alive is frozen again."""
+    import gc
+
+    gc.unfreeze()
+    gc.collect()
+    gc.freeze()
+    _SESSION_HEAP["refreeze"] = False
+
+
+#: The product's per KV store registries (``app.stores.<name>._STORES``). Each maps a store
+#: weakly to a value that holds that store, so an entry never goes: in the suite every app the
+#: tests build left its KV store, and all the store holds, alive for the rest of the run (I69).
+_KV_STORE_REGISTRIES = (
+    "app.stores.chat_feedback", "app.stores.chat_starters", "app.stores.hunts", "app.stores.source_tests",
+)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _release_what_the_file_kept():
+    """Autouse, per test file: the module caches a file filled are let go when it ends (I69).
+
+    As the three corpus files release their own caches (``1f7d3990``), this lets go of the
+    product's caches that outlive the file that filled them: the per KV store registries above
+    and the Demo's computed hunt reports (``demo_hunts``, which hold the whole Demo they were
+    computed on until another Demo computes its own). Each is filled again on its next use. Set
+    up before a file's own module fixtures, so it runs after their teardown; then, if a test of
+    the file froze its earlier heap, that heap is collected again (``_refreeze_session_heap``)."""
+    yield
+    for name in _KV_STORE_REGISTRIES:
+        module = sys.modules.get(name)
+        if module is not None:
+            module._STORES.clear()  # noqa: SLF001 - a cache of the product, released between files
+    demo_hunts = sys.modules.get("app.engine.demo_hunts")
+    if demo_hunts is not None:
+        demo_hunts.reset()
+    if _SESSION_HEAP["refreeze"]:
+        _refreeze_session_heap()
+
+
 @pytest.fixture
 def earlier_heap_frozen():
     """A wall-clock bound pays for the collector over the test's own objects only (Round 21).
@@ -233,17 +302,25 @@ def earlier_heap_frozen():
     poller's stages (pull request 166, 26 December). The product never carries that heap. So
     this collects it once and freezes it (``gc.freeze``): the collector still runs during the
     test, over what the test allocates, as it does in the product, and never over the tests
-    before. Unfrozen afterwards, so that heap is collected again. Request it before the fixtures
-    whose objects the test measures (``app_state``), so they are not frozen with the earlier
-    heap."""
+    before. Request it before the fixtures whose objects the test measures (``app_state``), so
+    they are not frozen with the earlier heap.
+
+    Without the session freeze (``pytest_collection_finish``) it is unfrozen afterwards, so
+    that heap is collected again. With it, the earlier heap stays frozen until the test file
+    ends (I69): ``gc.unfreeze()`` would release the session's freeze too, and the collector
+    cannot release a part. What is frozen was alive after a full collection; what of it the
+    file drops later is collected when the file ends (``_release_what_the_file_kept``)."""
     import gc
 
     gc.collect()
     gc.freeze()
+    if _SESSION_HEAP["frozen"]:
+        _SESSION_HEAP["refreeze"] = True
     try:
         yield
     finally:
-        gc.unfreeze()
+        if not _SESSION_HEAP["frozen"]:
+            gc.unfreeze()
 
 
 @pytest.fixture(autouse=True)
