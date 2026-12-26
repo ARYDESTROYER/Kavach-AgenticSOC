@@ -876,3 +876,119 @@ clean. After that case's fix `npm run test:strict` passed three times in a row w
 stderr, 13,001 passed and 29 skipped in 1,081 files each time, in 696, 738 and 670 s. The 64
 changed test files pass 780 of 780 without a gate, `tsc --noEmit` and eslint over the two files
 changed in this round are clean, ruff and the documentation check pass, and the spine is untouched.
+
+## 10. CI timing failures on 26 December
+
+Track `r21/p6-ci`, from `a16f8992`. The backend job of pull request 166 on `a16f8992` failed two
+cases: `test_poller_volume.py::test_a_100000_an_hour_tick_stays_inside_its_bounds` read tick 2 at
+8.38 s against its 8 s bound, with 2.95 s in its printed stages, and
+`test_source_test_checks.py::test_d9_each_index_privilege_stops[manage_data_stream_lifecycle]` read
+C4 `skipped` instead of `fail`. One product change (the cross-source stage below); every other
+change is in a test or `conftest.py`.
+
+**The cause: full garbage collections over the session heap.** The suite runs in one process, and
+each full collection walks every tracked object while it holds the process, so every event loop
+and every bound on the clock stops with it. A full run here in the CI order, on `a16f8992` with a
+scratch plugin that logs each collection with the running test and the heap every 500 tests (four
+shared processors, other agents' runs beside it, 3,975 s), measured:
+
+| Tests run | Tracked objects | Full collections in the stretch, median and longest |
+|---|---|---|
+| 500 | 1.21 million | 0.94 s, 1.31 s |
+| 3,000 | 1.57 million | 1.77 s, 2.14 s |
+| 7,500 | 2.47 million | 3.53 s, 4.28 s |
+| 8,000 | 5.27 million | 5.09 s, 6.73 s |
+| 9,500 to 19,000 | 5.9 to 7.2 million | 4.6 to 10.2 s, up to 12.2 s |
+
+274 full collections ran during tests, 1,030 s in all (26 percent of the run); 117 took 4 s or
+more and 48 took 6 s or more. One of 6.55 s (1,123,071 objects collected) landed inside the poller
+volume case: tick 1 read 8.85 s with 2.1 s in its stages, the pause again outside them (the bound
+for tick 1 is 15 s, so the case passed there; on CI the pause fell in tick 2). Around the source
+test files (97 percent of the run) collections took 7.8 s; in this run none fell inside a group of
+`test_source_test_checks.py`, but one did in `test_demo_event_logs.py::test_size_and_build_time`,
+which failed: a 3.79 s collection inside the Demo corpus build, which read 4.01 s against 3 s. The
+run's two other failures were the sandbox's AWS variables (`test_round3_wave2b_config.py`).
+
+The step at 8,000 tests is three test files that keep their evaluation corpora in module-level
+caches, which outlive their files. After a full collection at each file's end, measured alone:
+`test_hunt_corpus.py` (its `@cache` corpus builder) left 2,470,831 more tracked objects alive,
+`test_hunt_scenarios_contract.py` (`lru_cache` of the loaded corpus) 675,632 and
+`test_investigator_logs_corpus.py` (`@cache` of its corpus) 643,696; together a full collection
+right after them took 4.36 s, with 4.13 million objects, where it takes 0.33 s with 632,000. They
+sit at 41 to 45 percent of the run, before both failing cases.
+
+Ruled out: the poller volume case wires no event funnel, so nothing waits there; of a tick's work
+outside the five stages, the cross-source pass took 0.15 to 0.51 s a tick, the poll audit row 0.06
+to 0.08 s in tick 1 and nothing later, and the cursor saves under 1 ms, with no sleep, name lookup,
+timeout or blocking call among them. In a short session that held the same 4.1 million objects,
+the case's ticks spent 0.02 to 0.03 s in collections and none was full, so the pause is not the
+poller's own: it falls wherever the session's pending survivors cross the collector's threshold.
+Each identity read on the in-memory fake completes in its first step, so `asyncio.wait_for` cannot
+time it out across a pause; only the deadline check before the next read can, which is what
+skipped C4.
+
+**What changed.**
+
+- `conftest.py` `_steady_source_test_deadlines` (autouse; commit `6a1f7bc7`): `GROUP_DEADLINE_S`
+  (every group), `CALL_TIMEOUT_S`, `POSTURE_DEADLINE_S` and `SLOW_CALL_S` read 30 s in the suite,
+  as `_steady_starter_budgets` does for the chat starters. It is in `conftest.py` because the key
+  check runs on every save of an Elasticsearch, OpenSearch or Wazuh source with a key, in any file.
+  A test that sets its own bound keeps it (`test_stalled_cluster_hits_the_deadline` and the route
+  file's deadline case keep 0.2 s and 0.1 s), and `test_c21_bands`, which reads the real bands, opts
+  out with the new marker `real_source_test_deadlines`. Before: with the first identity read
+  blocking the process for 4.2 s, as a collection does, the 14 D9 index privilege cases failed 14
+  of 14 with `assert ('skipped' == 'fail'`, as on CI; with one 6.5 s block in each test's first
+  fake read over the 13 files that run the groups or the key check, 62 failed and 294 passed.
+  After: 14 of 14 pass, and with the same 108 blocks 354 pass and 2 fail, both by design: the
+  deadline case keeps its own 0.2 s, and the five feed case bounds its own run's time (next item).
+- `conftest.py` `earlier_heap_frozen` (commits `02264ea8`, `4b977f48`): collects the session heap
+  once and freezes it (`gc.freeze`) before the test's own fixtures, and unfreezes it afterwards.
+  The collector still runs during the test, over what the test allocates, as in the product. Used
+  by the poller volume cases (their 15 s and 8 s bounds unchanged), `test_five_feed_run_is_fast`
+  (3 s, the sources SPEC's acceptance 6) and `test_size_and_build_time` (3 s). Before, with
+  10,000,000 lists held and full collections forced at the point CI's pause fell: the old poller
+  case read tick 2 at 10.49 s (four collections of 1.80 to 2.10 s in the cross-source pass) and
+  failed `assert 10.486546461004764 <= 8.0`; the five feed run read 3.19 s and the Demo build
+  3.13 s (three collections of about 1 s each), both failing `< 3.0`. After, the same collections
+  take 0.0 to 0.06 s: tick 2 reads 3.81 s, and both 3 s cases pass.
+- `engine/poller.py` (commit `c94476bd`, the product change): `stats["stage_ms"]` gains a sixth
+  stage, `cross_source`, so a tick's stages account for its time (tick 2 here: 2.13 s, stages
+  2.13 s, `cross_source` 229.4 ms). It was the one pass of a tick with clusters that no stage
+  measured, which is why CI's pause read as time "outside the stages". It is not slow: it reads the
+  open case for each of the tick's 500 clusters and one page of 200 recent cases, in memory on the
+  fake. Nothing but the volume case reads `stage_ms`; SPEC 4.6 of the Round 19 events routing
+  package names five stages. Its commit message says the CI pauses landed in this pass; measured,
+  they landed outside the five stages, and this pass is the only part of that work that allocates
+  much.
+- The three corpus files (commit `1f7d3990`): a module-scoped autouse fixture clears each cache
+  when its file ends, so each corpus is still built once for its file. After: they leave 2,617, 312
+  and 284,582 objects (the last is the app modules that file's lane imports first when it runs
+  alone: weak references, builtin methods, functions). With `test_hunt_config.py` and the poller
+  volume file, 214 passed and 1 skipped both ways, in 164 s after and 171 s before. Only references
+  are dropped.
+
+**The full run after.** The whole suite on the head, in the CI order with the same probe and the
+proxy and AWS variables unset: 19,016 passed and 42 skipped, none failed, in 3,268 s. From 9,500
+tests on the heap held 2.4 to 3.0 million objects instead of 5.9 to 7.2 million. Full collections
+during tests: 385 instead of 274 (a smaller heap reaches the collector's threshold sooner), median
+1.76 s instead of 3.34 s, longest 4.71 s instead of 12.2 s, 3 of 4 s or more instead of 117 and
+none of 6 s or more instead of 48. Their total, 735 s against 1,030 s, and the run's, 3,268 s
+against 3,975 s, come from two runs on a shared machine under different loads, so they are not a
+controlled comparison. In the poller volume case the only full collection was the fixture's own,
+in setup (1.66 s); tick 2 read 2.25 s with its stages 2.24 s.
+
+**What is left.** Other tests bound their own wall time at a few seconds and keep the same
+exposure: among them `test_chat_tools_round12_final.py` (2 s), `test_filter_grammar_compile.py`
+(0.5 s), `test_marker_normaliser.py` (2 and 3 s), `test_round16_xfdemo.py` (3 to 10 s),
+`test_round21_tour_prefs.py` (0.5 s), `test_round3_wave2b_netguard.py` (0.5 and 2 s),
+`test_routes_health.py` (3.5 s), `test_runbook_lookup_binding.py` (0.2 s),
+`test_runbook_lookups_exec.py` (2.5 s) and `test_runbook_model.py` (3 s); each can take
+`earlier_heap_frozen` the same way. `test_stalled_cluster_hits_the_deadline` needs its first search
+to start within 0.2 s of the group's start, so a pause in that window of a few milliseconds would
+leave no read to time out. In the product, the receiver self check (`engine/receiver_test.py`,
+UDP) waits 1 s for its own datagram and tests the deadline before it looks, so a pause of over a
+second right after the send reads as not received even when the datagram arrived. Two suite-wide
+measures are proposed, not made: a `gc.freeze()` after collection in `conftest.py` would take the
+1.2 million objects collection leaves out of every later full collection, two fifths to a half of
+each pause on the head; and the rest of the growth, 1.2 to 2.5 million objects by 7,500 tests, is
+not yet traced to its files. Neither has been measured over a full run.
