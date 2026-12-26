@@ -1598,7 +1598,7 @@ changes: pages, the guards beside them, and one proof.
 **I59, the rest of NP-DOCS-V1-2 (`0658ecb2`).** The connector manifests mark OpenSearch and the
 Wazuh indexer `read_support` `not_yet` (`connectors/opensearch.py`, `connectors/wazuh.py`): they
 are registered and save, and this backend cannot read them yet. A grep of every root guide and
-documentation page found 20 sentences on 13 pages that said they are read, polled, searched or
+documentation page found 20 sentences on 12 pages that said they are read, polled, searched or
 listed as working pull sources, and each now says the Elasticsearch connector is read and
 OpenSearch and Wazuh indexer sources can be saved but are not read yet:
 
@@ -1623,8 +1623,9 @@ connectors were built; `AGENTS.md` sections 1 and 4, which name the connectors a
 and sentences that name the three only as configuration targets (the heading of `DEPLOY.md` section
 3.5, its prerequisites line, the USAGE configuration bullet, the OCSF mapper line). The heading of
 the 0.2.1 limitation "Sources other than Elasticsearch, OpenSearch and Wazuh match an entity in
-their newest events" keeps its anchor; its body now says OpenSearch and Wazuh indexer sources are
-not read at all yet, with a link to that limitation.
+their newest events" kept its anchor in this first round (the second round retitled it, below); its
+body now says OpenSearch and Wazuh indexer sources are not read at all yet, with a link to that
+limitation.
 
 The guard in `test_round21_help_center_docs.py` read the README and the compatibility page; it now
 reads every root guide and every documentation page an operator reads for this release (97 pages:
@@ -1689,7 +1690,8 @@ Two tests read stages 5 and 10, the floor, the share and the default mode from t
 six signal phrases against `constants.ROUTING_SIGNALS`; both fail with the base README.
 
 **Seen and left for a ruling.** `docs/RUNBOOK.md` line 35 says `es_connected` is true "iff a pull
-log source (Elasticsearch/OpenSearch/Wazuh) is reachable"; on `/api/health` it is the alias of
+log source (Elasticsearch/OpenSearch/Wazuh) is reachable" (fixed in the second round, below); on
+`/api/health` it is the alias of
 `state_store_connected` (`api/routes.py`, `HealthResponse`), and on `/api/setup/status` it pings the
 deployment's own Elasticsearch client, never a saved source. The manifest descriptions of
 `connectors/opensearch.py` ("Poll a read-only OpenSearch index pattern on a durable cursor") and
@@ -1703,3 +1705,86 @@ code, outside this track's files.
 `build_app_knowledge.py --check` reports the corpus stale for 12 chunks, all from this track's
 pages, as expected: the merge step regenerates it. Ruff is clean, the spine diff against `dfbcd6bf`
 is empty, and no Console file changed.
+
+**The verifier's problems (second round).** The docs verifier marked I60, I61 and I62 fixed and
+I59 partly fixed, and found six new minor problems, NP-DOCS-V3-1 to
+NP-DOCS-V3-6. All six are fixed on `r21/p7-docs` from `326739dc`, each with a test that fails on the
+first round's pages; no product code changed.
+
+* I59 and NP-DOCS-V3-1 (`624eccab`): `docs/INGESTION.md` listed OpenSearch and Wazuh as built pull
+  connectors ("We poll a search/query API on a durable cursor ... **Built (3):** Elasticsearch,
+  OpenSearch, Wazuh", and "Built, all 3 pull connectors") with nothing saying they are not read;
+  both lists now say this backend reads Elasticsearch and that OpenSearch and the Wazuh indexer
+  are registered and save but cannot be read yet (`read_support` `not_yet`).
+  `docs/sources/pull.md` named the three and said in the next sentence "Agentic SOC polls each
+  enabled source"; it polls each enabled Elasticsearch source, and OpenSearch and Wazuh indexer
+  sources save but cannot be read yet. The 0.2.1 limitation heading is now "Sources other than
+  Elasticsearch match an entity in their newest events"; its anchor changes, and only the
+  generated knowledge corpus linked to it, which the merge step regenerates.
+* NP-DOCS-V3-2 (`624eccab`): the guard was fitted to the old sentences. It now also reads the verbs
+  searches, queries and browses (and search, query or browse after "we", "it", "they", "can", "to"
+  or "will"), never the nouns; "works out of the box"; a list that opens "pull sources:" (not the
+  USAGE configuration step "Pull sources (Elasticsearch / OpenSearch / Wazuh): supply the cluster
+  URL"); the connectors "built" (not "built-in"); the sources a limitation is "other than"; and the
+  source type ids `opensearch` and `wazuh`. A paragraph pass reads each prose paragraph, list
+  item, table row and fenced block, and flags two neighbouring sentences when one names a not-yet
+  connector and the pair has a read verb or a list shape, unless the paragraph says it is not
+  read. Read whole, paragraphs matched passages that make no claim (Wazuh rule levels, an
+  OpenSearch administrator in the credential advice, a Demo paragraph whose suggestions are "built
+  from" the demo cases), so the pass reads pairs, takes the name from one sentence of the pair, and
+  an administrator account, the Wazuh dashboard or Manager and Wazuh rule levels name another part
+  of the product, not its connector. Of the twelve new claims in the shape case, the
+  first round's guard flagged one ("are polled"). The scan reads 99 pages: on the base pages
+  (`59904823`) it flags 25 sentences on 14 pages (the first round's 20 on 12, the two
+  `INGESTION.md` lists, `pull.md`'s pair, the limitation heading and the `SECURITY.md` diagram
+  line), on the first round's head (`326739dc`) 5 on 4 pages, the page test failing first on
+  `SECURITY.md`, and at this head none.
+* NP-DOCS-V3-3 (`624eccab` and this note): the first round rewrote 20 sentences on 12 pages, not
+  13: `DEPLOY.md`, `docs/ENVIRONMENT.md`, `docs/concepts/architecture.md` and nine others
+  (`TROUBLESHOOTING.md`, `USAGE.md`, `analyst/chat.md`, `analyst/logs-search.md`,
+  `operations/deployment.md`, `reference/api.md`, `releases/known-limitations.md`,
+  `sources/index.md` and `sources/pull.md`). The section above and the page test's docstring say
+  so; the first round's commit message and Journal entry said 13 and are not amended, so the
+  entry the integrator appends should say 12.
+* NP-DOCS-V3-4 (`1de1e712`): `docs/RUNBOOK.md`'s health table and `docs/TROUBLESHOOTING.md`'s note
+  said `es_connected` is true when an Elasticsearch, OpenSearch or Wazuh pull source is reachable,
+  `false` being benign without one, and that `store_type` is always the log-surface client's class.
+  On `GET /api/health`, `es_connected` is the alias of `state_store_connected`
+  (`api/routes.HealthResponse`), the selected state backend's write probe, so `false` is never
+  expected on a healthy stack, and `store_type` names the state store (`PostgresStateStore`,
+  `SQLiteStateStore`, or the Elasticsearch client on an Elasticsearch state backend, from
+  `_state_store_probe`); `GET /api/setup/status` has a field of the same name that pings the
+  deployment's own Elasticsearch connection, never a saved source. Both pages now say so, as
+  `DEPLOY.md` does. A test reads the description and the probe's names, shows a SQLite store
+  passing its probe while setup status reads `es_connected` false, and holds both pages to them;
+  it fails on each first round page on its own.
+* NP-DOCS-V3-5 (`624eccab`): `SECURITY.md`'s trust boundary diagram listed "pull: ES/OpenSearch/
+  Wazuh" under the read-only log sources; it lists Elasticsearch alone, and the guard reads
+  `SECURITY.md` and `CONTRIBUTING.md` (which names the connector files only) beside the other root
+  guides. The comment in `deploy/docker-compose.agnostic.yml` (lines 15 to 16, "Pull sources today:
+  Elasticsearch / OpenSearch / Wazuh") says what I59 fixed in `docs/ENVIRONMENT.md`, but the
+  file's bytes are frozen by `deploy/update-base-v1.sha256`, which `scripts/check_version.py`
+  checks, so it stays until the next updater base protocol: a known residual for the records.
+* NP-DOCS-V3-6 (`7b0d8346`): `INSTALL.md` said this backend reads Elasticsearch only "in 0.2.1"
+  four times (the environment table, the connector step, section 7 step 1 and the restart row),
+  and its connector step said that in 0.2.1 the OpenSearch and Wazuh indexer cards read **Not read
+  by this backend yet**, a card that first shipped in 0.2.2. The four say this backend reads
+  Elasticsearch only with no version, and the connector step says that since 0.2.2 their cards
+  say so. The version guard of V2-DOCS-3 holds "in X this backend reads" and "this backend reads
+  (Elasticsearch only) in X" to `VERSION` on every page it scans (four offenders on the first
+  round's `INSTALL.md`), and a test reads the connector step against the Console's
+  `NOT_READ_YET_TITLE` and the release the known limitation gives.
+
+Seen and left: `SECURITY.md`'s diagram also says "Enrich: 19 providers", where the registry holds
+38 (`enrichment/providers.BUILTIN_PROVIDERS`, as the compatibility page says since NP-DOCS-V1-3);
+it is not a read claim and no ruling covers it. The OpenSearch and Wazuh manifest descriptions in
+`connectors/opensearch.py` and `connectors/wazuh.py` still describe a read, as the first round
+found; they are code.
+
+**Checks (second round).** The track's 40 test files (the docs and version files, the help center
+guards, the health tests and every file that reads a page this track changed) pass 1,340, with 7
+skipped; `test_round21_help_center_docs.py` passes 27 and `test_release_version_guards.py` 129.
+`check_docs.py` passes (103 public pages). `build_app_knowledge.py --check` reports the corpus
+stale (12 chunks changed, and the limitation's chunk under its new anchor), all from this track's
+pages, as expected before the merge step regenerates it. Ruff is clean, the spine diff against
+`dfbcd6bf` is empty, and no Console file changed.
