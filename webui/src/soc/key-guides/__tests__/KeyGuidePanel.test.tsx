@@ -1,8 +1,11 @@
 /**
  * Round 21 (KGD SPEC 5.9.2, 11.3): the guide panel on the generated guide data.
  */
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { axe, toHaveNoViolations } from 'jest-axe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+expect.extend(toHaveNoViolations);
 
 const theme = vi.hoisted(() => ({ isDark: false }));
 vi.mock('@/soc/theme', () => ({ useTheme: () => ({ isDark: theme.isDark }) }));
@@ -19,6 +22,7 @@ vi.mock('@/lib/clipboard', () => ({
 }));
 
 import KeyGuidePanel, { checkedOnText, guideById, pictureCaption } from '../KeyGuidePanel';
+import { KeyGuideTrigger } from '../KeyGuideTrigger';
 
 /**
  * A ResizeObserver that reports `width` as the content box of the guide panel and, when
@@ -293,6 +297,32 @@ describe('KeyGuidePanel', () => {
     render(<KeyGuidePanel guideId="virustotal-key" />);
     fireEvent.click(screen.getByRole('button', { name: 'Enlarge' }));
     expect(fetchSpy.mock.calls.filter(([url]) => String(url).includes('/api'))).toEqual([]);
+  });
+
+  // V-CON-2 (I54): the Demo Elasticsearch source's Configuration tab opens both of its guides
+  // at once. Each picture viewer is named after its own guide, so the two are two landmarks of
+  // two names; axe's landmark-unique is a best practice rule the WCAG sets leave out, so it is
+  // run by name.
+  it('names each picture viewer after its guide, so two open guides are two landmarks of two names', async () => {
+    observeWidth(608);
+    const { container } = render(
+      <main>
+        <KeyGuideTrigger surface="source" id="elasticsearch" field="es_url" />
+        <KeyGuideTrigger surface="source" id="elasticsearch" field="es_api_key" />
+      </main>,
+    );
+    for (const trigger of screen.getAllByRole('button', { name: 'Where do I find this?' })) fireEvent.click(trigger);
+    await waitFor(() => expect(screen.getAllByTestId('key-guide-viewer')).toHaveLength(2));
+    const results = await act(() => axe(container, { runOnly: { type: 'rule', values: ['landmark-unique'] } }));
+    expect(results).toHaveNoViolations();
+    expect(screen.getByRole('region', { name: 'Pictures, Find your Elastic Cloud endpoint' })).toHaveAttribute(
+      'data-testid',
+      'key-guide-viewer',
+    );
+    expect(screen.getByRole('region', { name: 'Pictures, Create a read-only Elasticsearch API key' })).toHaveAttribute(
+      'data-testid',
+      'key-guide-viewer',
+    );
   });
 
   it('leads a caption with its step unless the title names it', () => {
