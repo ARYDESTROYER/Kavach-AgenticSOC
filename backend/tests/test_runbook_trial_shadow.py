@@ -423,8 +423,14 @@ async def test_a_lower_ranked_trial_samples_a_case_the_first_trial_skipped(app_s
     """Review finding: a later trial loses the case only to a trial that sampled it, not
     to one that skipped it (here at its own daily cap)."""
     await _settled(app_state)
-    first = await _trial(app_state, runbook_id="op-trial-a", started_at="2026-11-01T00:00:00Z")
-    second = await _trial(app_state, runbook_id="op-trial-b", started_at="2026-11-02T00:00:00Z")
+    # Ruling I46: the two trials start a day apart (the earlier ranks first), counted back from
+    # now. Fixed dates ran into the trials' 90-day limit (``max_days``), which ended sampling
+    # from 30 January 2027 and failed this case.
+    now = datetime.now(timezone.utc)
+    first = await _trial(app_state, runbook_id="op-trial-a",
+                         started_at=(now - timedelta(days=2)).isoformat().replace("+00:00", "Z"))
+    second = await _trial(app_state, runbook_id="op-trial-b",
+                          started_at=(now - timedelta(days=1)).isoformat().replace("+00:00", "Z"))
     day = SH._day(SH._now(), app_state.prefs)
 
     def full(doc):
