@@ -85,7 +85,8 @@ describe('ReleaseUpdatesSection', () => {
     expect(
       await screen.findByRole('heading', { name: 'Observed revisions' }),
     ).toBeVisible();
-    expect(screen.getByText('Repository, branch, or VERSION file was not found.')).toBeVisible();
+    // I57: the heading draws before the observation read lands, so its first line is waited for.
+    expect(await screen.findByText('Repository, branch, or VERSION file was not found.')).toBeVisible();
     expect(screen.getByText('0.1.1')).toBeVisible();
     expect(screen.getByText(/Discovery is not deployment/i)).toBeVisible();
     expect(screen.getByText(/same-origin Console manifest exactly matches/i)).toBeVisible();

@@ -194,7 +194,9 @@ describe('focus when a Summary sheet closes', () => {
 describe('one right-edge sheet at a time', () => {
   it('"View record" closes an open review sheet', async () => {
     await renderCase();
-    fireEvent.click(screen.getByRole('button', { name: 'Start review' }));
+    // I57: Start review draws once the case's review state is read, after the Summary; the click
+    // waits for the button it presses.
+    fireEvent.click(await screen.findByRole('button', { name: 'Start review' }));
     await screen.findByRole('dialog', { name: 'Review this auto-close' });
     fireEvent.click(screen.getByTestId('summary-view-record'));
     await screen.findByRole('dialog', { name: 'Decision record' });

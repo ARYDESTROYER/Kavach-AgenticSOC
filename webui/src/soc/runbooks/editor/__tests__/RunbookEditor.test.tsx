@@ -158,6 +158,17 @@ async function letAnnouncerSpeak() {
   });
 }
 
+/**
+ * I57: while it loads, the editor already draws a "Runbook" heading beside its "Loading the
+ * editor" status, so a wait for the page heading alone can end before the runbook it reads has
+ * drawn (it does when a case runs alone, the first in its file). This waits for the loading
+ * status to go, then returns the loaded page's heading.
+ */
+async function loadedHeading(): Promise<HTMLElement> {
+  await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading the editor' })).toBeNull());
+  return screen.findByRole('heading', { level: 1 });
+}
+
 // I35: the Trial view is a lazy chunk. Load it once before the file, so a case's first render never
 // waits on a cold chunk that finishes loading after the case has ended, outside act.
 beforeAll(async () => {
@@ -268,7 +279,7 @@ describe('saving and publishing', () => {
   it('treats an unchanged revision after Save as success', async () => {
     mocks.saveRunbookDraft.mockResolvedValue(makeDetail());
     renderEditor();
-    await screen.findByRole('heading', { level: 1 });
+    await loadedHeading();
     fireEvent.click(screen.getByRole('treeitem', { name: /Runbook details/ }));
     fireEvent.change(screen.getByLabelText(/^Summary/), { target: { value: 'Different summary' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
@@ -663,7 +674,7 @@ describe('history', () => {
     mocks.getRunbookDetail.mockResolvedValue(detail);
     mocks.getRunbookVersion.mockImplementation(async (_id: string, n: number) => (n === 1 ? v1 : v2));
     renderEditor();
-    await screen.findByRole('heading', { level: 1 });
+    await loadedHeading();
     fireEvent.click(screen.getByRole('treeitem', { name: /Runbook details/ }));
     fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: 'An unsaved title' } });
     fireEvent.click(screen.getByRole('button', { name: 'History' }));
@@ -700,7 +711,7 @@ describe('history', () => {
 describe('copy', () => {
   it('uses no em dash and never the retired word', async () => {
     const { container } = renderEditor();
-    await screen.findByRole('heading', { level: 1 });
+    await loadedHeading();
     await act(async () => {
       fireEvent.click(screen.getByRole('radio', { name: 'Preview as analyst' }));
     });
@@ -744,7 +755,7 @@ describe('edits made while a write runs', () => {
       makeDetail({ revision: 8, draft: makeVersion(2, 'draft', body.definition) }),
     );
     renderEditor();
-    await screen.findByRole('heading', { level: 1 });
+    await loadedHeading();
     fireEvent.click(screen.getByRole('treeitem', { name: /Runbook details/ }));
     fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: 'Password spray and brute force' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
@@ -754,7 +765,7 @@ describe('edits made while a write runs', () => {
   it('holds Mark reviewed, Retire and Send back while there are unsaved changes, and says why', async () => {
     mocks.getRunbookDetail.mockResolvedValue(publishedOnly().detail);
     renderEditor();
-    await screen.findByRole('heading', { level: 1 });
+    await loadedHeading();
     fireEvent.click(screen.getByRole('treeitem', { name: /Runbook details/ }));
     fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: 'An unsaved title' } });
     const more = screen.getByRole('button', { name: 'More actions' });
@@ -769,7 +780,7 @@ describe('edits made while a write runs', () => {
 
 describe('discarding a draft', () => {
   async function confirmDiscard() {
-    await screen.findByRole('heading', { level: 1 });
+    await loadedHeading();
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
     fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Discard draft' }));
     const dialog = await screen.findByRole('alertdialog');
@@ -1009,7 +1020,7 @@ describe('focus', () => {
       new ApiError(409, 'Stale.', { detail: { code: 'runbook_conflict', message: 'Stale.', latest } }),
     );
     renderEditor();
-    await screen.findByRole('heading', { level: 1 });
+    await loadedHeading();
     fireEvent.click(screen.getByRole('treeitem', { name: /Runbook details/ }));
     fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: 'My local edit' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
@@ -1051,7 +1062,7 @@ describe('the case links in the match results', () => {
         </TooltipProvider>
       </RouterProvider>,
     );
-    await screen.findByRole('heading', { level: 1 });
+    await loadedHeading();
     fireEvent.click(screen.getByRole('treeitem', { name: /Runbook details/ }));
     fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: 'An unsaved title' } });
     fireEvent.click(await screen.findByRole('button', { name: /Gets it 1/ }, { timeout: 3000 }));
@@ -1158,7 +1169,7 @@ function conflictError(latest: RunbookDetail | null) {
 }
 
 async function editTitle(value: string) {
-  await screen.findByRole('heading', { level: 1 });
+  await loadedHeading();
   fireEvent.click(screen.getByRole('treeitem', { name: /Runbook details/ }));
   fireEvent.change(screen.getByLabelText(/^Title/), { target: { value } });
 }
@@ -1228,7 +1239,7 @@ describe('a retired runbook (wrb-02)', () => {
     mocks.getRunbookDetail.mockResolvedValue(publishedOnly().detail);
     mocks.retireRunbook.mockResolvedValue(retiredDetail());
     renderEditor({}, { toaster: true });
-    await screen.findByRole('heading', { level: 1 });
+    await loadedHeading();
     const more = screen.getByRole('button', { name: 'More actions' });
     act(() => more.focus());
     fireEvent.keyDown(more, { key: 'Enter' });
@@ -1248,7 +1259,7 @@ describe('a retired runbook (wrb-02)', () => {
     mocks.retireRunbook.mockResolvedValue(withoutRetired);
     mocks.getRunbookVersion.mockRejectedValueOnce(new ApiError(503, 'Unavailable.', {}));
     renderEditor({}, { toaster: true });
-    await screen.findByRole('heading', { level: 1 });
+    await loadedHeading();
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
     fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Retire' }));
     expect(await screen.findByText('Retired. It no longer matches new cases.')).toBeInTheDocument();
@@ -1427,7 +1438,7 @@ describe('page layout and focus after a write', () => {
     mocks.retireRunbook.mockResolvedValue(retiredDetail());
     mocks.markRunbookReviewed.mockResolvedValue(publishedOnly().detail);
     renderEditor({}, { toaster: true });
-    await screen.findByRole('heading', { level: 1 });
+    await loadedHeading();
     const landed: string[] = [];
     const onFocus = (event: FocusEvent) => landed.push((event.target as HTMLElement).tagName);
     document.addEventListener('focusin', onFocus);
@@ -1457,7 +1468,7 @@ describe('page layout and focus after a write', () => {
     mocks.getRunbookDetail.mockResolvedValue(inReview);
     mocks.rejectRunbook.mockRejectedValueOnce(new ApiError(503, 'The runbook store is unavailable.', {}));
     renderEditor({}, { toaster: true });
-    await screen.findByRole('heading', { level: 1 });
+    await loadedHeading();
     const more = screen.getByRole('button', { name: 'More actions' });
     act(() => more.focus());
     fireEvent.keyDown(more, { key: 'Enter' });
@@ -2265,7 +2276,7 @@ describe('Round 19: the Trial view sub-views', () => {
     mocks.grants = new Set(DEFAULT_GRANTS.filter((g) => g !== 'cases:read'));
     mocks.getRunbookDetail.mockResolvedValue(running());
     renderEditor();
-    await screen.findByRole('heading', { level: 1 });
+    await loadedHeading();
     expect(screen.getByRole('radio', { name: 'Trial' })).toHaveAttribute('aria-checked', 'false');
     expect(mocks.getRunbookTrialTelemetry).not.toHaveBeenCalled();
   });

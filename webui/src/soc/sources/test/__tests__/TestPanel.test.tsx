@@ -86,7 +86,9 @@ describe('TestPanel', () => {
     expect([...ids][0]).toMatch(/^[0-9a-f]{32}$/);
     expect(runMock.mock.calls[0][0]).toMatchObject({ source_id: 'es-1', check: null });
     expect(await screen.findByText('Ready')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Test finished: 21 passed, 0 warnings, 0 failed.');
+    // I57: the panel sets its announcement in an effect after the last group draws, so the read
+    // waits for the announcement itself.
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Test finished: 21 passed, 0 warnings, 0 failed.'));
     await waitFor(() => expect(onStored).toHaveBeenCalled());
     // Group headings (h2 on the page) and the status in words.
     expect(screen.getByRole('heading', { level: 2, name: 'Identity and privileges' })).toBeInTheDocument();
@@ -107,7 +109,8 @@ describe('TestPanel', () => {
     expect(runMock).toHaveBeenCalledTimes(2);
     // The first failure opened, scrolled into view once and was said politely.
     await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole('status')).toHaveTextContent('Identity failed: This credential is the elastic superuser.');
+    // I57: the announcement is set in the effect that scrolls, and draws on the render after it.
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Identity failed: This credential is the elastic superuser.'));
     expect(screen.getByRole('button', { name: /Identity/ })).toHaveAttribute('aria-expanded', 'true');
   });
 

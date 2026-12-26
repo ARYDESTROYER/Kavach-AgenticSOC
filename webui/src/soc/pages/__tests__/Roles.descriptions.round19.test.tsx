@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 
 const { apiGetMock } = vi.hoisted(() => ({ apiGetMock: vi.fn() }));
 
@@ -70,6 +70,18 @@ function renderRoles(modified: string[]) {
 
 beforeEach(() => apiGetMock.mockReset());
 
+/**
+ * I57: the roles table draws its loading rows before the roles read lands, so a case that
+ * reads the rows waits until no loading row is left rather than reading the first table drawn.
+ */
+async function loadedRoles(): Promise<HTMLElement> {
+  return waitFor(() => {
+    const table = screen.getByRole('table', { name: 'RBAC roles' });
+    expect(table.querySelector('[data-loading-row]')).toBeNull();
+    return table;
+  });
+}
+
 describe('the built-in role sentences agree with the default matrix', () => {
   it('has a sentence for each of the six built-in roles', () => {
     expect(Object.keys(ROLE_DESCRIPTIONS).sort()).toEqual(Object.keys(ROLE_LABELS).sort());
@@ -102,7 +114,7 @@ describe('the built-in role sentences agree with the default matrix', () => {
 describe('the Roles roster', () => {
   it('shows "By default: ..." on each built-in row and Modified only for a changed role', async () => {
     renderRoles(['analyst_tier1']);
-    const table = await screen.findByRole('table', { name: 'RBAC roles' });
+    const table = await loadedRoles();
     for (const [role, label] of Object.entries(ROLE_LABELS)) {
       const row = within(table).getByText(label).closest('tr') as HTMLElement;
       expect(row).toHaveTextContent(`By default: ${ROLE_DESCRIPTIONS[role]}`);
@@ -117,7 +129,7 @@ describe('the Roles roster', () => {
 
   it('shows no Modified mark on a fresh install', async () => {
     renderRoles([]);
-    await screen.findByRole('table', { name: 'RBAC roles' });
+    await loadedRoles();
     expect(screen.queryByText('Modified')).toBeNull();
   });
 });
