@@ -19,6 +19,9 @@ import type { Explanation } from '@/lib/explain/types';
 
 expect.extend(toHaveNoViolations);
 
+/** ExplainTrigger's own wait before the hover line opens (its `OPEN_DELAY_MS`). */
+const HOVER_OPEN_DELAY_MS = 300;
+
 const EXPLANATION: Explanation = {
   metric: 'risk_score',
   title: 'Risk score',
@@ -53,10 +56,21 @@ describe('ExplainTrigger (interactive)', () => {
   });
 
   it('shows the one-line formula on keyboard focus, and Escape dismisses it', async () => {
+    // I52: the hover line opens on its 300 ms timer. Radix makes a layer the top layer, the one
+    // that takes Escape, on the re-render after the layer draws, and a non-modal layer shows no
+    // sign of it a case could wait for; so the timer runs inside act, which flushes that
+    // re-render before it returns. Focus moves inside act too (user-event's own waits need real
+    // timers), as Tab moves it to the trigger.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      renderTrigger();
+      act(() => screen.getByRole('button', { name: /Risk 81/ }).focus());
+      act(() => vi.advanceTimersByTime(HOVER_OPEN_DELAY_MS));
+    } finally {
+      vi.useRealTimers();
+    }
     const user = userEvent.setup();
-    renderTrigger();
-    await user.tab();
-    const hover = await screen.findByTestId('explain-hover');
+    const hover = screen.getByTestId('explain-hover');
     expect(hover).toHaveTextContent(EXPLANATION.summary);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('explain-hover')).toBeNull());
