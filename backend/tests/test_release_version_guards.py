@@ -639,6 +639,10 @@ def test_no_operator_doc_calls_an_earlier_line_the_current_one() -> None:
 #: second review, V-DOCS-1). Sentences about the current Stable release (such as "Version 0.2.1
 #: is Stable only when ...") name the release, not the source, and are not listed.
 _HEALTH_EXAMPLE = r'\{"status":"ok","version":"(\d+\.\d+\.\d+)"'
+_PROMOTION_TAG = r"Tag the accepted `main` commit `v(\d+\.\d+\.\d+)`"
+_PROMOTION_SEMVER = r"Promoting `(\d+\.\d+\.\d+)` from Testing to Stable"
+_BADGE_SOURCE_BUILD = r"`v(\d+\.\d+\.\d+) · Testing` for a source build"
+_BADGE_THIS_SOURCE = r"`v(\d+\.\d+\.\d+) · Testing` on a build of this source"
 SOURCE_VERSION_SENTENCES: tuple[tuple[str, str], ...] = (
     ("docs/development/index.md", r"feature branch -> Testing -> main \(Stable\) -> v(\d+\.\d+\.\d+)"),
     ("docs/development/index.md", r"Semantic Version \*\*(\d+\.\d+\.\d+)\*\*"),
@@ -659,6 +663,13 @@ SOURCE_VERSION_SENTENCES: tuple[tuple[str, str], ...] = (
     ("docs/operations/deployment.md", r"the accepted `main`/`v(\d+\.\d+\.\d+)` build must explicitly"),
     ("docs/operations/deployment.md", r"preserves the same `(\d+\.\d+\.\d+)` version identity"),
     ("docs/concepts/terminology.md", r"\| \*\*(\d+\.\d+\.\d+)\*\* \| SemVer version of this source"),
+    # Ruling I54, V2-DOCS-1: the candidate promotion sentences name the version this source
+    # promotes, which the shape scan did not catch while they said 0.2.1.
+    ("docs/operations/upgrades.md", _PROMOTION_TAG),
+    ("docs/operations/upgrades.md", _PROMOTION_SEMVER),
+    # Ruling I54, V2-DOCS-3: the root guides' release badge examples for a build of this source.
+    ("INSTALL.md", _BADGE_SOURCE_BUILD),
+    ("README.md", _BADGE_THIS_SOURCE),
     ("docs/TROUBLESHOOTING.md", _HEALTH_EXAMPLE),
     ("docs/RUNBOOK.md", _HEALTH_EXAMPLE),
     ("docs/USAGE.md", _HEALTH_EXAMPLE),
@@ -677,6 +688,10 @@ SOURCE_VERSION_SHAPES: tuple[str, ...] = (
     r"source build reads `v(\d+\.\d+\.\d+) · Testing`",
     r"packages/images use `(\d+\.\d+\.\d+)`",
     r"both remain `(\d+\.\d+\.\d+)`",
+    _PROMOTION_TAG,
+    _PROMOTION_SEMVER,
+    _BADGE_SOURCE_BUILD,
+    _BADGE_THIS_SOURCE,
 )
 
 
@@ -702,6 +717,79 @@ def test_no_page_states_another_version_as_the_source_version() -> None:
                 if match.group(1) != VERSION:
                     offenders.append(f"docs/{relative.as_posix()}: {match.group(0)!r}")
     assert not offenders, f"these name a version other than the source's {VERSION}:\n" + "\n".join(offenders)
+
+
+#: The guides at the repository root that an operator reads (not the records: the Journal, the
+#: CHANGELOG, the ROADMAP and AGENTS keep history in their own words).
+ROOT_OPERATOR_PAGES: tuple[str, ...] = (
+    "README.md", "INSTALL.md", "DEPLOY.md", "COMPATIBILITY.md", "DEMO.md", "CONTRIBUTING.md", "SECURITY.md",
+)
+
+
+def test_no_root_guide_states_another_version_as_the_source_version() -> None:
+    """Ruling I54, V2-DOCS-3: the shape scan holds the root guides too, so the release badge
+    example for a source build in ``INSTALL.md`` and ``README.md`` names ``VERSION``."""
+    offenders: list[str] = []
+    for name in ROOT_OPERATOR_PAGES:
+        flat = re.sub(r"\s+", " ", (ROOT / name).read_text(encoding="utf-8"))
+        for shape in SOURCE_VERSION_SHAPES:
+            for match in re.finditer(shape, flat):
+                if match.group(1) != VERSION:
+                    offenders.append(f"{name}: {match.group(0)!r}")
+    assert not offenders, f"these name a version other than the source's {VERSION}:\n" + "\n".join(offenders)
+
+
+def _install_yaml_blocks() -> list[str]:
+    """The fenced YAML blocks of ``INSTALL.md``, each dedented to its own left edge."""
+    import textwrap
+
+    text = (ROOT / "INSTALL.md").read_text(encoding="utf-8")
+    return [textwrap.dedent(body) for body in re.findall(r"^ *```ya?ml\n(.*?)^ *```$", text, re.MULTILINE | re.DOTALL)]
+
+
+def _compose(name: str) -> dict:
+    return yaml.safe_load((ROOT / "deploy" / name).read_text(encoding="utf-8"))
+
+
+def _version_default(value: str) -> str | None:
+    match = re.search(r"\$\{TLSOC_VERSION:-([^}]+)\}", value)
+    return match.group(1) if match else None
+
+
+def test_the_install_guide_compose_excerpts_match_the_compose_files_they_quote() -> None:
+    """Ruling I54, V2-DOCS-3: Path D's Console service is the reference stack's ``tlsoc-webui``
+    (``deploy/docker-compose.agnostic.yml``) adapted to the merged layout of
+    ``deploy/docker-compose.tlsoc.yml``, so its version defaults are that file's (the backend it
+    runs beside) and every other value is the reference service's; the authentication lines it
+    adds to the backend are the reference stack's, line for line. The excerpt said 0.2.1 while
+    the merged layout's file says 0.2.2."""
+    blocks = _install_yaml_blocks()
+    webui_blocks = [yaml.safe_load(b) for b in blocks if b.startswith("tlsoc-webui:")]
+    assert len(webui_blocks) == 1, "Path D's Console service excerpt is gone; update this guard with it"
+    excerpt = webui_blocks[0]["tlsoc-webui"]
+    reference = _compose("docker-compose.agnostic.yml")["services"]["tlsoc-webui"]
+    merged = _compose("docker-compose.tlsoc.yml")["services"]["tlsoc-backend"]
+
+    merged_defaults = {_version_default(merged["build"]["args"]["TLSOC_VERSION"]), _version_default(merged["image"])}
+    assert merged_defaults == {VERSION}
+    assert _version_default(excerpt["build"]["args"]["TLSOC_VERSION"]) == VERSION
+    assert _version_default(excerpt["image"]) == VERSION
+    assert excerpt["build"]["dockerfile"] == reference["build"]["dockerfile"]
+    assert excerpt["build"]["context"] == merged["build"]["context"].rsplit("/backend", 1)[0]
+    assert set(excerpt["build"]["args"]) == set(reference["build"]["args"])
+    for key, value in reference["build"]["args"].items():
+        if key != "TLSOC_VERSION":
+            assert excerpt["build"]["args"][key] == value, key
+    assert excerpt["image"].split(":", 1)[0] == reference["image"].split(":", 1)[0]
+    for key in ("container_name", "restart", "ports"):
+        assert excerpt[key] == reference[key], key
+    assert list(excerpt["depends_on"]) == list(reference["depends_on"])
+
+    auth_blocks = [b for b in blocks if b.lstrip().startswith("- AUTH_ENABLED=")]
+    assert len(auth_blocks) == 1, "Path D's authentication lines are gone; update this guard with them"
+    reference_env = set(_compose("docker-compose.agnostic.yml")["services"]["tlsoc-backend"]["environment"])
+    for line in yaml.safe_load(auth_blocks[0]):
+        assert line in reference_env, line
 
 
 def test_the_terminology_page_names_the_source_version_and_the_current_release() -> None:

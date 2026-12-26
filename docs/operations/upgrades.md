@@ -89,7 +89,7 @@ Before promoting `Testing` to `main`:
 - ensure every package, image, OpenAPI document, and documentation page uses the same
   release identity.
 
-Promote through a reviewed pull request. Tag the accepted `main` commit `v0.2.1` and
+Promote through a reviewed pull request. Tag the accepted `main` commit `v0.2.2` and
 publish artifacts identified by digest. Do not move a release tag.
 
 ### Version and promotion checklist
@@ -115,7 +115,7 @@ publish artifacts identified by digest. Do not move a release tag.
    publish by digest, and let the docs workflow move `stable`/`latest`.
 
 `TLSOC_VERSION` and `TLSOC_RELEASE_CHANNEL` answer different questions. Promoting
-`0.2.1` from Testing to Stable changes provenance, not its SemVer.
+`0.2.2` from Testing to Stable changes provenance, not its SemVer.
 
 ## Supported one-click upgrades
 

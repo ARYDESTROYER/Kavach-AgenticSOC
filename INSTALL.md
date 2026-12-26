@@ -682,7 +682,7 @@ them.
   **No triage activity yet** with **Connect a source** and **Start live demo** (which turns on the
   reversible, isolated Demo Mode).
 - The header holds the search box (<kbd>Ctrl</kbd>+<kbd>K</kbd>), notifications, the theme
-  toggle, the release badge (`v0.2.1 · Testing` for a source build), the update control where
+  toggle, the release badge (`v0.2.2 · Testing` for a source build), the update control where
   this deployment can be updated (**Enable updates** before the one-time bootstrap; see
   [section 8](#8-updates)), the health pill (**Healthy** on the Compose stack; Figure 14 was taken
   on a backend whose state lives in memory, so its pill reads **In-memory store**) and your
@@ -1213,11 +1213,11 @@ manually.
          context: ./agentic-kibana
          dockerfile: webui/Dockerfile
          args:
-           TLSOC_VERSION: ${TLSOC_VERSION:-0.2.1}
+           TLSOC_VERSION: ${TLSOC_VERSION:-0.2.2}
            TLSOC_RELEASE_CHANNEL: ${TLSOC_RELEASE_CHANNEL:-testing}
            TLSOC_BUILD_SHA: ${TLSOC_BUILD_SHA:-unknown}
            TLSOC_BUILD_DATE: ${TLSOC_BUILD_DATE:-unknown}
-       image: tlsoc-agentic-triage-webui:${TLSOC_VERSION:-0.2.1}
+       image: tlsoc-agentic-triage-webui:${TLSOC_VERSION:-0.2.2}
        container_name: tlsoc-webui
        restart: unless-stopped
        depends_on:
