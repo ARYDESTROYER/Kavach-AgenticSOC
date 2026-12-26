@@ -1224,7 +1224,9 @@ def _stop_after(cancel: asyncio.Event, seconds: float) -> asyncio.Task:
 
 
 @pytest.mark.parametrize("mode", ["text", "steps"])
-async def test_stop_during_a_long_streamed_final_abandons_the_call_at_once(mode: str) -> None:
+async def test_stop_during_a_long_streamed_final_abandons_the_call_at_once(
+    earlier_heap_frozen, mode: str,
+) -> None:
     """D2: Stop is the runaway control. A final that would stream for 2 s (minutes for a
     real 128k-token answer) ends within the poll interval of Stop, keeps what it wrote
     and is never continued or retried."""
@@ -1267,7 +1269,7 @@ async def test_a_turn_that_finishes_normally_leaves_no_stop_waiter() -> None:
     assert _stop_waiters() == []
 
 
-async def test_stop_while_the_provider_is_silent_ends_the_turn_at_once() -> None:
+async def test_stop_while_the_provider_is_silent_ends_the_turn_at_once(earlier_heap_frozen) -> None:
     """A provider that sends nothing no longer holds Stop for the 300 s stall timeout."""
     gateway = FakeGateway([final("never")], delay=5)
     cancel = asyncio.Event()
@@ -1337,7 +1339,9 @@ async def test_stop_abandons_the_call_and_the_ledger_has_exactly_one_row() -> No
     assert resp.answer.startswith("Paragraph 0.")
 
 
-async def test_stop_during_the_history_summary_folds_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_stop_during_the_history_summary_folds_nothing(
+    earlier_heap_frozen, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(chat_module, "_context_window", lambda model: 50_000)
 
     async def slow_summary(_messages: Any) -> str:
@@ -1491,7 +1495,9 @@ async def test_the_chat_cap_reached_mid_answer_says_the_answer_stops_here() -> N
     assert "no answer was generated" not in resp.notice.message and outcome.persist
 
 
-async def test_bounded_mode_never_lets_one_call_outlast_the_question(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_bounded_mode_never_lets_one_call_outlast_the_question(
+    earlier_heap_frozen, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """``model_step_timeout_s`` defaults to 900 s (the unlimited stall timeout, tripled
     in Round 14); in bounded mode one call still ends with the question's
     ``turn_timeout_s``."""

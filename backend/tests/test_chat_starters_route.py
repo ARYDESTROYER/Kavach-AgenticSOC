@@ -685,7 +685,9 @@ def test_deleting_a_user_purges_their_starter_state() -> None:
 # --------------------------------------------------------------------------- #
 # Demo: dynamic cards from the seeded stores, within the time bound
 # --------------------------------------------------------------------------- #
-def test_demo_returns_dynamic_cards_from_the_seeded_data(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_demo_returns_dynamic_cards_from_the_seeded_data(
+    earlier_heap_frozen, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(providers, "DEMO_STREAM_DELAY_S", 0)
     with _client(demo=True) as client:
         state: AppState = client.app.state.tlsoc
@@ -721,7 +723,9 @@ def test_demo_returns_dynamic_cards_from_the_seeded_data(monkeypatch: pytest.Mon
         assert state.demo_active
 
 
-def test_the_20000_case_sqlite_fixture_answers_within_the_bound(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_20000_case_sqlite_fixture_answers_within_the_bound(
+    earlier_heap_frozen, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from app.stores.sql.models import CaseRow
     from app.stores.sql.repositories import _canonical_created_at, _entity_value
 
