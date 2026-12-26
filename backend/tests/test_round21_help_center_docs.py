@@ -23,6 +23,11 @@ falls behind the code fails here rather than in front of an operator:
   upgrading operator (the ``selection_facts`` property of ``es/indices.CASES_MAPPING``, the
   key-gated abuse.ch trio, the poll bound, push severity read once, the Teams format, the
   selection block) and a rollback note for it.
+* NP-DOCS-V1-2 and NP-DOCS-V1-3 (rulings I54 and I59): the root guides and the documentation
+  pages say only what the pull connector manifests say (OpenSearch and the Wazuh indexer are
+  registered and not read yet), and the compatibility page counts the enrichment providers.
+* NP-DOCS-V2-3 (ruling I62): the README's admission gates say what event routing does by
+  default, and its Console stage says both chats share one chat engine.
 """
 
 from __future__ import annotations
@@ -713,6 +718,59 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
         "Use a credential limited to `read` and index metadata; never use an OpenSearch/Wazuh administrator.",
     ):
         assert _read_claims(fine) == [], fine
+
+
+# --------------------------------------------------------------------------- #
+# NP-DOCS-V2-3 (ruling I62): the README's admission gates say what routing does by default
+# --------------------------------------------------------------------------- #
+def _readme_stage(number: int) -> str:
+    """The README's numbered pipeline stage ``number``, folded onto one line."""
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    match = re.search(rf"^{number}\. \*\*(.*?)(?=^{number + 1}\. \*\*|^\S)", text, re.MULTILINE | re.DOTALL)
+    assert match, f"README stage {number} is gone; update this guard with it"
+    return _flat(match.group(1)).strip()
+
+
+def test_the_readme_admission_gates_say_what_routing_does_by_default() -> None:
+    """README stage 5 says what ``engine/events_routing.route_decision`` does with the defaults of
+    ``config.EventsRoutingConfig``, ``Preferences`` and ``BudgetConfig``: alert clusters go on in
+    any mode; a cluster from a feed declared as Events goes on when one of the six signals fires
+    (``mode`` ``signal``, the default), or at the routing score floor in ``volume`` mode; one from
+    a feed that declares no role keeps the floor, and an allowlisted rule; investigations of event
+    clusters stop at the events share of the budget. It said "Event clusters go on at risk 70 or
+    more by default", the gate Round 19 kept for undeclared feeds and ``volume`` mode only."""
+    from app.config import BudgetConfig, EventsRoutingConfig, Preferences
+    from app.constants import ROUTING_SIGNALS
+
+    stage = _readme_stage(5)
+    floor = Preferences().auto_investigate_risk_floor
+    share = round(BudgetConfig().events_share * 100)
+    assert EventsRoutingConfig().mode == "signal", "the default mode changed: stage 5 says signal"
+    assert stage.startswith("Admission gates.** Alert feeds go straight on.")
+    assert "A cluster from a feed declared as Events goes on when it shows a signal (" in stage
+    assert f"or at a routing score of {floor} or more when `events_routing.mode` is `volume`." in stage
+    assert f"A cluster from a feed that declares no role goes on at a routing score of {floor} or more, " \
+           "or on an allowlisted rule." in stage
+    assert f"Investigations of event clusters stop at {share}% of the daily AI budget" in stage
+    assert "waits in Case Manager's **Event activity**" in stage
+    signals = stage.split("shows a signal (", 1)[1].split(")", 1)[0]
+    phrases = {
+        "allowlist": "a rule on the auto-forward allowlist", "rule": "a detection rule mapped to ATT&CK",
+        "severity": "a high or critical event", "reputation": "a known bad address",
+        "anomaly": "a baseline anomaly", "asset": "a busy critical asset",
+    }
+    assert set(phrases) == set(ROUTING_SIGNALS), "a routing signal the README does not name"
+    for phrase in phrases.values():
+        assert phrase in signals, phrase
+    assert "Event clusters go on at risk" not in stage
+
+
+def test_the_readme_says_one_chat_engine_serves_both_chats() -> None:
+    """README stage 10 says Workspace Chat and the chat on each case share the one chat engine
+    (non-negotiable 5, ``agents/chat.py``); it said Workspace Chat is the one chat engine."""
+    stage = _readme_stage(10)
+    assert "Workspace Chat and the chat on each case share one chat engine, which uses only read-only tools." in stage
+    assert "Workspace Chat is the one chat engine" not in stage
 
 
 # --------------------------------------------------------------------------- #
