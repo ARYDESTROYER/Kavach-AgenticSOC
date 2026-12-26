@@ -651,7 +651,7 @@ async def test_summary_of_an_empty_report_is_refused():
         assert await report_usage_rows(h.state) == []
 
 
-async def test_summary_single_flight_second_request_is_409():
+async def test_summary_single_flight_second_request_is_409(earlier_heap_frozen):
     async with harness() as h:
         report = await _report_with_item(h)
         gateway = h.state.chat_engine._gateway

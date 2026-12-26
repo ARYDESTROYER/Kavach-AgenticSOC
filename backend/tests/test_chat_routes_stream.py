@@ -506,7 +506,9 @@ async def _requests(state: AppState) -> list[str]:
     return list(stored_request_rows(doc))
 
 
-async def test_cancel_all_right_after_start_settles_an_unstarted_turn(gated_state) -> None:
+async def test_cancel_all_right_after_start_settles_an_unstarted_turn(
+    earlier_heap_frozen, gated_state,
+) -> None:
     """Regression: ``cancel_all`` in the same loop iteration as a turn start (before
     the task's first step) must not strand the slot, the registration, the
     reservation or the waiters (a cancel thrown into an unstarted coroutine skips its
@@ -531,7 +533,9 @@ async def test_cancel_all_right_after_start_settles_an_unstarted_turn(gated_stat
     assert handle.http_error.detail["code"] == "factory_reset_in_progress"
 
 
-async def test_reset_closing_the_gate_as_a_turn_starts_still_drains(gated_state) -> None:
+async def test_reset_closing_the_gate_as_a_turn_starts_still_drains(
+    earlier_heap_frozen, gated_state,
+) -> None:
     state, provider = gated_state
     start, _body = await _start(state, idempotency_key="race-key-0002")
     handle = start.handle
@@ -544,7 +548,9 @@ async def test_reset_closing_the_gate_as_a_turn_starts_still_drains(gated_state)
     await state.mutation_gate.open("reset-race")
 
 
-async def test_a_turn_cancelled_outside_cancel_all_before_its_first_step_is_settled(gated_state) -> None:
+async def test_a_turn_cancelled_outside_cancel_all_before_its_first_step_is_settled(
+    earlier_heap_frozen, gated_state,
+) -> None:
     """Belt and braces: a cancel that bypasses ``cancel_all`` (an event-loop shutdown
     cancelling every task) still releases capacity, aborts the reservation and ends
     the waiters through the task's done-callback."""

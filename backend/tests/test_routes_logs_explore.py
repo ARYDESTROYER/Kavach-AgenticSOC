@@ -263,7 +263,7 @@ def test_the_cursor_is_bound_to_the_viewer_query_window_and_run(client) -> None:
                       "reason": "expired"}
 
 
-def test_context_checks_its_parameters_and_writes_event_viewed(client) -> None:
+def test_context_checks_its_parameters_and_writes_event_viewed(earlier_heap_frozen, client) -> None:
     params = {"source_id": "ecs", "id": "e3", "index": INDEX, "before": 2, "after": 1}
     r = client.get("/api/logs/explore/context", params=params)
     assert r.status_code == 200, r.text
@@ -283,7 +283,9 @@ def test_context_checks_its_parameters_and_writes_event_viewed(client) -> None:
     assert missing["available"] is False and missing["reason"] == "not_found"
 
 
-def test_a_turned_off_source_is_searched_when_the_query_names_it(client) -> None:
+def test_a_turned_off_source_is_searched_when_the_query_names_it(
+    earlier_heap_frozen, client,
+) -> None:
     """EVT review RC-06: a source's Events tab keeps reading a turned-off source (Round 18
     ``GET /api/sources/{id}/logs`` did), while a plain search leaves it out."""
     sources = client.get("/api/sources").json()["sources"]

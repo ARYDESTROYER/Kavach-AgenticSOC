@@ -389,7 +389,9 @@ def test_a_hanging_dependency_is_an_unknown_within_three_and_a_half_seconds(earl
         assert r.json()["background"]["jobs"]["readable"] is False
 
 
-def test_two_reads_within_five_seconds_build_one_reading(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_two_reads_within_five_seconds_build_one_reading(
+    earlier_heap_frozen, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     with TestClient(_app()) as c:
         state = _state(c)
         built: list[int] = []
