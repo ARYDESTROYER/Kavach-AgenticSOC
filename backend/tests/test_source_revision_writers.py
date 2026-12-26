@@ -1,4 +1,4 @@
-"""Ruling I63: the other writers of a stored source keep its revision honest.
+"""Rulings I63 and I64: the other writers of a stored source keep its revision honest.
 
 ``POST /api/sources`` refuses a save built on an older reading (``expected_updated_at``, 409
 ``source_changed``). That holds only when every writer that changes a stored source gives it a
@@ -7,6 +7,9 @@ fresh ``updated_at``:
 * I63: the threshold tuner's applied ``severity_floor`` change to a feed, and its rollback,
   give the source a fresh revision in the same write, so a list or page save built on the
   reading from before is refused and never writes the old floor back.
+* I64: ``PUT /api/settings`` gives a fresh revision to each stored source whose content it
+  changes, and keeps the stored revision of each source it leaves unchanged (equal content
+  apart from ``updated_at``), whatever revision the body carries for it.
 """
 
 from __future__ import annotations
@@ -126,3 +129,65 @@ def test_a_tuner_rollback_refuses_a_save_built_on_the_reading_before() -> None:
         assert stale.json()["detail"]["code"] == "source_changed"
         assert _floor(client) == 2
         assert _source(client, "src1")["enabled"] is True
+
+
+def _settings_sources(client: TestClient) -> list[dict[str, Any]]:
+    """The sources as ``GET /api/settings`` answers them (what a client sends back)."""
+    return client.get("/api/settings").json()["prefs"]["sources"]
+
+
+def test_a_settings_write_that_changes_a_source_refuses_a_page_save_built_before() -> None:
+    """I64: before the fix the body's sources were stored as sent, so the changed source kept
+    the revision the body carried and a page save built on the earlier reading was accepted,
+    writing the earlier name back."""
+    with _client() as client:
+        for sid, name in (("wh1", "Hook one"), ("wh2", "Hook two")):
+            r = client.post("/api/sources", json={"id": sid, "source_type": "webhook",
+                                                  "display_name": name, "config": {}})
+            assert r.status_code == 200, r.text
+        page_reading = _source(client, "wh1")
+        sources = _settings_sources(client)
+        renamed = [dict(s, display_name="Renamed in settings") if s["id"] == "wh1" else s for s in sources]
+
+        put = client.put("/api/settings", json={"sources": renamed})
+        assert put.status_code == 200, put.text
+        after = _source(client, "wh1")
+        assert after["display_name"] == "Renamed in settings"
+        assert after["updated_at"] != page_reading["updated_at"]
+
+        stale = client.post("/api/sources", json=_page_save(page_reading, enabled=False))
+        assert stale.status_code == 409, stale.text
+        assert stale.json()["detail"]["code"] == "source_changed"
+        assert _source(client, "wh1")["display_name"] == "Renamed in settings"
+        assert _source(client, "wh1")["enabled"] is True
+
+
+def test_a_settings_write_keeps_the_revision_of_a_source_it_leaves_unchanged() -> None:
+    """I64: an unchanged source keeps its stored revision whatever the body says, so a page
+    save built on it is still accepted; before the fix the source took the body's revision
+    (or a fresh one when the body left it out) and that save was refused."""
+    with _client() as client:
+        for sid, name in (("wh1", "Hook one"), ("wh2", "Hook two")):
+            r = client.post("/api/sources", json={"id": sid, "source_type": "webhook",
+                                                  "display_name": name, "config": {}})
+            assert r.status_code == 200, r.text
+        page_reading = _source(client, "wh2")
+        sources = _settings_sources(client)
+        body = []
+        for s in sources:
+            if s["id"] == "wh1":
+                body.append(dict(s, display_name="Renamed in settings"))
+            else:
+                body.append(dict(s, updated_at="a-revision-the-client-made-up"))
+        assert client.put("/api/settings", json={"sources": body}).status_code == 200
+        assert _source(client, "wh2")["updated_at"] == page_reading["updated_at"]
+
+        # Left out of the body, the stored revision is kept as well.
+        sources = _settings_sources(client)
+        bare = [{k: v for k, v in s.items() if k != "updated_at"} for s in sources]
+        assert client.put("/api/settings", json={"sources": bare}).status_code == 200
+        assert _source(client, "wh2")["updated_at"] == page_reading["updated_at"]
+
+        ok = client.post("/api/sources", json=_page_save(page_reading, enabled=False))
+        assert ok.status_code == 200, ok.text
+        assert _source(client, "wh2")["enabled"] is False
