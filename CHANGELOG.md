@@ -30,7 +30,10 @@ Compatibility changes: `PUT /api/settings` refuses a `runbooks.selection.mode` o
 runbook_state` with the in-trial sentence for a runbook in trial with no published version;
 `POST /api/sources` answers `409 source_changed` (with an additive `removed: true`) for a save
 that carries a revision of a source no longer stored, where it created the source again before;
-and abuse.ch lookups send nothing until the abuse.ch key is saved. No SQL migration, no new
+a save that makes a source primary gives the source it replaces a new `updated_at` (answered in
+an additive `demoted`), so a later save of that source carrying its earlier revision answers `409
+source_changed`, where it was accepted before; and abuse.ch lookups send nothing until the
+abuse.ch key is saved. No SQL migration, no new
 key-value namespace, index or table; one additive property, `selection_facts`, joins the cases
 mapping extension on Elasticsearch.
 
