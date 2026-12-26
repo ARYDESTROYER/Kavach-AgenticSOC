@@ -115,10 +115,10 @@ elsewhere after the list loaded: nothing is saved for that source, a notice name
 which, and the list reloads with their change. A bulk action counts those sources apart from any
 that failed and names one of them. A row's **Make primary** is not offered while that row's
 switch is saving, and one confirmed while a bulk action is saving the row waits for that save and
-is built on what it saved, so neither of your own two saves is refused. The setup wizard's
-**Make primary** is refused the same way, and once its Add a source flow saves a source that
-replaces the primary, the step's list holds the replaced source's new version, so an **Edit** of
-it before the list reloads is not refused.
+is built on what it saved. A bulk action builds each source on what your own saves left, so
+when you confirm **Make primary** on a row it has not reached yet, neither that save nor the bulk
+action's later saves of that row or of the primary source it replaced are refused. The setup
+wizard's **Make primary** is refused the same way.
 In the Add a source flow, **Save mappings** is built on the flow's own save, so a change someone
 else saved to the new source in between is refused with the flow's conflict notice.
 

@@ -392,13 +392,14 @@ name, and toasts stack above the save bar. The Sources list's **Enabled** switch
 nothing is saved for that source, a notice names it and says which, and the list loads again; a
 bulk action counts those refusals apart from its failures and names one. A row's **Make primary**
 is off while that row's switch is saving, and one confirmed while a bulk action is saving the row
-waits for that save and is built on the source it returned, so neither of the viewer's two saves
-is refused. The setup wizard's **Make primary** is refused the same way, and its **Edit** buttons
-are off while its own Make primary reads the list again; after its Add a source flow saves a
-source that replaces the primary, the step's list holds the replaced source with its new
-revision from the save's `demoted`, so an **Edit** of it before the list reloads is accepted. The Add a source flow's **Save mappings** sends the revision the
-flow's own save returned, so a change someone else saved in between is refused with the flow's
-conflict notice.
+waits for that save and is built on the source it returned. A bulk action waits for the list's
+own saves in flight before it saves each row and builds each one on what the viewer's own saves
+left, so when the viewer confirms **Make primary** on a row the action has not reached yet,
+neither that save nor the action's later saves of that row or of the primary source it replaced
+are refused. The setup wizard's **Make primary** is refused the same way, and its **Edit** buttons
+are off while its own Make primary reads the list again. The Add a source flow's **Save
+mappings** sends the revision the flow's own save returned, so a change someone else saved in
+between is refused with the flow's conflict notice.
 
 | Action | Endpoint |
 |---|---|
