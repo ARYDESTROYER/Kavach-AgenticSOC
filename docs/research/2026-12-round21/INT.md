@@ -3459,3 +3459,1160 @@ changed.
 
 None of these files is in the knowledge corpus, so nothing was regenerated. Section 17.9's items
 for a ruling stand.
+
+## 18. Rulings I46 to I54
+
+SIGNOFF's last table (I46 to I55) sent what the I41 to I44 tracks and the records review left
+open to three tracks: the source revisions (I47 to I51), the Escape races and the key guide
+regions (I52 and the V-CON-2 part of I54), and the clock sweep and the documentation (I46 and the
+rest of I54). I55 is REC's. This step's base was the round branch at `090db1f1`, which equalled
+`origin/claude/round21`: since `da99f84c` (the I46 to I55 sign-off, where the three tracks
+started) the branch had gained 22 commits, the orchestrator's CI timing fixes and `FIX/AS-BUILT.md`
+section 10 with 10.1 and 10.2 (merged at `51ae43f4`, `faeace73` and `090db1f1`), so nothing was
+merged from `origin/claude/round21`, and `origin/Testing` (`1d5362b2`) holds nothing the branch
+lacks, so it was not merged either. This section records the tracks, their verifiers, the three
+merges and the regeneration, the gates and lanes on the merged head `1937aec5`, the entry chunk and
+what is still open for the records. It ran on 2026-12-26 from 11:48 to 13:20 UTC.
+
+### 18.1 The three tracks
+
+| Track | Rulings | Branch, head | Commits, in order |
+|---|---|---|---|
+| src | I47 to I51 | `r21/p6-src`, `3abee7ec` | `c2467673` I47, I48, the source save refuses a revision for a demoted or removed source; `302ae8b3` I48, I51, say when someone removed the source, the wizard's refusal path leaves the entry; `7f2c4006` I47, I50, the viewer's own Make primary never gets their next save refused; `bfb84dac` I49, the Add flow's Save mappings sends the revision its own save returned; `8646e8d2` I47, a new primary source from Add source leaves the list on the demoted revision; `8ef4fceb` I47 to I49 docs, the refused source save sentences cover the demoted and removed cases; `e9733e9a` I48, the Add flow's refused save of a removed source says it was removed; `26a6ac2a` SRC notes, I47 to I51; `2b459602` SRC notes, an applied tuning change keeps the source's revision (seen on the way); `3ea088a5` NP-SRC-V1-1, the Add flow's failure alert comes into view and takes focus; `3abee7ec` SRC notes, I47 to I51, second round |
+| polish | I52, V-CON-2 (I54) | `r21/p6-polish`, `e3319c9e` | `43d895f8` each key guide's picture viewer is named after its own guide (V-CON-2); `3f7792f4` `RunbookEditor`'s two dialog cases wait until the dialog is Radix's top layer (I52, NP-FLAKE-V2R2-1); `db3361b7` the I52 sweep, seven more cases wait until their modal layer is on top; `4e8d748a` the key guide check opens both of a source's guides and runs `landmark-unique` (V-CON-2); `bd6669d2` KGD as-built, the V-CON-2 note; `d6b4b560` the I52 sweep, the two non-modal layers open inside act; `db02bcb8` FIX as-built, the I52 note; `a36fb5f8` the Dashboards unknown board and runbook outline cases wait for the state they read (NP-POLISH-V1-2); `937a5e31` three Overview cases wait for the modules the first load draws (NP-POLISH-V1-2); `e3319c9e` FIX as-built, the I52 second round |
+| docs | I46, I54 (V-INGEST-4, V-INGEST-5, V2-DOCS-1 to V2-DOCS-3) | `r21/p6-docs`, `088a5180` | `cde861c9` V-INGEST-5, C8 names the Future-dated events check as a check; `b2ba6fb3` V-INGEST-4, `pull.md` says the check's total counts each index once; `efde87ca` V2-DOCS-1, V2-DOCS-3, name 0.2.2 where the pages mean this source; `328cb4ac` V2-DOCS-2, the compatibility page says which pull connectors are read; `8c5a2e82` I46, the hunt leads tests pin the clocks the leads routes read; `ea5a9348` I46, the hunt run tests' purge reads the run's own date; `67d66543` I46, trial tests start their trials now, not on fixed dates; `29c00ec5` I46, the runbook ledger retention test pins the store's clock; `ff831285` FIX AS-BUILT, the I46 clock sweep and the I54 fixes; `1db2f9e5` NP-DOCS-V1-1, FIX AS-BUILT gives the first day the unpinned leads case fails; `93aaa3eb` NP-DOCS-V1-2, the README's first stage says which pull connectors are read; `b76cea01` NP-DOCS-V1-3, the compatibility page counts 38 enrichment providers; `088a5180` FIX AS-BUILT, the verifier's NP-DOCS-V1-1 to NP-DOCS-V1-3 |
+
+* **src.** The upsert route (`api/routes.py`) gives every source a save demotes from primary a
+  fresh `updated_at` in the same locked, audited write and answers them in an additive `demoted`
+  list (id and new revision); a save that carries `expected_updated_at` for an id that is not
+  stored answers `409 source_changed` with an additive `removed: true` and never re-creates the
+  source, and the check runs again inside the locked write, so a change or a removal that lands
+  while the key check runs is refused too. The Sources list, the source page's header and
+  Configuration saves and the list's Add flow take the demoted revisions from the answer; the list
+  puts each of its own saves into the list (keeping `can_browse`) and the Make primary confirmation
+  reads the row by id; the wizard holds Edit while its own Make primary reads the list; every
+  refusal sentence says when someone removed the source; the Add flow's Save mappings is built on
+  the flow's own last save, and its failure alert comes into view and takes focus. The refusal check
+  and sentences moved from `pages/sources-primary.ts` (in the entry) to a lazy
+  `pages/sources-refusal.ts` that the wizard and the list load on the refusal path only (I51).
+  `docs/sources/index.md` and `docs/USAGE.md` cover the demoted and removed cases. The record is
+  `SRC/AS-BUILT.md`, "I47 to I51" and its second round.
+* **polish.** No product code changed except the key guide region name. A shared test helper,
+  `webui/src/test/radix-layer.ts` (`layerReady`), waits for a modal layer's inline
+  `pointer-events: auto`; `appshell.search`, both `RunbookEditor` dialog cases and the sweep's
+  modal cases use it, the two non-modal layers open inside act, and the round 2 state reads
+  (`dashboards-routes`, the `RunbookEditor` outline, three `overview.render` cases) wait for the
+  state they read. `KeyGuidePanel.tsx` names each picture region `Pictures, <guide title>`, with a
+  panel axe test and check 4b in `KGD/check-guides.mjs`. The records are `FIX/AS-BUILT.md` section
+  11 and `KGD/AS-BUILT.md` section 17.
+* **docs.** The only product change is C8's sentence in `engine/source_test.py` (V-INGEST-5);
+  the rest are tests, guards and pages: the clock pins of the I46 sweep in `test_hunt_leads.py`,
+  `hunt_run_support.py` with `test_hunt_finalize_resume.py` and `test_hunt_demo.py`,
+  `test_runbook_trial_shadow.py`, `test_investigator_mode_trial.py` and `test_runbook_stores.py`;
+  `docs/sources/pull.md`, `docs/operations/upgrades.md`, `docs/reference/compatibility.md`,
+  `INSTALL.md` and `README.md`, with guards in `test_source_test_checks.py`,
+  `test_release_version_guards.py` and `test_round21_help_center_docs.py`. The record is
+  `FIX/AS-BUILT.md` section 12.
+
+### 18.2 The verifiers' verdicts
+
+The workflow record handed to this step holds, for each of the three tracks, the first and the
+final verifier's verdicts in full (each item's reasoning, the new problems with their evidence and
+proposed fix, the tests run and the verifier's Journal entry), and the track summary: each worker's
+second round (head, commits, what changed per item, tests, what was left undone, Journal entry) and
+first round. The record arrived cut short in one place: inside the docs worker's second round
+summary, in its per-item text, after "compatibility.md is one of this track's five pages. The
+verifier". The rest of that per-item text, that round's tests, what it left undone and its Journal
+entry, and the docs worker's whole first round summary (head `ff831285`, its commits, per-item
+text, tests, what it left undone and its Journal entry) did not arrive. The docs track's commits
+are read from git (section 18.1), and its first round is otherwise known only from the two docs
+verifiers' readings below and from `FIX/AS-BUILT.md` section 12. Everything else is copied below
+in plain prose, the verifiers' scratch locations left out; the Journal entries that arrived are in
+section 18.3.
+
+**Source revisions, first verifier** (on `2b459602`, base `da99f84c`, 9 commits): I47 **fixed**,
+I48 **fixed**, I49 **fixed**, I50 **fixed**, I51 **fixed**; one new minor problem, NP-SRC-V1-1.
+
+* **I47.** Server: `_apply` gives every source it demotes a fresh `updated_at` (`iso_now`,
+  microsecond precision) in the same audited write, and the answer carries an additive `demoted`
+  list. It is the only path that clears `is_primary` (a grep of `is_primary` across `backend/app`
+  found the upsert route, read-only consumers and the Demo overlays; `PUT /api/settings` stores
+  what it is sent). Fail before: with the base `routes.py` dropped into a scratch copy of the head
+  tree, `test_a_source_someone_else_demoted_refuses_a_save_built_on_the_older_reading` fails at
+  `assert 200 == 409`; it passes at head. Reproduced with curl on the verifier's own Demo (Demo
+  Mode off, two Elasticsearch pull sources, no key so no network): someone else's Make primary of
+  Lake answered 200 with `demoted` naming prod-es and its new revision, and a Turn off of Prod sent
+  with Prod's old revision answered `409 source_changed`, `removed` false, with the current
+  `updated_at`. Browser, real list and page: (1) the list's switch on Prod after the other person's
+  Make primary toasted "Prod ES was not turned off. Someone changed this source after the list
+  loaded, so nothing was saved. The list is reloading; check it and try again."; the POST was 409
+  and the stored state stayed Lake primary with Prod on. (2) The page header Turn off on Prod, with
+  the page opened before the other person's Make primary, toasted the page sentence; it was 409 and
+  Lake stayed primary. (3) The viewer's own Make primary of Prod, with list reads held for 5 s: the
+  Turn off of the demoted Lake 590 ms after the success toast sent the demoted revision from the
+  save's answer and was accepted (200, "Lake ES turned off"); Prod stayed primary and Lake ended
+  off. Console: the three I47 route cases fail on the base sources and pass at head; with only the
+  `demoted` patch disabled in `patchSource` those three cases fail, so they test the change. The
+  wizard Edit hold case fails on the base (Edit enabled). Residual, recorded by the worker: the
+  wizard's own Add flow does not take `demoted`; in practice it cannot be reached, because the Add
+  flow has no primary control and makes a source primary only when the list is empty.
+* **I48.** `_refuse_stale_source_revision` answers `409 source_changed` with `removed` true,
+  `updated_at` null and the fixed message when a revision comes for an id that is not stored. It
+  runs before the key check and again inside the locked transform. A changed-source refusal now
+  carries `removed` false. Fail before: with the base `routes.py`, the removed-source and
+  mid-key-check route tests both fail at `assert 200 == 409` (the base re-created the source, and
+  wrote over a rename that landed during the key check); both pass at head. curl: the verifier
+  created hook-c, deleted it, then saved it with its old revision; the answer was 409 with
+  `removed` true and the message "Someone removed this source after you opened it, so nothing was
+  saved.", the list does not contain hook-c, and no audit row was written for the refused save. A
+  save with `expected_updated_at` null still created the source. Browser: (4a) the list's switch on
+  a webhook someone else deleted toasted "Hook B was not turned off. Someone removed this source
+  after the list loaded, so nothing was saved. The list is reloading."; it was 409 with `removed`
+  true, the source stayed deleted and the row left on reload. (4b) The page header Turn off toasted
+  "Hook A was not turned off. Someone removed this source after you opened it, so nothing was
+  saved.", then the page read "This source does not exist or was removed." (4c) The Configuration
+  save showed "Someone removed this source after you opened it." with "Nothing was saved. Your
+  changes are kept below until you reload, which shows that the source is gone."; Reload showed the
+  source gone and it stayed deleted. Console: the list switch, bulk, page header and Configuration
+  cases, the wizard case and the Add flow case all fail on the base sources and pass at head.
+* **I49.** `AddSourceSteps` keeps `savedSource` from its own first save and from each Save
+  mappings, and `DeliveryStep` builds Save mappings on it, never on a list read. Fail before: the
+  new `AddSourceFlow` case fails on the base sources at its `expected_updated_at` check, because
+  the base sent the revision it read just before and someone else's change was accepted; it passes
+  at head, and so does the second-save case. Browser, real Add flow (Generic Webhook, through
+  Configure, Field mapping, Review, Save source, Check delivery): someone else renamed the new
+  source through the API, then Save mappings sent the flow's own revision, which equalled the
+  stored one before the rename. The answer was `409 source_changed`, the flow set "The source could
+  not be saved." with "Someone changed this source after you opened it. Close this and open it
+  again.", no "Mappings saved" toast appeared, and the stored name stayed theirs. The contract
+  holds. One new presentation problem is filed separately (NP-SRC-V1-1): the alert renders out of
+  view at the top of the scrolled step.
+* **I50.** The list's upsert puts each returned source into the list through `patchSource`, which
+  keeps `can_browse`, along with the demoted sources, and the Make primary confirm reads the row by
+  id from the current list. Fail before: the I50 case fails on the base sources. It also fails in
+  each half-revert on its own: with `onConfirm` back on the dialog's snapshot, 1 case fails, and
+  with the list's own patch removed, the I50 and the list I47 cases fail, so both halves are
+  needed. Browser: the POST of Lake's switch was held while the verifier opened Lake's Make primary
+  dialog, then released, with list reads held for 5 s. The switch toasted "Lake ES turned on";
+  confirming the dialog sent `expected_updated_at` equal to the switch's stored revision with
+  enabled true, was accepted ("Lake ES is now the primary source"), and Lake ended primary and
+  enabled.
+* **I51.** `changedElsewhere` and `changedSentence` left `sources-primary.ts` (in the entry) for
+  `sources-refusal.ts`; the wizard reaches it with a dynamic import on the catch path, and the
+  Sources list loads it with `refusalModule`. Measured with `vite build` in scratch copies, stamped
+  as CI builds it (`TLSOC_VERSION` 0.2.2, channel testing, a 40-character SHA, an ISO date): base
+  `da99f84c` entry 310,763 B, 285 chunks; head `2b459602` entry 310,493 B, 286 chunks. That is
+  152 B over 310,341 B, inside the 160 B allowance (target at most 310,501 B, met with 8 B spare),
+  and it matches the worker's full-build figure. The stamped head entry contains neither refusal
+  sentence; they live in their own `sources-refusal` chunk, and the Sources chunk keeps only the
+  property names of the dynamic import. `bundle-first-paint`: 43 of 43 with `REQUIRE_DIST_BUILD=1`
+  on that stamped build. The worktree has no `dist`.
+* **NP-SRC-V1-1** (minor, `webui/src/soc/sources/add/AddSourceSteps.tsx`): the I49 refusal of
+  Save mappings is invisible at the point of action. `DeliveryStep`'s `onRefused` sets the flow's
+  failure alert, which renders near the top of the step's scroll area (around line 556, under the
+  step heading), while Save mappings sits at the bottom of the Check delivery step. Nothing scrolls
+  the alert into view, focus does not move to it, and no toast is shown, so a user who scrolled
+  down to Save mappings sees no change; the next visible action, Done, closes the flow and opens
+  the source page without the mappings and without a notice. On the base, a refused Save mappings
+  at least showed a toast. Evidence: on its own seeded Demo with Demo Mode off, the real Add a
+  source flow for a Generic Webhook, someone else renamed the new source through the API, then Save
+  mappings: the POST answered `409 source_changed` and the alert text was set, but its bounding box
+  measured top -105 px, bottom -44 px against the scroll view's top 81 px and bottom 839 px, with
+  `scrollTop` 270, so it was not visible; `document.activeElement` was the body, and no toast was
+  recorded. Proposed fix: when `DeliveryStep` reports a refusal (and when Save mappings fails at
+  all), scroll the failure alert into view and move focus to it (a ref with `tabIndex` -1 and
+  `focus()`), or also toast the conflict sentence, with a test that the alert is focused or in
+  view after a refused Save mappings. **Became:** fixed in the second round (`3ea088a5`), and the
+  final verifier confirmed it (I49 below).
+* **Tests run.** Backend, with the proxy and AWS variables unset: `test_source_upsert_atomic.py`
+  18 passed at head; in a scratch copy of the head tree with the base `routes.py`, 3 failed (the
+  three new tests, each at `assert 200 == 409`) and 15 passed. The 38 backend test files that post
+  to `/api/sources`, with the atomic file: 871 passed (390 s). Ruff `E9,F63,F7,F82` clean. Console:
+  the three new or changed test files (`Sources.source-revisions.round21`,
+  `Wizard.sources-revision.round21`, `AddSourceFlow`) passed 26 at head; in a scratch copy with the
+  base source files and the head tests, 12 failed (every new case) and 14 passed. Partial reverts
+  in the scratch copy: `onConfirm` on the dialog snapshot, 1 fails (I50); no list patch, 2 fail (I50
+  and list I47); the `demoted` patch disabled, 3 fail (the I47 cases). The Sources, Wizard and
+  `sources/**` suites (37 files): run 1 had 434 passed and 1 failed, the existing
+  `Sources.save-window` I31 case, on a shared machine at load average about 9; runs 2 and 3 passed
+  435, and the save-window file alone passed 3 of 3. Under an artificial 4-way parallel load both
+  the save-window file and the new revisions file hit the default 5 s test timeout, and the base
+  copy's save-window file times out the same way, so this load sensitivity predates the track and
+  falls under the I53 envelope. `npx tsc --noEmit` clean; `eslint --max-warnings 0` on the 15
+  changed ts and tsx files clean. Entry, stamped as CI builds it (`vite build`, scratch copies):
+  base 310,763 B (285 chunks), head 310,493 B (286 chunks). `bundle-first-paint` 43 of 43 with
+  `REQUIRE_DIST_BUILD=1`. `check_docs` passed, 103 pages. `build_app_knowledge --check`: stale for
+  two `sources/index` chunks, as expected from the docs change. Browser on its own seeded Demo with
+  Demo Mode off, real pull and webhook sources: all five asked scenarios behaved as ruled, plus curl
+  checks of the 409 and 200 answers; the only defect found is NP-SRC-V1-1. Dash check over the diff
+  and the 9 commit messages printed nothing; spine diff against `dfbcd6bf` empty; commit identity
+  and both trailers on all 9 commits; `git status` clean; the Demo process group it started was
+  stopped.
+
+**Source revisions, second round** (worker, head `3abee7ec`): `3ea088a5` NP-SRC-V1-1, the Add
+flow's failure alert comes into view and takes focus; `3abee7ec` SRC notes, I47 to I51, second
+round. The verifier marked I47 to I51 fixed, so they were left untouched. In `AddSourceSteps.tsx`
+the flow's failure alert now has a ref and `tabIndex` -1, with a 1rem scroll margin and no focus
+ring, as the step heading has; a new `showFailure` helper is used for each failure the flow shows
+(a refused Save source, a failed Save source, and a refused Save mappings through `DeliveryStep`'s
+`onRefused`); it sets the sentence and bumps a count, and an effect on that count scrolls the
+alert into view (block nearest) and moves focus to it, so a second refusal with the same sentence
+brings the alert back again. Save mappings failures that are not conflicts still show a toast, as
+before. Fail before and pass after (`AddSourceFlow.test.tsx`): a new case, "brings the refused
+Save mappings alert into view and moves focus to it, each time it is refused", checks focus and a
+`scrollIntoView` call after a refused Save mappings, then again after a second refusal, and one
+added check in the I48 case checks that the refused Save source of a removed source focuses the
+alert. At `2b459602` both fail (2 failed, 13 passed); after the fix 15 of 15 pass; with the effect
+keyed on the sentence instead of the count, the new case fails at the second refusal (1 failed).
+Browser on its own seeded Demo with Demo Mode off, the real Add a source flow for a Generic Webhook,
+someone else renaming the new source through the API, then Save mappings at the bottom of Check
+delivery, each refusal answering `409 source_changed`: with the unfixed file the alert's top was at
+-105 px against the scroll view's top at 81 px, not visible, with focus on the page body (the
+verifier's measurement); with the fix its top was at 97 px, 16 px inside the view, visible and
+focused, and a second refusal, after scrolling back down to the button, gave the same result. The
+stored name stayed the other person's, and the test source was deleted afterwards. The entry chunk
+is unchanged, since the flow is lazy: 310,493 B stamped with 286 chunks, `bundle-first-paint` 43 of
+43 with `REQUIRE_DIST_BUILD=1`. Tests: `npx tsc --noEmit` clean; eslint on the two changed files
+clean; `AddSourceFlow.test.tsx` 15 passed; the track's Console suites (`Sources*`, `Wizard*` and
+`src/soc/sources/**`, 37 files) 436 passed at a load average of about 8; the 38 backend files that
+post to `/api/sources` 853 passed in 252 s; ruff clean; `check_docs` 103 pages; spine diff empty;
+dash check clean; identity and trailers on every commit. Left open by both src rounds, outside the
+track's files: `docs/reference/api.md` does not name the additive `demoted` and `removed` fields on
+`POST /api/sources` (records step); the known limitation on source revisions no longer holds (I55);
+the setup wizard's own Add flow does not take `demoted` (practically unreachable, recorded in
+`SRC/AS-BUILT.md`); the threshold tuner's applied `severity_floor` change keeps the source's
+revision (recorded for a ruling); and `PUT /api/settings` stamps no revision on the sources it
+writes (Round 19 behaviour). The worker's first round (head `2b459602`) ran the full
+`npm run test:strict` once: exit 0, 1,084 files, 13,020 passed and 29 skipped, no stderr; it ran no
+browser check, relying on route-level Console tests against a mock server and the backend route
+tests.
+
+**Source revisions, final verifier** (on `3abee7ec`, base `da99f84c`, 11 commits): I47 **fixed**,
+I48 **fixed**, I49 **fixed**, I50 **fixed**, I51 **fixed**, with NP-SRC-V1-1 confirmed fixed under
+I49; one new minor problem, NP-SRC-V2-1.
+
+* **I47.** The upsert route gives each source it demotes a fresh `updated_at` inside the locked
+  write and answers an additive `demoted` list (id and new revision); it is the only path that
+  clears `is_primary` (no other writer: `DELETE` promotes nothing, and `PUT /api/settings` stores
+  what it is sent). curl against its own seeded Demo (Demo Mode off, real Elasticsearch and webhook
+  sources): a Make primary answered 200 with `demoted` naming the old primary and its new revision,
+  and a Turn off of the old primary built on the earlier reading (`is_primary` true, old revision)
+  answered `409 source_changed` with `removed` false, the other person's primary kept. The route
+  test passes at head and fails on a scratch copy of `da99f84c` (the stale save answers 200);
+  removing only the inner re-check fails
+  `test_a_change_saved_while_the_key_check_runs_is_refused`. Console: the three I47 route cases (the
+  list switch after the viewer's own Make primary, the list switch after an Add source that made a
+  new primary, and the demoted source's own page header Turn off) and the wizard Edit-hold case all
+  fail on base and pass at head; on base each sends the old revision. Browser, someone else's Make
+  primary through the API: the list's Turn off of the old primary sent `is_primary` true with the
+  old revision and was refused with the toast "Prod ES was not turned off. Someone changed this
+  source after the list loaded, so nothing was saved. The list is reloading; check it and try
+  again."; after a real page reload, the page header's Turn off also sent the old revision and was
+  refused with the page sentence; Lake ES stayed primary and Prod ES stayed on both times. Browser,
+  the viewer's own Make primary with every `GET /api/sources` held 6 s: the list switch on the
+  demoted Prod ES sent the demoted revision and was accepted ("Prod ES turned off"; Lake primary,
+  Prod off), and so was the header Turn off of the demoted source's page opened before the reload.
+* **I48.** `_refuse_stale_source_revision` answers `409 source_changed` with `removed` true,
+  `updated_at` null and the removed message when a revision is sent for an id that is not stored,
+  before the key check and again against the freshest copy. curl: after deleting a source, a save
+  with its revision answered exactly that and the source stayed absent; the same save without a
+  revision created it (200). The route tests fail on base (200, source re-created) and pass at head;
+  only one `source.created` row is written. Console: `sourceRefusal` reads `removed`,
+  `sources-refusal.ts` and the page, Configuration and Add flow sentences use the same grammar, and
+  all five removed cases (list switch, bulk, page header, Configuration, wizard, Add flow) fail on
+  base and pass at head. Browser with the API deleting the source first: the list switch on Hook A
+  got "Hook A was not turned off. Someone removed this source after the list loaded, so nothing was
+  saved. The list is reloading." and the row left the list; Hook B's page header Turn off got "Hook
+  B was not turned off. Someone removed this source after you opened it, so nothing was saved." and
+  the page then read "This source does not exist or was removed."; Hook C's Configuration save
+  showed "Someone removed this source after you opened it." with "Nothing was saved. Your changes
+  are kept below until you reload, which shows that the source is gone.", and Reload showed the
+  not-found state. None of the three was re-created.
+* **I49.** `DeliveryStep` builds Save mappings on `savedSource`, which the flow's own Save source
+  (then each Save mappings) stored, and no longer lists the sources first. The case "refuses Save
+  mappings with the conflict alert after someone else saved the new source" fails on base (it sent
+  the revision read just before and was accepted) and passes at head. Browser on the real Add a
+  source flow for a Generic Webhook: Save source, then the API renamed the new source with its
+  current revision, then Save mappings; the request sent the flow's own revision and got 409, and
+  the alert "The source could not be saved. Someone changed this source after you opened it. Close
+  this and open it again." sat 16 px inside the scroll view with focus on it. A second refusal gave
+  the same result, so the NP-SRC-V1-1 count-keyed effect works. The stored name stayed "Theirs".
+  Mutations: keying the effect on the sentence fails the second-refusal case, and dropping the
+  scroll and focus fails both new focus checks. The flow's Back is disabled on Check delivery, so
+  no second Save source without a revision can be reached.
+* **I50.** Every list save goes through `upsert`, which patches the returned source with
+  `can_browse` kept (plus any demoted sources) before the reload, and the Make primary confirmation
+  looks up the row by id. The I50 case fails on base (it sends the dialog's older revision) and
+  passes at head; two half mutations in a scratch copy each fail it (the snapshot confirm restored,
+  and the patch removed, which also fails the I47 list case). Browser, with the switch save held
+  4 s and the reads held 8 s: the dialog was opened during the switch save and confirmed after the
+  switch toast; Make primary sent the switch's revision and enabled false and was accepted ("Quiet
+  ES is now the primary source"; Quiet primary and off). See NP-SRC-V2-1 for a narrower case outside
+  the ruling's letter: confirming while the switch save is still in flight.
+* **I51.** The check, the sentences and `primaryFailed` moved to `pages/sources-refusal.ts`, which
+  the wizard loads by dynamic import on its error path only (a failed chunk load becomes the step
+  error); `sources-primary.ts` lost its `ApiError` import and the two helpers. Built by the verifier
+  with `vite build`, stamped as CI does: base entry 310,763 B with 285 chunks, head 310,493 B with
+  286 chunks, 152 B over 310,341 B, inside the 160 B allowed. The head entry has none of the moved
+  text ("Someone removed this source", "Someone changed this source after the list loaded", "was
+  not made the primary source", "source_changed"); it has one `sources-refusal` import reference and
+  keeps `expected_updated_at`. The new chunk is 847 B. `bundle-first-paint` passed 43 of 43 with
+  `REQUIRE_DIST_BUILD=1` on the stamped head build. The wizard now sends `expected_updated_at:
+  source.updated_at` without the guard; JSON drops an undefined value, so the request is unchanged.
+* **NP-SRC-V2-1** (minor, `webui/src/soc/pages/Sources.tsx`): the list's Make primary can be
+  confirmed while that row's own switch save is still in flight. The confirmation's lookup by id
+  then finds the optimistic row, which still carries the old revision; whichever of the viewer's
+  two saves reaches the server second is refused, and the toast says someone else changed the
+  source when the change was the viewer's own. Only the switch is gated on `busyId` (line 829); the
+  row menu's Make primary and the `ConfirmDialog` `onConfirm` (about line 1240) are not. Evidence:
+  on its own seeded Demo with Demo Mode off and real Elasticsearch sources, a scratch script held
+  the switch POST 4 s in the browser, opened Quiet ES's row menu, chose Make primary and confirmed
+  at once; the Make primary POST (with the optimistic row's revision, enabled false, `is_primary`
+  true) was accepted, then the switch POST got `409 source_changed` and the list showed "Quiet ES
+  was not turned off. Someone changed this source after the list loaded, so nothing was saved. The
+  list is reloading; check it and try again." Nothing was written over and the final state (Quiet
+  primary and off) matched what the viewer meant; in the natural order (switch first) the Make
+  primary would be the refused save, with the same misattribution. It can only happen when the
+  confirm lands within the switch's round trip, so mainly on slow networks; the I50 case, a dialog
+  opened during the save and confirmed after it landed, passes. Proposed fix: while `busyId`
+  equals the row's id, hold or disable the Make primary confirm and the row menu's Make primary, as
+  the switch already is, or await the row's in-flight save before building the Make primary body
+  from the patched row, with a Console case that confirms while the switch save is held.
+  **Became:** open, for a ruling (section 18.10).
+* **Tests run.** Backend, proxy and AWS variables unset: `test_source_upsert_atomic.py` 18 passed
+  at head; copied onto a scratch copy of `da99f84c` it gave 3 failed and 15 passed, the three I47
+  and I48 cases each failing on a 200 where 409 is expected; a head mutation without the inner
+  re-check failed only the key-check-window case. All 38 backend files that post to `/api/sources`:
+  853 passed in 273 s. Ruff `E9,F63,F7,F82` over `backend/app`, `backend/tests`,
+  `updater/agentic_soc_updater` and `scripts`: all checks passed. Console: `npx tsc --noEmit` clean;
+  `eslint --max-warnings 0` on the 14 changed ts and tsx files exit 0; the three track files at head
+  27 passed (Wizard 4, `AddSourceFlow` 15, Sources revisions 8); the same three files on the base
+  copy 13 failed and 14 passed, every new case failing for the intended reason, each checked from
+  its assertion diff. Mutations: the snapshot confirm restored fails the I50 case; the list patch
+  removed fails the I50 and I47 list cases; the effect keyed on the sentence fails the second-refusal
+  case; scroll and focus dropped fails both NP-SRC-V1-1 checks. Wider suites (`Sources*`, `Wizard*`,
+  `src/soc/sources/**`): 37 files, 436 passed, no stderr and no act warnings. Entry: a stamped
+  `vite build` gave head 310,493 B (286 chunks) and base 310,763 B (285 chunks);
+  `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`; `dist` removed. Browser: its own seeded
+  Demo, Demo Mode off, three pull and two to three webhook sources, five scenarios plus one extra
+  (someone else's Make primary then list and page saves; the viewer's own Make primary with reads
+  held then list and page saves; deletes then list, page and Configuration saves; the Add flow's
+  Save mappings twice; the viewer's own switch then a confirm after it lands; and the in-flight
+  confirm variant for NP-SRC-V2-1), with curl route checks for `demoted`, a stale demoted save and a
+  removed source with and without a revision, and no console errors beyond the expected 409s.
+  `check_docs` passed, 103 pages; spine diff against `dfbcd6bf` empty; dash check over the diff and
+  the commit messages printed nothing; no retired word, local data or model ids in the added lines;
+  identity and both trailers on all 11 commits; worktree clean; its Demo process group stopped.
+
+**Escape races and key guide regions, first verifier** (on `db02bcb8`, base `da99f84c`): I52
+**fixed**, V-CON-2 **fixed**; two new minor problems, NP-POLISH-V1-1 and NP-POLISH-V1-2.
+
+* **I52.** It read the whole diff from `da99f84c` to `db02bcb8`. The new `layerReady` helper finds
+  the enclosing dialog, alertdialog, menu or listbox and waits for its inline `pointer-events:
+  auto`. Both `RunbookEditor` cases and seven sweep cases now use it, and `appshell.search`'s wait
+  moved into it. `ExplainTrigger` and `inspector-host` open their non-modal layer inside act. No
+  retry, sleep or skip was added and no assertion changed. `ExplainTrigger` now focuses the trigger
+  in code instead of pressing Tab; Radix `HoverCard` opens on any focus, and two other cases in that
+  file still Tab to the trigger, so keyboard reach is still tested. Its own stall model, built in a
+  scratch copy, patches React's scheduler and not Radix: every scheduler task outside act runs N ms
+  late, and with yield on the scheduler also yields after every task, so a commit and its effects
+  land in separate late tasks. Checked first on a bare Console Dialog that opens after a promise:
+  Escape pressed right after `findByRole` failed 8 of 10 at a 30 ms lag, and 10 of 10 with yield at
+  3, 6 and 15 ms; after `layerReady` it passed 10 of 10 in every setting; an Escape fired at the
+  very mutation that sets `pointer-events: auto` was handled 10 of 10, so the inline style is a
+  sufficient sign of readiness, with no window between the style and Radix's handler. The real
+  cases, base copy against head copy, side by side: `RunbookEditor` "applies a navigation request
+  once" failed 14 of 15 runs at base across lag 40, yield 3 and yield 10 (the dialog still open
+  after Escape) and passed 15 of 15 at head; the Move back case passed at base and head in all 15,
+  because the preview render it waits for batches with the layer's own re-render (base line 2131 is
+  that case's `findByRole('dialog')`, so the earlier flake verifier's failure there was a load
+  timeout and not an ignored Escape, as `FIX/AS-BUILT.md` says). `RuleLink`, `WhySelection`,
+  `ExplainTrigger` and `inspector-host`, with yield at 10 ms: base failed 7 of 7 each (the dialog,
+  sheet or hover line still there, or the inspector host never told the sheet closed), head passed
+  7 of 7 each. `Tuning.rule-links`, `CaseDetail.runbook-close` and both `round12-message` cases
+  passed at base as well under its model (7 of 7), as under the worker's own 40 ms model;
+  `HuntsPage` gave model noise only (its 1 s `findBy` timed out at both base and head at 10 ms and
+  passed at both at 2 and 4 ms). For these five and the Move back case, the fail-before evidence
+  rests on the worker's 300 ms model, which holds a layer unready whatever re-renders it; the added
+  wait does no harm there and passes at once when the layer is ready. Sweep completeness: a
+  worker-like grep finds the same 115 files; a wider grep finds 137, and the 22 extra files only
+  assert on `document.body`. With yield at 10 ms over all 137 files at head: 2,747 passed and 15
+  failed, none of them an ignored Escape or outside press (seven failed only because fixture files
+  were missing from its scratch copy and pass on rerun, six were `findBy` or text timeouts, four the
+  other race shape in NP-POLISH-V1-2). Load harness: six busy loops in its session, three rounds
+  with base and head side by side, at load averages up to 14.6; no Escape-race failure at either,
+  and the failures at both were cold-load timeouts (`HuntsPage`'s 1 s `findBy`,
+  `CaseDetail.runbook-close`'s 5 s case limit, `RunbookEditor`'s `findByRole` dialog at base).
+  `npm run test:strict` at head three times in a row: each passed 1,083 files, 13,008 tests and 29
+  skipped, with 0 bytes on stderr; tsc and eslint clean.
+* **V-CON-2.** `KeyGuidePanel.tsx` now names each viewer region `Pictures, <guide title>`, which
+  differs from the trigger's own region, named by the title alone. Unit test: the new
+  `KeyGuidePanel` case copied into a base tree fails with the base panel on `landmark-unique` for
+  `section aria-label="Pictures"`; at head the file passes 19 of 19 with 0 bytes on stderr. Browser,
+  its own Playwright script against its own seeded Demo, both guides open on the Demo Elasticsearch
+  source's Configuration tab at 1440 wide: the head panel, light and dark, names the two viewers
+  "Pictures, Find your Elastic Cloud endpoint" and "Pictures, Create a read-only Elasticsearch API
+  key", axe `landmark-unique` over the whole page reads 0, and a full axe run on main, best
+  practices included, also reads 0; the base panel swapped into the same running Console gives
+  "Pictures" twice and one `landmark-unique` violation in each theme, the only violation. The
+  committed `check-guides.mjs` reads 24 of 24 at head, with 4b passing in both themes, and 22 of 24
+  with the base panel, 4b failing in both themes, so the script catches the defect.
+  `KeyGuidePanel` is reached only through `KeyGuideTrigger`'s `React.lazy` import, so the change
+  adds no entry bytes (W1). The guide index never lists one guide twice on a host that can show
+  both at once (the Secret keys page's five guides are all different, and the shared abuse.ch guide
+  is on enrichment providers shown one at a time), so the KGD note's claim holds.
+* **NP-POLISH-V1-1** (minor, `docs/research/2026-12-round21/FIX/AS-BUILT.md`): two parallel tracks
+  append a section with the same number to this file (`r21/p6-polish` adds "## 10. I52" and
+  `r21/p6-docs` adds "## 10. I46 and I54"); both branch from `da99f84c` and append after the same
+  last line, so merging both conflicts and leaves two section 10s. Proposed fix: at the merge step
+  keep both and renumber, adjusting any text that names "section 10". **Became:** done at this
+  merge step (section 18.4): since the tracks branched, `claude/round21` had gained its own section
+  10 (the CI timing failures), so the polish section is 11 and the docs section 12; neither names
+  its own number.
+* **NP-POLISH-V1-2** (minor, `webui/src/soc/__tests__/dashboards-routes.test.tsx`): a race that
+  predates the track and falls outside I52's sweep, which covers Escape and outside presses only:
+  two more Console cases read React state synchronously right after waiting for something else, and
+  fail under a scheduler stall. `dashboards-routes` "board=%s that names no board shows the library
+  with a toast, address replaced" (three cases) checks `route()` at line 299 right after waiting
+  only for the hash; `RunbookEditor` "is a tree, and Alt with an arrow key moves a step and says
+  where" (line 476) checks `aria-selected` right after `findByRole('tree')`. Under its model with
+  yield at 10 ms the four cases failed 4 of 4 in each of two runs at base and two at head
+  ("expected 'dashboards|dash-gone' to be 'dashboards|'" and "expected ['false','false','false'] to
+  include 'true'"); `RunbookEditor` also failed at a 3 ms lag; plain runs and all three strict runs
+  pass. Proposed fix: wrap both reads in `waitFor`, or rule to leave them. **Became:** fixed in the
+  second round (`a36fb5f8`, and `937a5e31` for three Overview cases of the same shape), and the
+  final verifier confirmed it (I52 below).
+* **Tests run.** All on scratch copies of base `da99f84c` and head `db02bcb8`; the worktree was
+  left clean. The stall model figures are above. Lag 30 ms without yield, three runs:
+  `inspector-host` failed 1 of 3 at base and everything else passed at both. Over all 137 files at
+  head, yield at 10 ms: 2,747 passed and 15 failed, none an ignored Escape or outside press;
+  rerunning the seven failed files at 3 ms, 362 passed and 3 failed, again none of that shape.
+  V-CON-2: unit test base failed 1 of 1 on `landmark-unique`, head passed 19 of 19; browser figures
+  as above, its own Demo run from a scratch copy on its own ports and stopped afterwards.
+  `npm run test:strict` three times in a row at head: exit 0, 0 bytes on stderr, 1,083 files,
+  13,008 passed and 29 skipped each, in 1,029, 640 and 638 s. `npx tsc --noEmit` clean; eslint over
+  the 13 changed ts and tsx files clean; `node --check` on `check-guides.mjs` clean; ruff clean;
+  spine diff empty; dash check over the diff and the seven commit messages clean; all seven commits
+  by Claude with both trailers; no retired word, local address, port or path in the added lines;
+  entry chunk unchanged (the panel is lazy).
+
+**Escape races and key guide regions, second round** (worker, head `e3319c9e`): `a36fb5f8` the
+Dashboards unknown board and runbook outline cases wait for the state they read; `937a5e31` three
+Overview cases wait for the modules the first load draws; `e3319c9e` FIX as-built, the I52 second
+round. I52 and V-CON-2 were left as they were. NP-POLISH-V1-2: the three `dashboards-routes`
+"board=... that names no board" cases read `route()` as soon as the address read `#/dashboards`
+(`Dashboards.replaceRoute` changes the address at once, the router re-renders later), and the
+`RunbookEditor` tree case read `aria-selected` as soon as the tree was drawn (the step is selected
+later, by the `openedOn` effect); each read is now inside `waitFor`, no assertion changed and no
+retry, sleep or skip added. Its own scheduler model swaps the global `setImmediate` before React
+loads so `performWorkUntilDeadline` runs late on a seeded jittered timer: setting A starts each
+slice 1 to 6 ms late and ends it after one `workLoop` task, setting B starts each slice 5 to 25 ms
+late with no split. Setting A, 8 runs, base then head: outline tree 8 of 8 failed then 8 of 8
+passed; dash-gone 8 of 8 failed then 8 of 8 passed; `builtin:no-such-board` 7 of 8 failed then 8
+of 8 passed; `u:00000000` 6 of 8 failed then 8 of 8 passed. Setting B, 8 runs:
+`builtin:no-such-board` failed 6 of 8 at base and `u:00000000` 4 of 8, dash-gone and the outline
+case did not fail, and head passed all. Both whole files, base beside head, twice under setting A:
+only these four failed at base. Sweep (`937a5e31`): one run of setting A over the verifier's 137
+files at head gave 2,770 passed, 5 failed and no act warning; four were timeouts at load 7 (two
+`HuntsPage.states` and two `CaseManager` cases, each passing twice alone under the model), and the
+fifth was the same kind of read in `overview.render` "folds the secondary bands" (it waited for
+`page-hero`, drawn at once, then read the Human vs AI module, drawn after the first load). A static
+scan of every Console test for a read that comes before any other wait after the page-hero wait
+found two more in that file ("orders the detect/respond pair" and "reads timing from the SERVER
+posture") and none elsewhere, before or after the fix. All three now find the module first, so the
+first case's absence checks run after the load; under setting A the base copies failed 5 of 5 each
+and the head passed 5 of 5 each. NP-POLISH-V1-1 was left for the merge step: since the tracks
+branched, `claude/round21` gained its own section 10 with 10.1 and 10.2, so the two track sections
+become 11 and 12 in merge order; neither names its own number. Tests: `npm run test:strict` three
+times in a row at the head before the records commit, exit 0 and 0 bytes on stderr each time, each
+1,083 files, 13,008 passed and 29 skipped, in 989, 696 and 646 s at load average 5 to 7; the 13
+test files the track changed, together, 379 of 379 with nothing on stderr; the three files of this
+round 209 passed; tsc clean and eslint over the 15 changed files clean; ruff clean; spine diff 0
+bytes; dash check clean; identity and trailers on all three commits. Left undone: the browser key
+guide check was not re-run (its files had not changed); the sweep's four load timeouts pass alone
+and were not edited; the earlier note that `Settings.demoSelection` is sensitive to load stands for
+a ruling (it passed in all three strict runs). The first round (head `db02bcb8`, seven commits)
+finished an interrupted attempt's work: the shared `layerReady` helper in
+`webui/src/test/radix-layer.ts`, `appshell.search`, both `RunbookEditor` cases and seven sweep
+cases on it (`RuleLink` "the rule view could not be loaded", `Tuning.rule-links`, `HuntsPage.states`
+"lead= opens that lead's sheet", `CaseDetail.runbook-close` "Start runbook once", `WhySelection`,
+and the step inspector and Add to case in `round12-message`, which click inside the layer, since a
+not yet ready modal layer inherits `pointer-events: none`), and the two non-modal cases opened
+inside act (`ExplainTrigger`'s Escape case with fake timers for `setTimeout` only and the 300 ms open
+timer run inside act; `inspector-host` with `await act(() => user.click(Inspect))`). Its two stall
+models: A (300 ms, a layer first drawn outside act stays not ready for 300 ms) failed the navigation
+case 7 of 7 and the Move back case 7 of 7 at base, each sweep case 3 of 3, and `ExplainTrigger` and
+`inspector-host` 5 of 5, all passing at head; B (40 ms, only the registration and forced re-render
+delayed) failed the navigation case 6 of 6 at base and `RuleLink` and `WhySelection` 2 of 3, all
+passing at head; model A over all 115 sweep files at head passed 2,448 of 2,448 with no act warning.
+`KeyGuidePanel.tsx` names each viewer region `Pictures, <guide title>`, a new panel test with two
+guides open runs axe `landmark-unique`, and `check-guides.mjs` gained check 4b (both guides open
+with `landmark-unique` on beside the WCAG sets), which the interrupted attempt ran on its own seeded
+Demo: 24 of 24, 4b at axe 0 in light and dark. `npm run test:strict` passed three times in a row at
+`d6b4b560` (13,008 passed, 29 skipped, 1,083 files, no stderr, in 687, 935 and 808 s); the
+interrupted attempt's strict runs before the non-modal fix had gone 2 of 4 failed, both on
+`Settings.demoSelection`'s first `findByRole('radiogroup', 'How a runbook is chosen')` timing out at
+its 1 s default under load average 6 to 10, outside the track.
+
+**Escape races and key guide regions, final verifier** (on `e3319c9e`, base `da99f84c`, 10
+commits): I52 **fixed**, V-CON-2 **fixed**, with NP-POLISH-V1-2 confirmed fixed under I52 and
+NP-POLISH-V1-1 left to this step; two new minor problems, NP-POLISH-V2-1 and NP-POLISH-V2-2.
+
+* **I52.** It reviewed `da99f84c..e3319c9e` in full. The shared helper
+  `webui/src/test/radix-layer.ts` (`layerReady`) waits for the inline `pointer-events: auto` that
+  Radix puts on the enclosing dialog, alertdialog, menu or listbox only on the re-render that makes
+  it the top layer; both `RunbookEditor` cases, `appshell.search` and six sweep files use it;
+  `ExplainTrigger` and `inspector-host` open their non-modal layer inside act; the round 2 state
+  reads (three `dashboards-routes` cases, the `RunbookEditor` tree, three `overview.render` cases)
+  now wait. No retry, sleep, skip or loosened assertion. It built three harnesses of its own, the
+  base copy of each file running beside the head file. (1) Model S: React's scheduler patched in its
+  own source as Node compiles it, one task per slice and each slice 2 to 6 ms late on a seeded
+  timer. Base failed the `RunbookEditor` navigation request 8 of 8 (dialog still open after Escape),
+  the tree 8 of 8, `RuleLink` 5 of 5, `WhySelection` 5 of 5, `ExplainTrigger` 5 of 5,
+  `inspector-host` 5 of 5, the dashboards cases 4 of 5, 4 of 5 and 5 of 5, and the overview folds 5
+  of 5 and orders 5 of 5; head passed every run. (2) Model L: a Vite transform of the dismissable
+  layer, so a layer first drawn outside act is not the top layer for 300 ms whatever re-renders it:
+  all 12 I52 Escape and click-inside cases failed at base 5 of 5 and passed at head 5 of 5. Move
+  back, `Tuning.rule-links`, the `HuntsPage` lead, `CaseDetail.runbook-close` and the two
+  `round12-message` cases did not reproduce at base under S, a late update event model, both
+  together, or S at 5 to 25 ms: something else re-renders those layers in time, as the worker's own
+  table says, so their waits guard against a race that rarely happens. (3) Load harness: 8 CPU
+  burners on 4 CPUs, no model: base failed the navigation request 2 of 10 and the tree 2 of 10, head
+  10 of 10. Sweep: its own grep found 119 files that press Escape or press outside; at head under L,
+  in file order, 2,507 passed and 0 failed; under S, 2,506 passed and 1 failed, a state read that is
+  not an Escape case (NP-POLISH-V2-2). The section numbering conflict with `claude/round21`'s
+  `FIX/AS-BUILT.md` section 10 is real (`git merge-tree` shows a conflict) and left to the merge
+  step, as the worker reported. `npm run test:strict` passed three times: exit 0, 0 bytes stderr,
+  1,083 files, 13,008 passed and 29 skipped each run.
+* **V-CON-2.** Each picture viewer is named `Pictures, <guide title>`. The new `KeyGuidePanel` test
+  renders both Elasticsearch guides open and runs jest-axe with `landmark-unique` only; against the
+  base `KeyGuidePanel.tsx` in a scratch copy it fails with `landmark-unique` on two "Pictures"
+  regions, and at head it passes. Browser, its own seeded Demo: the head `check-guides.mjs` read 24
+  of 24, with 4b passing in light and dark (the two names as above, axe with `landmark-unique` 0);
+  with the base panel swapped in, 22 of 24, 4b failing in light and dark with one `landmark-unique`
+  violation. Its own Playwright check (scratch, not the repository script) ran `landmark-unique` on
+  the whole document and every default axe rule on main: head 0 and 0 in light and dark; base 1
+  `landmark-unique` violation in both themes and nothing else. Settings, Secret keys with all five
+  guides open: five distinct names, `landmark-unique` 0. No other code, test, screenshot step or
+  generated artefact names the old label. `KeyGuidePanel` is lazy: in unstamped builds the entry
+  chunk is 310,717 B with either panel, and the `KeyGuidePanel` chunk grows 12 B.
+* **NP-POLISH-V2-1** (minor, `webui/src/soc/chat/message/__tests__/round12-message.test.tsx`):
+  three Escape cases of the I52 shape remain, each safe only because an earlier case in its file
+  resolved the lazy layer first; run alone (`vitest -t`) or in another order, each presses Escape on
+  a layer drawn outside act. In `round12-message.test.tsx`, "retries a failed lookup as origin
+  retry_step and returns focus to Inspect on close" (`findByTestId('step-inspector')` then Escape,
+  about line 474) and "quotes the clarified question plus the pick for an answer to a clarify pick"
+  (the Add to case dialog, about line 993); in `RuleLink.hosts.test.tsx`, "keeps a letter typed in
+  the rule sheet from the case shortcuts behind it, and Esc closes only the sheet" (about line 141).
+  The track's sweep ran every file in file order, so it could not see them; the same textual cases
+  at lines 441 and 859 were fixed. Evidence: run alone under model L, each failed 2 of 2 (dialog
+  still open after Escape, or focus not returned); the "retries" case alone failed 3 of 3 under
+  model S, passed 3 of 3 alone without a model, and passed 3 of 3 alone under S with `layerReady`
+  added in a scratch copy, so the failure is the Escape race; two L sweeps of the 119 files in
+  shuffled order failed "quotes" in both seeds and `RuleLink.hosts` in one, each with "dialog still
+  open" or `pointer-events: none`; in file order all three pass, including three strict runs.
+  Proposed fix: wrap each find in `layerReady`, as at `round12-message` lines 441 and 859, and
+  optionally note in `FIX/AS-BUILT.md` that the sweep ran in file order. **Became:** open, for a
+  ruling (section 18.10).
+* **NP-POLISH-V2-2** (minor, `webui/src/soc/pages/__tests__/CaseDetail.requested-tab.test.tsx`):
+  line 627 of "opens the linked case's trace loaded, not loading, after a switch mid-read" reads the
+  "Loading the trace" status synchronously, right after waiting for a mock read count, the
+  NP-POLISH-V1-2 class that the round 2 scan (scoped to reads after the page header wait) does not
+  cover; the case predates the track and is unchanged by it. Evidence: in its model S sweep of the
+  119 files at head this was the only failure ("Unable to find an accessible element with the role
+  status and name Loading the trace"); alone under S it failed 4 of 4, and alone with no model it
+  passed 3 of 3. Proposed fix: `await screen.findByRole('status', { name: 'Loading the trace' })`
+  and the empty count slot assertion in `waitFor`, or a ruling, since the case is outside I52's
+  Escape scope. **Became:** open, for a ruling (section 18.10).
+* **Tests run.** `npm run test:strict` three times in a row in the track worktree at `e3319c9e`:
+  each exit 0, 0 bytes stderr, 1,083 files, 13,008 passed, 29 skipped, in 805, 978 and 911 s at
+  load average 5 to 9. `npx tsc --noEmit` clean; eslint over the 15 changed ts and tsx files clean;
+  `node --check` on `check-guides.mjs` clean; ruff clean; spine diff 0 bytes; dash check over the
+  diff and the 10 commit messages clean; identity Claude on all 10 commits with both trailers; no
+  local paths, ports, the retired word or US spellings in the added lines. Its harnesses (scratch
+  only, base copies of the 13 test files beside the head files): model S, 8 runs for
+  `RunbookEditor`, 5 for the nine sweep files and for Overview and Dashboards, and 5 each for the
+  six cases that did not reproduce under four other settings; model L, 12 cases, 5 runs each, base
+  and head; the load harness, 8 CPU burners, 10 runs of the `RunbookEditor` cases plus 4 runs of
+  five more files; sweeps of the 119 files at head (L in file order 2,507 passed, 0 failed; S 2,506
+  passed, 1 failed; L in shuffled order with two seeds, followed by single-case runs under L, S and
+  no model). V-CON-2 as above. Unstamped `vite build` with the base panel and with the head panel:
+  entry chunk 310,717 B both times. No backend, knowledge, Console map or generated types change, so
+  the knowledge check does not apply.
+
+**Clock sweep and documentation, first verifier** (on `ff831285`, base `da99f84c`): I46
+**fixed**, V-INGEST-4 **fixed**, V-INGEST-5 **fixed**, V2-DOCS-1 **fixed**, V2-DOCS-2 **fixed**,
+V2-DOCS-3 **fixed**; three new minor problems, NP-DOCS-V1-1 to NP-DOCS-V1-3.
+
+* **I46.** Its own scratch pytest plugin, with time-machine installed in a scratch directory rather
+  than the project environment, moves `datetime.now`, `date.today`, `time.time` and the C time
+  functions, so `app.utils.now_utc` moves too, while `time.monotonic` and `perf_counter` stay real;
+  the clock is reset before each test. `test_round13_polish_fixb.py`, base copy (`1798a715^`)
+  against head, at 01:17 UTC on every day from 20 December 2026 to 20 January 2027, on 30 June and 1
+  July 2027, and at the I46 instants (26 and 31 December 23:50, 1 January 00:10, 29 February 2028
+  12:00): the base copy fails `test_demo_numbers_keep_each_cases_own_date` at every instant from 26
+  to 31 December, 01:17 and 23:50 alike, and passes 46 of 46 everywhere else; the head copy passes
+  48 of 48 at all 38 instants. Each of the sweep's other findings, rerun on base and head copies and
+  bracketed where it starts failing: `test_hunt_leads.py` passes at 27 December 23:50 and fails 2
+  cases at 28 December 00:10 and at 31 December 23:50 on base (the default leads range check: the
+  review date is 14 December 2026, today minus 13 days has to reach it, and `_today` in
+  `routes_hunts` reads `sched.now_utc`), and head passes 12 of 12 at 28 December, 31 December
+  23:50, 1 January 00:10, 30 June 2027, 29 February 2028 and on the wall clock;
+  `test_runbook_trial_shadow.py` passes on 29 January 2027 and fails on 30 January on base (the
+  90-day `max_days` limit), head 48 of 48 then and at the other dates;
+  `test_investigator_mode_trial.py` passes 15 March 2027 and fails 5 cases on 16 March on base, head
+  15 of 15 (its `iso_now()` is the format the start route uses); `test_hunt_finalize_resume.py` and
+  `test_hunt_demo.py` pass 31 March 2027 and fail 1 April on base (`hunt_run.py` line 2048 purges
+  by `datetime.now`'s date), head 18 of 18 and 38 of 38 (no test in either file exercises
+  `purge_expired` itself, so overriding its date hides nothing); `test_runbook_stores.py` passes 30
+  September 2027 and fails the ledger retention case on 1 October on base, head 76 of 76. Whole
+  head suite at 1 January 2027 00:10, reset per module: 19,019 passed, 47 skipped and 1 failed, the
+  `test_poller_volume` `perf_counter` bound (14.9 s against 8 s at a load near 9), which passes
+  alone at that instant and on the wall clock. The 132 calendar-related files at 28 December 2026
+  01:17: 4,107 passed, none failed; at 30 June 2027 4,106 passed and 1 failed, the
+  `test_round16_xfdemo` 3 s monotonic bound (4.4 s under load), which passes alone. The product is
+  right in every case, and each fix pins the clock the product reads, as `1798a715` did.
+* **V-INGEST-4.** It read the code behind the new `pull.md` paragraph: `_c24` in
+  `engine/source_test.py` adds each feed's per-index buckets through `counts_index`
+  (`_owns_index` on the connector) and keeps `by_index[index] = max(...)`, so `future_total` counts
+  each index once; on a `.ds-` backing index name `_feed_for_index` matches no feed pattern, so
+  every feed that reads the stream owns it, which is why a backing index two feeds read is counted
+  under both; `heldBackTotal` in `sources/status.ts` adds the feeds' `held_back` counts, and the
+  Overview's Held until their time (`OverviewTab` line 520) shows that sum while the Feeds tab shows
+  each feed's own row under the same label. The new sentence is true. The data stream test pins
+  per-feed counts of 9 and 3, equal to the poll's own count, with a total of 9 against a sum of 12.
+  The doc guard fails on the base `pull.md`, which still said the check counts "the same events as
+  the source page's held-back count". No other page claims the two totals are equal
+  (`sources/index.md`, `operations/troubleshooting.md` and `known-limitations.md` checked).
+* **V-INGEST-5.** C8's info sentence now reads "Every event in {p} is dated in the future. The
+  Future-dated events check counts the ones polling holds back." The three pins in two test
+  functions fail with the base `source_test.py` in a scratch copy and pass at head (111 of 111 in
+  the file). A grep of `webui/src`, `docs` (research excluded) and `backend/app` finds the old
+  sentence only in records and in the generated knowledge corpus, which the merge step regenerates.
+* **V2-DOCS-1.** `docs/operations/upgrades.md` line 92 now says "Tag the accepted `main` commit
+  `v0.2.2`" and lines 117 to 118 say "Promoting `0.2.2` from Testing to Stable"; `VERSION` is
+  0.2.2. The sentences about the 0.2.1 release itself (lines 15 to 23) are unchanged and name that
+  release, which is correct. With the base page in a scratch copy, the two new sentence guards fail,
+  and the docs shape scan fails naming exactly those two sentences with 0.2.1; all pass at head.
+* **V2-DOCS-2.** `docs/reference/compatibility.md` now says that a PostgreSQL deployment reads an
+  Elasticsearch source, that three pull connectors are registered, and that only Elasticsearch is
+  read. Checked against the code: OpenSearch and the Wazuh Indexer have `read_support` `not_yet`
+  (`connectors/opensearch.py` line 57, `connectors/wazuh.py` line 62); `GET /api/connectors` dumps
+  the whole manifest, so `read_support` reaches the client (`routes.py` line 925); a
+  `not_elasticsearch` identity failure fails C3 (titled Identity) and stops the group
+  (`source_test.py` lines 1003 and 1200); `source_insights` marks such a source as an error. The new
+  test reads the registry's pull manifests and fails in each of three cases: on the old page, with
+  OpenSearch's manifest patched to supported (it then wants "reads two of them"), and with the old
+  "can read Elasticsearch/OpenSearch/Wazuh" sentence put back. The same false claim survives on
+  other pages the guard does not read (NP-DOCS-V1-2), and the same page's enrichment provider count
+  is wrong (NP-DOCS-V1-3).
+* **V2-DOCS-3.** `INSTALL.md` line 685 now says "`v0.2.2 · Testing` for a source build", and
+  `README.md` line 651 says Testing on any other build, "such as `v0.2.2 · Testing` on a build of
+  this source". Path D's `tlsoc-webui` excerpt defaults `TLSOC_VERSION` and the image tag to 0.2.2,
+  matching `deploy/docker-compose.tlsoc.yml`, whose backend defaults to 0.2.2 (the agnostic file
+  uses "source"); every other value matches the reference `tlsoc-webui` (dockerfile, build args,
+  image name, `container_name`, restart, ports), and the plain `depends_on` list is correct because
+  the merged layout's `tlsoc-backend` has no healthcheck. With the base pages, the badge sentence
+  guards, the root guide shape scan and the Compose excerpt test all fail (the last reads '0.2.1' ==
+  '0.2.2'); all pass at head. A grep finds no other `TLSOC_VERSION` default or `v0.2.1 · Testing`
+  example outside records; HANDOFF already says 0.2.2.
+* **NP-DOCS-V1-1** (minor, `docs/research/2026-12-round21/FIX/AS-BUILT.md`): the section said
+  that with the leads clock left unpinned the suppression case "fails again on 20 February 2027";
+  it fails from 14 January 2027 06:01 UTC, 30 days after the run's fire time of 15 December 06:01.
+  Evidence: with only the monkeypatch of `hl.now_utc` removed in a scratch copy and the schedule
+  pin kept, `test_suppressions_bound_expire_and_mark_the_lead` passes at 13 January 2027 12:00 and
+  14 January 05:30 and fails at 14 January 06:30, 15 January, 20 January, 1 February, 10 February,
+  19 February and 20 February. **Became:** fixed (`1db2f9e5`), and the final verifier confirmed it.
+* **NP-DOCS-V1-2** (minor, `README.md`): the false claim V2-DOCS-2 fixed on the compatibility
+  page, that OpenSearch and the Wazuh indexer are read, was still on four other pages the new guard
+  does not read: `README.md` line 255 ("Three pull connectors read your SIEM or log store with a
+  read-only, scoped key"), `DEPLOY.md` line 64 ("One deployment can read from Elasticsearch,
+  OpenSearch, Wazuh, a webhook, syslog, Kafka, and more"), `docs/concepts/architecture.md` lines 56
+  to 57 ("reads security sources through 3 pull connectors (Elasticsearch, OpenSearch, and the
+  Wazuh indexer)") and `docs/ENVIRONMENT.md` line 163 ("Pull sources today: Elasticsearch /
+  OpenSearch / Wazuh"), against `read_support` `not_yet` in both connectors and the root
+  `COMPATIBILITY.md` lines 69 to 78 ("Not readable yet"); all four predate the track and sit outside
+  I54's named page. Proposed fix: say what `compatibility.md` now says, and extend the
+  manifest-driven guard to these pages. **Became:** partly fixed (`93aaa3eb`, the README and a
+  guard); the other pages stay open (final verdict below, section 18.10).
+* **NP-DOCS-V1-3** (minor, `docs/reference/compatibility.md`): the page, stamped application
+  0.2.2, said "Agentic SOC registers 19 enrichment provider classes", but the registry holds 38
+  (`len(app.enrichment.registry.BUILTIN_PROVIDERS)` prints 38, as AGENTS.md says); the worker had
+  found it and recorded it as outside I54. **Became:** fixed (`b76cea01`), and the final verifier
+  confirmed it.
+* **Tests run.** Its own clock plugin on `git archive` copies of base `da99f84c` and head
+  `ff831285`; the worktree was left untouched. The fixb and sweep figures are above. Mutation, the
+  leads clock pin removed: passes through 14 January 2027 05:30, fails from 06:30. Guards against
+  the base pages and engine with the head tests: 11 failed and 248 passed (3 in
+  `source_test_checks`, 7 in the version guards, 1 in the Help Center docs); at head,
+  `test_source_test_checks`, every `test_*docs*` file, the `*version*` files and
+  `test_round21_help_center_docs`: 371 passed. Compatibility test mutations (the old sentence
+  restored; OpenSearch's manifest patched to supported) both fail. Knowledge tests at head 244
+  passed; `build_app_knowledge --check` reports the corpus stale only for `operations/upgrades` (2
+  chunks) and `sources/pull` (1 chunk), as expected. Ruff clean; `check_docs` 103 pages;
+  `check_version` 0.2.2 and docs 0.2; spine diff empty; dash check over the diff and the commit
+  messages clean; no local paths, ports, model identifiers or the retired word in the diff or messages;
+  identity and trailers on all 9 commits; no Console files changed, so entry bytes are unaffected.
+
+**Clock sweep and documentation, second round** (worker, head `088a5180`; the record of this round
+arrived cut short, as said above): `1db2f9e5` NP-DOCS-V1-1, FIX AS-BUILT gives the first day the
+unpinned leads case fails; `93aaa3eb` NP-DOCS-V1-2, the README's first stage says which pull
+connectors are read; `b76cea01` NP-DOCS-V1-3, the compatibility page counts 38 enrichment
+providers; `088a5180` FIX AS-BUILT, the verifier's NP-DOCS-V1-1 to NP-DOCS-V1-3. The verifier
+marked all six items fixed, so none needed rework. NP-DOCS-V1-1, checked on a scratch copy of
+`ff831285` with only the `hunt_leads.now_utc` pin removed and the first worker's scratch clock
+plugin: without the pin the suppression case passes at 13 January 2027 12:00 and at 14 January
+05:59 and fails at 14 January 06:03, 20 January and 20 February, so it fails from 14 January 2027
+06:01 UTC (the suppression is made at the fire time, 15 December 2026 06:01, on the pinned schedule
+clock, and its 30 days run out on the wall clock); with the pin, `test_hunt_leads.py` passes 12 of
+12 at 14 January 06:03 and at 20 February; the note gives that date and says the `8c5a2e82` commit
+message still says 20 February 2027, since commits are not amended. NP-DOCS-V1-2: README stage 1 now
+says three pull connectors are registered, this backend reads Elasticsearch with a read-only, scoped
+key, and OpenSearch and the Wazuh indexer can be saved but are not read yet, linking
+`COMPATIBILITY.md`. A new guard in `test_round21_help_center_docs.py` reads the README and
+`reference/compatibility.md` against the pull connector manifests: it fails a sentence or table row
+that names a `not_yet` connector next to a read verb (not "read-only", "read path", "read access" or
+"read support") unless the sentence says it is not read, and a sentence that counts more pull
+connectors as reading than the manifests mark supported; a second case checks that the guard flags
+each shape the pages used and passes the corrected sentences. Fail before in a scratch copy: the
+old README fails on the stage 1 sentence and the old compatibility page on "can read
+Elasticsearch/OpenSearch/Wazuh"; after, the file passes 23 of 23. Left undone: `DEPLOY.md` line 64,
+`docs/concepts/architecture.md` stage 1 and `docs/ENVIRONMENT.md` line 163 still make the claim,
+outside the track's files; a scratch run of the guard over them flags `DEPLOY.md` and
+`architecture.md` but not `ENVIRONMENT.md`, which has no read verb and needs fixing by hand; over
+the other pages checked (INSTALL, root COMPATIBILITY, `pull.md`, the support matrix, INGESTION,
+AGNOSTIC_ARCHITECTURE, `architecture/ingestion`) it flags nothing. NP-DOCS-V1-3: the page now says
+"registers 38 built-in enrichment provider classes", the length of
+`enrichment/providers.BUILTIN_PROVIDERS`; a new test takes the count from `BUILTIN_PROVIDERS` (names
+distinct, all in `get_provider_registry().names()`) and requires that number, and only that number,
+in the page's Models and enrichment section; the old page fails it, and after the fix the file
+passes 24 of 24. The record stops here.
+
+**Clock sweep and documentation, final verifier** (on `088a5180`, base `da99f84c`, 13 commits):
+I46 **fixed**, V-INGEST-4 **fixed**, V-INGEST-5 **fixed**, V2-DOCS-1 **fixed**, V2-DOCS-2
+**fixed**, V2-DOCS-3 **fixed**, NP-DOCS-V1-1 **fixed**, NP-DOCS-V1-2 **partly**, NP-DOCS-V1-3
+**fixed**; three new minor problems, NP-DOCS-V2-1 to NP-DOCS-V2-3.
+
+* **I46.** Its own scratch plugin, time-machine in a scratch directory, moves `datetime.now`,
+  `utcnow`, `date.today`, `time.time` and `strftime`, and so `app.utils.now_utc`, while
+  `perf_counter` and `monotonic` stay real; the clock ticks from the chosen instant and can be
+  moved back per module or per test. The `1798a715^` version of `test_round13_polish_fixb.py`
+  beside the head file, at every day from 20 December 2026 to 20 January 2027 at 01:17 UTC plus 26
+  December 23:50, 31 December 23:50, 1 January 2027 00:10, 29 February 2028 12:00, 30 June 2027
+  (01:17 and 12:00) and 1 July 2027 01:17: the base test fails on exactly 26 to 31 December, at
+  01:17 and at 23:50, and passes on every other instant; the head file passes 48 of 48 at all 40
+  instants. The five other findings, on a base copy against the head, bracketing the first failing
+  day: `test_hunt_leads` passes 12 at 27 December 23:50 and fails 2 at 28 December 00:10 on base,
+  head 12 of 12; `test_runbook_trial_shadow` passes 29 January 2027 and fails 1 on 30 January on
+  base, head 48 of 48; `test_investigator_mode_trial` passes 15 March and the same 5 cases fail 16
+  March on base, head 15 of 15; `finalize_resume` plus `hunt_demo` pass 31 March and 2 fail 1 April
+  2027 on base, head 56 of 56; `test_runbook_stores` passes 30 September and the ledger case fails
+  1 October 2027 on base, head 76 of 76. The six head files pass 207 of 207 at 31 December 2026
+  23:50, 1 January 2027 00:10, 30 June 2027, 31 December 2027 23:50 and 29 February 2028, and at
+  23:59:59 on 31 December 2026 and 23:59:58 on 31 March 2027 with the clock moved back per test, so
+  a test that crosses midnight still passes. NP-DOCS-V1-1's corrected date holds: with only the
+  `hunt_leads` `now_utc` pin removed, the suppression case passes at 14 January 2027 05:59 and fails
+  at 06:03. Its own 420-file date-reading set at head, per module, at two instants the worker's runs
+  did not cover: at 1 January 2027 00:10, 14,061 passed, 36 skipped, 1 failed (a 2-second latency pin
+  under load, NP-DOCS-V2-2, not a date); at 31 December 2027 23:50, 14,062 passed, 36 skipped, none
+  failed. The fixes are test-only, and the spine is untouched.
+* **V-INGEST-4.** It read the code: `_c24` sums each feed over the indices `_counts_index` gives it,
+  and its `future_total` is the sum over indices of the per-index maximum, so each index is counted
+  once; the per-feed `held_back` on the source page comes from `future_dated.reading`
+  (`source_insights._held_back`); `heldBackTotal` in `sources/status.ts` adds the feeds' counts, and
+  that sum feeds the Overview's Held until their time fact (`OverviewTab.tsx` line 520). So the new
+  `pull.md` wording is true: per feed C24 counts the same events as the held-back count, its total
+  counts each index once, and on a data stream both feeds count a shared backing index, so the page
+  total can be higher. The data-stream case pins per feed 9 and 3 against a total of 9, with the
+  poll's own count equal per feed. The page guard fails on the old `pull.md` (checked in a head copy
+  with only the five pages and the C8 sentence put back).
+* **V-INGEST-5.** C8 now reads "The Future-dated events check counts the ones polling holds back.",
+  and the C24 title in the catalogue is "Future-dated events". With the old `source_test.py` in a
+  scratch copy both pinned cases fail (`test_c8_points_to_c24_for_the_events_polling_holds_back` and
+  `test_c8_every_event_in_the_future_is_info`); at head they pass. A grep of `webui/src`,
+  `backend/app` (knowledge included) and `docs` finds no other copy of the old sentence; it survives
+  only in history records (INT, the FIX AS-BUILT table, the Journal), which stay as written.
+* **V2-DOCS-1.** `upgrades.md` lines 92 and 117 to 118 now name 0.2.2, which is `VERSION`; both sit
+  in the promotion gate and checklist for this source, and the sentences about the 0.2.1 release
+  itself (lines 15 to 23) are unchanged, as the ruling says. The two shapes are now in
+  `SOURCE_VERSION_SENTENCES` and `SOURCE_VERSION_SHAPES`; with the old `upgrades.md` both
+  parametrised sentence cases fail, and so does the docs-wide shape scan; at head the file passes.
+* **V2-DOCS-2.** `compatibility.md` now says a PostgreSQL deployment can read an Elasticsearch
+  source, that version 0.2 registers three pull connectors and reads one, and that OpenSearch and
+  the Wazuh Indexer are registered but not read yet. This matches the code: the registry gives
+  elasticsearch supported and opensearch and wazuh `not_yet`; `GET /api/connectors` dumps
+  `read_support`, which `test_round21_kgd_manifests` checks; and the Error and Identity wording
+  matches the support matrix. The manifest-reading test fails on the old page, and with the
+  registry patched in scratch so OpenSearch reads supported it fails too, so the page and the
+  manifests cannot drift silently.
+* **V2-DOCS-3.** `INSTALL.md` line 685 and README line 652 now give the source build badge as
+  `v0.2.2 · Testing`. Path D's webui excerpt defaults `TLSOC_VERSION` and the image tag to 0.2.2,
+  the default of `deploy/docker-compose.tlsoc.yml` (lines 26 and 30); its other build args, image
+  name, `container_name`, restart, ports and `depends_on` keys match the agnostic stack's
+  `tlsoc-webui`, and the authentication lines are all in the agnostic backend environment. With the
+  old INSTALL and README, 5 guard tests fail (two badge sentence cases, the root-guide scan, the
+  compose excerpt test, and one more case in the same file; 7 failures in that file in all, with the
+  two upgrades cases); at head that file passes 127 of 127. One side effect is NP-DOCS-V2-1: the
+  same guide still tells Path D readers to check out v0.2.1.
+* **NP-DOCS-V1-1.** `FIX/AS-BUILT.md` (now section 12) gives 14 January 2027 06:01 UTC; its own
+  bracket agrees (with the leads pin removed, the case passes at 05:59 and fails at 06:03); the note
+  also says the `8c5a2e82` message still carries the later date, which is not rewritten. Fixed.
+* **NP-DOCS-V1-2.** README stage 1 now says what the manifests say. The new guard holds the README
+  and the compatibility page: it fails on the old README stage sentence and on the old compatibility
+  sentence; flipping OpenSearch to supported does not trip this guard but does trip the companion
+  compatibility test, so both directions of drift are caught. The same claim is still on pages
+  outside the track, which the worker reported for a ruling: `DEPLOY.md` line 64 ("One deployment
+  can read from Elasticsearch, OpenSearch, Wazuh"), `docs/concepts/architecture.md` line 56
+  ("reads security sources through 3 pull connectors (Elasticsearch, OpenSearch, and the Wazuh
+  indexer)") and `docs/ENVIRONMENT.md` lines 163 to 164; and one more the worker did not list,
+  `DEPLOY.md` section 3.5, lines 311 to 314 ("Today's pull connectors are Elasticsearch,
+  OpenSearch, and Wazuh ... one deployment can poll multiple configured pull clusters"). Partly
+  fixed; open (section 18.10).
+* **NP-DOCS-V1-3.** `compatibility.md` now says 38 built-in enrichment provider classes;
+  `len(BUILTIN_PROVIDERS)` is 38 with 38 distinct names, and the registry holds 38; the new test
+  fails on the old page (19) and passes at head. Fixed.
+* **NP-DOCS-V2-1** (minor, `INSTALL.md`): Path D now pairs a 0.2.2 Console excerpt with an
+  instruction to check out v0.2.1, so a reader who follows it verbatim builds a Console image
+  stamped 0.2.2 from 0.2.1 code beside a 0.2.1 backend. Evidence: line 1142 says
+  `git -C agentic-kibana checkout v0.2.1`; lines 1216 and 1220 now default `TLSOC_VERSION` and the
+  image tag to 0.2.2, and Path D runs plain `docker compose`, which never sets `TLSOC_VERSION`; at the
+  v0.2.1 tag `deploy/docker-compose.tlsoc.yml` defaults the backend to 0.2.1; `webui/Dockerfile`
+  stamps the Console and the OCI version label from `TLSOC_VERSION`; the `INSTALL.md` files of the
+  published 0.2.0 and 0.2.1 releases keep the checkout tag and the excerpt default equal, while in
+  this Testing guide they now differ, and the shell treats a known version mismatch as Testing.
+  Proposed fix: after the step 6 excerpt, one sentence to keep the excerpt's `TLSOC_VERSION` default
+  equal to the `tlsoc-backend` block's default in the checkout's `deploy/docker-compose.tlsoc.yml`
+  (0.2.2 on this source, 0.2.1 on the v0.2.1 tag), or the release preparation moves line 1142 to the
+  tag of this source in the same change; the guard can stay as it is. **Became:** open, for a ruling
+  (section 18.10).
+* **NP-DOCS-V2-2** (minor, `backend/tests/test_source_test_route.py`):
+  `test_demo_elastic_pinned_statuses_and_receivers` pins C21 (Latency) to pass, but C21 warns
+  whenever any call takes more than 2 s of real `perf_counter` time, so the case fails under load;
+  it predates the track and is not a date problem. Evidence: in its targeted head run at 1 January
+  2027 00:10, with two pytest runs and other agents on 4 CPUs (load about 5), it failed with
+  `{'C21': 'warn'} != {'C21': 'pass'}` at line 403 (1 failed and 14,061 passed); alone at the same
+  instant and on the wall clock the file passes 19 of 19; `c21_latency` (`engine/source_test.py`
+  lines 2957 to 2980) reads `perf_counter` timings, which no clock plugin moves; `DEMO_EXACT` (line
+  380) lists C21 as pass; the load envelope in `FIX/AS-BUILT.md` section 9 does not name this case.
+  Proposed fix: move C21 from `DEMO_EXACT` to `DEMO_SETS` with pass and warn, keeping the fail-state
+  assertions, or give the Demo source deterministic call timings, or record the case in the load
+  envelope. **Became:** open, for a ruling (section 18.10); the case is unchanged on the merged head
+  (`DEMO_EXACT` still pins `"C21": "pass"`).
+* **NP-DOCS-V2-3** (minor, `README.md`): stage 5 says "Event clusters go on at risk 70 or more by
+  default", but since Round 19 clusters from feeds declared as Events are routed on a signal by
+  default and only undeclared feeds keep the risk 70 gate; it predates the track, and the worker
+  found it and left it. Evidence: `backend/app/config.py` line 2166 sets `EventsRoutingConfig`
+  `mode: Literal['signal', 'volume'] = 'signal'`; AGENTS.md section 5 item 10 and the Round 19
+  summary say so; README lines 271 to 272 still state the volume gate as the default for event
+  clusters. Proposed fix: rewrite stage 5 (event clusters from feeds declared as Events go on when
+  they show a signal, or at risk 70 or more with `events_routing.mode` volume; undeclared feeds go
+  on at risk 70 or more; alert feeds go straight on). **Became:** open, for a ruling (section
+  18.10).
+* **Tests run.** All on `git archive` copies outside the repository, with the proxy and AWS
+  variables unset; the worktree stayed clean at `088a5180`. The clock sweep and bracket figures are
+  above (the six head files 207 of 207 at the five instants and 151 of 151 just before midnight with
+  the clock moved back per test; the unpinned leads clock passes at 14 January 2027 05:59 and fails
+  at 06:03). Targeted head runs over 420 date-reading files, per module: at 1 January 2027 00:10,
+  14,061 passed, 36 skipped, 1 failed (the C21 latency pin under load, passing alone at the same
+  instant); at 31 December 2027 23:50, 14,062 passed, 36 skipped, 0 failed. Guards on the old
+  wording: in a head copy with the five old pages and the old C8 sentence, 13 tests fail across
+  `test_release_version_guards`, `test_round21_help_center_docs` and `test_source_test_checks`;
+  patching the registry so OpenSearch reads supported fails the compatibility test. Head: the docs,
+  version, knowledge and source-test files 599 passed; the 17 README-reading files 740 passed, 7
+  skipped; the 25 files that read INSTALL, compatibility, upgrades, pull or `source_test` 1,074
+  passed, 7 skipped. `check_docs` passes (103 pages); `check_version` passes (0.2.2, docs 0.2); ruff
+  clean. `build_app_knowledge --check` reports the corpus stale for 3 chunks, all from the track's
+  pages (the upgrades promotion gate and checklist, `sources/pull` polling and cursors), as
+  expected. Spine diff empty; dash check over the diff and all 13 commit messages clean; all 13
+  commits by Claude as author and committer with both trailers; no Console files changed; no Demo
+  started.
+
+### 18.3 Journal entries in the record
+
+The record carries ten Journal entries: each verifier's, and the src and polish workers' for both
+rounds. The docs worker's two entries did not arrive (section 18.2). They are copied here as they
+arrived, each heading set as a bold line, for REC to place in `Journal.md` (I55). Where an entry
+names `FIX/AS-BUILT.md` section 10 for a track's note, that note is section 11 (polish) or 12
+(docs) after the merge (section 18.4).
+
+> **2026-12-26 04:18Z, src track worker (rulings I47 to I51), source revisions for demoted and removed sources, the wizard's refusal path out of the entry**
+> - Context: SIGNOFF rulings I47 to I51 on what the I41 to I44 tracks left open (NP-LIST-V1-1, the deleted source case, Save mappings, NP-LIST-V2-2, NP-LIST-V2-1), on r21/p6-src from da99f84c.
+> - Did: The upsert route gives every source it demotes from primary a fresh updated_at and answers them as an additive `demoted`. A revision for a source that is not stored is refused (409 source_changed, additive removed: true) and never creates it again. The check also runs inside the locked write. The Sources list, the source page (header and Configuration) and the list's Add flow put the demoted revisions in the list at once. The wizard holds Edit while its own Make primary reads the list. The list patches each of its own saves into the list, and Make primary reads the row by id when confirmed. Every refusal sentence (list, bulk, page, Configuration, wizard, Add flow) says when someone removed the source. The Add flow's Save mappings is built on the flow's own save. The list refusal check and sentences moved to a lazy sources-refusal module loaded on the refusal path only. docs/sources/index.md and docs/USAGE.md were corrected for the demoted and removed cases, and SRC/AS-BUILT.md has the note "I47 to I51". Nine commits, c2467673 to 2b459602.
+> - Tests: Backend test_source_upsert_atomic 18 passed (3 new, each failing on the base: 200 before, 409 after); the 38 files that post to the sources route, 853 passed; ruff clean. Console: tsc and eslint clean; Sources, Wizard and source suites 434 passed (12 new cases, each failing on the base); npm run test:strict 13,020 passed, 29 skipped, 1,084 files, no stderr. Entry chunk stamped as CI builds it: 310,493 B against 310,763 B on the base, 152 B over 310,341 B, inside the 160 B allowed; bundle-first-paint 43 of 43. Spine untouched.
+> - Status: done. The knowledge corpus is stale for two chunks of sources/index until the merge step regenerates it.
+> - Next: The merge step regenerates the corpus and adds the ledger row (310,493 B). The records step drops the known limitation on source revisions (I55) and adds `demoted` and `removed` to the POST /api/sources contract in docs/reference/api.md. A ruling is needed on the threshold tuner's applied change keeping the source's revision, recorded in SRC/AS-BUILT.md.
+
+> **2026-12-26 05:00Z, src track verifier (round 1, rulings I47 to I51), source revisions for demoted and removed sources checked on the real list, page and Add flow**
+> - Context: Adversarial verification of the src track (r21/p6-src, base da99f84c, head 2b459602, 9 commits) against SIGNOFF rulings I47 to I51.
+> - Did: Read the full diff. Re-ran the three new route tests and the twelve new Console cases at head, and against the base sources in scratch copies (every one fails before). Half-reverted the I47 and I50 changes to show each test needs its change. Reproduced the 409 answers with curl (demoted gives a fresh revision and the demoted list, removed gives removed true and never re-creates the source, a save without a revision still creates one). Drove the real Sources list, source page and Add a source flow in a browser on an own seeded Demo with Demo Mode off and real pull and webhook sources. Five scenarios: someone else's Make primary refuses the list switch and the page header save, and their primary is kept; the viewer's own Make primary followed by an immediate Turn off of the demoted source is accepted; saves of a deleted source say it was removed and leave it deleted; Save mappings is refused after someone else's save; the list's own switch followed by Make primary from a dialog opened before it is accepted. Measured the stamped entry. Verdicts: I47, I48, I49, I50 and I51 fixed. One new minor problem, NP-SRC-V1-1: the refused Save mappings alert renders out of view at the top of the scrolled Check delivery step, with no toast and no focus move.
+> - Tests: Backend: the source upsert file 18 passed, and 3 fail on the base route; 871 passed across the files that post to the sources route; ruff clean. Console: the new files 26 passed, and 12 fail on the base sources; the Sources, Wizard and source suites passed 435 on two of three runs, and one run lost the existing save window case under shared load (load sensitivity also seen on the base copy); tsc and eslint clean. Entry stamped as CI builds it: 310,493 B at the head against 310,763 B on the base, 152 B over 310,341 B, inside the 160 B allowed; bundle-first-paint 43 of 43. Docs check passed, 103 pages; the knowledge corpus is stale for two sources chunks (expected). Dash and spine checks clean.
+> - Status: done; the track holds, with one minor presentation problem.
+> - Next: Fix NP-SRC-V1-1 (scroll and focus the flow's failure alert, or also toast it, when Save mappings is refused). The records step adds demoted and removed to the POST /api/sources contract in the API reference, which still says source_changed means only that someone saved since. It also drops the known limitation on source revisions (I55). The merge step regenerates the corpus and adds the ledger row (310,493 B).
+
+> **2026-12-26 05:20Z, src track worker round 2 (NP-SRC-V1-1), the Add flow's failure alert comes into view and takes focus**
+> - Context: The verifier found SIGNOFF rulings I47 to I51 fixed on r21/p6-src at 2b459602. It confirmed one new minor problem, NP-SRC-V1-1: a refused Save mappings set the Add flow's alert out of view at the top of the scrolled Check delivery step, with no focus move and no toast.
+> - Did: In AddSourceSteps, each failure the flow shows (a refused or failed Save source, a refused Save mappings) now scrolls the alert into view and moves focus to it. The alert is focusable, has a small scroll margin and no ring, like the step heading. The effect runs on a count, so a second refusal with the same sentence brings the alert back again. Added a test case for two refusals in a row and a focus check on the refused save of a removed source. Checked on an own seeded Demo with Demo Mode off and a real Generic Webhook source: before the fix the alert sat 105 px above the view with focus on the page; after, it sits 16 px inside the view and holds focus. Added a second-round note to the SRC as-built record.
+> - Tests: Add flow file 15 passed (2 fail before the fix, 1 fails with the effect keyed on the sentence). Sources, Wizard and source suites 436 passed in 37 files. Backend files that post to the sources route 853 passed. tsc, eslint and ruff clean. Stamped entry 310,493 B, unchanged and inside the 160 B allowed. bundle-first-paint 43 of 43. Docs check passed, 103 pages. Spine and dash checks clean.
+> - Status: done; I47 to I51 hold and NP-SRC-V1-1 is fixed.
+> - Next: The records step names demoted and removed in the POST /api/sources contract and drops the source revision known limitation (I55). The merge step regenerates the corpus and adds the ledger row (310,493 B).
+
+> **2026-12-26 05:52Z, src track verifier round 2, rulings I47 to I51 and NP-SRC-V1-1 hold on r21/p6-src**
+> - Context: An adversarial check of r21/p6-src at 3abee7ec, from da99f84c, against SIGNOFF rulings I47 to I51 and the second round fix for NP-SRC-V1-1.
+> - Did: Read the whole diff. Ran the new backend and Console tests at head, and on a scratch base copy where every new case failed for its intended reason. Mutated each fix in half to confirm the tests pin both halves. Drove the real Sources list, source page and Add a source flow on an own seeded Demo with Demo Mode off, using real pull and webhook sources and a second API session as someone else. Someone else's Make primary, then the list and page saves on the old primary: refused, toast shown, their primary kept. Own Make primary with list reads held, then a Turn off of the demoted source from the list and from its page: accepted. Someone else's delete, then list, page and Configuration saves: refused, the sentences say removed, nothing recreated. Save mappings after someone else's save: refused, with the alert in view and focused twice. Own switch, then Make primary from a dialog opened before the reload: accepted. Checked the route answers with curl. Built the entry myself, stamped. Found one minor race, NP-SRC-V2-1: a Make primary confirmed while the row's own switch save is in flight blames someone else for the viewer's own save.
+> - Tests: Upsert route file 18 passed; 3 fail on base. The 38 backend files posting to the sources route, 853 passed. Track Console files 27 passed; 13 fail on base. Sources, Wizard and source suites 436 passed in 37 files. tsc, eslint and ruff clean. Stamped entry 310,493 B against 310,763 B on base, 152 B over 310,341 B and inside the 160 B allowed. bundle-first-paint 43 of 43. Docs check passed, 103 pages. Spine and dash checks clean.
+> - Status: done. I47, I48, I49, I50 and I51 fixed. One new minor problem for a ruling.
+> - Next: Decide NP-SRC-V2-1 (gate the Make primary confirm on the row's in-flight save, or record it). The records step adds demoted and removed to the POST /api/sources contract and drops the source revision known limitation (I55). The merge step regenerates the corpus and adds the ledger row (310,493 B).
+
+> **2026-12-26 08:06Z, polish track (r21/p6-polish), I52 Escape races and V-CON-2 key guide regions**
+> - Context: Ruling I52 (NP-FLAKE-V2R2-1): the two RunbookEditor dialog cases, then a sweep of every Console case that presses Escape or presses outside on a Radix layer it found outside act. Plus the V-CON-2 part of I54: two open key guides gave two picture regions with the same name. An earlier attempt was interrupted after five commits; this session checked its work, finished it and closed the track.
+> - Did: Added the shared test helper layerReady (webui/src/test/radix-layer.ts), which waits for a modal layer's inline pointer-events auto. Used it in appshell.search, both RunbookEditor cases and seven sweep cases (RuleLink, Tuning.rule-links, HuntsPage.states, CaseDetail.runbook-close, WhySelection, and two in round12-message). The two cases on a non-modal layer, ExplainTrigger and inspector-host, now open their layer inside act (the hover timer under fake timers, the Inspect click inside an async act), because a non-modal layer shows nothing a test could wait for. No wait, retry or sleep was added and no assertion was loosened. Each key guide's picture region is now named `Pictures, <guide title>`. A new panel test with two guides open runs axe landmark-unique. check-guides.mjs gains check 4b, both guides open with landmark-unique on. Wrote FIX AS-BUILT section 10 and KGD AS-BUILT section 17.
+> - Tests: Under a scratch model that keeps a layer drawn outside act not ready for 300 ms, every fixed case fails at the base (3 of 3 to 7 of 7) and passes at the head. The same model over all 115 sweep files at the head passed 2,448 of 2,448. The panel axe test fails at the base and passes at the head. The browser key guide check read 24 of 24, with 4b at axe 0 in light and dark. npm run test:strict passed three times in a row with no stderr: 13,008 passed, 29 skipped, 1,083 files. tsc, eslint, ruff, dash and spine checks are clean.
+> - Status: done; seven commits on r21/p6-polish, not pushed.
+> - Next: Merge the track. Rule on Settings.demoSelection, whose first one second wait timed out in 2 of 4 earlier strict runs under heavy load and is outside this track.
+
+> **2026-12-26 09:33Z, polish track verifier (round 1), I52 Escape races and V-CON-2 key guide regions verified**
+> - Context: Adversarial check of the polish track (r21/p6-polish, base da99f84c, head db02bcb8). It covers ruling I52 (NP-FLAKE-V2R2-1: a case presses Escape or presses outside on a Radix layer it found outside act) and the V-CON-2 part of I54 (two open key guides gave two regions named Pictures).
+> - Did: Reviewed the whole diff. Built my own stall model in scratch copies of the base and head trees; it patches React's scheduler, not Radix. Every scheduler task outside act runs late, and in one setting the scheduler also yields after every task. On a bare dialog the base pattern fails and layerReady passes, and an Escape sent at the moment the inline pointer-events auto appears is handled. So the wait covers the whole window. Ran each fixed case at base and head. Grepped the sweep myself and ran the model over every Escape and outside press file at head. Ran a busy loop load harness. Ran the new key guide axe test against the base panel. Ran my own Playwright landmark-unique check and the committed check-guides.mjs in light and dark against my own seeded Demo, with the head panel and with the base panel swapped in. Found two minor problems. First, this track and r21/p6-docs both append a section 10 to FIX AS-BUILT, so the merge will conflict. Second, the dashboards-routes and RunbookEditor outline cases read React state right after an unrelated wait; this predates the track and falls outside I52's sweep.
+> - Tests: RunbookEditor navigation case failed 14 of 15 at base and passed 15 of 15 at head. RuleLink, WhySelection, ExplainTrigger and inspector-host failed 7 of 7 at base and passed 7 of 7 at head. The Move back, Tuning, CaseDetail, round12-message and HuntsPage cases did not fail at base under my model. Over 137 files at head the model found no remaining Escape or outside press failure. The key guide test fails at base and passes 19 of 19 at head. The browser check shows axe landmark-unique 0 at head and one violation with the base panel, in both themes; check-guides.mjs read 24 of 24 at head, and its 4b check failed in both themes with the base panel. npm run test:strict passed three times in a row with no stderr (1,083 files, 13,008 passed, 29 skipped). tsc, eslint, ruff, dash and spine checks are clean.
+> - Status: done. I52 fixed, V-CON-2 fixed, two minor new problems reported. Nothing edited or committed, and the Demo is stopped.
+> - Next: Merge the polish track and renumber one of the two FIX AS-BUILT section 10s. Rule on whether the dashboards-routes and RunbookEditor outline reads should wait like the Escape cases.
+
+> **2026-12-26 10:47Z, polish track second round (r21/p6-polish), NP-POLISH-V1-2 state reads and the section numbering**
+> - Context: The verifier confirmed I52 and V-CON-2 as fixed and reported two minor new problems. NP-POLISH-V1-2: some Console cases read React state straight after waiting for something else. NP-POLISH-V1-1: more than one track adds a section 10 to FIX AS-BUILT.
+> - Did: Four cases now wait for the state they read: the three Dashboards unknown board cases (the router's re-render after the address changes) and the runbook outline case (the effect that selects the first step). A sweep with my own scheduler model over the 137 files found the same read in one overview.render case, and a scan of every Console test found two more in that file. All three now wait for the module the first load draws, and no other file has the pattern. No assertion was loosened and nothing was added as a retry, sleep or skip. I wrote a second round for the I52 section of FIX AS-BUILT. The section numbering is left to the merge step: since the tracks branched, the integration branch has gained its own section 10, so the two track sections become 11 and 12 in merge order.
+> - Tests: The scheduler model starts each React slice 1 to 6 ms late and runs one task a slice. Over 8 runs the base failed 8, 8, 7 and 6 of 8 for the four cases, and the head passed all. The three Overview cases failed 5 of 5 at base and passed 5 of 5 at head. The model over 137 files at head left only load timeouts, and those pass when run alone. npm run test:strict passed three times with no stderr: 1,083 files, 13,008 passed, 29 skipped. tsc, eslint, ruff, the dash check and the spine check are clean.
+> - Status: done. NP-POLISH-V1-2 is fixed; NP-POLISH-V1-1 is for the merge step. Nothing is pushed.
+> - Next: Merge r21/p6-polish and number the two track sections of FIX AS-BUILT after the integration branch's section 10.
+
+> **2026-12-26 11:47Z, adversarial verifier for the polish track round 2 (r21/p6-polish), I52 and V-CON-2**
+> - Context: Verify ruling I52 (Escape races on Radix layers and the sweep, with the round 2 state reads) and the V-CON-2 part of I54 (each key guide's picture region named after its own guide). Review da99f84c..e3319c9e, use my own stall model and load harness, run a browser check on my own seeded Demo, and run the strict suite three times.
+> - Did: Built three scratch harnesses of my own:
+>   - a scheduler model that runs one task per slice and starts each slice 2 to 6 ms late;
+>   - a late layer model, a transform of the dismissable layer that holds a layer drawn outside act not ready for 300 ms;
+>   - a CPU load harness.
+>
+>   Results:
+>   - Under the scheduler model, base failed the RunbookEditor navigation request and outline cases 8 of 8, and RuleLink, WhySelection, ExplainTrigger, inspector-host and the Overview and Dashboards reads 4 or 5 of 5. Head passed all.
+>   - Under the late layer model, all 12 I52 cases failed at base and passed at head.
+>   - Under CPU load alone, base failed the navigation request 2 of 10 and head none.
+>   - Six sweep cases, the Move back case among them, did not reproduce at base under realistic timing. Their waits guard against a race that rarely happens, as the track's own record says.
+>   - The sweep of 119 files at head passed in file order under the late layer model.
+>   - V-CON-2: the new axe test fails with the earlier panel and passes now. On my own Demo the key guide check read 24 of 24, and 22 of 24 with the earlier panel. My own axe check read landmark-unique 0 in light and dark, against one violation before. The entry chunk is unchanged at 310,717 B.
+>   - Two new minor problems:
+>     - NP-POLISH-V2-1: three Escape cases (two in round12-message, one in RuleLink.hosts) are safe only in file order; run alone or reordered they hit the I52 race.
+>     - NP-POLISH-V2-2: an older CaseDetail.requested-tab case reads a loading status without waiting.
+> - Tests: npm run test:strict passed three times with nothing on stderr: 1,083 files, 13,008 passed, 29 skipped. tsc, eslint on the 15 changed files, ruff, the spine check, the dash check, commit identity and trailers are clean.
+> - Status: done. I52 fixed, V-CON-2 fixed, two minor new problems. The worktree was left clean, and my Demo was stopped by its process group.
+> - Next: Merge r21/p6-polish, numbering its FIX AS-BUILT section after the integration branch's section 10 (merge-tree shows a content conflict there). Decide whether NP-POLISH-V2-1 (add layerReady to the three cases) and NP-POLISH-V2-2 are fixed now or recorded.
+
+> **2026-12-26 09:12Z, verifier (docs track round 1), I46 clock sweep and I54 documentation fixes verified**
+> - Context: This was an adversarial verification of r21/p6-docs (head ff831285, base da99f84c) against ruling I46 (the clock sweep) and the I54 items V-INGEST-4, V-INGEST-5 and V2-DOCS-1 to V2-DOCS-3.
+> - Did: I wrote my own scratch clock plugin and ran it on scratch copies of the base and head trees. The Round 13 Demo numbering test, in its version before 1798a715, fails at every instant from 26 to 31 December and passes on all the other days from 20 December to 20 January, on 30 June and 1 July 2027 and on 29 February 2028. The head version passes at all 38 instants. I bracketed each of the sweep's five other findings on the base, where each fails from the day the record gives, and checked that head passes on those days and later. I read C24, heldBackTotal, the source page labels, the connector manifests, the Test connection stop rule and the Compose files against the new sentences. Each new guard fails on the old pages, and the compatibility guard also fails with a manifest patched to supported. Verdicts: I46, V-INGEST-4, V-INGEST-5, V2-DOCS-1, V2-DOCS-2 and V2-DOCS-3 are all fixed.
+> - Tests: The whole head suite at 1 January 2027 00:10 gave 19,019 passed, 47 skipped and 1 failed. The failure is the poller volume load bound, which passes alone. 132 calendar files passed at 28 December 2026; at 30 June 2027 one Demo timing bound failed and passes alone. The docs, version and source check tests gave 371 passed at head, with 11 failing on the base pages. check_docs (103 pages), check_version and ruff are clean, the spine is untouched and the dash checks are clean. The knowledge corpus reads stale only for upgrades and pull, which the merge step regenerates.
+> - Status: done. Three new minor problems need a decision. NP-DOCS-V1-1: FIX/AS-BUILT.md section 10 dates the unpinned leads clock failure to 20 February 2027, but it fails from 14 January 2027. NP-DOCS-V1-2: README.md, DEPLOY.md, docs/concepts/architecture.md and docs/ENVIRONMENT.md still say OpenSearch and Wazuh are read. NP-DOCS-V1-3: compatibility.md says 19 enrichment provider classes where the registry holds 38.
+> - Next: The integrator copies the verdicts and routes the three minor problems to a ruling. The merge step regenerates the knowledge corpus, and the records step ticks ROADMAP section M.
+
+> **2026-12-26 10:26Z, docs track verifier round 2 (r21/p6-docs), I46 and I54 verdicts**
+> - Context: Second verification of track docs at 088a5180 against base da99f84c: the I46 clock sweep and its five fixes, the I54 documentation items (V-INGEST-4, V-INGEST-5, V2-DOCS-1 to V2-DOCS-3), and the round 2 fixes NP-DOCS-V1-1 to NP-DOCS-V1-3.
+> - Did: Wrote my own scratch clock plugin and ran it on archive copies.
+>   - The Round 13 Demo numbering test on the 1798a715 parent fails exactly on 26 to 31 December and passes on every other instant from 20 December to 20 January, at 1 January 00:10, on 29 February 2028 and on 30 June and 1 July 2027. The fixed test passes at all 40 instants.
+>   - Each of the other five sweep findings fails on the base on its stated first day and passes at head. The leads clock date in FIX AS-BUILT holds (14 January 2027 06:01 UTC).
+>   - Read the code behind each documentation sentence: C24 and heldBackTotal, the C24 title, VERSION and the Compose files, and the connector manifests and BUILTIN_PROVIDERS. Every new sentence is true, and every new guard fails on the old wording.
+>   - Verdicts: I46, V-INGEST-4, V-INGEST-5, V2-DOCS-1 to V2-DOCS-3, NP-DOCS-V1-1 and NP-DOCS-V1-3 fixed. NP-DOCS-V1-2 partly: DEPLOY.md (lines 64 and 311 to 314), the architecture concept page and ENVIRONMENT.md still say OpenSearch and the Wazuh indexer are read.
+>   - New minor problems:
+>     - INSTALL Path D tells readers to check out v0.2.1 while its Console excerpt now defaults to 0.2.2.
+>     - A pre-existing load-sensitive C21 latency pin in test_source_test_route.
+>     - The pre-existing README stage 5 risk 70 sentence, which signal mode has superseded.
+> - Tests: Two targeted runs at head over 420 date-reading files, per module: 14,061 passed and 1 latency failure under load at 1 January 2027 00:10; 14,062 passed and none failed at 31 December 2027 23:50. Docs and version files 599 passed; README files 740 passed; changed-page files 1,074 passed. check_docs (103 pages), check_version and ruff are clean, and the spine and dash checks are empty. The knowledge corpus is stale only from the upgrades and pull pages.
+> - Status: Done. The worktree is unchanged and clean.
+> - Next: Rule on the three outside pages and the INSTALL Path D checkout line. Decide whether the C21 Demo pin should accept warn. Fix README stage 5. The records step ticks these items in ROADMAP section M.
+
+### 18.4 The merges
+
+Each merge used `git merge --no-ff`, in the order the task sets, one merge commit each:
+
+| Step | Branch | Head | Merge commit | Conflicts |
+|---|---|---|---|---|
+| 1 | `r21/p6-src` | `3abee7ec` | `e9f45d3e` | none |
+| 2 | `r21/p6-polish` | `e3319c9e` | `3fe672be` | `FIX/AS-BUILT.md` |
+| 3 | `r21/p6-docs` | `088a5180` | `882ca25b` | `FIX/AS-BUILT.md` |
+
+All three tracks started from `da99f84c`. Between them they touch one file twice,
+`docs/research/2026-12-round21/FIX/AS-BUILT.md`, and the docs track touches one file the branch
+changed after `da99f84c`, `backend/tests/test_source_test_checks.py`.
+
+* **`FIX/AS-BUILT.md` (NP-POLISH-V1-1).** The branch's section 10 (the CI timing failures on 26
+  December, with 10.1 and 10.2), the polish track's "## 10. I52" and the docs track's "## 10. I46
+  and I54" were each appended after section 9, so each merge conflicted at the end of the file.
+  Both sides were kept each time: the branch's section 10 stays, the polish section is numbered 11
+  and the docs section 12, in merge order, as the polish worker's second round foresaw. Neither
+  track section names its own number. Their commit subjects, the docs verifier's Journal entry and
+  the polish worker's first Journal entry say "section 10", which now reads section 11 (polish) or
+  12 (docs); commits and published entries are not rewritten.
+* **`test_source_test_checks.py`** merged without a conflict: the branch's collector-pause bounds
+  (`6a1f7bc7`) and the docs track's C8 pins touch different lines. The merged file passes (section
+  18.6).
+
+The first commit of step 2 (`220de556`) carried git's "Conflicts" comment lines after the two
+trailer lines, so its message did not end with them. It was never pushed; the branch was set back
+to `e9f45d3e` and step 2 was merged again with the same resolution and a clean message (`3fe672be`).
+
+### 18.5 Regeneration
+
+| Generator | Result |
+|---|---|
+| `scripts/build_app_knowledge.py`, then `--check` | five chunks changed, from the src and docs tracks' pages: `sources/index#the-sources-page:2` and `:3`, `sources/pull#polling-and-cursors:1`, `operations/upgrades#promotion-gate:0` and `operations/upgrades#version-and-promotion-checklist:1`; still 1,609 chunks with the same five breadcrumb warnings; committed in `1937aec5` |
+| `npm run gen:console-map` | no change |
+| `npm run check:types` (with the backend interpreter) | no change; no drift (358 paths); the src track's additive `demoted` and `removed` fields are hand-written in `lib/types.ts`, `lib/api.ts` and `lib/api-sources.ts` beside the code that reads them (the route answers a plain object, so the OpenAPI schema does not change) |
+| `scripts/build_release_notes.py`, then `--check` | no change; current, 4 releases, newest update `0.2.2.2026-12-r21` |
+| `scripts/build_key_guides.py --check` | current: 12 ready guides, 2 held, 30 drawings |
+| `scripts/build_hunt_usecases.py --check` | current: 18 use cases |
+
+### 18.6 Gates on the merged head
+
+Every gate below ran on `1937aec5`, the head after the three merges and the regenerated corpus;
+this note's commit after it changes records only.
+
+| Gate | Result |
+|---|---|
+| Backend, the full suite with the proxy and AWS variables unset (`-o addopts="" -q -p no:cacheprovider -o faulthandler_timeout=900 --durations=40`, in the background, 11:52:09 to 12:39:34 UTC, with the build, the shorter checks and the lanes of section 18.8 beside it) | **19,073 collected: 19,031 passed, 42 skipped, 0 failed, 0 errors**, in 2,835 s; 17 tests more than section 17.5's 19,056, from the src track's three route tests and the docs track's guards and checks (eight test functions more, some parametrised), with the same 42 skips; the branch's timing fixes change cases in place. The Round 13 Demo numbering test that failed in section 17.5 passes (I46, `1798a715`), on 26 December. One warning, the `SecurityWarning` that `test_round4_wave2_poller_manager.py` prints on the earlier heads too; no test reached the 900 s faulthandler bound, and the slowest were a 75 s setup (`test_investigator_logs_corpus.py`) and a 38 s call (`test_chat_golden_set.py`) |
+| Ruff fatal set (`E9,F63,F7,F82`) over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`, `scripts` | clean with ruff 0.16.9, and with the CI pin 0.12.5 (`--no-cache`), which prints section 9's 12 warnings for the `E704` codes in `noqa` comments |
+| `npm run build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, `1937aec528968962d5f6b30a85df261d58a7c4f6`, `2026-12-26T11:52:30Z`) | clean, 3,908 modules (one more, `pages/sources-refusal.ts`), no warnings, 286 chunks; entry chunk 310,493 B (section 18.9) |
+| `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` | 43 of 43 |
+| `npm run test:strict` three times in a row (stamped build in place) | three runs (12:39 to 13:12 UTC): each 1,084 files, 13,049 passed, 1 skipped (the built `dist/` lets the first-paint cases run), 0 failed, its 5 contract checks passed, nothing on stderr and no captured console output, exit 0, in 678, 630 and 671 s, at a one-minute load of about 4 to 5 from Vitest alone; one file and 15 tests more than section 17.5's 1,083 and 13,034: the src track's 14 new cases (the new `Sources.source-revisions.round21` file's 8, 4 in `AddSourceFlow` and 2 in `Wizard.sources-revision.round21`) and the polish track's `KeyGuidePanel` case |
+| `npx tsc --noEmit` | clean (inside the build) |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run gates` | all passed: 37 tokens, contrast on 430 axes in both themes, no new arbitrary text size or raw hex, chart ramps separable for 3 dichromacies, 365 login accent composites |
+| `npm run check:types` | no drift (358 paths) |
+| `npm run docs:check` | consistent, app 0.2.2, docs 0.2 |
+| `scripts/check_version.py` | consistent, app 0.2.2, docs 0.2 (with and without `TLSOC_RELEASE_CHANNEL=testing`) |
+| `scripts/check_docs.py` | passed, 103 public pages |
+| `scripts/check_ci_contract.py` | passed, 3 workflows, 3 shipping Dockerfiles |
+| `build_app_knowledge.py --check`, `build_release_notes.py --check`, `build_key_guides.py --check`, `build_hunt_usecases.py --check` | current: 1,609 chunks with the five breadcrumb warnings; 4 releases, newest update `0.2.2.2026-12-r21`; 12 ready guides, 2 held, 30 drawings; 18 use cases |
+| Dash check on every line added since `dfbcd6bf` and since `da99f84c`, images left out, and on every commit message since `dfbcd6bf` | 0 em or en dashes (529 commits up to `1937aec5`, and this note's commit) |
+| Commit identity since `da99f84c` | all 60 commits up to `1937aec5` (the branch's 22, the tracks' 34, the three merges, the corpus) authored and committed by Claude with both trailer lines as their last two lines, and this note's commit |
+| Spine check against `dfbcd6bf` (`engine/case_manager.py`, `engine/risk.py`, `engine/signatures.py`) | no change |
+
+### 18.7 Failures and readings that are not merge seams
+
+* **No merge seam showed.** Nothing failed that the merges or the regeneration caused: the full
+  backend suite passed, `test_source_test_checks.py` (merged from both sides) among it, and the
+  Console gates passed. The two `FIX/AS-BUILT.md` conflicts were section numbers only (section
+  18.4).
+* **The December Demo numbering test passes.** Section 17.6's one backend failure,
+  `test_round13_polish_fixb.py::test_demo_numbers_keep_each_cases_own_date`, passes in this run on
+  26 December, with the clock pin of `1798a715` that the docs verifiers proved on every day from 20
+  December to 20 January and on mid-year days (section 18.2).
+* **NP-DOCS-V2-2 did not show.** The C21 latency pin that a docs verifier saw fail once under a
+  load of about 5 passed in this run, which had the build and the lanes beside it; it stays open
+  (section 18.10).
+* **No load flake showed in the three strict runs**, which had the machine to themselves (a one-minute load
+  of 4 to 5). The cases the polish verifiers named as safe only in file order (NP-POLISH-V2-1) or as an
+  unwaited read (NP-POLISH-V2-2), and `Settings.demoSelection`, passed in all three; as sections 15.5 and
+  16.3 found, a quiet run proves little for a case that fails only under load or in another order.
+
+### 18.8 Lanes
+
+Since `848b3b13`, where section 17.7 last ran the backend lanes, the backend has changed in code
+(the src track's upsert route in `api/routes.py`, the docs track's C8 sentence in
+`engine/source_test.py`, and the branch's `c94476bd`, which counts the cross-source pass among a
+poll tick's stages in `engine/poller.py`), in data (the regenerated corpus) and in tests (the
+branch's timing fixes and the tracks' tests). No workflow, shell script, deploy file, updater file
+or requirements file changed. So the backend lanes ran again on the merged head `1937aec5`, the way
+section 9 records them, between 11:55 and 12:04 UTC: the backend interpreter (Python 3.11.18) with
+the proxy and AWS variables unset, a fresh scratch PostgreSQL 16.15 cluster on a loopback port (run
+as the mapped unprivileged user, as section 9 describes) and Redis 7.0.15 on another with no
+persistence, both stopped afterwards. No lane exposed a defect.
+
+| Lane | What ran | Result |
+|---|---|---|
+| PostgreSQL and Redis acceptance: boot and verify | `STATE_BACKEND=postgres`, `REDIS_URL` set, auth off, Elasticsearch store off | `/api/health/ready` answered exactly the job's document (`ready`, version 0.2.2, `PostgresStateStore`, `state_store` true); the readiness sentinel count is 1 and Redis answers `PING`; the pgvector extension count reads 0, the one assertion that fails, as in section 9 (the backend logged its "IN-MEMORY store" and "RAG uses JSON cosine" warnings, as on `848b3b13`) |
+| PostgreSQL and Redis acceptance: the five modules with `POSTGRES_TEST_DB_URL`, `-rs` and `--junit-xml` | the job's modules | 31 tests: 29 passed, 2 failed, 0 skipped, in 16 s (`test_postgres_state_acceptance` 7 of 9, `test_postgres_json_nul` 14, `test_postgres_rollback_compat` 3, `test_postgres_runbook_fallback` 1, `test_postgres_case_json_casts` 4); the two failures are the ones section 9 names, both asserting the extension is installed (`test_pgvector_ranking_matches_the_matrix_and_python_paths`, `test_without_numpy_postgresql_ranks_in_the_database`) |
+| The job's report check | on that report, and on a rerun with the two deselected | fails on the two failures; with them deselected, 29 passed, 0 skipped, and the check passes |
+| Verdict stability gate | `tests/test_verdict_stability_gate.py`, `-rs` | 7 passed, 0 skipped, in 8 s |
+| Rollback lane: unit tests | `python -m unittest scripts.test_rollback_lane -v` from the root | 64 ran, OK, none skipped |
+| Rollback lane: both scenarios | `scripts/rollback_lane.py --database-url ... --work-dir ...` against the cluster | passed in 44 s with 74 ok lines, 37 for each scenario, the same ok lines as section 17.7's run line for line (the pinned v0.2.0 `57eab676` and self-forward scenarios); the lane dropped its scratch databases |
+| Hunt evaluation gate | `HUNT_CANARY_SEEDS=50`, `HUNT_REQUIRE_LOGS_LANE=1`, the four hunt modules and `test_investigator_logs_corpus.py` | 159 passed, 0 skipped (tool gate 28, planner gate 49, canaries 57, scenario contract 9, investigator logs corpus 16), in 3 min 55 s beside the backend suite |
+| Workflow and shell contracts, policy part | `check_ci_contract.py` and its unit tests in a fresh venv holding the pins of `.ci/requirements.txt` (PyYAML 6.0.2, ruff 0.12.5); `bash -n` on every tracked `*.sh` | policy passed for 3 workflows and 3 shipping Dockerfiles, 84 tests OK; 4 scripts, 0 failed |
+| Help Center and docs | with the pinned MkDocs toolchain (MkDocs 1.6.1, Material 9.6.19, mike 2.2.0): `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `--check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,609 chunks, with the five breadcrumb warnings and no other; 4 releases, newest update `0.2.2.2026-12-r21`; 18 use cases; 12 ready guides, 2 held, 30 drawings; the bundle built at `/docs/0.2/` and is consistent (app 0.2.2, docs 0.2) |
+| Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1, isolated) on a `git archive` of `1937aec5`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers and names `0.2.2.2026-12-r21` as its newest update |
+| Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
+
+Not run again, with section 15.6's readings standing, since no deploy, updater, workflow or shell
+file changed: the deploy and updater contracts, and actionlint with ShellCheck. Not run here, as in
+section 9: Bootstrap portability (it needs macOS Bash 3.2) and the release image builds (they need
+the container registries).
+
+### 18.9 Entry chunk
+
+Stamped as CI builds it, with the full `npm run build`: **310,493 B** on `1937aec5`, 270 B less
+than section 17.8's 310,763 B and 152 B more than section 16.5's 310,341 B, inside I51's 160 B for
+the I41 to I50 work (8 B spare), 8,493 B inside the 318,986 B budget and under the 400,000 B
+ceiling, with 286 chunks, one more than section 17.8: the new `sources-refusal` chunk (847 B), which holds the `source_changed` check, the refusal sentences and the refusal
+path the wizard and the Sources list load by dynamic import on the error path only (I51). It equals
+the src track's own figure for its heads `2b459602` and `3abee7ec` (its worker on full stamped builds,
+both verifiers on stamped `vite build`s of scratch copies), and of the 152 B over 310,341 B, 18 B are the wizard's Edit hold while
+its own Make primary reads the list (310,475 B without it, the worker's figure); the rest is the
+wizard's revision line and its dynamic import of the refusal module, which I51 accepts under W1. The polish track changes no entry code
+(`KeyGuidePanel` is reached only through a lazy import; its verifier measured 310,717 B unstamped
+with either panel), the docs track changes no Console file, and the regenerated corpus is not in
+the entry. `bundle-first-paint` reads 43 of 43. The row is in `ENTRY-LEDGER.md`.
+
+### 18.10 Open for the records
+
+**For a ruling or an owner**
+
+* **NP-SRC-V2-1** (minor, `pages/Sources.tsx`): a Make primary confirmed while that row's own
+  switch save is still in flight is built on the optimistic row's old revision, so the second of
+  the viewer's two saves is refused and the toast blames someone else; nothing is written over. The
+  proposed fix holds the Make primary confirm (and the row menu's Make primary) while `busyId` is
+  the row, as the switch is, or awaits the row's save first.
+* **NP-POLISH-V2-1** (minor): three Escape cases of the I52 shape are safe only in file order,
+  two in `chat/message/__tests__/round12-message.test.tsx` ("retries a failed lookup ..." and
+  "quotes the clarified question ...") and one in `components/__tests__/RuleLink.hosts.test.tsx`
+  ("keeps a letter typed in the rule sheet ..."); the proposed fix wraps each find in
+  `layerReady`.
+* **NP-POLISH-V2-2** (minor): `pages/__tests__/CaseDetail.requested-tab.test.tsx` line 627 reads
+  the "Loading the trace" status synchronously after an unrelated wait, the NP-POLISH-V1-2 class,
+  outside I52's Escape scope.
+* **NP-DOCS-V1-2, the rest** (minor): `DEPLOY.md` line 64 and section 3.5 (lines 311 to 314),
+  `docs/concepts/architecture.md` line 56 and `docs/ENVIRONMENT.md` lines 163 to 164 still say
+  OpenSearch and the Wazuh indexer are read; the manifest guard reads only the README and the
+  compatibility page, and `ENVIRONMENT.md`'s line has no read verb for it to catch.
+* **NP-DOCS-V2-1** (minor): `INSTALL.md` Path D checks out `v0.2.1` (line 1142) while its Console
+  excerpt now defaults `TLSOC_VERSION` and the image tag to 0.2.2.
+* **NP-DOCS-V2-2** (minor, test): `test_source_test_route.py`
+  `test_demo_elastic_pinned_statuses_and_receivers` pins C21 (Latency) to pass, and C21 warns when
+  a call takes more than 2 s of real time, so the case can fail under load; it is not in the load
+  envelope of `FIX/AS-BUILT.md` section 9, and it is unchanged on the merged head. It passed in this
+  step's full run (section 18.6).
+* **NP-DOCS-V2-3** (minor): README stage 5 still says event clusters go on at risk 70 or more by
+  default, which the Round 19 signal mode superseded for feeds declared as Events.
+* **Seen by the src worker, recorded in `SRC/AS-BUILT.md`:** the threshold tuner's applied
+  `severity_floor` change keeps the source's `updated_at`, so a stale list or page save writes the
+  old floor back (the NP-LIST-V1-1 shape); `PUT /api/settings` stamps no revision on the sources it
+  writes (Round 19 behaviour; it clears no `is_primary` itself); and the setup wizard's own Add
+  flow does not take `demoted` (practically unreachable).
+* **`Settings.demoSelection`'s first one second wait**, which timed out in 2 of an interrupted
+  polish attempt's 4 strict runs under heavy load and is outside the polish track; it passed in
+  every later strict run, this step's included.
+
+**Records (I55)**
+
+* Record I46 to I54 in the CHANGELOG, known limitations, ROADMAP, AGENTS, HANDOFF and the Journal,
+  and fix REC-V4-1 and REC-V4-2 (REC-V4-3 goes in the next Journal entry). The known limitation "A
+  revision does not cover a source demoted or deleted elsewhere" goes, since I47 and I48 fix both
+  server cases on this head; ROADMAP section M's lines for NP-LIST-V1-1, the deleted source, Save
+  mappings, NP-LIST-V2-2, NP-LIST-V2-1, the December Demo numbering test, NP-FLAKE-V2R2-1,
+  V-INGEST-4, V-INGEST-5, V2-DOCS-1 to V2-DOCS-3 and V-CON-2 are done, and the items above that a
+  ruling leaves standing are added.
+* `docs/reference/api.md` names the additive `demoted` answer and the `removed` field of a
+  `409 source_changed` on `POST /api/sources`; it still says `source_changed` means only that
+  someone saved since (lines 1249 and 1374), outside the src track's files.
+* Place the Journal entries of section 18.3 in `Journal.md`. The docs worker's two entries and its
+  first round summary did not reach this step (section 18.2); `FIX/AS-BUILT.md` section 12 holds
+  that track's own record.
+* `AGENTS.md`, `HANDOFF.md` and the 0.2.2 page's evidence read this section's figures (sections
+  18.6 and 18.9).
+* Rules stays the only method that can be chosen until the G1 question is answered, and no record
+  says otherwise (I55).
