@@ -342,14 +342,18 @@ compatibility names.
 **Required change:** none; save the abuse.ch key in `.env` (`TLSOC_ABUSECH_AUTH_KEY`) to keep it
 across restarts.
 
-### The Sources list's switches save without a revision check
+### A revision does not cover a source demoted or deleted elsewhere
 
-On a source's own page, a save sends the revision its draft started from, so a change someone
-else saved meanwhile is refused. The Sources list's row switches and bulk actions still save
-without a revision, as in 0.2.1, so a change someone else saved to that source can be
-overwritten by them. No draft is open while the list shows.
+A source page's saves, the Sources list's switches and bulk actions and the setup wizard's
+**Make primary** send the revision of the source as they read it, so a change someone else saved
+meanwhile is refused. Two changes made elsewhere leave nothing to refuse. Making another source
+primary leaves the old primary's revision as it was, so a list or page save of the old primary
+built on a reading from before that change is accepted with the primary flag it read, and the old
+source becomes primary again. A save with a revision for a source someone else deleted creates
+that source again.
 
-**Required change:** none; make a change on the source's page when others may be editing it.
+**Required change:** none; reload the Sources list before changing a source when others may be
+changing which source is primary or removing sources.
 
 ### Starting a runbook in trial
 
