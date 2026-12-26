@@ -35,13 +35,13 @@ written as the round proceeded on `claude/round21`. This folder sits outside the
 
 | Note | What it records |
 |---|---|
-| [SIGNOFF.md](SIGNOFF.md) | The orchestrator's sign-off: the defaults in force for the four user questions, the cross-package decisions S1 to S20 and every later ruling (W1 to W24 after the waves, I1 to I40 during integration). Where a spec and this note differ, this note wins. |
+| [SIGNOFF.md](SIGNOFF.md) | The orchestrator's sign-off: the defaults in force for the four user questions, the cross-package decisions S1 to S20 and every later ruling (W1 to W24 after the waves, I1 to I45 during integration). Where a spec and this note differ, this note wins. |
 | [ENTRY-LEDGER.md](ENTRY-LEDGER.md) | The entry chunk measured at the start of the round, stamped and unstamped, each package's allowance, and one row for every merge that measured it. |
 | [WAVE1.md](WAVE1.md) | The wave 1 merge (FIX, RBT, RBS part 1, KGD part 1, SRC part 1, UIL): order, conflicts and their resolutions, the seam fixes, the gates on the merged head, the entry chunk and the open items. |
 | [WAVE2.md](WAVE2.md) | The wave 2 merge (SRC part 2, KGD part 2, UIG1, UIG2, RBS parts 2 to 4, TOUR part 1), with the same sections. |
 | [WAVE3.md](WAVE3.md) | The wave 3 merge (the RBS gate step on the second holdout, the wave 3 leftovers, TOUR part 2), with the same sections. |
 | [W3FIX.md](W3FIX.md) | The eight wave 3 leftovers (W8, W14, W16) built on `r21/w3fix`, each with a test that fails on the base tree. |
-| [INT.md](INT.md) | The integration: the review of the wave 3 tree through eight lenses, the fix tracks and their verifiers, every later ruling's tracks (I11 to I13, I17 to I28, I30 to I37) with their verifiers' verdicts, the merges (the Testing merge among them), the gates and lanes on each merged head, the browser rechecks and what each step left open. |
+| [INT.md](INT.md) | The integration: the review of the wave 3 tree through eight lenses, the fix tracks and their verifiers, every later ruling's tracks (I11 to I13, I17 to I28, I30 to I37, I41 to I44) with their verifiers' verdicts, the merges (the Testing merge among them), the gates and lanes on each merged head, the browser rechecks and what each step left open. |
 
 ## Package folders
 
@@ -52,12 +52,12 @@ shipped or run by CI.
 
 | Folder | Package | Other files |
 |---|---|---|
-| [FIX/](FIX/) | The fork review's defects and two small ideas (EXT A1 to A6, B3, B8), plus the integration's ingest fixes and the flake rulings I24 to I26 and I35 to I37 in later sections of its note. | none |
+| [FIX/](FIX/) | The fork review's defects and two small ideas (EXT A1 to A6, B3, B8), plus the integration's ingest fixes and the flake rulings I24 to I26, I35 to I37, I43 and I44 in later sections of its note. | none |
 | [RBT/](RBT/) | Trial runbooks in Start runbook (TRBUG). | `HANDOFF-part2.md`, the backend part's hand-off to the Console part |
 | [UIL/](UIL/) | One loading language for the Console (UIX L1 to L12). | `HANDOFF-partA.md`, the primitives' hand-off to the page sweep; `MEASURE.md`, the measurements; `measure-loading.mjs`, the loading measurement script |
 | [RBS/](RBS/) | Runbook selection methods and the setting (RBSEL), in four parts, then the second holdout's gate and the selection performance work (I13, I21 to I23). | `HOLDOUT-BRIEF.md`, the whole input of the agents that wrote the two holdouts; `STEP-1.md` to `STEP-4.md`, pointers to each part's hand-off in the as-built note |
 | [KGD/](KGD/) | Key guides: where to find each key (KEYGUIDE). | `check-guides.mjs`, the guides' visibility check in a running seeded Demo |
-| [SRC/](SRC/) | Vendor presets, receiver changes, category marks and Browse connectors, then the severity rulings (I1, I11, I12, I17 to I20) and the source page rulings (I30 to I34). | `HANDOFF-SRC-part2.md`, a pointer to part 1's hand-off; `build-mark-sheet.mjs`, which writes `mark-sheet.html`, every source and category mark at two sizes on light and dark panels |
+| [SRC/](SRC/) | Vendor presets, receiver changes, category marks and Browse connectors, then the severity rulings (I1, I11, I12, I17 to I20) and the source page rulings (I30 to I34) and the Sources list rulings (I41, I42). | `HANDOFF-SRC-part2.md`, a pointer to part 1's hand-off; `build-mark-sheet.mjs`, which writes `mark-sheet.html`, every source and category mark at two sizes on light and dark panels |
 | [UIG1/](UIG1/) | One grammar for facts and states, and the Case Manager queue signal. | `capture-facts.mjs`, the before and after captures; `merge-followup-guard.patch`, the guard change applied at the wave 2 merge |
 | [UIG2/](UIG2/) | Panels, headers, phone layout, time and zone. | `measure-uig2.mjs`, the acceptance readings; `merge-followup-investigate-facts.patch`, the Entity investigation conversion applied once UIG1 merged |
 | [TOUR/](TOUR/) | Guided tours, in two parts. | `MEASURE.md`, the browser pass; `measure-tours.mjs`, its script |
