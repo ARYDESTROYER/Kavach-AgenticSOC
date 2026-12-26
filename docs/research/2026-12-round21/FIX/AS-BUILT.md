@@ -1271,11 +1271,15 @@ Clock windows:
   provider-entered waits of the other chat turn cases, the realtime frame reads, the step and tool
   limits of `test_chat_engine_loop.py` and `test_chat_engine_unlimited.py`, and the sleeps the chat
   budget, Stop and Logs supersede cases wait out.
-- The breaker cases keep a risk the fixture does not remove: their open wait is a draw over 0 to
+- The breaker cases kept a risk the fixture does not remove: their open wait is a draw over 0 to
   1 s, and a draw shorter than the time from the trip to the check half-opens the key with no pause
   at all. `test_the_completion_and_embedding_channels_are_independent` pins the draw at its upper
-  bound for that reason; doing the same in the seven would lengthen their window, which this track
-  does not do.
+  bound for that reason. The seven now take the same pin through a fixture in their file,
+  `full_open_wait`. None of them waits for its key to half-open (the ones that need a half-open key
+  set `open_until` themselves), so the pin costs no time and no bound moves;
+  `test_the_open_deadline_uses_full_jitter` keeps the real draw. With a scratch plugin that makes
+  every draw one millionth of its range, the seven failed on the old signatures (7 of 7) and pass
+  with the pin; the whole file passes 67 of 67 without the plugin.
 - Three of the thread waits took the fixture although the plugin's thread mode did not fail them
   (`test_export_archive.py`, `test_round21_selection_perf.py`, `test_source_key_posture.py`). Their
   window is the few milliseconds between a thread starting its wait and the test releasing it, and

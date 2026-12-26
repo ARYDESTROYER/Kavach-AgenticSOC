@@ -123,6 +123,21 @@ def _fast(**overrides) -> ResilienceConfig:
     return ResilienceConfig(**base)
 
 
+@pytest.fixture
+def full_open_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pin the breaker's jittered open wait at its upper bound (Round 21).
+
+    The open wait is uniform(0, wait) ("full jitter"), so under ``_fast()`` a draw shorter
+    than the few milliseconds between the trip and the next check half-opens the key with no
+    pause at all, and a test that reads the key as open then fails about once in a few hundred
+    runs. The cases that read an open key and are not about the jitter take this pin, as
+    test_the_completion_and_embedding_channels_are_independent and
+    test_silence_can_never_shorten_the_open_wait do; none of them waits for the key to
+    half-open, so the pin costs no time. test_the_open_deadline_uses_full_jitter keeps the
+    real draw."""
+    monkeypatch.setattr(ph.random, "uniform", lambda lo, hi: hi)
+
+
 # =========================================================================== #
 # #3 — the decision core is untouched, and cannot reach the breaker
 # =========================================================================== #
@@ -186,7 +201,7 @@ def test_every_gateway_error_handler_also_catches_breaker_open() -> None:
 
 @pytest.mark.asyncio
 async def test_an_open_breaker_routes_to_needs_human_and_never_closes(
-    earlier_heap_frozen, app_state,
+    earlier_heap_frozen, full_open_wait, app_state,
 ) -> None:
     """End to end: an open breaker fails the case to a human, exactly like any outage.
 
@@ -244,7 +259,7 @@ async def test_an_open_breaker_routes_to_needs_human_and_never_closes(
 # =========================================================================== #
 @pytest.mark.asyncio
 async def test_open_completion_key_writes_zero_usage_rows_and_one_transition(
-    earlier_heap_frozen,
+    earlier_heap_frozen, full_open_wait,
 ) -> None:
     es = InMemoryESClient()
     policy = _fast()
@@ -316,7 +331,7 @@ def test_an_absent_policy_block_is_a_no_op() -> None:
 # =========================================================================== #
 @pytest.mark.asyncio
 async def test_open_embedding_key_returns_fallback_vectors_and_never_raises(
-    earlier_heap_frozen,
+    earlier_heap_frozen, full_open_wait,
 ) -> None:
     es = InMemoryESClient()
     policy = _fast()
@@ -405,7 +420,9 @@ def test_unsupported_never_trips_immediately() -> None:
 # =========================================================================== #
 # Keying: (provider, channel, ROLE, model)
 # =========================================================================== #
-def test_a_partial_per_role_failure_regime_opens_only_the_failing_role(earlier_heap_frozen) -> None:
+def test_a_partial_per_role_failure_regime_opens_only_the_failing_role(
+    earlier_heap_frozen, full_open_wait,
+) -> None:
     """The whole reason ROLE is in the key.
 
     A failing router and a healthy investigator share provider, channel and model. A
@@ -423,7 +440,9 @@ def test_a_partial_per_role_failure_regime_opens_only_the_failing_role(earlier_h
     assert tracker.breaker_snapshot()["open_keys"] == ["openai:completion:router:gpt-5.6-luna"]
 
 
-def test_an_operator_defined_role_keys_like_any_other(earlier_heap_frozen) -> None:
+def test_an_operator_defined_role_keys_like_any_other(
+    earlier_heap_frozen, full_open_wait,
+) -> None:
     """Roles are free strings on the wire, so a custom role must key unchanged."""
     tracker = ph.ProviderHealth(policy=_fast())
     for _ in range(4):
@@ -448,7 +467,7 @@ def test_the_completion_and_embedding_channels_are_independent(monkeypatch) -> N
 
 
 def test_an_immediate_trip_class_opens_the_coarse_key_across_every_role(
-    earlier_heap_frozen,
+    earlier_heap_frozen, full_open_wait,
 ) -> None:
     """A rejected credential is not role-specific, so the coarse key exists."""
     tracker = ph.ProviderHealth(policy=_fast())
@@ -572,7 +591,7 @@ def test_the_open_deadline_uses_full_jitter(earlier_heap_frozen) -> None:
 # =========================================================================== #
 @pytest.mark.asyncio
 async def test_a_model_test_bypasses_the_breaker_so_a_fixed_key_is_verifiable(
-    earlier_heap_frozen,
+    earlier_heap_frozen, full_open_wait,
 ) -> None:
     """Refusing this surface would make the fix unverifiable and the breaker unclearable
     by the one operator action that should clear it."""
