@@ -781,25 +781,49 @@ async def test_a_turn_without_tools_answers_in_one_step() -> None:
 # --------------------------------------------------------------------------- #
 # Review fixes (WP-ENG round 2).
 # --------------------------------------------------------------------------- #
-import time  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
 
 from app.agents.chat_tools.base import ChatTool as _ChatTool  # noqa: E402
 from app.models import Report  # noqa: E402
 
 
+class _LookupClock:
+    """The chat engine's clock for the fuse case: it moves only while a lookup runs, by
+    the lookup's 0.05 s. On the wall clock, a busy machine could spend the whole fuse
+    before the first lookup started, so no lookup ran and the case failed; with this
+    clock the fuse falls at the same place in the batch on any machine."""
+
+    def __init__(self) -> None:
+        self.now = 1_000.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+
 async def test_the_fuse_is_checked_before_every_queued_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     """D2d: one reply's batch never runs far past the fuse; queued lookups that have
     not started are skipped and the turn wraps up with what it has."""
-    monkeypatch.setattr(chat_module, "_FUSE_SECONDS", 0.3)
-    CountingStats.delay = 0.05
+    clock = _LookupClock()
+    monkeypatch.setattr(chat_module, "time", SimpleNamespace(monotonic=clock.monotonic))
+    real_run = CountingStats.run
+
+    async def timed_run(self: CountingStats, ctx: ChatToolContext, **inp: Any) -> ToolOutcome:
+        try:
+            return await real_run(self, ctx, **inp)
+        finally:
+            clock.now += 0.05                                   # each lookup takes 0.05 s
+
+    monkeypatch.setattr(CountingStats, "run", timed_run)
+    # Between the fifth lookup's end (0.25 s) and the sixth's (0.30 s), clear of rounding.
+    monkeypatch.setattr(chat_module, "_FUSE_SECONDS", 0.275)
     calls = [("log_stats", {"group_by": f"f{i}"}) for i in range(30)]
     gateway = FakeGateway([tool_calls(*calls), final("Here is what I found.")])
     prefs = uprefs(max_parallel=1)
-    started = time.monotonic()
     _, resp, _ = await run(make_engine(gateway), "q", prefs, make_ctx(prefs))
-    assert time.monotonic() - started < 1.2                     # 30 × 0.05 s would be 1.5 s
+    # The fuse is checked before each queued lookup: the sixth one ends past it, so the
+    # seventh to the thirtieth never start (30 at 0.05 s would run to 1.5 s).
     ran = len(CountingStats.runs)
-    assert 1 <= ran < 30
+    assert ran == 6
     skipped = [s for s in resp.steps if s.kind == "tool" and s.summary == "Wrapped up before this lookup ran"]
     assert len(skipped) == 30 - ran and {s.status for s in skipped} == {"skipped"}
     assert len(gateway.calls) == 2 and last_user(gateway.calls[1]).endswith(FINAL_ONLY_INSTRUCTION)
