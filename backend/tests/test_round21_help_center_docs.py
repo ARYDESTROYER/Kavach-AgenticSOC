@@ -38,6 +38,8 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from app.api.routes_case_events import EVENTS_VIEW_ACTION
 from app.api.routes_prefs import _AUDITED_MISC_KEYS
 from app.config import RUNBOOK_SELECTION_AVAILABLE_MODES
@@ -904,6 +906,81 @@ def test_the_readme_says_one_chat_engine_serves_both_chats() -> None:
     stage = _readme_stage(10)
     assert "Workspace Chat and the chat on each case share one chat engine, which uses only read-only tools." in stage
     assert "Workspace Chat is the one chat engine" not in stage
+
+
+# --------------------------------------------------------------------------- #
+# NP-DOCS-V3-4 (ruling I59): what the health fields report
+# --------------------------------------------------------------------------- #
+def _quoted_note(text: str, named: str) -> str:
+    """The first block quote whose bold opening names ``named``, folded, without its ``>``
+    marks."""
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("> **") and named in line)
+    body: list[str] = []
+    for line in lines[start:]:
+        if not line.startswith(">"):
+            break
+        body.append(line[1:].strip())
+    return _flat(" ".join(body))
+
+
+@pytest.mark.asyncio
+async def test_the_health_pages_say_what_es_connected_and_store_type_report() -> None:
+    """``docs/RUNBOOK.md`` (its health table) and ``docs/TROUBLESHOOTING.md`` (the note under
+    its quick triage) say what ``GET /api/health`` reports: ``es_connected`` is the alias of
+    ``state_store_connected`` (``api/routes.HealthResponse``), the state store's write probe,
+    never a log source, and ``store_type`` names the state store (``_state_store_probe``); and
+    that ``GET /api/setup/status`` has a field of the same name that pings the deployment's own
+    Elasticsearch connection, never a saved source. Both said ``es_connected`` reflects whether
+    an Elasticsearch, OpenSearch or Wazuh pull source is reachable, ``false`` being benign
+    without one, and that ``store_type`` is always the log-surface client's class."""
+    from app.api.routes import HealthResponse, _state_store_probe, setup_status
+    from app.config import Secrets
+    from app.es.fake import InMemoryESClient
+    from app.state import AppState
+
+    assert HealthResponse.model_fields["es_connected"].description.startswith(
+        "Compatibility alias for state_store_connected;"
+    )
+    stores = {}
+    for backend in ("postgres", "sqlite"):
+        _ready, stores[backend] = await _state_store_probe(
+            SimpleNamespace(secrets=SimpleNamespace(state_backend=backend), sql_engine=None)
+        )
+    # A SQL state store that passes its probe while the deployment's Elasticsearch connection
+    # is down: the health field follows the store, the setup status field the connection.
+    state = AppState.create(
+        secrets=Secrets(state_backend="sqlite", state_db_url="sqlite+aiosqlite:///:memory:"),
+        es=InMemoryESClient(),
+    )
+    await state.startup(start_poller=False)
+    try:
+        async def down() -> bool:
+            return False
+
+        state.es.ping = down
+        ready, store_type = await _state_store_probe(state)
+        assert (ready, store_type) == (True, stores["sqlite"])
+        assert (await setup_status(state))["es_connected"] is False
+    finally:
+        await state.shutdown()
+
+    runbook = (DOCS / "RUNBOOK.md").read_text(encoding="utf-8").splitlines()
+    connected = next(line for line in runbook if line.startswith("| `es_connected` |"))
+    store_row = next(line for line in runbook if line.startswith("| `store_type` |"))
+    note = _quoted_note((DOCS / "TROUBLESHOOTING.md").read_text(encoding="utf-8"), "`store_type`")
+    for text in (connected, note):
+        assert re.search(r"\b[Cc]ompatibility alias for `state_store_connected`", text), text
+        assert "write probe" in text and "never expected" in text, text
+        assert ("`GET /api/setup/status` has a field of the same name that pings the deployment's "
+                "own Elasticsearch connection") in text, text
+        assert "pull source" not in text and "pull log source" not in text, text
+        assert "benign" not in text, text
+    for text in (store_row, note):
+        assert f"`{stores['postgres']}` with `STATE_BACKEND=postgres`" in text, text
+        assert f"`{stores['sqlite']}` with `sqlite`" in text, text
+        assert "`InMemoryESClient`" in text and "not durable" in text, text
+        assert "type(state.es)" not in text and "benign" not in text, text
 
 
 # --------------------------------------------------------------------------- #

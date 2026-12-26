@@ -32,8 +32,8 @@ Watch these fields (`api/routes.py:health`):
 
 | Field | Healthy | If wrong |
 |---|---|---|
-| `es_connected` | `true` **iff** a pull log source (Elasticsearch/OpenSearch/Wazuh) is reachable | With `postgres`/`sqlite` state and no ES/OpenSearch/Wazuh pull source at all, `false` is **expected and benign** — it says nothing about your own-state store. |
-| `store_type` | `RealESClient` **when `STATE_BACKEND=elasticsearch` and it's reachable** | This field is **not** the state-backend name — it is always `type(state.es).__name__`, the class of the **log-surface ES client** (`RealESClient`/`InMemoryESClient`), built from whether an ES key is configured. It **never** reports `STATE_BACKEND`. On `postgres`/`sqlite` with no ES pull source, `InMemoryESClient` here is **expected/benign, not a Postgres/SQLite outage**. It only signals a durability problem when `STATE_BACKEND=elasticsearch` and it unexpectedly reads `InMemoryESClient` (the ES connection failed). |
+| `es_connected` | `true` | A compatibility alias for `state_store_connected`: whether the selected state backend (`state_backend`) passed its write probe. `false` is **never expected** on a healthy stack, with or without a log source: the state store failed. It says nothing about a log source; test one with **Test connection**. `GET /api/setup/status` has a field of the same name that pings the deployment's own Elasticsearch connection instead, never a saved source. |
+| `store_type` | `PostgresStateStore`, `SQLiteStateStore` or `RealESClient` | The class of the state store: `PostgresStateStore` with `STATE_BACKEND=postgres`, `SQLiteStateStore` with `sqlite`, and with `elasticsearch` the Elasticsearch client, where `InMemoryESClient` means no Elasticsearch key was configured or the client could not be built, so data is **not durable** (see TROUBLESHOOTING §C). |
 | `setup_complete` | `true` | Wizard not finished; polling/receivers have not started. |
 | `version` | matches the deployed release | Stale container. |
 
