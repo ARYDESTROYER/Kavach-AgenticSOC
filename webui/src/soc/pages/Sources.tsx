@@ -28,6 +28,10 @@
  * Ruling I56: a row's Make primary waits for that row's own save in flight. The row menu's Make
  * primary is held while the row saves, as its switch is, and a confirmation made while a save of
  * the row is in flight (a bulk action's) waits for it and is built on the source it returned.
+ * NP-SRC-P7-V1-1: each save the list makes is built on the row as the viewer's own earlier saves
+ * left it (the source a save returned, and the revision a save gave a source it demoted), and a
+ * bulk action waits for the list's saves in flight before it saves each row, so a Make primary
+ * the viewer saved on a row the bulk action had not reached is not refused as someone's change.
  */
 import * as React from 'react';
 import { ArrowUpRight, Blocks, Check, Database, KeyRound, Link2, MoreHorizontal, Pencil, Play, Plug, Plus, Star, Trash2, X } from 'lucide-react';
@@ -341,6 +345,15 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
   const [busyId, setBusyId] = React.useState<string | null>(null);
   // Ruling I56: each row's save in flight, settling on the source the next save is built on.
   const inFlight = React.useRef(new Map<string, Promise<SourceInstance>>());
+  // NP-SRC-P7-V1-1: what the viewer's own saves left, by the revision each one replaced.
+  const ownSaves = React.useRef(new Map<string, SourceInstance>());
+  const revisionKey = (s: SourceInstance) => `${s.id} ${s.updated_at}`;
+  /** The row as the viewer's own saves left it: a row read before them is built on what they stored. */
+  const latest = (row: SourceInstance): SourceInstance => {
+    let s = row;
+    for (let next = ownSaves.current.get(revisionKey(s)); next && next.updated_at !== s.updated_at; next = ownSaves.current.get(revisionKey(s))) s = next;
+    return s;
+  };
   const [pendingDelete, setPendingDelete] = React.useState<SourceInstance | null>(null);
   const [pendingPrimary, setPendingPrimary] = React.useState<SourceInstance | null>(null);
   const [pendingBulkRemove, setPendingBulkRemove] = React.useState(false);
@@ -370,7 +383,8 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
 
   const open = (s: SourceInstance, tab?: string) => navigate('sources', { sourceId: s.id, ...(tab ? { tab } : {}) });
 
-  const upsert = async (s: SourceInstance, patch: { enabled?: boolean; is_primary?: boolean }) => {
+  const upsert = async (row: SourceInstance, patch: { enabled?: boolean; is_primary?: boolean }) => {
+    const s = latest(row);
     const body: SourceSaveRequest = {
       id: s.id,
       source_type: s.source_type,
@@ -395,7 +409,15 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       // the sources it demoted (I47), before its reload lands, so the next save of either is built
       // on the revision this one stored instead of being refused as someone else's change.
       const updated = saved.sources?.find((x) => x.id === s.id);
-      if (updated) patchSource(updated, saved.demoted);
+      if (updated) {
+        if (s.updated_at) ownSaves.current.set(revisionKey(s), updated);
+        for (const d of saved.demoted ?? []) {
+          const listedRow = d.id === s.id ? undefined : sources.find((x) => x.id === d.id);
+          const was = listedRow && latest(listedRow);
+          if (was?.updated_at) ownSaves.current.set(revisionKey(was), { ...was, is_primary: false, updated_at: d.updated_at });
+        }
+        patchSource(updated, saved.demoted);
+      }
       return saved;
     } finally {
       if (inFlight.current.get(s.id) === settled) inFlight.current.delete(s.id);
@@ -612,7 +634,11 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     // counted apart from the port conflicts and the failures; ruling I48: and those removed.
     const changed: SourceInstance[] = [];
     const gone: SourceInstance[] = [];
-    for (const s of targets) {
+    for (const target of targets) {
+      // NP-SRC-P7-V1-1: the list's saves in flight land first (a Make primary of a row this
+      // action has not reached), and the row is built on what the viewer's own saves left.
+      await Promise.all(inFlight.current.values());
+      const s = latest(target);
       const conflict = next ? await portConflict(s, pool) : null;
       if (conflict) {
         refused.push(`${sourceLabel(s)} was not turned on. ${conflict.sentence}`);
