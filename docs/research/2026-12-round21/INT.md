@@ -92,6 +92,47 @@ payload about 0.8 s against 0.42 s, byte-identical output) and the per-finding d
 `verify-ingest-2`, holds its before and after runs over 26 test files) and the workflow released the
 track for this merge.
 
+**Second verifier, in its own words, shortened** (on `d4ce9265`): PERF-1, SEAM-2, SEAM-1, TST-1,
+TST-2, V-INGEST-1, V-INGEST-2 and V-INGEST-3 **fixed**.
+
+* PERF-1: `_normalise_records` reads the private generator `_iter_normalised`, and the public
+  `normalise_ocsf` still returns a list; pointed back at `normalise_ocsf` in a scratch copy, the
+  liveness test fails on `peak <= 2`. `model_dump(mode=json)` of 3,000 RawEvents and 300
+  `normalise_ocsf` pairs from `f408c29e` and from the head are byte-identical, and at 10,000 records
+  a record took 70 to 73 microseconds before and 40 to 49 after (best of 5, run twice).
+* SEAM-2: the profile's `future` aggregation is the poll's own read (`future_dated_query` over the
+  feed's preferences and query, buckets kept per index, the total summed over distinct indices,
+  `at_least` from `sum_other_doc_count`). With `source_test.py` at `f408c29e`, 8 of the 14 C24 and
+  C8 tests fail; dropping the ownership filter, the scope filter, the index-once total or
+  `at_least` each fails a test; the seeded Demo pin still passes.
+* SEAM-1: the `_count_future` docstring matches a fake client that expands a stream pattern to its
+  backing indices (the poll counts logs 9 and logs-alerts 3 on the three-feed fixture).
+* TST-1 and TST-2: the real poll bound moved 6 h, 30 s or 2 s later fails the first, and
+  `COUNT_ON_POLL = False` fails the second, which also asserts the fixture's patched value.
+* V-INGEST-1 to V-INGEST-3: each sentence reverted fails its test; with the `0232b78c`
+  `evidence.tsx` swapped in, the Console's "never says 0" case fails on "Events held back until
+  their time: 0".
+* Its tests: the three touched files 154 passed, a 26 file ingest set 501 passed, the sources
+  Vitest folder with six copy guards 284 of 284; tsc, eslint, ruff, `check_docs` (103 pages) and
+  the dash and spine checks clean; the knowledge corpus stale only from the docs, as I9 expects.
+* New, both minor:
+  * **V-INGEST-4** (`docs/sources/pull.md`, Polling and cursors): the page says the check counts
+    "each index once and the same events as the source page's held-back count", but on a data
+    stream with overlapping feeds the totals differ. On the three-feed fixture over
+    `.ds-logs-{events,alerts,noisy}-default` backing indices holding 2, 3 and 4 future events, C24
+    reads logs 9 and logs-alerts 3 with a total of 9, while the source page's About panel, which
+    sums the per-feed counts (`heldBackTotal` in `sources/status.ts`), reads 12. Per feed the two
+    agree, and on plain indices the totals are equal. Its fix: say the check counts, for each feed,
+    the same events as the held-back count and that its total counts each index once; on a data
+    stream a stream two feeds read is counted under both, so the feeds' counts and the source
+    page's total can be higher than the check's total.
+  * **V-INGEST-5** (`engine/source_test.py`, C8's info sentence): "Future-dated events counts the
+    ones polling holds back" uses the check's title as a bare singular subject; its fix is "The
+    Future-dated events check counts the ones polling holds back", with the two pins updated.
+* **What became of them:** neither reached the merge step, section 8 or a ruling, so neither was
+  fixed. On `848b3b13` both read as the verifier found them (`docs/sources/pull.md` line 128,
+  `engine/source_test.py` line 2283). Open (section 17.9).
+
 ### Severity (`r21/int-sev`, head `07d12291`)
 
 | Commit | Subject |
@@ -135,6 +176,49 @@ second round. The docs tests live in `backend/tests/test_round21_help_center_doc
 read against the code that decides it) and `backend/tests/test_release_version_guards.py`. The
 second verification ran on `52c3b648` and the track was released for this merge.
 
+**Second verifier, in its own words, shortened** (on `52c3b648`): CON-2, CON-3, SEC-1, REC-5,
+CON-4, EXP-3, REC-2 and V-DOCS-2 **fixed**; REC-4 and V-DOCS-1 **partly**.
+
+* CON-2 and V-DOCS-2: each claim of the Rule name patterns section holds against
+  `runbook_model.py`, `runbook_match.py` and `runbook_select.py` (the lower case prefix, `*` and `?`
+  with case ignored, the first 512 characters, the bounds, 20 patterns, a startup log that counts
+  only the patterns outside the bounds); the two tests fail with the `884a7a79` pages and pass at
+  the head.
+* CON-3: the upgrade page's 0.2.2 sections hold against the constants, `es/indices.py`,
+  `stores/cases.py`, the abuse.ch dates, `read_support` `not_yet` and the rollback lane's Round 21
+  checks; every anchor exists, and the strict MkDocs bundle builds.
+* SEC-1 and REC-5: the tours pages say a tour calls no model and sends no query of its own, name
+  the **Search logs** tour and the `sources:read` condition on the events read, and say what the
+  offer saves without an audit row, matching the code and `routes_prefs._AUDITED_MISC_KEYS`.
+* CON-4, EXP-3 and REC-2, the Help Center half: every sentence on the trial-ending save and the
+  Demo session starts "Once a method other than the one in use can be chosen", and the pages say
+  that while Rules is the only method no save changes it, matching
+  `RUNBOOK_SELECTION_AVAILABLE_MODES == ('rules',)`; each field's bracket matches `fieldsFor`.
+* REC-4 and V-DOCS-1, partly: every line the findings named now names 0.2.2 and is guarded (with
+  the `884a7a79` pages 17 guard tests fail; at the head 121 pass, on a merged tree of the four
+  tracks too), but two candidate promotion sentences on `docs/operations/upgrades.md` still name
+  0.2.1 and the shape scan cannot catch them: line 92 ("Tag the accepted `main` commit `v0.2.1`")
+  and lines 117 to 118 ("Promoting `0.2.1` from Testing to Stable").
+* Its tests: the two docs test files 141 passed (20 failed with the `884a7a79` pages), the same on
+  a merged tree of the four tracks; 16 docs reading files 494 passed and 21 record and contract
+  files 479 passed with 7 skipped; `check_docs` (103 pages), `check_version`, ruff, the strict
+  MkDocs bundle and the dash and spine checks clean; the knowledge corpus stale only from this
+  track's pages (I9).
+* New, all minor:
+  * **V2-DOCS-1** (`docs/operations/upgrades.md`): the two sentences above.
+  * **V2-DOCS-2** (`docs/reference/compatibility.md`, from before Round 21, Round 19 D37): the page
+    the track stamps "application **0.2.2**" says a PostgreSQL deployment can read
+    Elasticsearch, OpenSearch and Wazuh and that version 0.2 implements three pull connectors,
+    against the track's own upgrade bullet, the support matrix and `read_support="not_yet"` in
+    `connectors/opensearch.py` and `connectors/wazuh.py`.
+  * **V2-DOCS-3** (outside the track): `INSTALL.md`, `README.md` and `docs/HANDOFF.md` give 0.2.1
+    as the version of this source: the release badge example, and in `INSTALL.md` a Compose
+    excerpt defaulting to `0.2.1`, where `deploy/docker-compose.tlsoc.yml` defaults to 0.2.2.
+* **What became of them:** none reached the merge step, section 8 or a ruling. On `848b3b13` the
+  `upgrades.md` and `compatibility.md` lines read as the verifier found them, and so do
+  `INSTALL.md` (lines 685, 1216 and 1220) and `README.md` (line 651); the `docs/HANDOFF.md` badge
+  line moved to 0.2.2 in this records step. Open (section 17.9).
+
 ### Console (`r21/int-console`, head `74e55f4b`)
 
 | Commit | Subject |
@@ -158,12 +242,45 @@ Settings cards, the source page and the chat tour at 1440 and 390 in both themes
 released for this merge.
 Detail is in `TOUR/AS-BUILT.md` "Integration fixes" and `RBS/AS-BUILT.md` section 39.
 
+**Second verifier, in its own words, shortened** (on `74e55f4b`): CON-4, EXP-3, REC-2, EXP-1,
+EXP-2, EXP-4, TST-3, W22 and V-CON-1 **fixed**; V-CON-2 **not fixed**.
+
+* Each fix was reverted in place and restored: SelectionCards with method-words (3 fail),
+  `fields.tsx` (2), `Sources.tsx` (1), `SourcePage.tsx` (1), `CaseManager.tsx` (1),
+  `NotificationBell.tsx` (3), V-CON-1's `chat.ts` and `Composer.tsx` back to `ae8a8aef` (1) and
+  TST-3's `chat.ts` and `ThreadToolbar.tsx` back to `f408c29e` (2); all pass again once restored.
+* In its own seeded Demo, both themes: the selection card shows the single-method line and no
+  Demo notice, axe 0; the source's Configuration tab with both key guides open reads H1, H2
+  Display, H2 Connection, H3, H3, H2 Feeds, heading order 0; the open row in forced colours is a
+  4 px Highlight bar; the bell's job bars are named and axe reads 0 on three pages; the source page
+  wait has 0 blank frames; the chat tour's step 1 shows while the layout is pending at 1440 and
+  390, and with Next pressed while pending, step 2 rings the composer from its first frame.
+* Its tests: the 9 new and changed files 97 of 97; the strict runner over 97 files, 1,123 passed,
+  no stderr; tsc, eslint and ruff clean; a stamped build with the entry chunk at 310,261 B (+41 B,
+  inside W22's 96 B), TourHost at 40,801 B, and bundle-first-paint 43 of 43.
+* **V-CON-2**, not fixed, from before this work: with both guides open on the Demo Elasticsearch
+  source's Configuration tab, axe reports `landmark-unique` on the two `Pictures` regions of
+  `KeyGuidePanel.tsx`, in light and dark. The file is outside the track; its fix is a unique name
+  for each viewer region (for example labelled by the guide's heading) and an axe test with two
+  guides open, or a ROADMAP or known limitations entry.
+* New, minor: **V2-CON-1**: the V-CON-1 split grows the lazy TourHost chunk to 40,801 B, 175 B
+  over the 40,626 B SIGNOFF W21 accepted, so REC should record 40,801 B.
+* **What became of them:** V2-CON-1 is done: the known limitation "Guided tours have bounds" and
+  the ROADMAP tours line name 40,801 B. V-CON-2 reached neither the merge step, section 8 nor a
+  ruling, and is in neither the known limitations nor the ROADMAP; on `848b3b13`
+  `KeyGuidePanel.tsx` still names every viewer region `Pictures`. The browser rechecks' key guide
+  checks (sections 10.3, 12.2 and 14.2) run axe with the WCAG rule sets only, and `landmark-unique`
+  is a best-practice rule, so their 22 of 22 does not cover it. Open (section 17.9).
+
 The step that started this merge received the severity track's fix report and second verdict in
 full, and the ingest track's fix report without its second verdict; the docs and console summaries
-reached it only as their branches, records and scratch folders. So the ingest, docs and console
-verdict paragraphs above are taken from those, and the second verifiers' own words for those three
-tracks are not in this note. REC should copy that verdict text from the workflow record when it
-writes the release records.
+reached it only as their branches, records and scratch folders, so the first paragraph after each
+of those three tracks' tables is taken from those. REC copied the three second verdicts from the
+workflow record of the integration fix tracks on 2026-12-26 (I45): the paragraphs headed "Second
+verifier, in its own words" are the verifiers' own readings, shortened, with their scratch
+locations left out. Of the problems they name, only V2-CON-1 was recorded since; V-INGEST-4,
+V-INGEST-5, V2-DOCS-1 to V2-DOCS-3 and V-CON-2 reached no ruling and are listed as open in section
+17.9.
 
 ## 4. Merge order and conflicts
 
@@ -2132,8 +2249,11 @@ gates and lanes on the merged head `c6293fdc` and what is still open for the rec
 
 The workflow record handed to this step holds both source verdicts in full and the flake track's
 first verdict in full. It stops inside the flake track's final verdict, in the reasoning for I36,
-so that verdict's I37 and the text of the new problem it names did not arrive; what follows
-copies what arrived and names what did not, with what that verifier's scratch folder shows.
+so that verdict's I37 and the text of the new problem it names did not arrive; this step copied
+what arrived and named what did not, with what that verifier's scratch folder shows. REC copied
+the rest from the workflow record of the I30 to I37 tracks on 2026-12-26 (I45): the end of the I36
+reasoning, the I37 verdict and the NP-FLAKE-V2-1 text below, each marked as copied afterwards, are
+that verifier's own readings, shortened, with its scratch locations left out.
 
 **Source page, first verifier** (on `4a743df6`): I30, I31, I32, I33 and I34 **fixed**.
 
@@ -2258,8 +2378,8 @@ copies what arrived and names what did not, with what that verifier's scratch fo
   then rely on mock answers settling in one microtask checkpoint stay as they are, since only the
   delay breaks them.
 
-**Flakes, final verifier** (on `37ff6ca9`): I35 and I36 **fixed**; its I37 verdict did not reach
-this step.
+**Flakes, final verifier** (on `37ff6ca9`): I35, I36 and I37 **fixed** (the I37 verdict copied
+afterwards from the workflow record).
 
 * I35: its own gate held every cold lazy chunk 400 ms longer and, after each case, waited outside
   act for every lazy load the case left pending. The whole suite on the base `f61d4439` printed 88
@@ -2280,17 +2400,43 @@ this step.
   all 48 half hours plus 22:40, 22:45 and 22:50: the head passed 51 of 51; the base failed at
   22:30, 22:40, 22:45 and 22:50 with `{"rows":[],"total":0}` at the rows assertion and passed at
   the other 47. The whole head file passed 38 of 38 at 22:40 and at the real time. The product is
-  unchanged; the record stops in the reasoning that follows.
-* I37: did not reach this step.
-* New: **NP-FLAKE-V2-1**, named in that verifier's I35 reasoning: one strict run it loaded heavily
-  (a load of about 11) failed on a different kind of flake outside the sweep. Its text did not
-  reach this step. Its scratch folder holds that run (07:19 to 07:34 UTC): exit 1, one failed case,
-  `Settings.health.test.tsx` "with the grant, the section renders Health" (the Health verdict was
-  not found), 15,068 B of stderr; a second loaded run, stopped part way, whose stderr holds an act
-  warning from `spec-independent-drilldown.test.tsx` B34 ("An update to KpiDrilldownPanel inside a
-  test was not wrapped in act"), a state update outside act rather than the suspended resource kind
-  I35 swept; and the Health case timed at 705 to 952 ms at loads of 2.1 to 4.7. **Open** (section
-  15.8). This step's three strict runs (section 15.4) did not show it.
+  unchanged; only the test changed (copied afterwards): it takes the newest lead that kept its
+  event references and also checks that the rows' total equals that lead's reference count, and
+  if every lead lost its references the lookup raises, so the test can still fail.
+* I37 (copied afterwards): it timed the three cases on the base and the head, three runs each with
+  the verbose reporter, while the machine was loaded the whole time (a strict run, its clock sweep
+  and other Vitest runs, a one-minute load of 6.3 to 11.5 on four processors), in ms, base then
+  head: "Alt+5 opens Activity" 4,125, 5,086 (failed at the 5 s limit) and 4,063, then 1,322, 1,339
+  and 1,059; the Hunts Schedule axe case light 3,646, 5,115 and 4,587, then 2,428, 3,465 and 2,513,
+  and dark 2,221, 1,926 and 1,829, then 1,785, 2,356 and 1,655; "opens every tab" 2,036, 2,089 and
+  2,591, then 1,782, 2,272 and 1,607. The cheap cause was fixed where one existed: Alt+5 loads the
+  chat chunk before the file and needs no timeout, and the Schedule case's fixed 500 ms sleep
+  inside act is now a real wait for the second read to draw (the preview fixture reads 0 of 60 and
+  the schedule fixture 10 of 60, so the wait tells the two answers apart). The two cases whose cost
+  is processor-bound rendering (axe over the form, six tabs) carry an explicit 15 s timeout with a
+  one line comment saying why, as I37 allows.
+* New: **NP-FLAKE-V2-1** (minor, `Settings.health.test.tsx`), named in that verifier's I35
+  reasoning; its text, copied afterwards: the case "with the grant, the section renders Health"
+  fails under heavy load, because its `findByTestId('health-verdict')` wait, 1 s by default, has
+  to cover the first, cold load of the lazy `HealthSection` chunk (`React.lazy` in
+  `pages/settings/health.tsx`). The track did not touch the file and the problem predates it; it
+  is not the act warning shape I35 names, but it has the same root cause, a cold lazy chunk inside
+  a case. Its evidence: its first strict run at the head, with other Vitest runs and a pytest
+  sweep beside it (a load of about 11), failed with exit 1 and 15,068 B of stderr ("Unable to find
+  an element by: [data-testid="health-verdict"]", 1 failed of 12,985); alone at a load of 8 to 10,
+  beside other Vitest work, the case failed 5 of 5 (1,033 to 1,071 ms); beside one other Vitest
+  run (a load of 2 to 4.7) it passed 14 of 14, taking 705 to 952 ms of its 1,000 ms; idle it takes
+  569 to 597 ms; a scratch copy that only adds a `beforeAll` loading `@/soc/health/HealthSection`
+  read 725 to 778 ms under six busy loops, where the unchanged file read 1,095 to 1,490 ms. Its fix:
+  load that chunk once in a `beforeAll`, as the I35 files do, and look at other cases whose default
+  1 s wait covers a cold lazy chunk (it found only this one). Its text does not name the drill-down
+  warning; that came from its scratch folder, which holds the failed run above (07:19 to 07:34 UTC)
+  and a second loaded run, stopped part way, whose stderr holds an act warning from
+  `spec-independent-drilldown.test.tsx` B34 ("An update to KpiDrilldownPanel inside a test was not
+  wrapped in act"), a state update outside act rather than the suspended resource kind I35 swept.
+  This step's three strict runs (section 15.4) did not show either. **Done**: ruling I43 took both
+  with a sweep, fixed in `37f1838e`, `102f0af0`, `e23415fe` and `d3208e9d` and checked by two
+  verifiers (section 17.2).
 
 ### 15.3 The merges
 
@@ -2425,22 +2571,25 @@ notes, which are not in the entry. `bundle-first-paint` reads 43 of 43. The row 
 
 * **VSRC4-1** (section 15.2): the I31 route test's `can_browse` assertion is hollow; the verifier's
   fix is to open More actions after the remount and assert the Open in Logs item, then press
-  Escape. A test change only.
+  Escape. A test change only. **Done** under I42 (`3a4eb530`, section 17).
 * **NP-FLAKE-V2-1** (section 15.2): the Settings Health case failed once in a strict run at a load
   of about 11, and a second loaded run printed a `KpiDrilldownPanel` act warning in the drill-down
-  depth file; the verifier's text did not reach this step.
+  depth file; the verifier's text did not reach this step (section 15.2 holds it since). **Done**
+  under I43 (section 17).
 * **The Sources list's row toggles and bulk actions** (Round 19 behaviour, the SRC note): they still
   save without a revision. No draft is open while the list shows, so I30 holds; guarding them,
-  with a bulk action's partial refusals, changes the list beyond I30.
+  with a bulk action's partial refusals, changes the list beyond I30. **Done** under I41: they and
+  the setup wizard's Make primary send the revision the list read (section 17).
 * **The tours first-step Case Manager case** (seen by the src worker and its first verifier): it
   times out at 5 s under parallel load on the base and the head alike, the I37 kind; it passed in
-  the strict runs here.
+  the strict runs here. **Done** under I44 (`94972a49`, section 17).
 
 **Records**
 
 * Copy the missing verdict text from the workflow record: the flake track's final verdict from its
   I36 reasoning on, its I37 verdict and NP-FLAKE-V2-1; and, as section 13.10 still asks, the perf
-  track's final verdict from its I22 on and both I24 to I26 flake verdicts.
+  track's final verdict from its I22 on and both I24 to I26 flake verdicts. **Done**: the flake
+  text in section 15.2 (I45), the perf and I24 to I26 text in section 13.2 (I40).
 * `docs/sources/index.md`: a sentence that Make primary, Turn on and Turn off are refused the same
   way when the source changed elsewhere (the src track left it to the records step).
 * The `CHANGELOG.md` `[0.2.2]` placeholder heading still reads 2026-12-22, above `[0.2.1]` dated
@@ -2576,13 +2725,16 @@ the four characters the ledger's allocation kept for the 17-character id. No ent
 **For a ruling or an owner**, unchanged from section 15.8: VSRC4-1 (the hollow `can_browse`
 assertion), NP-FLAKE-V2-1 (the Settings Health case and the drill-down act warning, seen only
 under heavy load; neither showed in this step's three strict runs, at a load of 4 to 5), the Sources list's row toggles and bulk actions, which still save
-without a revision, and the tours first-step Case Manager case under parallel load.
+without a revision, and the tours first-step Case Manager case under parallel load. **All four
+done** since, under rulings I41 to I44 (section 17): VSRC4-1 by I42, NP-FLAKE-V2-1 by I43, the
+list's switches and bulk actions by I41 and the tours first-step cases by I44.
 
 **Records**
 
 * Section 15.2 still lacks the flake final verifier's I37 verdict and the text of NP-FLAKE-V2-1,
   and section 3 the three fix tracks' second verdicts: the workflow records that hold them were not
-  handed to the records step.
+  handed to the records step. **Done** under I45: REC copied both from the workflow records on
+  2026-12-26 (sections 3 and 15.2).
 * The Journal has no entries for the wave 3 work (REC part C's note).
 * `docs/analyst/case-manager.md` has no Why this runbook paragraph: any addition to its Work the
   runbook section fails the knowledge routing cases of section 16.2, so the detail lives on the
@@ -2679,7 +2831,12 @@ flake track's first verdict in full. It stops inside the flake track's final ver
 reasoning for I43 ("Under load, every"), so that verdict's I44, its new problems, its tests and
 its Journal entry did not arrive; the flake worker's second round summary stops inside its Journal
 entry's Status line ("Left for a ruling: the RunbookEdit"), and the worker's first round summary
-is not in it. What follows copies what arrived and names what did not.
+is not in it. What follows copies what arrived and names what did not. REC copied the rest from
+the workflow record of the I41 to I44 tracks on 2026-12-26 (I45): the end of the final verifier's
+I43 reasoning, its I44 verdict, its new problem and its tests, marked as copied afterwards below,
+are that verifier's own readings, shortened, with its scratch locations left out. Its Journal
+entry, the flake worker's first round entry and the whole of its second round entry are in
+`Journal.md` (17:00Z and 21:59Z on 2026-12-25, 00:28Z on 2026-12-26).
 
 **Sources list, first verifier** (on `63af1841`, base `8789c1c7`): I41 **fixed**, I42 **fixed**.
 
@@ -3002,8 +3159,8 @@ is not in it. What follows copies what arrived and names what did not.
   trailers on all 6 commits; no local paths or ports in the diff.
 
 **Load flakes, final verifier** (on `1d39be64`, against `8789c1c7`, and for the second round's
-fixes against `99aef86f`, from scratch copies made with `git archive`): I43 **fixed**; the rest of
-this verdict did not arrive.
+fixes against `99aef86f`, from scratch copies made with `git archive`): I43 and I44 **fixed**, one
+new minor problem (the I44 verdict and the rest copied afterwards from the workflow record).
 
 * **I43, as far as it arrived.** It built its own lazy gate rather than reuse the worker's: a Vite
   transform that sends every product dynamic import through a hold, held 1.5 s only when that call
@@ -3037,12 +3194,47 @@ this verdict did not arrive.
   `99aef86f` failed once in 4 runs (8,410 B) and the head 0 of 4; from the Radix source, the
   readiness wait is sound, since the dialog's inline `pointer-events: auto` appears only after the
   layer's effect and the re-render it forces. No fix is a retry, sleep, skip or loosened assertion.
-  The record stops at "Under load, every".
-* **Not in this step's hands:** that verifier's I44 verdict, its new problems, if any, its tests
-  and its Journal entry. Its scratch folder shows a list of the test files that press Escape and a
-  copy of the `RunbookEditor` test (the case the second round left for a ruling), last written at
-  00:27 UTC, but not what it concluded. REC (I45) copies them from the workflow record that holds
-  them.
+  The record handed to this step stopped at "Under load, every"; the sentence ends (copied
+  afterwards): every file with a new heavy `beforeAll` did as well as or better than the base, and
+  no new hook timed out.
+* **I44** (copied afterwards). The tours first-step render file, with each case's duration from
+  the JSON reporter: idle, the base's Case Manager case took 2,105 ms and Chat 925 ms, the head's
+  202 and 63 ms; beside 6 own-session loops (share 0.36) the base's Case Manager case timed out at
+  5.1 s and the head's took 418 ms, Chat 191 ms; at 10 loops (share 0.22) the base failed Case
+  Manager, Chat and Hunts (Demo true) and the head passed 9 of 9, its longest case 832 ms; at 8
+  loops, twice (share 0.23), the base failed 5 of 9 each time, Case Manager and Chat among them,
+  and the head passed 9 of 9 each time (Case Manager 893 to 908 ms, Chat 323 to 365 ms). Over 4
+  loaded runs a side the base failed Case Manager in 4 of 4 and Chat in 3 of 4, and the head passed
+  9 of 9 in 4 of 4. The cause was the cold import of each page's whole module graph inside the
+  case, and it is fixed at that root: the pages load in a `beforeAll` with an explicit 60 s hook
+  limit, and the cases keep the default 5 s limit and use well under a second of it.
+* **New, copied afterwards: NP-FLAKE-V2R2-1** (minor,
+  `runbooks/editor/__tests__/RunbookEditor.test.tsx`). Two `RunbookEditor` cases share the Escape
+  race `03d809ff` fixed in `appshell.search`, and the FIX record names only one, "applies a
+  navigation request once, then asks the page to drop it"; the second, "returns focus to Trial a
+  change when a Move back dialog a library row opened is cancelled", is not in its left-alone list.
+  Both press Escape on a dialog that renders outside act as soon as it is found. Evidence: under
+  its scheduler model (validated by `appshell.search`, where it fails `99aef86f` in 3 of 12 runs and
+  the head in 0 of 12) the two cases run together at the head failed in 3 of 6 runs, twice at line
+  2117 (the navigation request case) and once at line 2131 (the Move back case, the dialog still
+  open after Escape); in a scratch copy that waits for the dialog's `pointer-events: auto` before
+  Escape in both, 0 of 6. Its fix: that wait in both cases, recorded, and a sweep for other cases
+  that press Escape on a dialog found outside act; it needs a ruling, since the file is outside the
+  flake track. **What became of it:** open for a ruling (section 17.9).
+* **Its tests** (copied afterwards). `npm run test:strict` at the head three times in a row, each
+  exit 0 with 0 bytes on stderr, 13,001 passed and 29 skipped, 1,081 of 1,081 files, in 598, 667 and
+  639 s; `tsc --noEmit`, eslint over the 66 changed files and ruff clean; the spine diff, the dash
+  check over the diff and the 9 commit messages, the commit identity and both trailers, and the
+  added lines (no local paths, ports, hidden characters, US spellings or the retired word) all
+  clean. Its lazy gate: the 64 changed files, base 77 failed of 780 in 58 files, head 780 of 780;
+  the whole suite at the head twice, only failures traced to the gate; `login.quiet` and
+  `Settings.health` as above. Under load: the Health, drill-down, tours and `appshell.search`
+  figures above; six files with new heavy `beforeAll` hooks run together beside 8 loops, 2 runs a
+  side, with no new hook timing out and the head's failures a subset of the base's (on both sides
+  the I35 sign-in boot gates' 30 s hook timed out and one save window case failed, at about a tenth
+  of a processor per file). Not completed: two scheduler model runs (the whole suite, and the 102
+  files that press Escape) failed on timeouts unrelated to Escape under parallel load and were
+  stopped, so the `RunbookEditor` finding rests on the targeted runs.
 
 ### 17.3 The merges
 
@@ -3202,7 +3394,20 @@ reads 43 of 43. The row is in `ENTRY-LEDGER.md`.
   has just read, so a change saved to the new source after the flow's own save is written over.
 * **`RunbookEditor`'s "applies a navigation request once, then asks the page to drop it"** presses
   Escape on the Stop trial dialog as soon as it is found, the race `03d809ff` fixed in
-  `appshell.search`; outside the flake track's files.
+  `appshell.search`; outside the flake track's files. The final flake verifier's text (section
+  17.2, NP-FLAKE-V2R2-1) adds a second case of the same kind in that file, "returns focus to Trial
+  a change when a Move back dialog a library row opened is cancelled", and asks for the
+  `pointer-events: auto` wait in both and a sweep for others.
+* **The second verifiers' problems copied into section 3 under I45**, which reached no ruling:
+  V-INGEST-4 (`docs/sources/pull.md` says the check's total matches the source page's held-back
+  count, which differs on a data stream two feeds read), V-INGEST-5 (C8's "Future-dated events
+  counts" sentence), V2-DOCS-1 (two candidate promotion sentences on
+  `docs/operations/upgrades.md` name 0.2.1), V2-DOCS-2 (`docs/reference/compatibility.md` says
+  OpenSearch and Wazuh can be read), V2-DOCS-3 (`INSTALL.md` and `README.md` give 0.2.1 as this
+  source's version; the `docs/HANDOFF.md` line is fixed) and V-CON-2 (two key guides open on one
+  page give two regions named `Pictures`, axe's best-practice `landmark-unique`). Each is a
+  sentence in the documentation or in a check's message, or for V-CON-2 a region name in the
+  Console, each outside the records step's files.
 * **The load envelope** (`FIX/AS-BUILT.md` section 9): below about a fifth of a processor the Health
   case and the drill-down's cases of about 0.6 s still fail on the head, with no chunk left to load;
   a suite-wide cheaper Testing Library query error would cut the Health case's poll cost, at the
