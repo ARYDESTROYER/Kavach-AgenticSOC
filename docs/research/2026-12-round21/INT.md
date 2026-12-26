@@ -3406,7 +3406,7 @@ reads 43 of 43. The row is in `ENTRY-LEDGER.md`.
   test alone would set the clock `enable_demo` reads to an instant whose 358 day window crosses
   1 January, or seed a window that does; the product is not wrong (each case keeps its own creation
   year in its number). **Settled** by I46: `1798a715` pins the clock around `enable_demo` in the
-  test, the docs track's clock sweep fixed five more findings (eleven test cases in six files) that
+  test, the docs track's clock sweep fixed five more findings (twelve test cases in six files) that
   assumed where today falls, both docs verifiers proved the test on every day from 20 December to
   20 January, and it passes in the merged head's full run on 26 December (sections 18.2 and 18.7).
 * **NP-LIST-V1-1** (major, server, Round 19 and VSRC3-1): a source someone else demoted from primary
@@ -4748,7 +4748,7 @@ NP-REC-I55-7), each fixed in the records; no code changed.
 | NP-REC-I55-1 | `INT.md` section 17.9 | the third Records (I45) bullet still read **Done in part** and said a ruling that fixes NP-LIST-V1-1 narrows the limitation; it now ends **Done** (I55): I47 and I48 fixed both server cases, so the known limitation is gone rather than narrowed, and the two pages cover both cases |
 | NP-REC-I55-2 | `docs/releases/0.2.2.md`, `AGENTS.md` | the release page's source saves line left out I50; it now says the list keeps its own saves, so **Make primary** confirmed on a row after that row's switch has saved is accepted, even from a dialog opened before, which makes the 13:30Z Journal entry's claim true. The AGENTS Round 21 bullet filed I50 under the refusals; it now reads refused too (I47 to I49), and the list's own saves no longer refused as someone else's change (I50) |
 | NP-REC-I55-3 | `CHANGELOG.md` `[Unreleased]` | the compatibility list now says that a save that makes a source primary gives the source it replaces a new `updated_at` (answered in an additive `demoted`), so a later save of that source carrying its earlier revision answers `409 source_changed`, where it was accepted before |
-| NP-REC-I55-4 | `docs/releases/0.2.2.md`, `INT.md` section 17.9, `ROADMAP.md` section M | "five more tests" counted findings as tests: the sweep had five findings over eleven test cases in six files (`FIX/AS-BUILT.md` section 12; 2, 1, 5, 2 and 1 cases), and the three lines now say so |
+| NP-REC-I55-4 | `docs/releases/0.2.2.md`, `INT.md` section 17.9, `ROADMAP.md` section M | "five more tests" counted findings as tests: the sweep had five findings over twelve test cases in six files (`FIX/AS-BUILT.md` section 12; 3, 1, 5, 2 and 1 cases, the third hunt leads case, the metrics read, failing from mid 2027), and the three lines now say so |
 | NP-REC-I55-5 | `docs/sources/index.md` | **Reload** after a refusal for a removed source shows that the source is gone, as the Configuration tab says, not someone else's changes |
 | NP-REC-I55-6 | `docs/HANDOFF.md` | the open list now names `PUT /api/settings` stamping no revision on the sources it writes and the setup wizard's own Add flow not taking `demoted`, beside the threshold tuner case, as section 18.10 does |
 | NP-REC-I55-7 | `INT.md` section 17.10 | the second review of the I45 records, which found REC-V4-1 to REC-V4-3, is recorded with a table that points to their I55 fixes, and a line says these ids are distinct from section 16.8's REC-V4 |

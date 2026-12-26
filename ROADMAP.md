@@ -1052,7 +1052,7 @@ Quality lanes and open test items:
 - ☑ **The December Demo numbering test** (`test_demo_numbers_keep_each_cases_own_date`, Round 13;
   `INT.md` section 17.9) failed in the last six days of each December, UTC, so CI's backend job
   would have failed on it until 1 January 2027. DONE under SIGNOFF I46: `1798a715` pins the clock
-  around `enable_demo` in the test, a clock sweep found five more findings, eleven test cases in six
+  around `enable_demo` in the test, a clock sweep found five more findings, twelve test cases in six
   files, that assumed where today falls and pinned the clock each reads (the hunt leads, two trial,
   the hunt run and the runbook ledger retention tests), and both docs verifiers proved the test on
   every day from 20 December to 20 January (`INT.md` section 18).
