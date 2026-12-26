@@ -102,10 +102,10 @@ from before someone else's **Make primary** is refused too and never makes the o
 primary again. A save for a source someone else removed is refused the same way and never
 creates it again. The tab says "Someone changed this source after you opened it." (or "Someone
 removed this source after you opened it.") and keeps your changes until you choose **Reload**,
-which shows their changes and drops yours. **Turn on**, **Turn off** and **Make primary** in the
-page's header are refused the same way when the source was changed or removed elsewhere since
-the page last read it: nothing is saved, a notice says which, and the page reads the source
-again. When one of them succeeds while you have unsaved changes on **Configuration**, the
+which shows their changes and drops yours, or, for a removed source, shows that it is gone.
+**Turn on**, **Turn off** and **Make primary** in the page's header are refused the same way
+when the source was changed or removed elsewhere since the page last read it: nothing is saved,
+a notice says which, and the page reads the source again. When one of them succeeds while you have unsaved changes on **Configuration**, the
 change is carried into them, so a later save keeps it. On the Sources list, a row's **Enabled**
 switch, **Make primary** in its row menu and the bulk **Turn on** and **Turn off** are refused
 the same way when the source was changed or removed elsewhere after the list loaded: nothing is
