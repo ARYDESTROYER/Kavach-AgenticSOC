@@ -419,3 +419,52 @@ def test_the_upgrade_page_has_a_rollback_note_for_0_2_2() -> None:
     assert "keeps the `runbooks.selection` block" in section
     assert "compares a `pattern:` rule as a literal" in section
     assert "`payload_format`" in section
+
+
+# --------------------------------------------------------------------------- #
+# V2-DOCS-2 (ruling I54): the pull connectors this backend reads
+# --------------------------------------------------------------------------- #
+COMPATIBILITY = "reference/compatibility.md"
+#: The name the compatibility page gives each pull connector.
+_PULL_NAMES = {"elasticsearch": "Elasticsearch", "opensearch": "OpenSearch", "wazuh": "Wazuh Indexer"}
+_COUNT_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five"}
+
+
+def _pull_manifests() -> list:
+    from app.connectors.registry import get_registry
+
+    registry = get_registry()
+    return [m for m in registry.manifests() if registry.is_pull(m.source_type)]
+
+
+def test_the_compatibility_page_says_which_pull_connectors_this_backend_reads() -> None:
+    """``reference/compatibility.md`` says what the connector manifests say: every registered
+    pull connector is listed, the ones whose ``read_support`` is ``supported`` as read and the
+    ones marked ``not_yet`` (OpenSearch and the Wazuh indexer, ``connectors/opensearch.py`` and
+    ``connectors/wazuh.py``) as registered but not read yet, and no sentence says a deployment
+    can read one this backend cannot. It used to say version 0.2 implements three pull
+    connectors and that a PostgreSQL deployment can read Elasticsearch, OpenSearch and Wazuh."""
+    manifests = _pull_manifests()
+    by_support: dict[str, set[str]] = {}
+    for m in manifests:
+        by_support.setdefault(m.read_support, set()).add(m.source_type.value)
+    assert set(_PULL_NAMES) == {m.source_type.value for m in manifests}, "a pull connector the page does not name"
+    assert by_support.get("not_yet"), "every pull connector reads now: the page's not-yet lines must go"
+
+    text = _page(COMPATIBILITY)
+    section = _flat(_section(text, "## Telemetry sources"))
+    read = by_support.get("supported", set())
+    assert (f"Version 0.2 registers {_COUNT_WORDS[len(manifests)]} pull connectors, and this backend "
+            f"reads {_COUNT_WORDS[len(read)]} of them:") in section
+    for source_type in sorted(read):
+        assert f"- {_PULL_NAMES[source_type]}, which it reads" in section, source_type
+    for source_type in sorted(by_support["not_yet"]):
+        assert f"- {_PULL_NAMES[source_type]}, registered but not read yet" in section, source_type
+    assert "`read_support` `not_yet`" in section
+    flat = _flat(text)
+    assert "implements three pull connectors" not in flat
+    for source_type in sorted(by_support["not_yet"]):
+        name = _PULL_NAMES[source_type].split()[0]
+        for sentence in re.split(r"(?<=[.;:])\s", flat):
+            if re.search(r"\bcan (?:also )?read\b", sentence):
+                assert name not in sentence, sentence

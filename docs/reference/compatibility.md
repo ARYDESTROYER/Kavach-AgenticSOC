@@ -36,16 +36,21 @@ internet connection is not required to open the installed guide.
 | SQLite | SQLite through `aiosqlite` | SQL/in-process-compatible development path | Single-node file profile; exercised by the offline test suite |
 
 The state backend is independent of telemetry connectors. A PostgreSQL deployment can
-read Elasticsearch/OpenSearch/Wazuh or accept only pushed events; an Elasticsearch
-state deployment can also connect to a different source cluster.
+read an Elasticsearch source or accept only pushed events; an Elasticsearch state
+deployment can also connect to a different source cluster.
 
 ## Telemetry sources
 
-Version 0.2 implements three pull connectors:
+Version 0.2 registers three pull connectors, and this backend reads one of them:
 
-- Elasticsearch;
-- OpenSearch;
-- Wazuh Indexer.
+- Elasticsearch, which it reads;
+- OpenSearch, registered but not read yet;
+- Wazuh Indexer, registered but not read yet.
+
+An OpenSearch or Wazuh Indexer source saves, but this backend reads Elasticsearch only, so
+such a source reads **Error** and its Test connection stops at Identity. `GET /api/connectors`
+marks both with `read_support` `not_yet` (see the
+[Source support matrix](../sources/support-matrix.md)).
 
 It also registers 16 push, queue, stream, object-store, and file receivers: webhook,
 HEC-compatible HTTP, syslog, Kafka, SQS, Kinesis, Azure Event Hub, GCP Pub/Sub,
