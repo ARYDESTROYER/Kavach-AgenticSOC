@@ -876,3 +876,93 @@ clean. After that case's fix `npm run test:strict` passed three times in a row w
 stderr, 13,001 passed and 29 skipped in 1,081 files each time, in 696, 738 and 670 s. The 64
 changed test files pass 780 of 780 without a gate, `tsc --noEmit` and eslint over the two files
 changed in this round are clean, ruff and the documentation check pass, and the spine is untouched.
+
+## 10. I46 and I54
+
+Rulings I46 and I54 of `../SIGNOFF.md` (track `r21/p6-docs`). The only product change is C8's
+sentence (V-INGEST-5); everything else is a test, a guard or a page.
+
+**I46, the sweep.** A scratch pytest plugin outside the repository moved the clock every reader
+sees, through time-machine installed in a scratch directory (never in the project's environment):
+`app.utils.now_utc` (which calls `datetime.now`), `datetime.now` and `utcnow`, `date.today`,
+`time.time`, `gmtime`, `localtime` and `strftime`. `time.monotonic` stays real, so asyncio's timers
+do. The clock starts at the chosen instant and ticks; the plugin can move it back to that instant
+before each test, before each module's first test, or never. Every run below is on a copy of the
+base `da99f84c` (1798a715 included). The targeted set is the 223 test files that seed the Demo or
+read the calendar (a grep for `enable_demo`, case numbers, reset periods, calendars,
+`resolve_window`, hour of week, ISO weeks, SLA clocks, standup and hunt schedules, time windows and
+the Demo generators), 9,211 tests; the whole suite is 19,058.
+
+| Instant (UTC) | What ran | Result on the base |
+|---|---|---|
+| Wall clock, 26 December 2026 near 03:00 | targeted | 9,195 passed, 16 skipped |
+| 26 December 2026 01:17 | targeted and `test_hunt_leads.py`, moved back per module | 9,207 passed, 16 skipped |
+| 26 December 2026 23:50 | targeted, per module | 9,195 passed, 16 skipped |
+| 31 December 2026 01:17 | targeted and `test_hunt_leads.py`, per module | 2 failed (`test_hunt_leads.py`), 9,205 passed |
+| 31 December 2026 23:50 | whole suite, moved back per test | 57 failed: 55 in `test_chat_golden_set.py` (the plugin's, below) and 2 in `test_hunt_leads.py` |
+| 1 January 2027 00:10 | targeted, per test | 52 failed, all in `test_chat_golden_set.py` (the plugin's) |
+| 1 January 2027 00:10 | targeted and `test_hunt_leads.py`, per module | 3 failed: 2 in `test_hunt_leads.py` and 1 timing case (below), 9,204 passed |
+| 30 June 2027 12:00 | whole suite, per module | 11 failed in 5 files |
+| 29 February 2028 12:00 | whole suite, per module | 12 failed in 6 files |
+
+Every failure that is not the plugin's is a test that assumed where today falls, each confirmed
+alone with the clock never moved back and bracketed by the last day it passes and the first it
+fails. The product is right in each; each test now pins the clock the code reads or asserts what
+holds at any date, as 1798a715 did:
+
+| Test | What it assumed | Fails from (UTC) | Fix |
+|---|---|---|---|
+| `test_hunt_leads.py`: Suppress, then the suppressed list; Promote, then the promoted list (and, in mid 2027, the metrics read) | the run reviews 14 December 2026 and `GET /api/hunts/leads` lists the 14 reviewed dates up to today | 28 December 2026 | the fixture pins the schedule's and the leads' clocks to the run's fire time (`8c5a2e82`) |
+| `test_runbook_trial_shadow.py`: a lower-ranked trial samples a case the first skipped | trials started on 1 and 2 November 2026 still sample (90-day `max_days`) | 30 January 2027 | the trials start two days and one day before now (`67d66543`) |
+| `test_investigator_mode_trial.py`: five cases that sample | the comparison started on 16 December 2026 still samples | 16 March 2027 | the comparison starts now (`67d66543`) |
+| `test_hunt_finalize_resume.py`, `test_hunt_demo.py`: the metrics month | a run's finalize purges metrics months past retention by the wall clock's date, and the corpus and the Demo starts are in December 2026 | 1 April 2027 | the purge reads the run's own date (`hunt_run_support.purge_on_the_fire_date`, and the Demo test's `_compute`) (`ea5a9348`) |
+| `test_runbook_stores.py`: ledger months past retention | `read_ledger_window` keeps the months retained by the store's clock, and the rows are written at 28 October 2026 | 1 October 2027 | the case pins the store's clock to its `NOW` (`29c00ec5`) |
+
+With the fixes `test_hunt_leads.py` passes 12 of 12 on the wall clock, at 31 December 2026 23:50,
+1 January 2027 00:10, 30 June 2027 and 29 February 2028, and the other five files pass in full on
+the wall clock, on 1 February, 30 June and 31 December 2027 and on 29 February 2028; without them
+each fails on the day in the table. The leads' clock pin was tested for need: left unpinned, the
+suppression case fails again on 20 February 2027, once its 30-day suppression has expired by the
+wall clock. On a copy of the fixed tree (`29c00ec5`) the whole suite passes at both instants it
+ran at, 19,020 passed and 47 skipped with none failed: started at 29 February 2028 12:00 (3,695 s)
+and at 31 December 2026 23:50 with the clock moved back per module (2,779 s). Its nine tests over
+the base's 19,058 are the I54 guards below.
+
+The plugin's own failures, not findings: `test_chat_golden_set.py` seeds its Demo once per module,
+and moving the clock back before each test put that Demo's cases after "now". Alone, with the
+clock never moved back, it passes 605 of 605 at 31 December 2026 23:50 and at 1 January 2027 00:10;
+alone, moved back per test, 53 fail at 1 January. A control instant before the fixtures' dates (15
+June 2026) failed 102 cases in 8 files, each reading dates in that instant's future; the suite never
+runs on such a date, so none is a finding (the ledger case is among them and is a finding at its own
+date). The one timing case, `test_round16_xfdemo.py`'s "a short time cap never turns a paced Demo run
+into a timeout", asserts under 3 s of `time.monotonic`, which the plugin never moves; it took 3.7 s
+with the machine's load near 10 and passes alone at that instant and on the wall clock.
+
+**I54.**
+
+* V-INGEST-5 (`cde861c9`): C8's info sentence reads "The Future-dated events check counts the ones
+  polling holds back." Its three pins in `test_source_test_checks.py` (two cases) fail with the old
+  sentence and pass with the new one (109 of 109). No Console or Help Center page copies it.
+* V-INGEST-4 (`b2ba6fb3`): `docs/sources/pull.md` says the check counts, for each feed, the same
+  events as that feed's held-back count, that its total counts each index once, and that on a data
+  stream a backing index two feeds read is counted under both, so the feeds' counts and the source
+  page's **Held until their time** (which adds them up, `heldBackTotal`) can be higher than the
+  check's total. A data stream case (per feed 9 and 3 from C24 and from the poll's count; a total of
+  9 against 12 added) and a guard that reads the page and `heldBackTotal` are in
+  `test_source_test_checks.py`; the guard fails on the old page.
+* V2-DOCS-1 and V2-DOCS-3 (`efde87ca`): the two candidate promotion sentences of
+  `docs/operations/upgrades.md`, the source build badge of `INSTALL.md` and `README.md`, and Path
+  D's Console service excerpt name 0.2.2; lines about the 0.2.1 release itself are unchanged.
+  `test_release_version_guards.py` gains the four sentences and their shapes, a scan of the root
+  guides by those shapes, and a test that reads Path D's two YAML excerpts against the Compose
+  files they quote (version defaults from `deploy/docker-compose.tlsoc.yml`, every other value and
+  the authentication lines from `deploy/docker-compose.agnostic.yml`). With the old pages 7 tests
+  fail; with the new ones 127 of 127 pass.
+* V2-DOCS-2 (`328cb4ac`): `docs/reference/compatibility.md` says a PostgreSQL deployment can read an
+  Elasticsearch source, and that version 0.2 registers three pull connectors and reads one:
+  OpenSearch and the Wazuh Indexer are registered but not read yet (`read_support` `not_yet`). A test
+  in `test_round21_help_center_docs.py` reads the pull connector manifests and the page; it fails on
+  the old page, and again with OpenSearch's manifest patched to `supported`.
+
+Found and left, outside I54's words: the same compatibility page says Agentic SOC registers 19
+enrichment provider classes, where `enrichment/registry.BUILTIN_PROVIDERS` holds 38.
