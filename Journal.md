@@ -17158,3 +17158,31 @@
 - Tests: check_docs passed (103 pages) after it caught a research path in the 0.2.2 page, fixed in its own commit; check_version consistent with and without the testing channel; build_release_notes --check current (4 releases, newest 0.2.2.2026-12-r21); build_app_knowledge --check current (1,609 chunks, the five breadcrumb warnings); test_app_knowledge 228 passed; the 33 record and docs test files 1,006 passed and 7 skipped before the Journal entries; dash check over the diff and commit messages empty; no local paths, ports or addresses added; spine diff against dfbcd6bf empty. No product code changed, so no fail-before applies.
 - Status: done, not pushed. Every record keeps Rules as the only method that can be chosen.
 - Next: Rulings on INT section 17.9: the December test, NP-LIST-V1-1 (a fix narrows the reworded limitation to the deleted case), the 422 B, NP-LIST-V2-2, the deleted source, the Add flow's Save mappings, the two RunbookEditor cases, the load envelope and the copied V-INGEST-4, V-INGEST-5, V2-DOCS-1 to V2-DOCS-3 and V-CON-2. Then the push to pull request 166 and its CI.
+
+### 2026-12-26 02:30Z, records verifier (I45), the I41 to I45 records checked against code, tests and the workflow records
+- Context: Adversarial read-only check of the records on claude/round21 from 8789c1c7 to a9c26b63, under SIGNOFF I41 to I45. The records checked: the CHANGELOG, the docs, ROADMAP, AGENTS, HANDOFF, the Journal, INT sections 3 and 15 to 17, and the SRC and FIX notes.
+- Did:
+  - Compared the copied verifier text in INT sections 3, 15.2 and 17.2 with the workflow records of the integration fix tracks, the I30 to I37 tracks and the I41 to I44 tracks.
+  - Checked every cited line on 848b3b13.
+  - Read the Sources list, setup wizard and shared row rule code for each I41 claim and the toast words, and the upsert route for the reworded known limitation.
+  - Checked the figures against the merge step's record, the CI of pull request 166 and the remote refs.
+  - Compared the new Journal entries with the workflow records' entries.
+- Tests:
+  - Every generator check passed, with check_version, check_docs (103 pages), docs:check, check:types and the CI contract.
+  - The I41 and I42 Console tests passed 8 of 8.
+  - 39 backend record and docs test files: 1,534 passed and 7 skipped.
+  - Ruff, the dash check, the spine check and the commit identity are clean.
+- Status: done. Every claim checked holds, and no record says a method other than Rules can be chosen. Three minor gaps:
+  - ROADMAP section M carries none of INT section 17.9's open items (REC-V3-1).
+  - The research folder index stops at I37 and I40 (REC-V3-2).
+  - The AGENTS Round 21 bullet's dates end on 25 December (REC-V3-3).
+- Next:
+  - The records owner adds the open items to ROADMAP section M, brings the four index rows to I41 to I45 and the AGENTS bullet to 2026-12-22 to 26, then reruns check_docs and the dash check.
+  - Then the rulings on INT section 17.9, and the push to pull request 166 once authorised.
+
+### 2026-12-26 02:34Z, records fixer (I45), the third records review's three gaps fixed
+- Context: The records verifier found every I41 to I45 claim it checked true and three minor gaps (REC-V3-1 to REC-V3-3); SIGNOFF I45 asks for I41 to I44 in the ROADMAP among the other records.
+- Did: ROADMAP section M gains unticked lines for INT section 17.9's open items: Source revisions, for a ruling (NP-LIST-V1-1, the deleted source re-created, the Add flow's Save mappings, NP-LIST-V2-2, NP-LIST-V2-1), Open test items, for a ruling (the December Demo numbering test, NP-FLAKE-V2R2-1's two RunbookEditor cases, the load envelope), Copied verifier problems, for a ruling (V-INGEST-4, V-INGEST-5, V2-DOCS-1 to V2-DOCS-3) and Key guide regions (V-CON-2, its own line because the accessibility item it was to join is for readings that predate Round 21, and the key guides are Round 21's). The research folder index reads SIGNOFF to I45, the INT row the I41 to I44 tracks, the FIX row the flake rulings I43 and I44, and the SRC row the Sources list rulings I41 and I42. The AGENTS Round 21 bullet's dates read 2026-12-22 to 26. INT section 17.10 records the review and the three fixes. No code changed, so no fail-before applies.
+- Tests: check_version consistent with and without the testing channel (app 0.2.2, docs 0.2); check_docs passed (103 pages); npm run docs:check consistent; build_release_notes, build_app_knowledge (1,609 chunks, the known breadcrumb warnings), build_key_guides and build_hunt_usecases --check current; the CI contract passed (3 workflows, 3 Dockerfiles); test_docs_hidden_characters and test_app_knowledge 240 passed; the 11 record and docs test files that read these records (the Round 21 Help Center docs test among them) 256 passed and 7 skipped, and after the Journal entries 12 of those files with the two above 476 passed and 7 skipped; ruff fatal clean; the spine diff against dfbcd6bf empty; the dash check over the diff and the commit messages empty. None of the edited files is in the knowledge corpus, so nothing was regenerated.
+- Status: done, not pushed. Rules stays the only method that can be chosen, and no record says otherwise.
+- Next: The rulings on INT section 17.9's items, then the push to pull request 166 and its CI once authorised.
