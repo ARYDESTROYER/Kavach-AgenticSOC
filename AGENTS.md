@@ -2636,7 +2636,7 @@ a retelling — do not re-derive round detail from here.
   `engine/case_manager.py` untouched (#3); every model call through the one gateway (#6); no new
   index, table or dependency (#12). The round's limitations are in
   `docs/releases/known-limitations.md` under Version 0.2.1.
-- **Round 21** (2026-12-22 to 25, branch `claude/round21` from `dfbcd6bf`, with `origin/Testing`
+- **Round 21** (2026-12-22 to 26, branch `claude/round21` from `dfbcd6bf`, with `origin/Testing`
   merged in at `c6293fdc`, folding into the untagged 0.2.2 candidate on documentation line 0.2):
   eight asks (better runbook choice with a setting to switch methods, trial runbooks missing from
   Start runbook, research on learning from people's runbook overrides, a standard interface with
