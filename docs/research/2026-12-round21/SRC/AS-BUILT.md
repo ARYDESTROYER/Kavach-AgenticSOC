@@ -1396,3 +1396,9 @@ I47 to I51) were built on `r21/p6-src` from `da99f84c`: `c2467673` (I47 and I48,
   demoted revision; an Edit opened on the demoted row during that read is built on the reading from
   before and its save is refused, never written over. `PUT /api/settings` stamps no revision on the
   sources it writes (Round 19 behaviour, unchanged).
+* **Seen on the way, for a ruling (Round 4 behaviour, outside these files): an applied threshold
+  tuning change keeps the source's revision.** `engine/threshold_tuner.py` writes a feed's new
+  `severity_floor` into the source's config with `model_copy`, which keeps `updated_at`, so a list
+  or page save built on the reading from before the change carries a revision that still matches
+  and writes the old floor back. Giving the tuned source a fresh `updated_at` in the same write, as
+  I47 does for a demoted source, would close it.
