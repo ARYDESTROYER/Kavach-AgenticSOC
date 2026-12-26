@@ -224,7 +224,7 @@ def _steady_source_test_deadlines(request: pytest.FixtureRequest, monkeypatch: p
 
 #: Whether ``pytest_collection_finish`` froze the heap collection leaves, how many objects it
 #: froze, and whether a test of the file now running froze its earlier heap on top of it, so
-#: the end of the file collects that heap again (Round 21, I69).
+#: the end of the file collects that heap again (Round 21, I69; ``pytest_runtest_protocol``).
 _SESSION_HEAP: dict[str, Any] = {"frozen": False, "count": 0, "refreeze": False}
 
 
@@ -249,8 +249,8 @@ def _refreeze_session_heap() -> None:
     ``gc.unfreeze()`` releases every frozen object and the collector cannot release a part, so
     while the session freeze is on ``earlier_heap_frozen`` leaves its own freeze in place. What
     it froze and the test file then drops (its app objects, cycles once its fixtures are torn
-    down) is collected here, when the file ends: one full collection over the whole heap, and
-    what is still alive is frozen again."""
+    down) is collected here, when the file ends (``pytest_runtest_protocol``): one full
+    collection over the whole heap, and what is still alive is frozen again."""
     import gc
 
     gc.unfreeze()
@@ -275,8 +275,8 @@ def _release_what_the_file_kept():
     product's caches that outlive the file that filled them: the per KV store registries above
     and the Demo's computed hunt reports (``demo_hunts``, which hold the whole Demo they were
     computed on until another Demo computes its own). Each is filled again on its next use. Set
-    up before a file's own module fixtures, so it runs after their teardown; then, if a test of
-    the file froze its earlier heap, that heap is collected again (``_refreeze_session_heap``)."""
+    up before a file's own module fixtures, so it runs after their teardown. The refreeze of a
+    file whose test froze its earlier heap runs later still (``pytest_runtest_protocol``)."""
     yield
     for name in _KV_STORE_REGISTRIES:
         module = sys.modules.get(name)
@@ -285,8 +285,26 @@ def _release_what_the_file_kept():
     demo_hunts = sys.modules.get("app.engine.demo_hunts")
     if demo_hunts is not None:
         demo_hunts.reset()
-    if _SESSION_HEAP["refreeze"]:
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None):
+    """At the end of a file whose test froze its earlier heap, collect that heap again (I69).
+
+    The file's module fixtures are torn down in the teardown of its last test, but pytest
+    clears that test's fixture values (``item.funcargs``) only after the whole teardown, so
+    what the test took (its module fixtures among them) is still held there. Here, after the
+    test's protocol, it has let go of them, and the next file has not started: what the file
+    froze and dropped is collected (``_refreeze_session_heap``), not frozen again with the
+    rest (NP-BTIMING-V1-1). It runs when the next test is in another file, or there is none."""
+    result = yield
+    if _SESSION_HEAP["refreeze"] and _module_of(nextitem) is not _module_of(item):
         _refreeze_session_heap()
+    return result
+
+
+def _module_of(item: pytest.Item | None) -> pytest.Module | None:
+    return None if item is None else item.getparent(pytest.Module)
 
 
 @pytest.fixture
@@ -309,7 +327,8 @@ def earlier_heap_frozen():
     that heap is collected again. With it, the earlier heap stays frozen until the test file
     ends (I69): ``gc.unfreeze()`` would release the session's freeze too, and the collector
     cannot release a part. What is frozen was alive after a full collection; what of it the
-    file drops later is collected when the file ends (``_release_what_the_file_kept``)."""
+    file drops later is collected when the file ends, once its last test has let go of its
+    fixture values (``pytest_runtest_protocol``)."""
     import gc
 
     gc.collect()
