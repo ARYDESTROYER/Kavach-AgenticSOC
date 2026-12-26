@@ -397,7 +397,7 @@
   Require **CI passed** on `Testing` and
   `main`; do not merge, tag, publish, skip, or soften a red/pending/cancelled lane.
 - **Release identity and supervised updates:** the top-right badge always reads
-  `vX.Y.Z · Testing|Stable` (`v0.2.1 · Testing` for this source build); its popover
+  `vX.Y.Z · Testing|Stable` (`v0.2.2 · Testing` for this source build); its popover
   reconciles build-time Console and public backend build-info. Any known version/channel/SHA mismatch downgrades to Testing. Local demo auto-
   derives Stable only on literal `main`; Docker release builds must stamp channel/SHA/date.
   The reference standalone PostgreSQL Compose deployment can install a compatible,
