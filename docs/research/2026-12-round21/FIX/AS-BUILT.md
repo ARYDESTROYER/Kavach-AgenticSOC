@@ -1681,13 +1681,16 @@ a chosen call: the second or third read inside a cache's 5 s, the second trigger
 **Classification.**
 
 - (a) 22 functions a pause failed. They take `earlier_heap_frozen`, requested first, or a clock that
-  stands still. In `47026ddc`: the Health sampler read a third store probe, a source page lost its
-  cases part, and four reads through the 5 s caches read the store again. In `91051617`:
-  `test_receiver_checks.py::test_tls_self_check_is_a_tcp_connect` (the connect cut, `fail`), three
-  cases of `test_poll_future_dated.py` that hold a held-back count in flight (its 5 s request cut, so
-  the count was no longer running), nine cases of `test_round19_rag_case_labels.py` (the 0.3 s read
-  cut, so no labels), and the three Demo incident cases, whose second trigger was not refused. Two of
-  those take the fixture; `test_demo_native_sources.py::test_manual_incident_is_five_source_zero_network_and_cooldown_aware`
+  stands still. In `47026ddc`: the Health sampler read a third store probe (the pauses at its probe
+  waits added up past the route probe's 10 s window, `ROUTE_PROBE_TTL_S`, between the first tick's
+  store probe and a later tick's collect, which then probed the store again; that window is not a
+  product default under 10 s, and the fixture is still the right change, NP-BTIMING-V2-1), a source
+  page lost its cases part, and four reads through the 5 s caches read the store again. In
+  `91051617`: `test_receiver_checks.py::test_tls_self_check_is_a_tcp_connect` (the connect cut,
+  `fail`), three cases of `test_poll_future_dated.py` that hold a held-back count in flight (its 5 s
+  request cut, so the count was no longer running), nine cases of `test_round19_rag_case_labels.py`
+  (the 0.3 s read cut, so no labels), and the three Demo incident cases, whose second trigger was
+  not refused. Two of those take the fixture; `test_demo_native_sources.py::test_manual_incident_is_five_source_zero_network_and_cooldown_aware`
   builds its own `DemoSimulator` and gives it a clock that stands still (`monotonic=`), as
   `test_seeded_manual_incident_cooldown_expires_on_monotonic_time` already did.
 - (b) The jobs runner's idle wait.
@@ -1712,7 +1715,7 @@ census at the product's default values it is 136, and both passes ran every test
 
 | Case | Pause at | Old test | New test |
 |---|---|---|---|
-| Health sampler, a store probe every third tick | each 1.5 to 2.5 s probe wait | 2.4 to 4.3 s, a third probe, fails `== 2` | passes, 0.05 to 0.28 s |
+| Health sampler, a store probe every third tick | each 1.5 to 2.5 s probe wait | 2.4 to 4.3 s at each, adding up past the route probe's 10 s window (`ROUTE_PROBE_TTL_S`) between the first tick's store probe and a later tick's collect: a third probe, fails `== 2` | passes, 0.05 to 0.28 s |
 | source page cases part, 2 s | the part's wait | 3.2 s, `KeyError: 'per_day'` | passes, 0.24 to 0.39 s |
 | case page cache, 5 s | the second read | 5.3 s, the store read twice | passes, 0.00 s |
 | population cache, five routes in one burst | the second population read | 5.8 s, a third read | passes, 0.14 s |
@@ -1975,8 +1978,11 @@ Each run was at the head with the fixes before it:
 | Whole suite shuffled, S 8024 | 13,051 | 2 | fixed (`9054e771`) |
 
 The whole runs before the last two used the list of 1,085 files the sweep began with, which the three
-files this section adds were not in (they ran in shuffled runs of their own, under S and L with seeds
-3579 and 4680, and without a model over eight seeds or more); the last two use all 1,088 files.
+files added after the placeholders file (case-hover.loaded, dashboard-widget-grid.keyboard and
+LoadingNumeral.countup) were not in (they ran in shuffled runs of their own, under S and L with
+seeds 3579 and 4680, and without a model over eight seeds or more); the last two use all 1,088
+files. The section adds four files in all: the placeholders file came first and was in the list
+(NP-CTESTS-V2-1).
 Each whole run under S found fewer such cases than the one before, but the last still found two, so
 more seeds may still find some. Nor was the sweep complete: its static pass chose 733 cases, and
 the verifier's own models then found six cases of the shape that it had not reached (round two,
