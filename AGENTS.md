@@ -2687,8 +2687,10 @@ a retelling — do not re-derive round detail from here.
   the Sources list's switches and bulk actions and the setup wizard's Make primary refused the
   same way (I41), and a save built on the reading from before someone else's Make primary, a save
   for a source someone else removed and the Add flow's Save mappings refused too (I47 to I49),
-  the list's own saves no longer refused as someone else's change (I50, I56: Make primary waits
-  for the row's save in flight, and every list save is built on the viewer's own earlier saves),
+  the list's own saves no longer refused as someone else's change in the cases I50 and I56 cover
+  (Make primary waits for the row's save in flight, and every list save is built on the viewer's own
+  earlier saves; a save of the primary source that a Make primary on another row demotes can still
+  be refused, NP-SRC-P7-V2-1, open),
   and a tuning change to a feed's severity floor, its rollback and a settings change give the
   source a new revision (I63, I64), with the wizard's Add flow taking `demoted` too (I65).
   **The interface** (UIL, UIG1, UIG2): one loading language (L1 to L12: a page draws its own
