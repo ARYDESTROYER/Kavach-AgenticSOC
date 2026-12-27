@@ -1074,7 +1074,7 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   `SRC/AS-BUILT.md` "I87 to I89"). The verifier read I89 as partly done: a viewer who leaves the
   step and comes back while the save is in flight finds the controls on again (NP-SRC-P10-V1-1).
   That and the other items of this line stay open in the line below.
-- ☐ **Source saves left after I87 to I89, for the orchestrator or an owner** (`INT.md` section 22,
+- ☑ **Source saves left after I87 to I89, for the orchestrator or an owner** (`INT.md` section 22,
   `SRC/AS-BUILT.md` "I87 to I89"): the setup wizard keeps its Make primary busy flag in the Data
   sources step's own state, the step unmounts when the viewer leaves it, and Back, Continue and the
   step list stay on while a Make primary runs, so a viewer who leaves the step and comes back while
@@ -1092,7 +1092,38 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   above, the Enabled switch turned while a bulk action's save of that row is in flight (built on the
   list's reading and refused if it lands second, as ruled), the record of the viewer's own saves
   living only while the list is open, and the wizard's list read that lands after the Add flow's
-  save.
+  save. DONE for NP-SRC-P10-V1-1 under SIGNOFF I94: the wizard, not its Data sources step, holds the
+  Make primary in flight and passes it to the step, so a step left and opened again while a save
+  runs still has every row's Make primary disabled and the saving row's Remove waiting, a click
+  there sends nothing and the save that was refused with the notice that blames someone else is not
+  sent (`295922bb`, with a fourth Console case that fails before; the entry chunk 60 B larger, which
+  I94 accepts under W1; `INT.md` section 22.9, `SRC/AS-BUILT.md` "I94"). The verifier read I94 as
+  partly done: closing or finishing the wizard while a save runs still drops the flag
+  (NP-SRC-P11-V1-1), so the three pages' one at a time is still untrue on that path. That and the
+  other items of this line stay open in the line below.
+- ☐ **Source saves left after I94, for the orchestrator or an owner** (`INT.md` section 22.9,
+  `SRC/AS-BUILT.md` "I94"): the setup wizard holds its Make primary in flight only while it is
+  mounted, and its Close (on a wizard re-run from Settings) and its last step's **Apply changes** or
+  **Launch** stay on while a Make primary runs, so closing or finishing the wizard during a save and
+  running it again from Settings shows every row's Make primary and Edit on and the saving row's
+  Remove not waiting; a second Make primary on that row is sent on the revision the first save is
+  replacing and one of the two is refused with the notice that blames someone else, and even with no
+  click the first save's list read refreshes the closed wizard, so the wizard run again keeps the
+  list from before the save and its next Make primary is refused the same way; `docs/USAGE.md`,
+  `docs/sources/index.md` and `docs/getting-started/first-run.md` say the wizard runs one Make
+  primary at a time without a qualifier, untrue on that path (NP-SRC-P11-V1-1, low, the source
+  verifier's id, classed fix under SIGNOFF I93 as a wrong built-in behaviour and an overstatement on
+  three public pages; the documentation verifier found the same path as NP-SRC-V10-1 and classed it
+  roadmap, as the wizard's counterpart of the Sources list's own-saves record below; for the
+  orchestrator to decide: hold Close and **Apply changes** or **Launch** while a Make primary runs,
+  with a Console case that closes and reruns the wizard during a save, or keep the flag above the
+  wizard, or else say "while the wizard stays open" on the three pages, as the CHANGELOG and the
+  0.2.2 page now do); a plugin receiver whose manifest lists no ingest modes, stored with ingest
+  mode pull, is still offered Make primary, and the server answers 200 with `is_primary` false and
+  the list warns, a residual SIGNOFF I88 records; and, from the line above, the Enabled switch
+  turned while a bulk action's save of that row is in flight (built on the list's reading and
+  refused if it lands second, as ruled), the record of the viewer's own saves living only while the
+  list is open, and the wizard's list read that lands after the Add flow's save.
 - ☐ **The setup wizard's Make primary sentence in `docs/USAGE.md`** (`INT.md` section 22;
   NP-SRC-P10-V1-2, nit, a ROADMAP line under SIGNOFF I93, since each part of the sentence is true):
   it says every row's Make primary is off while one saves and then that the Edit buttons are off
@@ -1101,6 +1132,18 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   three, so they come back together, and the sentence's added line is longer than the paragraph's
   wrap. On the next pass of that paragraph: every row's Make primary and Edit, and the saving row's
   Remove, stay off until that Make primary has read the list again.
+- ☐ **The setup wizard's Data sources notices while the step is not shown** (`INT.md` section 22.9;
+  NP-SRC-P11-V1-2, nit, a ROADMAP line under SIGNOFF I93, since it predates I94, needs the save or
+  the list read after it to fail while the viewer is on another step, the server's revision check
+  stops the stale save so nothing is overwritten, and no public page describes these notices): the
+  step keeps its "The list didn't refresh" and "Couldn't update data sources" notices in its own
+  state, which goes when the step is left, so a failure that lands while the viewer is on another
+  step loses its notice; after a failed list read the step opened again shows the list from before
+  the save, with the source the toast called primary unmarked and its Make primary on, and its next
+  Make primary is refused with the notice that blames someone else. On the next pass of the wizard:
+  apply the list the save returns, as the Sources list keeps the revision its own save returned, and
+  keep the two notices in the wizard beside the Make primary in flight, or read the list again when
+  the step mounts.
 
 Interface and tours (UIL, UIG1, UIG2, TOUR):
 
@@ -1309,7 +1352,7 @@ Quality lanes and open test items:
   break and the named-clause denial as limits, each with its probe, held by `_GUARD_LIMITS`, and the
   guard does not change (`f9adf822`; `FIX/AS-BUILT.md` section 18, `INT.md` section 22). The other
   items of this line stay open in the line below.
-- ☐ **Documentation left after I90 and I91, for the orchestrator or an owner** (`INT.md` section 22,
+- ☑ **Documentation left after I90 and I91, for the orchestrator or an owner** (`INT.md` section 22,
   `FIX/AS-BUILT.md` section 18): the Round 3 row of the table in `docs/ENVIRONMENT.md` section 2.3
   says "the 17-provider enrichment SPI", where the registry held 19 at Round 3 and holds 38 now, the
   claim SIGNOFF I90 corrected in `DEPLOY.md`, and no registry guard reads that page (NP-DOCS-V9-4,
@@ -1321,7 +1364,28 @@ Quality lanes and open test items:
   Wazuh detail views repeat the card's first sentence (SRC2 X7), which stays under I84; and the
   comment in `deploy/docker-compose.agnostic.yml` that lists OpenSearch and Wazuh among the pull
   sources waits for the next updater base protocol, as the abuse.ch one does (a known limitation
-  under I77).
+  under I77). DONE for NP-DOCS-V9-4 under SIGNOFF I95: the cell says Round 3 added 17 of the
+  enrichment SPI's providers and that the registry holds 38, in place of "the 17-provider enrichment
+  SPI", and calls its three keyless providers the ones Round 3 added (`aa4efed5`; `INT.md` section
+  22.9), the I95 verifier finding it met and NP-REC-I92-2 settled by the records fixer's reading.
+  The other items of this line stay open in the line below.
+- ☐ **Documentation left after I95, for the orchestrator or an owner** (`INT.md` section 22.9,
+  `FIX/AS-BUILT.md` section 18): the enrichment bullet of `DEPLOY.md` section 3.1 ends "and the Help
+  Center's **Where to find other keys** for where to create each key", but that page guides only two
+  of the 13 keys the bullet names (GreyNoise and abuse.ch) and has nothing for Shodan, Censys,
+  BinaryEdge, IPinfo, OTX, Pulsedive, Spur, X-Force, urlscan, HIBP or Project Honeypot, while
+  `docs/intelligence/enrichment.md` and `docs/ENVIRONMENT.md` section 2.7 state its scope correctly
+  (NP-DOCS-V10-1, minor, from `8aac9145` and kept word for word by I90; classed fix under SIGNOFF
+  I93 as an overstatement on a public page, for the orchestrator to decide: name the GreyNoise and
+  abuse.ch keys there and point to each provider's card in Settings → Integrations → Enrichment,
+  whose setup steps all 38 manifests carry, then check that the registry guard of I54, I77 and I83
+  still reads the bullet); the guard stays a reading of sentences, I82 being its last widening in
+  Round 21, so its recorded limits stand as written and a later miss is a line here; a keyless
+  provider dropped from a full provider list still passes the registry guard, since its name stays
+  in the keyless sentence; the OpenSearch and Wazuh detail views repeat the card's first sentence
+  (SRC2 X7), which stays under I84; and the comment in `deploy/docker-compose.agnostic.yml` that
+  lists OpenSearch and Wazuh among the pull sources waits for the next updater base protocol, as the
+  abuse.ch one does (a known limitation under I77).
 - ☐ **The wording of the `DEPLOY.md` enrichment bullet** (`INT.md` section 22; NP-DOCS-V9-1, nit, a
   ROADMAP line under SIGNOFF I93, since each statement still points to a real, forwarded key and the
   right Settings section): `TLSOC_IPINFO_TOKEN` is listed among the keyed providers off by default
@@ -1348,11 +1412,34 @@ Quality lanes and open test items:
   three; reword it to the three rows before the I91 rows, or move the I91 rows above them.
 - ☐ **The Pending bullet of `docs/releases/0.2.2.md`** (`INT.md` section 22.8; NP-REC-I92-3, a
   ROADMAP line under SIGNOFF I93, since it is record wording and every commit it names is real): it
-  names the commits after `75c290fe` loosely, as the sign-off of I87 to I93, ruling I89's wizard
-  change, the I90 and I91 records and these records, so the deployment guide's enrichment bullet
-  and its registry guard in `f9adf822`, the corpus regeneration `4cf88afe` and the orchestrator's
-  Journal entry `8f1f994d` have no name of their own; on the next pass of the page, name them as
-  `INT.md` section 22.2 does.
+  names the commits after `75c290fe` loosely, as the sign-off of I87 to I96, the setup wizard
+  changes of rulings I89 and I94, the I90, I91 and I95 records and these records (the I96 records
+  carried the list on to the later commits), so the deployment guide's enrichment bullet and its
+  registry guard in `f9adf822`, the corpus regenerations (`4cf88afe` among them) and the Journal
+  entries (`8f1f994d` and `e9eb55aa` among them) have no name of their own; on the next pass of the
+  page, name them as `INT.md` sections 22.2 and 22.9 do.
+- ☐ **The Round 3 enrichment row of `docs/ENVIRONMENT.md` section 2.3 and section 2.7's keyed list**
+  (`INT.md` section 22.9; NP-DOCS-V10-2, nit, a ROADMAP line under SIGNOFF I93, since each
+  provider's default is stated correctly by its own clause, the shape predates I95 and the same
+  `TLSOC_IPINFO_TOKEN` listing on `DEPLOY.md` is already the NP-DOCS-V9-1 line): the cell I95
+  rewrote keeps "all optional + default-off" right after "17 of the enrichment SPI's providers",
+  then calls six of those 17 on by default (the three keyless providers and the abuse.ch trio), and
+  its key list names `TLSOC_IPINFO_TOKEN`, the optional rate-limit token of IPinfo Lite, which is
+  keyless and on by default, as section 2.7's "Keyed, optional + default-off" bullet does with
+  `IPINFO_TOKEN`. On the next pass of that page: "the others optional + default-off" in the cell,
+  and the token described as IPinfo Lite's optional rate-limit token in both places.
+- ☐ **The enrichment providers package docstring** (`backend/app/enrichment/providers/__init__.py`;
+  NP-CODE-V10-1, nit, a ROADMAP line under SIGNOFF I93, since it is a code comment and no behaviour
+  depends on it): it still lists urlhaus, threatfox and malwarebazaar among the quota-safe keyless
+  providers on by default, where since Round 21 their manifests are keyed (`keyless=False`, on by
+  default, run once `Secrets.abusech_auth_key` is set), as the `EnrichmentConfig` comment in
+  `config.py` already says. Move the abuse.ch trio out of the keyless list.
+- ☐ **The Round 3 enrichment list in `AGENTS.md` section 4** (NP-REC-V10-1, nit, a ROADMAP line
+  under SIGNOFF I93, since its figures, 17 added in Round 3 and 38 registered, are true and the list
+  reads right if abuse.ch counts as one entry): "+17 in Round 3:" is followed by 19 classes, among
+  them AbuseIPDB and VirusTotal, the two Wave 1 providers Round 3 refactored behind the SPI rather
+  than added. On the next pass: "19 after Round 3 (AbuseIPDB and VirusTotal refactored, +17 new:
+  greynoise · ...)".
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
