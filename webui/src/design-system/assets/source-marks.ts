@@ -6,6 +6,12 @@
  * so it remains legible under the operator's Light, Dark, or System theme and does
  * not introduce a trademark/licensing or remote-asset dependency.
  *
+ * Round 21 (SRC 7.1, the logo policy in docs/development/design-system.md): a mark
+ * describes a category or a transport, never a vendor; vendor names appear in text
+ * only. The ten marks that evoked a vendor's logo were redrawn as category drawings
+ * with their ids kept, and every mark keeps its own silhouette. The category marks the
+ * presets use live in `category-marks.ts`, a subpath the barrel never re-exports.
+ *
  * The geometry is plain serialisable data. A future agent-facing design catalog can
  * expose it without scraping JSX; no MCP/network service is implemented here.
  */
@@ -99,12 +105,13 @@ export const SOURCE_MARK_CATALOG: readonly SourceMarkDefinition[] = [
     sourceType: 'elasticsearch',
     label: 'Elasticsearch source',
     category: 'siem',
+    // Round 21 (SRC 7.2): three index cards stacked and offset down to the right.
+    rects: [{ x: 9, y: 11, width: 12, height: 9, rx: 1.5 }],
     paths: [
-      { d: 'M6.4 6.5a7 7 0 0 1 10.2-.8' },
-      { d: 'M5 10.1h9.3a3.7 3.7 0 0 1 3.5 2.5' },
-      { d: 'M6.2 16.9a7 7 0 0 0 10.5.8' },
+      { d: 'M6 14H4.5A1.5 1.5 0 0 1 3 12.5v-6A1.5 1.5 0 0 1 4.5 5h9A1.5 1.5 0 0 1 15 6.5V8' },
+      { d: 'M9 17H7.5A1.5 1.5 0 0 1 6 15.5v-6A1.5 1.5 0 0 1 7.5 8h9A1.5 1.5 0 0 1 18 9.5V11' },
+      { d: 'M12 14.5h6M12 17h3.5' },
     ],
-    circles: [{ cx: 5.2, cy: 12, r: 1.2, fill: true }],
   },
   {
     id: 'source.opensearch.lens-orbit',
@@ -122,23 +129,30 @@ export const SOURCE_MARK_CATALOG: readonly SourceMarkDefinition[] = [
     sourceType: 'splunk',
     label: 'Splunk source',
     category: 'siem',
-    paths: [
-      { d: 'm5 7 5 5-5 5' },
-      { d: 'm11 7 5 5-5 5' },
-      { d: 'M17 17h2' },
+    // Round 21 (SRC 7.2, SRC2 review X17): three result bars rising from a baseline, a search
+    // over the stored logs. Bars, not lines, so it never reads as the Beats mark's lines and pulse.
+    rects: [
+      { x: 4.5, y: 13.5, width: 3.5, height: 6, rx: 0.8 },
+      { x: 10.25, y: 9, width: 3.5, height: 10.5, rx: 0.8 },
+      { x: 16, y: 4.5, width: 3.5, height: 15, rx: 0.8 },
     ],
+    lines: [{ x1: 3, y1: 20.5, x2: 21, y2: 20.5 }],
   },
   {
     id: 'source.sentinel.window-shield',
     sourceType: 'sentinel',
     label: 'Microsoft Sentinel source',
     category: 'siem',
+    // Round 21 (SRC 7.2): a radar sweep, a quarter circle with two inner arcs, the sweep
+    // line and a dot on the outer arc.
     paths: [
-      { d: 'M4 5.5 11 4v7H4z' },
-      { d: 'M13 3.6 20 2v9h-7z' },
-      { d: 'M4 13h7v7l-7-1.5z' },
-      { d: 'M13 13h7v9l-7-1.6z' },
+      { d: 'M4 4v16h16' },
+      { d: 'M4 4a16 16 0 0 1 16 16' },
+      { d: 'M4 9.5A10.5 10.5 0 0 1 14.5 20' },
+      { d: 'M4 14.5A5.5 5.5 0 0 1 9.5 20' },
+      { d: 'M4 20 14.3 9.7' },
     ],
+    circles: [{ cx: 15.3, cy: 8.7, r: 1.4, fill: true }],
   },
   {
     id: 'source.qradar.quadrant-radar',
@@ -172,30 +186,41 @@ export const SOURCE_MARK_CATALOG: readonly SourceMarkDefinition[] = [
     sourceType: 'crowdstrike',
     label: 'CrowdStrike source',
     category: 'edr_xdr',
+    // Round 21 (SRC 7.2): a portrait tablet with a magnifying lens over its lower corner.
     paths: [
-      { d: 'M3.5 15.8c4.7-5.7 8.8-8.4 17-10.1-3.4 2.2-5.8 4.2-7.5 6.2' },
-      { d: 'M4.4 18.5c4.4-3.7 7.5-5 13.4-5.5-3.4 1.4-5.5 3-7.2 5.5' },
+      { d: 'M13.4 18.5H6a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v7.9' },
+      { d: 'M8.5 5.5h2' },
     ],
+    circles: [{ cx: 16, cy: 16, r: 3.2 }],
+    lines: [{ x1: 18.4, y1: 18.4, x2: 21, y2: 21 }],
   },
   {
     id: 'source.sentinelone.single-sentinel',
     sourceType: 'sentinelone',
     label: 'SentinelOne source',
     category: 'edr_xdr',
-    paths: [
-      { d: 'M12 3.5 19 7.4v9.2L12 20.5 5 16.6V7.4z' },
-      { d: 'M9 9.2h4.1a2.1 2.1 0 0 1 0 4.2H11a2.1 2.1 0 0 0 0 4.2h4' },
+    // Round 21 (SRC 7.2): a desktop tower with two short bars, a pulse line beside it.
+    rects: [{ x: 3.5, y: 3, width: 8, height: 18, rx: 1.5 }],
+    lines: [
+      { x1: 6, y1: 7, x2: 9, y2: 7 },
+      { x1: 6, y1: 10, x2: 9, y2: 10 },
     ],
+    circles: [{ cx: 7.5, cy: 17, r: 1, fill: true }],
+    paths: [{ d: 'M13.5 13h2l1.5-3.5 2 7 1.5-3.5h1.5' }],
   },
   {
     id: 'source.defender.guard-window',
     sourceType: 'defender',
     label: 'Microsoft Defender source',
     category: 'edr_xdr',
+    // Round 21 (SRC 7.2): a laptop and a phone side by side with a check mark above them.
+    rects: [
+      { x: 3, y: 10.5, width: 10, height: 6.5, rx: 1 },
+      { x: 16, y: 9.5, width: 5, height: 10, rx: 1.2 },
+    ],
     paths: [
-      { d: 'M12 3 19 6v5.3c0 4.3-2.5 7.3-7 9.7-4.5-2.4-7-5.4-7-9.7V6z' },
-      { d: 'M12 6v12' },
-      { d: 'M7.2 9.5H12' },
+      { d: 'M1.5 19.5h13' },
+      { d: 'm8.5 5.5 2.2 2.2 4.3-4.2' },
     ],
   },
   {
@@ -203,10 +228,17 @@ export const SOURCE_MARK_CATALOG: readonly SourceMarkDefinition[] = [
     sourceType: 'wazuh',
     label: 'Wazuh source',
     category: 'edr_xdr',
-    paths: [
-      { d: 'M12 3 20 6.5v5.2c0 4.3-2.8 7.3-8 9.3-5.2-2-8-5-8-9.3V6.5z' },
-      { d: 'm8 9 2 6 2-4 2 4 2-6' },
+    // Round 21 (SRC 7.2): two stacked server units with a small eye on the top unit.
+    rects: [
+      { x: 3, y: 3.5, width: 18, height: 7.5, rx: 1.5 },
+      { x: 3, y: 13, width: 18, height: 7.5, rx: 1.5 },
     ],
+    paths: [{ d: 'M9 7.25c1.7-2 4.3-2 6 0-1.7 2-4.3 2-6 0z' }],
+    circles: [
+      { cx: 12, cy: 7.25, r: 0.7, fill: true },
+      { cx: 6.5, cy: 16.75, r: 0.9, fill: true },
+    ],
+    lines: [{ x1: 10, y1: 16.75, x2: 17.5, y2: 16.75 }],
   },
   {
     id: 'source.webhook.link-orbit',
@@ -285,21 +317,15 @@ export const SOURCE_MARK_CATALOG: readonly SourceMarkDefinition[] = [
     sourceType: 'kafka',
     label: 'Kafka source',
     category: 'queue',
+    // Round 21 (SRC 7.2): three parallel lanes with tick marks and an arrow head on the right.
     lines: [
-      { x1: 12, y1: 4, x2: 12, y2: 20 },
-      { x1: 12, y1: 8, x2: 6, y2: 5 },
-      { x1: 12, y1: 8, x2: 18, y2: 5 },
-      { x1: 12, y1: 16, x2: 6, y2: 19 },
-      { x1: 12, y1: 16, x2: 18, y2: 19 },
+      { x1: 2.5, y1: 6, x2: 16, y2: 6 },
+      { x1: 2.5, y1: 12, x2: 18, y2: 12 },
+      { x1: 2.5, y1: 18, x2: 16, y2: 18 },
     ],
-    circles: [
-      { cx: 12, cy: 4, r: 1.3 },
-      { cx: 12, cy: 12, r: 1.3 },
-      { cx: 12, cy: 20, r: 1.3 },
-      { cx: 6, cy: 5, r: 1.3 },
-      { cx: 18, cy: 5, r: 1.3 },
-      { cx: 6, cy: 19, r: 1.3 },
-      { cx: 18, cy: 19, r: 1.3 },
+    paths: [
+      { d: 'M6 4.5v3M10 4.5v3M6 10.5v3M12 10.5v3M8 16.5v3M12 16.5v3' },
+      { d: 'm18.5 4 3 8-3 8' },
     ],
   },
   {
@@ -319,11 +345,10 @@ export const SOURCE_MARK_CATALOG: readonly SourceMarkDefinition[] = [
     sourceType: 'rabbitmq',
     label: 'RabbitMQ source',
     category: 'queue',
-    paths: [
-      { d: 'M7 10V4.5M11 10V3.5M7 10c-2 1.2-3 3-3 5.2V19h11.5l4.5-4.5-3-3H13' },
-      { d: 'M8 15h4' },
-    ],
-    circles: [{ cx: 15.2, cy: 8.2, r: 1.1, fill: true }],
+    // Round 21 (SRC 7.2): a square hub with one line in from the left and two out to the right.
+    rects: [{ x: 9, y: 9, width: 6, height: 6, rx: 1 }],
+    lines: [{ x1: 2.5, y1: 12, x2: 9, y2: 12 }],
+    paths: [{ d: 'M15 10.5 19 6.5h2.5' }, { d: 'm15 13.5 4 4h2.5' }],
   },
   {
     id: 'source.nats.jet-burst',
@@ -352,10 +377,15 @@ export const SOURCE_MARK_CATALOG: readonly SourceMarkDefinition[] = [
     sourceType: 'redis_streams',
     label: 'Redis Streams source',
     category: 'queue',
+    // Round 21 (SRC 7.2): a ribbon of two wavy lines with three dots between them.
     paths: [
-      { d: 'm4 8 8-4 8 4-8 4z' },
-      { d: 'm4 12 8 4 8-4' },
-      { d: 'm4 16 8 4 8-4' },
+      { d: 'M3 7.5c3-2.5 6-2.5 9 0s6 2.5 9 0' },
+      { d: 'M3 16.5c3-2.5 6-2.5 9 0s6 2.5 9 0' },
+    ],
+    circles: [
+      { cx: 7.5, cy: 12, r: 1.1, fill: true },
+      { cx: 12, cy: 12, r: 1.1, fill: true },
+      { cx: 16.5, cy: 12, r: 1.1, fill: true },
     ],
   },
   {
@@ -472,9 +502,15 @@ export const SOURCE_MARK_CATALOG: readonly SourceMarkDefinition[] = [
   },
 ] as const;
 
-export const SOURCE_MARK_BY_TYPE = new Map(
-  SOURCE_MARK_CATALOG.map((definition) => [definition.sourceType, definition] as const),
-);
+function bySourceType(catalog: readonly SourceMarkDefinition[]): ReadonlyMap<string, SourceMarkDefinition> {
+  return new Map(catalog.map((definition) => [definition.sourceType, definition] as const));
+}
 
-export const FALLBACK_SOURCE_MARK = SOURCE_MARK_BY_TYPE.get('generic')!;
+/**
+ * Built inside pure calls (SRC-D24), so a module that imports this file and never reads
+ * the map leaves the catalogue out of its chunk.
+ */
+export const SOURCE_MARK_BY_TYPE: ReadonlyMap<string, SourceMarkDefinition> = /* @__PURE__ */ bySourceType(SOURCE_MARK_CATALOG);
+
+export const FALLBACK_SOURCE_MARK: SourceMarkDefinition = /* @__PURE__ */ SOURCE_MARK_BY_TYPE.get('generic')!;
 

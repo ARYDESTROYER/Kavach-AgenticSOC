@@ -1,0 +1,20 @@
+diff --git a/webui/src/soc/__tests__/fact-grammar.guard.test.ts b/webui/src/soc/__tests__/fact-grammar.guard.test.ts
+index a1d534c3..50db0039 100644
+--- a/webui/src/soc/__tests__/fact-grammar.guard.test.ts
++++ b/webui/src/soc/__tests__/fact-grammar.guard.test.ts
+@@ -39,13 +39,12 @@ const DEFINING_FILE = 'soc/components/badges.tsx';
+ 
+ /**
+  * Today's remaining uses, per file and name (an exact ratchet; SPEC 4.7). Chat's answer blocks
+- * keep their own block grammar (CHATUI, SPEC 1.4); Entity investigation is UIG2's file this round
+- * (SIGNOFF S14: UIG2 converts it and deletes its entry).
++ * keep their own block grammar (CHATUI, SPEC 1.4). Entity investigation's entry is gone: UIG2
++ * converted its facts to the fact words (SIGNOFF S14, UIG2-D26).
+  */
+ const ALLOWANCE: Readonly<Record<string, Partial<Record<Retired, number>>>> = {
+   'soc/chat/blocks/renderers/TableView.tsx': { VerdictBadge: 1 },
+   'soc/chat/blocks/renderers/EntityView.tsx': { VerdictBadge: 1 },
+-  'soc/pages/Investigate.tsx': { VerdictBadge: 2, RiskBadge: 2, ConfidenceBadge: 1 },
+ };
+ 
+ // ---------------------------------------------------------------------------------------

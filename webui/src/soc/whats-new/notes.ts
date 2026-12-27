@@ -11,8 +11,12 @@
  * drawn by {@link InlineText} as elements, never as markup).
  */
 import rawNotes from './release-notes.gen.json';
-import { navDest, NAV_ITEMS, navVisible, type PageId } from '../nav';
+import type { HasPermission } from '../onboarding';
 import { formatDay } from '@/lib/time';
+
+// Round 21 (TOUR-D16): the page and record helpers live in `../onboarding`, which the
+// guided tours share without loading these notes; re-exported here for existing callers.
+export { opensRecord, pageOpenable, type HasPermission } from '../onboarding';
 
 export type HighlightKind = 'new' | 'improved' | 'fixed' | 'removed' | 'security';
 export type HighlightArea =
@@ -53,6 +57,11 @@ export interface NotesHighlight {
   requires: string | null;
   /** The Console page "Open" goes to. */
   open: string | null;
+  /**
+   * Round 21 (TOUR-D14): a guided tour id from `tours/catalog.json`, offered as "Take the
+   * tour" instead of Open (the generator refuses a highlight that names both).
+   */
+  tour: string | null;
   /** A Help Center path (`analyst/case-manager/#tabs`). */
   help: string | null;
   screenshot: NotesScreenshot | null;
@@ -114,29 +123,11 @@ export const AREA_LABEL: Record<HighlightArea, string> = {
   help: 'Help',
 };
 
-export type HasPermission = (resource: string, action: string) => boolean;
-
 /** True when the viewer holds the grant a highlight names (or it names none). */
 export function highlightUsable(highlight: NotesHighlight, has: HasPermission): boolean {
   if (!highlight.requires) return true;
   const [resource, action] = highlight.requires.split(':');
   return Boolean(resource && action) && has(resource, action);
-}
-
-/**
- * True when the navigation would offer `page` to this viewer: the same visibility rule
- * as the rail (the row, or the child that opens the page, must pass `navVisible`).
- */
-export function pageOpenable(page: string | null, has: HasPermission): page is PageId {
-  if (!page) return false;
-  for (const item of NAV_ITEMS) {
-    if (item.id === page && !(item.children ?? []).some((child) => navDest(child) === page)) {
-      return navVisible(item, has);
-    }
-    const child = (item.children ?? []).find((candidate) => navDest(candidate) === page);
-    if (child) return navVisible(item, has) && navVisible(child, has);
-  }
-  return false;
 }
 
 /** Every update, newest first, with the release it belongs to. */
@@ -154,17 +145,6 @@ export function readSeenMirror(user?: string | null): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * Route keys that open one record: a deep link to a task (a case, a report, a
- * conversation, a rule, an audit record, a runbook). The welcome never covers one; it
- * waits until the person reaches a page that is not one.
- */
-const RECORD_KEYS = ['caseId', 'reportId', 'conversationId', 'messageId', 'rule', 'record', 'id'] as const;
-
-export function opensRecord(opts: Partial<Record<(typeof RECORD_KEYS)[number], unknown>> | undefined): boolean {
-  return RECORD_KEYS.some((key) => Boolean(opts?.[key]));
 }
 
 /*

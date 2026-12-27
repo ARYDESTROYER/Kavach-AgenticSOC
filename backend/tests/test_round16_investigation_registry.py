@@ -199,7 +199,9 @@ async def test_a_run_is_registered_then_ended_with_exact_frames(app_state, bus, 
     )
 
 
-async def test_a_running_frame_never_says_the_queued_phase(app_state, bus, monkeypatch) -> None:
+async def test_a_running_frame_never_says_the_queued_phase(
+    earlier_heap_frozen, app_state, bus, monkeypatch,
+) -> None:
     """``queued`` is the phase of a run waiting for a slot. Once the run holds a slot,
     its running frame names the first stage (triage), so a client that reads only the
     frames never shows a running run as queued."""
@@ -274,7 +276,9 @@ async def test_cancellation_ends_the_run_and_frees_the_case_lock(app_state, bus,
     assert not app_state.case_lock("case-r16").locked()
 
 
-async def test_a_run_waiting_for_a_full_gate_is_queued(app_state, bus, monkeypatch) -> None:
+async def test_a_run_waiting_for_a_full_gate_is_queued(
+    earlier_heap_frozen, app_state, bus, monkeypatch,
+) -> None:
     _patch_run(monkeypatch, lambda *_a, **_k: _async((_verdict(), 0.0)))
     await app_state.cases.save(_candidate())
     prefs = _quiet(app_state, max_concurrent=1)
@@ -557,7 +561,7 @@ async def test_the_case_lock_registry_holds_no_lock_after_its_users_finish(
 # D10: a drain run skips a candidate a person closed while it waited
 # --------------------------------------------------------------------------- #
 async def test_a_person_closes_a_deferred_candidate_while_its_drain_run_waits(
-    app_state, bus, monkeypatch,
+    earlier_heap_frozen, app_state, bus, monkeypatch,
 ) -> None:
     _patch_run(monkeypatch, _no_model)
     candidate = _candidate(awaiting_reason="deferred: per-tick auto-investigation cap reached")

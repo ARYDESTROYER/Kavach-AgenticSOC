@@ -25,8 +25,6 @@ import {
   Megaphone,
   GitBranch,
   Telescope,
-  Database,
-  ShieldCheck,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -38,7 +36,7 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
-import { LoadingState, Panel, PANEL_GAP } from '@/design-system';
+import { Panel, PANEL_GAP } from '@/design-system';
 
 import { PageHeader } from '@/soc/components/PageHeader';
 import { EmptyState } from '@/soc/components/EmptyState';
@@ -46,18 +44,15 @@ import { LoadError } from '@/soc/components/LoadError';
 import { SegmentedControl } from '@/soc/components/SegmentedControl';
 import { BarList, type BarListItem } from '@/soc/components/BarList';
 import { CodeBlock, InlineCode } from '@/soc/components/CodeBlock';
-import {
-  VerdictBadge,
-  RiskBadge,
-  ConfidenceBadge,
-  CaseStatus,
-} from '@/soc/components/badges';
+import { CaseStatus } from '@/soc/components/badges';
+import { AiVerdictWord, ConfidenceFigure, RiskFigure } from '@/soc/components/fact-words';
 import { TimeRangePicker, type TimeRange } from '@/soc/components/TimeRangePicker';
 import { TimeText } from '@/soc/components/TimeText';
 
 import { CaseDetail } from '@/soc/pages/CaseDetail';
 import { useOptionalAuth } from '@/soc/auth';
 import { useNavigateOptional, type Navigate } from '@/soc/router';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 /* ---------------------------------------------------------------- consts --- */
 
@@ -148,25 +143,6 @@ function riskFactors(c: Case): BarListItem[] {
 export const INVESTIGATE_HELP =
   'Check one IP, user or host across the selected log window. Matching evidence is correlated, investigated and saved as a case.';
 
-/** How an investigation works, shown before the first run. */
-const INVESTIGATE_STEPS: ReadonlyArray<{ icon: LucideIcon; title: string; body: string }> = [
-  {
-    icon: Database,
-    title: '1. Scope telemetry',
-    body: 'Search configured sources for one IP, user, or host in the selected lookback.',
-  },
-  {
-    icon: ShieldCheck,
-    title: '2. Analyse evidence',
-    body: 'Correlate matching events, enrich context, score risk, and explain the assessment.',
-  },
-  {
-    icon: Save,
-    title: '3. Create a case',
-    body: 'Persist the result in the shared case queue for review, assignment, and action.',
-  },
-];
-
 /* ------------------------------------------------------------ result view -- */
 
 /** A section title inside the result (sentence case, the panel's sub-heading). UNTRUSTED-
@@ -224,11 +200,11 @@ const ResultCard: React.FC<{ c: Case; onOpen?: (caseId: string) => void }> = ({
       </div>
 
       <div className="mt-5 space-y-6">
-        {/* Badge row */}
-        <div className="flex flex-wrap items-center gap-2">
-          <VerdictBadge verdict={c.verdict} />
-          <RiskBadge score={c.risk_score} />
-          <ConfidenceBadge confidence={c.confidence} />
+        {/* The case facts in words (Round 21 UIG2-D26): no badge for a case fact. */}
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1" data-testid="investigate-facts">
+          <AiVerdictWord verdict={c.verdict} labelled={false} />
+          <RiskFigure score={c.risk_score} />
+          <ConfidenceFigure confidence={c.confidence} suffix=" confidence" />
           <CaseStatus status={c.status} />
         </div>
 
@@ -604,11 +580,10 @@ export default function Investigate({ onNavigate, embedded = false }: Investigat
 
       {/* Loading */}
       {loading ? (
-        <LoadingState
+        <RegionLoadingState page="investigate" primary
           layout="panel"
           shape="panel"
           label={`Investigating ${runningEntity?.value ?? selected.label}`}
-          description="Correlating events, enriching indicators, and assembling evidence."
         />
       ) : null}
 
@@ -636,27 +611,8 @@ export default function Investigate({ onNavigate, embedded = false }: Investigat
         <ResultCard c={result} onOpen={setOpenCaseId} />
       ) : null}
 
-      {/* Idle: how an investigation works (Round 14, EI2: shown only before the first
-          run, never above the form on every visit). */}
-      {!loading && !result && !error && !noEvents ? (
-        <Panel
-          title="How an investigation works"
-          caption={`This is an explicit analyst action over ${lookbackLabelFor(lookback).toLowerCase()}, and the result is saved to Cases.`}
-          aria-label="Entity investigation workflow"
-        >
-          <ol className="grid gap-4 md:grid-cols-3">
-            {INVESTIGATE_STEPS.map(({ icon: Icon, title, body }) => (
-              <li key={title} className="flex min-w-0 gap-3">
-                <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-                <div className="min-w-0">
-                  <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </Panel>
-      ) : null}
+      {/* No idle explainer panel (Round 21 UIG2-D18): the page renders under Workspace's
+          header, whose help tip holds the same explanation. */}
 
       {/* Recent (this session) */}
       {recent.length ? (
@@ -687,8 +643,8 @@ export default function Investigate({ onNavigate, embedded = false }: Investigat
                       </p>
                     </div>
                   </button>
-                  <VerdictBadge verdict={r.case.verdict} />
-                  <RiskBadge score={r.case.risk_score} />
+                  <AiVerdictWord verdict={r.case.verdict} labelled={false} />
+                  <RiskFigure score={r.case.risk_score} />
                   {r.case.case_id ? (
                     <Button
                       variant="ghost"

@@ -42,7 +42,7 @@ class SourceTestRequest(BaseModel):
 
     run_id: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
     group: SourceTestGroup
-    check: str | None = Field(None, pattern=r"^(C(1[0-8]|[1-9]|2[123])|R[1-6])$")
+    check: str | None = Field(None, pattern=r"^(C(1[0-8]|[1-9]|2[1-4])|R[1-6])$")
     source_id: str | None = Field(None, max_length=128)
     source_type: str | None = Field(None, max_length=64)
     config: dict[str, Any] = Field(default_factory=dict)
@@ -169,6 +169,10 @@ class ReceiverParseRequest(BaseModel):
     config: dict[str, Any] = Field(default_factory=dict)
     payload: str = Field(max_length=262_144)
     content_type: str | None = Field(None, max_length=200)
+    #: Round 21 (SRC-D21): the severity ladder maximum a draft would declare, so the
+    #: preview projects severity as the saved source will. A Console sends it only to a
+    #: server whose manifests carry presets (an older server forbids extra fields).
+    severity_scale_max: float | None = Field(None, gt=0, allow_inf_nan=False)
 
 
 class ReceiverParseResult(BaseModel):
@@ -210,7 +214,11 @@ class SourceInsights(BaseModel):
     #: auto_closed_7d, by_verdict, per_day[7], by_origin}``
     cases: dict[str, Any]
     #: ``{feed_id, pattern, label, role, enabled, auto_investigate, interval_s,
-    #: cursor_key, cursor_millis, lag_seconds}``
+    #: cursor_key, cursor_millis, lag_seconds, held_back, cursor_ahead_seconds}``; Round 21
+    #: (FIX-D6, FIX-D5): ``held_back`` is ``{count, at_least, latest_at, checked_at}`` or
+    #: ``null`` (not counted since the backend started, an IGNORE row, a Demo row) and
+    #: ``cursor_ahead_seconds`` how far the stored read position is ahead of now (``null``
+    #: unless more than a minute).
     feeds: list[dict[str, Any]]
     #: ``{finished_at, overall, counts, config_hash, stale, hosts_24h, hosts_quiet}``
     last_test: dict[str, Any] | None = None

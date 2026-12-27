@@ -42,11 +42,8 @@ import { LoadingState } from '@/design-system';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { LoadError } from '@/soc/components/LoadError';
 import { CodeBlock } from '@/soc/components/CodeBlock';
-import {
-  VerdictBadge,
-  CaseStatus,
-  ConfidenceBadge,
-} from '@/soc/components/badges';
+import { CaseStatus } from '@/soc/components/badges';
+import { AiVerdictWord, ConfidenceFigure } from '@/soc/components/fact-words';
 
 import { isRunbookSource } from './InvestigationInputs';
 
@@ -190,10 +187,12 @@ export const WhyPanel: React.FC<{
             Decision
           </WhyHeading>
           <div className="flex flex-wrap items-center gap-2">
-            <VerdictBadge verdict={verdict} />
+            {/* Round 21 (UIG1, SPEC 4.4.8): the AI verdict and its confidence as words and a
+                figure; who decided and the persona keep their provenance chips. */}
+            <AiVerdictWord verdict={verdict} labelled={false} />
             <CaseStatus status={status} />
             {typeof confidence === 'number' ? (
-              <ConfidenceBadge confidence={confidence} />
+              <ConfidenceFigure confidence={confidence} suffix=" confidence" className="text-xs" />
             ) : null}
             <Badge variant={decision.isHuman ? 'success' : 'info'} className="gap-1">
               {decision.isHuman ? <User className="h-3 w-3" /> : <Brain className="h-3 w-3" />}

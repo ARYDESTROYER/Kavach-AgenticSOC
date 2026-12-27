@@ -4,7 +4,7 @@
  * copy that read wrong (providers in the Demo, a phone source never polled, the platform row
  * without the versions) says what it means. The read is mocked with the part 1 samples.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const { readMock, supportMock } = vi.hoisted(() => ({ readMock: vi.fn(), supportMock: vi.fn() }));
@@ -44,6 +44,13 @@ function pending<T>() {
   });
   return { promise, resolve, reject };
 }
+
+// I43: the section draws its figures only once its groups, a second chunk, have loaded. Load
+// it once before the file, so a case's one second wait for the verdict never covers its first,
+// cold load.
+beforeAll(async () => {
+  await import('@/soc/health/HealthGroups');
+});
 
 beforeEach(() => {
   readMock.mockReset();

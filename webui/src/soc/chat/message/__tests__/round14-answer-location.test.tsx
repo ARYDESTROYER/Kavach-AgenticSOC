@@ -5,7 +5,7 @@
  * no conversation: without the answer's own location nothing would be offered. A Case
  * Manager answer (the compact case chat) goes back to its case instead.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -41,6 +41,17 @@ function renderAnswer({ compact = false, conversationId = 'conv-7' }: { compact?
     </TooltipProvider>,
   );
 }
+
+// I43: an answer's blocks, each block's card and its times are lazy chunks. Load them once
+// before the file, so a case's one second wait for an answer's link never covers their first,
+// cold load.
+beforeAll(async () => {
+  await Promise.all([
+    import('@/soc/chat/blocks/AnswerBlocks'),
+    import('@/soc/chat/blocks/BlockCard'),
+    import('@/soc/components/TimeText'),
+  ]);
+});
 
 describe('Back to answer from a Workspace answer', () => {
   beforeEach(async () => {

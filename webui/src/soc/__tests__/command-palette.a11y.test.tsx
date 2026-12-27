@@ -7,7 +7,7 @@
  * the group headings carry the structure. The harness is the one command-palette.test.tsx
  * uses (every provider real, the load-time api calls mocked).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
@@ -70,6 +70,12 @@ async function renderPalette() {
     expect(document.querySelector('[cmdk-item][data-value="action-search-chats"]')).toBeTruthy(),
   );
 }
+
+// I43: the palette's chat and report search is a lazy chunk. Load it once before the file, so the
+// first wait for its entries never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/chat/report/PaletteSearch');
+});
 
 describe('CommandPalette listbox structure (B76)', () => {
   beforeEach(() => {

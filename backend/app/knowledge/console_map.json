@@ -900,7 +900,11 @@
         "time zone",
         "timezone",
         "utc",
-        "local time"
+        "local time",
+        "tour",
+        "tours",
+        "guided tour",
+        "onboarding"
       ],
       "owned_keys": []
     },
@@ -2271,6 +2275,34 @@
       "owned_keys": []
     },
     {
+      "id": "settings:runbooks.runbooks-selection",
+      "kind": "settings_card",
+      "label": "How a runbook is chosen",
+      "crumb": [
+        "Settings",
+        "Integrations",
+        "Runbooks",
+        "How a runbook is chosen"
+      ],
+      "page": "settings",
+      "opts": {
+        "section": "runbooks",
+        "anchor": "runbooks-selection"
+      },
+      "requires": "settings:manage",
+      "blurb": "",
+      "keywords": [
+        "runbook selection",
+        "selection method",
+        "weighted score",
+        "similar description",
+        "ai shortlist",
+        "compare methods",
+        "choose runbook"
+      ],
+      "owned_keys": []
+    },
+    {
       "id": "settings:runbooks.runbooks-cases",
       "kind": "settings_card",
       "label": "Runbooks on cases",
@@ -2377,6 +2409,31 @@
         "per-person",
         "monitoring",
         "daily work"
+      ],
+      "owned_keys": []
+    },
+    {
+      "id": "settings:customization.tours-auto",
+      "kind": "settings_card",
+      "label": "Offer guided tours",
+      "crumb": [
+        "Settings",
+        "Account",
+        "Appearance",
+        "Offer guided tours"
+      ],
+      "page": "settings",
+      "opts": {
+        "section": "customization",
+        "anchor": "tours-auto"
+      },
+      "requires": null,
+      "blurb": "",
+      "keywords": [
+        "tour",
+        "tours",
+        "guided tour",
+        "onboarding"
       ],
       "owned_keys": []
     },

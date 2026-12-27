@@ -705,14 +705,20 @@ export function AuditInspector({
                 </Button>
               ) : null}
             </div>
-            <SheetDescription className="line-clamp-3 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+            {/* While the record loads the description is for screen readers; the body's ring is the one label. */}
+            <SheetDescription
+              className={cn(
+                'line-clamp-3 text-sm text-muted-foreground [overflow-wrap:anywhere]',
+                !record && !notFound && !failed && 'sr-only',
+              )}
+            >
               {record
                 ? recordSentence(record)
                 : notFound
                   ? 'This record is not in the current store.'
                   : failed
                     ? 'The record could not be loaded.'
-                    : 'Loading the record.'}
+                    : 'One audit record and its details.'}
             </SheetDescription>
             {record ? (
               <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">

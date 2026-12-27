@@ -8,9 +8,10 @@
  * It sits under the outline rather than above the editor, so a problem that appears or goes
  * away while someone types never moves the field they are typing in.
  */
-import { CircleAlert } from 'lucide-react';
+import { CircleAlert, Info } from 'lucide-react';
 
-import type { RunbookDefinition } from '@/lib/types-runbooks';
+import type { RunbookDefinition, RunbookIssue } from '@/lib/types-runbooks';
+import { WARNINGS_HEADING } from '@/soc/runbooks/selection/method-words';
 
 import type { PlacedIssue } from './draft';
 
@@ -70,6 +71,37 @@ export function IssuesSummary({ issues, defn, onGoTo, total }: IssuesSummaryProp
         {issues.length > 20 ? (
           <li className="text-sm text-muted-foreground">{`And ${(issues.length - 20).toLocaleString()} more.`}</li>
         ) : null}
+      </ul>
+    </section>
+  );
+}
+
+export const WARNINGS_HEADING_ID = 'runbook-warnings-title';
+
+/**
+ * "Worth checking" (Round 21, R21-RBS SPEC 8.7 and 9.6): what the server's validation found
+ * worth a look but never blocking, such as a rule another Published runbook also names. It
+ * sits under the problems and never disables Publish. The sentences are the server's; rule
+ * values and titles in them are plain text (#9).
+ */
+export function WarningsSummary({ warnings }: { warnings: readonly RunbookIssue[] }) {
+  if (!warnings.length) return null;
+  return (
+    <section
+      aria-labelledby={WARNINGS_HEADING_ID}
+      className="rounded-lg border border-border bg-muted/40 px-4 py-3"
+      data-warnings-summary=""
+    >
+      <h2 id={WARNINGS_HEADING_ID} className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <Info className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        {WARNINGS_HEADING}
+      </h2>
+      <ul className="mt-1.5 space-y-1">
+        {warnings.map((warning, i) => (
+          <li key={`${warning.code}-${warning.path}-${i}`} className="text-sm text-foreground [overflow-wrap:anywhere]" data-warning-code={warning.code}>
+            {warning.message}
+          </li>
+        ))}
       </ul>
     </section>
   );

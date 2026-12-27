@@ -18,6 +18,8 @@ from collections import Counter
 from functools import lru_cache
 from typing import Any
 
+import pytest
+
 from app.engine.hunt_eval import corpus as corpus_module
 from app.engine.hunt_eval.corpus import (
     DAY_MS,
@@ -43,6 +45,15 @@ MINUTE_MS = 60_000
 def loaded() -> tuple[Corpus, CorpusStack]:
     c = build_corpus(0, NOW, profile="full")
     return c, load_corpus(c)
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _release_the_corpus():
+    """The loaded corpus is built once for this file and released when the file ends (Round 21),
+    so the rest of a full run does not carry its 0.7 million or so tracked objects, which every
+    later full garbage collection walked."""
+    yield
+    loaded.cache_clear()
 
 
 def _get(doc: Any, path: str) -> Any:

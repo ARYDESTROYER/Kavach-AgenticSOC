@@ -25,7 +25,7 @@ import logging
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Any, Awaitable, Callable, Iterator
+from typing import Any, Awaitable, Callable, Iterator, Literal
 
 from pydantic import BaseModel, Field
 
@@ -33,6 +33,7 @@ from ..config import Preferences
 from ..constants import IngestMode, SourceType
 from ..models import Cursor, RawEvent
 from ..ocsf import OCSFEvent, generic_to_ocsf
+from .presets import ConnectorPreset
 
 logger = logging.getLogger("tlsoc.connectors.base")
 
@@ -67,6 +68,9 @@ class AuthField(BaseModel):
     help_code_language: str = "yaml"  # language hint for help_code (yaml|json|bash|...)
     placeholder: str = ""
     group: str = "Connection"     # wizard section grouping
+    # Round 21 (KGD-D11): the Console may offer to generate this secret ("token": 32 random
+    # bytes, base64url). "" offers nothing. Additive; plugin manifests leave it unset.
+    generate: Literal["", "token"] = ""
 
 
 class ConnectorManifest(BaseModel):
@@ -90,7 +94,17 @@ class ConnectorManifest(BaseModel):
     # wizard alongside the field form. Step list: where to find the URL/credential,
     # how to scope a READ-ONLY key (never kibana_system / the elastic superuser, #1),
     # which index/topic/endpoint to point at. Additive/optional — empty by default.
+    # Round 21 (KGD-D7): plain numbered text, one ``N. `` step per line, with only
+    # ``**UI name**`` and `` `code` `` marks; the Console renders it as text, never markup.
     setup_help: str = ""
+    # Round 21 (KGD-D6): whether this backend can read the source. "not_yet": the connector is
+    # registered but its reads fail (OpenSearch and the Wazuh indexer speak a different key
+    # scheme). The Console says so on the connection form and in the catalogue.
+    read_support: Literal["supported", "not_yet"] = "supported"
+    # Round 21 (SRC part 1): vendor presets over this connector, attached by the
+    # registry (``connectors/presets.py``; each manifest holds its own copies). Empty
+    # for a plugin connector and on a server older than 0.2.2.
+    presets: list[ConnectorPreset] = Field(default_factory=list)
 
 
 class ConnectionTest(BaseModel):

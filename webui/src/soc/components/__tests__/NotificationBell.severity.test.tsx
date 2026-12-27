@@ -7,7 +7,7 @@
  * #30: the unread badge used a hardcoded `text-white`. FIX: the paired
  *      `text-critical-foreground` token (so it tracks the critical axis in both themes).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -29,6 +29,12 @@ vi.mock('@/lib/useEventStream', () => ({
 }));
 
 import { NotificationBell } from '../NotificationBell';
+
+// I35: the rows' relative time is a lazy chunk. Load it once before the file, so a case's first
+// render never waits on a cold chunk that finishes loading after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/components/TimeText');
+});
 
 describe('NotificationBell severity a11y (#29) + badge token (#30)', () => {
   beforeEach(() => {

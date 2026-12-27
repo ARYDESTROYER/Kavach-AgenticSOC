@@ -1,0 +1,42 @@
+# Held key guide (Round 21 KGD SPEC 8.2, KGD-D6). Validated, never rendered, indexed or
+# linked until this backend can read OpenSearch.
+schema = 1
+
+[guide]
+id = "opensearch-read-user"
+title = "Create a read-only OpenSearch user"
+status = "held"
+page = "sources"
+order = 60
+verified_on = 2026-12-22
+verified_against = "the OpenSearch security plugin documentation"
+warnings = [
+  "Never use all_access or an administrator. Give the user read access to the log indices only.",
+]
+
+[[guide.applies_to]]
+surface = "source"
+id = "opensearch"
+field = "es_api_key"
+
+[[guide.links]]
+label = "Users and roles"
+href = "https://docs.opensearch.org/latest/security/access-control/users-roles/"
+publisher = "OpenSearch documentation"
+
+[[guide.links]]
+label = "Default action groups"
+href = "https://docs.opensearch.org/latest/security/access-control/default-action-groups/"
+publisher = "OpenSearch documentation"
+
+[[guide.steps]]
+text = "In OpenSearch Dashboards, open **Security**, then **Roles**, and select **Create role**. Name it `agentic-soc-read`, give it the cluster permission `cluster_composite_ops_ro` and, on the index pattern the source reads, the index permission `read`."
+
+[[guide.steps]]
+text = "Open **Security**, **Internal users** and select **Create internal user**."
+
+[[guide.steps]]
+text = "Open **Roles**, select `agentic-soc-read`, then **Mapped users** and **Manage mapping**. Add the user and select **Map**."
+
+[[guide.steps]]
+text = "This backend cannot read OpenSearch yet: today the credential field is sent as an Elasticsearch API key, so this guide waits for the OpenSearch read path."

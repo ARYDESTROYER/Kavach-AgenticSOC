@@ -21,6 +21,9 @@ The [Quickstart](quickstart.md) combines the demo and evaluation-stack paths in
 one page. Use the individual guides when you want the prerequisites, validation,
 and safety boundaries explained step by step.
 
+New to the Console? The [guided tours](tours.md) point out where things are in a minute
+or two: the Console itself, triaging a case, Chat, Logs, sources, runbooks and hunts.
+
 ## What success looks like
 
 At the end of the onboarding path:

@@ -16,11 +16,11 @@ role for feed N") before it saves, and offers the role the source's test suggest
 marked **(suggested)** with its reason, for example "Suggested: Alerts, because 87% of
 documents are event.kind: alert."
 
-| Role | Behavior |
+| Role | Behaviour |
 | --- | --- |
 | **Alerts** (`alerts`) | Detections the source already raised. Every cluster is investigated, subject to global caps and budget |
 | **Events** (`events`) | Raw logs, normalised, correlated into clusters and risk-scored. A cluster goes to an investigation through deterministic routing; the rest wait in Case Manager under Event activity |
-| **Ignore** (`ignore`) | The feed is dropped at ingest: its events never form cases |
+| **Ignore** (`ignore`) | The feed is dropped at ingest and left out of every read: its events never form cases, and Logs, chat and investigations do not show them. A pattern an index wildcard cannot express (a character class or a list) is still left out of the rows, but a count may include its events |
 
 The Events help on each feed follows the deployment's routing mode. With signal routing
 (the default), a cluster goes to an investigation when a signal fires: an allowlisted
@@ -33,7 +33,17 @@ below-floor events. Disabling correlation or auto-investigation can leave a visi
 candidate for manual review.
 
 A feed saved before roles were required, without one, reads as undeclared: the Sources
-list and the source page show **Role not declared** until a role is chosen and saved.
+list marks it **Role not declared**, and the source page's **About this source** panel reads
+**Not declared** with **Choose in Configuration** (for a viewer who manages sources; others
+read that a SOC administrator can choose it), until a role is chosen and saved.
+
+**What a push source sends.** A push source (a webhook, syslog, a queue or an object store)
+has no feeds; it declares one role for everything it receives, in the **What this source
+sends** section of Add a source and of its **Configuration** tab: **Alerts** or **Events**,
+stored as `config.role`. Until you choose, nothing is selected and a cluster from the source
+goes to an investigation when its routing score reaches the floor. Choosing Alerts makes each
+record its own case, so choose Events for traffic, audit and other high-volume logs. A role
+of Ignore set through the API shows as a third choice.
 
 **Why the role matters for chat and investigations.** Every record chat and the investigator
 read carries its kind from its feed's role: **Alert** for a feed declared as Alerts, **Event**
@@ -102,6 +112,65 @@ readability depend on canonical fields. The test's **Mapping coverage** and **En
 coverage** checks report how often each mapped field is set in the data, and the
 source page's **Fields** tab shows what the last test saw.
 
+A feed's own rule field works in rule filters too. When a feed maps its own rule or rule
+name field, a rule filter (a rule's sheet, **Open in Logs**, `@rule` in Logs, chat and
+investigations) also matches that field on the feed's own indices; the source's own rule
+field is still matched on every index. Rows and rule breakdowns still use the rule the
+source's mapping gives.
+
+## Severity values
+
+A source's severity is read on its own ladder. Set the **severity ladder maximum** when a
+source without severity values rates severity on a numeric ladder other than 0 to 100: 10 for
+most CEF senders, 8 for FortiGate, 16 for Wazuh rule levels. On a push source the maximum is
+applied once, when the record is read; on a pull source, when the stored value is read.
+
+Logs, Case Manager, the severity rail, the noise funnel and event routing read every severity on
+one ladder. A pull source's value, projected onto 0 to 100, reads Critical from 74, High from 48,
+Medium from 22, Low from 8 and Info below. A pushed event is stored at the score of its OCSF
+level, so a projected value below 15 reads Low, 15 to 39 Medium, 40 to 69 High and 70 or more
+Critical, and a pushed event never reads Info in this release. With a ladder maximum of 10, CEF 0
+and 1 read Low, 2 and 3 Medium, 4 to 6 High and 7 to 10 Critical, so CEF 7 and 8, High on the CEF
+scale, read Critical; with FortiGate's 8, levels 0 and 1 read Low, 2 and 3 Medium, 4 and 5 High and
+6 to 8 Critical. With the default routing severity signal, an event cluster that reads High or
+Critical goes to an investigation.
+
+When a source sends words, or a ladder where a low number is the most severe, a push source
+can carry **severity values** (`config.severity_value_map`): a map from up to 32 values to
+numbers on the 0 to 100 scale. Keys are matched without regard to case, and `*` maps any value
+not listed. A preset writes each value as the score that level is stored at, so a vendor's level
+reads as the band of its own name and a vendor Medium does not fire the default routing severity
+signal. Suricata's priority is an example: `{"1": 50, "2": 30, "3": 10, "*": 10}` reads priority
+1 as High, 2 as Medium, and 3 or anything else as Low. A mapped value never reads Info in this
+release: the lowest it reads is Low. The map never changes the stored record, so event ids do not
+move. A pull source refuses the key (`422 source_severity_map_invalid`).
+
+A source holds severity values or a ladder maximum, never both. The values are already on the 0
+to 100 scale, so a maximum applied after them would read every event as Critical. Creating or
+updating a source, `PUT /api/settings` and the parse preview answer `422
+source_severity_map_invalid` for a request that would give a source both, and a preset with
+severity values (Check Point, Google Cloud, Azure and Suricata) leaves the maximum blank. A source an
+earlier version saved with both, such as one given a ladder maximum while rolled back to 0.2.0, is
+left as it is and reads by its severity values: while it holds them its ladder maximum is ignored
+wherever a level is read, so each event it receives reads the band its own value names, in Logs,
+Case Manager, event routing and the parse preview alike. Events already stored keep the level they
+were stored at. Its other settings still save, clearing its ladder maximum or removing its severity
+values is accepted, and a save that changes either one, or its type, is refused while it would
+still hold both.
+
+In the Console, a push source's **Severity** section shows its severity values as a sentence
+("Severity values: 1 reads as 50, 2 as 30, 3 as 10, anything else as 10.") with **Remove**, which
+clears the map at the next save. Beside the values the **Severity ladder maximum** field is
+disabled, with a sentence saying why; **Remove** enables it. A ladder maximum an earlier version
+saved beside the values stays editable, with a sentence saying it is ignored while severity values
+are set and **Clear** beside it; any other number entered there is refused when you save. A preset
+sets the values; there is no editor for the map in this release. A value the server refuses is shown on the
+Field mapping step, under the Severity section.
+
+A pushed record whose own time cannot be read takes a time from the message, the queue's
+own time or the time it arrived; see
+[The time of a pushed record](presets.md#the-time-of-a-pushed-record).
+
 ## Use the sample analyzer
 
 **Field mapping** (on **Configuration** and in the Add flow) offers **Suggest from a
@@ -133,6 +202,7 @@ Operators own mapping approval and should retain reproducible test records.
 
 ## Related pages
 
+- [Vendor presets](presets.md)
 - [OCSF normalization](../concepts/ocsf.md)
 - [Pull sources](pull.md)
 - [Create your first case](../getting-started/first-case.md)

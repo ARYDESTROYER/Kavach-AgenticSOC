@@ -153,3 +153,13 @@ describe('Knowledge, Round 14 fix pass', () => {
     expect(mocks.ragDeleteDocument).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('Knowledge corpus sections, Round 21 (UIG2-D20)', () => {
+  it('titles an empty section by the outcome it names, never "Nothing here yet"', async () => {
+    mocks.ragDocuments.mockResolvedValue({ documents: [] });
+    const { container } = renderKnowledge();
+    expect(await screen.findByText('No threat-intel notes yet')).toBeInTheDocument();
+    expect(screen.getByText('No resolved cases indexed yet')).toBeInTheDocument();
+    expect(container.textContent ?? '').not.toMatch(/Nothing here yet/);
+  });
+});

@@ -30,6 +30,23 @@ def day0(now_ms: int = NOW) -> datetime:
     return datetime.fromtimestamp(end / 1000, tz=UTC)
 
 
+def purge_on_the_fire_date(monkeypatch: Any) -> None:
+    """Ruling I46: a run's finalize purges the documents past retention as of the wall
+    clock's date (``hunt_run._update_index`` calls ``HuntStore.purge_expired``), which keeps
+    the metrics months of that month and the three before it. These runs review the fixed
+    corpus date ``day0() - 1``, so from April 2027 the wall clock's purge removed the
+    corpus's metrics month under the test. Here the purge reads the run's own fire date."""
+    from app.stores.hunts import HuntStore
+
+    original = HuntStore.purge_expired
+    fire = day0().date()
+
+    async def purge(self: Any, *, today: Any, **kwargs: Any) -> int:
+        return await original(self, today=fire, **kwargs)
+
+    monkeypatch.setattr(HuntStore, "purge_expired", purge)
+
+
 async def make_state(seed: int = 0, *, watch: bool = True, sources: tuple[str, ...] = SOURCE_IDS,
                      plan: dict[str, Any] | None = None, rotation: Any = None,
                      variant: str | None = None) -> tuple[AppState, Any]:

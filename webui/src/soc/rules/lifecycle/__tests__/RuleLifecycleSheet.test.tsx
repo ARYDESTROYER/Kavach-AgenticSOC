@@ -13,7 +13,7 @@
  *    confirmation hands focus back to the state control's checked option (SPEC §3.3).
  */
 import * as React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { TooltipProvider } from '@/ui/tooltip';
 
@@ -81,6 +81,12 @@ async function renderSheet(
 beforeEach(() => {
   vi.clearAllMocks();
   versionsSpy.mockResolvedValue({ kind: 'detection', rule_id: 'ssh-bruteforce', versions: [] });
+});
+
+// I43: the preview panel is a lazy chunk. Load it once before the file, so a case's one second
+// wait for it (previewLoaded) never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/rules/lifecycle/RulePreviewPanel');
 });
 
 describe('RuleLifecycleSheet', () => {

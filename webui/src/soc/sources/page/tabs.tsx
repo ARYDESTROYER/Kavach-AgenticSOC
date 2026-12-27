@@ -32,6 +32,7 @@ import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 
 import { explainFeedLag } from '../explain';
+import { aheadText } from '../status';
 import { C11View, C12View, C13View, C22View, C23View, RequestBody } from '../test/evidence';
 import { StatusGlyph } from '../test/CheckRow';
 import type { TestSession } from '../test/TestPanel';
@@ -47,6 +48,22 @@ function lagText(seconds: number | null | undefined): string {
 }
 
 /* ------------------------------------------------------------------ Feeds --- */
+
+/**
+ * FIX's sentence for one feed's held-back count (FIX SPEC 14.1, the words FIX handed off):
+ * "{n} events dated more than a minute ahead are held until their time; the latest is dated
+ * {time}." with "At least" when the count overflowed.
+ */
+export function heldBackFeedSentence(
+  held: { count: number; at_least: boolean; latest_at: string | null },
+  formatTime: (at: string) => string,
+): string {
+  const n = held.count.toLocaleString('en-GB');
+  // One count decides the noun and the verb together, as the About panel's sentence does.
+  const one = held.count === 1;
+  const head = `${held.at_least ? 'At least ' : ''}${n} ${one ? 'event' : 'events'} dated more than a minute ahead ${one ? 'is' : 'are'} held until ${one ? 'its' : 'their'} time`;
+  return held.latest_at ? `${head}; the latest is dated ${formatTime(held.latest_at)}.` : `${head}.`;
+}
 
 export function FeedsTab({
   source,
@@ -74,7 +91,7 @@ export function FeedsTab({
       setPreview((p) => ({ ...p, [feedId]: { busy: false, check: null, error: e instanceof Error ? e.message : 'The preview failed.' } }));
     }
   };
-  if (!insights) return <p className="text-sm text-muted-foreground">Loading feeds</p>;
+  if (!insights) return <LoadingState layout="inline" label="Loading feeds" />;
   const unfed = feeds.length === 1 && feeds[0].feed_id === '';
   return (
     <ul className="space-y-4" data-testid="source-feeds">
@@ -119,6 +136,23 @@ export function FeedsTab({
                     'Not polled yet'
                   )}
                 </dd>
+                {f.held_back && f.held_back.count > 0 ? (
+                  <>
+                    <dt className="text-muted-foreground">Held until their time</dt>
+                    <dd className="text-foreground" data-testid={`feed-held-${f.feed_id || 'all'}`}>
+                      {heldBackFeedSentence(f.held_back, (at) => t.dayTime(at))}{' '}
+                      <span className="text-muted-foreground">Counted {t.relative(f.held_back.checked_at)}.</span>
+                    </dd>
+                  </>
+                ) : null}
+                {typeof f.cursor_ahead_seconds === 'number' && f.cursor_ahead_seconds > 0 ? (
+                  <>
+                    <dt className="text-muted-foreground">Read position</dt>
+                    <dd className="text-foreground" data-testid={`feed-ahead-${f.feed_id || 'all'}`}>
+                      The read position is {aheadText(f.cursor_ahead_seconds)} in the future.
+                    </dd>
+                  </>
+                ) : null}
               </dl>
               {stored ? (
                 <ul className="mt-3 space-y-1 border-t border-border pt-3">
@@ -434,7 +468,7 @@ function AuditList({ title, data, empty }: { title: string; data: ReturnType<typ
           </Button>
         </div>
       ) : data.rows == null ? (
-        <p className="px-4 py-3 text-sm text-muted-foreground">Loading</p>
+        <LoadingState layout="inline" label="Loading the history" className="px-4 py-3" />
       ) : data.rows.length === 0 ? (
         <p className="px-4 py-3 text-sm text-muted-foreground">{empty}</p>
       ) : (

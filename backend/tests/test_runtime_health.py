@@ -574,3 +574,18 @@ def test_identity_and_uptime() -> None:
 
         rh.CLOCKS.mono = time.monotonic
     assert isinstance(datetime.now(timezone.utc), datetime)
+
+
+async def test_collect_reads_the_fail_open_counts() -> None:
+    """Round 21 (FIX-D13): ``collect`` reads ``engine.fail_open`` counts of the last hour into
+    the inputs the ``steps_skipped`` note reads."""
+    from app.engine import fail_open
+
+    state = await _state()
+    try:
+        fail_open.note("future_count_read")
+        fail_open.note("future_count_read")
+        snap = await rh.collect(state, with_rows=False)
+        assert snap.inputs.fail_open_1h == {"event_drain_read": 0, "future_count_read": 2, "rule_scope_read": 0}
+    finally:
+        await state.shutdown()

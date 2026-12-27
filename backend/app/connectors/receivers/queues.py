@@ -27,13 +27,42 @@ from ...config import Preferences
 from ...models import Cursor
 from ..base import AuthField, ConnectorManifest, EmitFn
 from ...constants import CursorKind, IngestMode, SourceType
-from .common import PayloadReceiver
+from .common import PayloadReceiver, epoch_ms
 
 logger = logging.getLogger("tlsoc.connectors.receivers.queues")
 
 # How long the paho network thread waits for the async ingest of one MQTT message
 # before treating it as failed (so it is NOT acked and the broker redelivers).
 _MQTT_INGEST_TIMEOUT = 30.0
+
+
+# --------------------------------------------------------------------------- #
+# Round 21 (SRC-D27): each broker's own time for a message, in epoch milliseconds.
+# A record with no readable time takes it, so a backlog read after an outage is
+# not dated at the moment it was read. A missing or unreadable value gives None.
+# --------------------------------------------------------------------------- #
+def kafka_transport_ms(msg: Any) -> int | None:
+    """A Kafka message's timestamp, unless its type is "not available" (0)."""
+    try:
+        ts_type, ts_value = msg.timestamp()
+    except Exception:  # noqa: BLE001 - a client without timestamps passes none
+        return None
+    return epoch_ms(ts_value) if ts_type else None
+
+
+def kinesis_transport_ms(record: Any) -> int | None:
+    """A Kinesis record's approximate arrival time."""
+    return epoch_ms(record.get("ApproximateArrivalTimestamp")) if isinstance(record, dict) else None
+
+
+def eventhub_transport_ms(event: Any) -> int | None:
+    """An Event Hubs event's enqueued time."""
+    return epoch_ms(getattr(event, "enqueued_time", None))
+
+
+def pubsub_transport_ms(message: Any) -> int | None:
+    """A Pub/Sub message's publish time."""
+    return epoch_ms(getattr(message, "publish_time", None))
 
 
 def _require(module: str, pip_name: str) -> Any:
@@ -72,18 +101,19 @@ class KafkaReceiver(PayloadReceiver):
             ingest_modes=[IngestMode.QUEUE],
             capabilities=["subscribe", "test"],
             docs_url="https://kafka.apache.org/documentation/#security",
+            # Round 21 (KGD-D7): plain numbered steps (connector F of the KGD SPEC). The
+            # consumer group default below is an accepted compatibility literal (KGD-D24).
             setup_help=(
-                "## Connect Apache Kafka / Redpanda\n"
-                "1. **Bootstrap servers** — comma-separated `host:port` brokers.\n"
-                "2. **Security** — pick the protocol (`SASL_SSL` for most managed "
-                "clusters) and SASL mechanism; set the SASL username/password (the "
-                "password goes in the secret tier).\n"
-                "3. **Topic + consumer group** — the topic to consume and a stable "
-                "group id. Offsets commit after successful processing; validate "
-                "rebalance/retry behaviour for your deployment (no exactly-once claim).\n"
-                "4. **Offset reset** — `latest` (only new events) or `earliest` "
-                "(backfill the topic) on first connect.\n"
-                "_Requires the `confluent-kafka` client to be installed on the backend._"
+                "1. **Bootstrap servers**: the brokers as `host:port`, separated by commas.\n"
+                "2. **Security protocol**: `SASL_SSL` for most managed clusters. Then "
+                "**SASL mechanism**, **SASL username** and **SASL password**. The password "
+                "is stored write-only.\n"
+                "3. **Topic** and **Consumer group**: the topic to read and a stable group "
+                "id. Offsets are committed after each message is processed; there is no "
+                "exactly-once promise.\n"
+                "4. **Offset reset**: `latest` reads only new messages; `earliest` reads "
+                "the topic from its start on the first connection.\n"
+                "5. This connector needs the `confluent-kafka` package in the backend image."
             ),
             auth_fields=[
                 AuthField(key="bootstrap_servers", label="Bootstrap servers", type="string",
@@ -142,7 +172,7 @@ class KafkaReceiver(PayloadReceiver):
             value = msg.value()
             if value is None:
                 continue
-            await self._emit_payload(value, prefs, emit)
+            await self._emit_payload(value, prefs, emit, transport_ms=kafka_transport_ms(msg))
             await loop.run_in_executor(
                 None,
                 lambda m=msg: self._consumer.commit(message=m, asynchronous=False),
@@ -336,7 +366,8 @@ class AwsKinesisReceiver(PayloadReceiver):
                 )
                 records = resp.get("Records", [])
                 for record in records:
-                    await self._emit_payload(record.get("Data", b""), prefs, emit)
+                    await self._emit_payload(record.get("Data", b""), prefs, emit,
+                                             transport_ms=kinesis_transport_ms(record))
                 # Persist the last processed sequence AFTER emit (at-least-once).
                 if records:
                     last_seq = str(records[-1].get("SequenceNumber", "") or "")
@@ -376,10 +407,14 @@ class AzureEventHubReceiver(PayloadReceiver):
             capabilities=["subscribe", "test"],
             auth_fields=[
                 AuthField(key="connection_string", label="Connection string", type="password",
-                          secret=True, required=True),
+                          secret=True, required=True,
+                          help=("The connection string of a Listen-only shared access policy "
+                                "on the event hub. It ends with EntityPath= and the event "
+                                "hub's name.")),
             ],
             config_fields=[
-                AuthField(key="eventhub_name", label="Event Hub name", type="string", required=True),
+                AuthField(key="eventhub_name", label="Event Hub name", type="string", required=True,
+                          help="The event hub's name, the same as EntityPath in the connection string."),
                 AuthField(key="consumer_group", label="Consumer group", type="string",
                           default="$Default"),
                 AuthField(key="starting_position", label="Start position", type="select",
@@ -405,7 +440,7 @@ class AzureEventHubReceiver(PayloadReceiver):
             if event is None:
                 return
             body = event.body_as_str() if hasattr(event, "body_as_str") else bytes(event.body_as_bytes())
-            await self._emit_payload(body, prefs, emit)
+            await self._emit_payload(body, prefs, emit, transport_ms=eventhub_transport_ms(event))
             await partition_context.update_checkpoint(event)
 
         async with self._client:
@@ -483,7 +518,8 @@ class GcpPubSubReceiver(PayloadReceiver):
 
         def callback(message: Any) -> None:
             fut = asyncio.run_coroutine_threadsafe(
-                self._emit_payload(message.data, prefs, emit), loop
+                self._emit_payload(message.data, prefs, emit,
+                                   transport_ms=pubsub_transport_ms(message)), loop
             )
             try:
                 fut.result()

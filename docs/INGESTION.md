@@ -121,7 +121,7 @@ its `ingest_modes`, `query_language`, capabilities, and — crucially — the
 3. **Test connection** runs in groups, one `POST /api/sources/test` each under one
    `run_id` (since Round 19): for a pull source the connection, the key's identity and
    privileges, the indices and fields, the data and samples and a preview of the next
-   poll (21 checks); for a push source the receiver checks R1 to R6 and a parse preview
+   poll (22 checks); for a push source the receiver checks R1 to R6 and a parse preview
    (`POST /api/sources/parse-preview`, never ingested). Each check shows its evidence and
    what to do, and a key with more access than Agentic SOC allows stops the test. The
    last report per source is stored without secrets (`GET /api/sources/{id}/test`). The

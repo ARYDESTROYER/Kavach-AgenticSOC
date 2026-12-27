@@ -282,7 +282,7 @@ def test_the_shared_table_covers_the_default_ignorable_set() -> None:
         assert not missing, missing
 
 
-def test_pathological_nesting_terminates_without_a_marker() -> None:
+def test_pathological_nesting_terminates_without_a_marker(earlier_heap_frozen) -> None:
     hostile = "<" * 5_000 + "MEMORY" + ">" * 5_000 + "<<<APP_DOCS>>>" * 500
     started = time.perf_counter()
     out = _neutralise_markers(hostile)
@@ -290,7 +290,7 @@ def test_pathological_nesting_terminates_without_a_marker() -> None:
     _assert_no_marker(out)
 
 
-def test_pathological_non_ascii_input_terminates() -> None:
+def test_pathological_non_ascii_input_terminates(earlier_heap_frozen) -> None:
     hostile = ("\uff1c\u200b" * 3_000 + "\uff2d\uff25\uff2d\uff2f\uff32\uff39" + "\uff1e\u200b" * 3_000 + "ü") * 3
     started = time.perf_counter()
     out = _neutralise_markers(hostile)

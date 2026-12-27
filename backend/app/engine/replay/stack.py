@@ -595,6 +595,9 @@ class ReplayStack:
             automation=None,
             event_bus=self.event_bus,
             investigation_gate=state.investigation_gate,
+            # Round 21 (R21-RBS, RBS-D11): replay never asks the model to choose a runbook; AI
+            # picks from a shortlist runs its code path.
+            runbook_selection_model=False,
         )
         return pipeline
 

@@ -97,7 +97,10 @@ the signed-in user. System follows the organization default theme, which is set 
 place: **Default theme** in **Settings → Organization → Branding**. Appearance shows that
 default as a read-only line, and administrators get a link to Branding. Appearance also
 holds **Show What's new after updates**, a personal switch that is on unless you turn it
-off.
+off, and **Offer guided tours**, which controls only the one-time offer of a short tour
+that a new account sees, at most three times. Turning it off also clears an offer that is
+still pending; turning it on never brings one back. Every tour stays in the Help Center
+and in search either way.
 
 ### Saving
 
@@ -134,7 +137,11 @@ list shows only the Demo sources until Demo Mode is turned off.
 ### Sections new or moved in this release
 
 - **Integrations → Runbooks** holds every runbook setting: whether runbooks are on, a
-  link to the runbook library, attaching the matching runbook to a case and the
+  link to the runbook library, **How a runbook is chosen** (the selection method, where Rules
+  is the only method you can choose in this release, and **Compare methods**, which shows
+  what each method would choose on your recent cases at no cost; see
+  [Selection methods](../intelligence/runbooks.md#selection-methods)), the **Trials** group
+  (`runbooks.trial`), attaching the matching runbook to a case and the
   **Generic incident** fallback (a checklist for people, never given to the agent as
   guidance), guiding the agent with the runbook that specifically matches a case, using
   Published runbooks in retrieval, the two AI help offers (**Suggest a runbook** and

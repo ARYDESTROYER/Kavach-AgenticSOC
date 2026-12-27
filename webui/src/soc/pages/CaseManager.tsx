@@ -20,6 +20,10 @@
  * The embedded `CaseDetail` is NOT remounted per case: it renders the queue row at once
  * and refreshes in the background, so switching cases never blanks the pane.
  *
+ * Round 21 (UIG1-D9): a row's left rail marks an open Critical or High case that nobody
+ * has responded to yet (`queueRail`), and the row's accessible name and severity title say
+ * so; it no longer repeats the severity of every row.
+ *
  * SECURITY (#9): case-derived strings are rendered only as plain React text nodes.
  * #3: every bulk and single mutation is the existing analyst verb or durable job; the
  * outcome shown on a row is presentation (`caseOutcome`), never a decision.
@@ -63,7 +67,6 @@ import {
   HelpCircle,
   Inbox,
   Keyboard,
-  LoaderCircle,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
@@ -72,6 +75,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
@@ -118,12 +122,16 @@ import {
   SelectValue,
 } from '@/ui/select';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/tooltip';
-import { LoadingBar, LoadingState, StatusDot } from '@/design-system';
+import { LoadingBar, StatusDot } from '@/design-system';
 
 import { FilterBar, type FilterChip } from '@/soc/components/FilterBar';
 
 import { EmptyState } from '@/soc/components/EmptyState';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { HelpTip } from '@/soc/components/HelpTip';
+import { TOUR_COPY } from '@/soc/tours/copy';
+import { tourAvailable, useTourState } from '@/soc/tours/entry';
+import { TourStart } from '@/soc/tours/TourStart';
 import { LoadError } from '@/soc/components/LoadError';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { RefreshButton } from '@/soc/components/RefreshButton';
@@ -131,7 +139,7 @@ import { Can, ProtectedRoute } from '@/soc/components/Can';
 import { ConfirmDialog } from '@/soc/components/ConfirmDialog';
 import { OwnerMonogram } from '@/soc/components/OwnerMonogram';
 import { SegmentedControl } from '@/soc/components/SegmentedControl';
-import { OutcomeBadge } from '@/soc/components/badges';
+import { OutcomeWord } from '@/soc/components/fact-words';
 import { caseOutcome } from '@/soc/components/outcome';
 import { semanticIcon } from '@/soc/components/palette';
 import { useAnnouncer } from '@/soc/components/announcer';
@@ -203,6 +211,7 @@ import {
   type QueueScope,
   type QueueSort,
 } from './casedetail/queue';
+import { queueRail, type QueueRail } from './casedetail/queue-rail';
 import { shortcutBlocked } from './casedetail/keyboard';
 import {
   EVENT_ACTIVITY_BULK_LIMIT_TEXT,
@@ -274,18 +283,20 @@ const BULK_STATUSES = [
 ] as const;
 
 /**
- * The queue's left-edge severity rail. It REINFORCES the visible severity word (never
- * the only channel, WCAG 1.4.1): solid for the two bands that demand attention, a dashed
- * rail for medium, and no rail for low/info.
+ * The queue's left-edge rail (Round 21, UIG1-D9): it marks a Critical or High case that
+ * nobody has responded to yet (`queueRail`), so the bar is a call to act, not a second
+ * severity word. It is never the only channel (WCAG 1.4.1): the row's accessible name says
+ * "awaiting a first response" and the severity word's hover title says nobody has
+ * responded. A medium, low or informational case, an ended case, Event activity and a case
+ * a person has responded to draw no rail. In forced colours the bar is the text colour.
  */
-const SEVERITY_RAIL: Record<string, string> = {
-  critical: 'bg-critical',
-  high: 'bg-high',
-  medium:
-    'bg-[repeating-linear-gradient(to_bottom,hsl(var(--medium))_0_4px,transparent_4px_7px)]',
-  low: '',
-  info: '',
+const QUEUE_RAIL_CLASS: Readonly<Record<QueueRail, string>> = {
+  critical: 'bg-critical forced-colors:bg-[CanvasText]',
+  high: 'bg-high forced-colors:bg-[CanvasText]',
 };
+
+/** The severity word's second sentence on a row with the rail. */
+const RAIL_TITLE = 'Nobody has responded to this case yet.';
 
 /** Severity word tone on the row's meta line: tinted text only for critical/high. */
 const SEVERITY_WORD: Record<string, string> = {
@@ -530,6 +541,11 @@ const QueueRow: React.FC<{
   selectionDisabled: boolean;
   /** Every numbered row in the queue shares the number's prefix, so it may give way. */
   splitNumber?: boolean;
+  /**
+   * The row's left rail (`queueRail`), read once per change of the visible rows by the
+   * queue, which also counts the rails in its footer, so the count and the bars agree.
+   */
+  rail: QueueRail | null;
   job: RowJobState | null;
   registerButton: (id: string, el: HTMLButtonElement | null) => void;
   onOpen: () => void;
@@ -546,6 +562,7 @@ const QueueRow: React.FC<{
   revealCheckbox = false,
   selectionDisabled,
   splitNumber = false,
+  rail,
   job,
   registerButton,
   onOpen,
@@ -594,6 +611,7 @@ const QueueRow: React.FC<{
     displayId,
     fact,
     `${humanizeToken(severity)} severity${sourceAsserted ? ' (reported by the source)' : ''}`,
+    rail ? 'awaiting a first response' : null,
     risk !== null ? `risk ${risk}` : null,
     showOutcome ? `outcome ${outcome.shortLabel}` : statusName,
     owner ? `assigned to ${owner}` : 'unassigned',
@@ -607,7 +625,7 @@ const QueueRow: React.FC<{
 
   // The bulk job's state first, then the AI run mark, else the status glyph.
   const jobGlyph = job?.pending ? (
-    <LoaderCircle className="size-3 shrink-0 animate-spin text-primary" aria-hidden />
+    <LoadingGlyph size="xs" className="size-3" data-live-marker="" />
   ) : job?.failure ? (
     <AlertTriangle className="size-3 shrink-0 text-warning-text" aria-hidden />
   ) : null;
@@ -659,9 +677,10 @@ const QueueRow: React.FC<{
       data-outcome-source={outcome.source}
       className="inline-flex min-w-0 items-center gap-1"
     >
-      {job?.pending ? <LoaderCircle className="size-3 shrink-0 animate-spin text-primary" aria-hidden /> : null}
+      {job?.pending ? <LoadingGlyph size="xs" className="size-3" data-live-marker="" /> : null}
       {runMark}
-      <OutcomeBadge outcome={outcome} compact className={cn('max-w-[10rem]', run && RUN_MARK_OUTCOME)} />
+      {/* Round 21 (UIG1, SPEC 4.4.5): the outcome's actor glyph and short words, no chip. */}
+      <OutcomeWord outcome={outcome} compact className={cn('max-w-[10rem]', run && RUN_MARK_OUTCOME)} />
     </span>
   );
   // Neutral, and the explainer's mouse-only row hover card (S11).
@@ -679,6 +698,7 @@ const QueueRow: React.FC<{
   return (
     <div
       data-testid="case-queue-row"
+      data-tour="cm.queue-row"
       data-queue-row=""
       data-case-id={item.case_id}
       data-row-state={active ? 'open' : checked ? 'selected' : 'idle'}
@@ -691,15 +711,21 @@ const QueueRow: React.FC<{
             : 'hover:bg-muted/70 active:bg-muted',
       )}
     >
-      <span
-        data-testid="case-queue-severity-rail"
-        className={cn('pointer-events-none absolute inset-y-0 left-0 w-[3px]', SEVERITY_RAIL[severity])}
-        aria-hidden
-      />
+      {rail ? (
+        <span
+          data-testid="case-queue-severity-rail"
+          data-rail={rail}
+          className={cn('pointer-events-none absolute inset-y-0 left-0 w-[3px]', QUEUE_RAIL_CLASS[rail])}
+          aria-hidden
+        />
+      ) : null}
       {active ? (
+        // Forced colours paint the row tint and a primary fill as Canvas, so there the open
+        // row's edge is 4px of Highlight, the system's selected colour (integration review
+        // EXP-4), like the chosen selection card's edge.
         <span
           data-testid="case-queue-open-rail"
-          className="pointer-events-none absolute inset-y-0 right-0 w-0.5 bg-primary"
+          className="pointer-events-none absolute inset-y-0 right-0 w-0.5 bg-primary forced-colors:w-1 forced-colors:bg-[Highlight]"
           aria-hidden
         />
       ) : null}
@@ -798,7 +824,7 @@ const QueueRow: React.FC<{
               <span
                 data-testid="case-queue-severity"
                 className={cn('inline-flex shrink-0 items-center', SEVERITY_WORD[severity], run && RUN_MARK_OUTCOME)}
-                title={sourceAsserted ? 'Severity reported by the source' : 'Severity derived from the risk score'}
+                title={`${sourceAsserted ? 'Severity reported by the source' : 'Severity derived from the risk score'}${rail ? `. ${RAIL_TITLE}` : ''}`}
               >
                 {humanizeToken(severity)}
               </span>
@@ -842,10 +868,21 @@ const QueueRow: React.FC<{
   );
 };
 
+/**
+ * The empty pane's "Take the triage tour" (Round 21 TOUR SPEC 5.8 item 4): a link-style button
+ * under the pane's shortcuts while the person has not taken the triage tour (the workspace
+ * decides, so a pane with nothing to offer draws no action row).
+ */
+function TriageTourLink(): React.ReactElement {
+  return <TourStart tour="case-manager" variant="link" label={TOUR_COPY.takeTriage} />;
+}
+
+/** The queue's first load: the primary region of the page's one wait (Round 21, UIL L1). */
 const QueueSkeleton = () => (
-  <LoadingState
+  <RegionLoadingState
+    page="case_manager"
+    primary
     label="Loading cases"
-    description="Preparing the case queue."
     layout="panel"
     shape="rows"
     shapeRows={5}
@@ -946,7 +983,7 @@ function caseCloser(c: Case): QueueCloser | null {
 
 /** The page help (the header's "About Case Manager" tip). */
 export const CASE_MANAGER_HELP =
-  'Work the case queue and the open case side by side: the queue reads every case on the server and updates live. Open a case to act on it here, and press ? for the keyboard shortcuts.';
+  "Work the case queue and the open case side by side: the queue reads every case on the server and updates live. Open a case to act on it here, and press ? for the keyboard shortcuts. A coloured bar at a row's left edge marks a Critical or High case that nobody has responded to yet.";
 
 /* ---- The empty case pane (Round 16, WP02; [cmux] §5.9) ------------------------------- */
 
@@ -1482,6 +1519,18 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
   );
   const visibleRef = React.useRef(visibleCases);
   visibleRef.current = visibleCases;
+  // Round 21 (UIG1-D9): each visible row's left rail, an open Critical or High case nobody has
+  // responded to yet, read once per change of the rows (not on every row render). The footer
+  // counts them, so the count is the bar's legend and always agrees with the bars drawn.
+  const rails = React.useMemo(() => {
+    const out = new Map<string, QueueRail>();
+    for (const item of visibleCases) {
+      const rail = queueRail(item);
+      if (rail) out.set(item.case_id, rail);
+    }
+    return out;
+  }, [visibleCases]);
+  const railSwatch: QueueRail = [...rails.values()].includes('critical') ? 'critical' : 'high';
   // Read over every loaded row (not only the rows the search being typed leaves), so the
   // numbers do not change form with each keystroke.
   const splitNumbers = React.useMemo(
@@ -2450,6 +2499,10 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
       // A modal dialog or palette owns the keyboard; the case's own side sheets (the
       // Summary's Decision record, the review, the facts sheet) do not (Round 17 review).
       if (blockingDialogOpen()) return;
+      // Round 21 (TOUR-D25): a key typed in a guided tour step belongs to the step, as in any
+      // dialog (only Alt+1 to Alt+6 and ], which the case handles, reach through). The
+      // attribute is `TOUR_STEP_ATTR`, written out so this chunk loads no tour chunk.
+      if (event.target instanceof Element && event.target.closest('[data-tour-step]')) return;
       // A key a control already handled (the strip's own arrows) is not a page shortcut.
       const handled = event.defaultPrevented;
       if (event.key === '/') {
@@ -2672,6 +2725,10 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
         review: offerReview && reviewSummary ? reviewSummary.pending : null,
       })
     : [];
+  // Round 21 (TOUR SPEC 5.8 item 4): the empty pane offers the triage tour until it is taken.
+  // With neither shortcuts nor the tour link the pane draws no action row at all.
+  const triageTour = useTourState('case-manager', currentUser);
+  const paneTourLink = triageTour !== 'taken' && tourAvailable('case-manager', hasPermission);
   const selectedRow = selectedCaseId ? rowsById.get(selectedCaseId) ?? null : null;
   const prefetched = selectedCaseId ? prefetchedRef.current.get(selectedCaseId) ?? null : null;
   const selectedCase =
@@ -2893,7 +2950,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                     {/* The scope names the list for assistive technology; the segmented
                         control shows it. */}
                     <h2 className="sr-only">{scopeHeading(scope, scope === 'review' ? review : null)}</h2>
-                    <div className="flex h-8 min-w-0 items-center gap-1.5" data-testid="case-queue-band-row">
+                    <div className="flex h-8 min-w-0 items-center gap-1.5" data-testid="case-queue-band-row" data-tour="cm.scopes">
                       <SegmentedControl<QueueScope>
                         aria-label="Case queue scope"
                         size="sm"
@@ -3050,6 +3107,8 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                                 ?
                               </kbd>
                             </DropdownMenuItem>
+                            {/* Round 21 (TOUR SPEC 5.8 item 4): the triage tour, after the shortcuts. */}
+                            <TourStart tour="case-manager" variant="menu-item" label={TOUR_COPY.takeTriage} />
                             {bandCompact ? (
                               <DropdownMenuItem onSelect={() => setAboutOpen(true)}>
                                 <HelpCircle aria-hidden />
@@ -3058,7 +3117,13 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                             ) : null}
                           </DropdownMenuContent>
                         </DropdownMenu>
-                        {bandCompact ? null : <HelpTip text={CASE_MANAGER_HELP} label="About Case Manager" />}
+                        {bandCompact ? null : (
+                          <HelpTip
+                            text={CASE_MANAGER_HELP}
+                            label="About Case Manager"
+                            footer={<TourStart tour="case-manager" variant="help-tip" label={TOUR_COPY.takeTriage} />}
+                          />
+                        )}
                       </div>
                     </div>
 
@@ -3274,7 +3339,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                                   aria-label={`More bulk actions for ${selectedCount} selected case${selectedCount === 1 ? '' : 's'}`}
                                 >
                                   {bulkBusy ? (
-                                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                                    <LoadingGlyph size="xs" className="size-3.5" />
                                   ) : (
                                     <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
                                   )}
@@ -3435,6 +3500,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                       </div>
                     ) : visibleCases.length === 0 ? (
                       <EmptyState
+                        data-tour="cm.queue-empty"
                         compact
                         icon={Inbox}
                         state={hasFilters ? 'no-results' : 'no-data'}
@@ -3501,6 +3567,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                                   revealCheckbox={revealCheckboxes}
                                   selectionDisabled={bulkBusy}
                                   splitNumber={splitNumbers}
+                                  rail={rails.get(item.case_id) ?? null}
                                   job={rowJob(item.case_id)}
                                   registerButton={registerButton}
                                   onOpen={() => selectCase(item.case_id)}
@@ -3540,6 +3607,24 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                         ) : (
                           summary
                         )}
+                        {rails.size > 0 ? (
+                          // Round 21 (review X3): the bar's legend, the count of the rows that
+                          // draw it beside a swatch of it, so its meaning is on the page. Short
+                          // words, so the footer keeps them at the queue's usual width; the
+                          // whole sentence is the title.
+                          <span
+                            data-testid="case-queue-rail-count"
+                            title={`${rails.size.toLocaleString()} open Critical or High ${rails.size === 1 ? 'case' : 'cases'} nobody has responded to yet, marked by the bar at the row's left edge`}
+                          >
+                            {' · '}
+                            <span
+                              aria-hidden
+                              data-testid="case-queue-rail-swatch"
+                              className={cn('mr-1 inline-block h-3 w-[3px] rounded-full align-[-2px]', QUEUE_RAIL_CLASS[railSwatch])}
+                            />
+                            {`${rails.size.toLocaleString()} awaiting response`}
+                          </span>
+                        ) : null}
                       </p>
                       {scope === 'review' ? (
                         <Button
@@ -3560,7 +3645,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                           disabled={loadingMore}
                           onClick={() => void fetchPage(rows.length, 'append')}
                         >
-                          {loadingMore ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+                          {loadingMore ? <LoadingGlyph size="xs" className="size-3.5" /> : null}
                           Load more
                         </Button>
                       ) : null}
@@ -3650,19 +3735,24 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                       title={NO_CASE_OPEN_TITLE}
                       description={NO_CASE_OPEN_DESCRIPTION}
                       action={
-                        emptyPaneShortcuts.length ? (
-                          <div className="flex flex-wrap justify-center gap-2" data-testid="case-manager-pane-shortcuts">
-                            {emptyPaneShortcuts.map((shortcut) => (
-                              <Button
-                                key={shortcut.kind}
-                                variant="outline"
-                                size="sm"
-                                data-shortcut={shortcut.kind}
-                                onClick={() => applyPaneShortcut(shortcut)}
-                              >
-                                {paneShortcutLabel(shortcut.kind, shortcut.count)}
-                              </Button>
-                            ))}
+                        emptyPaneShortcuts.length || paneTourLink ? (
+                          <div className="flex flex-col items-center gap-3" data-testid="case-manager-pane-actions">
+                            {emptyPaneShortcuts.length ? (
+                              <div className="flex flex-wrap justify-center gap-2" data-testid="case-manager-pane-shortcuts">
+                                {emptyPaneShortcuts.map((shortcut) => (
+                                  <Button
+                                    key={shortcut.kind}
+                                    variant="outline"
+                                    size="sm"
+                                    data-shortcut={shortcut.kind}
+                                    onClick={() => applyPaneShortcut(shortcut)}
+                                  >
+                                    {paneShortcutLabel(shortcut.kind, shortcut.count)}
+                                  </Button>
+                                ))}
+                              </div>
+                            ) : null}
+                            {paneTourLink ? <TriageTourLink /> : null}
                           </div>
                         ) : undefined
                       }
@@ -3853,6 +3943,15 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
               <DialogTitle>About Case Manager</DialogTitle>
               <DialogDescription>{CASE_MANAGER_HELP}</DialogDescription>
             </DialogHeader>
+            {/* Round 21 (TOUR SPEC 5.8 item 4): the dialog closes, then the tour starts. */}
+            <div className="flex justify-end">
+              <TourStart
+                tour="case-manager"
+                variant="button"
+                label={TOUR_COPY.takeTriage}
+                onBeforeStart={() => setAboutOpen(false)}
+              />
+            </div>
           </DialogContent>
         </Dialog>
       </PageContainer>

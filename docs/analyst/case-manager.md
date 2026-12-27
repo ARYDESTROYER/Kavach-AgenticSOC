@@ -172,7 +172,10 @@ case number shows its sequence only ("000046"), so the status keeps its whole wo
 full number is in the row's hover title and on the case header. The shorter form is used
 only when every case number in the queue starts the same way ("CASE-"); when your case
 number template puts a date after the sequence, or the numbers in the queue start
-differently, each row keeps its whole number. A small severity mark leads the row. For a
+differently, each row keeps its whole number. A coloured bar at a row's left edge marks a
+Critical or High case nobody has responded to yet; point at the severity word to read it.
+The list footer counts those rows beside a swatch of the bar, "14 awaiting response".
+A small severity mark leads the row. For a
 role that may do bulk work it turns into the row's checkbox when you point at or focus
 the row, and it stays a checkbox while any case is selected, while a bulk job runs, and
 on a touch screen. The runbook's progress is on the case's Response tab, and its next
@@ -262,7 +265,7 @@ while it runs.
   - the time cap;
   - what happens if you act now;
   - a link to its steps in the audit log.
-- While the run works, the AI verdict chip is dimmed: it is the previous verdict, and
+- While the run works, the AI verdict is dimmed: it is the previous verdict, and
   the running investigation replaces it. **Reinvestigate** in **Take action** is
   unavailable, with the reason "An AI investigation is already running."
 - In the queue, the row shows the same ring with **AI working** or **AI queued** at
@@ -461,7 +464,7 @@ Every record a case keeps can be reached from the case:
   AI verdict it graded and whether it came from the auto-close review. On an indicator,
   **Providers** lists each provider's answer and how the scores were combined.
 
-Each fact has one home. The header keeps the case's current values as chips (severity,
+Each fact has one home. The header keeps the case's current values (severity,
 risk, the AI verdict and confidence, the status or outcome, the owner and the SLA), and
 the Summary's Situation band draws the instrument behind them rather than repeating them:
 the confidence against the auto-close bar, what the risk is made of, and the SLA clock.
@@ -507,8 +510,7 @@ The **Response** tab opens with:
 
 - **The strip**: the runbook's title, its version, how and when it attached ("Matched
   automatically · 12:52 UTC", "Fallback", "Added by Asha Rao", "Suggested by the AI,
-  accepted by Asha Rao"), **Why attached** (the criteria that matched and how matching
-  works), **Add runbook**, and a menu with **Switch to version N** when a newer one is
+  accepted by Asha Rao"), **Why this runbook** (what chose it and how that works), **Add runbook**, and a menu with **Switch to version N** when a newer one is
   Published, **Export as Markdown**, **Open in the Runbooks library**, and **Abandon run**.
 - **The progress line**, for example "4 of 11 steps done · 1 not applicable · 5
   required open · 1 waiting", as the strip's last line (its own short line on a phone).
@@ -583,6 +585,14 @@ change." A step that changed since you opened it shows the latest version with "
 step changed since you opened it. Showing the latest."; what you typed stays in the
 field, and when someone else finished that step meanwhile, its row opens with your text
 and the note. In Demo Mode the tab works the same way on the Demo cases.
+
+In **Start runbook**, when no runbook is on the case yet, the best match is selected for you,
+or the fallback when there is no best match and the AI has not suggested a runbook. Once a
+runbook is on the case, nothing is selected for you, so choose one; when the best match is the
+runbook already on the case, the other matches are listed first. Search reads names, rules and
+techniques. People who manage or publish runbooks also see runbooks in trial with no published
+version, under **In trial (not published yet)**; those cannot be started until they are
+published.
 
 ## Single-case actions
 

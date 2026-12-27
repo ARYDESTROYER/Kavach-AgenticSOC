@@ -109,7 +109,9 @@ def _slow_for(es: InMemoryESClient, prefix: str, seconds: float, *, only_counts:
 # --------------------------------------------------------------------------- #
 # Audit: one row per source read, answered or not (LOGQ-SAFE-1 to 5, R2-2)
 # --------------------------------------------------------------------------- #
-async def test_a_fan_out_source_that_times_out_is_still_audited_with_its_query() -> None:
+async def test_a_fan_out_source_that_times_out_is_still_audited_with_its_query(
+    earlier_heap_frozen,
+) -> None:
     es = InMemoryESClient()
     es.add_log("alpha-1", _doc(5, source={"ip": IP}), doc_id="a1")
     es.add_log("beta-1", _doc(7, destination={"ip": IP}, source={"ip": "10.0.0.2"}), doc_id="b1")
@@ -191,7 +193,7 @@ async def test_log_fields_audits_the_field_capabilities_and_the_counted_fields()
     assert text.startswith("GET all-logs-*/_field_caps") and "last 7 days" in text and "source.ip" in text
 
 
-async def test_a_wide_fan_out_writes_one_row_per_source() -> None:
+async def test_a_wide_fan_out_writes_one_row_per_source(earlier_heap_frozen) -> None:
     es = InMemoryESClient()
     ids = [f"s{n:02d}" for n in range(20)]
     for sid in ids:
@@ -282,7 +284,7 @@ async def test_a_busy_address_answers_a_lower_bound_inside_the_lookup_time() -> 
     assert RECOUNT_UNFINISHED in out.observation["notes"]
 
 
-async def test_a_busy_address_in_a_fan_out_keeps_every_source() -> None:
+async def test_a_busy_address_in_a_fan_out_keeps_every_source(earlier_heap_frozen) -> None:
     es = InMemoryESClient()
     es.add_log("alpha-1", _doc(5, source={"ip": IP}), doc_id="a1")
     es.add_log("beta-1", _doc(7, destination={"ip": IP}, source={"ip": "10.0.0.2"}), doc_id="b1")

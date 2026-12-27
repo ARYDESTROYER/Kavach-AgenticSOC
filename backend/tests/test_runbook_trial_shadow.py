@@ -54,6 +54,7 @@ from app.models import (
 from app.utils import iso_now
 
 from tests.replay_support import make_cluster
+from tests.test_round21_selection_contract import scored_available  # noqa: F401 (fixture)
 
 TRIAL_TITLE = "Trial brute force guidance"
 
@@ -422,8 +423,14 @@ async def test_a_lower_ranked_trial_samples_a_case_the_first_trial_skipped(app_s
     """Review finding: a later trial loses the case only to a trial that sampled it, not
     to one that skipped it (here at its own daily cap)."""
     await _settled(app_state)
-    first = await _trial(app_state, runbook_id="op-trial-a", started_at="2026-11-01T00:00:00Z")
-    second = await _trial(app_state, runbook_id="op-trial-b", started_at="2026-11-02T00:00:00Z")
+    # Ruling I46: the two trials start a day apart (the earlier ranks first), counted back from
+    # now. Fixed dates ran into the trials' 90-day limit (``max_days``), which ended sampling
+    # from 30 January 2027 and failed this case.
+    now = datetime.now(timezone.utc)
+    first = await _trial(app_state, runbook_id="op-trial-a",
+                         started_at=(now - timedelta(days=2)).isoformat().replace("+00:00", "Z"))
+    second = await _trial(app_state, runbook_id="op-trial-b",
+                          started_at=(now - timedelta(days=1)).isoformat().replace("+00:00", "Z"))
     day = SH._day(SH._now(), app_state.prefs)
 
     def full(doc):
@@ -747,7 +754,7 @@ async def test_a_case_waiting_when_demo_mode_turns_on_is_excluded_not_left_pendi
     await _settled(app_state)
     meta = await _trial(app_state)
     service = app_state.real_trial_shadows
-    await service._run_lock.acquire()  # a separate investigation is already running
+    await asyncio.wait_for(service._run_lock.acquire(), timeout=10)  # a separate investigation is already running
     try:
         await _investigate(app_state, ip="203.0.113.95")
         for _ in range(200):
@@ -1045,3 +1052,37 @@ async def test_a_reading_is_not_stored_from_a_failed_case_read(app_state, monkey
     assert record.shadow.status == "ok"
     current = await app_state.real_runbook_trials.current(meta.runbook_id)
     assert (current.last_paired, current.last_reading) == (0, None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("scored_available")
+async def test_the_population_reads_the_facts_the_live_selection_read(app_state, monkeypatch):
+    """Under a method other than Rules the trial population is decided on the facts the live
+    selection read: the live case's selection facts (the stored ones when the cluster had no
+    member events), never a fresh extraction from an empty cluster (review RBS-A8)."""
+    from dataclasses import replace
+
+    from app.engine import runbook_select as RS
+    from app.models import CaseSelectionFacts, RecordedAiChoice
+
+    snap = (await _snapshots(app_state, ["198.51.100.61"]))[0]
+    scored = app_state.prefs.model_copy(update={"runbooks": app_state.prefs.runbooks.model_copy(update={
+        "selection": app_state.prefs.runbooks.selection.model_copy(update={"mode": "scored"})})})
+    stored = CaseSelectionFacts(recorded_at="2026-12-23T00:00:00Z", rule_names=["Kerberos golden ticket"],
+                                source_techniques=["T1558"],
+                                ai_choice=RecordedAiChoice(runbook_id="x", confidence="high"))
+    live_case = snap.live_case.model_copy(update={"selection_facts": stored})
+    emptied = snap.cluster.model_copy(update={"member_events": []}) if hasattr(snap.cluster, "model_copy") else snap.cluster
+    snapshot = replace(snap, prefs=scored, live_case=live_case, cluster=emptied)
+    seen: list[Any] = []
+    real = RS.selection_input_from_cluster
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        seen.append(kwargs.get("selection_facts"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(RS, "selection_input_from_cluster", spy)
+    await app_state._real_pipeline.trial_shadow._candidates([], snapshot)  # noqa: SLF001
+    assert len(seen) == 1 and seen[0] is not None
+    assert seen[0].rule_names == ["Kerberos golden ticket"] and seen[0].source_techniques == ["T1558"]
+    assert seen[0].ai_choice is None

@@ -1,8 +1,9 @@
 """HTTP-based notification channels (F5) — over the repo's existing ``httpx``.
 
 Channels: ``webhook`` (generic JSON POST), ``slack`` (Incoming Webhook),
-``teams`` (Incoming Webhook / MessageCard), ``pagerduty`` (Events API v2),
-``telegram`` (Bot ``sendMessage``). All POST over the ``httpx`` async client the
+``teams`` (a Teams Workflows webhook: an Adaptive Card when the channel's config says
+``payload_format: "adaptive_card"``, else the older MessageCard; Round 21 KGD-D9),
+``pagerduty`` (Events API v2), ``telegram`` (Bot ``sendMessage``). All POST over the ``httpx`` async client the
 repo already ships (ZERO new deps). The destination URL / API key / bot token is
 the per-channel SECRET resolved at send time (#10) — never persisted, never echoed.
 
@@ -126,16 +127,26 @@ class SlackChannel(_HttpChannel):
 
 @register_channel
 class TeamsChannel(_HttpChannel):
-    """Microsoft Teams Incoming Webhook — a legacy MessageCard (broadly supported)."""
+    """Microsoft Teams webhook.
+
+    Round 21 (KGD-D9): Microsoft retired the Office 365 connector webhooks in May 2026; a
+    Teams Workflows webhook accepts both an Adaptive Card and the older MessageCard. The
+    channel config's ``payload_format`` picks the body: exactly ``"adaptive_card"`` sends an
+    Adaptive Card 1.4 with the same subject, facts and text; any other value, or none, sends
+    the MessageCard byte for byte as before. Both carry the same ``text_safe`` strings, and
+    Teams renders a Markdown subset in both (KGD-D26)."""
 
     type = "teams"
 
+    _FACTS = (("Severity", "severity"), ("Risk", "risk_score"), ("Verdict", "verdict"),
+              ("Status", "status"), ("Entity", "entity"))
+
     async def send(self, event: NotificationEvent) -> SendResult:
         meta = event.meta or {}
+        if self._config.get("payload_format") == "adaptive_card":
+            return await self._post(self._url(), json=self._adaptive_card(event, meta))
         facts = []
-        for label, key in (("Severity", "severity"), ("Risk", "risk_score"),
-                            ("Verdict", "verdict"), ("Status", "status"),
-                            ("Entity", "entity")):
+        for label, key in self._FACTS:
             val = meta.get(key)
             if val not in (None, ""):
                 facts.append({"name": label, "value": str(val)})
@@ -148,6 +159,37 @@ class TeamsChannel(_HttpChannel):
             "sections": [{"facts": facts, "text": event.text[:4000]}],
         }
         return await self._post(self._url(), json=payload)
+
+    @classmethod
+    def _adaptive_card(cls, event: NotificationEvent, meta: dict[str, Any]) -> dict[str, Any]:
+        """The Adaptive Card body (KGD-D9): the subject cut at 300, the same five facts in
+        the same order with the same empty-value rule, then the text cut at 4,000."""
+        facts = [
+            {"title": label, "value": str(meta.get(key))}
+            for label, key in cls._FACTS
+            if meta.get(key) not in (None, "")
+        ]
+        body: list[dict[str, Any]] = [
+            {"type": "TextBlock", "text": event.subject[:300], "weight": "Bolder",
+             "size": "Medium", "wrap": True},
+        ]
+        if facts:
+            body.append({"type": "FactSet", "facts": facts})
+        if event.text:
+            body.append({"type": "TextBlock", "text": event.text[:4000], "wrap": True})
+        return {
+            "type": "message",
+            "attachments": [{
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "contentUrl": None,
+                "content": {
+                    "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                    "type": "AdaptiveCard",
+                    "version": "1.4",
+                    "body": body,
+                },
+            }],
+        }
 
 
 @register_channel

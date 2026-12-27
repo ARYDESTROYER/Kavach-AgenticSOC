@@ -25,7 +25,8 @@
  * call RUNS (enforced in the gateway, which fails to NEEDS_HUMAN).
  */
 import * as React from 'react';
-import { Loader2, Server, Save, Plus, Trash2, Radar } from 'lucide-react';
+import { Server, Save, Plus, Trash2, Radar } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 import { ApiError } from '@/lib/api';
 import { DASH, fmtMoney } from '@/lib/format';
@@ -79,6 +80,8 @@ import {
   type ModelTestResult,
   type CostEstimateResult,
 } from './Models.api';
+import { PageBodyFrame } from '@/soc/components/PageBodyFrame';
+import { LoadingBar } from '@/design-system/loading-bar';
 
 /** The page help: what the page holds (the description that used to sit under the title). */
 const PAGE_HELP =
@@ -95,6 +98,9 @@ const TAB_BODY = 'mt-6 flex flex-col gap-4 xl:gap-5 3xl:gap-6';
 
 /** The page's three tabs, in order. */
 export type ModelsTab = 'catalog' | 'cost' | 'providers';
+
+/** The catalogue strip's tiles, in order: the loaded strip and its first-load frame (Round 21, UIL 6.6). */
+export const MODELS_TILES = ['Models', 'Verified pricing', 'Assigned', 'Overrides'] as const;
 
 /**
  * The tab a route names (`navigate('models', { tab: 'cost' })`, as Settings' Event routing
@@ -238,13 +244,42 @@ export function ModelsInner({ tab }: { tab?: string } = {}) {
       />
 
       {loading && !catalog ? (
-        <LoadingState
-          layout="page"
-          shape="rows"
-          shapeRows={4}
-          label="Loading model catalog"
-          description="Preparing model routing, pricing, and provider status."
-        />
+        // The header and the tab list as loaded, on the tab the page will open, then that
+        // tab's own frame (Round 21, UIL 7.1, L2): never a page ring inside the page.
+        <>
+          <Tabs value={view}>
+            <TabsList variant="underline">
+              <TabsTrigger value="catalog" disabled={view !== 'catalog'}>
+                Catalog
+              </TabsTrigger>
+              <TabsTrigger value="cost" disabled={view !== 'cost'}>
+                Cost &amp; budget
+              </TabsTrigger>
+              <TabsTrigger value="providers" disabled={view !== 'providers'}>
+                Providers
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <div className={TAB_BODY}>
+            {view === 'catalog' ? (
+              <PageBodyFrame
+                page="models"
+                label="Loading the model catalogue"
+                tiles={MODELS_TILES}
+                stripLabel="Model summary"
+                panels={['rows']}
+                rows={10}
+              />
+            ) : (
+              <PageBodyFrame
+                page="models"
+                label={view === 'cost' ? 'Loading cost and budget' : 'Loading providers'}
+                panels={view === 'cost' ? ['rows', 'rows'] : ['list']}
+                rows={5}
+              />
+            )}
+          </div>
+        </>
       ) : error && !catalog ? (
         <LoadError error={error} title="Could not load models" onRetry={() => void load()} />
       ) : (
@@ -261,10 +296,10 @@ export function ModelsInner({ tab }: { tab?: string } = {}) {
           {/* The summary belongs to the catalog it counts (Round 19 UIX 5.10, sweep 21):
               under the tabs, as on Metrics and Auto-tuning. */}
           <KpiStrip label="Model summary" density={stripDensity} data-testid="models-summary">
-            <KpiTile label="Models" value={models.length} context="in the catalog" />
-            <KpiTile label="Verified pricing" value={exactCount} context="exact rates" />
-            <KpiTile label="Assigned" value={assignedCount} context="to a role" />
-            <KpiTile label="Overrides" value={overrideCount} context="operator prices" />
+            <KpiTile label={MODELS_TILES[0]} value={models.length} context="in the catalog" />
+            <KpiTile label={MODELS_TILES[1]} value={exactCount} context="exact rates" />
+            <KpiTile label={MODELS_TILES[2]} value={assignedCount} context="to a role" />
+            <KpiTile label={MODELS_TILES[3]} value={overrideCount} context="operator prices" />
           </KpiStrip>
           <LocalModelsPanel
             rows={localModels}
@@ -456,7 +491,7 @@ function LocalModelsPanel({
                 title="Remove local model"
               >
                 {removingId === r.id ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  <LoadingGlyph size="xs" />
                 ) : (
                   <Trash2 className="h-4 w-4" aria-hidden />
                 )}
@@ -578,7 +613,7 @@ function AddLocalModelDialog({
                 title="Reach the endpoint and list its models (not metered)"
               >
                 {fetching ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  <LoadingGlyph size="xs" />
                 ) : (
                   <Radar className="h-4 w-4" aria-hidden />
                 )}
@@ -677,7 +712,7 @@ function AddLocalModelDialog({
           </Button>
           <Button onClick={() => void save()} disabled={busy || !canSave}>
             {busy ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              <LoadingGlyph size="xs" />
             ) : (
               <Save className="h-4 w-4" aria-hidden />
             )}
@@ -786,7 +821,7 @@ function PriceOverrideDialog({
             Cancel
           </Button>
           <Button onClick={() => void save()} disabled={busy}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}
+            {busy ? <LoadingGlyph size="xs" /> : <Save className="h-4 w-4" aria-hidden />}
             Save
           </Button>
         </DialogFooter>
@@ -966,7 +1001,7 @@ function TestCallDialog({
             Close
           </Button>
           <Button onClick={() => void run()} disabled={busy}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+            {busy ? <LoadingGlyph size="xs" /> : null}
             Send test
           </Button>
         </DialogFooter>
@@ -1049,7 +1084,7 @@ function CostEstimator({ models }: { models: ModelCatalogRow[] }) {
           {/* Estimating is a pre-flight arithmetic call — it neither mutates state nor
               hits the cost ledger — so it is NOT gated on models:manage (only busy). */}
           <Button onClick={() => void run()} disabled={busy} className="w-full">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+            {busy ? <LoadingGlyph size="xs" /> : null}
             Estimate
           </Button>
         </div>
@@ -1122,8 +1157,11 @@ function ProvidersGrid({
       title="Providers"
       count={`${configured.toLocaleString()} of ${rows.length.toLocaleString()} configured`}
       padding="none"
+      className="relative"
       data-testid="providers-panel"
     >
+      {/* A reload with providers on screen (Round 21, UIL 7.7): a slim bar at the top edge. */}
+      <LoadingBar active={Boolean(loading)} size="sm" label="Loading providers" className="absolute inset-x-0 top-0 z-10 rounded-none" />
       <ul className="divide-y divide-border/70 border-t border-border/70" aria-label="Model providers">
         {rows.map((p) => (
           <li key={p.name} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 xl:px-5 3xl:px-6">

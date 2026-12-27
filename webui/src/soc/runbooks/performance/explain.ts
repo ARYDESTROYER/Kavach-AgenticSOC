@@ -109,17 +109,32 @@ export function explainRunCount(row: RunbookPerformanceVersionRow, key: keyof ty
   });
 }
 
-const ATTACH_WORDS = { rule: 'a rule match', fallback: 'the fallback', person: 'a person', suggestion: 'a suggestion' } as const;
+// Round 21 (R21-RBS 8.5): an automatic run is chosen by the selection method in force, not
+// only by a rule match, and some are attached for people only.
+const ATTACH_WORDS = {
+  rule: 'an automatic match by the selection method',
+  fallback: 'the fallback',
+  person: 'a person',
+  suggestion: 'a suggestion',
+} as const;
 
-export function explainAttached(key: keyof typeof ATTACH_WORDS, n: number, partial: boolean): Explanation {
+export function explainAttached(key: keyof typeof ATTACH_WORDS, n: number, partial: boolean, peopleOnly = 0): Explanation {
+  const people = key === 'rule' && peopleOnly > 0;
   return fig({
     metric: `runbook_attached_${key}`,
     title: 'How runs were attached',
     value: n,
-    summary: `${plural(n, 'run')} ${n === 1 ? 'was' : 'were'} attached by ${ATTACH_WORDS[key]}.`,
+    summary: `${plural(n, 'run')} ${n === 1 ? 'was' : 'were'} attached by ${ATTACH_WORDS[key]}.${
+      people ? ` ${peopleOnly.toLocaleString()} of them ${peopleOnly === 1 ? 'was' : 'were'} attached for people only.` : ''
+    }`,
     formula: 'counts',
-    inputs: [['Runs', n, 'Run ledger']],
-    caveats: caveat(partial),
+    inputs: people
+      ? [
+          ['Runs', n, 'Run ledger'],
+          ['For people only', peopleOnly, 'Run ledger'],
+        ]
+      : [['Runs', n, 'Run ledger']],
+    caveats: caveat(partial, people ? ['A run attached for people only is a checklist for people; it never guided the agent.'] : []),
   });
 }
 

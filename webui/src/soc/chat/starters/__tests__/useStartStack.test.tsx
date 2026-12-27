@@ -89,14 +89,14 @@ describe('useStartStack in the hero split (A37)', () => {
   it('takes a hidden card\'s clause off the catch-up line in the head, and Undo puts both back', async () => {
     const user = userEvent.setup();
     render(<Hero info={makeInfo({ catch_up: CATCH_UP })} />);
-    const LINE = 'Since 09:12: 5 new cases (2 critical) and Wazuh quiet for 3 hours.';
+    const LINE = 'Since 09:12 (Europe/London): 5 new cases (2 critical) and Wazuh quiet for 3 hours.';
     expect(screen.getByTestId('catch-up-line')).toHaveTextContent(LINE);
     // The line sits in the head, above the composer.
     expect(within(screen.getByTestId('chat-start-head')).getByTestId('catch-up-line')).toBeInTheDocument();
     const before = cards().map((b) => b.dataset.starter);
     act(() => cards()[1].focus());
     await user.keyboard('{Delete}');
-    expect(screen.getByTestId('catch-up-line')).toHaveTextContent('Since 09:12: Wazuh quiet for 3 hours.');
+    expect(screen.getByTestId('catch-up-line')).toHaveTextContent('Since 09:12 (Europe/London): Wazuh quiet for 3 hours.');
     act(() => (toastMock.mock.calls[0][1] as { action: { onClick: () => void } }).action.onClick());
     expect(screen.getByTestId('catch-up-line')).toHaveTextContent(LINE);
     expect(cards().map((b) => b.dataset.starter)).toEqual(before);

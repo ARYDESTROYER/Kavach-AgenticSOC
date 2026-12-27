@@ -271,6 +271,27 @@ async def build_demo_event_activity(
             retrieval_history_status="available",
             retrieval_observation_status="not_measured",
             tags=["demo"],
+            # Round 21 (R21-RBS, RBS-D6): the selection facts of its member events, as the
+            # pipeline records them on an Event activity case it registers.
+            selection_facts=_selection_facts(cluster, members, created),
         )
         out.append(case)
     return out
+
+
+def _selection_facts(cluster: Any, members: list[Any], recorded_at: str) -> Any:
+    """The selection facts of an Event activity case's member events (Round 21, R21-RBS), or an
+    empty recorded object when they cannot be read, never ``None``."""
+    from ..models import CaseSelectionFacts
+    from .runbook_select import extract_selection_facts
+
+    try:
+        try:
+            primary = cluster.primary_rule()
+        except Exception:  # noqa: BLE001 - a malformed cluster has no primary rule
+            primary = None
+        values = [*(cluster.rule_values or []), *([primary] if primary else [])]
+        return extract_selection_facts(members, rule_values=values, recorded_at=recorded_at)
+    except Exception as exc:  # noqa: BLE001 - facts never block the Demo seed
+        logger.warning("Demo event activity selection facts not extracted: %s", exc)
+        return CaseSelectionFacts(recorded_at=recorded_at)

@@ -159,5 +159,16 @@
       { "clock": "response", "priority": "P1", "target_minutes": 15, "elapsed_minutes": 14, "responded": true, "state": "ok" },
       { "clock": "response", "priority": "P1", "target_minutes": 15, "elapsed_minutes": 20, "responded": true, "state": "breached" }
     ]
+  },
+  "selection": {
+    "rule": "Weighted score: each factor's weight is rounded to 4 decimals half up, round4(x) = floor(x * 10000 + 0.5) / 10000, and the score is round4 of the sum of the rounded weights",
+    "decimals": 4,
+    "vectors": [
+      { "name": "Brute force on a source technique", "raw": [0.4, 0.08, 0.025], "weights": [0.4, 0.08, 0.025], "score": 0.505 },
+      { "name": "Exact match on a shared rule", "raw": [0.6, 0.4, 0.4, 0.041], "weights": [0.6, 0.4, 0.4, 0.041], "score": 1.441 },
+      { "name": "Parent technique and an odd priority", "raw": [0.36000000000000004, 0.0255], "weights": [0.36, 0.0255], "score": 0.3855 },
+      { "name": "A tactic and a half at the fourth decimal", "raw": [0.12, 5e-05], "weights": [0.12, 0.0001], "score": 0.1201 },
+      { "name": "Family from the source", "raw": [0.27999999999999997, 0.08, 0.0495], "weights": [0.28, 0.08, 0.0495], "score": 0.4095 }
+    ]
   }
 }

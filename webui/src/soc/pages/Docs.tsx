@@ -39,6 +39,7 @@ import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { Panel } from '@/design-system';
 import { PANEL_LINK_CLASS } from '@/design-system/panel-link';
+import { ToursPanel } from '@/soc/tours/ToursPanel';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 
@@ -442,6 +443,9 @@ export default function Docs({
           these guides still match the installed Console bundle.
         </p>
       ) : null}
+
+      {/* Round 21 (TOUR SPEC 5.8 item 1): the guided tours, above the guides. */}
+      <ToursPanel />
 
       <Panel
         title="Find guidance"

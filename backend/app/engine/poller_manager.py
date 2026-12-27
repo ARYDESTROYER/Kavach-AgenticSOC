@@ -46,6 +46,7 @@ from ..connectors.base import PullConnector
 from ..constants import IngestMode
 from ..engine.poller import Poller
 from ..engine.ingest import InvestigationBudget
+from . import fail_open
 from ..utils import iso_now
 
 logger = logging.getLogger("tlsoc.engine.poller_manager")
@@ -256,7 +257,11 @@ class PollerManager:
         if live is None:
             live = getattr(getattr(self, "_primary", None), "_event_funnel", None)
         self._event_funnel = live
-        # Close previously-owned non-primary clients.
+        # Close previously-owned non-primary clients. Round 21 (review FIX-R2): the held-back
+        # counts in flight are cancelled first, so none fails on a closed client.
+        from ..connectors import future_dated
+
+        future_dated.cancel()
         self._close_owned()
         self._primary = self._build_primary()
         self._children = []
@@ -647,6 +652,8 @@ class PollerManager:
                 limit=min(DRAIN_PAGE_MAX, max(50, 2 * left)),
             )
         except Exception as exc:  # noqa: BLE001 - the second pass never blocks a tick
+            # Round 21 (FIX-D2): the failure keeps its behaviour and is counted for Health.
+            fail_open.note("event_drain_read")
             logger.warning("Event-born deferred queue read failed: %s", exc)
             return 0
         drained = 0
@@ -696,6 +703,10 @@ class PollerManager:
             except (asyncio.CancelledError, Exception):  # noqa: BLE001
                 pass
             self._task = None
+        # Round 21 (review FIX-R2): no held-back count outlives the poller or fails on a closed client.
+        from ..connectors import future_dated
+
+        await future_dated.cancel_and_wait()
         self._close_owned()
 
 

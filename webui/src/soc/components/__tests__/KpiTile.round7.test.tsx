@@ -6,6 +6,7 @@
 import { beforeAll, describe, it, expect } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { KpiTile } from '../KpiTile';
+import { warmKpiSparkline } from './kpi-chunks';
 
 /**
  * The rolling numeral has two renderers: the CSS `<CountUp>` (`data-testid="count-up"`)
@@ -26,6 +27,9 @@ describe('KpiTile round-7 props', () => {
   // second on a busy machine).
   beforeAll(async () => {
     await import('../motion/AnimatedNumber');
+    // I35: the sparkline is a lazy chunk too, and its cases end as soon as they render, so it is
+    // resolved here; no case's tile then suspends on it.
+    await warmKpiSparkline();
   });
 
   it('countTo renders a rolling numeral (static first mount = the target), overriding `value`', async () => {

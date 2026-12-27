@@ -8,7 +8,7 @@
  *   shows the load error and the Health status panel, without the rail and without a hook
  *   error; any other section keeps the load error with an "Open Health" line.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const { readMock, settingsMock, grants } = vi.hoisted(() => ({
@@ -74,6 +74,14 @@ function renderSettings(hash: string) {
 }
 
 const PREFS = { sources: [], setup_complete: true, polling_enabled: false } as unknown;
+
+// I43 (NP-FLAKE-V2-1): the Health page is a lazy chunk of the section (`settings/health.tsx`),
+// and it draws the verdict only once its groups, a second chunk, have loaded too. Load both once
+// before the file, so a case's one second wait for the verdict never covers their first, cold
+// load, which a loaded machine stretched past that second.
+beforeAll(async () => {
+  await Promise.all([import('@/soc/health/HealthSection'), import('@/soc/health/HealthGroups')]);
+});
 
 beforeEach(() => {
   grants.current = null;

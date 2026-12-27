@@ -488,7 +488,7 @@ describe('Composer — prompt library', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: /Prompt library/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Prompt library' });
     const starters = within(dialog).getByRole('region', { name: 'Starter prompts' });
-    expect(starters).toHaveTextContent('Loading starter prompts…');
+    expect(within(starters).getByRole('status', { name: 'Loading starter prompts' })).toBeInTheDocument();
     expect(starters).not.toHaveTextContent('No starter prompts are available to you.');
     rerender(<Harness spies={spies} context={null} contextError="Could not load." />);
     expect(within(dialog).getByRole('region', { name: 'Starter prompts' })).toHaveTextContent('Starter prompts could not be loaded.');

@@ -30,7 +30,8 @@
  * text keeps full contrast.
  */
 import * as React from 'react';
-import { Save, Loader2, ShieldAlert, Info } from 'lucide-react';
+import { Save, ShieldAlert, Info } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import { api, ApiError } from '@/lib/api';
@@ -647,7 +648,7 @@ export function SessionPolicyEditor({
       {!controlled ? (
         <div className="flex justify-end">
           <Button size="sm" onClick={() => void save()} disabled={saving}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}
+            {saving ? <LoadingGlyph size="xs" /> : <Save className="h-4 w-4" aria-hidden />}
             Save session policy
           </Button>
         </div>

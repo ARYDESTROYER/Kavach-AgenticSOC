@@ -17,7 +17,7 @@
  *  - "Add to case" (human-confirmed preview, the analyst's own comment, mentions defanged);
  *  - long answers (contents for ≥ 4 headings, Jump to end) and Ctrl/⌘+Shift+C.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
@@ -79,6 +79,7 @@ import { resetZeroChipCacheForTests } from '../ZeroResultChips';
 import { NEEDS_INPUT_ANNOUNCEMENT, useTurnAnnouncer } from '../useTurnAnnouncer';
 import type { ChatAssistantItem } from '../../useChatEngine';
 import { assistantItem, response, runningItem, step, stubEngine, userItem } from './fixtures';
+import { layerReady } from '@/test/radix-layer';
 
 const CONV = 'conv-1';
 
@@ -147,6 +148,19 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+// I43: the step inspector, the Add to case dialog, an answer's blocks, each block's card and its
+// times are lazy chunks. Load them once before the file, so a case's one second wait for any of
+// them never covers its first, cold load.
+beforeAll(async () => {
+  await Promise.all([
+    import('@/soc/chat/message/StepInspector'),
+    import('@/soc/chat/message/AddToCaseDialog'),
+    import('@/soc/chat/blocks/AnswerBlocks'),
+    import('@/soc/chat/blocks/BlockCard'),
+    import('@/soc/components/TimeText'),
+  ]);
 });
 
 describe('clarify', () => {
@@ -428,7 +442,9 @@ describe('step inspector', () => {
     await user.click(screen.getByTestId('process-lead'));
     const inspect = screen.getByRole('button', { name: 'Inspect step 2: Counted cases' });
     await user.click(inspect);
-    const sheet = await screen.findByTestId('step-inspector');
+    // I52: the inspector is a lazy chunk that draws outside act; a click inside it waits until
+    // it is the top layer (before that it inherits the page's pointer-events none).
+    const sheet = await layerReady(await screen.findByTestId('step-inspector'));
     expect(within(sheet).getByText('Step 2: Counted cases')).toBeInTheDocument();
     expect(within(sheet).getByText('brute force')).toBeInTheDocument();
     expect(within(sheet).getByText('untrusted')).toBeInTheDocument();
@@ -843,7 +859,9 @@ describe('add to case', () => {
     const user = userEvent.setup();
     renderMessage({ item: assistantItem({ response: response({ answer: 'Ask @soc-lead about **10.0.0.5**.' }) }) });
     const open = await openAddToCase(user);
-    const dialog = await screen.findByRole('dialog', { name: 'Add this answer to a case' });
+    // I52: Add to case is a lazy chunk that draws outside act; a click inside it waits until it
+    // is the top layer.
+    const dialog = await layerReady(await screen.findByRole('dialog', { name: 'Add this answer to a case' }));
     const preview = within(dialog).getByTestId('add-to-case-preview');
     expect(preview).toHaveTextContent('Question: How many critical false positives this week?');
     // Plain text, as the case thread shows a human comment: no Markdown syntax.

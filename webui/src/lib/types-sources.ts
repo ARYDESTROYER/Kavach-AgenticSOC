@@ -6,6 +6,8 @@
  * Types only: nothing here reaches the entry chunk.
  */
 
+import type { LogLevel } from './types-logs';
+
 export type SourceTestStatus = 'pass' | 'warn' | 'fail' | 'not_permitted' | 'skipped' | 'info';
 export type SourceTestGroup = 'connection' | 'identity' | 'indices' | 'data' | 'preview' | 'receiver';
 export type SourceTestOverall = 'ready' | 'warnings' | 'problems' | 'incomplete';
@@ -152,7 +154,12 @@ export interface ReceiverParseRequest {
   config?: Record<string, unknown>;
   payload: string;
   content_type?: string | null;
+  /** Round 21 (SRC-D21): the draft's severity ladder maximum; send only to a server whose manifests carry `presets`. */
+  severity_scale_max?: number | null;
 }
+
+/** Round 21 (SRC SPEC 4.2): where a parsed event's time came from. */
+export type ParseTimeSource = 'record' | 'message' | 'transport' | 'received';
 
 export interface ReceiverParsedEvent {
   ocsf: {
@@ -167,6 +174,10 @@ export interface ReceiverParsedEvent {
   };
   filled: string[];
   unmapped_keys: string[];
+  /** Round 21: absent on an older server. */
+  time_source?: ParseTimeSource;
+  /** Integration ruling I1: the band Logs and Case Manager show, from the stored score; absent on an older server. */
+  level?: LogLevel;
 }
 
 export interface ReceiverParseResult {
@@ -238,6 +249,13 @@ export interface SourceInsights {
     cursor_key: string | null;
     cursor_millis: number | null;
     lag_seconds: number | null;
+    /** Round 21 (FIX-D6): the feed's last held-back count in this process (events dated more
+     * than a minute after a poll's bound); `null` when not counted since the backend started,
+     * for an IGNORE row and on Demo rows. Absent from an older server. */
+    held_back?: { count: number; at_least: boolean; latest_at: string | null; checked_at: string } | null;
+    /** Round 21 (FIX-D5): how far the stored read position is ahead of now, in seconds, when
+     * more than a minute; else `null`. Absent from an older server. */
+    cursor_ahead_seconds?: number | null;
   }[];
   last_test: {
     finished_at: string;

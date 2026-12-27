@@ -52,6 +52,8 @@ export const GROUP_CHECKS: Record<SourceTestGroup, { id: string; title: string }
   ],
   data: [
     { id: 'C8', title: 'Freshness' },
+    // Round 21 (FIX-D19): reserved right after C8, so the group's height holds while it runs.
+    { id: 'C24', title: 'Future-dated events' },
     { id: 'C9', title: 'Ingestion lag' },
     { id: 'C10', title: 'Volume' },
     { id: 'C14', title: 'Alerts versus events' },

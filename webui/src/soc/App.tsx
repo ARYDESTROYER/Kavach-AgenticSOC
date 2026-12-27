@@ -26,7 +26,6 @@ import { RouterProvider, useRoute } from './router';
 import { AppShell } from './AppShell';
 import { ErrorBoundary } from './ErrorBoundary';
 import { renderRoute } from './registry';
-import { navLabel } from './nav';
 
 // Login + the first-run Wizard stay EAGER — they own first paint (the login gate
 // and the OOBE flow), so we don't want a chunk fetch in front of them. Neither pulls
@@ -34,9 +33,9 @@ import { navLabel } from './nav';
 import Login from './pages/Login';
 import Wizard from './pages/Wizard';
 import { ReauthDialog } from './components/ReauthDialog';
-import { WHATS_NEW_LATEST, WhatsNewGate } from './whats-new/WhatsNewGate';
+import { WHATS_NEW_LATEST, OnboardingGate } from './whats-new/WhatsNewGate';
 import { ConfirmProvider } from './components/ConfirmDialog';
-import { PageSkeleton } from './components/PageSkeleton';
+import { markRouteStart, PageSkeleton } from './components/PageSkeleton';
 
 /** The boot spinner's label, while the session or the setup state is read. */
 const BOOT_LABEL = 'Starting console…';
@@ -45,13 +44,15 @@ const BOOT_LABEL = 'Starting console…';
 // (`login-delayed-reveal`, theme.css), so a fast load goes from the sign-in page to the
 // shell without a spinner flash. The sign-in page paints the identity canvas
 // (`.login-auth-canvas`), so the spinner sits on that canvas, painted at once (only the
-// spinner waits): a boot that ends on the sign-in page never changes colour.
+// spinner waits): a boot that ends on the sign-in page never changes colour. It keeps its
+// own reveal (`reveal={false}`, Round 21 UIL 7.8): the shared 200ms one never reaches it.
 const CenterSpinner: React.FC<{ label: string }> = ({ label }) => (
   <div className="login-auth-canvas min-h-dvh">
     <LoadingState
       label={label}
       description="Preparing your secure workspace."
       layout="page"
+      reveal={false}
       className="login-delayed-reveal min-h-dvh"
     />
   </div>
@@ -204,6 +205,10 @@ const Boot: React.FC = () => {
   }
 
   const showUser = Boolean(authEnabled && isAuthenticated && username);
+  // Round 21 (UIL-D6): the navigation's wait opens when the shell shows the page, after the
+  // boot, sign-in, setup and wizard branches, so the first page after sign-in opens its own.
+  // Idempotent per navigation key (the page and its route options).
+  markRouteStart(page, opts);
   return (
     <>
       <AppShell
@@ -214,18 +219,19 @@ const Boot: React.FC = () => {
       >
         <ErrorBoundary resetKey={page}>
           {/* Single Suspense boundary covers every lazily-loaded page chunk; the
-              fallback mirrors the page chrome so navigation never white-screens.
-              Keyed by `page` so each route shows its own fresh fallback. The route
-              table (soc/registry.ts) maps the id → lazy chunk + config props. */}
-          <React.Suspense key={page} fallback={<PageSkeleton label={navLabel(page)} />}>
+              fallback draws the page's outline (Round 21, UIL L2) so navigation never
+              white-screens. Keyed by `page` so each route shows its own fresh fallback.
+              The route table (soc/registry.ts) maps the id → lazy chunk + config props. */}
+          <React.Suspense key={page} fallback={<PageSkeleton page={page} />}>
             {routed}
           </React.Suspense>
         </ErrorBoundary>
       </AppShell>
       {/* Step-up re-auth modal: only armed when auth is enabled (back-compat). */}
       <ReauthDialog active={authEnabled} />
-      {/* What's new after an update: only ever once the shell shows (Round 16, D7). */}
-      <WhatsNewGate />
+      {/* What's new after an update and the guided tours: only ever once the shell shows
+          (Round 16, D7; Round 21, TOUR-D6). */}
+      <OnboardingGate />
     </>
   );
 };

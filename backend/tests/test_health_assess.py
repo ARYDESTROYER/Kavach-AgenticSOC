@@ -2,7 +2,7 @@
 4.8, 5.6; acceptance A4 to A7 and A9).
 
 Table-driven over :class:`HealthSnapshot` builders: a healthy baseline, and for each of
-the 45 checks a change that makes it hold (over the readings its dwell rule needs).
+the 46 checks a change that makes it hold (over the readings its dwell rule needs).
 """
 
 from __future__ import annotations
@@ -219,11 +219,12 @@ HOLDS: dict[str, Mutate] = {
     "build_unstamped": _set("application.provenance_complete", False),
     "breaker_open": _set("ai.breaker_open_keys", 1),
     "source_reads_refused": _set("sources.reads_refused_sources_1h", 1),
+    "steps_skipped": _set("inputs.fail_open_1h", {"event_drain_read": 2}),
 }
 
 
 def test_the_table_covers_every_check() -> None:
-    assert set(HOLDS) == set(ha.HEALTH_CHECK_IDS) and len(ha.HEALTH_CHECK_IDS) == 45
+    assert set(HOLDS) == set(ha.HEALTH_CHECK_IDS) and len(ha.HEALTH_CHECK_IDS) == 46
 
 
 def test_the_baseline_holds_no_check() -> None:
@@ -253,6 +254,38 @@ def test_each_check_has_an_arg_type_from_the_closed_set() -> None:
                 assert name.endswith("_bytes"), name
             if kind == "seconds":
                 assert name.endswith("_seconds"), name
+
+
+def test_steps_skipped_names_each_count_in_catalogue_order() -> None:
+    """Round 21 (FIX-D13): one note naming each skipped step of the last hour."""
+    one = ha.check_title("steps_skipped", {"count": 1})
+    assert one == "1 background step failed and was skipped in the last hour"
+    many = ha.check_title("steps_skipped", {"count": 12})
+    assert many == "12 background steps failed and were skipped in the last hour"
+    # Review FIX-X3: counts are grouped as the Console groups them ("1,214").
+    assert ha.check_title("steps_skipped", {"count": 1_214}) == (
+        "1,214 background steps failed and were skipped in the last hour")
+    assert ha.check_title("jobs_failed", {"count": 1_500}) == "1,500 background jobs failed in the last 24 hours"
+    detail = ha.check_detail("steps_skipped", {"count": 1_214, "event_drain_read": 1_200,
+                                               "future_count_read": 0, "rule_scope_read": 14}, T0)
+    assert detail == ("Work carried on without them. Reading event cases that wait for budget room: 1,200. "
+                      "Listing a source's indices for a rule filter: 14. The backend log has each error.")
+    checks, _state, _snap = run(_set("inputs.fail_open_1h", {"rule_scope_read": 3, "future_count_read": 1}))
+    held = next(c for c in checks if c.id == "steps_skipped")
+    assert held.args == {"count": 4, "event_drain_read": 0, "future_count_read": 1, "rule_scope_read": 3}
+    assert held.severity == "note" and held.section == "background"
+    # The labels are the fail-open catalogue's, in its order.
+    from app.engine import fail_open
+
+    assert ha.STEP_LABELS == fail_open.LABELS
+    assert list(ha.CHECK_ARGS["steps_skipped"]) == ["count", *fail_open.NAMES]
+
+
+def test_steps_skipped_leaves_the_verdict_healthy() -> None:
+    """FIX-D13: a step that fails on every attempt reads as a note, never a degraded verdict."""
+    checks, _state, _snap = run(_set("inputs.fail_open_1h", {"event_drain_read": 120}))
+    assert ids(checks) == {"steps_skipped"}
+    assert ha.verdict_of(checks) == "healthy"
 
 
 # --------------------------------------------------------------------------- #

@@ -218,7 +218,7 @@ const SECTION_COMPONENTS: Record<string, SectionRenderer> = {
     h(EnrichmentSection, { prefs: ctx.prefs, update: ctx.update, readOnly: ctx.readOnly }),
   knowledge: (ctx) =>
     h(KnowledgeSection, { prefs: ctx.prefs, update: ctx.update, onNavigate: ctx.onNavigate }),
-  runbooks: (ctx) => h(RunbooksSection, { prefs: ctx.prefs, update: ctx.update }),
+  runbooks: (ctx) => h(RunbooksSection, { prefs: ctx.prefs, update: ctx.update, persistedPrefs: ctx.persistedPrefs }),
   admin_users: () => h(UsersInner, { embedded: true }),
   roles: () => h(RolesInner, { embedded: true }),
   security: (ctx) =>
@@ -236,6 +236,8 @@ const SECTION_COMPONENTS: Record<string, SectionRenderer> = {
       setDraft: ctx.setSecretDraft,
       saving: ctx.saving,
       readOnly: ctx.readOnly,
+      logPatterns: ctx.prefs.data_view_pattern,
+      sources: ctx.prefs.sources,
     }),
   // Round 20 (HEALTH SPEC 6.1): a lazy wrapper; Health reads no preferences.
   health: () => h(HealthSettingsSection),

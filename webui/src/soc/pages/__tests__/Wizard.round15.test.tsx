@@ -17,7 +17,7 @@
  *  - No live-mode string says "mock runtime"; Demo copy is unchanged; no new string says
  *    "Needs attention".
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -107,6 +107,12 @@ function alertText(): string {
     .map((el) => el.textContent ?? '')
     .join(' ');
 }
+
+// I43: the AI runtime and review stages are a lazy chunk. Load it once before the file, so a
+// case's one second wait for a stage never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/pages/wizard/RuntimeReviewSteps');
+});
 
 describe('Wizard AI runtime wording (Round 15)', () => {
   beforeEach(() => {
@@ -232,7 +238,7 @@ describe('Wizard AI runtime wording (Round 15)', () => {
     });
     renderWizard();
     const user = await openStep(/AI runtime/i);
-    await user.type(await screen.findByLabelText(/OpenAI API key/i), 'sk-openai-abc');
+    await user.type(await screen.findByLabelText(/^OpenAI API key/i), 'sk-openai-abc');
     await user.click(screen.getByRole('button', { name: /^Continue/i }));
     await waitFor(() => expect(updateSecretsMock).toHaveBeenCalledTimes(1));
     // The status re-read still says not ready; the write answer wins.
@@ -251,7 +257,7 @@ describe('Wizard AI runtime wording (Round 15)', () => {
     getSettingsMock.mockRejectedValue(new Error('offline'));
     renderWizard();
     const user = await openStep(/AI runtime/i);
-    await user.type(await screen.findByLabelText(/OpenAI API key/i), 'sk-openai-abc');
+    await user.type(await screen.findByLabelText(/^OpenAI API key/i), 'sk-openai-abc');
     await user.click(screen.getByRole('button', { name: /Data sources/i }));
     await waitFor(() => expect(updateSecretsMock).toHaveBeenCalledTimes(1));
     await user.click(screen.getByRole('button', { name: /AI runtime/i }));

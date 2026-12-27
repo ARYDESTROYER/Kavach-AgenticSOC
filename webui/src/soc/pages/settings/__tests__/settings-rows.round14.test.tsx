@@ -15,8 +15,8 @@
  * that make the measured result right, checked on every section that has such rows.
  */
 import * as React from 'react';
-import { describe, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { act, render } from '@testing-library/react';
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api')>();
@@ -105,9 +105,23 @@ function dimmed(root: HTMLElement): HTMLElement[] {
 
 const SIZE_PX: Record<string, number> = { xs: 96, sm: 128, md: 192 };
 
+// I35: Runbooks draws how a runbook is chosen, and Advanced the investigator log comparison, as
+// lazy chunks. Load them once before the file; each case lets them land inside its own act.
+beforeAll(async () => {
+  await import('@/soc/pages/settings/runbooks-selection');
+  await import('@/soc/pages/settings/investigator-logs-comparison');
+});
+
+/** Mount a section and let its lazy rows draw inside the case. */
+async function mounted(mount: () => ReturnType<typeof render>) {
+  const view = mount();
+  await act(async () => {});
+  return view;
+}
+
 describe('Settings rows: one dimming layer', () => {
-  it.each(CASES)('%s: no opacity layer over rows, titles, captions or help', (_name, mount) => {
-    const { container } = mount();
+  it.each(CASES)('%s: no opacity layer over rows, titles, captions or help', async (_name, mount) => {
+    const { container } = await mounted(mount);
     for (const el of dimmed(container)) {
       // Only a control's own box may dim (a disabled NumberField); it holds no text of a row.
       expect(el.querySelector('h3, p, label, [data-setting-row], [data-settings-group]')).toBeNull();
@@ -117,8 +131,8 @@ describe('Settings rows: one dimming layer', () => {
 });
 
 describe('Settings rows: the control column fits its number field', () => {
-  it.each(CASES)('%s: no row is narrower than its number field', (_name, mount) => {
-    const { container } = mount();
+  it.each(CASES)('%s: no row is narrower than its number field', async (_name, mount) => {
+    const { container } = await mounted(mount);
     for (const row of container.querySelectorAll<HTMLElement>('[data-setting-row="field"]')) {
       const column = row.style.getPropertyValue('--setting-control-w');
       if (!column) continue; // the default 16rem column fits every size

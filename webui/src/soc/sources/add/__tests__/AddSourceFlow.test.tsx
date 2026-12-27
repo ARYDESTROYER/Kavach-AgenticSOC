@@ -36,6 +36,7 @@ vi.mock('@/lib/api', async () => {
 });
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn(), warning: vi.fn() } }));
 
+import { toast } from 'sonner';
 import { AddSourceSteps, exampleRequest } from '../AddSourceSteps';
 
 const ES = {
@@ -256,6 +257,141 @@ describe('AddSourceSteps, push', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save mappings' }));
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
     expect(saveMock.mock.calls[1][0].config).toMatchObject({ user_field: 'user.name', source_ip_field: 'source.ip' });
+  });
+});
+
+describe('AddSourceSteps, push: Save mappings and the flow\'s own save (I49)', () => {
+  beforeEach(() => {
+    vi.mocked(toast.success).mockReset();
+    vi.mocked(toast.error).mockReset();
+  });
+
+  /** A server that keeps the revision check, as `POST /api/sources` does. */
+  function revisionServer() {
+    let stored: { id: string; updated_at: string } | null = null;
+    let n = 0;
+    saveMock.mockImplementation(async (body: { id: string; expected_updated_at?: string | null; config: Record<string, unknown> }) => {
+      if (body.expected_updated_at != null && body.expected_updated_at !== stored?.updated_at) {
+        const message = 'Someone changed this source after you opened it. Reload it to see their changes.';
+        throw new ApiError(409, message, { detail: { code: 'source_changed', message, updated_at: stored?.updated_at ?? null, removed: false } });
+      }
+      n += 1;
+      stored = { id: body.id, updated_at: `2026-12-26T10:00:0${n}.000001+00:00` };
+      return { ok: true, sources: [{ ...stored, source_type: 'webhook', ingest_mode: 'push_http', config: body.config }], key_check: null };
+    });
+    // A list read gives what is stored now (the flow must not build Save mappings on it).
+    listMock.mockImplementation(async () => ({ sources: stored ? [{ ...stored, source_type: 'webhook', ingest_mode: 'push_http', config: {} }] : [] }));
+    return {
+      changeElsewhere() {
+        if (stored) stored = { ...stored, updated_at: '2026-12-26T11:00:00.000001+00:00' };
+      },
+    };
+  }
+
+  async function toDelivery() {
+    runMock.mockResolvedValue(res('receiver', [c('R1', 'receiver', 'pass')]));
+    renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: /Webhook/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Continue$/ }));
+    expect(await screen.findByRole('heading', { name: 'Field mapping' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save source' }));
+    expect(await screen.findByRole('heading', { name: 'Check delivery' })).toBeInTheDocument();
+  }
+
+  it("refuses Save mappings with the conflict alert after someone else saved the new source", async () => {
+    const server = revisionServer();
+    await toDelivery();
+    server.changeElsewhere();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save mappings' }));
+    });
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2));
+    // Built on the revision the flow's own save returned, not on one read just before.
+    expect(saveMock.mock.calls[1][0].expected_updated_at).toBe('2026-12-26T10:00:01.000001+00:00');
+    expect(await screen.findByText('The source could not be saved.')).toBeInTheDocument();
+    expect(screen.getByText('Someone changed this source after you opened it. Close this and open it again.')).toBeInTheDocument();
+    expect(vi.mocked(toast.success)).not.toHaveBeenCalledWith('Mappings saved');
+  });
+
+  // NP-SRC-V1-1: Save mappings sits at the bottom of Check delivery and the flow's alert at the
+  // top, so a refusal brings the alert into view and moves focus to it, every time.
+  it('brings the refused Save mappings alert into view and moves focus to it, each time it is refused', async () => {
+    const scrolled: Element[] = [];
+    const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      scrolled.push(this);
+    });
+    try {
+      const server = revisionServer();
+      await toDelivery();
+      server.changeElsewhere();
+      const button = screen.getByRole('button', { name: 'Save mappings' });
+      button.focus();
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      const title = await screen.findByText('The source could not be saved.');
+      const alert = title.closest('[role="alert"]') as HTMLElement;
+      await waitFor(() => expect(alert).toHaveFocus());
+      expect(scrolled).toContain(alert);
+      // The same refusal again (the same sentence) still brings it back to the person.
+      button.focus();
+      scrolled.length = 0;
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(3));
+      await waitFor(() => expect(alert).toHaveFocus());
+      expect(scrolled).toContain(alert);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('saves the mappings again on the revision its own last save returned', async () => {
+    revisionServer();
+    await toDelivery();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save mappings' }));
+    });
+    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Mappings saved'));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save mappings' }));
+    });
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(3));
+    expect(saveMock.mock.calls[2][0].expected_updated_at).toBe('2026-12-26T10:00:02.000001+00:00');
+    expect(screen.queryByText('The source could not be saved.')).toBeNull();
+  });
+});
+
+describe('AddSourceSteps, editing a source someone removed (I48)', () => {
+  it('says someone removed the source when the save is refused with removed', async () => {
+    const removed = 'Someone removed this source after you opened it, so nothing was saved.';
+    saveMock.mockRejectedValue(
+      new ApiError(409, removed, { detail: { code: 'source_changed', message: removed, updated_at: null, removed: true } }),
+    );
+    render(
+      <AddSourceSteps
+        connectors={[ES, HOOK]}
+        existingIds={['wh-1']}
+        existing={{ id: 'wh-1', source_type: 'webhook', display_name: 'Hook', enabled: true, ingest_mode: 'push_http', config: {}, updated_at: '2026-12-26T09:00:00.000001+00:00' }}
+        onSaved={onSaved}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Configure' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue$/ }));
+    expect(await screen.findByRole('heading', { name: 'Field mapping' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue$/ }));
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Save source' }));
+    });
+    expect(saveMock.mock.calls[0][0].expected_updated_at).toBe('2026-12-26T09:00:00.000001+00:00');
+    expect(await screen.findByText('The source could not be saved.')).toBeInTheDocument();
+    expect(screen.getByText(removed)).toBeInTheDocument();
+    expect(screen.queryByText('Someone changed this source after you opened it. Close this and open it again.')).toBeNull();
+    expect(onSaved).not.toHaveBeenCalled();
+    // NP-SRC-V1-1: the refused Save source moves focus to the alert, where it is read.
+    await waitFor(() => expect(screen.getByText('The source could not be saved.').closest('[role="alert"]')).toHaveFocus());
   });
 });
 

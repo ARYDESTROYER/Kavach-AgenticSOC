@@ -113,6 +113,9 @@ class HuntSource:
     read_indices: list[str] | None = None
     read_kind: str | None = None
     carve_outs: list[dict[str, Any]] = field(default_factory=list)
+    #: Round 21 (FIX-D10): the feeds' own rule fields ``@rule`` also matches on each feed's
+    #: own indices (``connectors.elastic.FeedRuleScope``), read in :func:`prepare_native`.
+    rule_scopes: tuple[Any, ...] = ()
     ring_reader: RingReader | None = None
     ring_kind: str = "undeclared"
     feeds: list[Any] = field(default_factory=list)
@@ -272,6 +275,15 @@ async def prepare_native(source: HuntSource, base_prefs: Any, *, window_end_ms: 
         source.carve_outs = list(clauses) if native else []
     except Exception:  # noqa: BLE001
         source.carve_outs = []
+    # Round 21 (FIX-D10): no read without a feed overriding the source's rule fields; with
+    # one, the index list ``source_kind_indices`` has just read answers from the cache, unless
+    # it was fetched in the window end's millisecond (I24: then it is read again).
+    try:
+        scopes_of = getattr(conn, "feed_rule_scopes", None)
+        source.rule_scopes = tuple(await scopes_of(base_prefs, fresh_after_ms=window_end_ms) or ()) \
+            if callable(scopes_of) else ()
+    except Exception:  # noqa: BLE001 (``@rule`` then matches as before)
+        source.rule_scopes = ()
 
 
 def apply_kind(source: HuntSource, kind: str | None) -> None:
@@ -315,7 +327,8 @@ def compile_context(source: HuntSource, entities: Mapping[Any, Any], now_ms: int
     info = source.info()
     return fg.CompileContext(source_id=source.source_id, source_name=source.name, caps=source.caps, prefs=prefs,
                              entities=dict(entities), free_text_fields=free, now_ms=now_ms,
-                             has_feeds=info.has_feeds, feed_roles=dict(info.feed_roles))
+                             has_feeds=info.has_feeds, feed_roles=dict(info.feed_roles),
+                             rule_scopes=tuple(source.rule_scopes))
 
 
 async def entity_clauses(source: HuntSource, matches: Sequence[Any]) -> dict[Any, Any]:

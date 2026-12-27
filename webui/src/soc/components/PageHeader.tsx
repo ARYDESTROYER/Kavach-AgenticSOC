@@ -43,14 +43,32 @@ export interface PageHeaderProps {
   /** Accessible name of the help trigger. Default `About <title>`. */
   helpLabel?: string;
   /**
+   * Round 21 (TOUR SPEC 5.8 item 3): an action row under the help, such as "Take the tour of
+   * this page" (`TourStart variant="help-tip"`), passed to the help tip's `footer`.
+   */
+  helpFooter?: React.ReactNode;
+  /**
    * The controls slot BESIDE the title: the time range, Live, Refresh. These scope the
    * numbers on the page, so they sit with its name.
    */
   controls?: React.ReactNode;
   /** @deprecated Alias of `controls` (the pre-Round 14 name). `controls` wins when both are set. */
   meta?: React.ReactNode;
-  /** Right-aligned: the freshness stamp or the page's primary action. */
+  /**
+   * Right-aligned: at most one button, the page's primary action, optionally after one line
+   * of text that is not a control (a freshness stamp or a release line). Rule H2 of the UI
+   * standard's Page anatomy.
+   */
   actions?: React.ReactNode;
+  /**
+   * The page's secondary actions (Round 21, UIG2-D7, rule H3): one ghost button with a
+   * visible word ("Shortcuts", "Preferences", "Export all"), or one outline "More actions"
+   * overflow menu when there are two or more. It sits at the far end of the header: after
+   * `actions` on one line from 640px, and on a phone on the title row's end when `actions`
+   * is empty, else after the primary action on the actions line. A page that hides its menu
+   * on a phone passes it only when it shows, so no empty container is drawn.
+   */
+  menu?: React.ReactNode;
   /**
    * The one sanctioned C8 exception: a 13px link with a back arrow ABOVE the title, for a
    * page that is a child of a list it was opened from ("All dashboards"). A link, not a
@@ -206,7 +224,12 @@ export function backRoute(href: string): { page: PageId; opts?: NavOpts } | unde
  * The page header, in the Overview's grammar on every page (Round 14, C8 option 1):
  *
  *   [back link, only for a page opened from a list]
- *   Title (?)  [controls: time range, Live, Refresh]          [actions: freshness or primary]
+ *   Title (?)  [controls: time range, Live, Refresh]   [actions: one primary]  [menu]
+ *
+ * Rules H1 to H6 (Round 21 UIG2-D7, the UI standard's Page anatomy): `controls` holds the
+ * page's data controls only, every one 32px tall; `actions` at most one button, after an
+ * optional stamp; `menu` the secondary actions (one ghost button, or one More actions menu);
+ * a state is a dot and words in `controls`, and Demo mode is never a header chip.
  *
  * The title is the page's `h1`: 24px, weight 650, tracking from its size step (-0.48px),
  * 30px from 1536px, 20px on a phone. No icon chip, no overline, no breadcrumb, no
@@ -220,9 +243,11 @@ export function PageHeader({
   title,
   help,
   helpLabel,
+  helpFooter,
   controls,
   meta,
   actions,
+  menu,
   back,
   tabs,
   sticky,
@@ -303,7 +328,14 @@ export function PageHeader({
           hold. Centring the row on a tall actions block pushed the title down 30px on
           Standup. 32px controls (the Overview's) centre on the title; short actions centre
           in the same 32px. */}
-      <div className="relative flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div
+        className={cn(
+          'relative flex gap-3',
+          // A menu alone stays on the title row's end at every width (rule H4); with a primary
+          // action the trailing block takes its own line under the title on a phone.
+          actions ? 'flex-col sm:flex-row sm:items-start sm:justify-between' : 'flex-row items-start justify-between',
+        )}
+      >
         <div className="min-w-0">
           <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-x-3 gap-y-2" data-page-header-title-row="">
             <div className="flex min-w-0 items-center gap-1.5">
@@ -321,6 +353,7 @@ export function PageHeader({
                 <HelpTip
                   text={helpText}
                   label={helpLabel ?? `About ${title}`}
+                  footer={helpFooter}
                   // Relocated explanation: it must open on touch and keyboard, so always
                   // the popover, never a hover-only tooltip.
                   alwaysPopover
@@ -337,12 +370,20 @@ export function PageHeader({
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{descriptionLine}</p>
           ) : null}
         </div>
-        {actions ? (
+        {actions || menu ? (
           <div
-            className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:min-h-8 sm:w-auto sm:shrink-0 sm:justify-end"
+            className={cn(
+              'flex min-w-0 flex-wrap items-center gap-2',
+              actions ? 'w-full sm:min-h-8 sm:w-auto sm:shrink-0 sm:justify-end' : 'min-h-8 shrink-0 justify-end',
+            )}
             data-page-header-actions=""
           >
             {actions}
+            {menu ? (
+              <div className="flex items-center gap-2" data-page-header-menu="">
+                {menu}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>

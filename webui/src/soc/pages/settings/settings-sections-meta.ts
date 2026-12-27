@@ -186,7 +186,7 @@ export const SETTINGS_SECTIONS_META: SectionMeta[] = [
     help: 'Your theme, how tightly table rows sit, the time zone times are shown in, and your saved views. Administrators can also set the organization terminology here. The default theme is set in Branding.',
     icon: Palette,
     width: 'full',
-    keywords: ['theme', 'dark mode', 'light mode', 'appearance', 'saved views', 'views', 'terminology', 'labels', 'rename', 'customize', 'customization', 'columns', 'reduce transparency', 'transparency', 'frosted glass', 'blur', "what's new", 'release notes', 'table density', 'density', 'compact', 'row height', 'time zone', 'timezone', 'utc', 'local time'],
+    keywords: ['theme', 'dark mode', 'light mode', 'appearance', 'saved views', 'views', 'terminology', 'labels', 'rename', 'customize', 'customization', 'columns', 'reduce transparency', 'transparency', 'frosted glass', 'blur', "what's new", 'release notes', 'table density', 'density', 'compact', 'row height', 'time zone', 'timezone', 'utc', 'local time', 'tour', 'tours', 'guided tour', 'onboarding'],
   },
 
   /* ---- General (org, low blast radius) ---------------------------------- */
@@ -666,12 +666,16 @@ export const SETTING_ANCHORS: readonly SettingAnchor[] = [
   { section: 'knowledge', anchor: 'knowledge-threat', label: 'Threat context panel', keywords: ['threat context', 'ioc', 'mitre', 'reputation'] },
   { section: 'knowledge', anchor: 'knowledge-corpus', label: 'Knowledge corpus', keywords: ['resolved cases', 'knowledge corpus', 'mitre corpus', 'precedent'] },
   // Integrations › Runbooks
+  // Round 21 (R21-RBS SPEC 8.1): how a runbook is chosen, the first rows of Runbooks on cases.
+  { section: 'runbooks', anchor: 'runbooks-selection', label: 'How a runbook is chosen', keywords: ['runbook selection', 'selection method', 'weighted score', 'similar description', 'ai shortlist', 'compare methods', 'choose runbook'] },
   { section: 'runbooks', anchor: 'runbooks-cases', label: 'Runbooks on cases', keywords: ['auto attach', 'attach', 'fallback', 'generic incident', 'no runbook', 'fallback runbook'] },
   { section: 'runbooks', anchor: 'runbooks-publishing', label: 'Publishing and review', keywords: ['publish', 'approver', 'distinct approver', 'review', 'step approvals', 'cadence'] },
   // Round 17: runbook trials
   { section: 'runbooks', anchor: 'runbooks-trials', label: 'Trials', keywords: ['trial', 'runbook trial', 'in trial', 'start trial', 'separate investigation', 'trial spend', 'sample rate', 'require a trial'] },
   // Security & access › Single sign-on & policy (Round 15, SPEC D3.4)
   { section: 'security', anchor: 'security-team-activity', label: 'Team activity page', keywords: ['team activity', 'analyst work', 'who did what', 'per-person', 'monitoring', 'daily work'] },
+  // Account › Appearance (Round 21, TOUR SPEC 5.9): the one-time tour offer.
+  { section: 'customization', anchor: 'tours-auto', label: 'Offer guided tours', keywords: ['tour', 'tours', 'guided tour', 'onboarding'] },
   // Organization › Advanced
   { section: 'advanced', anchor: 'advanced-caps', label: 'Per-case caps', keywords: ['caps', 'budget', 'max tokens', 'max cost', 'concurrency'] },
   { section: 'advanced', anchor: 'advanced-killswitch', label: 'Kill switch', keywords: ['kill switch', 'pause', 'stop', 'disable'] },

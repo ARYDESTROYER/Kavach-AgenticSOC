@@ -16,6 +16,8 @@ import { pageHash, useNavigateOptional } from '../router';
 import { InlineText } from './InlineText';
 import { AREA_LABEL, KIND_LABEL, type HighlightKind, type NotesHighlight } from './notes';
 import { ReleaseFigure } from './ReleaseFigure';
+import { isTourId } from '../tours/catalog';
+import { TourStart } from '../tours/TourStart';
 
 const KIND_VARIANT: Record<HighlightKind, 'info' | 'success' | 'secondary' | 'warning'> = {
   new: 'info',
@@ -120,6 +122,10 @@ export function HighlightRow({
               Open
             </a>
           </Button>
+        ) : null}
+        {highlight.tour && isTourId(highlight.tour) ? (
+          // Round 21 (TOUR-D14): renders nothing when this viewer cannot take the tour.
+          <TourStart tour={highlight.tour} variant="button" labelFor={highlight.title} />
         ) : null}
         {highlight.help ? (
           <Button asChild variant="ghost" size="sm">

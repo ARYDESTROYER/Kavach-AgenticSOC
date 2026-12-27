@@ -43,7 +43,7 @@ describe('ThreadCatchUp', () => {
     const user = userEvent.setup();
     const { container } = render(<ThreadCatchUp {...props({ onSend })} />);
     const line = await screen.findByTestId('thread-catch-up-line');
-    expect(line).toHaveTextContent('Since 09:12: 5 new cases (2 critical) and Wazuh quiet for 3 hours.');
+    expect(line).toHaveTextContent('Since 09:12 (Europe/London): 5 new cases (2 critical) and Wazuh quiet for 3 hours.');
     expect(Object.fromEntries(query(server.reads()[0]))).toEqual({ surface: 'thread', conversation_id: 'c-1' });
     await user.click(within(line).getByRole('button', { name: 'Wazuh quiet for 3 hours' }));
     expect(onSend).toHaveBeenCalledWith(CATCH_UP.clauses[1].starter);

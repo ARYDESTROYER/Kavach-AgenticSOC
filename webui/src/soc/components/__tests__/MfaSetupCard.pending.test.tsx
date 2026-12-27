@@ -13,7 +13,7 @@
  *     successful confirm IS the login and destroys the only copy of the codes.
  */
 import * as React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 const { setupMock, confirmMock, enrollSetupMock, enrollConfirmMock } = vi.hoisted(() => ({
@@ -57,6 +57,12 @@ const SETUP_PAYLOAD = {
   otpauth_uri: 'otpauth://totp/Acme%20SOC:bob?secret=PENDSECRET23456789',
   recovery_codes: ['aaaa-1111', 'bbbb-2222'],
 };
+
+// I43: the QR code is a lazy chunk. Load it once before the file, so a case's one second wait for
+// it never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/components/QRCode');
+});
 
 describe('MfaSetupCard — pendingToken (login-phase mandated enrollment)', () => {
   beforeEach(() => {

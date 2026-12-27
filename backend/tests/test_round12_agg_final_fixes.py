@@ -314,7 +314,7 @@ async def test_population_validation_runs_in_a_worker_thread(monkeypatch) -> Non
     assert len(seen) == 5 and loop_thread not in seen
 
 
-async def test_a_slow_population_read_never_stalls_the_event_loop(monkeypatch) -> None:
+async def test_a_slow_population_read_never_stalls_the_event_loop(earlier_heap_frozen, monkeypatch) -> None:
     """Validation that takes 0.45 s in total must not hold the loop for that long."""
     store, _es = await _es_store([_case(f"s{i}", hours_ago=i + 1) for i in range(3)])
     real = metrics_shared._validate_case
@@ -359,7 +359,7 @@ class _BlockingAllTimeStore(CaseStore):
         return await super().scan_page(**kw)
 
 
-async def test_a_windowed_read_never_queues_behind_an_all_time_read() -> None:
+async def test_a_windowed_read_never_queues_behind_an_all_time_read(earlier_heap_frozen) -> None:
     es = InMemoryESClient()
     for case in [_case(f"w{i}", hours_ago=i + 1) for i in range(4)]:
         await es.index_doc(CASES_WRITE_ALIAS, case.model_dump(mode="json"), doc_id=case.case_id)

@@ -329,7 +329,10 @@ describe('Workspace Chat — a long conversation', () => {
       release = resolve;
     });
     await user.click(screen.getByRole('button', { name: 'Show earlier messages · 60 more' }));
-    expect(await screen.findByRole('button', { name: 'Loading earlier messages…' })).toBeInTheDocument();
+    // Round 21 (UIL L7): the button keeps its label and shows the glyph while it loads.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Show earlier messages' })).toHaveAttribute('aria-busy', 'true'),
+    );
     // A hit on Q3 (m-0006), older than the page being loaded.
     rerender(
       <AnnouncerProvider>

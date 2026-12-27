@@ -578,6 +578,9 @@ async def _build_report(
         "runbooks": {
             "fingerprint": run.runbook_fingerprint,
             "count": len(run.runbook_catalog),
+            # Round 21 (R21-RBS 5.9): the selection method the cells ran, and that replay never
+            # asked a model to choose (RBS-D11).
+            "selection": _selection_metadata(run),
         },
         "corpus": {
             "fingerprint": run.corpus_fingerprint,
@@ -787,3 +790,17 @@ async def _audit_spend(
         )
     except Exception as exc:  # noqa: BLE001 — never lose the artifact over the row
         logger.error("replay spend audit row failed for %s: %s", job.job_id, exc)
+
+
+def _selection_metadata(run: Any) -> dict[str, Any]:
+    """The runbook selection the replay ran: the method in force in the cells' settings (the
+    run's base settings; no arm knob changes the method), and ``model_calls`` false (AI picks
+    from a shortlist runs its code path in replay)."""
+    try:
+        from ..runbook_select import context_from_prefs
+
+        prefs = getattr(run, "base_prefs", None)
+        method = context_from_prefs(prefs).effective_method if prefs is not None else "rules"
+    except Exception:  # noqa: BLE001 - metadata never fails a run
+        method = "rules"
+    return {"method": method, "model_calls": False}

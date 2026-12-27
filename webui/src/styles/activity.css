@@ -92,7 +92,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .chat-activity[data-activity='running'] {
-    animation: chat-activity-spin 1.2s linear infinite;
+    animation: chat-activity-spin 1.35s linear infinite;
   }
 
   .chat-brand-ring {
@@ -100,7 +100,7 @@
   }
 
   .chat-brand-ring::before {
-    animation: chat-activity-spin 1.6s linear infinite;
+    animation: chat-activity-spin 1.35s linear infinite;
   }
 }
 

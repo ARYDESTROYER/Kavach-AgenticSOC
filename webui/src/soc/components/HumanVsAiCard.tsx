@@ -386,7 +386,7 @@ export function HumanVsAiCard({
       <div className="mt-2 space-y-0.5">
         {shown ? null : stale ? (
           <p className="text-xs text-muted-foreground" data-testid="human-vs-ai-stale">
-            Loading this window — the previous window&rsquo;s counts are withheld.
+            Loading this window. The previous window&rsquo;s counts are withheld.
           </p>
         ) : (
           <p className="text-xs text-muted-foreground" data-testid="human-vs-ai-unavailable">

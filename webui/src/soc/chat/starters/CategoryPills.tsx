@@ -81,6 +81,7 @@ export function CategoryPills({ context, narrow = false, align = 'start', classN
         role="group"
         aria-label="Prompt library categories"
         data-testid="category-pills"
+        data-tour="chat.categories"
         className={cn(
           'flex gap-1.5',
           narrow

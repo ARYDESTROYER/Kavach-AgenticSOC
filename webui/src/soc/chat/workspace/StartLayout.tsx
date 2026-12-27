@@ -7,7 +7,7 @@
  *
  *                         [mark 40]
  *                    Good morning, Priya                         text-4xl
- *      Since 09:12: 40 new cases (6 critical) and 1 new campaign.    the line slot
+ *  Since 09:12 (UTC): 40 new cases (6 critical) and 1 new campaign.    the line slot
  *   +-- composer (the same 88px composer as in a conversation) --+   (the dock)
  *                Answers can be wrong. Check the evidence.           trust line
  *   [tile 104px][tile 104px]                                         2 x 2, gap 12px
@@ -38,6 +38,7 @@ import { CategoryPills } from '../starters/CategoryPills';
 import { greetingLine } from '../starters/greeting';
 import { STARTER_CARD_FRAME, STARTER_TILE_HEIGHT, StarterCard } from '../starters/StarterCard';
 import { TWO_COLUMNS_FROM, skeletonQuestionLines, starterHideKey, type StartColumns, type StartStack } from '../starters/useStartStack';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 /** §5.2 second line when there is no catch-up line. */
 export const CAPABILITY_LINE = 'Ask about cases, logs, metrics or this console.';
@@ -95,7 +96,7 @@ export function StartHead({ stack, variant, className }: StartHeadProps) {
   const hero = variant === 'hero';
   const { catchUp, paused, shortLane, onActivate } = stack;
   const line = catchUp ? (
-    <CatchUpLine catchUp={catchUp} onSend={onActivate} disabled={paused} align={hero ? 'center' : 'start'} />
+    <CatchUpLine catchUp={catchUp} zone={stack.zone} onSend={onActivate} disabled={paused} align={hero ? 'center' : 'start'} />
   ) : (
     <p
       className={cn(
@@ -189,36 +190,57 @@ export function StartBody({ stack, variant, className }: StartBodyProps) {
             Retry
           </Button>
         </div>
-      ) : loading ? (
+      ) : loading || waiting ? (
         // The grid's box is reserved from the first frame (D8 (c)): unseen while the read
-        // usually lands, then skeletons at the tiles' height.
-        <div
-          ref={waiting ? undefined : stack.setSkeletonGrid}
-          aria-hidden="true"
-          data-testid={waiting ? 'starter-grid-reserve' : 'starter-skeletons'}
-          data-skeleton-height={fixed ? 'fixed' : skeletonHeights ? 'measured' : 'estimated'}
-          className={cn('mt-5', startGridClass(columns), waiting && 'invisible')}
-        >
-          {Array.from({ length: count }, (_, index) => (
-            <div
-              key={index}
-              className={cn(STARTER_CARD_FRAME, 'px-4 py-3', fixed && STARTER_TILE_HEIGHT, !waiting && 'motion-safe:animate-pulse')}
-              style={!fixed && skeletonHeights ? { height: skeletonHeights[index] } : undefined}
-            >
-              {fixed || skeletonHeights ? null : <SkeletonLines lines={skeletonQuestionLines(width, columns, index)} />}
-            </div>
-          ))}
+        // usually lands, then static frames at the tiles' height (Round 21, UIL L2) with a
+        // region of the chat wait over them, "Loading suggestions" while it holds the ring.
+        // `waiting` covers the read that has not started (the conversation list unread):
+        // the box is laid out then too, so the docked start does not move when it starts.
+        <div className="relative">
+          <div
+            ref={waiting ? undefined : stack.setSkeletonGrid}
+            aria-hidden="true"
+            data-testid={waiting ? 'starter-grid-reserve' : 'starter-skeletons'}
+            data-skeleton-height={fixed ? 'fixed' : skeletonHeights ? 'measured' : 'estimated'}
+            className={cn('mt-5', startGridClass(columns), waiting && 'invisible')}
+          >
+            {Array.from({ length: count }, (_, index) => (
+              <div
+                key={index}
+                className={cn(STARTER_CARD_FRAME, 'px-4 py-3', fixed && STARTER_TILE_HEIGHT)}
+                style={!fixed && skeletonHeights ? { height: skeletonHeights[index] } : undefined}
+              >
+                {fixed || skeletonHeights ? null : <SkeletonLines lines={skeletonQuestionLines(width, columns, index)} />}
+              </div>
+            ))}
+          </div>
+          {waiting ? null : (
+            <RegionLoadingState
+              page="chat"
+              layout="table"
+              label="Loading suggestions"
+              className="pointer-events-none absolute inset-x-0 bottom-0 top-5 min-h-0"
+            />
+          )}
         </div>
       ) : visible.length ? (
         <div className="mt-5" data-testid="starter-grid-floor">
           <ul
             ref={stack.setGrid}
             aria-label="Suggested questions"
+            data-tour="chat.starters"
             aria-describedby={bookRunning ? stack.reasonId : undefined}
             className={startGridClass(columns)}
           >
             {visible.map((starter, index) => (
-              <li key={starterHideKey(starter)} className="min-w-0 animate-in fade-in-0 duration-200 ease-spring" data-testid="starter-card">
+              // Round 21 (TOUR S19): on a phone the chat tour's suggestions step rings the first
+              // card, since the list is taller than the room the step leaves.
+              <li
+                key={starterHideKey(starter)}
+                className="min-w-0 animate-in fade-in-0 duration-200 ease-spring"
+                data-testid="starter-card"
+                data-tour="chat.starter"
+              >
                 <StarterCard
                   ref={stack.cardRef(index)}
                   starter={starter}

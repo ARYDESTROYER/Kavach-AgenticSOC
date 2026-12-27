@@ -16,7 +16,7 @@ The public surface:
 
 from __future__ import annotations
 
-from .ecs import ecs_to_ocsf, generic_to_ocsf
+from .ecs import ecs_to_ocsf, generic_to_ocsf, record_time_ms
 from .identity import native_event_uid, source_scoped_event_uid
 from .model import (
     Device,
@@ -42,6 +42,7 @@ __all__ = [
     "Observable",
     "ecs_to_ocsf",
     "generic_to_ocsf",
+    "record_time_ms",
     "native_event_uid",
     "source_scoped_event_uid",
     "severity_id_to_score",

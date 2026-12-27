@@ -781,25 +781,49 @@ async def test_a_turn_without_tools_answers_in_one_step() -> None:
 # --------------------------------------------------------------------------- #
 # Review fixes (WP-ENG round 2).
 # --------------------------------------------------------------------------- #
-import time  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
 
 from app.agents.chat_tools.base import ChatTool as _ChatTool  # noqa: E402
 from app.models import Report  # noqa: E402
 
 
+class _LookupClock:
+    """The chat engine's clock for the fuse case: it moves only while a lookup runs, by
+    the lookup's 0.05 s. On the wall clock, a busy machine could spend the whole fuse
+    before the first lookup started, so no lookup ran and the case failed; with this
+    clock the fuse falls at the same place in the batch on any machine."""
+
+    def __init__(self) -> None:
+        self.now = 1_000.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+
 async def test_the_fuse_is_checked_before_every_queued_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     """D2d: one reply's batch never runs far past the fuse; queued lookups that have
     not started are skipped and the turn wraps up with what it has."""
-    monkeypatch.setattr(chat_module, "_FUSE_SECONDS", 0.3)
-    CountingStats.delay = 0.05
+    clock = _LookupClock()
+    monkeypatch.setattr(chat_module, "time", SimpleNamespace(monotonic=clock.monotonic))
+    real_run = CountingStats.run
+
+    async def timed_run(self: CountingStats, ctx: ChatToolContext, **inp: Any) -> ToolOutcome:
+        try:
+            return await real_run(self, ctx, **inp)
+        finally:
+            clock.now += 0.05                                   # each lookup takes 0.05 s
+
+    monkeypatch.setattr(CountingStats, "run", timed_run)
+    # Between the fifth lookup's end (0.25 s) and the sixth's (0.30 s), clear of rounding.
+    monkeypatch.setattr(chat_module, "_FUSE_SECONDS", 0.275)
     calls = [("log_stats", {"group_by": f"f{i}"}) for i in range(30)]
     gateway = FakeGateway([tool_calls(*calls), final("Here is what I found.")])
     prefs = uprefs(max_parallel=1)
-    started = time.monotonic()
     _, resp, _ = await run(make_engine(gateway), "q", prefs, make_ctx(prefs))
-    assert time.monotonic() - started < 1.2                     # 30 × 0.05 s would be 1.5 s
+    # The fuse is checked before each queued lookup: the sixth one ends past it, so the
+    # seventh to the thirtieth never start (30 at 0.05 s would run to 1.5 s).
     ran = len(CountingStats.runs)
-    assert 1 <= ran < 30
+    assert ran == 6
     skipped = [s for s in resp.steps if s.kind == "tool" and s.summary == "Wrapped up before this lookup ran"]
     assert len(skipped) == 30 - ran and {s.status for s in skipped} == {"skipped"}
     assert len(gateway.calls) == 2 and last_user(gateway.calls[1]).endswith(FINAL_ONLY_INSTRUCTION)
@@ -1200,7 +1224,9 @@ def _stop_after(cancel: asyncio.Event, seconds: float) -> asyncio.Task:
 
 
 @pytest.mark.parametrize("mode", ["text", "steps"])
-async def test_stop_during_a_long_streamed_final_abandons_the_call_at_once(mode: str) -> None:
+async def test_stop_during_a_long_streamed_final_abandons_the_call_at_once(
+    earlier_heap_frozen, mode: str,
+) -> None:
     """D2: Stop is the runaway control. A final that would stream for 2 s (minutes for a
     real 128k-token answer) ends within the poll interval of Stop, keeps what it wrote
     and is never continued or retried."""
@@ -1243,7 +1269,7 @@ async def test_a_turn_that_finishes_normally_leaves_no_stop_waiter() -> None:
     assert _stop_waiters() == []
 
 
-async def test_stop_while_the_provider_is_silent_ends_the_turn_at_once() -> None:
+async def test_stop_while_the_provider_is_silent_ends_the_turn_at_once(earlier_heap_frozen) -> None:
     """A provider that sends nothing no longer holds Stop for the 300 s stall timeout."""
     gateway = FakeGateway([final("never")], delay=5)
     cancel = asyncio.Event()
@@ -1313,7 +1339,9 @@ async def test_stop_abandons_the_call_and_the_ledger_has_exactly_one_row() -> No
     assert resp.answer.startswith("Paragraph 0.")
 
 
-async def test_stop_during_the_history_summary_folds_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_stop_during_the_history_summary_folds_nothing(
+    earlier_heap_frozen, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(chat_module, "_context_window", lambda model: 50_000)
 
     async def slow_summary(_messages: Any) -> str:
@@ -1467,7 +1495,9 @@ async def test_the_chat_cap_reached_mid_answer_says_the_answer_stops_here() -> N
     assert "no answer was generated" not in resp.notice.message and outcome.persist
 
 
-async def test_bounded_mode_never_lets_one_call_outlast_the_question(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_bounded_mode_never_lets_one_call_outlast_the_question(
+    earlier_heap_frozen, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """``model_step_timeout_s`` defaults to 900 s (the unlimited stall timeout, tripled
     in Round 14); in bounded mode one call still ends with the question's
     ``turn_timeout_s``."""

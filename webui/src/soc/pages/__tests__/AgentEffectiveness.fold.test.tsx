@@ -15,7 +15,7 @@
  * chunk that arrives only when released models a late chunk; every render releases it and
  * waits for it inside Testing Library's wait, where React expects it.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -133,6 +133,13 @@ async function renderPage() {
 }
 
 const SUPPORTING = ['What supports these movements', 'Evidence by system layer', 'Trend check'];
+
+// I35: the trials link is a lazy chunk (the auto-close review's chunk is held by the mock above,
+// on purpose). Load it once before the file, so a case's first render never waits on a cold chunk
+// that finishes loading after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/runbooks/shared/TrialsLinkRow');
+});
 
 beforeEach(() => {
   apiMock.getAgentImprovement.mockReset();

@@ -252,6 +252,8 @@ const StoryStageRow: React.FC<{
         data-stage-marker={stage.kind}
         data-terminal={terminal ? 'true' : 'false'}
         data-motion={terminal ? 'pulse' : 'none'}
+        // The terminal marker is a live marker (Round 21, UIL L11), not a wait.
+        data-live-marker={terminal ? '' : undefined}
         aria-hidden
       />
       <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">

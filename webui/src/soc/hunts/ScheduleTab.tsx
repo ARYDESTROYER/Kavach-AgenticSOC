@@ -84,9 +84,8 @@ import {
 
 import { explainPlanReads } from "./explain";
 import { useHuntGrants } from "./grants";
-import { CopyButton, Mark, writeErrorText } from "./parts";
+import { CopyButton, Mark, ReasonButton, writeErrorText } from "./parts";
 import {
-  DEMO_DISABLED_REASON,
   METHOD_WORDS,
   REVISION_CONFLICT,
   joinWords,
@@ -97,6 +96,10 @@ import {
   scheduleZone,
   weekdayDay,
 } from "./text";
+import { LoadingState } from '@/design-system/loading';
+
+/** Why the bar's Turn on waits: turning the review on uses the saved plan. */
+export const SAVE_PLAN_FIRST = "Save the plan first.";
 
 const DAYS: readonly { key: string; label: string; name: string }[] = [
   { key: "mon", label: "Mon", name: "Monday" },
@@ -303,8 +306,16 @@ export function ScheduleTab({
       <Library names={sourceNames(schedule.readiness)} />
       <OwnerHistory schedule={schedule} />
 
+      {/* The Settings save bar's chrome (Round 21 UIG2): a hairline above and below on the
+          page's own background, no radius and no shadow. It holds the review's actions on this
+          tab (UIG2-D27): the header leaves them out here, so each shows once. In Demo every
+          action is disabled and the page's notice says why, so the bar closes the page instead
+          of staying over its end. */}
       <div
-        className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5 shadow-sm"
+        className={cn(
+          !demo && "sticky bottom-0 z-20",
+          "-mx-1 flex flex-wrap items-center justify-between gap-2 border-y border-border/90 bg-background px-4 py-3",
+        )}
         data-testid="hunt-schedule-actions"
       >
         <div className="min-w-0 text-sm">
@@ -323,10 +334,6 @@ export function ScheduleTab({
           ) : saveError ? (
             <span role="alert" className="text-critical-text">
               {saveError}
-            </span>
-          ) : demo ? (
-            <span className="text-muted-foreground">
-              {DEMO_DISABLED_REASON}
             </span>
           ) : dirty ? (
             <span className="text-muted-foreground">Unsaved changes</span>
@@ -356,16 +363,17 @@ export function ScheduleTab({
                 Turn off
               </Button>
             ) : (
-              <Button
-                type="button"
+              <ReasonButton
                 variant="outline"
                 size="sm"
-                disabled={demo || busy || dirty || Boolean(turnOnBlocked)}
-                title={turnOnBlocked ?? (dirty ? "Save the plan first." : undefined)}
+                disabled={demo || busy}
+                reason={demo ? null : (turnOnBlocked ?? (dirty ? SAVE_PLAN_FIRST : null))}
+                tipId="hunt-schedule-turn-on-tip"
                 onClick={onTurnOn}
+                data-testid="hunt-schedule-turn-on"
               >
                 {schedule.state === "paused" ? "Turn on again" : "Turn on"}
-              </Button>
+              </ReasonButton>
             )
           ) : null}
           {grants.manage ? (
@@ -647,7 +655,7 @@ function WhatItReads({
             at most 8.
           </p>
           {sources === null ? (
-            <p className="text-sm text-muted-foreground">Loading the sources</p>
+            <LoadingState layout="inline" label="Loading the sources" />
           ) : !sources.length ? (
             <p className="text-sm text-muted-foreground">
               {can("sources", "read")
@@ -655,7 +663,7 @@ function WhatItReads({
                 : "Choosing sources needs the permission to read sources."}
             </p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="divide-y divide-border/70">
               {sources.map((src) => {
                 const r = ready[src.id];
                 const on = chosen.includes(src.id);
@@ -666,7 +674,7 @@ function WhatItReads({
                 return (
                   <li
                     key={src.id}
-                    className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-border px-3 py-2"
+                    className="flex flex-wrap items-start justify-between gap-2 py-2"
                   >
                     <label className="flex min-w-0 items-start gap-2 text-sm">
                       <Checkbox
@@ -732,7 +740,7 @@ function WhatItReads({
 
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Methods</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <ul className="divide-y divide-border/70" data-testid="hunt-method-switches">
             {(
               [
                 ["indicators", "Indicator sweep"],
@@ -741,20 +749,19 @@ function WhatItReads({
                 ["random_review", "Random review"],
               ] as const
             ).map(([key, label]) => (
-              <label
-                key={key}
-                className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
-              >
-                {label}
-                <Switch
-                  checked={slots[key] !== false}
-                  disabled={disabled}
-                  onCheckedChange={(v) => setSlots({ [key]: v })}
-                  aria-label={label}
-                />
-              </label>
+              <li key={key}>
+                <label className="flex items-center justify-between gap-2 py-2 text-sm">
+                  {label}
+                  <Switch
+                    checked={slots[key] !== false}
+                    disabled={disabled}
+                    onCheckedChange={(v) => setSlots({ [key]: v })}
+                    aria-label={label}
+                  />
+                </label>
+              </li>
             ))}
-          </div>
+          </ul>
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <span id="hunt-library-count">Library hunts a run</span>
             <SegmentedControl
@@ -771,7 +778,7 @@ function WhatItReads({
             />
           </div>
           <label
-            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 py-2 text-sm"
             data-testid="hunt-triage-switch"
           >
             <span className="min-w-0">
@@ -1080,13 +1087,13 @@ function Library({ names }: { names: Record<string, string> }) {
       data-testid="hunt-library"
     >
       {!items ? (
-        <p className="text-sm text-muted-foreground">Loading the library</p>
+        <LoadingState layout="inline" label="Loading the library" />
       ) : (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-border/70">
           {items.map((h) => (
             <li
               key={h.id}
-              className="space-y-1.5 rounded-md border border-border p-3 text-sm"
+              className="space-y-1.5 py-3 text-sm first:pt-0 last:pb-0"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium text-foreground">{h.name}</span>

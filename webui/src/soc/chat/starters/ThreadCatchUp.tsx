@@ -85,6 +85,7 @@ export function ThreadCatchUp({
     <CatchUpLine
       variant="thread"
       catchUp={catchUp}
+      zone={starters.info?.timezone || null}
       disabled={disabled}
       onSend={onSend}
       onHide={() => {

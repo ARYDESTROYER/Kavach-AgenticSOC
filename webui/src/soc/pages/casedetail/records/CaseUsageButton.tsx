@@ -24,6 +24,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 
 import { costFormula, exactMoney, priceBasisWords, recomputeCost, tokens, usageBuildText } from './usageFormula';
 import { eventTime } from './time';
+import { LoadingState } from '@/design-system/loading';
 
 export interface CaseUsageButtonProps {
   caseId: string;
@@ -183,7 +184,7 @@ const UsageList: React.FC<{ rows: CaseUsageRow[] }> = ({ rows }) => {
 
 /** The popover body: the calls, the chat line and the reconciliation. */
 export const CaseUsageDetails: React.FC<{ loaded: Loaded; totalCost: number }> = ({ loaded, totalCost }) => {
-  if (loaded.state === 'loading') return <p className="text-xs text-muted-foreground">Loading the AI calls.</p>;
+  if (loaded.state === 'loading') return <LoadingState layout="inline" label="Loading the AI calls" />;
   if (loaded.state === 'error') {
     return (
       <p role="alert" className="text-xs text-critical-text">

@@ -116,6 +116,25 @@ describe('StorageLifecycleSection', () => {
     expect(screen.getByText(/Automatic deletion is off/i)).toBeInTheDocument();
   });
 
+  it('a reload with the status on screen shows the slim bar and keeps the rows, a first load does not, and the refresh glyph turns only after a press (Round 21, UIL 7.7)', async () => {
+    let resolveFirst: (v: unknown) => void = () => {};
+    getMock.mockImplementationOnce(() => new Promise((res) => { resolveFirst = res; }));
+    renderSection();
+    expect(screen.queryByRole('progressbar', { name: 'Loading storage' })).toBeNull();
+    resolveFirst(STATUS);
+    await screen.findByTestId('storage-lifecycle-status');
+
+    let resolveSecond: (v: unknown) => void = () => {};
+    getMock.mockImplementationOnce(() => new Promise((res) => { resolveSecond = res; }));
+    const refresh = screen.getByRole('button', { name: 'Refresh status' });
+    fireEvent.click(refresh);
+    expect(await screen.findByRole('progressbar', { name: 'Loading storage' })).toBeInTheDocument();
+    expect(screen.getByTestId('storage-lifecycle-status')).toBeInTheDocument();
+    await waitFor(() => expect(refresh).toHaveAttribute('data-refresh-spinning'));
+    resolveSecond(STATUS);
+    await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Loading storage' })).toBeNull());
+  });
+
   it('gives Hot and Warm retention the column their 12rem fields need', async () => {
     renderSection();
     await screen.findByTestId('storage-lifecycle-status');

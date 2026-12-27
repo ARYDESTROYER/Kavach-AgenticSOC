@@ -10,7 +10,7 @@ import type * as React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { TooltipProvider } from '@/ui/tooltip';
-import { ModelsCatalog, capabilityChips } from '../components/ModelsCatalog';
+import { ModelsCatalog, capabilityChips, capabilitySummary } from '../components/ModelsCatalog';
 import { batchRates, type ModelCatalogRow } from '../pages/Models.api';
 
 const ROWS: ModelCatalogRow[] = [
@@ -181,13 +181,15 @@ describe('ModelsCatalog on the Round 14 grammar (F9, F13)', () => {
     expect(new Set(labels).size).toBe(labels.length);
   });
 
-  it('shows two chips then "+N" with the full list in its name', () => {
+  it('shows two labels on one line then "+N" with the rest in its name', () => {
     renderCatalog({ rows: [VISION_TWICE] });
-    const all = capabilityChips(VISION_TWICE).map((c) => c.label);
+    // Round 21 (UIG2-D19): one line of summary labels, no chips.
+    const all = capabilitySummary(VISION_TWICE).map((c) => c.label);
     expect(all.length).toBeGreaterThan(2);
-    expect(screen.getByText(all[0])).toBeInTheDocument();
-    expect(screen.getByText(all[1])).toBeInTheDocument();
-    expect(screen.queryByText(all[2])).toBeNull();
+    const line = screen.getByTestId('capability-summary');
+    expect(line).toHaveClass('whitespace-nowrap');
+    expect(screen.getByText(`${all[0]}, ${all[1]}`)).toBeInTheDocument();
+    expect(line).not.toHaveTextContent(all[2]);
     const more = screen.getByTestId('capability-more');
     expect(more).toHaveTextContent(`+${all.length - 2}`);
     // The name starts with the visible text, so "click plus N" reaches it (WCAG 2.5.3).

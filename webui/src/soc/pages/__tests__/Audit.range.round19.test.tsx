@@ -154,7 +154,9 @@ describe('Audit zone (Round 19)', () => {
     h.misc = { time_zone: 'local' };
     renderAudit();
     await screen.findByText('Settings changed 1');
-    expect(screen.getByTestId('audit-scope-line')).toHaveTextContent(`times in local time (${zoneLabel('local')})`);
+    // Round 21 UIG2-D2: a local zone at offset zero reads "times in UTC" (one spelling).
+    const label = zoneLabel('local');
+    expect(screen.getByTestId('audit-scope-line')).toHaveTextContent(label === 'UTC' ? 'times in UTC' : `times in local time (${label})`);
   });
 
   it('offers an earlier UTC choice back once and applies it everywhere', async () => {

@@ -57,32 +57,35 @@ class WazuhConnector(ElasticConnector):
             query_language="lucene",
             capabilities=["poll", "search", "fetch_by_ids", "test", "browse"],
             docs_url="https://documentation.wazuh.com/current/user-manual/wazuh-indexer/index.html",
+            # Round 21 (KGD-D6): the Wazuh indexer is OpenSearch, which this backend cannot
+            # read yet, so the source reads nothing.
+            read_support="not_yet",
+            # Round 21 (KGD-D7): plain numbered steps (connector W of the KGD SPEC).
             setup_help=(
-                "## Connect Wazuh\n"
-                "1. **Indexer URL** — the Wazuh indexer (OpenSearch) HTTP API, e.g. "
-                "`https://wazuh.indexer:9200` (NOT the Wazuh dashboard URL).\n"
-                "2. **Read-only credential** — create an OpenSearch role/user scoped to "
-                "READ on `wazuh-alerts-*` (never an admin/superuser); enter it as the "
-                "API key / token. Wazuh's pipeline is never modified.\n"
-                "3. **Alert index pattern** — defaults to `wazuh-alerts-*`.\n"
-                "4. **CA cert** — Wazuh ships a self-signed CA: paste its PEM (or a "
-                "mounted path) so TLS verification passes.\n"
-                "5. The field mapping below is pre-filled for Wazuh's alert schema "
-                "(`data.srcip`, `agent.name`, `rule.id`, `rule.level`, …)."
+                "1. This backend cannot read the Wazuh indexer yet. You can save the "
+                "source, and Test connection says that it reads Elasticsearch only.\n"
+                "2. **Wazuh indexer URL**: the indexer's address, port 9200 by default, not "
+                "the Wazuh dashboard.\n"
+                "3. **API key / token (read-only)**: a user that can only read "
+                "`wazuh-alerts-*`, never an administrator.\n"
+                "4. The field mapping is filled in for Wazuh's alert fields, such as "
+                "`data.srcip`, `agent.name`, `rule.id` and `rule.level`."
             ),
             auth_fields=[
                 AuthField(
                     key="es_url", label="Wazuh indexer URL", type="string", required=True,
                     placeholder="https://wazuh.indexer:9200",
-                    help="Base URL of the Wazuh indexer (OpenSearch) HTTP API.",
+                    help=("The Wazuh indexer's address, port 9200 by default, not the "
+                          "Wazuh dashboard."),
                     help_link="https://documentation.wazuh.com/current/user-manual/wazuh-indexer/index.html",
                     group="Connection",
                 ),
                 AuthField(
                     key="es_api_key", label="API key / token (read-only)", type="password",
                     secret=True,
-                    help=("A read-only credential scoped to wazuh-alerts-*. Stored in "
-                          "the secret store; shown only as configured."),
+                    help=("A credential that can only read the wazuh-alerts-* indices, "
+                          "never an administrator. This backend cannot read the Wazuh "
+                          "indexer yet, so the source reads no data today."),
                     help_link="https://documentation.wazuh.com/current/user-manual/user-administration/index.html",
                     group="Connection",
                 ),

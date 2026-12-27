@@ -16,7 +16,7 @@
  *     that arrives while a read hangs joins it instead of aborting it, and a read that runs
  *     past one refresh interval marks the held figures as not current.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest';
 import { fireEvent, render, screen, waitFor, within, act } from '@testing-library/react';
 
 const apiMocks = vi.hoisted(() => ({
@@ -57,6 +57,7 @@ import type { DashboardWidget } from '@/lib/types';
 import type { DashboardWindow } from '@/lib/types-dashboards';
 
 import { BUDGET, CAMPAIGNS, OPEN_BY_VERDICT, TELEMETRY_NONE, USAGE, breakdown, group, noise, posture, sourcesHealth } from './dashboard-fixtures';
+import { loadWidgetChunks } from './widget-chunks';
 
 function w(type: string, options: Record<string, unknown> = {}, i = type): DashboardWidget {
   return { i, type, x: 0, y: 0, w: 4, h: 3, options } as unknown as DashboardWidget;
@@ -83,6 +84,13 @@ function answerGet(path: string) {
       return Promise.reject(new Error(`unexpected GET ${path}`));
   }
 }
+
+// I35: a board's widget bodies and its editable grid are lazy chunks. Load them once before the
+// file, so a case's first render never waits on a cold chunk that finishes loading after the case
+// has ended, outside act.
+beforeAll(async () => {
+  await loadWidgetChunks();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();

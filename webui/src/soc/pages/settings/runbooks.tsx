@@ -28,6 +28,12 @@ import * as React from 'react';
 import { listRunbookLibrary } from '@/lib/api-runbooks';
 import type { Preferences } from '@/lib/types';
 import { useOptionalAuth } from '@/soc/auth';
+import {
+  GROUP_CAPTION,
+  runbookSelectionConfig,
+  storedSelectionBlock,
+  type RunbookSelectionSettings,
+} from '@/soc/runbooks/selection/config';
 
 import {
   NumPref,
@@ -36,6 +42,11 @@ import {
   SettingsSection,
   type SecProps,
 } from './primitives';
+
+// Round 21 (R21-RBS SPEC 8.1): How a runbook is chosen is its own chunk inside Settings, so the
+// selection kit never reaches a chunk the entry preloads; the frame holds the rows' height
+// until it lands (L8).
+const SelectionRows = React.lazy(() => import('./runbooks-selection'));
 
 /** `Preferences.runbooks`, mirrored from backend `RunbookConfig`. */
 export interface RunbookSettings {
@@ -247,13 +258,45 @@ export function GuidanceOverCount({ value, disabled = false }: { value: number; 
   );
 }
 
-export function RunbooksSection({ prefs, update }: SecProps) {
+/**
+ * The static frame How a runbook is chosen holds while its chunk loads (L2, L8): the height of
+ * the cards, the fields the stored method shows and the Compare row, as measured at 390, 700,
+ * 1024 and 1440 px (the Demo notice adds 36 to 72 px), with the 2rem the cards' "Checking running
+ * runbook trials" line holds (review RBS-X11). No mark moves and nothing is announced.
+ */
+function SelectionRowsFrame({ mode }: { mode: RunbookSelectionSettings['mode'] }) {
+  return (
+    <div
+      aria-hidden
+      data-selection-frame=""
+      className={
+        mode === 'rules'
+          ? 'min-h-[87rem] sm:min-h-[54rem] lg:min-h-[74rem] xl:min-h-[50rem]'
+          : 'min-h-[104rem] sm:min-h-[66rem] lg:min-h-[92rem] xl:min-h-[61rem]'
+      }
+    />
+  );
+}
+
+export function RunbooksSection({ prefs, update, persistedPrefs }: SecProps & { persistedPrefs?: Preferences }) {
   const cfg = runbooksConfig(prefs);
   const stored = ((prefs as { runbooks?: unknown }).runbooks ?? {}) as Record<string, unknown>;
   // Merge onto the stored block so a key this editor does not know is kept as it is.
   const set = (patch: Partial<RunbookSettings>) =>
     update({ runbooks: { ...stored, ...cfg, ...patch } } as Partial<Preferences>);
   const off = !cfg.enabled;
+  // Round 21 (R21-RBS): the selection block, merged onto the stored one so a key this editor
+  // does not know is kept.
+  const setSelection = (patch: Partial<RunbookSelectionSettings>) =>
+    update({
+      runbooks: {
+        ...stored,
+        ...cfg,
+        selection: { ...storedSelectionBlock(prefs), ...runbookSelectionConfig(prefs), ...patch },
+      },
+    } as Partial<Preferences>);
+  const selectionMode = runbookSelectionConfig(prefs).mode;
+  const savedMode = runbookSelectionConfig(persistedPrefs ?? prefs).mode;
   // Round 17: the trial block, merged onto the stored one so a key this editor does not know is kept.
   const trial = runbookTrialConfig(prefs);
   const storedTrial = (stored.trial && typeof stored.trial === 'object' ? stored.trial : {}) as Record<string, unknown>;
@@ -293,11 +336,15 @@ export function RunbooksSection({ prefs, update }: SecProps) {
       {/* With runbooks off, every control below is disabled and dims itself; the group
           titles, captions and help stay at full contrast. */}
       <div className="space-y-10">
-        <SettingsGroup
-          id="runbooks-cases"
-          title="Runbooks on cases"
-          caption="Matching is deterministic, and each case says why its runbook was attached."
-        >
+        {/* The caption names the method saved, never an unsaved choice (review RBS-X3). */}
+        <SettingsGroup id="runbooks-cases" title="Runbooks on cases" caption={GROUP_CAPTION[savedMode]}>
+          {/* The anchor is outside the lazy rows, so a cold deep link to it scrolls and flashes
+              while the rows load (review RBS-X4). */}
+          <div id="runbooks-selection" className="scroll-mt-24 divide-y divide-border/70">
+            <React.Suspense fallback={<SelectionRowsFrame mode={selectionMode} />}>
+              <SelectionRows prefs={prefs} persistedPrefs={persistedPrefs ?? prefs} off={off} onChange={setSelection} />
+            </React.Suspense>
+          </div>
           <SettingRow
             variant="switch"
             label="Attach the matching runbook"

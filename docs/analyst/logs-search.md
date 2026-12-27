@@ -136,7 +136,7 @@ filters for you.
 | `@role` | `events` or `alerts`, from the source's feeds. `@role:events` also matches records whose feed declares no role; the Kind column tells them apart |
 | `@feed` | a feed id |
 | `@source` | a source id or its name |
-| `@rule` | a rule, exactly as named |
+| `@rule` | a rule, exactly as named; on a feed with its own rule field, also that field on the feed's own indices |
 
 **When something is wrong.** About 300 milliseconds after you stop typing, the query is
 checked: a problem is underlined at its exact place and listed under the bar ("Problem:

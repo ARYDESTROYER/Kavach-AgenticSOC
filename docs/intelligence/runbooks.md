@@ -73,8 +73,9 @@ that is shown and never enforced, and RE&CT and D3FEND ids.
 **Applies when** lists the conditions a runbook needs. Each condition matches any of its
 values, and a runbook needs every condition it lists:
 
-- rules (exact rule values) and ATT&CK techniques (a parent technique matches its
-  sub-techniques);
+- rules (exact rule values, or `pattern:` entries that match rule names, see
+  [Rule name patterns](#rule-name-patterns)) and ATT&CK techniques (a parent technique
+  matches its sub-techniques);
 - entity types, sources (a source id or `type:<source type>`), a minimum severity and a
   minimum number of events;
 - verdicts, case statuses and tags; and
@@ -102,6 +103,98 @@ one carries an import note saying so.
 Matching is free: no model is called. A runbook attaches to a case at most once; a later
 change to the case attaches another runbook only when it matches more specifically than every
 runbook already on the case, and it never removes one.
+
+### Rule name patterns
+
+A rule in Applies when that starts with `pattern:`, in lower case, matches rule names
+instead of one rule value: `*` stands for any text and `?` for one character, and case is
+ignored. `pattern:*phish*` matches every rule value that contains `phish`, and
+`pattern:LP QRadar: *brute force*` every rule value that starts with `LP QRadar: ` and
+contains `brute force` after it. A pattern is compared with the first 512 characters of each
+rule value the case has. A rule without the prefix still has to equal a rule value exactly.
+
+A pattern counts the same as an exact rule: a match on a pattern is a rule match, so it
+comes before a technique match, and between two runbooks that match on their rules the
+higher priority wins. Give a runbook a higher priority to make it win. The Response tab
+names the rule value the pattern matched.
+
+After `pattern:`, a pattern holds 1 to 200 characters, at most 3 `*` and at least 4 letters
+or digits besides `*` and `?`, and a runbook holds at most 20 patterns. The editor lists a
+pattern outside these bounds as a problem, so the version cannot be published. A stored
+version that still holds one, written before this release or by hand, never matches with
+it, and matching reads only its first 20 patterns within these bounds. At startup the
+backend logs each Published version with a rule that starts with `pattern:`, and how many
+of its patterns fall outside these bounds, if any do.
+
+Version 0.2.1 and earlier compare a `pattern:` entry as a literal rule value, so it matches
+only a rule value spelled exactly that way. After a rollback to such a release, a runbook that
+names its rules only by patterns fails its rule condition, so its cases get another runbook,
+the fallback or none; the entry is kept as written and matches again once this release runs.
+
+### Selection methods
+
+The selection method, set at the top of the Runbooks on cases group in Settings (**How a
+runbook is chosen**), chooses among the Published versions. None calls a model in this
+release, and each case says why its choice was made.
+
+- **Rules** (the default, and the only method you can choose in this release) is the matching
+  above: Applies when conditions decide, a rule first, then a technique, then the other
+  conditions.
+- **Weighted score** chooses among the ones whose Applies when conditions match the case when
+  any do. Otherwise it scores each one whose other conditions hold on the case's rule, ATT&CK
+  techniques (more for the same technique than for its parent, less when the source or the
+  investigation reported it), entity type, source and severity, and a little for its priority.
+  The best one that a rule or a technique backs and that clears **Least score to guide the
+  agent** guides the agent; one below the bar but at least half of it is attached for people
+  only, as a checklist, and never guides the agent.
+- **Similar description** compares the detection's name and techniques with the text of each
+  runbook a rule or a technique points to, and **AI picks from a shortlist** lets the AI choose
+  among a few runbooks code ranked, on close calls only.
+
+Weighted score, Similar description and AI picks from a shortlist are built but not available in
+this release. On test cases written apart from the code, each one gave the investigator a
+runbook that would have misled it, and Similar description also fell short of the improvement
+over Rules it must show. Their cards say so and cannot be chosen, and Compare methods still shows
+what they would choose.
+
+Settings shows the fields of the method chosen on the page, so while Rules is the only
+method it shows none of them. **Least score to guide the agent** (Weighted score and AI
+picks), the similarity fields (Similar description and AI picks), the shortlist fields (AI
+picks) and **Use techniques the source reports** (every method but Rules) appear once a
+method that uses them can be chosen. Meanwhile their stored values (`runbooks.selection` in
+[Configuration](../reference/configuration.md)) are kept, and Compare methods uses them.
+
+**Use techniques the source reports** lets Weighted score read technique ids from the
+detection's own fields, such as `threat.technique.id` or `rule.mitre.id`; they count for less
+than techniques declared in Detection & Rules. Under a method other than Rules, the ATT&CK
+techniques in the header also count, not only those in Applies when.
+
+**Compare methods** shows what each method would choose on your last 500 cases of 30 days, as
+they stood before their verdict, with the method settings as the page holds them, saved or not
+(while Rules is the only method, the page has none to change, so these are the stored ones).
+It changes nothing and calls no model.
+
+A change of method applies to new investigations and new attachments; runs already on a case keep
+the reason they were attached. While Rules is the only method, as in this release, no save
+changes the method: Settings says that Rules is the only method in this release and that
+Compare methods shows what the others would choose. Once a method other than the one in use
+can be chosen, saving a different method ends the running trials, because a trial compares
+choices made one way: the page lists them before you confirm, each keeps its reading so far,
+and the person who started it is told; and in Demo Mode the method you choose then lasts for
+the Demo session and changes nothing stored.
+
+For a runbook attached automatically, **Why this runbook**, on the Response tab, names the
+method that chose it ("Chosen by Rules."), whether it was attached as a confident choice or for
+people only, and, for a runbook attached after the verdict, whether it is the one that guided
+the investigation; under a method that scores, it adds the score against the bar. Under Rules
+the criteria that matched follow, as before this release; a run attached before this release
+has no selection record and shows only those criteria. **Details** opens the criteria or the factors behind the choice and **Other
+methods on this case**, what each method would choose on the case now, at no cost (that read
+needs `cases:read` as well as `runbooks:read`). For people who can work runbooks, **Wrong
+runbook? Start another runbook.** opens Start runbook.
+
+A runbook that guides the agent can change what it concludes. A runbook never closes or
+escalates a case: code decides that against your auto-close policy.
 
 ### The fallback and the investigator
 
@@ -143,7 +236,10 @@ goes away at once. A new runbook shows a problem only once you leave its field o
 save, and its summary once you try to save; a save the server refuses lists every problem
 and moves focus to the summary. Publish stays unavailable while problems remain and says how
 many ("Fix 2 problems to publish"). A new runbook's id must not be taken: the Id field says
-so, and the rest of what you wrote is kept.
+so, and the rest of what you wrote is kept. Under **Worth checking** the editor also lists
+what never blocks a save or a publish: a rule that a published runbook also names (Rules gives
+the case to the runbook with the higher priority), and the same rules and priority as a
+built-in this runbook does not replace (cases go to whichever was published last).
 
 Nothing you type is lost to a save that is still running: an edit made meanwhile stays, and
 the page shows it as unsaved. This holds for the first save of a new runbook too: its own page
@@ -202,6 +298,7 @@ of the Markdown file; only a version within every limit can be published.
 | Focus, Escalate if, Benign if | 3,000 characters each (one line) |
 | Decision options | 2 to 60 per Decision step, each label at most 800 characters |
 | Rules in Applies when | 500, each at most 2,560 characters |
+| Rule name patterns in Applies when | 20 per runbook, among the 500 rules; after `pattern:`, each 1 to 200 characters with at most 3 `*` and at least 4 letters or digits |
 | Techniques | 500 |
 | Sources | 200 |
 | Tags | 200, each at most 640 characters |
@@ -386,9 +483,21 @@ Draft, then In review, then In trial, then Published; Move back to trial takes a
   reading changed, the dialog asks for the reason then. A publisher under row-level data
   scope cannot read the trial, so the dialog says so and always asks for the reason. Sending the version back or retiring the runbook ends the
   trial too, and retiring a runbook in trial needs `runbooks:publish`.
+- A trial records the [selection method](#selection-methods) in force when it starts, and the
+  Trial view and the Start trial dialog name it when it is not Rules. Once a method other than
+  the one in use can be chosen, saving a different method ends the running trials recorded
+  under another method, each keeping its reading so far, and the person who started each one
+  gets an Inbox notice when they can open the trial, as for the notices below. While Rules is
+  the only method, as in this release, no save does.
 - When the normal investigation closed a case and the trial would not have, a person may be
   asked to review it in the [auto-close review](../automation/auto-close-review.md) queue,
   without being told why.
+- **Start runbook** on a case lists the runbook as before and starts its published version,
+  marked "v3 in trial". To people who manage or publish runbooks, a runbook in trial with no
+  published version is listed last, under **In trial (not published yet)**, with "Version 1 is
+  in trial. It can be started on a case once it is published." and **Open the trial**. It
+  cannot be started by hand, and an automation rule that names it is skipped, until a version
+  is published.
 - The person who started the trial gets an Inbox notice when sampling stops, one the
   first time the trial would have closed a case people confirmed as a threat, and one when
   the reading moves into **Trial ahead**, **Trial behind** or **No clear difference** from

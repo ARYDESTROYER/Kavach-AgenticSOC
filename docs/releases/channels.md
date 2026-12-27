@@ -87,7 +87,7 @@ verified installable Stable release is v0.1.1.
 | Repository and update trust root | `ARYDESTROYER/Kavach-AgenticSOC` |
 | Image namespace | `ghcr.io/arydestroyer/kavach-agenticsoc/{backend,webui,updater}` |
 | License | Apache-2.0 |
-| SemVer package and image version | `0.2.1` (0.2.0 for the first release of the line) |
+| SemVer package and image version | `0.2.1` (0.2.0 for the first release of the line; the `Testing` candidate reads `0.2.2`) |
 | Git release tag | `v0.2.0`, then `v0.2.1`, each only from its exact verified `main` commit; absent before publication and immutable afterward |
 | Documentation selector and URL line | `0.2` and `/0.2/`; `/docs/0.1/` pages redirect to the same page of `/docs/0.2/` |
 | Plan source range | `>=0.1.1,<0.3.0` |

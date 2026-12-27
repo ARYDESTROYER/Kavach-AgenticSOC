@@ -19,7 +19,11 @@ from ..constants import (
     SourceSurface,
 )
 from ..es.base import BaseESClient
-from ..es.indices import cases_evidence_queries_storable, cases_risk_inputs_storable
+from ..es.indices import (
+    cases_evidence_queries_storable,
+    cases_risk_inputs_storable,
+    cases_selection_facts_storable,
+)
 from ..models import Case
 from ..realtime import publish_case_changed
 from ..utils import relative_to_iso_utc_strict
@@ -158,6 +162,7 @@ class CaseStore(CaseRepository):
         self._es = es
         self._inputs_omission_logged = False
         self._queries_omission_logged = False
+        self._selection_facts_omission_logged = False
 
     def _storable_document(self, persisted: Case) -> dict[str, Any]:
         """The document written for ``persisted``. ``risk_breakdown.inputs`` holds
@@ -195,6 +200,15 @@ class CaseStore(CaseRepository):
                 logger.warning(
                     "Evidence queries are left out of stored cases: the cases index mapping "
                     "could not be extended to hold them safely"
+                )
+        # Round 21 (R21-RBS, RBS-D6): ``selection_facts`` follows the same rule.
+        if doc.get("selection_facts") is not None and not cases_selection_facts_storable(self._es):
+            doc.pop("selection_facts", None)
+            if not self._selection_facts_omission_logged:
+                self._selection_facts_omission_logged = True
+                logger.warning(
+                    "Runbook selection facts are left out of stored cases: the cases index "
+                    "mapping could not be extended to hold them safely"
                 )
         return doc
 

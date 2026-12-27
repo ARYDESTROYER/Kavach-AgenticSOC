@@ -34,7 +34,7 @@
 import * as React from 'react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -83,6 +83,7 @@ import { editGeometry, widgetToItem } from '@/soc/dashboard/layout-utils';
 import { TOAST_CLEARANCE_VAR } from '@/soc/hooks/useToastClearance';
 
 import { OPEN_BY_VERDICT } from './dashboard-fixtures';
+import { loadWidgetChunks } from './widget-chunks';
 
 /** A widget named by its title override, so the list order reads in words. */
 function wg(i: string, title: string, x: number, y: number, w: number, h: number): DashboardWidget {
@@ -145,6 +146,13 @@ function resizeAll() {
     for (const observer of [...DrivenResizeObserver.live]) observer.fire();
   });
 }
+
+// I35: a board's widget bodies and its editable grid are lazy chunks. Load them once before the
+// file, so a case's first render never waits on a cold chunk that finishes loading after the case
+// has ended, outside act.
+beforeAll(async () => {
+  await loadWidgetChunks();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();

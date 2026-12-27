@@ -25,7 +25,6 @@ import {
   resolveRange,
   shortLabelForRange,
   shortRangeLabel,
-  formatStamp,
   type TimeRange,
 } from '../TimeRangePicker';
 import { localZoneName } from '@/lib/time';
@@ -107,12 +106,12 @@ describe('one chrome', () => {
     const { rerender } = render(
       <TimeRangePicker value={DEFAULT_RANGE} onChange={vi.fn()} refresh="30s" onRefreshChange={vi.fn()} />,
     );
-    const trigger = screen.getByRole('combobox', { name: 'Auto-refresh interval: 30 seconds' });
+    const trigger = screen.getByRole('combobox', { name: '30 sec, auto-refresh every 30 seconds' });
     const icon = trigger.querySelector('[data-refresh-icon]');
     expect(icon).not.toBeNull();
     expect(icon?.nextSibling?.textContent ?? trigger.textContent).toContain('30 sec');
     rerender(<TimeRangePicker value={DEFAULT_RANGE} onChange={vi.fn()} refresh="live" onRefreshChange={vi.fn()} />);
-    const live = screen.getByRole('combobox', { name: 'Auto-refresh interval: Live' });
+    const live = screen.getByRole('combobox', { name: 'Live, auto-refresh' });
     expect(live.querySelector('[data-refresh-icon]')).toBeNull();
   });
 });
@@ -215,7 +214,7 @@ describe('the Custom range', () => {
     const { form } = openCustom({ zone: 'local' });
     const escaped = localZoneName().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     expect(within(form).getByTestId('custom-range-zone').textContent).toMatch(
-      new RegExp(`^Times in ${escaped} \\(UTC[+-]\\d+(:\\d\\d)?\\)$`),
+      new RegExp(`^Times in ${escaped} \\(UTC([+-]\\d+(:\\d\\d)?)?\\)$`),
     );
   });
   it('takes the viewer zone from Appearance when no zone is given', () => {
@@ -340,14 +339,15 @@ describe('the phone label of an absolute window (UIF-D7)', () => {
 });
 
 describe('the last-refreshed stamp (UIF-D12)', () => {
-  it('prints the clock in the zone with the zone', () => {
-    const at = Date.UTC(2026, 11, 12, 9, 5);
-    expect(formatStamp(at, 'utc')).toBe('09:05 UTC');
-    expect(formatStamp(at, 'local')).toMatch(/^\d\d:\d\d UTC[+-]\d+(:\d\d)?$/);
-  });
+  // The formatter itself moved to `@/lib/time` (Round 21 UIG2-D3); its cases, the old
+  // "09:05 UTC" one among them, are in lib/__tests__/time.spelling.tz.test.ts.
   it('follows the viewer zone on the picker', () => {
     misc.current = { time_zone: 'utc' };
-    render(<TimeRangePicker value={DEFAULT_RANGE} onChange={vi.fn()} lastRefreshedMs={Date.UTC(2026, 11, 12, 9, 5)} />);
-    expect(screen.getByText('· 09:05 UTC')).toBeInTheDocument();
+    // A refresh taken now is today, so the stamp is the time of day without seconds.
+    const at = Date.now();
+    const d = new Date(at);
+    const clock = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+    render(<TimeRangePicker value={DEFAULT_RANGE} onChange={vi.fn()} lastRefreshedMs={at} />);
+    expect(screen.getByText(`· ${clock} UTC`)).toBeInTheDocument();
   });
 });

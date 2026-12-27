@@ -75,7 +75,8 @@ import { CartesianChart, type CartesianKind } from '@/soc/chat/blocks/charts/Car
 import { parseBlocks, type ChartBlock } from '@/soc/chat/blocks/schema';
 
 import { askEntityValue } from './ask-ai';
-import { AiVerdictChip, CaseStatus } from './badges';
+import { CaseStatus } from './badges';
+import { AiVerdictWord } from './fact-words';
 import { SeverityWord } from './SeverityWord';
 import { TimeText } from './TimeText';
 import { KpiStrip } from './KpiStrip';
@@ -896,16 +897,12 @@ function CaseList({
               <span className="font-mono text-xs text-primary">{label}</span>
             </span>
             {row.status ? <CaseStatus status={row.status} size="sm" className="shrink-0" /> : null}
-            {/* The AI verdict, attributed as such (an outline chip with the Bot glyph and
-                "AI verdict"): beside the Analyst outcome tile it must never read as an
-                analyst outcome. A phone keeps the attribution in the glyph, the title and
-                the screen-reader text. */}
+            {/* The AI verdict, attributed as such (the AI verdict words with the Bot glyph
+                and "AI verdict"; Round 21, UIG1 SPEC 4.4.9): beside the Analyst outcome tile
+                it must never read as an analyst outcome. A phone keeps the attribution in
+                the glyph, the title and the screen-reader text. */}
             {row.verdict ? (
-              <AiVerdictChip
-                verdict={row.verdict}
-                className="shrink-0 px-1.5 py-0 text-2xs"
-                labelClassName="max-sm:hidden"
-              />
+              <AiVerdictWord verdict={row.verdict} className="shrink-0 text-2xs" labelClassName="max-sm:hidden" />
             ) : null}
           </>
         );

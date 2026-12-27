@@ -8,9 +8,8 @@
  * (#9).
  */
 import * as React from 'react';
-import { Bug, ChevronDown, Crosshair, Globe, Key, Search, Tag, Users, Wrench, type LucideIcon } from 'lucide-react';
+import { Bug, ChevronDown, Crosshair, Globe, Key, Search, Users, type LucideIcon } from 'lucide-react';
 
-import { LoadingState } from '@/design-system';
 import { Panel } from '@/design-system/panel';
 import { api } from '@/lib/api';
 import type { AgentPersona } from '@/lib/types';
@@ -19,6 +18,7 @@ import { LoadError } from '@/soc/components/LoadError';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { Badge } from '@/ui/badge';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 export const PAGE_TITLE = 'Agent personas';
 export const PAGE_HELP =
@@ -38,12 +38,10 @@ const VALUE_CAP = 12;
 function ValueList({
   label,
   values,
-  icon: Icon,
   empty,
 }: {
   label: string;
   values?: Array<string | number>;
-  icon: LucideIcon;
   empty: string;
 }) {
   const items = (values ?? []).map((v) => String(v)).filter(Boolean);
@@ -56,8 +54,7 @@ function ValueList({
         <ul className="flex flex-wrap gap-1.5" aria-label={label}>
           {shown.map((v, i) => (
             <li key={`${v}-${i}`}>
-              <Badge variant="outline" className="max-w-full gap-1">
-                <Icon className="size-3 shrink-0" aria-hidden />
+              <Badge variant="outline" className="max-w-full">
                 <span className="truncate">{v}</span>
               </Badge>
             </li>
@@ -78,9 +75,8 @@ function PersonaRow({ persona }: { persona: AgentPersona }) {
   return (
     <details className="group border-b border-border/70 last:border-b-0" data-persona={persona.id}>
       <summary className="flex cursor-pointer list-none items-start gap-3 px-4 py-3.5 outline-none hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring xl:px-5 [&::-webkit-details-marker]:hidden">
-        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-card text-primary">
-          <Icon className="size-4" aria-hidden />
-        </span>
+        {/* The bare mark in the muted ink, on the title line (Round 21 UIG2-D19): no chip. */}
+        <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden data-persona-mark="" />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="font-semibold text-foreground">{persona.label || persona.id}</span>
@@ -98,17 +94,16 @@ function PersonaRow({ persona }: { persona: AgentPersona }) {
           aria-hidden
         />
       </summary>
-      <div className="grid gap-4 border-t border-border/70 px-4 pb-4 pt-3 sm:grid-cols-2 sm:pl-16 xl:px-5 xl:sm:pl-16">
+      {/* The details line up with the title: the pad, the 16px mark and its 12px gap. */}
+      <div className="grid gap-4 border-t border-border/70 px-4 pb-4 pt-3 sm:grid-cols-2 sm:pl-11 xl:px-5 xl:sm:pl-12">
         <ValueList
           label="Focus tools"
           values={persona.focus_tools}
-          icon={Wrench}
           empty="No tool focus; it uses the default tools."
         />
         <ValueList
           label="Routing terms"
           values={persona.keywords}
-          icon={Tag}
           empty="No terms; it is chosen when no other specialist fits."
         />
       </div>
@@ -144,7 +139,7 @@ export default function Personas() {
     <PageContainer variant="wide" data-testid="personas-page">
       <PageHeader title={PAGE_TITLE} help={PAGE_HELP} />
       {state === 'loading' ? (
-        <LoadingState layout="panel" shape="panel" label="Loading agent personas" />
+        <RegionLoadingState page="personas" primary layout="panel" shape="panel" label="Loading agent personas" />
       ) : state === 'error' ? (
         <LoadError error={error} title="Could not load the personas" onRetry={() => void load()} />
       ) : !enabled ? (

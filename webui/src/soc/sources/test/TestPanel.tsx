@@ -95,6 +95,11 @@ export interface TestPanelProps {
   autoRun?: boolean;
   /** The Add flow's compact form (no Options, no Copy report). */
   compact?: boolean;
+  /**
+   * Round 21 (FIX-X8): where the summary bar pins. `shell` (the source page) pins it under
+   * the Console's top bar; `container` (the default, a sheet) at the top of its own scroll box.
+   */
+  stickyBelow?: 'shell' | 'container';
   /** Apply a fix to the draft (F5). */
   onFix?: (fix: SourceTestFix) => void;
   onStateChange?: (state: TestRunState) => void;
@@ -167,7 +172,26 @@ function prefersReducedMotion(): boolean {
 }
 
 export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(function TestPanel(
-  { target, name, typeLabel, sourceType, canManage, stored, storedStale, feeds, autoRun, compact, onFix, onStateChange, onStored, session, headingLevel = 2, hideRun, className },
+  {
+    target,
+    name,
+    typeLabel,
+    sourceType,
+    canManage,
+    stored,
+    storedStale,
+    feeds,
+    autoRun,
+    compact,
+    stickyBelow = 'container',
+    onFix,
+    onStateChange,
+    onStored,
+    session,
+    headingLevel = 2,
+    hideRun,
+    className,
+  },
   ref,
 ) {
   const t = useTimeFormat();
@@ -184,6 +208,25 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
   const scrolledSinceRun = React.useRef(false);
   const announcedFail = React.useRef<string | null>(null);
   const [now, setNow] = React.useState(() => Date.now());
+  // Round 21 (FIX-X8): the pinned summary bar is measured, not assumed (it wraps to about
+  // 210 px on a phone), and every row and control in it keeps that much scroll margin, so a
+  // row focused or scrolled into view lands below the bar instead of under it (WCAG 2.4.11).
+  const barRef = React.useRef<HTMLDivElement | null>(null);
+  const [barHeight, setBarHeight] = React.useState(0);
+  React.useEffect(() => {
+    const bar = barRef.current;
+    if (compact || !bar) return undefined;
+    const publish = () => setBarHeight(Math.ceil(bar.getBoundingClientRect().height));
+    publish();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
+    observer?.observe(bar);
+    return () => observer?.disconnect();
+  }, [compact]);
+  const rowMargin = compact
+    ? undefined
+    : stickyBelow === 'shell'
+      ? `calc(var(--header-h) + ${barHeight}px + 0.5rem)`
+      : `calc(${barHeight}px + 0.5rem)`;
 
   React.useImperativeHandle(ref, () => ({ run: () => void controller.run(), controller }), [controller]);
 
@@ -390,11 +433,24 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
   const noTest = !sessionRan && !stored;
 
   return (
-    <section className={cn('rounded-lg border border-border bg-card', className)} aria-label="Test">
+    <section
+      className={cn(
+        'rounded-lg border border-border bg-card',
+        !compact && '[&_li]:scroll-mt-[var(--test-row-margin)] [&_li_*]:scroll-mt-[var(--test-row-margin)]',
+        className,
+      )}
+      style={rowMargin ? ({ '--test-row-margin': rowMargin } as React.CSSProperties) : undefined}
+      aria-label="Test"
+    >
       <div
+        ref={barRef}
         className={cn(
           'flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-2.5',
-          !compact && 'sticky top-0 z-10 rounded-t-lg bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85',
+          !compact &&
+            cn(
+              'sticky z-10 rounded-t-lg bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85',
+              stickyBelow === 'shell' ? 'top-[var(--header-h)]' : 'top-0',
+            ),
         )}
         data-testid="test-summary"
       >
@@ -447,13 +503,15 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* Round 21 (FIX-X9): Stop and Run take one width, so the row never rewraps when a
+              run starts or ends (a phone-width bar moved every row below it). */}
           {running ? (
-            <Button type="button" size="sm" variant="outline" onClick={controller.stop}>
+            <Button type="button" size="sm" variant="outline" onClick={controller.stop} className="min-w-[6.75rem]">
               <Square className="size-3.5" aria-hidden />
               Stop
             </Button>
           ) : canManage && !hideRun ? (
-            <Button type="button" size="sm" onClick={() => void controller.run()} disabled={!target}>
+            <Button type="button" size="sm" onClick={() => void controller.run()} disabled={!target} className="min-w-[6.75rem]">
               <Play className="size-3.5" aria-hidden />
               {sessionRan || stored ? 'Run again' : 'Run test'}
             </Button>
@@ -527,6 +585,7 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
                     rerunning={state.rerunning.includes(row.id)}
                     onFix={onFix}
                     sampleProps={row.id === 'C18' ? { view: sampleView, onView: onSampleView } : undefined}
+                    feeds={feeds}
                     notRunNote={gs?.note ? null : phase === 'not_run' && sessionRan ? 'This check did not run.' : null}
                     compact={compact}
                   />

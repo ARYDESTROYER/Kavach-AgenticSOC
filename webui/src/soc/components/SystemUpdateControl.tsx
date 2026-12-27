@@ -4,12 +4,13 @@ import {
   Check,
   CheckCircle2,
   Circle,
-  Loader2,
+  CircleDashed,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 
 import { cn } from '@/lib/cn';
 import type { SystemUpdateJob, SystemUpdateStage } from '@/lib/types';
@@ -28,7 +29,6 @@ import {
   SheetTitle,
 } from '@/ui/sheet';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip';
-import { usePrefersReducedMotion } from '@/soc/hooks/usePrefersReducedMotion';
 import { TOP_BAR_FOLD_HIDDEN } from '@/soc/top-bar-fold';
 import {
   systemUpdateStageLabel,
@@ -77,15 +77,14 @@ function stageState(
   return 'pending';
 }
 
-function StageIcon({ state, reducedMotion }: { state: ReturnType<typeof stageState>; reducedMotion: boolean }) {
+function StageIcon({ state }: { state: ReturnType<typeof stageState> }) {
   if (state === 'succeeded') return <CheckCircle2 className="h-4 w-4 text-success" aria-hidden />;
   if (state === 'failed') return <XCircle className="h-4 w-4 text-critical" aria-hidden />;
   if (state === 'running') {
     return (
-      <Loader2
-        className={cn('h-4 w-4 text-primary', !reducedMotion && 'animate-spin')}
-        aria-hidden
-      />
+      // A running job's glyph is a live marker (Round 21, UIL-D23): the panel turns at most
+      // this one; the ring is its static arc under reduced motion.
+      <LoadingGlyph size="xs" data-live-marker="" />
     );
   }
   return <Circle className="h-4 w-4 text-muted-foreground/50" aria-hidden />;
@@ -243,7 +242,6 @@ export function SystemUpdateControl({
   trigger: triggerMode = 'button',
   returnFocusTo,
 }: SystemUpdateControlProps) {
-  const reducedMotion = usePrefersReducedMotion();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   // The sheet opens from state, not a SheetTrigger, so Radix has no trigger to restore
   // focus to and would drop it on the page body when the sheet closes.
@@ -309,11 +307,7 @@ export function SystemUpdateControl({
                   a job runs and the update glyph rests otherwise (SPEC §4.9.2 keeps the
                   spinning refresh glyph for RefreshButton alone). */}
               {trigger.spinning ? (
-                <Loader2
-                  className={cn('h-3.5 w-3.5', !reducedMotion && 'animate-spin')}
-                  aria-hidden
-                  data-update-progress=""
-                />
+                <LoadingGlyph size="xs" className="size-3.5" data-update-progress="" data-live-marker="" />
               ) : (
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden />
               )}
@@ -354,10 +348,7 @@ export function SystemUpdateControl({
             </span>
           ) : upgrade.preparing ? (
             <span className="flex items-center gap-2">
-              <Loader2
-                className={cn('h-4 w-4', !reducedMotion && 'animate-spin')}
-                aria-hidden
-              />
+              <LoadingGlyph size="xs" />
               Verifying compatibility, durable configuration, backup readiness, and rollback.
             </span>
           ) : upgrade.preflight ? (
@@ -430,7 +421,7 @@ export function SystemUpdateControl({
           <ScrollArea className="min-h-0 flex-1">
             <div className="space-y-6 p-6">
               {upgrade.connection === 'reconnecting' ? (
-                <Alert variant="info" icon={<Loader2 className={cn(!reducedMotion && 'animate-spin')} />}>
+                <Alert variant="info" icon={<CircleDashed aria-hidden />}>
                   <AlertTitle>Reconnecting to the updated services</AlertTitle>
                   <AlertDescription>
                     A short disconnect is expected while the backend and Console restart. The
@@ -548,7 +539,7 @@ export function SystemUpdateControl({
                         {job.status === 'rolled_back' ? (
                           <Check className="mt-0.5 h-4 w-4 text-warning-text" aria-hidden />
                         ) : (
-                          <Loader2 className={cn('mt-0.5 h-4 w-4 text-warning-text', !reducedMotion && 'animate-spin')} aria-hidden />
+                          <RotateCcw className="mt-0.5 h-4 w-4 text-warning-text" aria-hidden />
                         )}
                         <p className="text-sm leading-relaxed text-warning-text">
                           {job.rollback?.description ?? job.message}
@@ -573,7 +564,7 @@ export function SystemUpdateControl({
                                 state === 'pending' && 'text-muted-foreground',
                               )}
                             >
-                              <StageIcon state={state} reducedMotion={reducedMotion} />
+                              <StageIcon state={state} />
                               <span>{systemUpdateStageLabel(stage)}</span>
                             </li>
                           );

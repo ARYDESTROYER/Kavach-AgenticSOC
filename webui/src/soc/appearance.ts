@@ -17,7 +17,9 @@ import {
   formatEventTime,
   formatRange,
   formatRelative,
+  formatStamp,
   otherZoneText,
+  stampIsClock,
   timeHeader,
   zoneLabel,
   zoneName,
@@ -63,6 +65,10 @@ export interface BoundTimeFormat {
   dayTime: (value: TimeInput) => string;
   range: (from: TimeInput, to: TimeInput, opts?: { compact?: boolean }) => string;
   relative: (value: TimeInput) => string;
+  /** When a reading was taken: "18:50:13 UTC" today, else "21 Dec 2026, 18:50 UTC" (UIG2-D3). */
+  stamp: (value: TimeInput, opts?: { seconds?: boolean }) => string;
+  /** Whether `stamp` prints the time-of-day form for this instant. */
+  stampIsClock: (value: TimeInput) => boolean;
   other: (value: TimeInput) => string;
   header: (label: string) => string;
   label: (at?: TimeInput) => string;
@@ -79,6 +85,8 @@ export function bindTimeFormat(zone: ViewerZone): BoundTimeFormat {
     dayTime: (value) => formatDayTime(value, { zone }),
     range: (from, to, opts) => formatRange(from, to, { zone, ...opts }),
     relative: (value) => formatRelative(value),
+    stamp: (value, opts) => formatStamp(value, { zone, ...opts }),
+    stampIsClock: (value) => stampIsClock(value, { zone }),
     other: (value) => otherZoneText(value, zone),
     header: (label) => timeHeader(label, zone),
     label: (at) => zoneLabel(zone, at ?? Date.now()),

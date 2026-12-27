@@ -311,6 +311,11 @@ class DemoStack:
         # setting); keeping the settings here means a Demo edit never shows that forced
         # value and the execution copy is always derived from what the page shows.
         self._enrichment_settings: EnrichmentConfig | None = None
+        # Round 21 (R21-RBS, SIGNOFF S6): the runbook selection method chosen while this Demo
+        # run is on, held here and never written to the stored settings (so no real runbook
+        # trial ends for it). None until a person changes the method in the Demo: the stored
+        # method is then followed live. It vanishes with the stack when Demo Mode ends.
+        self._selection_mode: str | None = None
         # The long-lived streaming baseline behind the demo EVENT funnel (warmed/flushed
         # against the demo baseline_store). None → built lazily.
         self._funnel_baseline = None
@@ -632,7 +637,9 @@ class DemoStack:
             # or not), so the sandbox follows them live, never a frozen copy in
             # ``_prefs_override``: the Demo investigator and the library's guidance limit
             # flag (routes_runbooks._guidance_budget) agree at every moment (Round 17).
-            "runbooks": self._get_prefs().runbooks,
+            # Round 21 (R21-RBS, SIGNOFF S6): with the Demo run's own selection method, when a
+            # person chose one in the Demo.
+            "runbooks": self._runbook_settings(),
         }
         demo = getattr(prefs, "demo", None)
         force = bool(getattr(demo, "force_capabilities", True)) if demo is not None else True
@@ -918,6 +925,28 @@ class DemoStack:
             pass
         self._prefs_override = new_prefs.model_copy(deep=True)
         return new_prefs
+
+    def _runbook_settings(self) -> Any:
+        """The real runbook settings, read live, with this Demo run's selection method when a
+        person chose one in the Demo (:meth:`hold_selection_mode`)."""
+        runbooks = self._get_prefs().runbooks
+        held = self._selection_mode
+        if held is None or held == runbooks.selection.mode:
+            return runbooks
+        return runbooks.model_copy(update={
+            "selection": runbooks.selection.model_copy(update={"mode": held}),
+        })
+
+    def selection_mode_held(self) -> str | None:
+        """The selection method a person chose in this Demo run, or ``None`` (the stored
+        method is followed)."""
+        return self._selection_mode
+
+    def hold_selection_mode(self, mode: str) -> None:
+        """Hold ``mode`` as this Demo run's selection method (Round 21, SIGNOFF S6). The stored
+        settings are never written, so no real runbook trial ends; the choice ends with the
+        Demo run."""
+        self._selection_mode = mode
 
     def enrichment_settings(self) -> EnrichmentConfig:
         """The enrichment settings of this Demo run, as the Settings page shows and

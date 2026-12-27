@@ -9,7 +9,8 @@ explanation. It costs nothing (no model call, #6) and never reads or writes a st
 Semantics of ``applies_when`` (``app.models.AppliesWhen``):
 
 * Every present criterion is any-of; every present criterion must match.
-  ``rule_ids`` match a case rule value exactly; ``mitre`` matches a case technique,
+  ``rule_ids`` match a case rule value exactly, and an entry starting with ``pattern:``
+  matches the rule values its glob matches (Round 21, :func:`glob_match`); ``mitre`` matches a case technique,
   a parent technique (``T1110``) matching its sub-techniques (``T1110.003``) but not
   the reverse; ``entity_types`` the case's entity kinds; ``severity_at_least`` the
   case severity on the ladder info < low < medium < high < critical; ``sources`` a
@@ -48,9 +49,11 @@ reported (``MatchExplanation.tie``, :attr:`MatchResult.tied`).
 from __future__ import annotations
 
 import re
+import weakref
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Iterable, Literal, Mapping
+from typing import (Any, Callable, Collection, Generic, Iterable, Literal, Mapping, Sequence,
+                    TypeVar)
 
 from ..models import (
     SEVERITY_LEVELS,
@@ -62,6 +65,7 @@ from ..models import (
 )
 from .priority import band_of_case
 from .runbook_lookup import ENTITY_TYPE_TO_KIND
+from .runbook_model import RULE_PATTERN_MAX_CHARS, RULE_PATTERN_PREFIX, RULE_PATTERNS_MAX, rule_pattern_valid
 
 # --------------------------------------------------------------------------- #
 # Case facts
@@ -382,12 +386,616 @@ class Evaluation:
         )
 
 
+# --------------------------------------------------------------------------- #
+# Rule name patterns (Round 21, R21-RBS, RBS-D13)
+# --------------------------------------------------------------------------- #
+#: The prefix and bounds of a rule name pattern live with its validation in
+#: ``runbook_model`` (``RULE_PATTERN_PREFIX``, ``RULE_PATTERN_MAX_CHARS``, ``RULE_PATTERNS_MAX``).
+#: How much of a case rule value a pattern is compared with.
+RULE_PATTERN_VALUE_MAX_CHARS = 512
+
+
+def split_rule_entries(entries: Iterable[Any]) -> tuple[list[str], list[str]]:
+    """``(literals, patterns)`` of ``applies_when.rule_ids``: the trimmed entries compared as
+    written, and the trimmed glob text of each valid ``pattern:`` entry, at most
+    :data:`RULE_PATTERNS_MAX`. A pattern the editor's validation refuses (empty, over
+    :data:`RULE_PATTERN_MAX_CHARS` characters, more than 3 ``*``, fewer than 4 letters or digits;
+    ``runbook_model.rule_pattern_valid``) is dropped, so it never matches: a stored
+    ``pattern:*`` cannot match every case, and a long pattern is never cut to a shorter one that
+    matches more (the safe direction, as RBS-D13 takes for a rollback)."""
+    literals: list[str] = []
+    patterns: list[str] = []
+    for raw in entries:
+        if not isinstance(raw, str):
+            continue
+        entry = raw.strip()
+        if not entry:
+            continue
+        if entry.startswith(RULE_PATTERN_PREFIX):
+            glob = entry[len(RULE_PATTERN_PREFIX):].strip()
+            if len(patterns) < RULE_PATTERNS_MAX and rule_pattern_valid(glob):
+                patterns.append(glob)
+        else:
+            literals.append(entry)
+    return literals, patterns
+
+
+#: Compiled patterns kept between calls (a pattern is short and the catalogue small); the
+#: cache is emptied when it reaches this size, so it stays bounded whatever is stored.
+_GLOB_CACHE_MAX = 4096
+_GLOB_CACHE: dict[str, "_Glob"] = {}
+_VALUE_CACHE_MAX = 512
+_VALUE_CACHE: dict[str, "_Text"] = {}
+
+
+@dataclass(frozen=True)
+class _Piece:
+    """One run of a pattern between two ``*``: its length and its literal chunks as
+    ``(offset, text)`` (the ``?`` positions are the gaps between them)."""
+
+    length: int
+    chunks: tuple[tuple[int, str], ...]
+    literal: str | None  # the whole piece when it holds no ``?``
+
+
+@dataclass(frozen=True)
+class _Glob:
+    pieces: tuple[_Piece, ...]
+
+
+class _Text:
+    """A casefolded value (its first 512 characters) and, made on first use, one bit mask per
+    character: bit ``i`` is set where the text holds that character."""
+
+    __slots__ = ("text", "_masks")
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self._masks: dict[str, int] = {}
+
+    def mask(self, char: str) -> int:
+        found = self._masks.get(char)
+        if found is None:
+            found = 0
+            i = self.text.find(char)
+            while i >= 0:
+                found |= 1 << i
+                i = self.text.find(char, i + 1)
+            self._masks[char] = found
+        return found
+
+
+def _piece(text: str) -> _Piece:
+    chunks: list[tuple[int, str]] = []
+    start = 0
+    for index, char in enumerate(text + "?"):
+        if char == "?":
+            if index > start:
+                chunks.append((start, text[start:index]))
+            start = index + 1
+    return _Piece(length=len(text), chunks=tuple(chunks), literal=None if "?" in text else text)
+
+
+def _compiled(pattern: str) -> _Glob:
+    found = _GLOB_CACHE.get(pattern)
+    if found is None:
+        if len(_GLOB_CACHE) >= _GLOB_CACHE_MAX:
+            _GLOB_CACHE.clear()
+        found = _Glob(pieces=tuple(_piece(part) for part in pattern.casefold().split("*")))
+        _GLOB_CACHE[pattern] = found
+    return found
+
+
+def _text_of(value: str) -> _Text:
+    head = value[:RULE_PATTERN_VALUE_MAX_CHARS]
+    found = _VALUE_CACHE.get(head)
+    if found is None:
+        if len(_VALUE_CACHE) >= _VALUE_CACHE_MAX:
+            _VALUE_CACHE.clear()
+        found = _Text(head.casefold())
+        _VALUE_CACHE[head] = found
+    return found
+
+
+def _piece_at(piece: _Piece, text: str, pos: int) -> bool:
+    """Whether ``piece`` matches ``text`` exactly at ``pos``."""
+    if pos < 0 or pos + piece.length > len(text):
+        return False
+    return all(text.startswith(chunk, pos + offset) for offset, chunk in piece.chunks)
+
+
+def _piece_find(piece: _Piece, source: _Text, pos: int, end: int) -> int:
+    """The first start ``i >= pos`` where ``piece`` matches with ``i + length <= end``, or
+    ``-1``. A piece without ``?`` is a plain substring search; a piece with ``?`` intersects
+    the shifted character masks of its literal characters (bit parallel, so the cost is one
+    big-integer operation per literal character, whatever the text holds)."""
+    last = end - piece.length
+    if last < pos:
+        return -1
+    if piece.literal is not None:
+        return source.text.find(piece.literal, pos, end)
+    starts = ((1 << (last + 1)) - 1) >> pos << pos
+    for offset, chunk in piece.chunks:
+        for step, char in enumerate(chunk):
+            starts &= source.mask(char) >> (offset + step)
+            if not starts:
+                return -1
+    return (starts & -starts).bit_length() - 1
+
+
+def glob_match(pattern: str, value: str) -> bool:
+    """Whether ``value`` matches the glob ``pattern``: ``*`` any run of characters, ``?`` one
+    character, case ignored (``casefold``), against the first 512 characters of ``value``.
+
+    No regular expression. The pattern is split at each ``*``; the first piece must match at
+    the start, the last at the end, and each middle piece is found leftmost after the one
+    before (the greedy leftmost choice is always safe between two ``*``). A piece without
+    ``?`` is a substring search; a piece with ``?`` uses bit masks of the value's characters.
+    The result equals the iterative two-pointer wildcard algorithm (a differential test
+    holds them together) at a bounded cost: one Rules selection over 212 runbooks of 20
+    patterns of the slowest shape stays under 2 s."""
+    glob = _compiled(pattern)
+    source = _text_of(value)
+    text = source.text
+    pieces = glob.pieces
+    if len(pieces) == 1:
+        return len(text) == pieces[0].length and _piece_at(pieces[0], text, 0)
+    first, last = pieces[0], pieces[-1]
+    low = first.length
+    high = len(text) - last.length
+    if high < low or not _piece_at(first, text, 0) or not _piece_at(last, text, high):
+        return False
+    pos = low
+    for piece in pieces[1:-1]:
+        found = _piece_find(piece, source, pos, high)
+        if found < 0:
+            return False
+        pos = found + piece.length
+    return True
+
+
+def _rule_hit(value: str, literals: list[str], patterns: list[str]) -> bool:
+    return value in literals or any(glob_match(p, value) for p in patterns)
+
+
+# --------------------------------------------------------------------------- #
+# What a runbook says, computed once per definition (Round 21, SIGNOFF I13)
+# --------------------------------------------------------------------------- #
+_K = TypeVar("_K")
+_V = TypeVar("_V")
+#: How many definitions a :class:`DefinitionCache` holds; it is emptied when full, so it stays
+#: bounded whatever passes through it (the live catalogue is far smaller).
+DEFINITION_CACHE_MAX = 4096
+#: How many distinct contents a :class:`DefinitionCache` built ``by_content`` remembers; when
+#: full it is emptied, or, built ``evict_oldest``, drops its oldest content for each new one (the
+#: built-in and operator catalogues, a trial's as-if-published copy and the Demo overlay fit many
+#: times over).
+DEFINITION_CONTENT_MAX = 1024
+_ABSENT = object()
+#: The small immutable values compiled forms hold, one object per distinct value
+#: (:func:`_shared`).
+_SHARED: dict[Any, Any] = {}
+_SHARED_MAX = 4096
+_T = TypeVar("_T")
+
+
+def _shared(value: _T) -> _T:
+    """``value`` (a frozenset, or a tuple of text), the same object for every compiled form that
+    holds an equal one: both are immutable, so sharing one changes nothing a reader sees. Few
+    runbooks differ in these small values (the criteria they state, their entity types, verdicts
+    and statuses, their techniques' base ids and tactics), so a catalogue holds a handful of each
+    rather than one per runbook, for the collector to track and for the next collection to count
+    towards (SIGNOFF I22). Bounded by :data:`_SHARED_MAX`, emptied when full."""
+    try:
+        found = _SHARED.get(value)
+    except TypeError:  # a value that cannot be hashed is kept as it is
+        return value
+    if found is not None and type(found) is type(value):
+        return found  # type: ignore[no-any-return]
+    if len(_SHARED) >= _SHARED_MAX:
+        _SHARED.clear()
+    _SHARED[value] = value
+    return value
+
+
+def _shared_set(values: Iterable[Any]) -> frozenset[Any]:
+    """``frozenset(values)``, shared with every compiled form whose set holds the same values
+    (:func:`_shared`)."""
+    return _shared(frozenset(values))
+
+
+#: What a compiled form holds for no values: one empty frozenset that every form shares (it is
+#: immutable, and ``value in`` reads it as it reads a dictionary of keys).
+_NO_KEYS: frozenset[Any] = frozenset()
+
+
+def _keys(values: Iterable[Any]) -> Collection[Any]:
+    """``values`` as a dictionary of keys, for a compiled form that only asks whether a value is
+    one of them (``value in keys``, as fast as a frozenset's): a dictionary of text keys is one
+    the cyclic collector never tracks, where a frozenset is always tracked (SIGNOFF I22). No
+    values: the one shared empty set, :data:`_NO_KEYS`. Never written to after it is built."""
+    return dict.fromkeys(values) or _NO_KEYS
+
+
+class _Entry(weakref.ref):
+    """One :class:`DefinitionCache` entry: a weak reference to the definition that also holds
+    the definition's ``id`` (``key``), the snapshot the value was built from (``kept``) and the
+    value. It is the one object an entry adds that the cyclic collector tracks: the snapshot is
+    a tuple of atomic values and tuples of them, which the collector stops tracking at its first
+    pass, and the callback that removes the entry when its definition is collected is one
+    function per cache, not a closure per entry (SIGNOFF I22)."""
+
+    __slots__ = ("key", "kept", "value")
+    key: int
+    kept: tuple[Any, ...]
+    value: Any
+
+
+class DefinitionCache(Generic[_K, _V]):
+    """Values derived from one runbook definition object, built once and reused while that
+    object lives and still holds what the value was built from.
+
+    The key is the object itself (its ``id``, checked through a weak reference, so a new object
+    that later takes the same address is never served a dead one's value, and an entry goes when
+    its definition is collected). Each entry also keeps the values the build read (``snapshot``),
+    compared with the definition's on every read, by value: a definition whose field is assigned
+    a new value, or whose list is edited in place (appended to, an item replaced, emptied), is
+    built again. ``snapshot`` returns those values as immutable copies, every list as a tuple of
+    its items, so an edit made in place to the definition's list is seen when its next snapshot
+    is compared with the one kept (SIGNOFF I22: a tuple of atomic values is one object the cyclic
+    collector stops tracking, where a copied list stays tracked for as long as the entry lives).
+
+    ``by_content``: a definition seen for the first time whose snapshot equals, by value, one
+    already built (a catalogue decoded again after a library write, the Demo overlay's copies,
+    a replay cell's catalogue) is given that value instead of building it again; the snapshot is
+    the content table's key. This is right only while the build reads nothing its snapshot
+    leaves out; the two production caches name every field they read
+    (``tests/test_round21_selection_cache.py`` holds the build's reads to the snapshot's), and a
+    cache whose snapshot is partial leaves ``by_content`` off. The values are immutable and
+    computed from the content alone, so a value shared between two definitions tells neither
+    anything it does not already hold. Bounded by :data:`DEFINITION_CACHE_MAX` definitions and
+    :data:`DEFINITION_CONTENT_MAX` contents, each table emptied when full.
+
+    ``evict_oldest``: a full content table drops its oldest content for each one it files (the
+    order kept in a ring of the table's size), rather than being emptied (SIGNOFF I22,
+    PERF3-V1). Emptied whole, a table of large values frees a thousand of them at once, which
+    the cyclic collector's young count, already at zero, cannot set against the new values it
+    goes on counting, so while definitions churn its young collections, and the full ones they
+    lead to, land in the calls that file values; dropping one value for each new one keeps the
+    count where it was. The selection cache, whose values are the larger ones, is built so.
+
+    Safe to use from the event loop and the selection worker threads at once on the CPython the
+    backend ships (SIGNOFF I23): every read and write is one dictionary or list operation, which
+    is atomic, the values are immutable, and a race only builds a value twice or drops an entry
+    early, which is a miss, never a wrong answer (two values filed into one slot of the ring at
+    once can leave one outside it, which then goes when the table is next found full). A value
+    goes into the content table only when the definition still holds, after the build, what it
+    held before, so a definition edited while it is built never files its value under the
+    content it no longer has."""
+
+    __slots__ = ("_build", "_snapshot", "_entries", "_max", "_by_content", "_content",
+                 "_content_max", "_gone", "_with_snapshot", "_ring", "_ring_at", "builds")
+
+    def __init__(self, build: Callable[..., _V], snapshot: Callable[[_K], tuple[Any, ...]],
+                 max_entries: int = DEFINITION_CACHE_MAX, *, by_content: bool = False,
+                 content_max: int = DEFINITION_CONTENT_MAX, with_snapshot: bool = False,
+                 evict_oldest: bool = False) -> None:
+        self._build = build
+        #: ``build(definition, snapshot)`` rather than ``build(definition)``: a build that hands
+        #: part of its snapshot on (the selection cache gives the compiled Applies when its own).
+        self._with_snapshot = with_snapshot
+        self._snapshot = snapshot
+        entries: dict[int, _Entry] = {}
+        self._entries = entries
+        self._max = max_entries
+        self._by_content = by_content
+        self._content: dict[tuple[Any, ...], _V] = {}
+        self._content_max = content_max
+        #: ``evict_oldest``: the content table's keys in the order they were filed, one slot per
+        #: content the table holds, and the slot the next one takes.
+        self._ring: list[Any] | None = [None] * content_max if evict_oldest else None
+        self._ring_at = 0
+        #: How many values were built (a test counts them).
+        self.builds = 0
+
+        def gone(entry: _Entry) -> None:
+            """The definition of ``entry`` was collected: its entry goes, unless the key already
+            holds a newer one (a new object at the same address)."""
+            if entries.get(entry.key) is entry:
+                entries.pop(entry.key, None)
+
+        self._gone = gone
+
+    def get(self, definition: _K) -> _V:
+        key = id(definition)
+        snapshot = self._snapshot(definition)
+        entry = self._entries.get(key)
+        if entry is not None and entry() is definition and entry.kept == snapshot:
+            return entry.value
+        shared = self._by_content
+        value: Any = _ABSENT
+        if shared:
+            try:
+                value = self._content.get(snapshot, _ABSENT)
+            except TypeError:  # a value that cannot be hashed: this definition skips the layer
+                shared = False
+        if value is _ABSENT:
+            value = (self._build(definition, snapshot) if self._with_snapshot
+                     else self._build(definition))
+            self.builds += 1
+            if shared and self._snapshot(definition) == snapshot:
+                self._file(snapshot, value)
+        entries = self._entries
+        if len(entries) >= self._max:
+            entries.clear()
+        entry = _Entry(definition, self._gone)
+        entry.key = key
+        entry.kept = snapshot
+        entry.value = value
+        entries[key] = entry
+        return value
+
+    def by_content(self, definition: _K, snapshot: tuple[Any, ...]) -> _V:
+        """The value for ``definition`` whose snapshot is ``snapshot`` (equal to what
+        ``snapshot(definition)`` gives), from the content table, or built and filed there,
+        without an entry of its own: for a caller that keeps the value inside its own (the
+        selection cache's compiled form holds the compiled Applies when), so the definition
+        costs that caller one entry, not two. A later :meth:`get` for the definition finds the
+        value by its content. ``by_content`` caches only."""
+        try:
+            value = self._content.get(snapshot, _ABSENT)
+            hashable = True
+        except TypeError:  # a value that cannot be hashed: build it, as :meth:`get` would
+            value, hashable = _ABSENT, False
+        if value is _ABSENT:
+            value = (self._build(definition, snapshot) if self._with_snapshot
+                     else self._build(definition))
+            self.builds += 1
+            if hashable and self._snapshot(definition) == snapshot:
+                self._file(snapshot, value)
+        return value
+
+    def _file(self, snapshot: tuple[Any, ...], value: _V) -> None:
+        """Files ``value`` in the content table under ``snapshot``, keeping the table bounded:
+        built ``evict_oldest``, the content filed longest ago goes first; otherwise a full table
+        is emptied."""
+        content = self._content
+        ring = self._ring
+        if ring is not None:
+            at = self._ring_at
+            self._ring_at = (at + 1) % len(ring)
+            oldest = ring[at]
+            ring[at] = snapshot
+            if oldest is not None:
+                content.pop(oldest, None)
+        if len(content) >= self._content_max:
+            content.clear()
+        content[snapshot] = value
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def clear(self) -> None:
+        self._entries.clear()
+        self._content.clear()
+        if self._ring is not None:
+            self._ring[:] = [None] * len(self._ring)
+            self._ring_at = 0
+
+
+def _criteria_snapshot(definition: Any) -> tuple[Any, ...]:
+    """Every value :class:`CompiledCriteria` is built from: each field of ``applies_when``, every
+    list as a tuple of its items (compared by value, so equal values give an equal build)."""
+    aw = definition.applies_when
+    return (tuple(aw.rule_ids), tuple(aw.mitre), tuple(aw.entity_types), aw.severity_at_least,
+            tuple(aw.sources), tuple(aw.verdicts), tuple(aw.statuses), tuple(aw.any_tags),
+            aw.min_event_count, aw.always)
+
+
+@dataclass(frozen=True, eq=False)
+class CompiledCriteria:
+    """A runbook's ``applies_when`` as :func:`match` reads it, computed once per definition
+    (:func:`compiled_criteria`): the criteria it states, in :data:`CRITERIA_ORDER`, and each
+    criterion's expected values in the form a comparison needs. :func:`_matches_tier` decides
+    from these exactly what :func:`evaluate` decides; :func:`evaluate` still builds every
+    explanation. A value only ever looked up (``value in``) is a dictionary of keys
+    (:func:`_keys`), or for a few literal rule ids the tuple of them, and the technique ids and
+    entity types are frozensets shared by every runbook that holds the same ones
+    (:func:`_shared_set`), so the collector tracks as few objects per runbook as Python allows
+    (SIGNOFF I22); none of them is written to after it is built."""
+
+    names: tuple[str, ...]
+    always: bool
+    rule_literals: Collection[str]
+    rule_literal_list: tuple[str, ...]
+    rule_patterns: tuple[str, ...]
+    mitre_ids: frozenset[str]
+    entity_types: frozenset[str]
+    severity_rank: int
+    source_ids: Collection[str]
+    source_types: Collection[str]
+    verdicts: tuple[str, ...]
+    statuses: tuple[str, ...]
+    tags: Collection[str]
+    min_event_count: int
+    has_rule_ids: bool
+
+
+#: Up to this many literal rule ids, all text, are looked up in the runbook's tuple of them (as
+#: fast as in a dictionary at this size, with the same answer for text) rather than in a
+#: dictionary of their own: one object fewer per runbook (SIGNOFF I22).
+_FEW_LITERALS = 4
+
+
+def _compile_criteria(definition: Any, snapshot: tuple[Any, ...] | None = None) -> CompiledCriteria:
+    """``snapshot``: ``definition``'s :func:`_criteria_snapshot` as the cache took it; when the
+    rule ids are all plain literals, the compiled form holds the snapshot's own tuple of them
+    rather than an equal copy (SIGNOFF I22)."""
+    aw = definition.applies_when
+    wanted = [r.strip() for r in aw.rule_ids if r and r.strip()]
+    literals, patterns = split_rule_entries(wanted)
+    literal_list = tuple(literals)
+    if snapshot is not None and literal_list == snapshot[0]:
+        literal_list = snapshot[0]
+    texts = [v for v in literals if isinstance(v, str)]
+    mitre_wanted = [t.strip().upper() for t in aw.mitre if t and t.strip()]
+    sources = [s.strip() for s in aw.sources]
+    return CompiledCriteria(
+        names=_shared(tuple(present_criteria(aw))),
+        always=bool(aw.always),
+        rule_literals=(literal_list if len(texts) == len(literals) <= _FEW_LITERALS
+                       else _keys(texts)),
+        rule_literal_list=literal_list,
+        rule_patterns=tuple(patterns),
+        mitre_ids=_shared_set(t for t in (technique_id(w) for w in mitre_wanted) if t is not None),
+        entity_types=_shared_set(aw.entity_types),
+        severity_rank=(_SEVERITY_RANK[aw.severity_at_least or "info"]
+                       if aw.severity_at_least is not None else 0),
+        source_ids=_keys(s for s in sources if s and not s.startswith("type:")),
+        source_types=_keys(s[5:] for s in sources if s.startswith("type:")),
+        verdicts=_shared(tuple(aw.verdicts)),
+        statuses=_shared(tuple(s.strip() for s in aw.statuses)),
+        tags=_keys(t.strip().casefold() for t in aw.any_tags if t.strip()),
+        min_event_count=int(aw.min_event_count or 0),
+        has_rule_ids=bool(aw.rule_ids),
+    )
+
+
+_CRITERIA_CACHE: DefinitionCache[Any, CompiledCriteria] = DefinitionCache(
+    _compile_criteria, _criteria_snapshot, by_content=True, with_snapshot=True)
+
+
+def compiled_criteria(definition: RunbookDefinition) -> CompiledCriteria:
+    """``definition``'s :class:`CompiledCriteria`, built once per definition object (or shared
+    with an earlier definition whose Applies when holds the same values)."""
+    return _CRITERIA_CACHE.get(definition)
+
+
+class _CaseProbe:
+    """What :func:`_matches_tier` reads of one case, computed once per :func:`match` call: the
+    case's techniques held to the grammar (``None`` while pending)."""
+
+    __slots__ = ("facts", "techniques")
+
+    def __init__(self, facts: CaseFacts) -> None:
+        self.facts = facts
+        self.techniques = _techniques(facts.mitre) if facts.mitre is not None else None
+
+
+_MISSED, _MATCHED, _PENDING = 0, 1, 2
+
+
+def _rule_value_hit(value: Any, criteria: CompiledCriteria) -> bool:
+    """:func:`_rule_hit` on the compiled form: a literal (a set lookup for text, the list for any
+    other value, as ``in`` on a list compares) or a pattern."""
+    if isinstance(value, str):
+        if value in criteria.rule_literals:
+            return True
+    elif value in criteria.rule_literal_list:
+        return True
+    patterns = criteria.rule_patterns
+    return bool(patterns) and any(glob_match(p, value) for p in patterns)
+
+
+def _state(name: str, criteria: CompiledCriteria, probe: _CaseProbe) -> int:
+    """Whether one present criterion matched, missed or waits, as :func:`_check` decides it (the
+    values :func:`_check` reports are left to :func:`evaluate`)."""
+    facts = probe.facts
+    if name == "rule_ids":
+        return _MATCHED if any(_rule_value_hit(r, criteria) for r in facts.rule_values) else _MISSED
+    if name == "mitre":
+        have = probe.techniques
+        if have is None:
+            return _PENDING
+        for t in have:
+            # A parent the runbook names covers its sub-techniques; the base id holds no dot, so
+            # it is one of the runbook's ids exactly when it is one of its parents.
+            if t in criteria.mitre_ids or ("." in t and t.split(".")[0] in criteria.mitre_ids):
+                return _MATCHED
+        return _MISSED
+    if name == "entity_types":
+        return _MISSED if criteria.entity_types.isdisjoint(facts.entity_types) else _MATCHED
+    if name == "severity_at_least":
+        if facts.severity is None:
+            return _PENDING
+        met = _SEVERITY_RANK.get(facts.severity, -1) >= criteria.severity_rank
+        return _MATCHED if met else _MISSED
+    if name == "sources":
+        if any(s in criteria.source_ids for s in facts.source_ids):
+            return _MATCHED
+        if facts.source_types and any(t in criteria.source_types for t in facts.source_types):
+            return _MATCHED
+        return _MISSED
+    if name == "verdicts":
+        if facts.verdict is None:
+            return _PENDING
+        return _MATCHED if facts.verdict in criteria.verdicts else _MISSED
+    if name == "statuses":
+        if facts.status is None:
+            return _PENDING
+        return _MATCHED if facts.status in criteria.statuses else _MISSED
+    if name == "any_tags":
+        if facts.tags is None:
+            return _PENDING
+        return _MATCHED if any(t.casefold() in criteria.tags for t in facts.tags) else _MISSED
+    if name == "min_event_count":
+        if facts.event_count is None:
+            return _PENDING
+        return _MATCHED if facts.event_count >= criteria.min_event_count else _MISSED
+    if name == "always":
+        return _MATCHED
+    raise ValueError(f"unknown criterion {name}")  # pragma: no cover
+
+
+def criteria_block(criteria: CompiledCriteria, names: Iterable[str], probe: _CaseProbe) -> bool:
+    """Whether one of ``names`` (criteria ``criteria`` states) misses on the case, or waits for
+    the verdict or the status, as :func:`_check` decides it."""
+    for name in names:
+        state = _state(name, criteria, probe)
+        if state == _MISSED or (state == _PENDING and name in OUTCOME_CRITERIA):
+            return True
+    return False
+
+
+def _matches_tier(criteria: CompiledCriteria, probe: _CaseProbe) -> int | None:
+    """The tier :func:`evaluate` gives this runbook on this case, or ``None`` when it does not
+    match, decided without building an explanation: it stops at the first criterion that misses
+    (any miss fails the match) or waits for the verdict or the status (which always blocks), so
+    a runbook whose rules do not name the case costs one rule lookup."""
+    if criteria.always:
+        return 0
+    if not criteria.names:
+        return None
+    matched = rule_hit = mitre_hit = pending = False
+    for name in criteria.names:
+        state = _state(name, criteria, probe)
+        if state == _MISSED:
+            return None
+        if state == _MATCHED:
+            matched = True
+            if name == "rule_ids":
+                rule_hit = True
+            elif name == "mitre":
+                mitre_hit = True
+        elif name in OUTCOME_CRITERIA:
+            return None
+        else:
+            pending = True
+    if not matched or (pending and not rule_hit):
+        return None
+    if rule_hit:
+        return 3
+    return 2 if mitre_hit and not criteria.has_rule_ids else 1
+
+
 def _check(name: str, aw: AppliesWhen, facts: CaseFacts) -> tuple[str, Any, Any]:
     """``("matched", value, None)``, ``("missed", expected, actual)`` or
     ``("pending", expected, None)`` for one present criterion."""
     if name == "rule_ids":
         wanted = [r.strip() for r in aw.rule_ids if r and r.strip()]
-        hits = [r for r in facts.rule_values if r in wanted]
+        literals, patterns = split_rule_entries(wanted)
+        # A pattern hit is a rule hit (tier 3); the value reported is the case's rule value.
+        hits = [r for r in facts.rule_values if _rule_hit(r, literals, patterns)]
         if hits:
             return "matched", _bounded(hits), None
         return "missed", _bounded(wanted), _bounded(facts.rule_values)
@@ -458,7 +1066,7 @@ def evaluate(facts: CaseFacts, definition: RunbookDefinition) -> Evaluation:
     """Evaluate one runbook's ``applies_when`` against ``facts`` (see the module
     docstring for the rule)."""
     aw = definition.applies_when
-    names = present_criteria(aw)
+    names = compiled_criteria(definition).names
     matched: list[MatchedCriterion] = []
     missed: list[MissedCriterion] = []
     pending: list[tuple[str, Any]] = []
@@ -574,10 +1182,30 @@ def match(
     """Choose the runbook for ``facts`` from ``catalog`` (see the module docstring).
     ``fallback=False`` (``runbooks.fallback`` off) leaves out every ``always``
     runbook. Pure and deterministic: the same facts and catalog always give the same
-    result."""
+    result.
+
+    Each runbook is first decided on its compiled criteria (:func:`compiled_criteria`,
+    :func:`_matches_tier`), which never builds an explanation; only a runbook that matches is
+    evaluated in full, so the result is :func:`evaluate`'s for every candidate."""
+    compiled = _CRITERIA_CACHE.get  # compiled_criteria without its own call frame, per runbook
+    return match_compiled(facts, [(item, compiled(item.definition)) for item in catalog],
+                          fallback=fallback)
+
+
+def match_compiled(
+    facts: CaseFacts,
+    pairs: Sequence[tuple[MatchableRunbook, CompiledCriteria]],
+    *,
+    fallback: bool = True,
+) -> MatchResult:
+    """:func:`match` over ``(runbook, compiled_criteria(runbook.definition))`` pairs, for a
+    caller that already holds each runbook's compiled criteria (the selector's preparation)."""
+    probe = _CaseProbe(facts)
     scored: list[tuple[tuple[Any, ...], MatchableRunbook, Evaluation]] = []
-    for item in catalog:
-        if not fallback and item.definition.applies_when.always:
+    for item, criteria in pairs:
+        if not fallback and criteria.always:
+            continue
+        if _matches_tier(criteria, probe) is None:
             continue
         result = evaluate(facts, item.definition)
         if result.matches:
@@ -660,6 +1288,8 @@ def describe_explanation(explanation: MatchExplanation | None, *, tied: int = 0)
 __all__ = [
     "CRITERIA_ORDER",
     "CaseFacts",
+    "CompiledCriteria",
+    "DefinitionCache",
     "Evaluation",
     "MatchResult",
     "MatchableRunbook",
@@ -668,13 +1298,21 @@ __all__ = [
     "case_event_count",
     "case_facts_from_case",
     "case_facts_from_cluster",
+    "compiled_criteria",
+    "criteria_block",
+    "RULE_PATTERNS_MAX",
+    "RULE_PATTERN_MAX_CHARS",
+    "RULE_PATTERN_PREFIX",
     "describe_explanation",
     "evaluate",
+    "glob_match",
     "is_near_miss",
     "match",
+    "match_compiled",
     "matchable_catalog",
     "near_misses",
     "present_criteria",
+    "split_rule_entries",
     "technique_id",
     "technique_matches",
 ]

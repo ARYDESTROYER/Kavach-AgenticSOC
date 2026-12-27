@@ -64,6 +64,7 @@ import { CHAT_COL, LANE_GRID, laneVars, laneWidthChoiceMatters } from '../messag
 import { loadAnswerBlocks } from '../message/Message';
 import { NoticeCallout } from '../message/NoticeCallout';
 import { RestoringLoader, Transcript } from '../message/Transcript';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { OfflineLine } from '../composer/OfflineLine';
 import { useOnline } from '../composer/useOnline';
 import { useStartStack } from '../starters/useStartStack';
@@ -604,7 +605,24 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
     onShownKeysChange,
     active: startShown,
     hero,
+    // The list is not read yet, so the cards' read has not started (it waits for it).
+    readPending: !caseScoped && conv.enabled && conv.activeId === undefined,
   });
+  // Laid out but unseen: the pending layout, or a start stack waiting for its cards. One
+  // region stays visible over them (D8 (b), (c)), so the page's wait keeps a ring a reader
+  // can see where nothing else holds it (a phone, whose history is in a sheet); beside a
+  // loading rail it is a frame. The region that follows it (the suggestions' frames, a
+  // restored conversation) takes the ring on the same clock (Round 21, UIL L1, L3).
+  const unseenStart = !caseScoped && (pending || (startShown && stack.waiting));
+  const unseenLoader = unseenStart ? (
+    <RegionLoadingState
+      page="chat"
+      label={pending ? 'Loading chat' : 'Loading suggestions'}
+      layout="panel"
+      data-testid="chat-unseen-loading"
+      className="visible pointer-events-none absolute inset-x-0 top-0 z-10"
+    />
+  ) : null;
 
   // The dock glides between the hero and the foot (D7).
   const dockRef = React.useRef<HTMLDivElement>(null);
@@ -697,7 +715,8 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
       </div>
     </div>
   ) : restoringOther || (hintedHistory && !hasTurns) ? (
-    <RestoringLoader />
+    // Hidden while the layout is pending: a frame, so the visible rail keeps the ring.
+    <RestoringLoader page={caseScoped ? 'case_manager' : 'chat'} hidden={pending} />
   ) : null;
 
   const empty = (
@@ -908,7 +927,8 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
 
           {/* The region above the dock. */}
           {hero ? (
-            <div className={cn('shrink-0', heroRevealClass(stack))} data-chat-start-host="" data-region="above">
+            <div className={cn('relative shrink-0', heroRevealClass(stack))} data-chat-start-host="" data-region="above">
+              {unseenLoader}
               <div className={LANE_GRID}>
                 <div className={CHAT_COL}>
                   {/* The spacer puts the composer's centre at 40% of the section (5.2). */}
@@ -918,7 +938,8 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
               </div>
             </div>
           ) : (
-            <div className={cn('flex min-h-0 flex-1 flex-col', pending && 'invisible')} data-region="above">
+            <div className={cn('relative flex min-h-0 flex-1 flex-col', pending && 'invisible')} data-region="above">
+              {unseenLoader}
               <Transcript
                 engine={engine}
                 label={caseScoped ? `Case ${caseId} messages` : 'Messages'}
@@ -938,6 +959,7 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
                       }
                 }
                 replace={replace}
+                restoringPage={caseScoped ? 'case_manager' : 'chat'}
                 // A pending send intent lands in an empty lane, never the start (5.1).
                 empty={layout === 'conversation' ? null : empty}
                 highlight={highlight}

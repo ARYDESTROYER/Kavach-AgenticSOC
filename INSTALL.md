@@ -554,8 +554,10 @@ ID** derived from it, which is used in links and the API and cannot be changed l
 | 5 | **Test connection** | Runs the test on this draft. Nothing is saved yet |
 
 When this deployment already has an Elasticsearch read key, **Where is the data?** also offers
-**This deployment's Elasticsearch connection**, which needs no URL or key of its own. **How to
-create a read-only key** shows the request that creates the key `agentic-soc-read`.
+**This deployment's Elasticsearch connection**, which needs no URL or key of its own. **Where do
+I find this?** under **Elasticsearch URL** and under **API key (read-only)** opens a step by step
+guide: where to find an Elastic Cloud endpoint, and how to create the read-only key
+`agentic-soc-read`, with the request already naming the patterns this source reads.
 
 ![The Test step after a run: the summary Works, with 3 warnings and its counts, 14 passed, 3 warnings, 1 not permitted and 3 info, above the Connection group, with numbered callouts on the summary, the URL check reading 'elasticsearch' resolves to 172.18.0.4; port 9200, and the Reach and TLS check naming the certificate issued by Example internal CA (documentation).](docs/assets/screenshots/install-04c-test.webp)
 
@@ -680,7 +682,7 @@ them.
   **No triage activity yet** with **Connect a source** and **Start live demo** (which turns on the
   reversible, isolated Demo Mode).
 - The header holds the search box (<kbd>Ctrl</kbd>+<kbd>K</kbd>), notifications, the theme
-  toggle, the release badge (`v0.2.1 · Testing` for a source build), the update control where
+  toggle, the release badge (`v0.2.2 · Testing` for a source build), the update control where
   this deployment can be updated (**Enable updates** before the one-time bootstrap; see
   [section 8](#8-updates)), the health pill (**Healthy** on the Compose stack; Figure 14 was taken
   on a backend whose state lives in memory, so its pill reads **In-memory store**) and your
@@ -1211,11 +1213,11 @@ manually.
          context: ./agentic-kibana
          dockerfile: webui/Dockerfile
          args:
-           TLSOC_VERSION: ${TLSOC_VERSION:-0.2.1}
+           TLSOC_VERSION: ${TLSOC_VERSION:-0.2.2}
            TLSOC_RELEASE_CHANNEL: ${TLSOC_RELEASE_CHANNEL:-testing}
            TLSOC_BUILD_SHA: ${TLSOC_BUILD_SHA:-unknown}
            TLSOC_BUILD_DATE: ${TLSOC_BUILD_DATE:-unknown}
-       image: tlsoc-agentic-triage-webui:${TLSOC_VERSION:-0.2.1}
+       image: tlsoc-agentic-triage-webui:${TLSOC_VERSION:-0.2.2}
        container_name: tlsoc-webui
        restart: unless-stopped
        depends_on:

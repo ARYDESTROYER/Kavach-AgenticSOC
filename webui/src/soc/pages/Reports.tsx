@@ -17,12 +17,12 @@
  */
 import * as React from 'react';
 
-import { LoadingState } from '@/design-system';
 import { useAuth } from '@/soc/auth';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { useRoute } from '@/soc/router';
+import { PageSkeleton } from '@/soc/components/PageSkeleton';
 
 const ReportsLibrary = React.lazy(() => import('@/soc/chat/report/ReportsLibrary'));
 
@@ -55,14 +55,8 @@ export default function Reports({ reportId: explicit }: ReportsPageProps = {}) {
     );
   }
   return (
-    <React.Suspense
-      fallback={
-        <PageContainer variant="wide">
-          <PageHeader title="Reports" help={REPORTS_HELP} />
-          <LoadingState label="Loading reports" layout="page" />
-        </PageContainer>
-      }
-    >
+    // The reports chunk's wait continues the route's (Round 21, UIL 7.1).
+    <React.Suspense fallback={<PageSkeleton page="reports" />}>
       <ReportsLibrary reportId={reportId ?? null} />
     </React.Suspense>
   );

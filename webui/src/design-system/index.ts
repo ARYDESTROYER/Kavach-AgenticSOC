@@ -4,6 +4,7 @@ export {
   LoadingState,
   type LoadingGlyphProps,
   type LoadingLayout,
+  type LoadingPresence,
   type LoadingShapeKind,
   type LoadingShapeProps,
   type LoadingStateProps,

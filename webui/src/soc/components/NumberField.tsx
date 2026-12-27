@@ -382,7 +382,8 @@ export const NumberField = React.forwardRef<HTMLInputElement, NumberFieldProps>(
               placeholder={placeholder}
               disabled={disabled}
               aria-describedby={describedBy}
-              aria-invalid={invalid || undefined}
+              // An error from the caller marks the field invalid as well as the range check.
+              aria-invalid={invalid || Boolean(error) || undefined}
               onFocus={() => setEditing(true)}
               onChange={(e) => {
                 setEditing(true);

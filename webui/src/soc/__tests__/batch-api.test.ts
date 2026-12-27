@@ -14,6 +14,7 @@ const { getMock } = vi.hoisted(() => ({ getMock: vi.fn() }));
 vi.mock('@/lib/api', () => ({ api: { get: getMock } }));
 
 import { fetchBatchJobs, batchApi, BATCH_STATE_ORDER, BATCH_STATE_META } from '../Batch.api';
+import { batchState } from '../components/system-states';
 import type { BatchJobsResponse } from '../Batch.api';
 
 const EMPTY: BatchJobsResponse = { jobs: [], count: 0 };
@@ -37,9 +38,11 @@ describe('Batch.api', () => {
     expect('job' in batchApi).toBe(false);
   });
 
-  it('keeps the lifecycle ordering + badge metadata stable', () => {
+  it('keeps the lifecycle ordering and state words stable, the tones through batchState (Round 21, UIG1)', () => {
     expect(BATCH_STATE_ORDER).toEqual(['submitted', 'polling', 'retrieving', 'retrieved']);
-    expect(BATCH_STATE_META.retrieved.variant).toBe('success');
-    expect(BATCH_STATE_META.errored.variant).toBe('critical');
+    expect(BATCH_STATE_META.retrieved.label).toBe('Retrieved');
+    expect(batchState('retrieved').tone).toBe('neutral');
+    expect(batchState('errored').tone).toBe('critical');
+    expect(batchState('expired').tone).toBe('warning');
   });
 });

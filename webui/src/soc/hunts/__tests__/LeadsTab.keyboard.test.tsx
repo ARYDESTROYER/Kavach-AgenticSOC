@@ -153,7 +153,9 @@ describe('keyboard (6.6)', () => {
   it('the keyboard help lists the grading keys for a person who may grade', async () => {
     renderTab();
     await table();
-    expect(screen.getByTestId('hunt-leads-keys')).toHaveTextContent('1, 2, 3 in the table: grade Useful, Benign, Not enough information');
+    // Round 21 UIG2-D8: the list is the Shortcuts popover in the Leads panel's title row.
+    fireEvent.click(screen.getByRole('button', { name: 'Shortcuts' }));
+    expect(await screen.findByTestId('hunt-leads-keys')).toHaveTextContent('1, 2, 3 in the table: grade Useful, Benign, Not enough information');
   });
 
   it('in Demo the grading keys do nothing', async () => {
@@ -173,7 +175,8 @@ describe('keyboard (6.6)', () => {
     act(() => list[0].focus());
     fireEvent.keyDown(list[0], { key: '1' });
     expect(api.gradeHuntLead).not.toHaveBeenCalled();
-    expect(screen.getByTestId('hunt-leads-keys')).not.toHaveTextContent('grade');
+    fireEvent.click(screen.getByRole('button', { name: 'Shortcuts' }));
+    expect(await screen.findByTestId('hunt-leads-keys')).not.toHaveTextContent('grade');
   });
 });
 
@@ -224,7 +227,8 @@ describe('the rows, filters and bounds (6.2)', () => {
   it('on a phone the list names the zone of its reviewed dates once (CX-12)', async () => {
     renderTab({ zone: 'Asia/Kolkata', phone: true });
     await screen.findByTestId('hunt-leads-phone');
-    expect(screen.getByTestId('hunt-leads-zone')).toHaveTextContent('Reviewed dates in Asia/Kolkata');
+    // The Leads panel's caption (Round 21 UIG2-D14).
+    expect(screen.getByTestId('hunt-leads-zone')).toHaveTextContent('reviewed dates in Asia/Kolkata');
   });
 });
 

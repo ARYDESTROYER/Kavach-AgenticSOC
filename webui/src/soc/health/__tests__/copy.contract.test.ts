@@ -20,6 +20,7 @@ import type { HealthArg, HealthCheckId, HealthUnknownId } from '@/lib/types-heal
 
 import {
   NEUTRAL_TITLES,
+  STEP_LABELS,
   UNKNOWN_LABELS,
   checkDetail,
   checkTitle,
@@ -55,9 +56,20 @@ function sampleValue(name: string, type: string): HealthArg {
 }
 
 describe('the check catalogue (A35)', () => {
-  it('reads 45 check ids from the server', () => {
-    expect(Object.keys(SERVER_ARGS)).toHaveLength(45);
+  it('reads 46 check ids from the server', () => {
+    expect(Object.keys(SERVER_ARGS)).toHaveLength(46);
     expect(Object.keys(SERVER_ARGS)).toEqual(backendLiteral('HealthCheckId'));
+  });
+
+  it('names the same skipped steps, with the same labels, as the server (Round 21, FIX-D13)', () => {
+    const names = Object.keys(SERVER_ARGS.steps_skipped).filter((name) => name !== 'count');
+    expect(Object.keys(STEP_LABELS)).toEqual(names);
+    const source = readFileSync(path.resolve(__dirname, '../../../../../backend/app/engine/fail_open.py'), 'utf8');
+    const block = source.slice(source.indexOf('LABELS: dict[str, str] = {'), source.indexOf('\n}', source.indexOf('LABELS')));
+    const server = Object.fromEntries(
+      [...block.matchAll(/"([a-z_]+)":\s*"([^"]+)"/g)].map((m) => [m[1], m[2]]),
+    );
+    expect(server).toEqual(STEP_LABELS);
   });
 
   it('has a title and a detail builder for every id', () => {

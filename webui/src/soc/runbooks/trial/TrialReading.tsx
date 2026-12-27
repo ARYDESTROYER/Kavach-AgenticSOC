@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import type { RunbookTrialView } from "@/lib/types-runbooks";
 
 import { formatDay } from "../shared/dates";
+import { trialMethodLine } from "../selection/method-words";
 import { explainReading } from "./explain";
 import { TrialCaseLink, TrialMeter } from "./parts";
 import {
@@ -109,6 +110,15 @@ export function TrialReading({
               <p key={sentence}>{sentence}</p>
             ))}
           </div>
+          {/* Round 21 (R21-RBS 8.8): a trial started under another selection method says so. */}
+          {trial.selection_method && trial.selection_method !== "rules" ? (
+            <p
+              className="max-w-[46rem] text-sm text-muted-foreground"
+              data-trial-method={trial.selection_method}
+            >
+              {trialMethodLine(trial.selection_method)}
+            </p>
+          ) : null}
         </div>
 
         {missed.length ? (

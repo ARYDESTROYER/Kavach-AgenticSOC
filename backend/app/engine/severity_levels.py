@@ -129,7 +129,11 @@ def _scale(scale_max: Any) -> float:
 
 
 def scale_max_for_source(source: Any) -> float:
-    """The ceiling a configured source declares (the seeded default, else 100)."""
+    """The ceiling a configured source declares (the seeded default, else 100).
+
+    The one resolver's reading: 100 for a push source, whose stored score is already
+    projected, and for a source that holds usable severity values, whose ladder maximum is
+    ignored while it holds them (integration ruling I12)."""
     return severity_scale_max_for_source(source)
 
 

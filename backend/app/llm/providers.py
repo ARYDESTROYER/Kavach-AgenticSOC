@@ -1167,6 +1167,8 @@ _DEMO_REPORT_SUMMARY_PLACEHOLDER = "Demo report summary (synthetic)."
 # names no runbook (the person is told there is no candidate), and a draft is a
 # neutral, recognisable Demo note that claims nothing about the lookups.
 _DEMO_RUNBOOK_SUGGEST_FALLBACK = json.dumps({"runbook_id": "", "reason": ""})
+# Round 21 (R21-RBS 5.10): AI picks from a shortlist answers none when its builder fails.
+_DEMO_RUNBOOK_SELECT_FALLBACK = json.dumps({"choice": "none", "confidence": "low", "reason": ""})
 _DEMO_RUNBOOK_DRAFT_FALLBACK = (
     "Demo draft: review this step's lookup results against its focus before you confirm."
 )
@@ -1474,6 +1476,7 @@ class DemoMockProvider(MockProvider):
             )
             from ..agents.prompts import (
                 RUNBOOK_DRAFT_SYSTEM_MARKER,
+                RUNBOOK_SELECT_SYSTEM_MARKER,
                 RUNBOOK_SUGGEST_SYSTEM_MARKER,
             )
         except Exception:  # noqa: BLE001 -- unreadable markers: treat as routed, never pause
@@ -1483,6 +1486,7 @@ class DemoMockProvider(MockProvider):
             for marker in (
                 CHAT_AGENT_SYSTEM_MARKER, REPORT_SUMMARY_SYSTEM_MARKER,
                 RUNBOOK_DRAFT_SYSTEM_MARKER, RUNBOOK_SUGGEST_SYSTEM_MARKER,
+                RUNBOOK_SELECT_SYSTEM_MARKER,
             )
         )
 
@@ -1529,12 +1533,16 @@ class DemoMockProvider(MockProvider):
         try:
             from ..agents.prompts import (
                 RUNBOOK_DRAFT_SYSTEM_MARKER,
+                RUNBOOK_SELECT_SYSTEM_MARKER,
                 RUNBOOK_SUGGEST_SYSTEM_MARKER,
             )
         except Exception:  # noqa: BLE001 -- without the markers no prompt can be told apart
             return None
-        # The builder reads the suggestion marker first; the fallback follows the same order.
-        if RUNBOOK_SUGGEST_SYSTEM_MARKER in system:
+        # The builder reads the selection marker, then the suggestion marker; the fallback
+        # follows the same order.
+        if RUNBOOK_SELECT_SYSTEM_MARKER in system:
+            fallback = _DEMO_RUNBOOK_SELECT_FALLBACK
+        elif RUNBOOK_SUGGEST_SYSTEM_MARKER in system:
             fallback = _DEMO_RUNBOOK_SUGGEST_FALLBACK
         elif RUNBOOK_DRAFT_SYSTEM_MARKER in system:
             fallback = _DEMO_RUNBOOK_DRAFT_FALLBACK

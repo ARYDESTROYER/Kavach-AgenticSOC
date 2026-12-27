@@ -63,8 +63,10 @@ import {
 // `DataTable` (the Logs sheet) shares it without importing this one.
 import { useOverflowRight } from '@/soc/hooks/useOverflowRight';
 import { useTableDensity } from '@/soc/appearance';
+import type { PageId } from '../nav';
 import { useAnnouncer } from './announcer';
 import { EmptyState } from './EmptyState';
+import { RegionLoadingState } from './RegionLoadingState';
 import { semanticColor } from './palette';
 import { ProvenanceTag, type Provenance } from './ProvenanceTag';
 
@@ -216,10 +218,24 @@ export interface DataTableProps<T> {
    */
   showRowAction?: boolean;
 
-  /** Initial loading shows a centered table state; refresh keeps existing rows mounted. */
+  /**
+   * A first load (no rows yet) draws the table's own rows as static frames with one ring
+   * over them; a refresh keeps existing rows mounted under the slim bar.
+   */
   loading?: boolean;
-  /** Static row-shape hint behind the centered initial loader. */
+  /**
+   * Frame rows on a first load, drawn from the displayed columns at the viewer's density
+   * (Round 21, UIL-D13): default 6, clamped 1 to 20.
+   */
   loadingRows?: number;
+  /**
+   * The page whose wait the first-load ring joins (Round 21, UIL-D6): with it the ring
+   * takes turns with the page's other first-load regions (`RegionLoadingState`); without
+   * it the table waits on its own.
+   */
+  loadingPage?: PageId;
+  /** The table is its page's primary region: it holds the ring while it waits. */
+  loadingPrimary?: boolean;
   /**
    * Empty-state content shown in one row UNDER the header (string or node): use it when
    * the table is empty because of an active filter, so the columns stay in view.
@@ -258,6 +274,13 @@ export interface DataTableProps<T> {
   className?: string;
   /** Caption / aria-label for the table (a11y). */
   ariaLabel?: string;
+  /**
+   * Name the sideways scroll region and let it take keyboard focus while the table is
+   * wider than its column, as `Table scrollLabel` does: a table whose rows hold no control
+   * (a finished bulk job) is otherwise out of reach of a keyboard on a phone (axe
+   * scrollable-region-focusable). A table that fits takes no tab stop. Wave 3 (W16).
+   */
+  scrollLabel?: string;
 
   /**
    * Pin the header row while the body scrolls (Round-7 #8). OFF by default
@@ -334,6 +357,30 @@ const STICKY_CELL =
 
 /** Sticky header cells: the opaque fill only (the header row has no hover or selected tint). */
 const STICKY_HEAD = 'sticky z-[1] bg-card';
+
+/** The widths of a first-load frame's bars, by (row + column) % 4 (Round 21, UIL 6.8). */
+const FRAME_WIDTHS = ['72%', '56%', '88%', '64%'] as const;
+
+/**
+ * A column the first-load frame leaves empty (UIL 6.8): the row actions, or any column whose
+ * header is only for screen readers (an icon or a menu, on some rows only).
+ */
+function frameLeavesEmpty(col: { id: string; header?: React.ReactNode }): boolean {
+  if (col.id === 'actions') return true;
+  if (!React.isValidElement(col.header)) return false;
+  const className = (col.header.props as { className?: unknown }).className;
+  return typeof className === 'string' && /(^|\s)sr-only(\s|$)/.test(className);
+}
+
+/**
+ * The first load's ring over the frame rows (UIL L1, L2): below the header row, near the
+ * top of the rows so it is on screen even when the frame is taller than the view, on a quiet
+ * backing so its words never sit on a frame bar. A frame of one or two rows takes the ring
+ * and its words on one line, centred in the rows.
+ */
+const FRAME_RING_CLASS =
+  'pointer-events-none absolute inset-x-0 bottom-0 min-h-0 [&_[data-loading-status]]:rounded-md [&_[data-loading-status]]:bg-card/95';
+const FRAME_RING_TALL = 'items-start pt-10';
 
 /** The selection announcements' noun when a table does not name its rows. */
 const DEFAULT_ROW_NOUN = { one: 'row', other: 'rows' } as const;
@@ -582,7 +629,9 @@ export function DataTable<T>({
   rowNoun = DEFAULT_ROW_NOUN,
   showRowAction = true,
   loading = false,
-  loadingRows = 8,
+  loadingRows = 6,
+  loadingPage,
+  loadingPrimary,
   empty,
   emptyState,
   density = 'compact',
@@ -590,6 +639,7 @@ export function DataTable<T>({
   stickyFirstColumn = false,
   className,
   ariaLabel,
+  scrollLabel,
   sticky = false,
   columnState,
   rowAccent,
@@ -731,7 +781,20 @@ export function DataTable<T>({
     (onPageChange != null || total != null) &&
     (pagerHasWork || (selectable && (selected?.length ?? 0) > 0));
   const initialLoading = loading && rows.length === 0;
+  // The ring's box starts under the header row, so it covers only the frame rows (UIL L2).
+  const headRef = React.useRef<HTMLTableSectionElement>(null);
+  const [headHeight, setHeadHeight] = React.useState(0);
+  React.useLayoutEffect(() => {
+    if (initialLoading) setHeadHeight(headRef.current?.offsetHeight ?? 0);
+  }, [initialLoading]);
+  const frameRows = Math.min(Math.max(loadingRows, 1), 20);
+  const ringLayout = frameRows <= 2 ? 'inline' : 'table';
+  const ringClass = cn(FRAME_RING_CLASS, ringLayout === 'table' && FRAME_RING_TALL);
   const refreshing = loading && rows.length > 0;
+  // Rows that replace first-load frames land with a 120ms fade (Round 21, UIL L9).
+  const hadFrames = React.useRef(false);
+  if (initialLoading) hadFrames.current = true;
+  const landing = hadFrames.current && !initialLoading && rows.length > 0;
   // Sentence case inside the sentence (Round 19 UIX (m)): "Loading cases", never "Loading
   // Cases"; a leading acronym keeps its capitals ("Loading RBAC roles").
   const loadingLabel = ariaLabel ? `Loading ${inSentence(ariaLabel)}` : 'Loading table';
@@ -742,6 +805,23 @@ export function DataTable<T>({
     !loading && rows.length === 0 && emptyState != null && effTotal === 0 && curPage <= 1;
 
   const fadeRight = useOverflowRight(scrollEl, [rows, displayColumns, showEmptyState]);
+  // Whether the table scrolls sideways at all (not only "more to the right"), so the region
+  // keeps its tab stop at either end of the scroll.
+  const [scrollsSideways, setScrollsSideways] = React.useState(false);
+  React.useLayoutEffect(() => {
+    if (!scrollLabel || !scrollEl) {
+      setScrollsSideways(false);
+      return undefined;
+    }
+    const measure = () => setScrollsSideways(scrollEl.scrollWidth - scrollEl.clientWidth > 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(scrollEl);
+    if (scrollEl.firstElementChild) observer.observe(scrollEl.firstElementChild);
+    return () => observer.disconnect();
+  }, [scrollLabel, scrollEl, rows, displayColumns]);
+  const scrollRegion = scrollLabel && scrollsSideways ? scrollLabel : null;
 
   // A pinned leading column would cover the control keyboard focus scrolls into view (WCAG
   // 2.2 SC 2.4.11, technique C43; the band rule PageHeader follows vertically). Pad the
@@ -807,14 +887,26 @@ export function DataTable<T>({
         className="absolute inset-x-0 top-0 z-20 rounded-none bg-transparent"
       />
       <div className="relative">
-        <div ref={setScrollEl} className="relative w-full overflow-auto" data-table-scroll="">
+        <div
+          ref={setScrollEl}
+          className={cn(
+            'relative w-full overflow-auto',
+            scrollRegion &&
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          )}
+          data-table-scroll=""
+          role={scrollRegion ? 'region' : undefined}
+          aria-label={scrollRegion ?? undefined}
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must take focus (axe scrollable-region-focusable)
+          tabIndex={scrollRegion ? 0 : undefined}
+        >
           <Table
             unwrapped
             aria-label={ariaLabel}
             layout={fixedLayout ? 'fixed' : 'auto'}
             style={tableMinWidth ? { minWidth: tableMinWidth } : undefined}
           >
-            <TableHeader sticky={sticky}>
+            <TableHeader ref={headRef} sticky={sticky}>
               <TableRow className="hover:bg-transparent">
                 {selectable && (
                   <TableHead
@@ -925,20 +1017,48 @@ export function DataTable<T>({
               </TableRow>
             </TableHeader>
 
-            <TableBody>
+            <TableBody className={cn(landing && 'loading-land')}>
               {initialLoading ? (
-                <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={colCount} className="p-0">
-                    <LoadingState
-                      data-testid="data-table-initial-loading"
-                      label={loadingLabel}
-                      description="Preparing the latest records."
-                      layout="table"
-                      shape="rows"
-                      shapeRows={loadingRows}
-                    />
-                  </TableCell>
-                </TableRow>
+                // Round 21 (UIL L2, UIL-D13): the first load draws the table's own rows, with
+                // its displayed columns, alignment and density, as static frames.
+                Array.from({ length: frameRows }, (_, rowIndex) => (
+                  <TableRow key={rowIndex} data-loading-row="" aria-hidden="true" className="hover:bg-transparent">
+                    {selectable && (
+                      <TableCell className={cn(cellPad, edgeStart(true))}>
+                        <span className="block size-4 rounded-sm border border-border/80" />
+                      </TableCell>
+                    )}
+                    {displayColumns.map((col, colIndex) => {
+                      const align = columnAlign(col);
+                      return (
+                        <TableCell
+                          key={col.id}
+                          style={col.width ? { width: cssLength(col.width) } : undefined}
+                          className={cn(
+                            cellPad,
+                            alignClass(align),
+                            edgeStart(firstIsData && colIndex === firstDataIndex),
+                            edgeEnd(lastIsData && colIndex === lastDataIndex),
+                          )}
+                        >
+                          <span className="flex h-5 items-center">
+                            {frameLeavesEmpty(col) ? null : (
+                              <span
+                                className={cn('block h-3.5 rounded-sm bg-muted/75', align === 'right' && 'ml-auto')}
+                                style={{ width: FRAME_WIDTHS[(rowIndex + colIndex) % 4] }}
+                              />
+                            )}
+                          </span>
+                        </TableCell>
+                      );
+                    })}
+                    {hasRowAction ? (
+                      <TableCell className={cn('w-12 px-2 py-1', edgeEnd(true))}>
+                        <span className="block h-8 w-8" />
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                ))
               ) : rows.length === 0 ? (
                 <TableRow className="hover:bg-transparent">
                   <TableCell colSpan={colCount} className="h-48 p-0">
@@ -1110,6 +1230,29 @@ export function DataTable<T>({
             </TableBody>
           </Table>
         </div>
+        {initialLoading ? (
+          // One ring over the frame rows (Round 21, UIL L1): with `loadingPage` it takes
+          // turns with the page's other first-load regions.
+          loadingPage ? (
+            <RegionLoadingState
+              page={loadingPage}
+              primary={loadingPrimary}
+              data-testid="data-table-initial-loading"
+              label={loadingLabel}
+              layout={ringLayout}
+              className={ringClass}
+              style={{ top: headHeight }}
+            />
+          ) : (
+            <LoadingState
+              data-testid="data-table-initial-loading"
+              label={loadingLabel}
+              layout={ringLayout}
+              className={ringClass}
+              style={{ top: headHeight }}
+            />
+          )
+        ) : null}
         {/* The right-edge fade: more columns are scrollable to the right. Decorative (the
             scroll region itself is reachable by keyboard through its cells). */}
         {fadeRight ? (

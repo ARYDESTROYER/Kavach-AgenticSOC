@@ -10,7 +10,7 @@
  * * Workload: open = escalated + awaiting analyst + other open.
  * * Age in the queue: the snapshot time minus when the case was detected or created.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -114,6 +114,13 @@ const REPORT: StandupReport = {
   acknowledgements: [],
   degraded: false,
 };
+
+// I35: a KPI tile's rolling numeral is a lazy chunk. Load it once before the file, so a case's
+// first render never waits on a cold chunk that finishes loading after the case has ended, outside
+// act.
+beforeAll(async () => {
+  await import('@/soc/components/motion/AnimatedNumber');
+});
 
 describe('Standup explanations: the builders', () => {
   it('a strip count states the change from its two counts', () => {

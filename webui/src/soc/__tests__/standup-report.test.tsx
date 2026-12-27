@@ -12,7 +12,7 @@
  *
  * Fully offline: no network, no real providers beyond the mocked auth.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest';
 import { render, screen, waitFor, fireEvent, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -148,6 +148,13 @@ function queueRow(n: number) {
   };
 }
 
+// I35: a KPI tile's rolling numeral is a lazy chunk. Load it once before the file, so a case's
+// first render never waits on a cold chunk that finishes loading after the case has ended, outside
+// act.
+beforeAll(async () => {
+  await import('@/soc/components/motion/AnimatedNumber');
+});
+
 describe('Standup shift handoff (Round 3 / F11)', () => {
   beforeEach(() => {
     fetchReportMock.mockReset();
@@ -175,7 +182,7 @@ describe('Standup shift handoff (Round 3 / F11)', () => {
     const { container } = render(<Standup onNavigate={vi.fn()} />);
 
     expect(
-      await screen.findByRole('status', { name: 'Loading shift handoff' }),
+      await screen.findByRole('status', { name: 'Loading the shift handoff' }),
     ).toBeInTheDocument();
     expect(screen.getAllByTestId('console-loading-glyph')).toHaveLength(1);
     expect(container.querySelector('.animate-pulse')).toBeNull();
@@ -369,8 +376,9 @@ describe('Standup shift handoff (Round 3 / F11)', () => {
     expect(nhTile).toHaveTextContent('+3');
     // "Needs human" names exactly one tile; the status count never carries that label.
     expect(screen.getAllByText('Needs human')).toHaveLength(1);
-    // The workload badge counts the same status as the Awaiting analyst tile.
-    expect(screen.getByText('1 awaiting')).toBeInTheDocument();
+    // The workload counts the same status as the Awaiting analyst tile (Round 21: a figure
+    // with its noun, no chip).
+    expect(screen.getByTestId('standup-workload-counts')).toHaveTextContent('1 escalated·1 awaiting');
     expect(screen.queryByText(/\bNH\b/)).not.toBeInTheDocument();
   });
 

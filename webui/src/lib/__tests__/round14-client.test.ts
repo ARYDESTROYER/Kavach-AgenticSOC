@@ -967,7 +967,14 @@ describe('the hand mirrors', () => {
     expect(pythonDictKeys(py, 'procedure_provenance["runbook"] = {', provenance)).toEqual(runbookProvenance);
     // The legacy procedure and the runbook that guided the latest run.
     expect(pythonDictKeys(py, '"playbook": {', answer)).toEqual(tsFields(types, 'RationalePlaybook'));
-    expect(pythonDictKeys(py, '"runbook": {', answer)).toEqual(tsFields(types, 'RationaleRunbook'));
+    // Round 21 (R21-RBS 8.5): the selection method and posture come in a conditional spread, only
+    // on a run that recorded them, so the literal's own keys are the mirror's other fields.
+    const recordedSince21 = ['posture', 'selection_method'];
+    expect(tsFields(types, 'RationaleRunbook')).toEqual(expect.arrayContaining(recordedSince21));
+    expect(py.slice(answer)).toMatch(/\*\*\(\{"selection_method": selection_method, "posture": selection_posture\}/);
+    expect(pythonDictKeys(py, '"runbook": {', answer)).toEqual(
+      tsFields(types, 'RationaleRunbook').filter((field) => !recordedSince21.includes(field)),
+    );
     expect(pythonDictKeys(py, '"runbook": {', answer)).toEqual(
       ['consulted', 'explanation', 'id', 'reason', 'selected_id', 'status', 'tier', 'title', 'version'],
     );

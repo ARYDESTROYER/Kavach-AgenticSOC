@@ -204,7 +204,7 @@ prefixed Docker build/runtime metadata rather than `Secrets` fields:
 
 | Build/runtime value | Default | Purpose |
 |---|---|---|
-| `TLSOC_VERSION` | `0.2.1` in Compose | Machine SemVer for images and API identity |
+| `TLSOC_VERSION` | `0.2.2` in `.env.example` and the legacy ELK Compose file; `source` when unset in the agnostic Compose | Machine SemVer for images and API identity |
 | `TLSOC_RELEASE_CHANNEL` | `testing` | Independent promotion stamp; use `stable` only for the accepted main/tag build |
 | `TLSOC_BUILD_SHA` | derived by the wrapper; `unknown` otherwise | Exact source revision. `scripts/agentic-soc-compose.sh` and `scripts/run-demo.sh` both source `scripts/lib/build-identity.sh`, which derives it from the checkout — but only when nothing supplied it. A supplied release identity (the supervised bootstrap) and a non-empty, non-`unknown` `.env` pin both win. An uncommitted **tracked** change is reported as `<sha>-dirty`; untracked files are ignored, so an operator note in the deployment directory does not mark the build dirty |
 | `TLSOC_BUILD_DATE` | derived by the wrapper; `unknown` otherwise | Reproducible-build timestamp supplied by the builder, derived from the HEAD commit date on the same terms as `TLSOC_BUILD_SHA` |
@@ -242,7 +242,7 @@ GHCR packages must be public and anonymously pullable by exact digest. See
 | `TLSOC_AZURE_OPENAI_API_KEY` / `_ENDPOINT` / `_API_VERSION` | `AZURE_OPENAI_API_KEY` / `_ENDPOINT` / `_API_VERSION` | **Round 3** — Azure OpenAI cloud LLM (optional) |
 | `TLSOC_AWS_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY` / `TLSOC_AWS_REGION` | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_REGION` | **Round 3** — AWS Bedrock cloud LLM (stdlib SigV4, no boto3) (optional) |
 | `TLSOC_VERTEX_PROJECT` / `_LOCATION` / `_API_KEY` | `VERTEX_PROJECT` / `VERTEX_LOCATION` / `VERTEX_API_KEY` | **Round 3** — Google Vertex cloud LLM (short-lived OAuth Bearer) (optional) |
-| `TLSOC_GREYNOISE_API_KEY` · `TLSOC_SHODAN_API_KEY` · `TLSOC_CENSYS_API_ID`/`_SECRET` · `TLSOC_BINARYEDGE_API_KEY` · `TLSOC_IPINFO_TOKEN` · `TLSOC_OTX_API_KEY` · `TLSOC_PULSEDIVE_API_KEY` · `TLSOC_SPUR_API_KEY` · `TLSOC_XFORCE_API_KEY`/`_PASSWORD` · `TLSOC_URLSCAN_API_KEY` · `TLSOC_HIBP_API_KEY` · `TLSOC_HONEYPOT_ACCESS_KEY` · `TLSOC_ABUSECH_AUTH_KEY` | the same names unprefixed | **Round 3** — the 17-provider enrichment SPI (§2.7); all optional + default-off; keyless providers (Shodan InternetDB / IPinfo Lite / abuse.ch trio / RDAP-DoH) need no key and are default-on |
+| `TLSOC_GREYNOISE_API_KEY` · `TLSOC_SHODAN_API_KEY` · `TLSOC_CENSYS_API_ID`/`_SECRET` · `TLSOC_BINARYEDGE_API_KEY` · `TLSOC_IPINFO_TOKEN` · `TLSOC_OTX_API_KEY` · `TLSOC_PULSEDIVE_API_KEY` · `TLSOC_SPUR_API_KEY` · `TLSOC_XFORCE_API_KEY`/`_PASSWORD` · `TLSOC_URLSCAN_API_KEY` · `TLSOC_HIBP_API_KEY` · `TLSOC_HONEYPOT_ACCESS_KEY` · `TLSOC_ABUSECH_AUTH_KEY` | the same names unprefixed | **Round 3**: the 17-provider enrichment SPI (§2.7); all optional + default-off; keyless providers (Shodan InternetDB / IPinfo Lite / RDAP-DoH) need no key and are default-on; the abuse.ch trio is default-on and runs once `TLSOC_ABUSECH_AUTH_KEY` holds its free Auth-Key (Round 21) |
 | `TLSOC_CROWDSEC_API_KEY` · `TLSOC_GOOGLE_SAFEBROWSING_API_KEY` · `TLSOC_IPQUALITYSCORE_API_KEY` · `TLSOC_IPDATA_API_KEY` · `TLSOC_APIVOID_API_KEY` · `TLSOC_MALTIVERSE_API_KEY` · `TLSOC_SECURITYTRAILS_API_KEY` · `TLSOC_CRIMINALIP_API_KEY` · `TLSOC_NETLAS_API_KEY` · `TLSOC_HYBRID_ANALYSIS_API_KEY` · `TLSOC_METADEFENDER_API_KEY` · `TLSOC_EMAILREP_API_KEY` | the same names unprefixed | **Round 11** — 12 more keyed enrichment providers (§2.7; registry now 38 total); all optional + default-off. On the agnostic stack these ride the `deploy/docker-compose.enrichment-keys.yml` overlay (the frozen v1 base cannot change); the legacy stack forwards them directly. The 7 new keyless providers need no env var at all: CIRCL hashlookup / DShield / Onionoo are default-on; Spamhaus / Cymru MHR (need the host's own resolver) and Robtex / crt.sh (slow) are default-off toggles in Settings → Enrichment |
 | `TLSOC_LITELLM_API_KEY` | `LITELLM_API_KEY` | **Round 9** — optional key for a self-hosted LiteLLM-proxy / vLLM / Ollama / LM Studio endpoint (the `openai_compatible` provider path). **Not forwarded by the agnostic compose today** — add a matching `- LITELLM_API_KEY=${TLSOC_LITELLM_API_KEY:-}` line to `tlsoc-backend`'s `environment:` block yourself if you need it. Also settable at runtime via the "Add local model" dialog (`POST /api/llm/models/custom`), or omit entirely for a no-auth local endpoint (falls back to `OPENAI_API_KEY`). |
 | `TLSOC_EMBEDDING_API_KEY` | `EMBEDDING_API_KEY` | embeddings (falls back to the OpenAI key) |
@@ -362,14 +362,18 @@ the default aggregation stays `max()` (weighted `fusion` is opt-in) so the risk-
 call site + the `EnrichmentResult` contract are unchanged (#3).
 
 - **Keyless, default-on** (no env needed): **Shodan InternetDB**, **IPinfo Lite**,
-  the **abuse.ch trio** (URLhaus / MalwareBazaar / ThreatFox), **RDAP** + **DoH**.
+  **RDAP** + **DoH**.
+- **Default-on, needs a free key** (Round 21): the **abuse.ch trio** (URLhaus /
+  MalwareBazaar / ThreatFox) runs once `ABUSECH_AUTH_KEY` holds an abuse.ch Auth-Key,
+  which abuse.ch has required since 30 June 2025. One key serves all three; until it is
+  set the trio shows **Needs key** in **Settings → Enrichment** and sends nothing.
 - **Keyed, optional + default-off** (toggle in **Settings → Enrichment**; the env key
   only enables it): `GREYNOISE_API_KEY`, `SHODAN_API_KEY`, `CENSYS_API_ID` +
   `CENSYS_API_SECRET`, `BINARYEDGE_API_KEY`, `IPINFO_TOKEN`, `OTX_API_KEY`,
   `PULSEDIVE_API_KEY`, `SPUR_API_KEY`, `XFORCE_API_KEY` + `XFORCE_API_PASSWORD`,
   `URLSCAN_API_KEY`, `HIBP_API_KEY`, `HONEYPOT_ACCESS_KEY` (Project Honeypot http:BL —
-  also set `EnrichmentConfig.use_honeypot`), and `ABUSECH_AUTH_KEY` (an optional
-  abuse.ch Auth-Key that lifts the keyless rate caps).
+  also set `EnrichmentConfig.use_honeypot`). The Help Center's **Where to find other
+  keys** shows where to create the VirusTotal, AbuseIPDB, abuse.ch and GreyNoise keys.
 - **Multi-indicator**: `enrich_indicator(value, kind)` routes IP / domain / hash / url
   / email to the providers that support each kind. Free tiers are tiny (Shodan ~1 req/s,
   Censys ~1 req/2.5s, GreyNoise 50/week) so each provider carries a per-provider TTL +

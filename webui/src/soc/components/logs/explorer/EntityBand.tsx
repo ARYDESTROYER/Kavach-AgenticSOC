@@ -72,7 +72,8 @@ export function EntityBand({ entity, firstMs, lastMs, pending = false, matched, 
   return (
     <section
       aria-label={`${kind} ${entity.value}`}
-      className="group/ask flex flex-wrap items-start justify-between gap-3 rounded-md border border-border bg-card px-3 py-2"
+      // On the page's panel (Round 21 UIG2-D15): no box of its own.
+      className="group/ask flex flex-wrap items-start justify-between gap-3"
       data-testid="logs-entity-band"
     >
       <div className="min-w-0 space-y-1 text-sm">

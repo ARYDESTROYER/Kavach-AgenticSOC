@@ -32,7 +32,7 @@
  * 12. axe: the row and the dialog have no violations.
  */
 import * as React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
@@ -110,6 +110,7 @@ import {
   REMEMBERED_USERNAME_KEY,
   rememberRefusedMessage,
 } from '@/soc/components/auth/rememberMe';
+import { loadSignInChunks } from './login-chunks';
 
 const BRANDING = {
   org_name: 'Acme SOC',
@@ -175,6 +176,13 @@ async function acceptWarning() {
   fireEvent.click(within(dialog).getByRole('button', { name: 'Keep me signed in' }));
   await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 }
+
+// I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
+// login-chunks.ts). Load them once before the file, so a case's one second wait for the form
+// never covers their first, cold load.
+beforeAll(async () => {
+  await loadSignInChunks();
+});
 
 describe('Login — Remember me', () => {
   beforeEach(() => {

@@ -34,7 +34,7 @@ import type { CaseEventRow, CaseEventsPage, CaseEventsUnavailableReason } from '
 import { andText, filterText } from '@/lib/query-text';
 import type { LogExploreRow } from '@/lib/types-logs';
 
-import { LoadingState } from '@/design-system';
+import { LoadingGlyph, LoadingState } from '@/design-system';
 import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 
@@ -328,9 +328,11 @@ export const CaseEvents: React.FC<CaseEventsProps> = ({
               size="sm"
               className="h-7 px-2 text-xs"
               disabled={loading}
+              aria-busy={loading || undefined}
               onClick={() => fetchPage(next, data)}
             >
-              {loading ? 'Loading' : 'Load more events'}
+              {loading ? <LoadingGlyph size="xs" /> : null}
+              Load more events
             </Button>
           ) : null}
           {shown.length ? (

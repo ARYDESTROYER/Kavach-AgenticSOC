@@ -13,6 +13,7 @@ import type { HuntEntity } from '@/lib/types-hunts';
 import { StatusDot, type StatusTone } from '@/design-system';
 import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/tooltip';
 
 import { DEMO_SENTENCE, ENTITY_KIND_WORDS, REVISION_CONFLICT, methodWord } from './text';
 
@@ -112,5 +113,58 @@ export function Meta({ label, children }: { label: string; children: React.React
       <span className="text-muted-foreground">{label}</span>
       <span className="tabular-nums text-foreground">{children}</span>
     </span>
+  );
+}
+
+/**
+ * An action that may be unavailable for a reason (the title row's, the Schedule tab's save
+ * bar's): it stays focusable (aria-disabled) and the reason is its tooltip, never a native
+ * title, so a keyboard reaches it too.
+ */
+export function ReasonButton({
+  buttonRef,
+  reason,
+  tipId,
+  onClick,
+  disabled,
+  children,
+  variant,
+  size,
+  ...rest
+}: {
+  buttonRef?: React.Ref<HTMLButtonElement>;
+  reason: string | null;
+  tipId: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+  variant?: 'default' | 'outline';
+  size?: 'default' | 'sm';
+  'data-testid'?: string;
+}) {
+  const button = (
+    <Button
+      ref={buttonRef}
+      type="button"
+      variant={variant}
+      size={size}
+      onClick={() => (reason ? undefined : onClick())}
+      disabled={disabled}
+      aria-disabled={reason ? true : undefined}
+      aria-describedby={reason ? tipId : undefined}
+      className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+      {...rest}
+    >
+      {children}
+    </Button>
+  );
+  if (!reason) return button;
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>{button}</TooltipTrigger>
+        <TooltipContent id={tipId}>{reason}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }

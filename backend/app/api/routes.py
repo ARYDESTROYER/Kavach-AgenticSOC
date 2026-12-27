@@ -152,7 +152,7 @@ from ..utils import (
     relative_to_millis,
     to_millis,
 )
-from ..whats_new import stamp_new_account
+from ..whats_new import stamp_new_account, stamp_tour_offer
 from .deps import (
     _bearer,
     _sid_tag,
@@ -166,6 +166,7 @@ from .deps import (
     require_permission,
     session_metadata,
 )
+from .routes_prefs import prefs_bucket_id
 
 logger = logging.getLogger("tlsoc.api")
 router = APIRouter(prefix="/api")
@@ -849,6 +850,11 @@ async def setup_complete(
         summary="first-run setup completed",
         surface="setup",
     )
+    # Round 21 (TOUR-D5): the first completion stamps the one-time tour offer on the
+    # caller's bucket (the shared bucket with sign-in off). A second completion stamps
+    # nothing; the stamp writes no audit row and never fails the request.
+    if not _before.setup_complete:
+        await stamp_tour_offer(state, prefs_bucket_id(request, state))
     if prefs.polling_enabled:
         state.poller.start()
     return {"ok": True, "setup_complete": True}
@@ -943,7 +949,8 @@ async def test_connector(
     state: AppState = Depends(get_state),
     _=Depends(require_permission("sources", "manage")),
 ) -> dict[str, Any]:
-    """Validate the connector instance currently shown in the source editor.
+    """Validate one connector instance in a single call (the legacy test; the Console's Test
+    connection uses ``POST /api/sources/test``).
 
     Draft config/secrets are request-scoped and never written to Preferences or the
     secret tier. With an empty body, preserve the legacy primary-source test.
@@ -1191,17 +1198,16 @@ async def upsert_source(
     )
 
     stored_source = state.prefs.source_by_id(body.id)
-    if (body.expected_updated_at is not None and stored_source is not None
-            and str(stored_source.updated_at) != str(body.expected_updated_at)):
-        raise HTTPException(status_code=409, detail={
-            "code": "source_changed",
-            "message": "Someone changed this source after you opened it. Reload it to see their changes.",
-            "updated_at": stored_source.updated_at,
-        })
+    _refuse_stale_source_revision(body.expected_updated_at, stored_source)
     secrets_in = dict(body.secrets or {})
     # SEC-6: a source key sent in the config goes to the secret tier, never the
     # document; a secret field stored there before is kept, unseen.
     config = split_config_secrets(stored_source, st.value, dict(body.config or {}), secrets_in)
+    # Round 21 (SRC SPEC 4.8): the preset id, records list field and severity values.
+    config = _check_source_config_extras(st, stored_source, config)
+    # Ruling I1 (SAFE-1): never severity values beside a ladder maximum (omitted keeps the stored
+    # one); a source an earlier build left with both is refused only when this save changes either.
+    _refuse_severity_map_with_ladder(st, config, _ceiling_after(body, stored_source), stored_source)
     # S17 (#1): a saved key never follows its source to a new address.
     refuse_key_left_at_old_address(state, stored=stored_source, source_type=st.value,
                                    config=dict(config), secrets_in=secrets_in)
@@ -1224,6 +1230,9 @@ async def upsert_source(
         # "N secrets" subline, the delete-confirm warning, and the Creation Date column
         # would all lie. Carry them forward from the existing source.
         existing = next((s for s in p.sources if s.id == body.id), None)
+        # Rulings I47 and I48: the revision is checked again against the freshest stored
+        # copy, so a change or a removal that lands while the key check runs is refused too.
+        _refuse_stale_source_revision(body.expected_updated_at, existing)
         # The row says "updated" or "added" from what was stored when the request
         # arrived. A source deleted, or added by another request, while that row was
         # appended is refused here (the failure row says why), never re-created under
@@ -1232,6 +1241,12 @@ async def upsert_source(
             raise HTTPException(status_code=404, detail="Source not found")
         if existing is not None and not existed:
             raise HTTPException(status_code=409, detail=f"Source '{body.id}' already exists")
+        # Round 21 (SRC-D2, SRC-D16): against the freshest stored copy, so the audited
+        # changes show the kept preset id and the seeded evidence fields.
+        saved_config = _check_source_config_extras(st, existing, config)
+        _refuse_severity_map_with_ladder(st, saved_config, _ceiling_after(body, existing), existing)
+        if existing is None:
+            saved_config = _seed_preset_evidence_fields(p, saved_config)
         instance = SourceInstance(
             id=body.id,
             source_type=st,
@@ -1242,7 +1257,7 @@ async def upsert_source(
             # receiver marked primary would otherwise be rebuilt as an Elastic connector
             # and could query the unrelated global data view.
             is_primary=(body.is_primary and mode == IngestMode.PULL and not reg.is_receiver(st)),
-            config=dict(config),
+            config=dict(saved_config),
             configured_secrets=_secret_names_after(existing, secrets_in),
             # Same carry-forward hazard as `configured_secrets` above: the severity-ladder
             # ceiling is set from the source editor, but EVERY enable/disable/make-primary
@@ -1250,11 +1265,7 @@ async def upsert_source(
             # declaration (re-banding every one of that source's cases). `model_fields_set`
             # is what tells an OMITTED key from an explicit `null`, so omission preserves
             # the stored ceiling while an explicit null still CLEARS it on purpose.
-            severity_scale_max=(
-                body.severity_scale_max
-                if "severity_scale_max" in body.model_fields_set
-                else (existing.severity_scale_max if existing else None)
-            ),
+            severity_scale_max=_ceiling_after(body, existing),
             **({"created_at": existing.created_at} if existing else {}),
         )
         # Wave 6: keep ``config['data_view_pattern']`` synced to the comma-join of the
@@ -1266,11 +1277,14 @@ async def upsert_source(
             instance.config["data_view_pattern"] = live_dv
         # Upsert by id; a new primary unsets any previous primary. The others are
         # copied, never changed in place: the transform is pure (the audited write
-        # records the stored document as it was before the edit).
+        # records the stored document as it was before the edit). Ruling I47: a source
+        # this save demotes gets a fresh revision, so a save built on the reading from
+        # before (which still says it is primary) is refused as ``source_changed``
+        # instead of making it primary again.
         others = [s for s in p.sources if s.id != body.id]
         if instance.is_primary:
             others = [
-                s.model_copy(update={"is_primary": False}) if s.is_primary else s
+                s.model_copy(update={"is_primary": False, "updated_at": iso_now()}) if s.is_primary else s
                 for s in others
             ]
         return p.model_copy(update={"sources": others + [instance]})
@@ -1306,8 +1320,72 @@ async def upsert_source(
     await remember_saved_posture(state, body.id, key_check)
     state.rebuild_log_source()
     await state.reconcile_receivers()
+    # Ruling I47 (additive): the sources this save demoted from primary, with the revisions
+    # they now carry, so the caller's next save of one of them sends the new revision.
+    was_primary = {s.id for s in _before.sources if s.is_primary and s.id != body.id}
+    demoted = [{"id": s.id, "updated_at": s.updated_at}
+               for s in prefs.sources if s.id in was_primary and not s.is_primary]
     return {"ok": True, "sources": [withhold_config_secrets(s.model_dump(mode="json")) for s in prefs.sources],
-            "key_check": public_key_check(key_check)}
+            "key_check": public_key_check(key_check), "demoted": demoted}
+
+
+def _refuse_stale_source_revision(expected: str | None, stored: Any) -> None:
+    """Round 19 (SRC SPEC 4.6) with rulings I47 and I48: a save that carries the revision
+    (``expected_updated_at``) it was built on answers ``409 source_changed`` when the stored
+    source has another one, and when the source is no longer stored (someone removed it), so
+    such a save never creates it again. ``removed`` says which, additively: a client that
+    reads only the code refuses both. A save without a revision is not checked (a new source
+    is created that way)."""
+    if expected is None:
+        return
+    if stored is None:
+        raise HTTPException(status_code=409, detail={
+            "code": "source_changed",
+            "message": "Someone removed this source after you opened it, so nothing was saved.",
+            "updated_at": None,
+            "removed": True,
+        })
+    if str(stored.updated_at) != str(expected):
+        raise HTTPException(status_code=409, detail={
+            "code": "source_changed",
+            "message": "Someone changed this source after you opened it. Reload it to see their changes.",
+            "updated_at": stored.updated_at,
+            "removed": False,
+        })
+
+
+def _check_source_config_extras(st: SourceType, stored: Any, config: dict[str, Any]) -> dict[str, Any]:
+    """Round 21 (SRC SPEC 4.8): ``preset_id`` only at create and of the source's type,
+    ``records_path`` and ``severity_value_map`` checked; the shared rule lives beside the
+    settings write's (``routes_source_test.source_config_extras``)."""
+    from .routes_source_test import source_config_extras
+
+    return source_config_extras(st, stored, config)
+
+
+def _ceiling_after(body: SourceUpsert, existing: Any) -> float | None:
+    """The severity ladder maximum a source holds after this save: the body's when it sends
+    the key (an explicit ``null`` clears it), else the stored one (``model_fields_set`` tells
+    an omitted key from ``null``)."""
+    if "severity_scale_max" in body.model_fields_set:
+        return body.severity_scale_max
+    return existing.severity_scale_max if existing is not None else None
+
+
+def _refuse_severity_map_with_ladder(st: SourceType, config: dict[str, Any], ceiling: float | None,
+                                     stored: Any) -> None:
+    """Integration ruling I1 (SAFE-1): the shared rule lives beside the settings write's
+    (``routes_source_test.refuse_severity_map_with_ladder``), against the stored copy."""
+    from .routes_source_test import refuse_severity_map_with_ladder
+
+    refuse_severity_map_with_ladder(st, config, ceiling, stored=stored)
+
+
+def _seed_preset_evidence_fields(prefs: Preferences, config: dict[str, Any]) -> dict[str, Any]:
+    """Round 21 (SRC-D16): the Windows Security preset's evidence fields at create."""
+    from .routes_source_test import seed_preset_evidence_fields
+
+    return seed_preset_evidence_fields(prefs, config)
 
 
 def _secret_names_after(existing: Any, secrets_in: dict[str, Any]) -> list[str]:
@@ -2055,8 +2133,11 @@ async def get_settings(
 ) -> dict[str, Any]:
     from .routes_source_test import withhold_prefs_secrets
 
+    from .runbook_selection_settings import overlay_demo_selection_mode
+
     return {
-        "prefs": withhold_prefs_secrets(state.prefs.model_dump(mode="json")),
+        # Round 21 (R21-RBS, SIGNOFF S6): the Demo run's selection method while Demo Mode is on.
+        "prefs": overlay_demo_selection_mode(state, withhold_prefs_secrets(state.prefs.model_dump(mode="json"))),
         "configured": state.secrets.configured_status(),
         "read_only": state.prefs.read_only_settings_mode,
     }
@@ -2353,6 +2434,11 @@ def _reject_out_of_range_runbooks(body: Any) -> None:
     block = body.get("runbooks")
     if isinstance(block, dict) and "trial" in block:
         _reject_out_of_range_runbook_trial(block["trial"])
+    if isinstance(block, dict) and "selection" in block:
+        # Round 21 (R21-RBS SPEC 5.1): how a runbook is chosen.
+        from .runbook_selection_settings import reject_out_of_range_runbook_selection
+
+        reject_out_of_range_runbook_selection(block["selection"])
     if not isinstance(block, dict) or "investigator_guidance_max_chars" not in block:
         return
     raw = block["investigator_guidance_max_chars"]
@@ -2726,6 +2812,10 @@ async def put_settings(
         keep_changed_on_upgrade(body, merged, current)
         # Round 20 (LOGS SPEC 4.1): ``mode_version`` is a migration marker, never an edit.
         keep_mode_version(merged, current)
+        # Round 21 (R21-RBS, RBS-D27): ``runbooks.selection: null`` keeps the stored block.
+        from .runbook_selection_settings import hold_selection_mode_in_demo, keep_selection_when_null
+
+        keep_selection_when_null(body, merged, current)
         # Demo Mode is managed ONLY by the /api/demo/* endpoints — never via this path.
         merged["demo"] = current.demo.model_dump(mode="json")
         try:
@@ -2737,12 +2827,21 @@ async def put_settings(
         _guard_rbac_settings_change(current, validated, authorized=rbac_authority["checked"])
         # Round 20 (HUNT-D22): the daily event review's plan has its own editor.
         _guard_hunting_settings_change(current, validated)
+        # Round 21 (R21-RBS, SIGNOFF S6): in Demo Mode a change of selection method is held in
+        # the Demo run, never stored (so no real runbook trial ends); it is applied after the save.
+        validated, demo_selection["mode"] = hold_selection_mode_in_demo(state, body, current, validated)
         # Round 16 (B15): every single sign-on change needs a stored Super admin.
         _guard_sso_settings_change(current, validated, authority=sso_authority)
         # Round 19 (SRC S17, #1): a source's saved key never follows it to a new address.
-        from .routes_source_test import keep_config_secrets_in_settings, refuse_keys_left_in_settings
+        from .routes_source_test import (
+            check_source_config_extras_in_settings,
+            keep_config_secrets_in_settings,
+            refuse_keys_left_in_settings,
+        )
 
         refuse_keys_left_in_settings(state, current, validated)
+        # Round 21 (SRC SPEC 4.8): the preset id, records list field and severity values.
+        validated = check_source_config_extras_in_settings(current, validated)
         # SEC-6: settings never carry a source key, and keep a secret field stored before.
         return keep_config_secrets_in_settings(current, validated)
 
@@ -2752,6 +2851,10 @@ async def put_settings(
     body_sources = body.get("sources") if isinstance(body, dict) else None
     rbac_authority = {"checked": False}
     sso_authority: dict[str, Any] = {"checked": False}
+    # Round 21 (R21-RBS, SIGNOFF S6): the Demo run this save started in, and the selection
+    # method the body asks the Demo to hold (set by ``_apply``).
+    demo_run_id = state.demo_run_id
+    demo_selection: dict[str, str | None] = {"mode": None}
     while True:
         try:
             old_prefs, prefs = await audited_prefs_write(
@@ -2789,6 +2892,22 @@ async def put_settings(
     kept_ids = {s.id for s in prefs.sources}
     for removed in {s.id for s in old_prefs.sources} - kept_ids:
         state.secrets.connector_secrets.pop(removed, None)
+    # Round 21 (SRC review R3): a write that changed the sources reaches the running
+    # receivers, as POST /api/sources does, so their config (records list field,
+    # severity values, ceiling) applies without a restart.
+    if [s.model_dump(mode="json") for s in old_prefs.sources] != [
+        s.model_dump(mode="json") for s in prefs.sources
+    ]:
+        await state.reconcile_receivers()
+    # Round 21 (R21-RBS, RBS-D9): a change of selection method ends the running runbook trials,
+    # after the clean-up above; the save is done, so a failure here never fails it (review
+    # RBS-A6): the read-time end is the backstop for a trial left running.
+    from .runbook_selection_settings import after_settings_saved
+
+    try:
+        await after_settings_saved(state, request, old_prefs, prefs)
+    except Exception as exc:  # noqa: BLE001 - the save already happened
+        logger.warning("runbook trials not ended after a selection method change: %s", type(exc).__name__)
     # #10 / G6 R5: record an immutable version snapshot for every rule this save CHANGED
     # (detection / correlation / case-automation) so DetectionRulesHome edits populate the
     # ledger + rollback UI. Best-effort; a versioning glitch never fails the save.
@@ -2796,8 +2915,11 @@ async def put_settings(
     if prefs.setup_complete and prefs.polling_enabled and not prefs.caps.kill_switch:
         state.poller.start()
     from .routes_source_test import withhold_prefs_secrets
+    from .runbook_selection_settings import apply_demo_selection_mode, overlay_demo_selection_mode
 
-    return {"ok": True, "prefs": withhold_prefs_secrets(prefs.model_dump(mode="json"))}
+    # Round 21 (R21-RBS, SIGNOFF S6): the Demo run holds the method asked for, audited first.
+    await apply_demo_selection_mode(state, request, run_id=demo_run_id, mode=demo_selection["mode"])
+    return {"ok": True, "prefs": overlay_demo_selection_mode(state, withhold_prefs_secrets(prefs.model_dump(mode="json")))}
 
 
 class CaseIdPreviewBody(BaseModel):
@@ -2837,7 +2959,9 @@ async def get_settings_section(
         raise HTTPException(status_code=404, detail=f"Unknown settings section: {section}")
     from .routes_source_test import withhold_prefs_secrets
 
-    dumped = withhold_prefs_secrets(state.prefs.model_dump(mode="json"))
+    from .runbook_selection_settings import overlay_demo_selection_mode
+
+    dumped = overlay_demo_selection_mode(state, withhold_prefs_secrets(state.prefs.model_dump(mode="json")))
     return {"section": section, "value": dumped.get(section)}
 
 

@@ -44,6 +44,9 @@ export function ScopeLine({ className }: { className?: string }) {
         className,
       )}
       data-testid="chat-scope-line"
+      // Round 21 (TOUR S19): on a phone the chat tour's scope step points at this line, at the
+      // top of the page, not at the merged chip in the docked composer.
+      data-tour="chat.scope"
     >
       <Lock className="size-[11px] shrink-0" aria-hidden="true" />
       <span className="shrink-0">Read-only</span>

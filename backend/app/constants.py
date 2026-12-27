@@ -377,6 +377,11 @@ RUNBOOK_TRIAL_ACTOR = "runbook_trial"
 REVIEW_REASON_RANDOM = "random"
 REVIEW_REASON_RUNBOOK_TRIAL = "runbook_trial"
 REVIEW_REASONS: tuple[str, ...] = (REVIEW_REASON_RANDOM, REVIEW_REASON_RUNBOOK_TRIAL)
+#: Round 21 (R21-RBS, D5): the usage surface of the one model call runbook selection may make
+#: (AI picks from a shortlist, on a close call, before the investigation). Not budget exempt;
+#: the Cost page shows it as "Runbook selection" and the case usage view counts it under the
+#: pipeline (role router).
+RUNBOOK_SELECTION_LEDGER_SURFACE = "runbook_selection"
 
 # --------------------------------------------------------------------------- #
 # Round 15 KV namespaces (SPEC §3.4, D5.1, D6.4). Same zero-migration KV pattern as

@@ -10,7 +10,7 @@
  *    a fixed sentence and spends no attempt.
  *  - The mandated setup heading keeps "two-factor" on one line.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const { brandingMock, setupStatusMock, ssoMock, loginMock, verifyMock, enrollSetupMock } = vi.hoisted(() => ({
@@ -62,6 +62,7 @@ vi.mock('@/lib/api', () => {
 import { ThemeProvider } from '../theme';
 import { TooltipProvider } from '@/ui/tooltip';
 import Login from '../pages/Login';
+import { loadSignInChunks } from './login-chunks';
 
 function renderLogin(onAuthenticated = vi.fn()) {
   const view = render(
@@ -82,6 +83,25 @@ async function toCodeStep(name = 'alice') {
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
   return (await screen.findByLabelText('Authentication code')) as HTMLInputElement;
 }
+
+// I35: the two-factor setup's QR code is a lazy chunk. Load it once before the file, so a case's
+// first render never waits on a cold chunk that finishes loading after the case has ended, outside
+// act.
+// I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
+// login-chunks.ts), and the code step and the two-factor setup card are chunks too. Load them
+// once before the file, so a case's one second wait for the form or a step never covers their
+// first, cold load.
+beforeAll(async () => {
+  await Promise.all([
+    loadSignInChunks(),
+    import('@/soc/components/auth/CodeStep'),
+    import('@/soc/components/MfaSetupCard'),
+  ]);
+});
+
+beforeAll(async () => {
+  await import('@/soc/components/QRCode');
+});
 
 beforeEach(() => {
   window.localStorage.clear();

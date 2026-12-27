@@ -55,7 +55,7 @@ outside it, so that nothing it records can change the result:
 - **The decision gate.** The audit row of each decision holds the verdict, the
   confidence and the risk score it compared, whether auto-close was on for the verdict,
   the minimum confidence, the maximum risk, the objection window, the escalation
-  thresholds and the outcome. The case's **AI verdict** chip and the Decision stage read
+  thresholds and the outcome. The case's **AI verdict** and the Decision stage read
   this record, and say when today's policy would read the same numbers differently.
 - **The risk inputs.** Beside the risk score, the case keeps the inputs it was computed
   from: the event count and time span of the scoring cluster, the events per minute, the
@@ -164,7 +164,7 @@ On a case, compare:
 2. the deterministic risk score (in the header and the case facts' Signal);
 3. the decision line in the Summary's **Situation** band, with its gate meter against
    today's policy, and its **Decision record** (the decision card with its policy inputs,
-   under **View record**), and the AI verdict chip's explanation with the thresholds
+   under **View record**), and the AI verdict's explanation with the thresholds
    recorded at decision time; and
 4. the History on the **Activity** tab and the audit entries.
 

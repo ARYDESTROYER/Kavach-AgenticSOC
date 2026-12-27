@@ -10,7 +10,7 @@
 import * as React from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   announce: vi.fn(),
@@ -78,6 +78,12 @@ async function openRunLogs(user: ReturnType<typeof userEvent.setup>) {
   }
 }
 
+// I43: the step inspector is a lazy chunk. Load it once before the file, so a case's one second
+// wait for it never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/chat/message/StepInspector');
+});
+
 describe('inspectorBeside (5.7)', () => {
   it('is non-modal only when 640px stay uncovered beside the 560px sheet', () => {
     expect(INSPECTOR_WIDTH_PX).toBe(560);
@@ -118,8 +124,11 @@ describe('inspectorInsetPx (review X1)', () => {
     render(<Two beside onShownChange={shown} />);
     expect(shown).toHaveBeenLastCalledWith(false);
     await openRunLogs(user);
-    await user.click(screen.getByRole('button', { name: 'Inspect step 2: Counted cases' }));
-    await screen.findByTestId('step-inspector');
+    // I52: the inspector is a lazy component; outside act it would draw after the click and
+    // become the top layer, the one that takes Escape, on a later re-render that a non-modal
+    // sheet shows no sign of. Inside act its load and that re-render finish before act returns.
+    await act(() => user.click(screen.getByRole('button', { name: 'Inspect step 2: Counted cases' })));
+    expect(screen.getByTestId('step-inspector')).toBeInTheDocument();
     expect(shown).toHaveBeenLastCalledWith(true);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(shown).toHaveBeenLastCalledWith(false));

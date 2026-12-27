@@ -22,7 +22,7 @@ import { Button } from '@/ui/button';
 import { SheetDescription, SheetTitle } from '@/ui/sheet';
 import { SideSheet, SideSheetContent } from '@/ui/side-sheet';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
-import { LoadingState } from '@/design-system';
+import { LoadingGlyph, LoadingState } from '@/design-system';
 import { useTimeFormat } from '@/soc/appearance';
 import { ExplainTrigger } from '@/design-system/explain';
 import { EmptyState } from '@/soc/components/EmptyState';
@@ -407,8 +407,15 @@ export function PersonSheet({
                     ) : null}
                     {events.cursor ? (
                       <div className="pt-2">
-                        <Button variant="outline" size="sm" onClick={events.more} disabled={events.loading}>
-                          {events.loading ? 'Loading' : 'Load more'}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={events.more}
+                          disabled={events.loading}
+                          aria-busy={events.loading || undefined}
+                        >
+                          {events.loading ? <LoadingGlyph size="xs" /> : null}
+                          Load more
                         </Button>
                       </div>
                     ) : null}

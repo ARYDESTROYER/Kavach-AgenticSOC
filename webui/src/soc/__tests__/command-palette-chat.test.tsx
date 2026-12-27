@@ -7,7 +7,7 @@
  * <text>" is the very last item: it opens a new chat with the text PREFILLED (`ask`,
  * capped at 2,000 characters), never first while a page or action matches.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -96,6 +96,12 @@ beforeEach(() => {
     { id: 'rep-2', title: 'Night shift', template: 'shift', item_count: 1, updated_at: '', version: 1 },
   ]);
   window.localStorage.clear();
+});
+
+// I43: the palette's chat and report search is a lazy chunk. Load it once before the file, so the
+// first wait for its entries never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/chat/report/PaletteSearch');
 });
 
 describe('CommandPalette — chat entries', () => {

@@ -31,6 +31,7 @@ import * as React from 'react';
 import {
   ArrowRight,
   Briefcase,
+  Compass,
   Database,
   FlaskConical,
   MessageSquarePlus,
@@ -73,6 +74,12 @@ import { redirectRoute, type Navigate } from '@/soc/router';
 // Settings renderer — import from the COMPONENT-FREE meta module so the heavy Settings
 // component tree stays out of the first-paint entry chunk (Round-5 Coupling-A).
 import { searchJumpTargets } from '@/soc/pages/settings/settings-sections-meta';
+import { TOUR_CATALOG } from '@/soc/tours/catalog';
+import { resumeTourLabel, takeTourLabel, TOUR_COPY } from '@/soc/tours/copy';
+import { startTour, tourAvailable, tourStateOf } from '@/soc/tours/entry';
+
+/** The words that list every guided tour in search (TOUR SPEC 5.8 item 2). */
+const TOUR_SEARCH_WORDS = 'tour tours guided guide walkthrough onboarding introduction';
 
 // The chat entries + chat search (chat revamp): lazy, never in the entry chunk.
 const PaletteSearch = React.lazy(() => import('@/soc/chat/report/PaletteSearch'));
@@ -177,8 +184,8 @@ export interface CommandPaletteProps {
  * search; resets when the dialog closes.
  */
 export function CommandPalette({ open, onOpenChange, onNavigate }: CommandPaletteProps) {
-  const { hasPermission } = useAuth();
-  const { setThemeMode } = usePrefs();
+  const { hasPermission, username } = useAuth();
+  const { setThemeMode, prefs } = usePrefs();
   const { isDark } = useTheme();
   const { active: demoActive, refresh: refreshDemo } = useDemo();
 
@@ -399,6 +406,13 @@ export function CommandPalette({ open, onOpenChange, onNavigate }: CommandPalett
   const matchSettings = localMatch('go to settings preferences configuration');
   const matchDemo = canManageSettings && !demoActive && localMatch('enable demo mode synthetic sandbox');
   const showActions = matchNewChat || matchTheme || matchSettings || matchDemo;
+  // Round 21 (TOUR SPEC 5.8 item 2, W11): the guided tours a typed query names ("tour" lists
+  // them all, "logs" lists Search logs), only with a query and only those this viewer can take.
+  const tourMatches = term
+    ? TOUR_CATALOG.filter(
+        (entry) => tourAvailable(entry.id, hasPermission) && localMatch(TOUR_SEARCH_WORDS, entry.title, ...entry.keywords),
+      )
+    : [];
   const res = results;
 
   return (
@@ -553,6 +567,29 @@ export function CommandPalette({ open, onOpenChange, onNavigate }: CommandPalett
                     <span>Enable demo mode</span>
                   </CommandItem>
                 ) : null}
+              </CommandGroup>
+            ) : null}
+
+            {/* Guided tours (Round 21 TOUR): after the actions. Choosing one closes the
+                palette, then starts the tour (its host loads first). */}
+            {tourMatches.length > 0 ? (
+              <CommandGroup heading={TOUR_COPY.panelTitle}>
+                {tourMatches.map((entry) => {
+                  const resume = tourStateOf(entry.id, username, prefs?.misc?.tours_seen) === 'in-progress';
+                  return (
+                    <CommandItem
+                      key={`tour-${entry.id}`}
+                      value={`tour-${entry.id}`}
+                      onSelect={() => {
+                        onOpenChange(false);
+                        void startTour(entry.id, { resume });
+                      }}
+                    >
+                      <Compass aria-hidden />
+                      <span>{resume ? resumeTourLabel(entry.title) : takeTourLabel(entry.title)}</span>
+                    </CommandItem>
+                  );
+                })}
               </CommandGroup>
             ) : null}
 

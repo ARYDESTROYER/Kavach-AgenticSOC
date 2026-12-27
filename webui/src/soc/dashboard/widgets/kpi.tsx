@@ -17,6 +17,7 @@
  * here decides anything (#3).
  */
 import { ExplainTrigger } from '@/design-system/explain';
+import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
 import { explainQuotient } from '@/lib/explain/builders';
 import { plain } from '@/lib/explain/rounding';
 import type { Explanation } from '@/lib/explain/types';
@@ -41,6 +42,14 @@ import {
   type WidgetProps,
   type WidgetState,
 } from './common';
+
+/** A definition value on its first load (Round 21, UIL L5): a static figure frame, said once. */
+const LOADING_FIGURE = (
+  <>
+    <LoadingNumeral />
+    <span className="sr-only">Loading</span>
+  </>
+);
 
 /** The request `kpi.needs_human` reads. */
 export const NEEDS_HUMAN_REQUESTS: readonly DashboardRequest[] = bindingRequests(NEEDS_HUMAN_BINDING);
@@ -210,7 +219,8 @@ export function CostBudgetWidget(props: WidgetProps) {
     if (scopeError && can('metrics', 'view')) return `Not shown. ${SCOPE_UNCONFIRMED_MESSAGE}`;
     if (!perCase) return null;
     if (perCase.status === 'value') return perCase.text;
-    if (perCase.status === 'loading') return 'Loading';
+    // A first load draws the figure's frame (Round 21, UIL L5), below.
+    if (perCase.status === 'loading') return '';
     // A read that failed is not a figure the server did not measure.
     if (perCase.status === 'error') return 'Could not be loaded';
     return `Not measured. ${perCase.reason ?? ''}`.trim();
@@ -238,7 +248,7 @@ export function CostBudgetWidget(props: WidgetProps) {
               <>
                 <dt className="text-muted-foreground">Budget used</dt>
                 <dd className="text-right tabular-nums text-foreground">
-                  {budget ? budgetLine(budget, budget.currency || currency) : budgetAnswer.error ? 'Could not be loaded' : 'Loading'}
+                  {budget ? budgetLine(budget, budget.currency || currency) : budgetAnswer.error ? 'Could not be loaded' : LOADING_FIGURE}
                 </dd>
               </>
             ) : null}
@@ -266,6 +276,7 @@ export function CostBudgetWidget(props: WidgetProps) {
                           caveats: [SPEND_PER_CASE_BINDING.definition],
                         })
                       : null;
+                    if (perCase?.status === 'loading') return LOADING_FIGURE;
                     return explanation ? (
                       <ExplainTrigger explanation={explanation} className="justify-end">
                         {perCaseText}

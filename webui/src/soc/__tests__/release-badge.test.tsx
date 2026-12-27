@@ -35,7 +35,7 @@ describe('ReleaseBadge', () => {
     render(<ReleaseBadge consoleIdentity={{ ...stableConsole, channel: 'testing' }} />);
     expect(screen.getByTestId('release-badge')).toHaveTextContent('v0.1.1·Testing');
     expect(screen.getByTestId('release-badge')).toHaveAccessibleName(
-      'Agentic SOC v0.1.1, Pre-release integration build',
+      'Agentic SOC v0.1.1, Testing, Pre-release integration build',
     );
   });
 

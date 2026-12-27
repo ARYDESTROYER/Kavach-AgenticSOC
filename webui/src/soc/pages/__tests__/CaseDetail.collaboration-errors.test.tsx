@@ -10,7 +10,7 @@
  * Collaboration rail points there and no longer reads the tasks endpoint itself.
  */
 import type * as React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -120,6 +120,15 @@ function renderWithProviders(node: React.ReactNode) {
     </AuthProvider>,
   );
 }
+
+// I35: the case's runbook panel, screenshots and close screenshots are lazy chunks. Load them once
+// before the file, so a case's first render never waits on a cold chunk that finishes loading after
+// the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/pages/casedetail/RunbookPanel');
+  await import('@/soc/pages/casedetail/files/CaseFiles');
+  await import('@/soc/pages/casedetail/files/CloseScreenshots');
+});
 
 describe('CaseDetail: collaboration endpoint failures', () => {
   beforeEach(() => {

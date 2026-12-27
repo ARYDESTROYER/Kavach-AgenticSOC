@@ -15,6 +15,7 @@
  */
 import * as React from 'react';
 import { FlaskConical, Play, RotateCcw, Siren } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
@@ -411,17 +412,11 @@ export function DemoModeSection() {
 
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={() => void onIncident()} disabled={busy !== null}>
-              <Siren
-                className={cn('h-4 w-4', busy === 'incident' && 'animate-pulse')}
-                aria-hidden
-              />
+              {busy === 'incident' ? <LoadingGlyph size="xs" /> : <Siren className="h-4 w-4" aria-hidden />}
               {busy === 'incident' ? 'Generating…' : 'Generate incident'}
             </Button>
             <Button variant="outline" onClick={() => void onReset()} disabled={busy !== null}>
-              <RotateCcw
-                className={cn('h-4 w-4', busy === 'reset' && 'animate-spin')}
-                aria-hidden
-              />
+              {busy === 'reset' ? <LoadingGlyph size="xs" /> : <RotateCcw className="h-4 w-4" aria-hidden />}
               Reset (re-seed)
             </Button>
             <Button

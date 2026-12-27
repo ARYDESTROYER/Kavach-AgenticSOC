@@ -39,7 +39,8 @@
  * note) is stored, never rendered as markup here.
  */
 import * as React from 'react';
-import { ArrowRight, LoaderCircle } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 
 import { cn } from '@/lib/cn';
 import { Input } from '@/ui/input';
@@ -576,7 +577,7 @@ export const ConfirmActionDialog: React.FC<ConfirmActionDialogProps> = ({
                   disabled={!canSubmit}
                 >
                   {acting ? (
-                    <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden />
+                    <LoadingGlyph size="xs" />
                   ) : (
                     <pending.icon className="h-4 w-4" aria-hidden />
                   )}
@@ -591,7 +592,7 @@ export const ConfirmActionDialog: React.FC<ConfirmActionDialogProps> = ({
                   disabled={!canSubmit}
                 >
                   {acting ? (
-                    <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden />
+                    <LoadingGlyph size="xs" />
                   ) : (
                     <ArrowRight className="h-4 w-4" aria-hidden />
                   )}
@@ -609,7 +610,7 @@ export const ConfirmActionDialog: React.FC<ConfirmActionDialogProps> = ({
                 disabled={!canSubmit}
               >
                 {acting ? (
-                  <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden />
+                  <LoadingGlyph size="xs" />
                 ) : (
                   <pending.icon className="h-4 w-4" aria-hidden />
                 )}

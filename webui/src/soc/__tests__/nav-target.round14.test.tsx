@@ -7,7 +7,7 @@
  * which the router redirects to Metrics, whose GET /api/metrics then failed. The rail and
  * the command palette resolve rows through the same function, so both open Cost.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 
 /** RBAC for the palette: grant everything unless a test narrows it. */
@@ -63,6 +63,12 @@ const row = (id: PageId): NavItem => {
 beforeEach(() => {
   grant = () => true;
   window.localStorage.clear();
+});
+
+// I43: the palette's chat and report search is a lazy chunk. Load it once before the file, so the
+// first wait for its entries never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/chat/report/PaletteSearch');
 });
 
 describe('navTarget', () => {

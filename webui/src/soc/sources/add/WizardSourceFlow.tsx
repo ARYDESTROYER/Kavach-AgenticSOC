@@ -6,6 +6,7 @@
  * or "Enter again (lost at restart)"); the wizard's "Skip for now" stays the wizard's.
  */
 
+import { api } from "@/lib/api";
 import type { ConnectorManifest, SourceInstance } from "@/lib/types";
 import { useDemoGuard } from "@/soc/demo";
 import {
@@ -15,6 +16,7 @@ import {
 import * as React from "react";
 
 import { Button } from "@/ui/button";
+import { LoadingState } from '@/design-system/loading';
 
 /**
  * The steps load as their own chunk: the wizard is on the entry path, and a static import
@@ -70,6 +72,13 @@ export interface SourceEditorProps {
   onCancel?: () => void;
   /** Whether the flow holds unsaved input (the wizard keeps its own leave guard). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** When the wizard opened the flow (epoch ms): its loaders continue that wait (Round 21, UIL). */
+  startedAt?: number;
+  /**
+   * Round 21 (SRC-D6): the saved sources, so a syslog port already taken is refused before the
+   * save. When absent the flow reads the list itself, so the wizard needs no change.
+   */
+  sources?: SourceInstance[];
 }
 
 export function WizardSourceFlow({
@@ -79,19 +88,49 @@ export function WizardSourceFlow({
   onSaved,
   onCancel,
   onDirtyChange,
+  startedAt,
+  sources,
 }: SourceEditorProps) {
   const demo = useDemoGuard().active;
+  const [listed, setListed] = React.useState<SourceInstance[] | undefined>(sources);
+  const [routingMode, setRoutingMode] = React.useState<string | null>(null);
+  // SRC2 C5: the Events help says how this deployment routes. Loaded on use, so the wizard's
+  // chunk keeps its imports; a failed read (no `cases:read`) reads as signal routing.
+  React.useEffect(() => {
+    let live = true;
+    import("@/lib/api-events-routing")
+      .then((m) => m.getEventsRouting())
+      .then((res) => {
+        if (live) setRoutingMode(res?.mode ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  React.useEffect(() => {
+    if (sources) {
+      setListed(sources);
+      return undefined;
+    }
+    let live = true;
+    api
+      .listSources()
+      .then((res) => {
+        if (live) setListed(res.sources);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [sources]);
   return (
     <div
       className="overflow-hidden rounded-lg border border-border bg-card"
       data-testid="wizard-source-flow"
     >
       <React.Suspense
-        fallback={
-          <p className="p-4 text-sm text-muted-foreground">
-            Loading the source steps
-          </p>
-        }
+        fallback={<LoadingState layout="panel" label="Loading the Add a source step" startedAt={startedAt} />}
       >
         <AddSourceSteps
           connectors={connectors}
@@ -99,6 +138,8 @@ export function WizardSourceFlow({
           existing={existing ?? null}
           defaultPrimary={defaultPrimary}
           headingLevel={3}
+          sources={listed}
+          routingMode={routingMode}
           onDirtyChange={onDirtyChange}
           onSaved={(id, response, savedOff) =>
             onSaved(

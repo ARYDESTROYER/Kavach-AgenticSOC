@@ -486,10 +486,13 @@ describe('SystemUpdateControl spinners (Round 14, SPEC §4.9.2)', () => {
     const trigger = screen.getByTestId('system-update-button');
     const progress = trigger.querySelector('[data-update-progress]');
     expect(progress).not.toBeNull();
-    expect(progress).toHaveClass('animate-spin');
+    // Round 21 (UIL L7, L11): the one ring, marked as a live marker of the running job.
+    expect(progress).toHaveAttribute('data-testid', 'console-loading-glyph');
+    expect(progress).toHaveAttribute('data-live-marker', '');
     expect(trigger.querySelector('svg.lucide-refresh-cw')).toBeNull();
-    // The reconnect notice turns a progress ring too.
+    // The reconnect notice uses a static glyph; the running stage alone turns.
     expect(screen.getByText('Reconnecting to the updated services')).toBeVisible();
+    expect(document.querySelectorAll('[data-testid="console-loading-glyph"]:not([data-live-marker])')).toHaveLength(0);
     expect(spinningRefreshGlyphs()).toHaveLength(0);
   });
 

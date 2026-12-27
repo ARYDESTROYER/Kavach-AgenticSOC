@@ -11,6 +11,16 @@ Vitest clean, **#3 `decide()` byte-identical**, and
 docs + Journal updated. Commit or publish only after the user or maintainer
 intentionally authorizes that repository mutation.
 
+**Testing candidate (Version `0.2.2`, documentation line 0.2; Round 21):** Why this runbook
+and Compare methods (Rules stays the only way a runbook is chosen; Weighted score, Similar
+description and AI picks from a shortlist are built and shown), rule name patterns, runbooks in
+trial in Start runbook, sixteen vendor presets with Browse connectors and category marks,
+severity values for push sources, key guides under every credential field of the source flow,
+one loading language, case facts and system states as words, Hunts and Logs on the Console's
+panels, one zone spelling, seven guided tours, and the fixes from a review of a fork's
+`Testing` branch. Not tagged; the frozen release preparation dates it. See the `[Unreleased]`
+section of `CHANGELOG.md`, `docs/releases/0.2.2.md`, section M below and `Journal.md`.
+
 **Current release (Version `0.2.1`, documentation line 0.2; Rounds 17 to 20):** runbook
 trials ("In trial", then "Published"), the case Summary in place of the Brief, the restored
 sign-in page with an Enter your code step, and most runbook text fields and lists ten times
@@ -906,6 +916,184 @@ Round 19 follow-ups (from the packages' reports and known limitations; see
   Round 19 build reads about the same; at 2,000 cases the Cases route is ready about 24 ms
   later than on the Round 19 build (196 to 226 ms against 200), a second reason for the compact
   row projection.
+
+**M. Round 21 follow-ups** (the 0.2.2 Testing candidate; see `docs/research/2026-12-round21/`,
+`PLAN.md` section 5.11, `SIGNOFF.md`, `INT.md` and each package's `AS-BUILT.md`, and
+`docs/releases/known-limitations.md`, Version 0.2.2; sizes as in L where a package gave one):
+
+Runbook selection and runbooks (RBS, RBT, RBOVR):
+
+- ☐ **Before any method other than Rules ships** (SIGNOFF I29, I40): a ruling on the built-in
+  Scanning and reconnaissance runbook naming the generic rule id `suricata` (every method, Rules
+  included, attaches it to a Suricata callback alert), the G1 exemption question (whether the
+  quality bar exempts the exact matches Rules makes too, as G8 does for opaque scenarios), and a
+  further independent holdout; then the method change on the development splits only, frozen and
+  hashed, and `test_gate_holdout2` (or the new holdout) read with no miss. Rules stays the only
+  method until then.
+- ☐ **Method E** and the **live comparison of methods** on the trial machinery (the reserved
+  `@runbook-selection` comparison, L); dense similarity for Similar description; asking the AI
+  from the case's Compare view.
+- ☐ **Overrides** (RBOVR, research only this round): phase 0, the override telemetry; phase 1,
+  Replace runbook with the override ledger and a blind "which runbook fits?" review sample; phase
+  2, a selection observer with `runbook_selection` proposals; phase 3, optional, a bounded
+  preference prior within a tier. Never approach E, a contextual bandit. The selection record
+  already carries `selection_method` and `alternatives` in the shape the ledger needs.
+- ☐ **Start a runbook's trial version by hand** (RBT F2: off by default, publishers only, the
+  case left out of the trial's figures).
+- ☐ A narrow **AI assists the run**; observed events in runbook AI prompts (B4); hardened
+  built-in runbook wording with version bumps and a measured replay (B7).
+- ☐ **Selection performance** (SIGNOFF I39): `gc.freeze()` after start-up, so the full garbage
+  collections that read as the 100 to 194 ms event loop pause during a 500 case preview skip the
+  objects made at start-up; compiled forms kept only for content seen twice, for definition
+  churn.
+
+Sources, presets and ingestion (SRC, KGD, FIX):
+
+- ☐ **The held presets** with their follow ups: a delimited parser (AWS VPC Flow Logs, PAN-OS
+  CSV, Palo Alto Networks), an HTTP Event Collector alias path `/services/collector` (stock HEC
+  senders, GitHub audit log streaming), an OTLP envelope, webhook verification (Okta), an ASA
+  message ID parser, the Data Replicator message shape, a tenant check of the CrowdStrike SIEM
+  Connector; then the preset wave 2 remainder, and native pull connectors after OpenSearch and the
+  Wazuh indexer can be read.
+- ☐ **Severity**: storing a push event's projected value, so a mapped value can read Informational
+  (S20, integration ruling I1); a severity values editor in the Console; an ingest time notice when
+  a push value is above its declared ceiling (review T3). The repair on load for a source holding
+  both severity values and a ladder maximum (NP-1) is **withdrawn**: ruling I12 reads such a
+  source by its severity values instead.
+- ☐ **Event identity**: a lookup of open cases of the same source and rule for an event id already
+  held, before a rule-grouped cluster of arrival-dated events opens a new case (review R2);
+  `eventID` and other vendor ids as event identity; GuardDuty updates as new activity on a case;
+  LEEF `devTime` and CEF `rt` forms without a zone; `event.code` in the global evidence fields
+  (B6).
+- ☐ **Presets as data**: re-verify every preset's vendor pages each release, with an age warning
+  at 180 days like the key guides' (review T10); readable option labels for manifest selects; a
+  server-side preset application for API clients if asked for; operator source icons; a legal
+  review before any vendor screenshot reaches the Help Center.
+- ☐ **Key guides**: guides for Kafka, AWS, Google Cloud and the other queues; the single sign-on
+  guides and their callback crop; the OpenSearch and Wazuh guides once those can be read; the
+  link checker in a scheduled job with egress; the GreyNoise key page address and the OpenAI
+  restricted permission names checked by hand; a versioned migration of the queue consumer
+  defaults that keeps committed offsets; escaping Markdown in Teams fact values and text; the
+  frozen Compose comment on abuse.ch with the next updater base version.
+- ☐ **Collection**: project union-read rows and rule breakdowns by the owning feed's mapping; a
+  per-source "read this window again" action; attempt counts and a degraded Health reading for a
+  step that fails on every attempt, with the verdict sentence naming the notes it holds; a
+  reading of this server's clock against its sources' clocks; the record kind filter's indices by
+  feed pattern in the audited query text; HUC-17 per-host silence (B2); an AD identity content
+  pack (B9).
+- ☑ **Source revisions** (SIGNOFF I41; `INT.md` sections 17.8 and 17.9): a source someone else
+  demoted from primary kept its revision, so a stale list or page save made it primary again
+  (NP-LIST-V1-1, major); a save with a revision for a source someone else deleted created it
+  again; the Add flow's Save mappings sent a revision it had just read; the list's own save, then
+  Make primary on the same row from a dialog opened before the reload, was refused as if someone
+  else changed it (NP-LIST-V2-2); and the setup wizard carried 422 B of entry code against W1's
+  0 B (NP-LIST-V2-1, major). DONE under SIGNOFF I47 to I51: every source a save demotes gets a
+  fresh revision, answered as an additive `demoted`; a revision for a source that is not stored
+  answers `409 source_changed` with an additive `removed: true` and never creates it again; Save
+  mappings is built on the flow's own save, and its refusal alert comes into view and takes focus
+  (NP-SRC-V1-1); the list patches its own saves and Make primary reads the row by id; the refusal
+  path is a lazy chunk and the entry reads 310,493 B, inside I51's 160 B (`INT.md` section 18).
+  The known limitation "A revision does not cover a source demoted or deleted elsewhere" is gone.
+- ☐ **Source revisions left after I47 to I51, for a ruling** (`INT.md` section 18.10,
+  `SRC/AS-BUILT.md` "I47 to I51"): a Make primary confirmed while that row's own switch save is
+  still in flight is built on the old revision, so the second of the viewer's two saves is refused
+  and the toast blames someone else, with nothing overwritten (NP-SRC-V2-1, minor; hold the confirm
+  while the row is busy, as the switch is); an applied threshold tuning change writes a feed's
+  `severity_floor` and keeps the source's revision, so a stale list or page save writes the old
+  floor back (a fresh `updated_at` in that write would close it); `PUT /api/settings` stamps no
+  revision on the sources it writes (Round 19 behaviour); and the setup wizard's own Add a source
+  flow does not take `demoted` (practically unreachable, since it makes a source primary only when
+  the list is empty).
+
+Interface and tours (UIL, UIG1, UIG2, TOUR):
+
+- ☐ **Tours**: tour links (a tour opened from an address or the installed Help Center); a
+  getting-started checklist for administrators; hotspots for new features; tours for Settings and
+  Analytics; a key guide step on a source's Configuration tab; per-tour definition chunks if the
+  host chunk grows past its 40,801 B (SIGNOFF W21).
+- ☐ **Fact grammar**: chat answer blocks onto the fact grammar (with the BLOCKS amendments);
+  whether an open case's AI-mapped disposition should read muted; a Demo seed that records the
+  seeded analysts' holds; `_scheduler_failure` stamping `last_attempt_at`, so a recorded worker
+  error always reads Failing; removing the deprecated chips after one release.
+- ☐ **Pages**: the Baseline policy moved into Settings; chat starter labels and cards in the
+  viewer's zone; page-scoped actions in the command palette; the board view's menu in the `menu`
+  slot; the Cases table's 8 px of sideways scroll at 1440 px with the navigation docked and bulk
+  actions.
+- ☐ **Accessibility readings that predate Round 21** (SIGNOFF I14, I27): the Explain hover line
+  sits outside the page's landmarks (axe's best-practice `region` rule), and an open save-failure
+  alert's `AlertTitle` is an `h5` (`heading-order`); give the hover card's content a landmark or
+  role and the alert title a heading level that follows its place.
+- ☑ **Key guide regions** (V-CON-2, `INT.md` sections 3 and 17.9): with two key guides open on
+  one page, as on a source's Configuration tab, axe's best-practice `landmark-unique` rule reported
+  two regions named `Pictures` (`KeyGuidePanel.tsx`), in light and dark; the browser rechecks' key
+  guide checks (`KGD/check-guides.mjs`) ran axe with the WCAG rule sets only, so they did not cover
+  it. DONE under SIGNOFF I54: each viewer region is named `Pictures, <guide title>`, with a panel
+  test that opens two guides and runs `landmark-unique`, and the key guide check's 4b opens both of
+  a source's guides and runs `landmark-unique` beside the WCAG sets (`INT.md` section 18).
+
+Quality lanes and open test items:
+
+- ☐ mypy as a ratcheted lane (B10); a split backend lane (C1); Dependabot pull requests with their
+  guard edits (C2, needs the maintainer).
+- ☑ **VSRC4-1**: the I31 route test's `can_browse` assertion is hollow; open More actions after
+  the remount and assert the Open in Logs item (a test change only). DONE under SIGNOFF I42
+  (`3a4eb530`; `INT.md` section 17).
+- ☑ **NP-FLAKE-V2-1**: the Settings Health case failed once in a strict run at a load of about
+  11, and a loaded run printed a `KpiDrilldownPanel` act warning in the drill-down depth file;
+  and the tours first-step Case Manager case times out at 5 s under parallel load. None showed in
+  the closing strict runs. DONE under SIGNOFF I43 and I44: the Health section and the tours'
+  pages load before their files, drill-down B19 and B30 carry the processor budget B21 has, and a
+  sweep loads the cold chunks other cases waited on; the head holds from about a quarter of a
+  processor (`FIX/AS-BUILT.md` section 9, `INT.md` section 17).
+- ☑ **The Sources list's row switches and bulk actions** save without a revision (Round 19
+  behaviour); guard them, with a bulk action's partial refusals. DONE under SIGNOFF I41: they and
+  the setup wizard's Make primary send the revision the list read, and a refusal saves nothing,
+  names the source and reloads the list (`INT.md` section 17).
+- ☑ **The December Demo numbering test** (`test_demo_numbers_keep_each_cases_own_date`, Round 13;
+  `INT.md` section 17.9) failed in the last six days of each December, UTC, so CI's backend job
+  would have failed on it until 1 January 2027. DONE under SIGNOFF I46: `1798a715` pins the clock
+  around `enable_demo` in the test, a clock sweep found five more findings, twelve test cases in six
+  files, that assumed where today falls and pinned the clock each reads (the hunt leads, two trial,
+  the hunt run and the runbook ledger retention tests), and both docs verifiers proved the test on
+  every day from 20 December to 20 January (`INT.md` section 18).
+- ☑ **Escape before the dialog takes it** (NP-FLAKE-V2R2-1): two `RunbookEditor` cases pressed
+  Escape on a dialog found outside act, the race `03d809ff` fixed in `appshell.search`. DONE under
+  SIGNOFF I52: both cases, `appshell.search` and a sweep's cases wait through the shared
+  `layerReady` test helper for the layer's inline `pointer-events: auto`, the two non-modal layers
+  open inside act, and the second round made seven state reads wait too (three Dashboards cases,
+  the runbook outline and three Overview cases; `FIX/AS-BUILT.md` section 11, `INT.md` section
+  18).
+- ☐ **The load envelope**, a test infrastructure item, not a product limitation (SIGNOFF I53;
+  `FIX/AS-BUILT.md` section 9): below about a fifth of a processor the Health case and the
+  drill-down's cases of about 0.6 s still fail; no CI runner or strict run has come near it. No
+  suite-wide change to Testing Library's query error, which would drop the page print from every
+  failed query.
+- ☐ **Open test items left after I52, for a ruling** (`INT.md` section 18.10): three Escape cases
+  of the I52 shape pass only in file order, two in `round12-message` ("retries a failed lookup"
+  and "quotes the clarified question") and one in `RuleLink.hosts` ("keeps a letter typed in the
+  rule sheet"; NP-POLISH-V2-1, wrap each find in `layerReady`); `CaseDetail.requested-tab` line
+  627 reads the "Loading the trace" status without waiting (NP-POLISH-V2-2); the Demo source test
+  pins C21 (Latency) to pass, which warns when a call takes more than 2 s of real time, so it can
+  fail under load (NP-DOCS-V2-2, `test_source_test_route.py`); and `Settings.demoSelection`'s
+  first one second wait timed out in 2 of 4 strict runs of an interrupted polish attempt under
+  heavy load and has passed in every strict run since.
+- ☑ **Copied verifier problems** (`INT.md` sections 3 and 17.9), each a sentence in the
+  documentation or a check's message: `docs/sources/pull.md` said the check's total matches the
+  source page's held-back count, which differs on a data stream two feeds read (V-INGEST-4); C8's
+  "Future-dated events counts" sentence (V-INGEST-5); two candidate promotion sentences on
+  `docs/operations/upgrades.md` named 0.2.1 (V2-DOCS-1); `docs/reference/compatibility.md` said
+  OpenSearch and Wazuh can be read (V2-DOCS-2); and `INSTALL.md` and `README.md` gave 0.2.1 as
+  this source's version (V2-DOCS-3). DONE under SIGNOFF I54, each in its own file with a guard or
+  pin; the README's first stage and the compatibility page's enrichment count were corrected on the
+  way (NP-DOCS-V1-2 in part, NP-DOCS-V1-3; `INT.md` sections 3 and 18). V-CON-2 is the key guide
+  regions line above.
+- ☐ **Documentation left after I54, for a ruling** (`INT.md` section 18.10): `DEPLOY.md` (line 64
+  and section 3.5), `docs/concepts/architecture.md` (stage 1) and `docs/ENVIRONMENT.md` (the pull
+  sources line) still say OpenSearch and the Wazuh indexer are read (the rest of NP-DOCS-V1-2; the
+  manifest guard reads only the README and the compatibility page); `INSTALL.md` Path D checks out
+  `v0.2.1` while its Console excerpt defaults `TLSOC_VERSION` to 0.2.2 (NP-DOCS-V2-1); and README
+  stage 5 says event clusters go on at risk 70 or more by default, which the Round 19 signal mode
+  superseded for feeds declared as Events (NP-DOCS-V2-3).
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps

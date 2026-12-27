@@ -128,6 +128,12 @@ describe('the first interaction loads the layer and is not lost', () => {
   it('keyboard focus on a plain icon shows its tooltip once the layer lands', async () => {
     setup();
     act(() => screen.getByTestId('nav-cases').focus());
+    // I43: the focus has just started loading the layer's chunk; wait inside act for that same
+    // module (not through the loader, which would load the layer itself), so the one second wait
+    // below never covers its first, cold load.
+    await act(async () => {
+      await import('../components/nav-rail-interactions');
+    });
     await waitFor(() => expect(screen.getByTestId('nav-rail-tip')).toHaveTextContent('Cases'));
   });
 

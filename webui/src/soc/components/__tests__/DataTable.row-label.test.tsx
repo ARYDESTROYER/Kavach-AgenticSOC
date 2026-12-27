@@ -207,3 +207,62 @@ describe('useOverflowRight', () => {
     expect(screen.getByTestId('more')).toHaveTextContent('none');
   });
 });
+
+/** Report a width for the table's scroll wrapper only (jsdom lays nothing out). */
+function stubScrollWidths(scrollWidth: number, clientWidth: number) {
+  const width = (value: number, fallback: () => number) =>
+    function (this: HTMLElement) {
+      return this.hasAttribute('data-table-scroll') ? value : fallback.call(this);
+    };
+  const scroll = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth')!;
+  const client = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth')!;
+  Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get: width(scrollWidth, scroll.get!) });
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: width(clientWidth, client.get!) });
+  return () => {
+    delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollWidth;
+    delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth;
+  };
+}
+
+describe('DataTable scrollLabel (Round 21 wave 3, W16)', () => {
+  const plain = (props: Partial<React.ComponentProps<typeof DataTable<Row>>> = {}) => (
+    <DataTable columns={columns} rows={rows} getRowId={(r) => r.id} ariaLabel="Application jobs" {...props} />
+  );
+
+  it('makes the scroll wrapper a named, focusable region while the table scrolls sideways', () => {
+    const restore = stubScrollWidths(900, 358);
+    try {
+      render(plain({ scrollLabel: 'Application jobs, scrolls sideways' }));
+      const region = screen.getByRole('region', { name: 'Application jobs, scrolls sideways' });
+      expect(region).toHaveAttribute('tabindex', '0');
+      expect(region).toHaveAttribute('data-table-scroll');
+      expect(region.querySelector('table')).toHaveAccessibleName('Application jobs');
+      // A visible focus ring, drawn inside so the panel edge never clips it.
+      expect(region.className).toContain('focus-visible:ring-inset');
+    } finally {
+      restore();
+    }
+  });
+
+  it('takes no tab stop while the table fits its column', () => {
+    const restore = stubScrollWidths(358, 358);
+    try {
+      const { container } = render(plain({ scrollLabel: 'Application jobs, scrolls sideways' }));
+      expect(screen.queryByRole('region')).toBeNull();
+      expect(container.querySelector('[data-table-scroll]')).not.toHaveAttribute('tabindex');
+    } finally {
+      restore();
+    }
+  });
+
+  it('leaves the wrapper plain without one, wide or not', () => {
+    const restore = stubScrollWidths(900, 358);
+    try {
+      const { container } = render(plain());
+      expect(screen.queryByRole('region')).toBeNull();
+      expect(container.querySelector('[data-table-scroll]')).not.toHaveAttribute('tabindex');
+    } finally {
+      restore();
+    }
+  });
+});

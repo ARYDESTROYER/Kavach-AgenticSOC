@@ -56,7 +56,7 @@ vi.mock('../components/ReauthDialog', () => ({ ReauthDialog: () => null }));
 vi.mock('../whats-new/WhatsNewGate', async (orig) => ({
   ...(await orig<typeof import('../whats-new/WhatsNewGate')>()),
   WHATS_NEW_LATEST: '0.2.0',
-  WhatsNewGate: () => null,
+  OnboardingGate: () => null,
 }));
 vi.mock('../pages/Login', () => ({ default: () => <p>Login</p> }));
 vi.mock('../pages/Wizard', () => ({

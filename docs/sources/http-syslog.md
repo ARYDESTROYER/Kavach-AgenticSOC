@@ -1,6 +1,6 @@
 ---
 title: HTTP and syslog sources
-description: Configure authenticated webhook, HEC-compatible, and network-restricted syslog ingestion in Agentic SOC 0.2.
+description: Configure authenticated webhook, Splunk HEC envelope, and network-restricted syslog ingestion in Agentic SOC 0.2.
 ---
 
 # HTTP and syslog sources
@@ -21,7 +21,8 @@ Select a body format or automatic detection, and choose one authentication mode:
 | `none` | Only behind a trusted authenticating proxy and restricted network |
 
 Enter the token or shared secret on **Configure**; it is saved with the source in one
-request and never shown again. Post records to:
+request and never shown again. You create the token yourself;
+[Create a token for a webhook source](keys.md#receiver-token) shows how. Post records to:
 
 ```text
 POST /api/ingest/<source-id>
@@ -34,14 +35,14 @@ key/value data. The API caps one request body at 25 MiB.
 
 ```bash
 curl --fail-with-body \
-  -X POST https://tlsoc.example.com/api/ingest/edr-webhook \
+  -X POST https://soc.example.com/api/ingest/edr-webhook \
   -H 'Authorization: Bearer REPLACE_WITH_SOURCE_TOKEN' \
   -H 'Content-Type: application/json' \
   -d '{"event":{"id":"example-001"},"source":{"ip":"192.0.2.10"},"message":"Synthetic check"}'
 ```
 
 Use the HEC connector for a Splunk HEC event envelope and `Authorization: Splunk
-<token>` semantics.
+<token>` semantics (next section).
 
 ### Delivery contract
 
@@ -52,6 +53,27 @@ retain and retry the complete request with stable native event IDs.
 Agentic SOC 0.2 does not yet commit an independent durable receipt before correlation. A
 process or host failure in that window can lose a pushed record, so keep the sender's
 retry/retention path authoritative.
+
+## Splunk HEC (HTTP Event Collector)
+
+The **Splunk HEC (HTTP Event Collector)** connector accepts HEC event envelopes (`event`,
+`time`, `host`, `source`, `sourcetype` and `fields`, one JSON object per line for a batch)
+at the same address as a webhook source:
+
+```text
+POST /api/ingest/<source-id>
+Authorization: Splunk <token>
+```
+
+`Authorization: Bearer <token>` is accepted too. Agentic SOC does not serve
+`/services/collector`, the path a Splunk HEC endpoint uses. Splunk forwarders and the
+Fluent Bit `splunk` output add that path themselves, so they cannot send to this
+connector. Use a sender whose full address you can set, such as the Fluent
+Bit `http` output or a script.
+
+You create the HEC token yourself; **Generate a token** under **HEC token** makes one.
+[Create a token for a Splunk HEC source](keys.md#hec-token) shows each step with an
+example request.
 
 ## Syslog
 
@@ -77,6 +99,34 @@ reachability.
 
 UDP can lose or reorder messages and cannot report a persistence failure to the
 sender. Prefer TCP or a durable queue for loss-sensitive telemetry.
+
+### Message format
+
+**Message format** is **Auto** by default: each message is read in the format it looks like.
+Choose CEF, LEEF or key=value (`cef`, `leef` or `kv`) when every message from the sender
+uses it, as the CEF and LEEF [vendor presets](presets.md) do. A message in another format
+is then kept as text without fields, with no severity, rather than read with another
+format's numbers. RFC 5424 and RFC 3164 can be pinned the same way.
+
+A CEF line's severity is on a ladder of 0 to 10 unless the sender says otherwise. For a source
+without severity values, set the severity ladder maximum to the sender's ladder (10 for most CEF
+senders, 8 for FortiGate); left blank, the number is read on 0 to 100 and reads far too low. With
+a ladder of 10, CEF 0 and 1 read Low, 2 and 3 Medium, 4 to 6 High and 7 to 10 Critical, so CEF 7
+and 8, High on the CEF scale, read Critical; see
+[Severity values](feeds-mapping.md#severity-values). The Check Point preset reads its words and
+numbers through severity values instead and leaves the maximum blank: a source never holds both.
+A line whose own time cannot be read takes a time from the message, or the time it arrived; see
+[The time of a pushed record](presets.md#the-time-of-a-pushed-record).
+
+### Publish the port
+
+A syslog source listens on its own port inside the backend container. Senders reach it only
+once the backend publishes that port and protocol to the network, which a Compose override
+does (deployment section 3.6 shows the file). The syslog presets use ports 5515 to 5519;
+publish the one your source uses, for example `5515:5515/tcp` for the FortiGate preset. A
+supervised update recreates the backend without your override, so apply it again after each
+update. The source's **Listener** check reports a listener that could not start, such as a
+port another source already uses.
 
 ## Check delivery
 
@@ -115,6 +165,7 @@ Nothing received is never reported as a failed connection: the source reads
 
 ## Related pages
 
+- [Vendor presets](presets.md)
 - [Feeds and field mapping](feeds-mapping.md)
 - [Queues and object stores](queues-object-stores.md)
 - [Known limitations](../releases/known-limitations.md)

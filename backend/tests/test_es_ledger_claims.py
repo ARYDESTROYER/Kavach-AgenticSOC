@@ -361,7 +361,9 @@ async def test_concurrent_usage_writers_keep_one_complete_first_payload() -> Non
     }
 
 
-async def test_projection_lease_prevents_rollover_between_concurrent_creates() -> None:
+async def test_projection_lease_prevents_rollover_between_concurrent_creates(
+    earlier_heap_frozen,
+) -> None:
     es = _PausedRolloverProjectionES()
     store = UsageStore(es)
     key = "batch:lease-rollover:result"

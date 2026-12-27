@@ -63,3 +63,9 @@ export const SELECTED_TEXT_AXES: string[];
 export const SELECTED_FILLS: string[];
 /** Round 18: the highlighted menu row's leading rule, against the row's wash and the popover (3:1). */
 export const MENU_HIGHLIGHT_AXES: Array<{ name: string; fg: string; bg: string }>;
+/** Round 21 (UIG1): the fact word axes, measured on every ground they sit on (4.5:1). */
+export const FACT_WORD_AXES: string[];
+/** Round 21 (UIG1-D9): the queue rail fills, measured on the panel and the queue row grounds (3:1). */
+export const QUEUE_RAIL_AXES: string[];
+/** Round 21 (UIG1): the queue's row grounds, a token composited over the panel at an alpha per theme. */
+export const QUEUE_ROW_GROUNDS: Record<string, { token: string; light: number; dark: number }>;

@@ -92,7 +92,7 @@ describe('TimeText', () => {
   });
   it('defaults to the local zone and a day with time', () => {
     render(<TimeText value={AT} />);
-    expect(screen.getByText(/2026, \d\d:\d\d UTC[+-]\d/)).toBeInTheDocument();
+    expect(screen.getByText(/2026, \d\d:\d\d UTC([+-]\d+(:\d\d)?)?$/)).toBeInTheDocument();
   });
   it('gives a relative reading its full instant as screen reader text, not a title', () => {
     misc.current = { time_zone: 'utc' };

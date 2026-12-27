@@ -107,6 +107,8 @@ async def test_only_and_exclude_on_sqlite() -> None:
 
 
 def _postgres_url() -> str:
+    """The PostgreSQL URL the lane exports (Round 21, FIX-D16: the PostgreSQL test of this
+    corpus lives in ``test_postgres_case_json_casts.py``, which imports these helpers)."""
     import os
 
     for name in ("POSTGRES_TEST_DB_URL", "STATE_DB_URL"):
@@ -114,45 +116,6 @@ def _postgres_url() -> str:
         if candidate.startswith("postgresql"):
             return candidate
     return ""
-
-
-@pytest.mark.asyncio
-@pytest.mark.skipif(not _postgres_url(), reason="no PostgreSQL configured (POSTGRES_TEST_DB_URL)")
-async def test_only_and_exclude_on_postgresql() -> None:
-    """EVR-RC-1 on the PostgreSQL lane: ``NOT`` of the predicate keeps a row with no origin."""
-    import uuid
-
-    from sqlalchemy import text
-    from sqlalchemy.engine import make_url
-    from sqlalchemy.ext.asyncio import create_async_engine
-
-    from app.stores.sql import SqlCaseRepository, build_async_engine, create_all
-
-    admin = create_async_engine(_postgres_url(), isolation_level="AUTOCOMMIT")
-    database = f"tlsoc_test_{uuid.uuid4().hex[:16]}"
-    try:
-        async with admin.connect() as conn:
-            await conn.execute(text(f'CREATE DATABASE "{database}"'))
-        url = make_url(_postgres_url()).set(database=database)
-        engine = build_async_engine(url.render_as_string(hide_password=False))
-        try:
-            await create_all(engine)
-            store = SqlCaseRepository(engine)
-            for case in _corpus():
-                await store.save(case)
-            only, total = await store.list(activity="only", limit=50)
-            assert {c.case_id for c in only} == EXPECTED_ONLY and total == 2
-            rest, total = await store.list(activity="exclude", limit=50)
-            assert {c.case_id for c in rest} == {c.case_id for c in _corpus()} - EXPECTED_ONLY and total == 8
-            active, _total, _exact = await store.list_window(
-                activity="exclude", status_group="active", limit=50)
-            assert LEGACY_CANDIDATE in {c.case_id for c in active}
-        finally:
-            await engine.dispose()
-            async with admin.connect() as conn:
-                await conn.execute(text(f'DROP DATABASE IF EXISTS "{database}" WITH (FORCE)'))
-    finally:
-        await admin.dispose()
 
 
 @pytest.mark.asyncio

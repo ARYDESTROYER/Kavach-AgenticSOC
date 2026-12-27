@@ -23,7 +23,8 @@
  * link a case to its campaign.
  */
 import * as React from 'react';
-import { Network, Loader2, ArrowRight, Layers } from 'lucide-react';
+import { Network, ArrowRight, Layers } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
@@ -307,14 +308,23 @@ export function CampaignsInner({ onNavigate }: CampaignsProps) {
     [],
   );
 
+  // The first load draws the table's own frame rows with its real columns (Round 21, UIL
+  // 7.1): the page's primary region holds the ring, never a page loader inside the page.
   const reviewWorkspace = initialLoading ? (
-    <LoadingState
-      label="Loading campaigns"
-      description="Preparing related-case groups and shared threat context."
-      layout="page"
-      shape="rows"
-      shapeRows={6}
-    />
+    <Panel title="Active campaigns" padding="none" data-testid="campaigns-panel">
+      <DataTable
+        surface="panel"
+        columns={columns}
+        rows={[]}
+        getRowId={(c) => c.id}
+        loading
+        loadingPage="campaigns"
+        loadingPrimary
+        loadingRows={6}
+        onRowClick={() => undefined}
+        ariaLabel="Campaigns"
+      />
+    </Panel>
   ) : (
     <div className={cn('flex flex-col', PANEL_GAP)}>
       {!enabled ? (
@@ -381,7 +391,7 @@ export function CampaignsInner({ onNavigate }: CampaignsProps) {
       actions={
         <Button size="sm" onClick={() => void recorrelate()} disabled={recorrelating}>
           {recorrelating ? (
-            <Loader2 className="mr-1.5 size-4 motion-safe:animate-spin" aria-hidden />
+            <LoadingGlyph size="xs" className="mr-1.5" />
           ) : (
             <Layers className="mr-1.5 size-4" aria-hidden />
           )}
@@ -444,7 +454,7 @@ export function CampaignsInner({ onNavigate }: CampaignsProps) {
         <>
           <span className="text-sm tabular-nums text-muted-foreground" data-testid="campaigns-count">
             {initialLoading
-              ? 'Loading'
+              ? 'Loading campaigns'
               : `${fmtNumber(campaigns.length)} ${campaigns.length === 1 ? 'campaign' : 'campaigns'}`}
           </span>
           <RefreshButton

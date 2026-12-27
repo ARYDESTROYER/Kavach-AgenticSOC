@@ -21,7 +21,8 @@
  * remembered in localStorage (best effort; every access is guarded).
  */
 import * as React from 'react';
-import { Braces, Download, FileCode2, FileDown, FileSpreadsheet, FileText, FileType2, Loader2, RefreshCw, Table2 } from 'lucide-react';
+import { Braces, Download, FileCode2, FileDown, FileSpreadsheet, FileText, FileType2, RefreshCw, Table2 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 
 import { cn } from '@/lib/cn';
 import { focusRing } from '@/lib/ui-recipes';
@@ -111,7 +112,7 @@ export function ExportMenuItems({ onExport, defang, onDefangChange, formats, dis
           {group.map(({ format, icon: ItemIcon }) => (
             <DropdownMenuItem key={format} disabled={disabled || busy !== null} onSelect={() => onExport(format, defang)}>
               {busy === format ? (
-                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+                <LoadingGlyph size="xs" className="size-3.5" />
               ) : (
                 <ItemIcon className="size-3.5" aria-hidden />
               )}
@@ -178,7 +179,7 @@ export function ExportMenu({
     if (next) onOpen?.();
   };
   const icon = running ? (
-    <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+    <LoadingGlyph size="xs" />
   ) : (
     <Download className="size-4" aria-hidden />
   );
@@ -239,7 +240,7 @@ export function DownloadPdfButton({ onClick, busy, disabled = false, variant = '
   const printing = busy === 'print';
   // Focusable while busy (aria-disabled, the click ignored): a disabled button would drop focus.
   const blocked = disabled || busy !== null;
-  const icon = printing ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <FileDown className="size-4" aria-hidden />;
+  const icon = printing ? <LoadingGlyph size="xs" /> : <FileDown className="size-4" aria-hidden />;
   if (variant === 'icon') {
     return (
       <button

@@ -130,7 +130,10 @@ describe('AutoCloseReviewModule', () => {
   it('holds about its settled height while the first read is out (Round 19 UIX, no jump below)', () => {
     metricsMock.mockReturnValueOnce(new Promise(() => {}));
     render(<AutoCloseReviewModule hours={24} />);
-    expect(screen.getByRole('status', { name: 'Loading the auto-close review' })).toHaveClass('min-h-96');
+    // Round 21 (UIL): the box holds the height; the status inside it the words.
+    expect(
+      screen.getByRole('status', { name: 'Loading the auto-close review' }).closest('[data-loading-layout]'),
+    ).toHaveClass('min-h-96');
   });
 
   it('maps hours to tokens and words durations', () => {

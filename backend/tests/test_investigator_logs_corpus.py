@@ -42,6 +42,15 @@ def _corpus() -> Any:
     return corpus
 
 
+@pytest.fixture(autouse=True, scope="module")
+def _release_the_corpus():
+    """The corpus is built once for this file and released when the file ends (Round 21), so the
+    rest of a full run does not carry its 0.4 million or so tracked objects, which every later
+    full garbage collection walked."""
+    yield
+    _corpus.cache_clear()
+
+
 @pytest.fixture(scope="module")
 def lane() -> E.LaneRun:
     run = asyncio.run(E.run_lane(_corpus(), forced_pass=True))

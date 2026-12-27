@@ -262,7 +262,7 @@ async def test_concurrency_defaults_and_429_retry_after(gated_state) -> None:  #
 
 @pytest.mark.parametrize("mode,expected", [("bounded", 10), ("unlimited", 12)])
 async def test_the_context_estimate_renders_the_turns_lookups_at_once(
-    gated_state, monkeypatch, mode: str, expected: int,  # noqa: F811
+    earlier_heap_frozen, gated_state, monkeypatch, mode: str, expected: int,  # noqa: F811
 ) -> None:
     """Round 14 SPEC §4.2.3: the composer's prompt estimate renders the same "at most N
     lookups" a turn's prompt carries. With the defaults (12 lookups at once, a 10-lookup

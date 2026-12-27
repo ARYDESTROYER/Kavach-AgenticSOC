@@ -417,7 +417,7 @@ async def test_library_a_read_racing_a_create_never_removes_the_new_row() -> Non
     store = RunbookLibraryStore(kv)
     kv.hold = doc_key("foo")
     reader = asyncio.create_task(store.get("foo"))
-    await kv.held.wait()
+    await asyncio.wait_for(kv.held.wait(), timeout=10)
     created = await store.create(_runbook("foo"))
     kv.release.set()
     got = await reader
@@ -441,7 +441,7 @@ async def test_library_a_stale_row_repair_racing_a_discard_never_brings_the_row_
     assert await kv.inner.put_if(RUNBOOK_LIBRARY_NS, doc_key("gone"), moved, raw["_rev"])
     kv.hold = doc_key("gone")
     reader = asyncio.create_task(store.get("gone"))
-    await kv.held.wait()
+    await asyncio.wait_for(kv.held.wait(), timeout=10)
     await store.discard("gone")
     kv.release.set()
     assert await reader is None
@@ -663,7 +663,7 @@ async def test_published_catalog_never_caches_a_read_that_overlapped_a_write() -
     await store.create(_runbook("acme", "published"))
     kv.hold = doc_key("acme")
     reader = asyncio.create_task(store.published_catalog())
-    await kv.held.wait()
+    await asyncio.wait_for(kv.held.wait(), timeout=10)
     kv.fail_once = "index"
     await store.update("acme", _retire)  # the projection failure is logged, not raised
     assert (await store.read_index()).row("acme").live_version == 1  # the row is stale
@@ -1139,7 +1139,12 @@ async def test_ledger_month_cap_evicts_and_marks_the_month_partial(monkeypatch) 
     assert len(month.rows) == sum(1 for r in results if r.stored)
 
 
-async def test_ledger_months_past_retention_are_swept_once_per_month() -> None:
+async def test_ledger_months_past_retention_are_swept_once_per_month(monkeypatch) -> None:
+    # Ruling I46: ``read_ledger_window`` keeps the months retained as of the store's clock
+    # (``retained_months()``, the current UTC month and the 12 before it), so the clock is
+    # pinned to ``NOW``, the instant the rows below are written at; on the wall clock the
+    # window lost September 2026 from 1 October 2027 (UTC) on.
+    monkeypatch.setattr(runs_mod, "now_utc", lambda: NOW)
     kv = EsKVStore(InMemoryESClient())
     store = RunbookRunStore(kv)
     stale = runs_mod._encode_ledger("2025-08", [_row("old", datetime(2025, 8, 3, tzinfo=timezone.utc))], 0)

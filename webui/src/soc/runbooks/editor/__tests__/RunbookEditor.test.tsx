@@ -7,7 +7,7 @@
  * outline is a keyboard tree; the match preview says when cases cannot be shown.
  */
 import * as React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
@@ -100,6 +100,7 @@ vi.mock('@/soc/hooks/useMediaQuery', () => ({
 }));
 
 import { ApiError } from '@/lib/api';
+import { layerReady } from '@/test/radix-layer';
 import type { RunbookDefinition, RunbookDetail } from '@/lib/types-runbooks';
 import { RouterProvider } from '@/soc/router';
 import { Toaster } from '@/ui/sonner';
@@ -156,6 +157,12 @@ async function letAnnouncerSpeak() {
     await new Promise((resolve) => setTimeout(resolve, 120));
   });
 }
+
+// I35: the Trial view is a lazy chunk. Load it once before the file, so a case's first render never
+// waits on a cold chunk that finishes loading after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/runbooks/trial/TrialPanel');
+});
 
 beforeEach(() => {
   mocks.grants = new Set(DEFAULT_GRANTS);
@@ -466,7 +473,9 @@ describe('the outline', () => {
     renderEditor();
     const tree = await screen.findByRole('tree', { name: 'Phases and steps' });
     const steps = () => within(tree).getAllByRole('treeitem').filter((el) => el.getAttribute('aria-level') === '2');
-    expect(steps().map((el) => el.getAttribute('aria-selected'))).toContain('true');
+    // The first step is selected by an effect after the runbook loads, which can land after
+    // the tree is drawn.
+    await waitFor(() => expect(steps().map((el) => el.getAttribute('aria-selected'))).toContain('true'));
     const first = steps().find((el) => el.textContent?.includes('Is the source a sanctioned scanner?')) as HTMLElement;
     act(() => first.focus());
     fireEvent.keyDown(first, { key: 'ArrowDown', altKey: true });
@@ -529,6 +538,82 @@ describe('Which cases would this match?', () => {
     renderEditor();
     expect(await screen.findByText('You do not have access to cases.')).toBeInTheDocument();
     expect(mocks.previewRunbookMatch).not.toHaveBeenCalled();
+  });
+
+  // Round 21 (R21-RBS SPEC 8.7 and 9.5).
+  it('previews with the method in force, then with the method a person chooses', async () => {
+    mocks.wide = true;
+    const base = await mocks.previewRunbookMatch();
+    mocks.previewRunbookMatch.mockReset();
+    mocks.previewRunbookMatch.mockImplementation(async (body: { method?: string | null }) =>
+      body.method === 'ai_shortlist'
+        ? { ...base, method: 'ai_shortlist', close_calls: 3 }
+        : { ...base, method: 'scored', close_calls: 0 },
+    );
+    renderEditor();
+    const column = await screen.findByRole('complementary', { name: 'Which cases would this match?' });
+    const choice = await within(column).findByRole('radiogroup', { name: 'Preview with' });
+    await waitFor(() => expect(within(choice).getByRole('radio', { name: 'Weighted score' })).toBeChecked(), { timeout: 3000 });
+    expect(mocks.previewRunbookMatch.mock.calls[0][0]).toMatchObject({ method: null });
+    fireEvent.click(within(choice).getByRole('radio', { name: 'AI picks' }));
+    expect(await within(column).findByText('Close calls: 3', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(within(column).getByText('AI picks from a shortlist is previewed without the AI: close calls are counted, not decided.')).toBeInTheDocument();
+    expect(mocks.previewRunbookMatch.mock.calls.at(-1)?.[0]).toMatchObject({ method: 'ai_shortlist' });
+  });
+
+  it("shows a busy server's sentence with Try again", async () => {
+    mocks.wide = true;
+    mocks.previewRunbookMatch.mockReset();
+    mocks.previewRunbookMatch.mockRejectedValue(
+      new ApiError(429, 'Previews are busy. Try again in a moment.', {
+        detail: { code: 'runbook_preview_busy', message: 'Previews are busy. Try again in a moment.' },
+      }),
+    );
+    renderEditor();
+    expect(await screen.findByText('Previews are busy. Try again in a moment.', {}, { timeout: 3000 })).toHaveAttribute('role', 'alert');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('says header techniques also choose the runbook when the method in force is not Rules', async () => {
+    mocks.wide = true;
+    const base = await mocks.previewRunbookMatch();
+    mocks.previewRunbookMatch.mockResolvedValue({ ...base, method: 'scored', close_calls: 0 });
+    renderEditor();
+    await screen.findByRole('radiogroup', { name: 'Preview with' });
+    fireEvent.click(await screen.findByRole('treeitem', { name: /Runbook details/ }));
+    await waitFor(
+      () => expect(screen.getByText(/the ATT&CK techniques in the runbook's header also choose the runbook/)).toBeInTheDocument(),
+      { timeout: 3000 },
+    );
+  });
+});
+
+describe('Worth checking (Round 21, R21-RBS SPEC 8.7)', () => {
+  it('lists the warnings under the problems and never disables Publish', async () => {
+    mocks.validateRunbook.mockResolvedValue({
+      issues: [],
+      prompt_chars: 1_234,
+      prompt_budget: 6_000,
+      warnings: [
+        {
+          path: 'applies_when.rule_ids[0]',
+          code: 'shared_rule',
+          message:
+            'Rule ssh_auth_failed is also in Brute force, which is published. Rules gives it to the runbook with the higher priority; the other methods let techniques and words decide.',
+        },
+      ],
+    });
+    renderEditor();
+    const heading = await screen.findByRole('heading', { name: 'Worth checking' }, { timeout: 3000 });
+    const section = heading.closest('section') as HTMLElement;
+    expect(section).toHaveTextContent('Rule ssh_auth_failed is also in Brute force, which is published.');
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
+  });
+
+  it('shows nothing for an older server that sends no warnings', async () => {
+    renderEditor();
+    await waitFor(() => expect(mocks.validateRunbook).toHaveBeenCalled());
+    expect(screen.queryByRole('heading', { name: 'Worth checking' })).not.toBeInTheDocument();
   });
 });
 
@@ -2026,7 +2111,9 @@ describe('Round 19: Trial a change and Move back to trial', () => {
     mocks.getRunbookDetail.mockResolvedValue({ ...makeDetail({ draft: null, in_review: makeVersion(2, 'in_review') }), trial });
     const onNavApplied = vi.fn();
     const { rerender } = renderEditor({ nav: { action: 'stop-trial' }, onNavApplied });
-    const dialog = await screen.findByRole('dialog');
+    // I52: the dialog opens once the runbook has loaded, outside act, so Escape waits until
+    // Radix has made it the top layer.
+    const dialog = await layerReady(await screen.findByRole('dialog'));
     expect(within(dialog).getByText('Stop the trial of v2')).toBeTruthy();
     expect(onNavApplied).toHaveBeenCalledTimes(1);
     // A running trial opens on the Trial view by default.
@@ -2046,7 +2133,8 @@ describe('Round 19: Trial a change and Move back to trial', () => {
     mocks.getRunbookDetail.mockResolvedValue(published());
     mocks.getRunbookTrialPreview.mockResolvedValue(returnPreview());
     renderEditor({ nav: { action: 'return-to-trial' } });
-    const dialog = await screen.findByRole('dialog');
+    // I52: as above, the dialog a navigation request opens takes Escape once it is the top layer.
+    const dialog = await layerReady(await screen.findByRole('dialog'));
     await waitFor(() => expect(dialog.querySelector('[data-meanwhile-option="previous"]')).toBeTruthy());
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

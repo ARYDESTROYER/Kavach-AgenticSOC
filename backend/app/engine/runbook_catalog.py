@@ -57,9 +57,9 @@ import logging
 import os
 import re
 import statistics
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Collection, Iterable, Literal, Mapping
+from typing import Any, Awaitable, Callable, Collection, Iterable, Literal, Mapping, Sequence
 
 from fastapi.responses import JSONResponse
 
@@ -621,6 +621,34 @@ async def matchable(library: Any, *, overlay: MatchableRunbook | None = None,
     return matchable_catalog(builtins, operators, replaced_builtin_ids=replaced)
 
 
+async def validation_warnings_for(
+    library: Any,
+    defn: RunbookDefinition,
+    *,
+    replaces: str | None = None,
+    builtin_overlay: BuiltinOverlay | None = None,
+) -> list[RunbookIssue]:
+    """:func:`validation_warnings` against the active library view (Round 21, RBS-D14): the
+    matchable catalogue as the active stack sees it, and the built-ins Rules can still give a
+    case to, compared as they ship. A library that cannot be read gives no warnings, never an
+    error."""
+    try:
+        catalogue = await matchable(library, builtin_overlay=builtin_overlay)
+    except Exception as exc:  # noqa: BLE001 - warnings are advice; a read failure gives none
+        logger.info("runbook validation warnings not computed: %s", str(exc)[:200])
+        return []
+    live_builtin_ids = {e.id for e in catalogue if e.origin == "builtin"}
+    shipped = [
+        MatchableRunbook(id=b.id, version=b.version, definition=b.definition, origin="builtin")
+        for b in load_builtin_runbooks() if b.id in live_builtin_ids
+    ]
+    try:
+        return validation_warnings(defn, published=catalogue, builtins=shipped, replaces=replaces)
+    except Exception as exc:  # noqa: BLE001 - never turn advice into an error
+        logger.info("runbook validation warnings not computed: %s", str(exc)[:200])
+        return []
+
+
 # --------------------------------------------------------------------------- #
 # Library list.
 # --------------------------------------------------------------------------- #
@@ -792,16 +820,99 @@ def draft_blocking_issues(defn: RunbookDefinition, *, origin: str) -> list[Runbo
 
 def validation(defn: RunbookDefinition, parse_issues: Iterable[RunbookIssue] = (),
                *, origin: str = "operator", version: int | None = None,
-               prompt_budget: int = MAX_RUNBOOK_PROMPT_CHARS) -> RunbookValidation:
+               prompt_budget: int = MAX_RUNBOOK_PROMPT_CHARS,
+               warnings: Iterable[RunbookIssue] = ()) -> RunbookValidation:
     """``POST /api/runbooks/validate``: every issue (the parser's first) and the
     investigator guidance length against ``prompt_budget``, the investigator guidance
     limit in force (``runbooks.investigator_guidance_max_chars``, read by the route at
     run time). The length is a measure for the editor's meter, never an issue: a
     version over the limit can be published for people, and the investigator is not
-    given it. Nothing is written."""
+    given it. ``warnings`` (Round 21, :func:`validation_warnings`) never block anything.
+    Nothing is written."""
     issues = [*parse_issues, *validate_runbook(defn, origin=origin, version=version)]
     return RunbookValidation(issues=issues, prompt_chars=prompt_chars(defn, version),
-                             prompt_budget=int(prompt_budget))
+                             prompt_budget=int(prompt_budget), warnings=list(warnings))
+
+
+#: Round 21 (R21-RBS SPEC 9.6): the most shared-rule warnings listed one by one.
+SHARED_RULE_WARNINGS_MAX = 10
+WARNING_SHARED_RULE = "shared_rule"
+WARNING_DUPLICATES_BUILTIN = "duplicates_builtin"
+
+
+def _rule_entries(defn: RunbookDefinition) -> list[str]:
+    out: list[str] = []
+    for raw in defn.applies_when.rule_ids or []:
+        if isinstance(raw, str) and raw.strip() and raw.strip() not in out:
+            out.append(raw.strip())
+    return out
+
+
+def validation_warnings(
+    defn: RunbookDefinition,
+    *,
+    published: Iterable[MatchableRunbook],
+    builtins: Iterable[MatchableRunbook],
+    replaces: str | None = None,
+) -> list[RunbookIssue]:
+    """The editor's non-blocking warnings for ``defn`` (Round 21, R21-RBS, RBS-D14, SPEC 9.6).
+    Pure.
+
+    * ``shared_rule``: a rule value ``defn`` names that a Published runbook (``published``, the
+      matchable catalogue as the active stack sees it) also names, other than ``defn`` itself
+      and the built-in it replaces: Rules gives the case to the runbook with the higher
+      priority. At most 10, then one line with the count of the others.
+    * ``duplicates_builtin``: ``defn`` names the same rules and priority as a built-in
+      (``builtins``, as they ship) and does not replace it: cases go to whichever was published
+      last."""
+    out: list[RunbookIssue] = []
+    entries = _rule_entries(defn)
+    if not entries:
+        return out
+    others = [
+        e for e in published
+        if e.id != defn.id and e.id != replaces and not e.definition.applies_when.always
+    ]
+    by_rule: dict[str, list[MatchableRunbook]] = {}
+    for other in others:
+        for rule in _rule_entries(other.definition):
+            by_rule.setdefault(rule, []).append(other)
+    shared: list[tuple[int, str, MatchableRunbook]] = []
+    for index, rule in enumerate(defn.applies_when.rule_ids or []):
+        if not isinstance(rule, str) or not rule.strip():
+            continue
+        holders = by_rule.get(rule.strip())
+        if not holders or any(s[1] == rule.strip() for s in shared):
+            continue
+        holder = sorted(holders, key=lambda e: (-int(e.definition.priority), e.id))[0]
+        shared.append((index, rule.strip(), holder))
+    for index, rule, holder in shared[:SHARED_RULE_WARNINGS_MAX]:
+        out.append(RunbookIssue(
+            path=f"applies_when.rule_ids[{index}]", code=WARNING_SHARED_RULE,
+            message=(f"Rule {rule} is also in {holder.title}, which is published. Rules gives it to the "
+                     "runbook with the higher priority; the other methods let techniques and words decide."),
+        ))
+    if len(shared) > SHARED_RULE_WARNINGS_MAX:
+        more = len(shared) - SHARED_RULE_WARNINGS_MAX
+        out.append(RunbookIssue(
+            path="applies_when.rule_ids", code=WARNING_SHARED_RULE,
+            message=(f"{more:,} more rule is shared with other runbooks." if more == 1
+                     else f"{more:,} more rules are shared with other runbooks."),
+        ))
+    wanted = set(entries)
+    for builtin in builtins:
+        if builtin.id in (defn.id, replaces) or builtin.definition.applies_when.always:
+            continue
+        theirs = set(_rule_entries(builtin.definition))
+        if theirs and theirs == wanted and int(builtin.definition.priority) == int(defn.priority):
+            out.append(RunbookIssue(
+                path="applies_when.rule_ids", code=WARNING_DUPLICATES_BUILTIN,
+                message=(f"This runbook has the same rules and priority as the built-in {builtin.title} and "
+                         "does not replace it. Cases go to whichever was published last. Set Replaces to "
+                         "the built-in, or change the rules or the priority."),
+            ))
+            break
+    return out
 
 
 def _builtin_fallback(runbook_id: str) -> bool:
@@ -1622,6 +1733,8 @@ async def match_preview(
     replaces: str | None,
     fallback: bool,
     builtin_overlay: BuiltinOverlay | None = None,
+    method: str | None = None,
+    run: Callable[..., Awaitable[Any]] | None = None,
 ) -> MatchPreview:
     """Which of the last 500 cases of 30 days ``definition`` would get if it were
     Published now (SPEC §4.10.12): "Gets it" (it would win), "Another wins" (it
@@ -1631,7 +1744,14 @@ async def match_preview(
     ``builtin_overlay`` is the active stack's view of the built-ins
     (:func:`builtin_overlay_of`). A previewed built-in goes through it too, and its
     own criteria (Another wins, Near misses) are checked as overlaid, so in Demo Mode
-    a built-in is previewed with the Demo rule names it is attached on."""
+    a built-in is previewed with the Demo rule names it is attached on.
+
+    Round 21 (R21-RBS 5.3): ``method`` is the selection method to preview with (the method
+    in force when ``None``). Under a method other than Rules the cases are chosen on their
+    code path in a worker thread (RBS-D21: the caller holds a selection work slot); AI picks'
+    close calls are counted in ``close_calls``, never decided (no model call). ``run`` runs that
+    thread (the caller's :meth:`runbook_select.SelectionSlot.run`, so the slot is held until the
+    thread returns); :func:`asyncio.to_thread` when ``None``."""
     overlay = MatchableRunbook(id=definition.id, version=1, definition=definition,
                                origin=origin, published_at=iso_now())
     if origin == "builtin":
@@ -1640,30 +1760,58 @@ async def match_preview(
     catalog = await matchable(library_store, overlay=overlay, overlay_replaces=replaces,
                               builtin_overlay=builtin_overlay)
     cases = await recent_cases(cases_store, days=MATCH_PREVIEW_WINDOW_DAYS, limit=MATCH_PREVIEW_MAX_CASES)
+    from .runbook_select import context_from_prefs
+
+    context = replace(context_from_prefs(prefs, method=method), fallback=fallback)
+    chosen_method = context.effective_method
+    if chosen_method == "rules":
+        return _match_preview_cases(cases, catalog, definition, prefs=prefs, fallback=fallback, context=None)
+    runner = run if run is not None else asyncio.to_thread
+    return await runner(_match_preview_cases, cases, catalog, definition, prefs=prefs,
+                        fallback=fallback, context=context)
+
+
+def _match_preview_cases(
+    cases: Sequence[Any], catalog: Sequence[MatchableRunbook], definition: RunbookDefinition, *,
+    prefs: Any, fallback: bool, context: Any,
+) -> MatchPreview:
+    """The match preview's loop over the cases (pure): Rules' matcher (``context`` None), or the
+    selection method of ``context`` on each case after its verdict."""
+    from .runbook_select import select, selection_input_from_case
+
     mapping = source_types_of(prefs)
     titles = {item.id: item.title for item in catalog}
     gets: list[MatchPreviewCase] = []
     others: list[MatchPreviewOther] = []
     near: list[MatchPreviewNearMiss] = []
     counts = MatchPreviewCounts()
+    close_calls = 0
     for case in cases:
         facts = case_facts_from_case(case, prefs=prefs, source_types=mapping)
-        result = match(facts, catalog, fallback=fallback)
         own = evaluate(facts, definition)
+        if context is None:
+            result = match(facts, catalog, fallback=fallback)
+            winner, explanation = result.winner, result.explanation
+        else:
+            chosen = select(selection_input_from_case(case, prefs, pre_verdict=False, source_types=mapping),
+                            catalog, context)
+            winner = chosen.winner if chosen.posture != "none" else None
+            explanation = chosen.explanation
+            close_calls += int(chosen.needs_model)
         case_id = str(getattr(case, "case_id", ""))
         number = str(getattr(case, "case_number", "") or "")
         title = _clip(getattr(case, "title", "") or getattr(case, "summary", "") or "", 200)
-        if result.winner is not None and result.winner.id == definition.id:
+        if winner is not None and winner.id == definition.id:
             counts.gets_it += 1
             if len(gets) < MATCH_PREVIEW_MAX_LISTED:
                 gets.append(MatchPreviewCase(case_id=case_id, case_number=number, title=title,
-                                             explanation=result.explanation))
+                                             explanation=explanation))
         elif own.matches and not (definition.applies_when.always and not fallback):
             counts.another_wins += 1
-            if len(others) < MATCH_PREVIEW_MAX_LISTED and result.winner is not None:
+            if len(others) < MATCH_PREVIEW_MAX_LISTED and winner is not None:
                 others.append(MatchPreviewOther(case_id=case_id, case_number=number, title=title,
-                                                winner_id=result.winner.id,
-                                                winner_title=titles.get(result.winner.id, result.winner.id)))
+                                                winner_id=winner.id,
+                                                winner_title=titles.get(winner.id, winner.id)))
         elif _preview_near_miss(own):
             counts.near_misses += 1
             if len(near) < MATCH_PREVIEW_MAX_LISTED:
@@ -1677,6 +1825,8 @@ async def match_preview(
                       if len(cases) >= MATCH_PREVIEW_MAX_CASES
                       else f"Last {MATCH_PREVIEW_WINDOW_DAYS} days"),
         gets_it=gets, another_wins=others, near_misses=near, counts=counts, truncated=truncated,
+        method=context.effective_method if context is not None else "rules",  # type: ignore[arg-type]
+        close_calls=close_calls,
     )
 
 

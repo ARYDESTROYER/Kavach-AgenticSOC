@@ -18,11 +18,12 @@ is backed exclusively by the scoped, read-only API key (Non-negotiable #1).
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import logging
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -33,10 +34,11 @@ from ..constants import (
     DATA_STREAM_BACKING_INDEX_PATTERN, DEFAULT_SEVERITY_SCALE_MAX, IndexRole, IngestMode, SourceType,
 )
 from ..es.base import BaseESClient
-from ..es.querybuilder import ids_query, late_arrival_query, poll_query
+from ..es.querybuilder import future_dated_query, ids_query, late_arrival_query, poll_query
 from ..models import Cursor, RawEvent, make_cursor_event_key, split_cursor_event_key
 from ..ocsf import OCSFEvent, ecs_to_ocsf, score_to_severity_id
-from ..utils import dotted_get, parse_es_timestamp, relative_to_millis, to_millis
+from ..utils import dotted_get, now_utc, parse_es_timestamp, relative_to_millis, to_millis
+from . import future_dated
 from .base import (
     AGGREGATE_INTERVALS,
     MATCHED_AS_FIELD,
@@ -203,10 +205,11 @@ class LogFilterQuery(StructuredQuery):
     * ``severity_missing``: an event with no severity value also matches (it reads as
       ``0.0``, so Info). Only meaningful with ``severity_lt`` and no ``severity_gte``.
 
-    Every read of this query also leaves out, natively, the events a search would drop
-    after the fact: those whose most specific feed is an IGNORE carve-out of a broader
-    live feed (:meth:`ElasticConnector.carve_out_clauses`), so a filtered total counts
-    only events the rows can show.
+    Every read through these connectors, of this query or a plain ``StructuredQuery``
+    (Round 21, FIX-D9), also leaves out, natively, the events a search would drop after the
+    fact: those whose most specific feed is an IGNORE carve-out of a broader live feed
+    (:meth:`ElasticConnector.carve_out_clauses`), so a total counts only events the rows
+    can show and a page is never emptied by muted events.
 
     * ``entity_any`` (Round 18): an entity (an IP or network, a user, a host, a domain, a
       hash, a URL) matched on every role field of its kind that the source has, each
@@ -323,7 +326,9 @@ def _catalog_match_clause(match: Any) -> tuple[dict[str, Any], str] | None:
     return None
 
 
-def rule_identity_clause(prefs: Preferences, value: str) -> tuple[dict[str, Any], str]:
+def rule_identity_clause(
+    prefs: Preferences, value: str, *, feed_scopes: Sequence[FeedRuleScope] = (),
+) -> tuple[dict[str, Any], str]:
     """The native clause and KQL of "this event's rule is ``value``" (see
     :class:`LogFilterQuery`): an exact ``term`` on the rule field, an exact ``term`` on
     the rule name field (each through :func:`exact_value_clause`, so an analysed field
@@ -331,7 +336,13 @@ def rule_identity_clause(prefs: Preferences, value: str) -> tuple[dict[str, Any]
     ``value`` its match with every rule that classifies first (lower priority, then
     catalog order) excluded, which is exactly the first-match classification
     ``RawEvent.from_hit`` applies. The KQL renders the comparison the Console and
-    Discover show (``field : "value"``)."""
+    Discover show (``field : "value"``).
+
+    Round 21 (FIX-D10): each ``feed_scopes`` entry adds its feed's own rule field (and rule
+    name field) matched on that feed's concrete indices only, beside the source-level
+    clauses (no existing match is removed). The body names the indices; the KQL names the
+    feed by its pattern (:func:`_scope_index_kql`), so the audited text stays short. No
+    scopes: byte-identical to before."""
     should: list[dict[str, Any]] = [exact_value_clause(prefs.rule_field, value)]
     kql: list[str] = [f'{prefs.rule_field} : "{_kql_text(value)}"']
     name_field = getattr(prefs, "rule_name_field", None)
@@ -355,6 +366,40 @@ def rule_identity_clause(prefs: Preferences, value: str) -> tuple[dict[str, Any]
         else:
             should.append(own[0])
             kql.append(own[1])
+    for scope in feed_scopes:
+        own_should = [exact_value_clause(scope.rule_field, value)]
+        own_kql = f'{scope.rule_field} : "{_kql_text(value)}"'
+        if scope.rule_name_field:
+            own_should.append(exact_value_clause(scope.rule_name_field, value))
+            own_kql += f' or {scope.rule_name_field} : "{_kql_text(value)}"'
+        should.append({"bool": {"filter": [
+            {"terms": {"_index": list(scope.indices)}},
+            {"bool": {"should": own_should, "minimum_should_match": 1}},
+        ]}})
+        kql.append(f"({_scope_index_kql(scope)} and ({own_kql}))")
+    return {"bool": {"should": should, "minimum_should_match": 1}}, f"({' or '.join(kql)})"
+
+
+def _rule_term(
+    prefs: Preferences, value: Any, scopes: Sequence[FeedRuleScope] = (),
+) -> tuple[dict[str, Any], str]:
+    """Round 21 (FIX-D10): the plain ``rule`` filter of a :class:`StructuredQuery`: a
+    ``term`` on the source's rule field, as before, and for each scope whose own rule
+    field differs, that field on the feed's own indices. A scope that differs only in its
+    rule name field adds nothing (a plain rule term matches the rule field only)."""
+    term = {"term": {prefs.rule_field: value}}
+    text = f'{prefs.rule_field} : "{_kql_text(value)}"'
+    own = [scope for scope in scopes if scope.rule_field != prefs.rule_field]
+    if not own:
+        return term, text
+    should: list[dict[str, Any]] = [term]
+    kql = [text]
+    for scope in own:
+        should.append({"bool": {"filter": [
+            {"terms": {"_index": list(scope.indices)}},
+            {"term": {scope.rule_field: value}},
+        ]}})
+        kql.append(f'({_scope_index_kql(scope)} and {scope.rule_field} : "{_kql_text(value)}")')
     return {"bool": {"should": should, "minimum_should_match": 1}}, f"({' or '.join(kql)})"
 
 
@@ -386,8 +431,74 @@ def _index_wildcard(pattern: str) -> tuple[dict[str, Any], str]:
     return {"wildcard": {"_index": {"value": pattern}}}, f"_index : {escaped}"
 
 
+#: Elasticsearch's default ``index.max_terms_count`` is 65,536; a scope naming more indices
+#: than this is left out (such a data view is outside the supported range).
+_MAX_SCOPE_INDICES = 60_000
+
+
+@dataclass(frozen=True)
+class FeedRuleScope:
+    """Round 21 (FIX-D10): one feed's own rule fields, matched on that feed's own indices.
+
+    ``indices`` (concrete, sorted, at least one) is what the query body names; ``pattern``
+    minus ``winners`` (the other feeds' patterns that win part of it) is what the KQL
+    rendering names, so the audited text stays short whatever the index count."""
+
+    feed_id: str
+    pattern: str
+    winners: tuple[str, ...]
+    indices: tuple[str, ...]
+    rule_field: str
+    rule_name_field: str | None
+
+    @property
+    def backing(self) -> bool:
+        """True when the scope holds a data stream's backing index."""
+        return any(_DATA_STREAM_BACKING_RE.match(i) for i in self.indices)
+
+
+def _scope_index_kql(scope: FeedRuleScope) -> str:
+    """Where a scope applies, in KQL: the feed's pattern as an ``_index`` wildcard minus the
+    patterns that win part of it (the carve-out mute's rule), each in its data stream backing
+    form too when the scope holds a backing index. A pattern an index wildcard cannot express
+    (a character class or a list) names the concrete indices instead (a known limitation)."""
+    patterns = (scope.pattern, *scope.winners)
+    if not all(_INDEX_WILDCARD_RE.match(p) for p in patterns):
+        return index_terms_kql(list(scope.indices))
+
+    def one(pattern: str) -> str:
+        text = _index_wildcard(pattern)[1]
+        if scope.backing:
+            return f"({text} or {_index_wildcard(f'.ds-{pattern}-*')[1]})"
+        return text
+
+    out = one(scope.pattern)
+    if scope.winners:
+        out = f"{out} and not ({' or '.join(one(w) for w in dict.fromkeys(scope.winners))})"
+    return out
+
+
+def _may_overlap(a: str, b: str) -> bool:
+    """Whether two index patterns can match a common index name: false only when their
+    literal prefixes (up to the first wildcard) differ, which no name can satisfy. A sound,
+    conservative test (Round 21, FIX-D10: the winners a scope's KQL names)."""
+    def prefix(p: str) -> str:
+        cut = min((i for i, ch in enumerate(p) if ch in "*?["), default=len(p))
+        return p[:cut]
+
+    pa, pb = prefix(a), prefix(b)
+    return pa.startswith(pb) or pb.startswith(pa)
+
+
+def _poll_until_ms() -> int:
+    """Round 21 (FIX-D3): the bound of one poll read, this server's present, read once per
+    read (a seam the tests freeze)."""
+    return to_millis(now_utc())
+
+
 def _log_filter_clauses(
     prefs: Preferences, query: StructuredQuery, *, entity: EntityClause | None = None,
+    rule_scopes: Sequence[FeedRuleScope] = (),
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """The native clauses (and KQL) of :class:`LogFilterQuery`'s extra filters; an
     ordinary ``StructuredQuery`` yields none, so every existing body is unchanged.
@@ -395,7 +506,8 @@ def _log_filter_clauses(
     ``entity`` is the entity clause the connector compiled with the source's field
     capabilities (:meth:`ElasticConnector.compile_entity`); without it an ``entity_any``
     is compiled here over the ECS role fields and the mapped field, untyped (the
-    keyword-aware exact form, LOGQ SPEC §2.1)."""
+    keyword-aware exact form, LOGQ SPEC §2.1). ``rule_scopes`` (Round 21, FIX-D10) are the
+    feeds' own rule fields a ``rule_any`` also matches."""
     clauses: list[dict[str, Any]] = []
     kql: list[str] = []
     match = getattr(query, "entity_any", None)
@@ -407,7 +519,7 @@ def _log_filter_clauses(
         kql.append(compiled.kql)
     rule_any = getattr(query, "rule_any", None)
     if isinstance(rule_any, str) and rule_any != "":
-        clause, text = rule_identity_clause(prefs, rule_any)
+        clause, text = rule_identity_clause(prefs, rule_any, feed_scopes=rule_scopes)
         clauses.append(clause)
         kql.append(text)
     index_any = getattr(query, "index_any", None)
@@ -549,6 +661,29 @@ class CompositeAggregate:
     rendering: QueryRendering | None = None
 
 
+#: Round 21 (KGD-D5): the one read-only key request the Console, the manifest and the key guide
+#: show. It grants read and view_index_metadata on the log patterns and nothing else (#1). It
+#: names the default pattern (``data_view_pattern``'s default); the Console writes a source's own
+#: patterns in when it knows them.
+READ_ONLY_KEY_REQUEST = (
+    "POST /_security/api_key\n"
+    "{\n"
+    '  "name": "agentic-soc-read",\n'
+    '  "role_descriptors": {\n'
+    '    "agentic_soc_read": {\n'
+    '      "cluster": [],\n'
+    '      "indices": [\n'
+    "        {\n"
+    '          "names": ["all-logs-*"],\n'
+    '          "privileges": ["read", "view_index_metadata"]\n'
+    "        }\n"
+    "      ]\n"
+    "    }\n"
+    "  }\n"
+    "}"
+)
+
+
 class ElasticConnector(PullConnector):
     """Pull connector for Elasticsearch / the Elastic (ELK) stack.
 
@@ -562,6 +697,9 @@ class ElasticConnector(PullConnector):
     #: Round 20 (LOGS-D5): every agent-reachable read announces itself before the send
     #: (inherited by OpenSearch and Wazuh). A connector without it is not read by v2.
     announces_sends = True
+    #: Round 21 (FIX-D6): count held-back events after a poll read (the Demo Elasticsearch
+    #: source sets False, so turning Demo Mode on starts no count).
+    count_held_back: bool = True
 
     def __init__(
         self,
@@ -866,11 +1004,7 @@ class ElasticConnector(PullConnector):
         for position, feed in enumerate(feeds):
             if feed.role != IndexRole.IGNORE:
                 continue
-            winners = [
-                other.pattern for index, other in enumerate(feeds)
-                if len(other.pattern) > len(feed.pattern)
-                or (len(other.pattern) == len(feed.pattern) and index < position)
-            ]
+            winners = self._winning_patterns(feed, feeds=feeds, position=position)
             if not all(_INDEX_WILDCARD_RE.match(p) for p in (feed.pattern, *winners)):
                 return [], [], False
             owned, owned_kql = _index_wildcard(feed.pattern)
@@ -885,6 +1019,28 @@ class ElasticConnector(PullConnector):
                 kql.append(f"not {owned_kql}")
         return clauses, kql, True
 
+    def _winning_patterns(
+        self, feed: IndexPattern, *, feeds: list[IndexPattern] | None = None,
+        position: int | None = None,
+    ) -> list[str]:
+        """The patterns of the feeds that would win an index from ``feed`` in
+        :meth:`_feed_for_index`: a longer pattern, or an equally long one listed earlier,
+        enabled or not. :meth:`carve_out_clauses` and the feed rule scopes (Round 21,
+        FIX-D10) use it."""
+        if feeds is None:
+            feeds = [f for f in self._index_patterns() if f.pattern]
+        if position is None:
+            position = next((i for i, f in enumerate(feeds) if f is feed), None)
+            if position is None:
+                position = next((i for i, f in enumerate(feeds)
+                                 if f.id == feed.id and f.pattern == feed.pattern), len(feeds))
+        return [
+            other.pattern for index, other in enumerate(feeds)
+            if index != position and (
+                len(other.pattern) > len(feed.pattern)
+                or (len(other.pattern) == len(feed.pattern) and index < position))
+        ]
+
     def carve_outs_native(self) -> bool:
         """Every IGNORE carve-out of this source is left out natively by a filtered read
         (:meth:`carve_out_clauses`), so its native totals count only events it shows."""
@@ -892,16 +1048,124 @@ class ElasticConnector(PullConnector):
 
     def _log_filter_extra(
         self, prefs: Preferences, query: StructuredQuery, *, entity: EntityClause | None = None,
+        rule_scopes: Sequence[FeedRuleScope] = (),
     ) -> tuple[list[dict[str, Any]], list[str]]:
-        """A :class:`LogFilterQuery`'s native clauses: its rule, level and entity filters
-        and the carve-out mute. An ordinary ``StructuredQuery`` yields none, so every
-        existing body is unchanged."""
-        clauses, kql = _log_filter_clauses(prefs, query, entity=entity)
-        if isinstance(query, LogFilterQuery):
-            mute, mute_kql, _native = self.carve_out_clauses()
-            clauses.extend(mute)
-            kql.extend(mute_kql)
+        """A :class:`LogFilterQuery`'s native clauses (its rule, level and entity filters)
+        and, for every query type (Round 21, FIX-D9), the carve-out mute, so a plain read is
+        never emptied by muted events. A source with no IGNORE feed adds no clause, so its
+        bodies are unchanged; when a carve-out cannot be expressed natively the
+        :meth:`_tag_events` post-filter stays the only drop, as before."""
+        clauses, kql = _log_filter_clauses(prefs, query, entity=entity, rule_scopes=rule_scopes)
+        mute, mute_kql, _native = self.carve_out_clauses()
+        clauses.extend(mute)
+        kql.extend(mute_kql)
         return clauses, kql
+
+    # --------------------------------------------------------------------- #
+    # Round 21 (FIX-D10): a feed's own rule fields in rule filters
+    # --------------------------------------------------------------------- #
+    @staticmethod
+    def _scope_name_field(eff: Preferences, fp: Preferences) -> str | None:
+        """A feed's rule name field as its scope needs it: ``None`` when it is the feed's own
+        rule field or a field the source already matches on every index (its rule field or rule
+        name field), since a clause on it would repeat one (Round 21, review FIX-R3)."""
+        name_field = fp.rule_name_field or None
+        if name_field in (fp.rule_field, eff.rule_field, eff.rule_name_field or None):
+            return None
+        return name_field
+
+    def _rule_override_feeds(self, prefs: Preferences, *, rule_field_only: bool = False) -> list[IndexPattern]:
+        """Enabled, non-IGNORE feeds whose :meth:`_feed_prefs` rule field differs from the
+        source's (:meth:`_effective_prefs`), or, unless ``rule_field_only``, whose rule name
+        field adds a field the source does not already match (:meth:`_scope_name_field`). No
+        read."""
+        eff = self._effective_prefs(prefs)
+        out: list[IndexPattern] = []
+        for feed in self._index_patterns():
+            if not feed.pattern or not feed.enabled or feed.role == IndexRole.IGNORE:
+                continue
+            fp = self._feed_prefs(eff, feed)
+            if fp.rule_field != eff.rule_field:
+                out.append(feed)
+            elif not rule_field_only and self._scope_name_field(eff, fp) is not None:
+                out.append(feed)
+        return out
+
+    def rule_scopes_from(
+        self, prefs: Preferences, feed_indices: Mapping[str, Sequence[str]], *,
+        rule_field_only: bool = False,
+    ) -> tuple[FeedRuleScope, ...]:
+        """Pure: one scope per override feed holding at least one index in ``feed_indices``
+        (feed id to indices, filed by :meth:`_feed_for_read_index`)."""
+        eff = self._effective_prefs(prefs)
+        feeds = [f for f in self._index_patterns() if f.pattern]
+        scopes: list[FeedRuleScope] = []
+        for feed in self._rule_override_feeds(eff, rule_field_only=rule_field_only):
+            indices = tuple(sorted({str(i) for i in feed_indices.get(feed.id, ()) if i}))
+            if not indices or len(indices) > _MAX_SCOPE_INDICES:
+                continue
+            fp = self._feed_prefs(eff, feed)
+            # A rule name field the source already matches on every index (its own rule or
+            # rule name field) adds nothing to the scope.
+            name_field = self._scope_name_field(eff, fp)
+            if fp.rule_field == eff.rule_field and name_field is None:
+                continue
+            # Only a winner that can share an index with this feed changes where it applies.
+            winners = tuple(w for w in self._winning_patterns(feed, feeds=feeds) if _may_overlap(w, feed.pattern))
+            scopes.append(FeedRuleScope(
+                feed_id=feed.id, pattern=feed.pattern, winners=winners,
+                indices=indices, rule_field=fp.rule_field, rule_name_field=name_field,
+            ))
+        return tuple(scopes)
+
+    async def feed_rule_scopes(
+        self, prefs: Preferences, *, rule_field_only: bool = False, fresh_after_ms: int | None = None,
+    ) -> tuple[FeedRuleScope, ...] | None:
+        """``()`` with no override feed (no read). Otherwise the source's index list
+        (``engine.log_explore.index_list_with_time``: one ``_field_caps`` metadata call on
+        the read-only log client, cached, read again when it was fetched before
+        ``fresh_after_ms`` or in its millisecond), filed by :meth:`_feed_for_read_index`,
+        then :meth:`rule_scopes_from`.
+        ``None`` when the list cannot be read (counted as the skipped step
+        ``rule_scope_read``)."""
+        eff = self._effective_prefs(prefs)
+        if not self._rule_override_feeds(eff, rule_field_only=rule_field_only):
+            return ()
+        try:
+            from ..engine.log_explore import index_list_with_time
+
+            indices, _fetched = await index_list_with_time(
+                self, eff, self.connector_id, fresh_after_ms=fresh_after_ms)
+            if indices is None:
+                raise LookupError("the index list cannot be read on this client")
+        except Exception as exc:  # noqa: BLE001 (fail-open: the rule filter matches as before)
+            from ..engine import fail_open
+
+            fail_open.note("rule_scope_read")
+            logger.info("rule filter index list for %s failed (%s)", self.connector_id, type(exc).__name__)
+            return None
+        filed: dict[str, list[str]] = {}
+        for index in indices:
+            feed = self._feed_for_read_index(index)
+            if feed is not None and feed.role != IndexRole.IGNORE:
+                filed.setdefault(feed.id, []).append(index)
+        return self.rule_scopes_from(eff, filed, rule_field_only=rule_field_only)
+
+    async def _rule_scopes_for(self, prefs: Preferences, query: StructuredQuery) -> tuple[FeedRuleScope, ...]:
+        """The scopes a read's rule filter needs: ``()`` unless ``query.rule_any`` or
+        ``query.rule`` is a non-empty string; a plain ``rule`` alone asks only for feeds whose
+        rule field differs. The index list is read fresh for a window ending after it was
+        fetched (the record kind filter's rule, LOGS-D27)."""
+        rule_any = getattr(query, "rule_any", None)
+        want_any = isinstance(rule_any, str) and rule_any != ""
+        want_rule = isinstance(query.rule, str) and query.rule != ""
+        if not (want_any or want_rule):
+            return ()
+        from ..engine.log_rows import window_end_ms
+
+        scopes = await self.feed_rule_scopes(
+            prefs, rule_field_only=not want_any, fresh_after_ms=window_end_ms(query))
+        return scopes or ()
 
     # --------------------------------------------------------------------- #
     # Round 18 (LOGQ SPEC §2, §3, §4): entities and field capabilities
@@ -1005,7 +1269,8 @@ class ElasticConnector(PullConnector):
             prefs = self._effective_prefs(prefs)
             names = [f for f in dict.fromkeys(fields) if isinstance(f, str) and f][:20]
             entity = await self._entity_for(prefs, query)
-            filters, presence_kql, _f, _t = self._aggregate_filters(prefs, query, entity=entity)
+            filters, presence_kql, _f, _t = self._aggregate_filters(
+                prefs, query, entity=entity, rule_scopes=await self._rule_scopes_for(prefs, query))
             body: dict[str, Any] = {
                 "size": 0, "track_total_hits": True, "query": {"bool": {"filter": filters}},
                 "aggs": {"present": {"filters": {"filters": {
@@ -1051,22 +1316,19 @@ class ElasticConnector(PullConnector):
             ingest_modes=[IngestMode.PULL],
             query_language="kuery",
             capabilities=["poll", "search", "fetch_by_ids", "test", "browse"],
-            docs_url="https://www.elastic.co/guide/en/elasticsearch/reference/current/security-api-create-api-key.html",
+            docs_url="https://www.elastic.co/docs/deploy-manage/api-keys/elasticsearch-api-keys",
+            # Round 21 (KGD-D7): plain numbered steps (connector E of the KGD SPEC).
             setup_help=(
-                "## Connect Elasticsearch (read-only)\n"
-                "1. **URL** — the Elasticsearch HTTP API base URL (e.g. "
-                "`https://elasticsearch:9200`). On the deploy network use the container "
-                "name.\n"
-                "2. **Create a READ-ONLY, scoped API key** — never use `kibana_system` "
-                "or the `elastic` superuser (non-negotiable #1). In Kibana Dev Tools run "
-                "the snippet on the API-key field: it grants ONLY `read` on your log "
-                "index pattern.\n"
-                "3. **Index pattern** — set the data view the agent reads (e.g. "
-                "`all-logs-*`). Comma-separated patterns are allowed.\n"
-                "4. **CA cert** — paste the PEM (or a mounted path) if your cluster uses "
-                "a private CA; leave blank for a public CA.\n"
-                "5. **Test connection** — a correctly-scoped read-only key verifies via a "
-                "cheap scoped read (it cannot do cluster monitor — that's expected)."
+                "1. **Elasticsearch URL**: the address of the Elasticsearch HTTP API, for "
+                "example `https://elasticsearch:9200` on the deployment's network. For "
+                "Elastic Cloud, the deployment's Elasticsearch endpoint, not its Cloud ID.\n"
+                "2. **API key (read-only)**: a key that can only read the log indices. Never "
+                "use `kibana_system` or the `elastic` superuser. The guide **Create a "
+                "read-only Elasticsearch API key** shows how to create one.\n"
+                "3. **CA certificate (PEM)**: paste the PEM text, or a path mounted into the "
+                "backend, when the cluster uses a private CA.\n"
+                "4. Select **Test connection**. A key with more access than reading is "
+                "refused."
             ),
             auth_fields=[
                 AuthField(
@@ -1076,9 +1338,10 @@ class ElasticConnector(PullConnector):
                     required=True,
                     placeholder="https://elasticsearch:9200",
                     help=(
-                        "Base URL of the Elasticsearch HTTP API. Use the in-cluster "
-                        "container name on the deploy network (e.g. "
-                        "https://elasticsearch:9200)."
+                        "The address of the Elasticsearch HTTP API, for example "
+                        "https://elasticsearch:9200 on the deployment's network. For "
+                        "Elastic Cloud, use the deployment's Elasticsearch endpoint, not "
+                        "its Cloud ID."
                     ),
                     help_link="https://www.elastic.co/guide/en/elasticsearch/reference/current/rest-apis.html",
                     group="Connection",
@@ -1089,25 +1352,11 @@ class ElasticConnector(PullConnector):
                     type="password",
                     secret=True,
                     help=(
-                        "A READ-ONLY API key scoped to the log index pattern only "
-                        "(never kibana_system or the elastic superuser). Stored in "
-                        "the secret store; shown only as configured."
+                        "A key that can only read the log indices. Never use "
+                        "kibana_system or the elastic superuser. Stored write-only."
                     ),
-                    help_link="https://www.elastic.co/guide/en/elasticsearch/reference/current/security-api-create-api-key.html",
-                    help_code=(
-                        "POST /_security/api_key\n"
-                        "{\n"
-                        '  "name": "tlsoc-readonly",\n'
-                        '  "role_descriptors": {\n'
-                        '    "tlsoc_ro": {\n'
-                        '      "cluster": [],\n'
-                        '      "indices": [\n'
-                        '        { "names": ["all-logs-*"], "privileges": ["read", "view_index_metadata"] }\n'
-                        "      ]\n"
-                        "    }\n"
-                        "  }\n"
-                        "}"
-                    ),
+                    help_link="https://www.elastic.co/docs/deploy-manage/api-keys/elasticsearch-api-keys",
+                    help_code=READ_ONLY_KEY_REQUEST,
                     help_code_language="json",
                     group="Connection",
                 ),
@@ -1143,9 +1392,9 @@ class ElasticConnector(PullConnector):
                     default="all-logs-*",
                     placeholder="all-logs-*",
                     help=(
-                        "The index pattern / data view the agent reads (read-only). "
-                        "Comma-separated patterns are allowed (e.g. "
-                        "'fosstlsoc-logs-*,all-logs-*')."
+                        "The index pattern or data view the agent reads, read-only. "
+                        "Separate several patterns with commas, for example "
+                        "logs-*,all-logs-*."
                     ),
                     help_link="https://www.elastic.co/guide/en/kibana/current/data-views.html",
                     group="Field mapping",
@@ -1362,8 +1611,15 @@ class ElasticConnector(PullConnector):
         *,
         feed: IndexPattern | None = None,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool]:
-        """Return frontier hits, late-window hits, and late backfill completeness."""
-        frontier_body = poll_query(prefs, cursor, from_millis)
+        """Return frontier hits, late-window hits, and late backfill completeness.
+
+        Round 21 (FIX-D3): the frontier is bounded at this read's own start time ``U`` by
+        this server's clock, read once here, so every page of the read shares it and a
+        feed's cursor never passes the present; an event dated after ``U`` waits for a later
+        read (delayed, never skipped). After the read a held-back count may start in the
+        background (FIX-D6); the poll never waits for it."""
+        until = _poll_until_ms()
+        frontier_body = poll_query(prefs, cursor, from_millis, until_millis=until)
         if feed is not None:
             self._apply_feed_query(frontier_body, feed)
         frontier, frontier_truncated = await self._drain_pages(
@@ -1388,7 +1644,84 @@ class ElasticConnector(PullConnector):
                 max_pages=_MAX_LATE_PAGES,
             )
             late_complete = not late_truncated
+        self._schedule_held_back_count(prefs, feed, until, bool(frontier_truncated))
         return frontier, late, late_complete
+
+    def _schedule_held_back_count(
+        self, prefs: Preferences, feed: IndexPattern | None, until: int, truncated: bool,
+    ) -> None:
+        """Round 21 (FIX-D6): start the held-back count in the background; the poll never
+        waits for it. Skipped after a truncated read (the feed has a backlog below the bound),
+        on a connector that does not count (the Demo), while the source has a count in flight
+        (the feed stays due for a later tick) and within five minutes of the feed's last
+        attempt."""
+        try:
+            if not future_dated.COUNT_ON_POLL or truncated or not self.count_held_back:
+                return
+            feed_id = feed.id if feed is not None else ""
+            if future_dated.busy(self.connector_id) or not future_dated.due(self.connector_id, feed_id):
+                return
+            body = future_dated_query(prefs, until + future_dated.FUTURE_SLACK_MS)
+            if feed is not None:
+                self._apply_feed_query(body, feed)
+            if future_dated.start(self.connector_id, self._count_future(prefs, body, feed, until)):
+                future_dated.mark_attempt(self.connector_id, feed_id)
+        except Exception:  # noqa: BLE001 (a count never reaches the poll)
+            logger.debug("held-back count for %s was not started", self.connector_id, exc_info=True)
+
+    async def _count_future(
+        self, prefs: Preferences, body: dict[str, Any], feed: IndexPattern | None, until: int,
+    ) -> None:
+        """The held-back count itself (fail-open): one ``size: 0`` read on the read-only log
+        client (#1), a polling read and not an agent read, so no pre-send audit row.
+
+        Only the indices the feed owns under the poll's own rule are summed
+        (:meth:`_counts_index`, on the concrete ``_index`` name, as :meth:`poll_feed_scan`
+        keeps its hits), so the count is what this feed's poll reads once the time arrives.
+        On plain indices one event is never counted under two feeds and an IGNORE carve-out
+        never reads as held back. A data stream's backing index matches no feed pattern by
+        that name, so there, as in the poll (Round 20 LOGS-D26 kept the poll path on the
+        concrete name), each feed counts every backing index its pattern reads, a carve-out's
+        included (integration finding SEAM-1, refuted: the count follows the poll)."""
+        feed_id = feed.id if feed is not None else ""
+        try:
+            resp = await asyncio.wait_for(
+                self._es.search_logs(prefs.data_view_pattern, body), future_dated.COUNT_TIMEOUT_S)
+            agg = ((resp or {}).get("aggregations") or {}).get("by_index") or {}
+            count = 0
+            latest: int | None = None
+            for bucket in agg.get("buckets") or []:
+                if not self._counts_index(feed, str(bucket.get("key") or "")):
+                    continue
+                count += int(bucket.get("doc_count") or 0)
+                value = (bucket.get("latest") or {}).get("value")
+                if value is not None:
+                    latest = max(latest or 0, int(float(value)))
+            at_least = int(agg.get("sum_other_doc_count") or 0) > 0
+        except Exception as exc:  # noqa: BLE001 (fail-open: the poll is long gone)
+            task = asyncio.current_task()
+            if task is not None and getattr(task, "cancelling", lambda: 0)():
+                # Review FIX-R2: a count cancelled while its client closed is not a skipped step.
+                raise asyncio.CancelledError from None
+            from ..engine import fail_open
+
+            fail_open.note("future_count_read")
+            logger.info("held-back count for %s failed (%s)", self.connector_id, type(exc).__name__)
+            return
+        future_dated.record(self.connector_id, feed_id, future_dated.FutureReading(
+            count=count, at_least=at_least, latest_ms=latest if count else None, checked_at_ms=int(until),
+        ))
+
+    def _counts_index(self, feed: IndexPattern | None, index: str) -> bool:
+        """A feed counts the indices it owns (:meth:`_owns_index`); the union read counts the
+        indices whose most specific feed is not an IGNORE feed (the :meth:`_tag_events`
+        drop rule)."""
+        if not index:
+            return False
+        if feed is not None:
+            return self._owns_index(feed, index)
+        owner = self._feed_for_index(index)
+        return owner is None or owner.role != IndexRole.IGNORE
 
     async def poll_scan(
         self, prefs: Preferences, cursor: Cursor, from_millis: int
@@ -1594,17 +1927,23 @@ class ElasticConnector(PullConnector):
 
         filters: list[dict[str, Any]] = []
         kql_parts: list[str] = []
+        # Round 21 (FIX-D10): the feeds' own rule fields a rule filter also matches (no read
+        # without a rule filter and an overriding feed).
+        rule_scopes = await self._rule_scopes_for(prefs, query)
         for val, field in (
             (query.ip, prefs.source_ip_field),
             (query.user, prefs.user_field),
             (query.host, prefs.host_field),
-            (query.rule, prefs.rule_field),
         ):
             if val not in (None, ""):
                 filters.append({"term": {field: val}})
                 # Round 18: the value is escaped, so the audited rendering and "Copy
                 # query" describe the query that ran even for a value with a quote.
                 kql_parts.append(f'{field} : "{_kql_text(val)}"')
+        if query.rule not in (None, ""):
+            clause, text = _rule_term(prefs, query.rule, rule_scopes)
+            filters.append(clause)
+            kql_parts.append(text)
 
         sev = query.severity_gte
         if sev not in (None, ""):
@@ -1614,7 +1953,8 @@ class ElasticConnector(PullConnector):
         # ``LogFilterQuery`` and its carve-out mute (none for an ordinary query).
         # Round 18: and its entity, typed by the source's field capabilities.
         entity = await self._entity_for(prefs, query)
-        extra_filters, extra_kql = self._log_filter_extra(prefs, query, entity=entity)
+        extra_filters, extra_kql = self._log_filter_extra(
+            prefs, query, entity=entity, rule_scopes=rule_scopes)
         filters.extend(extra_filters)
         kql_parts.extend(extra_kql)
 
@@ -1762,6 +2102,7 @@ class ElasticConnector(PullConnector):
     # --------------------------------------------------------------------- #
     def _aggregate_filters(
         self, prefs: Preferences, query: StructuredQuery, *, entity: EntityClause | None = None,
+        rule_scopes: Sequence[FeedRuleScope] = (),
     ) -> tuple[list[dict[str, Any]], str, str, str]:
         """The filter list + KQL rendering for an aggregation over ``query``.
 
@@ -1772,23 +2113,28 @@ class ElasticConnector(PullConnector):
         ``prefs.free_text_search_fields()`` and the epoch-millis time range), so an
         exact count and the events a search returns describe one population.
         ``tests/test_chat_tools_aggregate.py`` and ``tests/test_logs_rule_filter.py``
-        pin the two against each other; change them together."""
+        pin the two against each other; change them together. ``rule_scopes`` (Round 21,
+        FIX-D10) are the ones :meth:`search` reads for the same query."""
         filters: list[dict[str, Any]] = []
         kql_parts: list[str] = []
         for val, fld in (
             (query.ip, prefs.source_ip_field),
             (query.user, prefs.user_field),
             (query.host, prefs.host_field),
-            (query.rule, prefs.rule_field),
         ):
             if val not in (None, ""):
                 filters.append({"term": {fld: val}})
                 kql_parts.append(f'{fld} : "{_kql_text(val)}"')
+        if query.rule not in (None, ""):
+            clause, text = _rule_term(prefs, query.rule, rule_scopes)
+            filters.append(clause)
+            kql_parts.append(text)
         sev = query.severity_gte
         if sev not in (None, ""):
             filters.append({"range": {prefs.severity_field: {"gte": sev}}})
             kql_parts.append(f"{prefs.severity_field} >= {sev}")
-        extra_filters, extra_kql = self._log_filter_extra(prefs, query, entity=entity)
+        extra_filters, extra_kql = self._log_filter_extra(
+            prefs, query, entity=entity, rule_scopes=rule_scopes)
         filters.extend(extra_filters)
         kql_parts.extend(extra_kql)
         if query.contains:
@@ -1981,7 +2327,8 @@ class ElasticConnector(PullConnector):
             iv = interval if interval in AGGREGATE_INTERVALS or interval in CALENDAR_INTERVALS else None
             zone = time_zone if isinstance(time_zone, str) and _TZ_NAME_RE.match(time_zone) else None
             top = max(1, min(int(top_n or 10), 50))
-            filters, kql, time_from, time_to = self._aggregate_filters(prefs, query, entity=entity)
+            filters, kql, time_from, time_to = self._aggregate_filters(
+                prefs, query, entity=entity, rule_scopes=await self._rule_scopes_for(prefs, query))
             body = self._aggregate_body(
                 filters, fields, time_field=prefs.time_field, interval=iv, top_n=top, time_zone=zone,
                 roles=roles, bounds=bounds, kinds=kinds,
@@ -2114,7 +2461,8 @@ class ElasticConnector(PullConnector):
             size = max(1, min(int(page_size or COMPOSITE_PAGE_SIZE), COMPOSITE_PAGE_SIZE))
             cap = max(1, int(max_buckets or COMPOSITE_MAX_BUCKETS))
             filters, kql, time_from, time_to = self._aggregate_filters(
-                prefs, query, entity=await self._entity_for(prefs, query))
+                prefs, query, entity=await self._entity_for(prefs, query),
+                rule_scopes=await self._rule_scopes_for(prefs, query))
             try:
                 total, rows, complete = await self._composite_pages(
                     prefs, filters, physical, iv, zone, size, cap, kql=kql,
@@ -2210,7 +2558,8 @@ class ElasticConnector(PullConnector):
             size = max(1, min(int(page_size or COMPOSITE_PAGE_SIZE), COMPOSITE_PAGE_SIZE))
             cap = max(1, int(max_buckets or COMPOSITE_MAX_BUCKETS))
             filters, kql, time_from, time_to = self._aggregate_filters(
-                prefs, query, entity=await self._entity_for(prefs, query))
+                prefs, query, entity=await self._entity_for(prefs, query),
+                rule_scopes=await self._rule_scopes_for(prefs, query))
             rows: list[tuple[tuple[Any, ...], int]] = []
             overlapping = False
 

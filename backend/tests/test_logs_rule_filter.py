@@ -1045,25 +1045,6 @@ INDEX_MAIN = "logs-main-2026.10.28"
 INDEX_NOISY = "logs-noisy-2026.10.28"
 
 
-@pytest.fixture
-def index_wildcards(monkeypatch):
-    """Teach the in-memory fake the ``_index`` wildcard a real cluster evaluates (its own
-    ``wildcard`` reads document fields only)."""
-    from app.es import fake
-
-    original = fake._matches
-
-    def matches(query: dict[str, Any], doc_id: str, src: dict[str, Any], index: str = "") -> bool:
-        spec = query.get("wildcard") if isinstance(query, dict) else None
-        if isinstance(spec, dict) and set(spec) == {"_index"}:
-            value = spec["_index"]
-            pattern = value.get("value") if isinstance(value, dict) else value
-            return fake._wildcard_regex(str(pattern), False).fullmatch(index) is not None
-        return original(query, doc_id, src, index)
-
-    monkeypatch.setattr(fake, "_matches", matches)
-
-
 def _carved_source(client: TestClient, *, ignore: str = "logs-noisy-*") -> None:
     """One source reading ``logs-*`` with an IGNORE carve-out, 3 ``ssh_fail`` events in
     the live index and 7 in the muted one (the reviewer's probe)."""
@@ -1180,9 +1161,10 @@ def test_the_carve_out_clauses_mirror_the_longest_pattern_attribution() -> None:
     assert winner.carve_outs_native() is False
 
 
-def test_only_a_filtered_read_carries_the_carve_out_clause() -> None:
-    """Every existing body (an ordinary ``StructuredQuery``) is unchanged; a
-    ``LogFilterQuery`` search and its aggregations carry the same mute."""
+def test_every_read_carries_the_carve_out_clause() -> None:
+    """Round 21 (FIX-D9): the carve-out mute applies to every query type, a plain
+    ``StructuredQuery`` included (it used to apply to ``LogFilterQuery`` reads only), on a
+    search, every aggregation and the field presence read."""
     seen: list[dict[str, Any]] = []
 
     class _Spy(InMemoryESClient):
@@ -1194,14 +1176,78 @@ def test_only_a_filtered_read_carries_the_carve_out_clause() -> None:
     conn = ElasticConnector(_Spy(), config={"index_patterns": feeds}, connector_id="c")
     prefs = Preferences(rule_catalog=[])
     mute = conn.carve_out_clauses()[0][0]
-    _run(conn.search(prefs, StructuredQuery(rule="r")))
-    assert mute not in seen[-1]["query"]["bool"]["filter"]
-    _run(conn.search(prefs, LogFilterQuery(rule_any="r")))
-    assert mute in seen[-1]["query"]["bool"]["filter"]
-    _run(conn.aggregate(prefs, LogFilterQuery(rule_any="r"), ["ip"]))
-    assert mute in seen[-1]["query"]["bool"]["filter"]
-    _run(conn.aggregate_composite(prefs, LogFilterQuery(rule_any="r"), ["severity"]))
-    assert mute in seen[-1]["query"]["bool"]["filter"]
+    for query in (StructuredQuery(rule="r"), StructuredQuery(), LogFilterQuery(rule_any="r")):
+        seen.clear()
+        _run(conn.search(prefs, query))
+        assert mute in seen[-1]["query"]["bool"]["filter"], query
+        _run(conn.aggregate(prefs, query, ["ip"]))
+        assert mute in seen[-1]["query"]["bool"]["filter"], query
+        _run(conn.aggregate_composite(prefs, query, ["severity"]))
+        assert mute in seen[-1]["query"]["bool"]["filter"], query
+        seen.clear()
+        _run(conn.aggregate_level_series(prefs, query, {"high": (7.0, None)}, interval="1h"))
+        assert mute in seen[-1]["query"]["bool"]["filter"], query
+        _run(conn.field_presence(prefs, query, ["source.ip"]))
+        assert mute in seen[-1]["query"]["bool"]["filter"], query
+
+
+def test_a_source_without_a_carve_out_sends_an_unchanged_plain_body() -> None:
+    """FIX-D9: no IGNORE feed, no clause: a plain read's body is the same as before."""
+    seen: list[dict[str, Any]] = []
+
+    class _Spy(InMemoryESClient):
+        async def search_logs(self, index: str, body: dict[str, Any]) -> dict[str, Any]:
+            seen.append(body)
+            return await super().search_logs(index, body)
+
+    conn = ElasticConnector(_Spy(), config={"index_patterns": [{"pattern": "logs-*", "role": "events"}]},
+                            connector_id="c")
+    result = _run(conn.search(Preferences(rule_catalog=[]), StructuredQuery(rule="r")))
+    filters = seen[-1]["query"]["bool"]["filter"]
+    assert filters[0] == {"term": {"event.module": "r"}}
+    assert [list(f) for f in filters] == [["term"], ["range"]]
+    assert result.rendering.query == 'event.module : "r"'
+
+
+def test_a_plain_read_is_not_emptied_by_muted_events(index_wildcards) -> None:
+    """FIX-D9: three muted events newest and one live event a minute older: a plain read of
+    size 3 returns the live event and counts one (it used to return no rows and count four)."""
+    es = InMemoryESClient()
+    now = to_millis(now_utc())
+    for i in range(3):
+        es.add_log(INDEX_NOISY, _doc(module="ssh_fail", ts_millis=now - 10_000 - i))
+    es.add_log(INDEX_MAIN, _doc(module="ssh_fail", ts_millis=now - 70_000))
+    feeds = [{"pattern": "logs-*", "role": "events"}, {"pattern": "logs-noisy-*", "role": "ignore"}]
+    conn = ElasticConnector(es, config={"index_patterns": feeds}, connector_id="c")
+    result = _run(conn.search(Preferences(rule_catalog=[]), StructuredQuery(size=3, time_from="now-1h")))
+    assert [e.index for e in result.events] == [INDEX_MAIN]
+    assert result.total == 1
+
+
+def test_a_plain_read_names_the_mute_in_its_query_text() -> None:
+    """FIX-D9, #2: the audited ``query_text`` of a plain read describes the read that ran: the
+    mute where it used to read ``*``."""
+    feeds = [{"pattern": "logs-*", "role": "events"}, {"pattern": "logs-noisy-*", "role": "ignore"}]
+    conn = ElasticConnector(InMemoryESClient(), config={"index_patterns": feeds}, connector_id="c")
+    plain = _run(conn.search(Preferences(rule_catalog=[]), StructuredQuery()))
+    assert plain.rendering.query == "not _index : logs-noisy-*"
+    ruled = _run(conn.search(Preferences(rule_catalog=[]), StructuredQuery(rule="r")))
+    assert ruled.rendering.query == 'event.module : "r" and not _index : logs-noisy-*'
+
+
+def test_an_unexpressible_carve_out_keeps_the_post_filter_on_plain_reads() -> None:
+    """FIX-D9: a carve-out pattern an ``_index`` wildcard cannot express builds no clause, so
+    the body is as before and the ``_tag_events`` post-filter still drops its events."""
+    es = InMemoryESClient()
+    now = to_millis(now_utc())
+    es.add_log("logs-noisy-a", _doc(module="ssh_fail", ts_millis=now - 10_000))
+    es.add_log(INDEX_MAIN, _doc(module="ssh_fail", ts_millis=now - 70_000))
+    feeds = [{"pattern": "logs-*", "role": "events"}, {"pattern": "logs-noisy-[ab]", "role": "ignore"}]
+    conn = ElasticConnector(es, config={"index_patterns": feeds}, connector_id="c")
+    assert conn.carve_outs_native() is False
+    result = _run(conn.search(Preferences(rule_catalog=[]), StructuredQuery(time_from="now-1h")))
+    assert result.rendering.query == "*"
+    assert [e.index for e in result.events] == [INDEX_MAIN]
 
 
 def _partial(es: InMemoryESClient, monkeypatch, *, timed_out: bool = False) -> None:

@@ -221,7 +221,7 @@ describe('<TimeRangePicker/> render', () => {
         onRefreshChange={() => {}}
       />,
     );
-    const trigger = screen.getByRole('combobox', { name: 'Auto-refresh interval: Off' });
+    const trigger = screen.getByRole('combobox', { name: 'Live off, auto-refresh' });
     expect(trigger).toBeInTheDocument();
     // The cadence stays visible at narrow widths; the separate manual-refresh
     // button owns the only refresh glyph. Round 19: led by its timer icon, so 112px.
@@ -244,7 +244,7 @@ describe('<TimeRangePicker/> render', () => {
     );
 
     fireEvent.click(
-      screen.getByRole('combobox', { name: 'Auto-refresh interval: Off' }),
+      screen.getByRole('combobox', { name: 'Live off, auto-refresh' }),
     );
     const fiveSeconds = screen.getByRole('option', { name: '5 seconds' });
     expect(fiveSeconds).toBeInTheDocument();
@@ -253,13 +253,13 @@ describe('<TimeRangePicker/> render', () => {
   });
 
   it.each([
-    ['5s', '5 seconds', '5 sec'],
-    ['30s', '30 seconds', '30 sec'],
-    ['1m', '1 minute', '1 min'],
-    ['5m', '5 minutes', '5 min'],
+    ['5s', '5 seconds', '5 sec', '5 sec, auto-refresh every 5 seconds'],
+    ['30s', '30 seconds', '30 sec', '30 sec, auto-refresh every 30 seconds'],
+    ['1m', '1 minute', '1 min', '1 min, auto-refresh every minute'],
+    ['5m', '5 minutes', '5 min', '5 min, auto-refresh every 5 minutes'],
   ] as const)(
-    'shows %s as compact trigger copy while retaining the full accessible label',
-    (refresh, fullLabel, compactLabel) => {
+    'shows %s as compact trigger copy, named from its visible words',
+    (refresh, fullLabel, compactLabel, name) => {
       render(
         <TimeRangePicker
           value={PRESETS[2]}
@@ -269,9 +269,7 @@ describe('<TimeRangePicker/> render', () => {
         />,
       );
 
-      const trigger = screen.getByRole('combobox', {
-        name: `Auto-refresh interval: ${fullLabel}`,
-      });
+      const trigger = screen.getByRole('combobox', { name });
       expect(trigger).toHaveTextContent(compactLabel);
       expect(trigger).not.toHaveTextContent(fullLabel);
     },
@@ -288,7 +286,7 @@ describe('<TimeRangePicker/> render', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('combobox', { name: 'Auto-refresh interval: Off' }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Live off, auto-refresh' }));
     const live = screen.getByRole('option', { name: 'Live' });
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
       'Off',
@@ -311,7 +309,7 @@ describe('<TimeRangePicker/> render', () => {
         onRefreshChange={onRefreshChange}
       />,
     );
-    const trigger = screen.getByRole('combobox', { name: 'Auto-refresh interval: Live' });
+    const trigger = screen.getByRole('combobox', { name: 'Live, auto-refresh' });
     expect(trigger).toBeInTheDocument();
     const pulse = trigger.querySelector('.animate-pulse.bg-success');
     expect(pulse).toHaveClass('block', 'size-2');

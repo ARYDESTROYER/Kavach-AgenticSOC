@@ -4,7 +4,7 @@
  * restarts and a second process, Demo mode and the daily event review's schedule. The read
  * is mocked with the part 1 samples; the viewer's grants are a set.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const { readMock, grants } = vi.hoisted(() => ({
@@ -43,6 +43,13 @@ function renderSection() {
 async function loaded() {
   return screen.findByTestId('health-verdict');
 }
+
+// I43: the section draws its figures only once its groups, a second chunk, have loaded. Load
+// it once before the file, so a case's one second wait for the verdict never covers its first,
+// cold load.
+beforeAll(async () => {
+  await import('@/soc/health/HealthGroups');
+});
 
 beforeEach(() => {
   grants.current = null;

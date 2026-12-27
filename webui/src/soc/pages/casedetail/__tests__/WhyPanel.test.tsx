@@ -385,3 +385,22 @@ describe('WhyPanel — error state (#33)', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('WhyPanel decision row (Round 21, UIG1 SPEC 4.4.8)', () => {
+  it('draws the AI verdict and its confidence as words and a figure, the provenance as chips', () => {
+    const rationale = {
+      verdict: 'NEEDS_HUMAN',
+      status: 'needs_human',
+      confidence: 0.55,
+    } as unknown as CaseRationale;
+    render(<WhyPanel c={CASE} rationale={rationale} loading={false} error={null} onRetry={vi.fn()} />);
+    const verdict = screen.getByTestId('case-ai-verdict');
+    expect(verdict).toHaveTextContent('Needs human review');
+    expect(verdict).not.toHaveTextContent('AI verdict');
+    expect(verdict).not.toHaveClass('border');
+    const confidence = document.querySelector('[data-confidence="55"]') as HTMLElement;
+    expect(confidence).toHaveTextContent('55% confidence');
+    expect(confidence).not.toHaveClass('border');
+    expect(screen.getByText(/Decided by/)).toBeInTheDocument();
+  });
+});

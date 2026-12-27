@@ -159,6 +159,41 @@ describe('Cases rows (Round 19)', () => {
   });
 });
 
+describe('Cases search (Round 21, W16)', () => {
+  it('matches the case number the ID column shows, as "Search by ID" promises', async () => {
+    const user = userEvent.setup();
+    renderCases();
+    await screen.findByText('Brute force on vpn');
+    const search = screen.getByRole('searchbox', { name: 'Search cases' });
+    // The case number, not the internal case id: "c-2" is never typed by a person.
+    await user.type(search, 'case-000002');
+    await waitFor(() => expect(screen.queryByText('Brute force on vpn')).toBeNull());
+    expect(screen.getByText('Phishing link clicked')).toBeInTheDocument();
+    expect(screen.queryByText('Noisy scanner')).toBeNull();
+    // A part of the number matches too, as every other searched field does.
+    await user.clear(search);
+    await user.type(search, '000003');
+    await waitFor(() => expect(screen.queryByText('Phishing link clicked')).toBeNull());
+    expect(screen.getByText('Noisy scanner')).toBeInTheDocument();
+  });
+});
+
+describe('Cases phone first load (Round 21, UIL L1, L2, L6)', () => {
+  it('draws static list rows under one ring, never the slim bar', async () => {
+    mockViewport(true);
+    listCasesMock.mockImplementation(() => new Promise(() => {}));
+    renderCases();
+    const frame = await screen.findByTestId('cases-phone-frame');
+    expect(frame.querySelectorAll('[data-loading-row]')).toHaveLength(6);
+    expect(frame.querySelector('ul')).toHaveAttribute('aria-hidden', 'true');
+    // The primary region of the page's wait: one ring and its words, no progress bar.
+    expect(within(frame).getByRole('status', { name: 'Loading cases' })).toBeInTheDocument();
+    expect(within(frame).getAllByTestId('console-loading-glyph')).toHaveLength(1);
+    expect(screen.queryByRole('progressbar', { name: 'Loading cases' })).toBeNull();
+    expect(frame.querySelector('.animate-pulse')).toBeNull();
+  });
+});
+
 describe('Cases loading geometry (Round 19)', () => {
   it('says "Loading cases" and shows loading numerals before the first page', async () => {
     let release: (value: unknown) => void = () => undefined;
@@ -167,7 +202,9 @@ describe('Cases loading geometry (Round 19)', () => {
     await waitFor(() => expect(screen.getByTestId('cases-count-total')).toHaveTextContent('Loading cases'));
     const strip = screen.getByRole('group', { name: 'Case summary' });
     expect(strip.querySelectorAll('[data-loading-numeral]').length).toBe(7);
-    expect(within(strip).getAllByText('Loading')).toHaveLength(7);
+    // Round 21 (UIL L5): no "Loading" caption in a tile; the strip says it once.
+    expect(within(strip).queryByText('Loading')).toBeNull();
+    expect(within(strip).getByRole('status')).toHaveTextContent('Loading figures');
     expect(screen.getByTestId('cases-count-total')).not.toHaveTextContent(/\d/);
     await act(async () => {
       release({ cases: CASES, total: CASES.length });

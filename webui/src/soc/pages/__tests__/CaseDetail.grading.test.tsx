@@ -22,7 +22,7 @@
  * #9 is unaffected: no attacker-influenceable text is rendered by these assertions.
  */
 import type * as React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -112,6 +112,15 @@ async function openCloseDialogAndPick(disposition: RegExp): Promise<HTMLElement>
   fireEvent.click(within(dialog).getByRole('radio', { name: disposition }));
   return dialog;
 }
+
+// I35: the case's runbook panel, screenshots and close screenshots are lazy chunks. Load them once
+// before the file, so a case's first render never waits on a cold chunk that finishes loading after
+// the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/pages/casedetail/RunbookPanel');
+  await import('@/soc/pages/casedetail/files/CaseFiles');
+  await import('@/soc/pages/casedetail/files/CloseScreenshots');
+});
 
 describe('CaseDetail: feedback-into-close (two separate POSTs, #3)', () => {
   beforeEach(() => {

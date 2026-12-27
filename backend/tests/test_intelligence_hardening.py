@@ -303,6 +303,23 @@ async def test_scheduler_health_is_truthful_and_push_only_is_not_gated(
     app_state._scheduler_running = False
 
 
+async def test_a_failure_recorded_without_an_attempt_reads_newer_than_the_last_success(
+    app_state, monkeypatch,
+) -> None:
+    """UIG1 L1-5: the tuner's cadence read and the startup reconciliation record an error
+    without stamping an attempt first. The failure stamps the attempt itself, so the worker
+    reads Failing (an error, and an attempt newer than the last success) in Health and on
+    Auto-tuning instead of an old success beside a fresh error."""
+    clock = iter(["2026-12-23T08:00:00+00:00", "2026-12-23T09:00:00+00:00"])
+    monkeypatch.setattr(app_state, "_scheduler_now", lambda: next(clock))
+    app_state._scheduler_success("threshold_tuner", processed=2)
+    app_state._scheduler_failure("threshold_tuner", RuntimeError("reconciliation write failed"))
+    tuner = (await app_state.scheduler_health())["workers"]["threshold_tuner"]
+    assert tuner["last_success_at"] == "2026-12-23T08:00:00+00:00"
+    assert tuner["last_attempt_at"] == "2026-12-23T09:00:00+00:00"
+    assert tuner["last_error"] == "reconciliation write failed"
+
+
 def test_source_recommendation_requires_query_backed_gap() -> None:
     base = Case(
         case_id="case-1",

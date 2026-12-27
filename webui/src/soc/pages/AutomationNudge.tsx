@@ -18,7 +18,8 @@
  * and the $ ceiling — never how a case is closed/escalated (that stays deterministic).
  */
 import * as React from 'react';
-import { Sparkles, Loader2, ShieldCheck } from 'lucide-react';
+import { Sparkles, ShieldCheck } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { useAuth } from '@/soc/auth';
 import { useNavigateOptional } from '@/soc/router';
 import { Alert, AlertTitle, AlertDescription } from '@/ui/alert';
@@ -170,7 +171,7 @@ export function AutomationNudge({ onEnabled, onReview, onDismiss, profile }: Aut
             disabled={busy !== null}
             data-testid="autopilot-off"
           >
-            {busy === 'off' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+            {busy === 'off' ? <LoadingGlyph size="xs" /> : null}
             Turn autopilot off
           </Button>
           <Button size="sm" variant="ghost" onClick={onDismiss}>

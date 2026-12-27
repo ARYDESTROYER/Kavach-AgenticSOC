@@ -8,6 +8,9 @@
  *   (`upsert_source` in `backend/app/api/routes.py`) and answers 200 either way, so Make
  *   primary is offered only for a pull source and its success is read from the returned
  *   list, never assumed.
+ * - I41: a list's save of a source sends the revision the list read, and a source someone
+ *   else changed since is refused (`409 source_changed`); both lists say so in one sentence,
+ *   which `./sources-refusal` holds and loads on that path only (ruling I51).
  *
  * The wizard is an entry module, so this file stays small.
  */

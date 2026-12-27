@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "tours": [
+    {
+      "id": "console",
+      "version": 1,
+      "title": "Get to know the Console",
+      "summary": "How the Console is laid out, where your queue is and where to find help.",
+      "minutes": 1,
+      "page": null,
+      "view": null,
+      "requires": null,
+      "next": "case-manager",
+      "keywords": ["console", "navigation", "introduction", "welcome", "start"]
+    },
+    {
+      "id": "case-manager",
+      "version": 1,
+      "title": "Triage a case",
+      "summary": "The queue, an open case, its views and how to act on it.",
+      "minutes": 2,
+      "page": "case_manager",
+      "view": null,
+      "requires": "cases:read",
+      "next": "chat",
+      "keywords": ["case manager", "triage", "queue", "case"]
+    },
+    {
+      "id": "chat",
+      "version": 1,
+      "title": "Ask the assistant",
+      "summary": "How to ask a question, choose what it reads and find your conversations.",
+      "minutes": 1,
+      "page": "chat",
+      "view": null,
+      "requires": null,
+      "next": "logs",
+      "keywords": ["chat", "assistant", "ask", "workspace"]
+    },
+    {
+      "id": "logs",
+      "version": 1,
+      "title": "Search logs",
+      "summary": "The query bar, the sources, the chart, the fields and one record.",
+      "minutes": 1,
+      "page": "logs",
+      "view": null,
+      "requires": "sources:read",
+      "next": null,
+      "keywords": ["logs", "search", "query", "events", "records"]
+    },
+    {
+      "id": "sources",
+      "version": 1,
+      "title": "Connect and test a source",
+      "summary": "Coverage, your sources, each source’s page and test, and the connectors.",
+      "minutes": 1,
+      "page": "sources",
+      "view": "list",
+      "requires": "sources:read",
+      "next": null,
+      "keywords": ["sources", "connect", "connector", "preset", "test connection", "key"]
+    },
+    {
+      "id": "runbooks",
+      "version": 1,
+      "title": "Work with runbooks",
+      "summary": "Runbook figures, trials, the library, rules with no runbook and runs on cases.",
+      "minutes": 1,
+      "page": "runbooks",
+      "view": "list",
+      "requires": "runbooks:read",
+      "next": null,
+      "keywords": ["runbooks", "runbook", "trial", "procedure"]
+    },
+    {
+      "id": "hunts",
+      "version": 1,
+      "title": "Hunts and the daily review",
+      "summary": "The daily event review: whether it runs, its reports and how to work a lead.",
+      "minutes": 1,
+      "page": "hunts",
+      "view": "list",
+      "requires": "hunts:read",
+      "next": null,
+      "keywords": ["hunts", "hunting", "daily review", "leads"]
+    }
+  ]
+}

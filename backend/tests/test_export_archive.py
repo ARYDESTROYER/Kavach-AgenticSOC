@@ -806,7 +806,7 @@ async def test_archive_cancelled_assembly_after_allocation_cleans_tempfile(
 
 @pytest.mark.asyncio
 async def test_cancelled_blocking_writer_finishes_before_archive_unlink(
-    monkeypatch: pytest.MonkeyPatch,
+    earlier_heap_frozen, monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     archive_path = tmp_path / "shielded-writer.zip"

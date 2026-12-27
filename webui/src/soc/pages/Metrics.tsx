@@ -56,8 +56,7 @@ import { Badge } from '@/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
 
 import { Panel, PANEL_GAP } from '@/design-system';
-import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
-import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { useRowPad } from '@/soc/hooks/useRowPad';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
@@ -749,19 +748,20 @@ function OperationalTab({
 
   if (loading) {
     // The first load (Round 19 UIX 5.5): no page ring. The strip is already there with a
-    // loading numeral in each tile, and the module grid's frames carry their own delayed
-    // loaders, so nothing moves when the figures land.
+    // static numeral in each tile, and the module grid's frames are regions of the page's
+    // one wait (Round 21, UIL L1): the ring sits on the first, so nothing moves when the
+    // figures land.
     return (
       <>
-        <KpiStrip label="Operational summary" data-testid="analytics-kpi-strip">
+        <KpiStrip label="Operational summary" data-testid="analytics-kpi-strip" loading>
           {OPERATIONAL_TILES.map(([label, testId]) => (
-            <KpiTile key={testId} label={label} value={<LoadingNumeral />} sub="Loading" testId={testId} />
+            <KpiTile key={testId} label={label} loading testId={testId} />
           ))}
         </KpiStrip>
         <div className={MODULE_GRID} data-testid="analytics-loading-frames">
           {OPERATIONAL_FRAMES.map((title) => (
             <Panel key={title}>
-              <DelayedLoadingState label={`Loading ${title.toLowerCase()}`} layout="panel" />
+              <RegionLoadingState page="metrics" label={`Loading ${title.toLowerCase()}`} layout="panel" />
             </Panel>
           ))}
         </div>
@@ -1449,7 +1449,7 @@ function PerformanceTab({
   // The viewer's table density on the lifecycle table's body cells (Round 19 UIX 5.5).
   const rowPad = useRowPad();
   if (loading) {
-    return <DelayedLoadingState label="Loading performance metrics" layout="panel" shape="panel" />;
+    return <RegionLoadingState page="metrics" label="Loading performance metrics" layout="panel" shape="panel" />;
   }
   if (!posture) {
     return (
@@ -1927,7 +1927,7 @@ function PostureTab({
   onNavigate?: Navigate;
 }) {
   if (loading) {
-    return <DelayedLoadingState label="Loading posture" layout="panel" shape="panel" />;
+    return <RegionLoadingState page="metrics" label="Loading posture" layout="panel" shape="panel" />;
   }
   const caption = windowCaption(hours);
   const aging = posture?.aging;

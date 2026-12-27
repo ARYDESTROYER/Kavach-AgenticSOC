@@ -142,6 +142,26 @@ describe('unified Jobs surface', () => {
     expect(screen.queryByTestId('grants-unknown')).not.toBeInTheDocument();
   });
 
+  it('names each job progress bar by its job (W16, axe aria-progressbar-name)', async () => {
+    mocks.listJobs.mockResolvedValue(
+      response({
+        jobs: [
+          job(),
+          job({ job_id: 'job-tag-2', kind: 'case_tag', status: 'succeeded', progress: { done: 12, total: 12, unit: 'cases' } }),
+        ],
+        total: 2,
+      }),
+    );
+    renderPage();
+    expect(await screen.findByText('job-tag-2')).toBeInTheDocument();
+    const bars = screen.getAllByRole('progressbar');
+    expect(bars.map((bar) => bar.getAttribute('aria-label'))).toEqual([
+      'Progress of Data export archive job-export-1',
+      'Progress of Case tag job-tag-2',
+    ]);
+    expect(screen.getByRole('progressbar', { name: 'Progress of Case tag job-tag-2' })).toHaveAttribute('aria-valuenow', '100');
+  });
+
   it('shows the related LLM Batch projection and policy only with models:read', async () => {
     mocks.permissions = new Set(['models:read']);
     mocks.listJobs.mockResolvedValue(

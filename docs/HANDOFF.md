@@ -6,7 +6,56 @@
 > source of truth for *where we are*, *how to run it*, *what's done*, and *what's next*.
 > Everything in here is verified against the repo as of the date below — not from memory.
 
-- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-23
+- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-26
+- **Round 21 (newest, 2026-12-22 to 26, in pull request 166 into `Testing`):** nine packages on
+  `claude/round21` from `dfbcd6bf` (the 0.2.1 re-date on `Testing`), with `origin/Testing` merged
+  in at `c6293fdc` (the 0.2.1 records re-dated to 2026-12-23, PR #164). It folds into the
+  untagged **0.2.2** Testing candidate on documentation line 0.2. **Where we are:** every package, the
+  integration review's fix tracks, the rulings up to I54 and the records (PLAN 5.11, I45, I55) are
+  on the branch. The branch is in pull request 166 into `Testing`, whose CI passed on the pushed
+  head `090db1f1` on 2026-12-26 (rulings I41 to I45, the December Demo test's fix and the CI
+  timing fixes); the commits after it (the I46 to I54 merges and the I55 records) are not pushed
+  yet, so their CI is pending. The gates on the merged head `1937aec5` (INT.md section 18): backend
+  19,031 passed, 42 skipped and 0 failed, the December Demo numbering test passing since ruling I46
+  pinned its clock; Console 13,049 passed and 1 skipped over 1,084 files, three strict runs with no
+  stderr; entry chunk 310,493 B against its 318,986 B budget, 152 B more than at the close and
+  inside the 160 B ruling I51 allows. **What shipped:**
+  runbook selection with four methods built and a setting (`engine/runbook_select.py`,
+  `runbooks.selection`, **How a runbook is chosen** and **Compare methods** in Settings, **Why this
+  runbook** on each case), of which only **Rules** can be chosen in this release
+  (`RUNBOOK_SELECTION_AVAILABLE_MODES`): Weighted score, Similar description and AI picks missed
+  gate G1 on the second holdout, and Similar description also G10, so they show only in Compare
+  methods and the explanation; trial runbooks listed in Start runbook (RBT); key guides, "Where do
+  I find this?", for source, enrichment and AI keys (KGD, `docs/guides/keys/*.toml`,
+  `scripts/build_key_guides.py`); 16 vendor presets, Browse connectors and category marks with no
+  vendor logos (SRC, `connectors/presets.py`); one loading language, fact grammar and header
+  grammar (UIL, UIG1, UIG2); seven guided tours (TOUR, `webui/src/soc/tours/**`); and the fork
+  review's fixes (FIX). **Open questions for the user:** whether gate G1 should leave out a
+  must-not pick that Rules makes too (SIGNOFF W19; a yes reruns G1 to G11 on both holdouts and
+  could make Weighted score and AI picks choosable, while Similar description stays held back by
+  G10), and the four PLAN questions, each built on its recommended default. **Open for a ruling or
+  an owner** (INT.md section 18.10): NP-SRC-V2-1 (a Make primary confirmed while the row's own
+  switch save is in flight is refused and blamed on someone else), the threshold tuner's applied
+  `severity_floor` change keeping the source's revision, `PUT /api/settings` stamping no revision
+  on the sources it writes, the setup wizard's own Add flow not taking `demoted` (practically
+  unreachable), three Escape cases safe only in file order (NP-POLISH-V2-1), an unwaited read in
+  `CaseDetail.requested-tab` (NP-POLISH-V2-2), the pages that still say OpenSearch and the Wazuh
+  indexer are read (the rest of NP-DOCS-V1-2), INSTALL Path D's `v0.2.1` checkout beside its 0.2.2
+  excerpt (NP-DOCS-V2-1), the load-sensitive C21 pin (NP-DOCS-V2-2), README stage 5's risk 70
+  sentence (NP-DOCS-V2-3) and `Settings.demoSelection`'s one second wait; the load envelope stays
+  a test infrastructure item (I53). **How to
+  run what is new:** `DEMO_MODE=seeded ./scripts/run-demo.sh`, then Settings → Integrations →
+  Runbooks for How a runbook is chosen and Compare methods, a case's Response tab for Why this
+  runbook, Sources → Browse connectors (also in Demo Mode) for presets and key guides, and the
+  Help Center's Guided tours page or the palette for the tours; the selection gate runs offline
+  (`tests/test_runbook_selection_gate.py`, the `test_round21_selection_*` files and
+  `scripts/measure_runbook_selection.py` for the timings), and `python scripts/build_key_guides.py
+  --check` keeps the guides current. **What is next:** the user's answer to the G1 question,
+  rulings on those items, the push of the I46 to I55 commits to pull request 166 once authorised,
+  and CI on them; the What's new update id is `0.2.2.2026-12-r21` (I40). **0.2.1** is on `main` at
+  `1212b34e` and still awaits its maintainer's `v0.2.1` tag (see the next bullet). Read `docs/research/2026-12-round21/README.md`
+  (it indexes the notes, PLAN, SIGNOFF, the wave and INT records and every package folder), the
+  Round 21 bullet in `AGENTS.md` and the `[Unreleased]` changelog.
 - **0.2.1 release preparation (2026-12-21, re-dated 2026-12-22 and 2026-12-23, after Round 20):** the user
   approved the 0.2.1 release. Round 20 merged into `Testing` as `6a2bd975` (PR #159,
   2026-12-17), whose push run passed every CI lane and the `CI passed` aggregate. The frozen
@@ -25,17 +74,17 @@
   records were re-dated to 2026-12-22 (`1575c0d2` is never tagged); the re-dated records merged as
   `dfbcd6bf` (PR #162) and were promoted as `4ef76639` (PR #163), whose `main` run and browser
   check passed, but no tag was pushed on 2026-12-22 either, so the records were re-dated to
-  2026-12-23 (`4ef76639` is never tagged). Next, in order: the
-  re-date's pull request into `Testing` and its push run, a fresh tree-replacement promotion to
-  `main` (REL-D13) and its `main` push run, the browser check of a Stable-stamped build of the
-  new `main` commit (`RECEIPT_STAGE=main`, What's new reading "Released 23 Dec 2026"; REL SPEC
-  sections 5.6 step 6 and 5.9), the maintainer's annotated `v0.2.1` tag (M4) on 2026-12-23 UTC,
-  and the release and Documentation workflows. A tag not pushed on that UTC day means another
-  re-date through `Testing` first. The tag itself, the runs and the published digests are
+  2026-12-23 (`4ef76639` is never tagged). That re-date merged into `Testing` as `1d5362b2` (PR
+  #164) and was promoted to `main` as `1212b34e` (PR #165) on 2026-12-23, whose tree equals
+  `Testing`'s; the `main` CI and Documentation runs passed, and the browser check of a
+  Stable-stamped build of the new `main` commit `1212b34e` (`RECEIPT_STAGE=main`, What's new
+  reading "Released 23 Dec 2026") passed. The maintainer's annotated `v0.2.1` tag (M4) was due
+  on 2026-12-23 UTC; no `v0.2.1` tag exists yet, and the tag is the maintainer's step. The
+  tag itself, the runs and the published digests are
   recorded after they happen (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the
   Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0) is still open for 0.2.0
   and 0.2.1, so v0.1.1 remains the last Stable release verified as installable.
-- **Round 20 (newest, 2026-12):** five packages on `claude/round20` (from `92ace0fe`, Round
+- **Round 20 (2026-12):** five packages on `claude/round20` (from `92ace0fe`, Round
   19's merge into `Testing`, PR #158), each specified, critiqued independently and revised,
   built in parts, reviewed and fixed, then merged with a chat integration agent and an
   integration review of the merged tree from six lenses (48 findings, 42 confirmed, fixed in
@@ -360,7 +409,7 @@
   Require **CI passed** on `Testing` and
   `main`; do not merge, tag, publish, skip, or soften a red/pending/cancelled lane.
 - **Release identity and supervised updates:** the top-right badge always reads
-  `vX.Y.Z · Testing|Stable` (`v0.2.1 · Testing` for this source build); its popover
+  `vX.Y.Z · Testing|Stable` (`v0.2.2 · Testing` for this source build); its popover
   reconciles build-time Console and public backend build-info. Any known version/channel/SHA mismatch downgrades to Testing. Local demo auto-
   derives Stable only on literal `main`; Docker release builds must stamp channel/SHA/date.
   The reference standalone PostgreSQL Compose deployment can install a compatible,
@@ -641,7 +690,7 @@ can never override.
 cd backend
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt        # greenlet is pinned, so a fresh install is green
-python -m pytest -q                         # latest recorded full run: 17,510 passed, 32 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
+python -m pytest -q                         # latest recorded full run: 19,031 passed, 42 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
 ```
 
 ### WebUI build + tests + lint
@@ -650,7 +699,7 @@ cd webui
 npm ci
 npm run check:types # hard-fail API drift in CI with TLSOC_REQUIRE_TYPEGEN=1
 npm run gates       # tokens, contrast, CVD, and raw-style regression guards
-npm run test:strict # latest recorded full run: 11,881 passed, 22 skipped / 969 files; CI-parity quiet-output gate
+npm run test:strict # latest recorded full run: 13,049 passed, 1 skipped / 1,084 files with the stamped build in place; CI-parity quiet-output gate
 npm run lint -- --max-warnings=0
 npm run build      # version-matched MkDocs Help Center + tsc --noEmit + Vite
 npm run docs:check # verify the generated docs artifact matches VERSION
@@ -700,7 +749,7 @@ backend/app/
                    /account/me, /demo/*, /proposals, /settings/schema, `/chat`, and
                    per-user `/chat/conversations` list/detail/rename/delete).
                    api/deps.py =
-                   auth/RBAC gates (+ custom-role union). **56 feature routers total**,
+                   auth/RBAC gates (+ custom-role union). **57 feature routers total**,
                    ALL auto-discovered at boot
                    (`main.py::discover_feature_routers()` walks `app.api.routes_*`, needs
                    only a top-level `router: APIRouter` — no manual registration):
@@ -766,7 +815,9 @@ backend/app/
                    routes_investigator_logs (a case's investigation reads and the log
                    access comparison), routes_hunts (the daily event review's 21 routes
                    under /api/hunts) and routes_health (the Health page's runtime reading
-                   and support summary).
+                   and support summary); Round 21 added routes_runbook_selection (what each
+                   way of choosing a runbook picks, on a case and on the recent cases, and
+                   the trials a change of method ends).
                    Direct reset mutation also returns 410;
                    canonical tiered reset is a Job.
   auth/            passwords (PBKDF2) · tokens (stdlib HS256 JWT, sid/tv claims) · service ·
@@ -1315,6 +1366,7 @@ hunting/query builder, case linking/merge, and an integrations marketplace.
 | Round 13 chat design + as built (starters, follow-ups, titles) | `docs/research/2026-10-round13/SPEC-chat.md` §10 |
 | Round 14 design + as built (dashboards library, audit log, rule sheet, Runbooks, console grammar) | `docs/research/2026-10-round14/SPEC.md` §11 |
 | Round 19 specs + as built (events routing, Logs explorer, sources, runbook trials, UI) and the hunting plan | `docs/research/2026-12-round19/` (each package's `SPEC.md`; the critiques and `HANDOFF-part2.md` of all but ui-foundations; `ui/AS-BUILT.md`; the measurement notes of events, events-routing, sources and ui; `hunting/PLAN.md`) |
+| Round 21 notes, specs + as built (runbook selection, trial runbooks in Start runbook, key guides, presets and marks, loading and fact grammar, guided tours, the fork review's fixes, the integration) | `docs/research/2026-12-round21/` (its `README.md` indexes the seven research notes, `PLAN.md`, `SIGNOFF.md`, `WAVE1.md` to `WAVE3.md`, `W3FIX.md`, `INT.md`, `ENTRY-LEDGER.md` and each package folder with its `SPEC.md`, `CRITIQUE.md`, `AS-BUILT.md` and measurement scripts) |
 | Round 20 specs + as built (investigator log access, threat hunting and the daily event review, the chat page, Health, release) | `docs/research/2026-12-round20/` (each package's `SPEC.md` and `CRITIQUE.md`; the hand-offs of logs, hunt, chatui and health; `chatui/AS-BUILT.md`, `health/AS-BUILT.md`, `rel/AS-BUILT.md`; the measurement notes of logs, hunt and health) |
 | Audit findings + dispositions | `docs/research/2026-06-round2/ROUND2_AUDIT.md` · `docs/research/2026-07-round5/AUDIT_FINDINGS.md` |
 | What's next | `ROADMAP.md` · `ROUND2_BEST_OF_BEST.md` |

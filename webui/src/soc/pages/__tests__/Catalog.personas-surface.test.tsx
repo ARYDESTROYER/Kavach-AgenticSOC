@@ -59,6 +59,22 @@ describe('Agent personas page', () => {
     expect(container.textContent).not.toMatch(/playbook/i);
   });
 
+  it('draws the persona mark bare on the title line and badges without icons (Round 21 UIG2-D19)', async () => {
+    const { container } = renderPage();
+    const personaSummary = (await screen.findByText('Identity & access')).closest('summary') as HTMLElement;
+    const mark = personaSummary.querySelector('[data-persona-mark]') as SVGElement;
+    expect(mark).not.toBeNull();
+    expect(mark.getAttribute('class')).toMatch(/text-muted-foreground/);
+    // No bordered icon chip around the mark.
+    expect(mark.parentElement).toBe(personaSummary);
+    expect(personaSummary.querySelector('.rounded-md.border')).toBeNull();
+    fireEvent.click(personaSummary);
+    const tools = screen.getByRole('list', { name: 'Focus tools' });
+    expect(tools.querySelector('svg')).toBeNull();
+    expect(screen.getByRole('list', { name: 'Routing terms' }).querySelector('svg')).toBeNull();
+    expect(container.querySelector('[data-persona]')).not.toBeNull();
+  });
+
   it('says when the roster is off', async () => {
     mocks.getPersonas.mockResolvedValue({ enabled: false, personas: [] });
     renderPage();

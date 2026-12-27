@@ -60,7 +60,7 @@ import { PageHeader } from '@/soc/components/PageHeader';
 import { useAnnouncer } from '@/soc/components/announcer';
 import { useAuth } from '@/soc/auth';
 import { useNavigateOptional } from '@/soc/router';
-import { LoadingState, PANEL_PADDING_X, Panel } from '@/design-system';
+import { PANEL_PADDING_X, Panel } from '@/design-system';
 import { deleteReport, getReport, listConversations, listReports, patchReport } from '../chat-api';
 import { displayText } from '../stream-events';
 import { formatUtc } from '../blocks/format';
@@ -73,6 +73,7 @@ import { useReportExport } from './useReportExport';
 import type { ReportExportFormat } from './export/formats';
 import { SCREEN_DOC_ID, screenPrintCss } from './print-fallback';
 import { CHAT_FIELD_TEXT } from '../field-text';
+import { PageBodyFrame } from '@/soc/components/PageBodyFrame';
 
 const MENU_TRIGGER = cn(
   'inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -352,7 +353,7 @@ function ReportDocumentView({ reportId, onBack }: { reportId: string; onBack: ()
     return (
       <PageContainer variant="wide">
         <PageHeader title="Report" back={BACK_TO_LIBRARY} />
-        <LoadingState label="Loading report" layout="page" />
+        <PageBodyFrame page="reports" label="Loading the report" panels={['list']} rows={10} />
       </PageContainer>
     );
   }
@@ -755,6 +756,8 @@ function ReportList({ onOpen }: { onOpen: (id: string) => void }) {
             ariaLabel="Reports"
             loading={rows === null}
             loadingRows={5}
+            loadingPage="reports"
+            loadingPrimary
             // The whole row opens the report by pointer; the title button in the row is
             // its named keyboard action, so no second "Open" button is added.
             onRowClick={(r) => onOpen(r.id)}

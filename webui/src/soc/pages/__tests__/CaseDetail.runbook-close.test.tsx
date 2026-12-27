@@ -13,7 +13,7 @@
  *     replays it, and Other tasks takes focus.
  */
 import type * as React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -81,6 +81,7 @@ import { RouterProvider } from '../../router';
 import { TooltipProvider } from '@/ui/tooltip';
 import { CaseDetail } from '../CaseDetail';
 import { makeData } from '@/soc/runbooks/run/__tests__/fixtures';
+import { layerReady } from '@/test/radix-layer';
 
 function renderCase(presentation?: 'embedded') {
   return render(
@@ -103,6 +104,15 @@ async function openClose(): Promise<HTMLElement> {
 }
 
 const REASON_LABEL = /Why are you closing with required steps open\?/;
+
+// I35: the case's runbook panel, screenshots and close screenshots are lazy chunks. Load them once
+// before the file, so a case's first render never waits on a cold chunk that finishes loading after
+// the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/pages/casedetail/RunbookPanel');
+  await import('@/soc/pages/casedetail/files/CaseFiles');
+  await import('@/soc/pages/casedetail/files/CloseScreenshots');
+});
 
 describe('CaseDetail: close with required runbook steps open', () => {
   beforeEach(() => {
@@ -183,7 +193,9 @@ describe('CaseDetail: requests to land in the Runbook tab', () => {
     act(() => takeAction.focus());
     await user.keyboard('{Enter}');
     await user.click(await screen.findByRole('menuitem', { name: 'Start runbook' }));
-    expect(await screen.findByTestId('start-runbook-dialog', undefined, { timeout: 5000 })).toBeInTheDocument();
+    // I52: the dialog is a lazy chunk that draws outside act, so Escape waits until it is the top
+    // layer.
+    await layerReady(await screen.findByTestId('start-runbook-dialog', undefined, { timeout: 5000 }));
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('start-runbook-dialog')).toBeNull());
 

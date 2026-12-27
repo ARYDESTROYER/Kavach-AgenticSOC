@@ -58,7 +58,6 @@ import {
   User,
   AlertCircle,
   ExternalLink,
-  Loader2,
   UserPlus,
   KeyRound,
   IdCard,
@@ -1026,7 +1025,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
         ? 'login-step-back'
         : undefined;
   const ssoOffered = mode === 'signin' && signinStep === 'identity' && ssoProviders.length > 0;
-  const busySpinner = busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null;
+  const busySpinner = busy ? <LoadingGlyph size="xs" /> : null;
   const CodeStep = codeStepUi?.CodeStep;
 
   // Legacy split / centered / full preferences remain readable and round-trip through
@@ -1182,7 +1181,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
                         </div>
                       </div>
                       <Button type="submit" className={ACTION_BUTTON} disabled={!canSubmitSetup}>
-                        {busy ? <Loader2 className="animate-spin" aria-hidden /> : <UserPlus aria-hidden />}
+                        {busy ? <LoadingGlyph size="xs" /> : <UserPlus aria-hidden />}
                         {busy ? 'Creating…' : 'Create admin & sign in'}
                       </Button>
                     </form>
@@ -1386,7 +1385,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
                               disabled={Boolean(ssoBusy)}
                             >
                               {ssoBusy === p.id ? (
-                                <Loader2 className="animate-spin" aria-hidden />
+                                <LoadingGlyph size="xs" />
                               ) : (
                                 <SsoBrandIcon type={p.type} />
                               )}
@@ -1511,7 +1510,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
                         <FieldError message={error} />
                       </div>
                       <Button type="submit" className={ACTION_BUTTON} disabled={busy}>
-                        {busy ? <Loader2 className="animate-spin" aria-hidden /> : <KeyRound aria-hidden />}
+                        {busy ? <LoadingGlyph size="xs" /> : <KeyRound aria-hidden />}
                         {busy ? 'Updating…' : 'Set password & continue'}
                       </Button>
                     </form>

@@ -1,9 +1,10 @@
+import { CATEGORY_MARK_CATALOG } from './assets/category-marks';
 import { SOURCE_MARK_CATALOG } from './assets/source-marks';
 
 /**
  * JSON-safe contract for tooling that needs to discover the Console's reusable
  * visual primitives. It is source metadata only: there is deliberately no running
- * MCP server or network transport in version 0.2.1.
+ * MCP server or network transport in version 0.2.2.
  */
 export const DESIGN_SYSTEM_CATALOG = {
   schemaVersion: '1.0.0',
@@ -33,17 +34,48 @@ export const DESIGN_SYSTEM_CATALOG = {
       id: 'feedback.loading-state',
       module: '@/design-system/loading',
       exportName: 'LoadingState',
-      purpose: 'Centered blocking load for a page, panel, or empty table',
-      variants: ['page', 'panel', 'table', 'inline'],
-      accessibility: ['role=status', 'aria-busy=true', 'visible label', 'reduced-motion safe'],
+      purpose: 'One blocking load for a region: a frame that draws at once, and one ring with its label that waits 200 ms',
+      variants: [
+        'page (the route fallback and the boot only)',
+        'panel',
+        'table',
+        'inline',
+        'presence ring',
+        'presence frame',
+        'reveal',
+        'startedAt',
+      ],
+      accessibility: [
+        'the status element is role=status with one label',
+        'the box and frames are static',
+        'reduced-motion safe',
+      ],
     },
     {
       id: 'feedback.loading-glyph',
       module: '@/design-system/loading',
       exportName: 'LoadingGlyph',
-      purpose: 'Single Fluent/Material-style indeterminate progress ring used inside LoadingState',
-      variants: ['sm', 'md', 'lg'],
+      purpose:
+        'Single Fluent/Material-style indeterminate progress ring: the ring inside LoadingState, the button and inline wait (xs), and a running job glyph (data-live-marker)',
+      variants: ['xs', 'sm', 'md', 'lg'],
       accessibility: ['decorative inside a named LoadingState', 'static partial arc under reduced motion'],
+    },
+    {
+      id: 'feedback.route-fallback',
+      module: '@/soc/components/PageSkeleton',
+      exportName: 'PageSkeleton',
+      purpose: "The route fallback: today's page outline chosen by page id in CSS, one ring in the main region",
+      variants: ['the outlines list, strip, workspace and settings (theme.css, keyed by data-route-fallback)', 'noun'],
+      accessibility: ['one status', 'frame parts aria-hidden', 'reduced-motion safe'],
+    },
+    {
+      id: 'feedback.region-loading-state',
+      module: '@/soc/components/RegionLoadingState',
+      exportName: 'RegionLoadingState',
+      purpose:
+        "A region of a page waiting for its first load: it shares the page's wait and takes the ring in turn (also useLoadingTurn)",
+      variants: ['primary', 'every LoadingState layout and shape'],
+      accessibility: ['one status a view', 'the other regions are aria-hidden frames'],
     },
     {
       id: 'feedback.loading-bar',
@@ -58,25 +90,37 @@ export const DESIGN_SYSTEM_CATALOG = {
       module: '@/soc/components/DelayedLoadingState',
       exportName: 'DelayedLoadingState',
       purpose:
-        'The shared LoadingState for a panel frame on a first load, invisible (geometry kept) for its first 200ms so a fast load never flashes a ring (Round 19)',
-      variants: ['delayMs (default 200)', 'every LoadingState layout and shape'],
-      accessibility: ['nothing drawn and nothing announced while invisible', 'then the LoadingState status and label', 'reduced-motion safe'],
+        'The shared LoadingState (the delay is the CSS reveal every LoadingState has since Round 21); kept for its callers',
+      variants: ['every LoadingState layout and shape'],
+      accessibility: ['the ring and its words unseen and unannounced for their first 200 ms', 'then the LoadingState status and label', 'reduced-motion safe'],
     },
     {
       id: 'feedback.loading-numeral',
       module: '@/soc/components/LoadingNumeral',
       exportName: 'LoadingNumeral',
-      purpose: "A KPI tile's numeral on a first load: a quiet bar the size of a numeral, with sub=\"Loading\" under it (Round 19)",
+      purpose: "A KPI tile's numeral on a first load: a static bar the size of a numeral, drawn by KpiTile loading (Round 21)",
       variants: ['a tile whose figure is being replaced keeps KpiTile pending instead'],
-      accessibility: ['decorative (aria-hidden): the Loading line is the words', 'no pulse under reduced motion'],
+      accessibility: ['decorative (aria-hidden): the strip says Loading figures once', 'static (no pulse)'],
     },
     {
       id: 'asset.source-mark',
       module: '@/design-system/source-mark',
       exportName: 'SourceMark',
-      purpose: 'Theme-adaptive vector identity for connector/source types',
+      purpose: 'Theme-adaptive vector identity for connector/source types: a category or transport drawing, never a vendor logo',
       variants: ['sourceType', 'decorative', 'label'],
       accessibility: ['role=img by default', 'decorative mode for adjacent labels'],
+    },
+    {
+      id: 'asset.category-mark',
+      module: '@/design-system/category-mark',
+      exportName: 'CategoryMark',
+      purpose: "A vendor preset's category drawing (firewall, endpoint, identity, cloud audit and six more), one per category, never a vendor logo (Round 21)",
+      variants: ['category', 'decorative', 'label'],
+      accessibility: [
+        'role=img by default',
+        'decorative mode for adjacent labels',
+        'a separate entry: imported from @/design-system/category-mark, never the barrel, and only from lazy chunks',
+      ],
     },
     {
       id: 'surface.material-bar',
@@ -268,6 +312,7 @@ export const DESIGN_SYSTEM_CATALOG = {
         'paginated (no pager for one page)',
         'TruncatedText',
         'the loading status reads its ariaLabel inside the sentence (inSentence: "Loading cases", a leading acronym kept, "Loading RBAC roles")',
+        'a first load draws loadingRows (default 6) frame rows from the displayed columns at the viewer density, with one ring over them; loadingPage and loadingPrimary join the page wait (Round 21)',
       ],
       accessibility: [
         'named table',
@@ -330,7 +375,8 @@ export const DESIGN_SYSTEM_CATALOG = {
       id: 'feedback.status-dot',
       module: '@/design-system/status-dot',
       exportName: 'StatusDot',
-      purpose: 'A status as a 6px dot and plain text; coloured only when it is not the healthy default',
+      purpose:
+        'A status as a 6px dot and plain text; coloured only when it is not the healthy default. Every system row state (a worker, a job, an LLM Batch, a proposal, a tuning rule) takes its words and tone from soc/components/system-states.ts (Round 21, UIG1), where a state in progress is neutral, except a running background job, which keeps the info tone (SIGNOFF S13)',
       variants: ['neutral (healthy default)', 'success', 'info', 'warning', 'critical', 'wrap (a long status wraps instead of truncating)'],
       accessibility: ['the text always states the status; the dot is decorative', 'readable in forced colours'],
     },
@@ -484,6 +530,60 @@ export const DESIGN_SYSTEM_CATALOG = {
       accessibility: ['the words always state the status; the glyph is decorative', 'a cut label keeps its words on hover', 'empty reads as the dash'],
     },
     {
+      id: 'feedback.outcome-word',
+      module: '@/soc/components/fact-words',
+      exportName: 'OutcomeWord',
+      purpose:
+        "A case's outcome of record as the actor glyph and words (Round 21, UIG1): a person, the AI or not recorded, in the outcome's axis colour, never a chip; OutcomeGlyph and outcomeTone are shared with the case header's phone word",
+      variants: ['compact (a cell or row: the short label, the whole outcome in its title)', 'full (a record header or the hover card)', 'showProvenance (the Analyst tag after a person\'s outcome)', 'size=sm', 'size=md'],
+      accessibility: [
+        'the words carry the outcome; the glyph is decorative',
+        'the actor glyph never repeats a severity glyph, so the outcome and the severity read apart without colour',
+        'the compact form reads the whole outcome to assistive technology',
+        'renders nothing while the outcome is pending',
+      ],
+    },
+    {
+      id: 'feedback.disposition-word',
+      module: '@/soc/components/fact-words',
+      exportName: 'DispositionWord',
+      purpose: "A disposition nobody has classified yet (the Cases Outcome column): the value's own glyph and words in its axis colour, with no chip",
+      variants: ['size=sm', 'size=md'],
+      accessibility: ['the words carry the value; the glyph is decorative', 'empty or none reads Undetermined, muted', 'where the value came from stays in its cell note'],
+    },
+    {
+      id: 'feedback.ai-verdict-word',
+      module: '@/soc/components/fact-words',
+      exportName: 'AiVerdictWord',
+      purpose: 'The AI verdict as the AI glyph and words, with its confidence: visibly a machine recommendation, never drawn like a person\'s outcome',
+      variants: ['labelled (the "AI verdict" label, default)', 'previous (the verdict an AI run under way will replace, muted)', 'labelClassName', 'wordsClassName', 'size=sm', 'size=md'],
+      accessibility: ['a hidden label stays read to assistive technology', 'no verdict reads Not yet assessed', 'its title says a person or the deterministic policy decides'],
+    },
+    {
+      id: 'feedback.risk-figure',
+      module: '@/soc/components/fact-words',
+      exportName: 'RiskFigure',
+      purpose: 'A risk score as a tabular figure with its band word ("Risk 21 Low"), by the one rounding rule the risk explainer uses',
+      variants: ['label (default "Risk"; null under a column headed Risk)', 'bandWord', 'bandClassName (a narrow header may hide the band word)', 'size=sm', 'size=md'],
+      accessibility: ['the visible text is the accessible text', 'a missing score reads "Risk not scored"', 'the band is a word, never colour alone'],
+    },
+    {
+      id: 'feedback.confidence-figure',
+      module: '@/soc/components/fact-words',
+      exportName: 'ConfidenceFigure',
+      purpose: 'The AI confidence as a plain foreground figure ("55%"), with no colour: the product defines no confidence bands',
+      variants: ['suffix (muted words after the figure, " confidence")'],
+      accessibility: ['a missing value reads "Confidence not recorded"', 'forwards its ref, so a tooltip trigger can take it directly'],
+    },
+    {
+      id: 'feedback.urgency-word',
+      module: '@/soc/components/fact-words',
+      exportName: 'UrgencyWord',
+      purpose: "How urgent an open case is, read like severity: the band glyph and the word in the band's text colour (the derivation of caseUrgency)",
+      variants: ['band (the server\'s advisory band, shown while the case is open)', 'size=sm', 'size=md'],
+      accessibility: ['the word carries the urgency; the glyph is decorative', 'a closed case reads the dash'],
+    },
+    {
       id: 'feedback.log-level',
       module: '@/soc/components/logs/LogLevelBadge',
       exportName: 'LogLevelBadge',
@@ -503,7 +603,7 @@ export const DESIGN_SYSTEM_CATALOG = {
       id: 'control.refresh-button',
       module: '@/soc/components/RefreshButton',
       exportName: 'RefreshButton',
-      purpose: 'The one manual refresh and the one refresh spinner',
+      purpose: 'The one manual refresh and the one refresh spinner, turning only after its own press (Round 21)',
       variants: ['display=label (glyph and word)', 'display=icon (the page header icon button)', 'refreshing'],
       accessibility: [
         'aria-busy while loading',
@@ -586,10 +686,12 @@ export const DESIGN_SYSTEM_CATALOG = {
     },
   ],
   assets: SOURCE_MARK_CATALOG,
+  /** Round 21 (SRC 7.4): the preset category marks, apart from the source marks. */
+  categoryAssets: CATEGORY_MARK_CATALOG,
   futureAgentInterface: {
     catalogExport: 'DESIGN_SYSTEM_CATALOG',
     transport: 'none',
-    note: 'This serialisable catalog can back a future MCP resource/tool, but version 0.2.1 ships no MCP server.',
+    note: 'This serialisable catalog can back a future MCP resource/tool, but version 0.2.2 ships no MCP server.',
   },
 } as const;
 

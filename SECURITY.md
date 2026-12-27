@@ -345,7 +345,9 @@ IPinfo, OTX, Pulsedive, Spur, XForce, URLScan, HIBP, ProjectHoneypot, RDAP,
 URLhaus, ThreatFox, and MalwareBazaar. Every call is Redis-cached to protect
 free-tier limits and reduce egress (non-negotiable #8). Each provider is
 independently toggleable; several **keyless** ones (Shodan InternetDB, IPinfo,
-the abuse.ch trio, RDAP) default ON, the rest are opt-in per-key. GeoIP already
+RDAP) default ON, the rest are opt-in per-key. The abuse.ch trio (URLhaus,
+ThreatFox, MalwareBazaar) defaults ON and runs once its free abuse.ch Auth-Key is
+set; until then it sends nothing. GeoIP already
 present in the event is read as-is (no egress).
 
 **Running fully local.** The single LLM gateway is the abstraction seam: a

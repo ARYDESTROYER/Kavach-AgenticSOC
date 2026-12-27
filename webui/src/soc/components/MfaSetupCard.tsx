@@ -63,10 +63,10 @@ import {
   Copy,
   Check,
   Download,
-  Loader2,
   KeyRound,
   AlertCircle,
 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { api, ApiError } from '@/lib/api';
 import { copyText } from '@/lib/clipboard';
 import { downloadBlob } from '@/lib/download-blob';
@@ -467,7 +467,7 @@ export function MfaSetupCard({
                   aria-disabled={busy || undefined}
                   className={BUSY_INERT}
                 >
-                  {busy ? <Loader2 className="animate-spin" aria-hidden /> : <ShieldOff aria-hidden />}
+                  {busy ? <LoadingGlyph size="xs" /> : <ShieldOff aria-hidden />}
                   Turn off two-factor
                 </Button>
                 <Button type="button" variant="ghost" size="sm" onClick={cancel} disabled={busy}>
@@ -497,13 +497,13 @@ export function MfaSetupCard({
               ref={hostStarted ? focusOnMount : undefined}
               className="flex items-center gap-2 rounded-sm text-sm text-muted-foreground focus-visible:outline-none"
             >
-              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />
+              <LoadingGlyph size="xs" />
               Preparing your authenticator setup…
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
               <Button ref={retryRef} size="sm" onClick={begin} disabled={busy}>
-                {busy ? <Loader2 className="animate-spin" aria-hidden /> : <ShieldCheck aria-hidden />}
+                {busy ? <LoadingGlyph size="xs" /> : <ShieldCheck aria-hidden />}
                 {pendingToken || hostStarted ? 'Try again' : 'Turn on two-factor'}
               </Button>
               {hostStarted ? (
@@ -660,7 +660,7 @@ export function MfaSetupCard({
                   aria-disabled={busy || undefined}
                   className={cn(BUSY_INERT, pendingToken && '!mt-4 h-12 w-full')}
                 >
-                  {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}
+                  {busy ? <LoadingGlyph size="xs" /> : <Check aria-hidden />}
                   {/* In the login-phase mandated mode a successful confirm IS the login. */}
                   {pendingToken ? 'Verify and sign in' : 'Verify and turn on'}
                 </Button>

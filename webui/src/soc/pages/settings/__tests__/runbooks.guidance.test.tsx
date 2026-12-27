@@ -5,7 +5,7 @@
  * server's (`GET /api/runbooks?guidance_budget=`), asked once the value settles, and shown
  * only to a viewer who may read the library.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
@@ -14,7 +14,11 @@ const mocks = vi.hoisted(() => ({
   auth: null as null | { hasPermission: (resource: string, action: string) => boolean },
 }));
 
-vi.mock('@/lib/api-runbooks', () => ({ listRunbookLibrary: mocks.listRunbookLibrary }));
+vi.mock('@/lib/api-runbooks', () => ({
+  listRunbookLibrary: mocks.listRunbookLibrary,
+  // Round 21 (R21-RBS): the selection cards ask which methods this release offers.
+  getRunbookSelectionTrialsAffected: () => Promise.reject(new Error('not asked here')),
+}));
 
 vi.mock('@/soc/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/soc/auth')>();
@@ -56,6 +60,15 @@ function library(count: number, budget: number) {
   };
 }
 
+/**
+ * I35: how a runbook is chosen is its own lazy chunk (loaded before the file). A case that renders
+ * the section lets it draw inside the case's own act, so it never lands after the case has ended.
+ */
+async function selectionDrawn() {
+  await act(async () => {});
+  expect(document.querySelector('[data-selection-frame]')).toBeNull();
+}
+
 async function settle() {
   await act(async () => {
     vi.advanceTimersByTime(GUIDANCE_COUNT_DEBOUNCE_MS);
@@ -64,6 +77,12 @@ async function settle() {
     await Promise.resolve();
   });
 }
+
+// I35: how a runbook is chosen is a lazy chunk. Load it once before the file, so a case's first
+// render never waits on a cold chunk that finishes loading after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/pages/settings/runbooks-selection');
+});
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -88,8 +107,9 @@ describe('the investigator guidance limit', () => {
     expect(runbooksConfig({ runbooks: { investigator_guidance_max_chars: true } } as never).investigator_guidance_max_chars).toBe(6_000);
   });
 
-  it('shows the field under the guidance switch, at the stored value, and clamps what is typed', () => {
+  it('shows the field under the guidance switch, at the stored value, and clamps what is typed', async () => {
     const { lastPatch } = renderSection({ investigator_guidance_max_chars: 9_000, future_key: 'kept' });
+    await selectionDrawn();
     const field = screen.getByLabelText('Investigator guidance limit') as HTMLInputElement;
     expect(field.value.replace(/\D/g, '')).toBe('9000');
     expect(field).toHaveAccessibleDescription(expect.stringContaining('from 3,000 to 30,000 characters'));
@@ -105,8 +125,9 @@ describe('the investigator guidance limit', () => {
     expect(lastPatch().investigator_guidance_max_chars).toBe(30_000);
   });
 
-  it('stores only a whole number, as the server accepts', () => {
+  it('stores only a whole number, as the server accepts', async () => {
     const { lastPatch } = renderSection();
+    await selectionDrawn();
     const field = screen.getByLabelText('Investigator guidance limit') as HTMLInputElement;
     for (const [typed, stored] of [['4500.5', 4_501], ['4500.4', 4_500], ['29999.9', 30_000]] as const) {
       fireEvent.focus(field);
@@ -117,8 +138,9 @@ describe('the investigator guidance limit', () => {
     }
   });
 
-  it('is disabled with the guidance switch off, and with Runbooks off', () => {
+  it('is disabled with the guidance switch off, and with Runbooks off', async () => {
     const { unmount } = renderSection({ investigator_guidance: false });
+    await selectionDrawn();
     expect(screen.getByLabelText('Investigator guidance limit')).toBeDisabled();
     unmount();
     renderSection({ enabled: false });

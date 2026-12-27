@@ -42,6 +42,7 @@ from ..models import (
     DASHBOARDS_HIDDEN_PREF_KEY,
     DISMISSED_INTROS_PREF_KEY,
     MAX_CHAT_PROMPTS,
+    TOURS_SEEN_PREF_KEY,
     WHATS_NEW_SEEN_PREF_KEY,
     ChatPrompt,
     ColumnState,
@@ -98,15 +99,20 @@ async def branding_put(
 # cascade resolver merges ORG ← USER. ALL terminology/view text is plain DATA
 # rendered by the UI (#9) — never markup, never an LLM prompt input.
 # --------------------------------------------------------------------------- #
-def _prefs_user_id(request: Request, state: AppState) -> str | None:
+def prefs_bucket_id(request: Request, state: AppState) -> str | None:
     """The bucket key for the caller's personal prefs: their username when auth is
     on + a session is present, else None → the store's shared ``default`` bucket
-    (so the no-auth profile still has real, persisted personal prefs)."""
+    (so the no-auth profile still has real, persisted personal prefs). Public since
+    Round 21 (TOUR): the first setup completion stamps the tour offer on this bucket."""
     auth = getattr(state, "auth", None)
     if auth is None or not auth.is_enabled:
         return None
     principal = current_user(request)
     return principal.username if principal else None
+
+
+#: The name this module used before Round 21; kept so callers and tests keep working.
+_prefs_user_id = prefs_bucket_id
 
 
 class UserPrefsPatchBody(BaseModel):
@@ -231,8 +237,11 @@ async def prefs_user_put(
 #: Round 14 Dashboards library (Hide, Unhide) and notices (dismissed intros). Round 16
 #: (SPEC D7): the What's new acknowledgement (``whats_new_seen``) is audited the same
 #: way, one row per person per update; the personal switch ``whats_new_auto`` is not.
+#: Round 21 (TOUR-D4, D17): finishing a guided tour (``tours_seen``) is audited the same
+#: way; the tour offer (``tours_offer``) and its switch (``tours_auto``) are not.
 _AUDITED_MISC_KEYS: tuple[str, ...] = (
     DASHBOARDS_HIDDEN_PREF_KEY, DISMISSED_INTROS_PREF_KEY, WHATS_NEW_SEEN_PREF_KEY,
+    TOURS_SEEN_PREF_KEY,
 )
 
 

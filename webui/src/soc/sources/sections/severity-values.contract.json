@@ -1,0 +1,482 @@
+{
+  "$comment": "Round 21 rulings I18, I32 and I33: when a source holds usable severity values. Each case is one key and value (or a whole severity_value_map), whether the server finds a usable map in it, and the map it reads (null when none), in the order the server keeps it. Read by backend/tests/test_severity_value_map_contract.py against clean_severity_value_map and the I12 reading, which pins that order, and by the Console's severityValueMap test, so the two rules cannot drift. Numeral key order is not pinned on the Console side (I32): a parsed JSON object lists keys that read as integers first, whatever their place in the text, so the Console cannot know the stored order of such keys, and its test compares them without their place. Whether a map is usable, held or saved with both never depends on that order, and no case mixes such a key with others where its place changes the answer (more than 32 entries, or two keys that read alike once stripped); a save refuses both, so only an earlier build or a direct config write can store such a map. A JSON integer too large for a float reads as unusable on both sides (I33): the server refuses it before converting it, and the Console reads it as Infinity.",
+  "cases": [
+    {
+      "name": "a numeral key",
+      "key": "1",
+      "value": 50,
+      "usable": true,
+      "cleaned": {
+        "1": 50
+      }
+    },
+    {
+      "name": "the wildcard",
+      "key": "*",
+      "value": 10,
+      "usable": true,
+      "cleaned": {
+        "*": 10
+      }
+    },
+    {
+      "name": "a key is read lower-cased",
+      "key": "High",
+      "value": 50,
+      "usable": true,
+      "cleaned": {
+        "high": 50
+      }
+    },
+    {
+      "name": "a key is stripped first",
+      "key": "  Medium\t",
+      "value": 30,
+      "usable": true,
+      "cleaned": {
+        "medium": 30
+      }
+    },
+    {
+      "name": "a trailing newline is stripped",
+      "key": "high\n",
+      "value": 50,
+      "usable": true,
+      "cleaned": {
+        "high": 50
+      }
+    },
+    {
+      "name": "a hyphenated word",
+      "key": "very-high",
+      "value": 75,
+      "usable": true,
+      "cleaned": {
+        "very-high": 75
+      }
+    },
+    {
+      "name": "every allowed character",
+      "key": "a.b_c-9",
+      "value": 10,
+      "usable": true,
+      "cleaned": {
+        "a.b_c-9": 10
+      }
+    },
+    {
+      "name": "a key with a space and a mark",
+      "key": "bad key!",
+      "value": 50,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "two words",
+      "key": "two words",
+      "value": 30,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "an empty key",
+      "key": "",
+      "value": 50,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "a key of spaces only",
+      "key": "   ",
+      "value": 50,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "a key of 32 characters",
+      "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "value": 10,
+      "usable": true,
+      "cleaned": {
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": 10
+      }
+    },
+    {
+      "name": "a key of 33 characters",
+      "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "value": 10,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "two wildcards",
+      "key": "**",
+      "value": 10,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "a wildcard with a letter",
+      "key": "*x",
+      "value": 10,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "a letter outside ASCII",
+      "key": "\u00e9",
+      "value": 10,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "the Kelvin sign lower-cases to k",
+      "key": "\u212a",
+      "value": 10,
+      "usable": true,
+      "cleaned": {
+        "k": 10
+      }
+    },
+    {
+      "name": "no-break spaces are stripped",
+      "key": "\u00a0high\u00a0",
+      "value": 10,
+      "usable": true,
+      "cleaned": {
+        "high": 10
+      }
+    },
+    {
+      "name": "an information separator is whitespace to the server",
+      "key": "\u001chigh",
+      "value": 10,
+      "usable": true,
+      "cleaned": {
+        "high": 10
+      }
+    },
+    {
+      "name": "a next line character is whitespace to the server",
+      "key": "high\u0085",
+      "value": 10,
+      "usable": true,
+      "cleaned": {
+        "high": 10
+      }
+    },
+    {
+      "name": "a byte order mark is not whitespace to the server",
+      "key": "\ufeffhigh",
+      "value": 10,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "the lowest value",
+      "key": "x",
+      "value": 0,
+      "usable": true,
+      "cleaned": {
+        "x": 0
+      }
+    },
+    {
+      "name": "the highest value",
+      "key": "x",
+      "value": 1000,
+      "usable": true,
+      "cleaned": {
+        "x": 1000
+      }
+    },
+    {
+      "name": "a fraction",
+      "key": "x",
+      "value": 0.5,
+      "usable": true,
+      "cleaned": {
+        "x": 0.5
+      }
+    },
+    {
+      "name": "a value over 1000",
+      "key": "x",
+      "value": 1000.5,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "a negative value",
+      "key": "x",
+      "value": -1,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "an integer too large for a float",
+      "key": "x",
+      "value": 1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "true is not a number",
+      "key": "x",
+      "value": true,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "false is not a number",
+      "key": "x",
+      "value": false,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "a numeral in a string",
+      "key": "x",
+      "value": "50",
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "a null value",
+      "key": "x",
+      "value": null,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "a list value",
+      "key": "x",
+      "value": [
+        50
+      ],
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "an object value",
+      "key": "x",
+      "value": {
+        "a": 1
+      },
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "an empty map",
+      "map": {},
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "no map",
+      "map": null,
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "a map written as text",
+      "map": "high=50",
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "a map written as a list",
+      "map": [
+        [
+          "1",
+          50
+        ]
+      ],
+      "usable": false,
+      "cleaned": null
+    },
+    {
+      "name": "only the usable entries are kept",
+      "map": {
+        "1": 50,
+        "bad key!": 70,
+        "2": true,
+        "3": "30"
+      },
+      "usable": true,
+      "cleaned": {
+        "1": 50
+      }
+    },
+    {
+      "name": "two keys that read alike: the later value wins",
+      "map": {
+        "High": 50,
+        "high": 30
+      },
+      "usable": true,
+      "cleaned": {
+        "high": 30
+      }
+    },
+    {
+      "name": "a numeral key after a word key",
+      "map": {
+        "high": 50,
+        "1": 30
+      },
+      "usable": true,
+      "cleaned": {
+        "high": 50,
+        "1": 30
+      }
+    },
+    {
+      "name": "at most 32 entries are kept",
+      "map": {
+        "k01": 10,
+        "k02": 10,
+        "k03": 10,
+        "k04": 10,
+        "k05": 10,
+        "k06": 10,
+        "k07": 10,
+        "k08": 10,
+        "k09": 10,
+        "k10": 10,
+        "k11": 10,
+        "k12": 10,
+        "k13": 10,
+        "k14": 10,
+        "k15": 10,
+        "k16": 10,
+        "k17": 10,
+        "k18": 10,
+        "k19": 10,
+        "k20": 10,
+        "k21": 10,
+        "k22": 10,
+        "k23": 10,
+        "k24": 10,
+        "k25": 10,
+        "k26": 10,
+        "k27": 10,
+        "k28": 10,
+        "k29": 10,
+        "k30": 10,
+        "k31": 10,
+        "k32": 10,
+        "k33": 10
+      },
+      "usable": true,
+      "cleaned": {
+        "k01": 10,
+        "k02": 10,
+        "k03": 10,
+        "k04": 10,
+        "k05": 10,
+        "k06": 10,
+        "k07": 10,
+        "k08": 10,
+        "k09": 10,
+        "k10": 10,
+        "k11": 10,
+        "k12": 10,
+        "k13": 10,
+        "k14": 10,
+        "k15": 10,
+        "k16": 10,
+        "k17": 10,
+        "k18": 10,
+        "k19": 10,
+        "k20": 10,
+        "k21": 10,
+        "k22": 10,
+        "k23": 10,
+        "k24": 10,
+        "k25": 10,
+        "k26": 10,
+        "k27": 10,
+        "k28": 10,
+        "k29": 10,
+        "k30": 10,
+        "k31": 10,
+        "k32": 10
+      }
+    },
+    {
+      "name": "an unusable entry does not count towards 32",
+      "map": {
+        "bad!": 1,
+        "k01": 20,
+        "k02": 20,
+        "k03": 20,
+        "k04": 20,
+        "k05": 20,
+        "k06": 20,
+        "k07": 20,
+        "k08": 20,
+        "k09": 20,
+        "k10": 20,
+        "k11": 20,
+        "k12": 20,
+        "k13": 20,
+        "k14": 20,
+        "k15": 20,
+        "k16": 20,
+        "k17": 20,
+        "k18": 20,
+        "k19": 20,
+        "k20": 20,
+        "k21": 20,
+        "k22": 20,
+        "k23": 20,
+        "k24": 20,
+        "k25": 20,
+        "k26": 20,
+        "k27": 20,
+        "k28": 20,
+        "k29": 20,
+        "k30": 20,
+        "k31": 20,
+        "k32": 20,
+        "k33": 20
+      },
+      "usable": true,
+      "cleaned": {
+        "k01": 20,
+        "k02": 20,
+        "k03": 20,
+        "k04": 20,
+        "k05": 20,
+        "k06": 20,
+        "k07": 20,
+        "k08": 20,
+        "k09": 20,
+        "k10": 20,
+        "k11": 20,
+        "k12": 20,
+        "k13": 20,
+        "k14": 20,
+        "k15": 20,
+        "k16": 20,
+        "k17": 20,
+        "k18": 20,
+        "k19": 20,
+        "k20": 20,
+        "k21": 20,
+        "k22": 20,
+        "k23": 20,
+        "k24": 20,
+        "k25": 20,
+        "k26": 20,
+        "k27": 20,
+        "k28": 20,
+        "k29": 20,
+        "k30": 20,
+        "k31": 20,
+        "k32": 20
+      }
+    }
+  ]
+}

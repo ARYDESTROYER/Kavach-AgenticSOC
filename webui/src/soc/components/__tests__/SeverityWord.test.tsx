@@ -44,6 +44,17 @@ describe('SeverityWord', () => {
     expect(root.querySelector('svg')).toBeNull();
   });
 
+  it('a suffix joins the word, its colour and its title (Round 21, UIG1)', () => {
+    const { container } = render(<SeverityWord severity="critical" suffix="severity" />);
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.textContent).toBe('Critical severity');
+    expect(root).toHaveClass('text-critical-text');
+    const words = root.querySelector('[title]') as HTMLElement;
+    expect(words).toHaveAttribute('title', 'Critical severity');
+    expect(words).toHaveClass('truncate');
+    expect(words.textContent).toBe('Critical severity');
+  });
+
   it('draws the larger size on request', () => {
     const { container } = render(<SeverityWord severity="high" size="md" />);
     expect(container.firstElementChild).toHaveClass('text-sm');

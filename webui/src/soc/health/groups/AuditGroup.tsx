@@ -47,7 +47,7 @@ export function AuditGroup({ health, t, can, audit }: GroupProps & { audit: Audi
         help="The newest row this server saved."
         status={
           <RowValue>
-            {audit.last_write_at ? <TimeText value={audit.last_write_at} kind="event" /> : 'None since this server started'}
+            {audit.last_write_at ? <TimeText value={audit.last_write_at} kind="stamp" /> : 'None since this server started'}
           </RowValue>
         }
       />

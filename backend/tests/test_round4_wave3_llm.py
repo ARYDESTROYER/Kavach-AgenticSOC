@@ -839,7 +839,7 @@ async def test_submit_and_scheduler_poll_share_one_provider_submission_lease():
     immediate = asyncio.create_task(
         service.submit("anthropic", "claude-haiku-4-5-20251001", requests)
     )
-    await provider.entered.wait()
+    await asyncio.wait_for(provider.entered.wait(), timeout=10)
     visible = (await store.list_strict())[0]
     assert visible.provider_batch_id is None
     assert visible.submission_lease_token
@@ -972,7 +972,7 @@ async def test_provider_acceptance_is_durable_before_client_close_finishes():
     immediate = asyncio.create_task(
         service.submit("anthropic", "claude-haiku-4-5-20251001", requests)
     )
-    await provider.close_entered.wait()
+    await asyncio.wait_for(provider.close_entered.wait(), timeout=10)
     durable = (await store.list_strict())[0]
     assert durable.provider_batch_id == "remote-before-close"
     assert durable.submission_lease_token is None

@@ -3,32 +3,56 @@
  * connection or receiver fields (mapping keys and the pattern live in their own sections,
  * so a value never has two places, S12). For an Elasticsearch-family connector, "Where is
  * the data?": "Its own address" or "This deployment's Elasticsearch connection" (a blank
- * URL that uses the deployment's read side; it hides the URL and the key). "How to create
- * a read-only key" names the key `agentic-soc-read`. An HTTP receiver shows its address
- * with Copy once the source is saved.
+ * URL that uses the deployment's read side; it hides the URL and the key). An HTTP
+ * receiver shows its address with Copy once the source is saved.
+ *
+ * Round 21 (KGD): the key guides sit under the fields they are for (the Elasticsearch key
+ * guide names the one read-only request, with this source's patterns written in, KGD-D15);
+ * a field with a guide spans the grid (KGD-D16). A connector with no guide on any of its
+ * fields shows its setup text under **How to connect** at the end (KGD-D7), and one this
+ * backend cannot read yet says so at the top (KGD-D6).
  */
 import * as React from 'react';
-import { BookOpen, Copy } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { Callout } from '@/design-system/callout';
 import { copyText } from '@/lib/clipboard';
 import type { ConnectorManifest } from '@/lib/types';
+import {
+  cannotReadYet,
+  connectorHasGuide,
+  HowToConnect,
+  NOT_READ_YET_TITLE,
+  notReadYetText,
+  splitPatterns,
+  type GuidePatterns,
+} from '@/soc/key-guides';
 import { Button } from '@/ui/button';
 import { Label } from '@/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/ui/radio-group';
 
 import { connectionFields, manifestIsElasticFamily, type SourceDraft } from '../draft';
-import { FieldRow } from './fields';
+import { FieldRow, fieldSpansGrid } from './fields';
 import { SectionShell } from './SectionShell';
 
 const DEPLOYMENT_ONLY_KEYS = new Set(['es_url', 'es_api_key', 'es_ca_cert', 'es_verify_certs']);
 
-export const READ_ONLY_KEY_HELP = [
-  'Create an API key with read access to the log indices only, never the elastic superuser or kibana_system. In Kibana Dev Tools:',
-  'POST /_security/api_key',
-  '{ "name": "agentic-soc-read", "role_descriptors": { "agentic_soc_read": { "cluster": [], "indices": [ { "names": ["logs-*"], "privileges": ["read", "view_index_metadata"] } ] } } }',
-  'Paste the encoded key from the answer into the key field. Change "logs-*" to the patterns this source reads.',
-].join('\n');
+/**
+ * The index patterns this draft reads, for the Elasticsearch key guide (KGD SPEC 5.9.4):
+ * the feeds that are read (role not `ignore`); else, with no feeds, the source's pattern
+ * (the manifest default on a new source); else none. The guide checks each one before it
+ * writes it in.
+ */
+export function draftPatterns(draft: Pick<SourceDraft, 'feeds' | 'pattern'>): GuidePatterns | undefined {
+  if (draft.feeds.length) {
+    const read = draft.feeds.filter((feed) => feed.role !== 'ignore').map((feed) => feed.pattern.trim());
+    const values = [...new Set(read.filter(Boolean))];
+    return values.length ? { values, of: 'source' } : undefined;
+  }
+  const values = splitPatterns(draft.pattern).map((p) => p.trim()).filter(Boolean);
+  return values.length ? { values, of: 'source' } : undefined;
+}
 
 export interface ConnectionSectionProps {
   manifest: ConnectorManifest;
@@ -42,6 +66,8 @@ export interface ConnectionSectionProps {
   /** The saved source id of an HTTP receiver (its address is shown). */
   savedId?: string | null;
   readOnly?: boolean;
+  /** Problems with a field's value found outside it, by field key (shown under that field). */
+  fieldErrors?: Partial<Record<string, string>>;
 }
 
 export function ingestAddress(sourceId: string): string {
@@ -59,6 +85,7 @@ export function ConnectionSection({
   deploymentAvailable,
   savedId,
   readOnly,
+  fieldErrors,
 }: ConnectionSectionProps) {
   const elastic = manifestIsElasticFamily(manifest);
   const fields = connectionFields(manifest).filter((f) => !(draft.useDeployment && DEPLOYMENT_ONLY_KEYS.has(f.key)));
@@ -66,8 +93,14 @@ export function ConnectionSection({
   const setSecret = (key: string, v: string) => onChange({ ...draft, secrets: { ...draft.secrets, [key]: v } });
   const http = manifest.source_type === 'webhook' || manifest.source_type === 'hec';
   const ids = React.useId();
+  const patterns = draftPatterns(draft);
   return (
     <SectionShell id="connection" title="Connection">
+      {cannotReadYet(manifest) ? (
+        <Callout intent="warning" title={NOT_READ_YET_TITLE} data-testid="not-read-yet">
+          {notReadYetText(manifest)}
+        </Callout>
+      ) : null}
       {elastic && (deploymentAvailable || draft.useDeployment) ? (
         <div className="space-y-1.5">
           <p id={`${ids}-where`} className="text-sm font-medium text-foreground">
@@ -102,7 +135,11 @@ export function ConnectionSection({
       ) : null}
       <div className="grid gap-4 md:grid-cols-2">
         {fields.map((f) => (
-          <div key={f.key} className={f.type === 'textarea' ? 'md:col-span-2' : undefined}>
+          <div
+            key={f.key}
+            className={f.type === 'textarea' || fieldSpansGrid(manifest.source_type, f) ? 'md:col-span-2' : undefined}
+            data-field-key={f.key}
+          >
             <FieldRow
               field={f}
               idBase={`src-${manifest.source_type}${ids}`}
@@ -114,24 +151,16 @@ export function ConnectionSection({
               setConfig={setConfig}
               setSecret={setSecret}
               disabled={readOnly}
+              error={fieldErrors?.[f.key]}
+              sourceType={manifest.source_type}
+              patterns={patterns}
             />
           </div>
         ))}
       </div>
-      {elastic && !draft.useDeployment ? (
-        <details className="rounded-md border border-border bg-muted/30 px-3 py-2">
-          <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground">
-            <BookOpen className="size-4 text-muted-foreground" aria-hidden />
-            How to create a read-only key
-          </summary>
-          <pre className="mt-2 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-muted-foreground">
-            {READ_ONLY_KEY_HELP}
-          </pre>
-        </details>
-      ) : null}
       {http ? (
         savedId ? (
-          <div className="space-y-1">
+          <div className="space-y-1" data-testid="ingest-address">
             <p className="text-sm font-medium text-foreground">Address</p>
             <div className="flex flex-wrap items-center gap-2">
               <code className="break-all rounded bg-muted px-2 py-1 font-mono text-xs text-foreground">{ingestAddress(savedId)}</code>
@@ -153,6 +182,7 @@ export function ConnectionSection({
           <p className="text-xs text-muted-foreground">The address works once you save the source.</p>
         )
       ) : null}
+      {connectorHasGuide(manifest) ? null : <HowToConnect manifest={manifest} />}
     </SectionShell>
   );
 }

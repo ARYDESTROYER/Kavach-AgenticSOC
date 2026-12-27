@@ -53,6 +53,31 @@ peek at messages. **Preview parse** on the last step of the Add flow and on the
 source's **Test** tab shows how a pasted payload would be parsed and normalised, and
 suggests field mappings, without ingesting anything.
 
+## Records lists, notification keys and time
+
+Some services wrap many records in one message or file: AWS CloudTrail files hold
+`{"Records": [...]}`, and Azure diagnostic settings, Microsoft Entra ID and Microsoft
+Defender XDR send `{"records": [...]}` to Event Hubs. Set **Records list field** to the
+list's field name (`Records` or `records`) and each entry becomes one event, numbered in
+the order it arrives, so a retried message gives the same event ids. Entries that are not
+objects are kept as message records, an empty list gives no events, and fields beside the
+list are not copied into the records. Leave the field blank when each message is one
+record. It applies to every payload receiver except syslog
+(`422 source_records_path_invalid` elsewhere).
+
+For S3, choose the **sqs-notification** discovery mode when the service names its files
+out of order, as CloudTrail and GuardDuty do: **list** mode reads the keys after the last one
+it processed and would skip a file written later under an earlier name. Amazon S3
+URL-encodes the object key in a notification (a space arrives as `+`); Agentic SOC decodes it
+before reading the object.
+
+A record whose own time cannot be read takes the queue's own time when there is one: the
+Kafka message timestamp, the Kinesis approximate arrival time, the Event Hubs enqueued time,
+the Pub/Sub publish time or the S3 notification's event time. A backlog read after an
+outage is then dated when it was queued, not when it was read. SQS, RabbitMQ, NATS, MQTT and
+Redis Streams use the time Agentic SOC received the message. See
+[Vendor presets](presets.md) for the presets over these receivers.
+
 ## Acknowledgment principle
 
 The source transport should retain a record until Agentic SOC confirms processing. Kafka
@@ -96,5 +121,6 @@ duplicated.
 ## Related pages
 
 - [Connect sources](index.md)
+- [Vendor presets](presets.md)
 - [Source support matrix](support-matrix.md)
 - [Ingestion and investigation](../architecture/ingestion.md)

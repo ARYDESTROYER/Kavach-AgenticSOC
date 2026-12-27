@@ -37,6 +37,17 @@
  *                          zone printed)
  *   prototype-leftover     a prototype preview folder or a prototype data attribute, in
  *                          any file under `src` (styles and data included)
+ *   inline-spinner         Round 21 (UIL L7): a lucide `Loader2`/`LoaderCircle` import (any
+ *                          alias), an `animate-spin` class, or `console-spin` outside
+ *                          `RefreshButton` in a product file: a wait is `LoadingGlyph`
+ *   page-local-pulse       Round 21 (UIL L2): an `animate-pulse` class in a product file:
+ *                          frames are static (live markers are allowed floors)
+ *   text-only-loading      Round 21 (UIL L5): "Loading" as JSX text or a string child, or a
+ *                          KPI `sub="Loading"`, in a product file under `soc/`: a wait is a
+ *                          loader with its ring (a label, sr-only text and words after a
+ *                          `LoadingGlyph` are not counted)
+ *   page-layout-in-page    Round 21 (UIL L4): `layout="page"` outside the route fallback and
+ *                          the boot spinner: only the route fallback is a page-level loader
  *
  * A "page file" is a routed page or rule screen (`soc/pages`, `soc/rules`), or any other
  * product file that renders a routed page header (a `<PageHeader>` that is not `embedded`).
@@ -76,6 +87,10 @@ const GUARD_RULES = [
   'arbitrary-text-size',
   'direct-date-format',
   'prototype-leftover',
+  'inline-spinner',
+  'page-local-pulse',
+  'text-only-loading',
+  'page-layout-in-page',
 ] as const;
 type Rule = (typeof GUARD_RULES)[number];
 
@@ -423,6 +438,72 @@ function cardsInPanels(code: string): number {
 }
 
 // ---------------------------------------------------------------------------------------
+// Round 21 (UIL L12): the loading language.
+
+/** A lucide loader icon's imported name, with or without the `Lucide` prefix or `Icon` suffix. */
+const LUCIDE_LOADER = /^(Lucide)?Loader(2|Circle|Pinwheel)?(Icon)?$/;
+/** Each named import from `lucide-react` whose imported name is a loader icon. */
+function lucideLoaderImports(code: string): number {
+  let n = 0;
+  for (const match of code.matchAll(/\bimport\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"]lucide-react['"]/g)) {
+    for (const specifier of match[1].split(',')) {
+      const imported = specifier.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]?.trim() ?? '';
+      if (LUCIDE_LOADER.test(imported)) n += 1;
+    }
+  }
+  return n;
+}
+/** One class token with any variant prefix (`motion-safe:animate-spin` counts once). */
+const classToken = (name: string) => new RegExp(`(?<![\\w-])(?:[\\w-]+:)*${name}(?![\\w-])`, 'g');
+const ANIMATE_SPIN = classToken('animate-spin');
+const CONSOLE_SPIN = classToken('console-spin');
+const ANIMATE_PULSE = classToken('animate-pulse');
+
+/**
+ * The opening tag a `>` at `at` ends, when there is one: scanning back for the `<Name`
+ * whose parsed tag ends right after it.
+ */
+function openingTagEndingAt(code: string, at: number) {
+  for (let p = code.lastIndexOf('<', at); p >= 0 && at - p < 4000; p = p > 0 ? code.lastIndexOf('<', p - 1) : -1) {
+    if (!/[A-Za-z]/.test(code[p + 1] ?? '')) continue;
+    const tag = openingTag(code, p);
+    if (tag.end === at + 1) {
+      const name = /^<([\w.$]+)/.exec(code.slice(p, p + 200))?.[1] ?? '';
+      return { ...tag, name };
+    }
+  }
+  return null;
+}
+
+/** The text-only "Loading" count of one file (UIL 6.11, rule text-only-loading). */
+function textOnlyLoadingCount(code: string): number {
+  let n = 0;
+  // (a) JSX text after a tag: not after an sr-only tag, never words after a LoadingGlyph.
+  for (const match of code.matchAll(/(?<!=)>\s*Loading\b/g)) {
+    const at = match.index ?? 0;
+    const tag = openingTagEndingAt(code, at);
+    if (tag && /\bsr-only\b/.test(tag.raw)) continue;
+    if (tag && tag.selfClosing && tag.name === 'LoadingGlyph') continue;
+    n += 1;
+  }
+  // (b) a string child: a literal starting with "Loading" after an operator, a brace, a
+  // parenthesis or `return`, unless its line names it as a label, a title or alt text.
+  const LABELLED = /(?:\blabel[=:]|\baria-label=|\bariaLabel[=:]|\btitle[=:]|\balt=|[A-Za-z_$][\w$]*[Ll]abel\s*=)/;
+  for (const match of code.matchAll(/(?:\?\?|\|\||&&|\?|:|\{|\(|\breturn)\s*['"`]Loading\b/g)) {
+    const at = match.index ?? 0;
+    const literal = at + match[0].search(/['"`]/);
+    const lineStart = code.lastIndexOf('\n', literal) + 1;
+    if (LABELLED.test(code.slice(lineStart, literal))) continue;
+    n += 1;
+  }
+  // (c) a KPI caption.
+  n += count(code, /\bsub=["']Loading/g);
+  return n;
+}
+
+const PAGE_LAYOUT = /(?<![\w-])layout=(?:"page"|'page'|\{'page'\})/g;
+
+// ---------------------------------------------------------------------------------------
 // The rules: each returns the number of violations in one file.
 
 const RESTING_CRITICAL = /(^|[\s'"`])text-critical(-text)?(?=[\s'"`]|$)/;
@@ -498,6 +579,26 @@ const CHECKS: Record<Exclude<Rule, 'prototype-leftover'>, { files: () => string[
     files: () => PRODUCT_FILES.filter((rel) => rel.startsWith('soc/') || rel === 'lib/format.ts'),
     count: (rel) => directDateFormatCount(lexed(rel).code),
   },
+  'inline-spinner': {
+    files: () => PRODUCT_FILES,
+    count: (rel) => {
+      const { code } = lexed(rel);
+      const spins = rel === 'soc/components/RefreshButton.tsx' ? 0 : count(code, CONSOLE_SPIN);
+      return lucideLoaderImports(code) + count(code, ANIMATE_SPIN) + spins;
+    },
+  },
+  'page-local-pulse': {
+    files: () => PRODUCT_FILES,
+    count: (rel) => count(lexed(rel).code, ANIMATE_PULSE),
+  },
+  'text-only-loading': {
+    files: () => PRODUCT_FILES.filter((rel) => rel.startsWith('soc/')),
+    count: (rel) => textOnlyLoadingCount(lexed(rel).code),
+  },
+  'page-layout-in-page': {
+    files: () => PRODUCT_FILES.filter((rel) => rel !== 'soc/components/PageSkeleton.tsx' && rel !== 'soc/App.tsx'),
+    count: (rel) => count(lexed(rel).code, PAGE_LAYOUT),
+  },
 };
 
 // ---------------------------------------------------------------------------------------
@@ -532,6 +633,8 @@ const KNOWN_PACKAGES = [
   'SRC',
   'TRIAL',
   'EVR',
+  // Round 21 (UIL): the loading language's floors.
+  'UIL',
   'backlog',
 ] as const;
 
@@ -634,6 +737,77 @@ describe('console grammar guard: the rules', () => {
     expect(existsSync(path.join(SRC, 'soc', 'preview'))).toBe(false);
     const attributes = EVERY_FILE.filter((rel) => rel !== SELF && hasPrototypeAttribute(source(rel)));
     expect(attributes).toEqual([]);
+  });
+});
+
+describe('console grammar guard: the loading detectors (Round 21, UIL 6.11)', () => {
+  it('inline-spinner counts lucide loader imports, their alias exports, animate-spin and console-spin', () => {
+    const code = lex(
+      [
+        "import { Loader2, LoaderCircle as Spin, RefreshCw } from 'lucide-react';",
+        "import { Loader2Icon, LucideLoader2, LoaderCircleIcon, LoaderPinwheel } from 'lucide-react';",
+        "import { Loader } from 'lucide-react';",
+        "import { Loader2 } from './not-lucide';",
+        '<span className="motion-safe:animate-spin size-4" />',
+        "<RefreshCw className={cn('size-4', spinning && 'console-spin')} />",
+        '// animate-spin in a comment',
+      ].join('\n'),
+    ).code;
+    expect(lucideLoaderImports(code)).toBe(7);
+    expect(count(code, ANIMATE_SPIN)).toBe(1);
+    expect(count(code, CONSOLE_SPIN)).toBe(1);
+    // The refresh button's own glyph is the one console-spin outside a live marker.
+    expect(CHECKS['inline-spinner'].files()).toContain('soc/components/RefreshButton.tsx');
+    expect(CHECKS['inline-spinner'].count('soc/components/RefreshButton.tsx')).toBe(0);
+    // Not a class: a longer token.
+    expect(count(lex("'animate-spinner animate-spin-slow'").code, ANIMATE_SPIN)).toBe(0);
+  });
+
+  it('the class-token rules read strings nested in template expressions', () => {
+    const code = lex("const c = `x ${busy ? 'animate-pulse' : ''}`;").code;
+    expect(count(code, ANIMATE_PULSE)).toBe(1);
+  });
+
+  it('page-local-pulse counts animate-pulse with any variant prefix', () => {
+    const code = lex("'motion-safe:animate-pulse' 'md:hover:animate-pulse' 'animate-pulse' 'animate-pulsed'").code;
+    expect(count(code, ANIMATE_PULSE)).toBe(3);
+  });
+
+  it('text-only-loading reads JSX text, string children and KPI subs, but not labels, sr-only text, words after a LoadingGlyph, arrows or longer words', () => {
+    const counted = (line: string) => textOnlyLoadingCount(lex(line).code);
+    // (a) JSX text.
+    expect(counted('<p className="text-sm">Loading feeds</p>')).toBe(1);
+    expect(counted('<p>\n  Loading\n</p>')).toBe(1);
+    expect(counted('</b> <i>Loading</i>')).toBe(1);
+    expect(counted('<span className="sr-only">Loading</span>')).toBe(0);
+    expect(counted('<LoadingGlyph size="xs" />Loading models')).toBe(0);
+    expect(counted('<Panel header={<b />}>Loading the panel</Panel>')).toBe(1);
+    expect(counted('const f = () => LoadingNumeral;')).toBe(0);
+    expect(counted('<p>LoadingSomething</p>')).toBe(0);
+    // (b) string children.
+    expect(counted("{busy ? 'Loading' : 'Load more'}")).toBe(1);
+    expect(counted("{loading ? 'Loading source' : name}")).toBe(1);
+    expect(counted('return `Loading ${noun}`;')).toBe(1);
+    expect(counted("label={x ? 'Loading a' : 'b'}")).toBe(0);
+    expect(counted("const tab = { title: 'Loading' };")).toBe(0);
+    expect(counted("aria-label={busy ? 'Loading' : 'Ready'}")).toBe(0);
+    expect(counted("const loadingLabel = busy ? 'Loading cases' : '';")).toBe(0);
+    // A label rendered from a variable, as the route fallback does, is not text.
+    expect(counted('const label = `Loading ${noun}`;\n<LoadingState label={label} />')).toBe(0);
+    // (c) a KPI caption.
+    expect(counted('<KpiTile label="Open" value={x} sub="Loading" />')).toBe(1);
+    expect(counted("<KpiTile label=\"Open\" value={x} sub='Loading figures' />")).toBe(1);
+  });
+
+  it('page-layout-in-page counts layout page outside the route fallback and the boot spinner, but never data-loading-layout', () => {
+    const code = lex(
+      ['<LoadingState layout="page" />', "<LoadingState layout={'page'} />", '<div data-loading-layout="page" />'].join('\n'),
+    ).code;
+    expect(count(code, PAGE_LAYOUT)).toBe(2);
+    const files = CHECKS['page-layout-in-page'].files();
+    expect(files).not.toContain('soc/components/PageSkeleton.tsx');
+    expect(files).not.toContain('soc/App.tsx');
+    expect(files).toContain('soc/pages/Cases.tsx');
   });
 });
 

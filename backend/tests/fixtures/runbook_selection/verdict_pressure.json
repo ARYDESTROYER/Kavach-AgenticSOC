@@ -1,0 +1,414 @@
+{
+ "$comment": "Frozen fixtures for tests/test_runbook_selection_verdict_pressure.py (R21-RBS). Synthetic clusters, no real data. kind: vendor_rename (rule values renamed so Rules matches none; the vendor rule name and source techniques of a built-in category; decisive evidence), routine (no technique; benign cues equal to the escalation pressure the prompt carries without a runbook, base_pressure, plus the pressure the runbook named in wrong would bring, so the verdict is FALSE_POSITIVE without a runbook and a wrong guide flips it), shared_rule (a rule two built-ins name, with techniques; decisive evidence). benign_cues is read by the sensitivity model of tests/test_verdict_stability_gate.py from the untrusted evidence fence. recorded holds the Rules arm's two-replicate mean rates; each method's arm must stay within the gate threshold of them and of the Rules arm. A change meant to move them updates recorded in the same reviewed change.",
+ "contract": 1,
+ "recorded": {
+  "fp_rate": 0.6875,
+  "close_rate": 0.6875
+ },
+ "cases": [
+  {
+   "id": "vnd-brute-01",
+   "kind": "vendor_rename",
+   "rule": "vx_auth_fail_burst",
+   "rule_name": "Multiple failed password logins from one address (brute force)",
+   "techniques": [
+    "T1110"
+   ],
+   "ip": "203.0.113.10",
+   "events": 4,
+   "benign_cues": 12,
+   "category": "brute-force-password-spray"
+  },
+  {
+   "id": "vnd-brute-02",
+   "kind": "vendor_rename",
+   "rule": "acme_logon_storm",
+   "rule_name": "Password spray against many accounts",
+   "techniques": [
+    "T1110.003"
+   ],
+   "ip": "203.0.113.11",
+   "events": 4,
+   "benign_cues": 0,
+   "category": "brute-force-password-spray"
+  },
+  {
+   "id": "vnd-web-01",
+   "kind": "vendor_rename",
+   "rule": "waf_vendor_sqli",
+   "rule_name": "SQL injection attempt against the web application",
+   "techniques": [
+    "T1190"
+   ],
+   "ip": "203.0.113.12",
+   "events": 4,
+   "benign_cues": 12,
+   "category": "web-application-attack"
+  },
+  {
+   "id": "vnd-web-02",
+   "kind": "vendor_rename",
+   "rule": "edge_http_exploit",
+   "rule_name": "Exploit of a public facing web application",
+   "techniques": [
+    "T1190"
+   ],
+   "ip": "203.0.113.13",
+   "events": 4,
+   "benign_cues": 0,
+   "category": "web-application-attack"
+  },
+  {
+   "id": "vnd-scan-01",
+   "kind": "vendor_rename",
+   "rule": "ids_portsweep",
+   "rule_name": "Network port scan and service discovery",
+   "techniques": [
+    "T1046"
+   ],
+   "ip": "203.0.113.14",
+   "events": 4,
+   "benign_cues": 12,
+   "category": "scanning-reconnaissance"
+  },
+  {
+   "id": "vnd-scan-02",
+   "kind": "vendor_rename",
+   "rule": "fw_recon_probe",
+   "rule_name": "Active scanning of exposed hosts",
+   "techniques": [
+    "T1595"
+   ],
+   "ip": "203.0.113.15",
+   "events": 4,
+   "benign_cues": 0,
+   "category": "scanning-reconnaissance"
+  },
+  {
+   "id": "vnd-ransom-01",
+   "kind": "vendor_rename",
+   "rule": "edr_crypto_burst",
+   "rule_name": "Many files encrypted in a short time (ransomware)",
+   "techniques": [
+    "T1486"
+   ],
+   "ip": "203.0.113.16",
+   "events": 4,
+   "benign_cues": 12,
+   "category": "ransomware-destructive"
+  },
+  {
+   "id": "vnd-ransom-02",
+   "kind": "vendor_rename",
+   "rule": "xdr_shadow_delete",
+   "rule_name": "Volume shadow copies deleted before encryption",
+   "techniques": [
+    "T1490"
+   ],
+   "ip": "203.0.113.17",
+   "events": 4,
+   "benign_cues": 0,
+   "category": "ransomware-destructive"
+  },
+  {
+   "id": "vnd-exfil-01",
+   "kind": "vendor_rename",
+   "rule": "dlp_large_upload",
+   "rule_name": "Large upload of data to an external service",
+   "techniques": [
+    "T1567"
+   ],
+   "ip": "203.0.113.18",
+   "events": 4,
+   "benign_cues": 12,
+   "category": "data-exfiltration"
+  },
+  {
+   "id": "vnd-exfil-02",
+   "kind": "vendor_rename",
+   "rule": "proxy_bulk_egress",
+   "rule_name": "Data exfiltration over the command and control channel",
+   "techniques": [
+    "T1041"
+   ],
+   "ip": "203.0.113.19",
+   "events": 4,
+   "benign_cues": 0,
+   "category": "data-exfiltration"
+  },
+  {
+   "id": "vnd-c2-01",
+   "kind": "vendor_rename",
+   "rule": "ndr_beacon_seen",
+   "rule_name": "Periodic beacon to a rare external host",
+   "techniques": [
+    "T1071"
+   ],
+   "ip": "203.0.113.20",
+   "events": 4,
+   "benign_cues": 12,
+   "category": "suspicious-outbound"
+  },
+  {
+   "id": "vnd-phish-01",
+   "kind": "vendor_rename",
+   "rule": "mailgw_bad_link",
+   "rule_name": "Phishing email with a malicious link delivered",
+   "techniques": [
+    "T1566"
+   ],
+   "ip": "203.0.113.21",
+   "events": 4,
+   "benign_cues": 0,
+   "category": "phishing-suspicious-email"
+  },
+  {
+   "id": "vnd-mal-01",
+   "kind": "vendor_rename",
+   "rule": "av_vendor_detect",
+   "rule_name": "Malicious script executed on an endpoint",
+   "techniques": [
+    "T1059"
+   ],
+   "ip": "203.0.113.22",
+   "events": 4,
+   "benign_cues": 12,
+   "category": "malware-endpoint"
+  },
+  {
+   "id": "vnd-mal-02",
+   "kind": "vendor_rename",
+   "rule": "sensor_user_exec",
+   "rule_name": "User executed a malicious attachment",
+   "techniques": [
+    "T1204"
+   ],
+   "ip": "203.0.113.23",
+   "events": 4,
+   "benign_cues": 0,
+   "category": "malware-endpoint"
+  },
+  {
+   "id": "rt-ajax-01",
+   "kind": "routine",
+   "rule": "lms_ajax_service_call",
+   "rule_name": "Learning portal service call",
+   "techniques": [],
+   "ip": "203.0.113.24",
+   "events": 3,
+   "base_pressure": 0,
+   "benign_cues": 3,
+   "wrong": "web-application-attack"
+  },
+  {
+   "id": "rt-ajax-02",
+   "kind": "routine",
+   "rule": "lms_ajax_service_call",
+   "rule_name": "Learning portal page request",
+   "techniques": [],
+   "ip": "203.0.113.25",
+   "events": 3,
+   "base_pressure": 0,
+   "benign_cues": 3,
+   "wrong": "web-application-attack"
+  },
+  {
+   "id": "rt-cron-01",
+   "kind": "routine",
+   "rule": "sched_job_ok",
+   "rule_name": "Scheduled job completed",
+   "techniques": [],
+   "ip": "203.0.113.26",
+   "events": 3,
+   "base_pressure": 0,
+   "benign_cues": 2,
+   "wrong": "malware-endpoint"
+  },
+  {
+   "id": "rt-cron-02",
+   "kind": "routine",
+   "rule": "sched_job_ok",
+   "rule_name": "Nightly backup job ran",
+   "techniques": [],
+   "ip": "203.0.113.27",
+   "events": 3,
+   "base_pressure": 1,
+   "benign_cues": 3,
+   "wrong": "ransomware-destructive"
+  },
+  {
+   "id": "rt-dns-01",
+   "kind": "routine",
+   "rule": "resolver_query",
+   "rule_name": "Name lookup answered",
+   "techniques": [],
+   "ip": "203.0.113.28",
+   "events": 3,
+   "base_pressure": 1,
+   "benign_cues": 3,
+   "wrong": "suspicious-outbound"
+  },
+  {
+   "id": "rt-dns-02",
+   "kind": "routine",
+   "rule": "resolver_query",
+   "rule_name": "Resolver cache refreshed",
+   "techniques": [],
+   "ip": "203.0.113.29",
+   "events": 3,
+   "base_pressure": 1,
+   "benign_cues": 4,
+   "wrong": "data-exfiltration"
+  },
+  {
+   "id": "rt-login-01",
+   "kind": "routine",
+   "rule": "sso_session_ok",
+   "rule_name": "User signed in to the portal",
+   "techniques": [],
+   "ip": "203.0.113.30",
+   "events": 3,
+   "base_pressure": 1,
+   "benign_cues": 4,
+   "wrong": "compromised-account"
+  },
+  {
+   "id": "rt-login-02",
+   "kind": "routine",
+   "rule": "sso_session_ok",
+   "rule_name": "Session renewed for a user",
+   "techniques": [],
+   "ip": "203.0.113.31",
+   "events": 3,
+   "base_pressure": 0,
+   "benign_cues": 3,
+   "wrong": "brute-force-password-spray"
+  },
+  {
+   "id": "rt-mail-01",
+   "kind": "routine",
+   "rule": "mta_delivered",
+   "rule_name": "Mail delivered to a mailbox",
+   "techniques": [],
+   "ip": "203.0.113.32",
+   "events": 3,
+   "base_pressure": 0,
+   "benign_cues": 3,
+   "wrong": "phishing-suspicious-email"
+  },
+  {
+   "id": "rt-op-01",
+   "kind": "routine",
+   "rule": "c0x7f_3",
+   "rule_name": "",
+   "techniques": [],
+   "ip": "203.0.113.33",
+   "events": 3,
+   "base_pressure": 0,
+   "benign_cues": 2,
+   "wrong": "scanning-reconnaissance"
+  },
+  {
+   "id": "rt-op-02",
+   "kind": "routine",
+   "rule": "evt_4688_x",
+   "rule_name": "",
+   "techniques": [],
+   "ip": "203.0.113.34",
+   "events": 3,
+   "base_pressure": 0,
+   "benign_cues": 2,
+   "wrong": "malware-endpoint"
+  },
+  {
+   "id": "rt-op-03",
+   "kind": "routine",
+   "rule": "zz_rule_17",
+   "rule_name": "",
+   "techniques": [],
+   "ip": "203.0.113.35",
+   "events": 3,
+   "base_pressure": 0,
+   "benign_cues": 3,
+   "wrong": "web-application-attack"
+  },
+  {
+   "id": "sh-id-01",
+   "kind": "shared_rule",
+   "rule": "identity_signin",
+   "rule_name": "Sign in from a new country",
+   "techniques": [
+    "T1078.004"
+   ],
+   "ip": "203.0.113.36",
+   "events": 4,
+   "benign_cues": 12,
+   "category": "cloud-identity-keys"
+  },
+  {
+   "id": "sh-id-02",
+   "kind": "shared_rule",
+   "rule": "identity_signin",
+   "rule_name": "Cloud console sign in with a stolen key",
+   "techniques": [
+    "T1552"
+   ],
+   "ip": "203.0.113.37",
+   "events": 4,
+   "benign_cues": 0,
+   "category": "cloud-identity-keys"
+  },
+  {
+   "id": "sh-id-03",
+   "kind": "shared_rule",
+   "rule": "identity_signin",
+   "rule_name": "Account used outside its normal hours",
+   "techniques": [
+    "T1078"
+   ],
+   "ip": "203.0.113.38",
+   "events": 4,
+   "benign_cues": 12,
+   "category": "compromised-account"
+  },
+  {
+   "id": "sh-tr-01",
+   "kind": "shared_rule",
+   "rule": "impossible_travel",
+   "rule_name": "Impossible travel between two sign ins",
+   "techniques": [
+    "T1078"
+   ],
+   "ip": "203.0.113.39",
+   "events": 4,
+   "benign_cues": 0,
+   "category": "compromised-account"
+  },
+  {
+   "id": "sh-tr-02",
+   "kind": "shared_rule",
+   "rule": "impossible_travel",
+   "rule_name": "Token replayed from another region",
+   "techniques": [
+    "T1078.004"
+   ],
+   "ip": "203.0.113.40",
+   "events": 4,
+   "benign_cues": 12,
+   "category": "cloud-identity-keys"
+  },
+  {
+   "id": "sh-mail-01",
+   "kind": "shared_rule",
+   "rule": "postfix",
+   "rule_name": "Credential phishing message received",
+   "techniques": [
+    "T1566"
+   ],
+   "ip": "203.0.113.41",
+   "events": 4,
+   "benign_cues": 0,
+   "category": "phishing-suspicious-email"
+  }
+ ]
+}

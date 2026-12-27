@@ -323,6 +323,12 @@ export interface UseStartStackOptions {
   active?: boolean;
   /** The hero (Round 20 D7): always two by two. */
   hero?: boolean;
+  /**
+   * The cards' read has not started yet (the conversation list is still unread): the stack
+   * stays laid out but unseen, with no skeleton timer running, until it does (Round 21,
+   * UIL 7.2: the page's one wait covers it, so a fresh chat reads as one wait).
+   */
+  readPending?: boolean;
 }
 
 export interface StartStack {
@@ -345,6 +351,11 @@ export interface StartStack {
   bookRunning: boolean;
   visible: ChatStarter[];
   catchUp: ChatCatchUp | null;
+  /**
+   * The zone the catch-up label was written in (the operator zone, `ChatStartersInfo.timezone`),
+   * named after a clock label (Round 21 UIG2-D4); null without one.
+   */
+  zone: string | null;
   loading: boolean;
   /** The read failed (or Retry is busy): the Retry row shows. */
   showError: boolean;
@@ -384,6 +395,7 @@ export function useStartStack({
   onShownKeysChange,
   active = true,
   hero = false,
+  readPending = false,
 }: UseStartStackOptions): StartStack {
   const headingId = React.useId();
   const reasonId = React.useId();
@@ -752,7 +764,7 @@ export function useStartStack({
     if (event.relatedTarget) retryHadFocus.current = false;
   };
   const showError = failed || retryBusy;
-  const waiting = loading && !skeletonDue && !showError;
+  const waiting = (loading && !skeletonDue && !showError) || (readPending && !!starters && !info && !showError);
   // A stack that waited unseen fades in when it shows, once.
   const waited = React.useRef(false);
   if (waiting) waited.current = true;
@@ -779,8 +791,8 @@ export function useStartStack({
   const markHidden = laneHeight > 0 && laneHeight < MARK_MIN_LANE_HEIGHT;
   // While the cards load in one column (a phone), the capability line keeps the room of
   // the two lines a catch-up line usually takes there, so the greeting does not move up
-  // when it arrives.
-  const reserveCatchUp = loading && !showError && columns === 1;
+  // when it arrives (also while the read waits for the conversation list, `waiting`).
+  const reserveCatchUp = (loading || waiting) && !showError && columns === 1;
 
   const cardRef = React.useCallback(
     (index: number) => (el: HTMLButtonElement | null) => {
@@ -806,6 +818,7 @@ export function useStartStack({
     bookRunning,
     visible,
     catchUp,
+    zone: info?.timezone || null,
     loading,
     showError,
     waiting,

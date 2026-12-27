@@ -84,7 +84,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu';
-import { LoadingState } from '@/design-system/loading';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { ActivityGlyph } from '@/soc/chat-activity/glyph';
 import { isChatActivityViewed, useChatActivity } from '@/soc/chat-activity/activity';
 import { IconButton, type IconButtonProps } from '@/soc/components/IconButton';
@@ -676,13 +676,31 @@ export function HistoryRail({
         </div>
       </div>
 
-      <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label="Chat history" aria-busy={loading || search.searching}>
+      <nav
+        className="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
+        aria-label="Chat history"
+        aria-busy={loading || search.searching}
+        // Round 21 (TOUR S19): the chat tour's history step points at the conversations.
+        data-tour="chat.history"
+      >
         {searching ? (
           <SearchResults search={search} headingPrefix={headingPrefix} inSheet={inSheet} />
         ) : (
           <>
             {loading && conversations.length === 0 ? (
-              <LoadingState layout="inline" label="Loading conversations" className="px-2 py-4" />
+              // Round 21 (UIL L1, L2): six static rows at a conversation row's height, a
+              // region of the chat wait with the ring while it holds the turn.
+              <div className="relative space-y-1 py-2" data-testid="history-loading">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <div key={i} aria-hidden className="mx-1 h-8 rounded-md bg-muted/50" />
+                ))}
+                <RegionLoadingState
+                  page="chat"
+                  layout="table"
+                  label="Loading conversations"
+                  className="pointer-events-none absolute inset-0 min-h-0"
+                />
+              </div>
             ) : null}
             {error ? (
               <div className="mx-1 my-2 border-l-2 border-critical px-2 py-1 text-xs text-muted-foreground" role="note">
@@ -1025,6 +1043,7 @@ export function HistoryStrip({ onNewChat, onSearch, onExpand, shortcuts }: Histo
         hint={SHORTCUT_HINT_KEYS.toggleHistory}
         tooltipSide="right"
         onClick={onExpand}
+        data-tour="chat.history"
         aria-keyshortcuts={shortcuts?.toggle}
         data-history-toggle=""
         aria-description={elsewhere ? (elsewhere.status === 'running' ? 'An answer is being written in another chat' : 'Another chat has news') : undefined}

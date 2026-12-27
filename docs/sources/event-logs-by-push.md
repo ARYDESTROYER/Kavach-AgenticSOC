@@ -110,7 +110,7 @@ Each example writes one index a day under one prefix, so one index pattern
 ## 2. Add the Elasticsearch as a pull source with an Events feed
 
 1. Create a read-only key for the index pattern: [Pull sources](pull.md) shows the
-   request (**How to create a read-only key** under the key field). Agentic SOC refuses
+   request (**Where do I find this?** under the key field). Agentic SOC refuses
    a key that can write, delete or manage the indices.
 2. In **Sources**, select **Add a source** and choose **Elasticsearch**. Enter the
    address, the key and the index pattern.

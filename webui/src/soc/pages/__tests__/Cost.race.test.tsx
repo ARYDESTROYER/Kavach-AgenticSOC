@@ -48,7 +48,7 @@ describe('Cost window-switch race', () => {
 
     // The initial 7-day load is in flight.
     await waitFor(() => expect(pending.has(168)).toBe(true));
-    expect(screen.getByRole('status', { name: 'Loading cost data' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading cost' })).toBeInTheDocument();
 
     // Switch the range to the last 24 hours: a second request is issued.
     await userEvent.click(screen.getByRole('button', { name: 'Last 7d, time range' }));
@@ -80,7 +80,7 @@ describe('Cost window-switch race', () => {
     await waitFor(() => expect(usageSummary).toHaveBeenCalledTimes(2));
 
     expect(screen.getAllByText('$12.00').length).toBeGreaterThan(0);
-    expect(screen.queryByRole('status', { name: 'Loading cost data' })).toBeNull();
+    expect(screen.queryByRole('status', { name: 'Loading cost' })).toBeNull();
 
     pending.get(168)!.resolve(summary(13));
     await waitFor(() => expect(screen.getAllByText('$13.00').length).toBeGreaterThan(0));

@@ -279,10 +279,15 @@ def test_a_declared_ceiling_beats_the_shipped_seed() -> None:
 
 
 def test_the_same_declaration_on_any_connector_type_reads_identically() -> None:
-    """No read path branches on ``source_type``, ``ingest_mode`` or the source id.
+    """No read path branches on ``source_type`` or the source id.
 
     The ceiling is deliberately NOT the seeded value, so the seeded connector's row
-    proves the DECLARATION drove the result and not the seed it would otherwise get."""
+    proves the DECLARATION drove the result and not the seed it would otherwise get.
+
+    Round 21 (SRC-D23, severity read once): a PUSH source's stored severity was already
+    projected with its ceiling when it was normalised, so a reader of the stored score
+    uses the identity for it. Before, this test pinned the second projection on a push
+    source; the push shape now asserts the identity instead."""
     ceiling = 25.0
     assert ceiling != SEEDED_SEVERITY_SCALE_MAX
     shapes = [
@@ -291,7 +296,7 @@ def test_the_same_declaration_on_any_connector_type_reads_identically() -> None:
         _source("s", ceiling=ceiling, source_type=SourceType.ELASTICSEARCH,
                 ingest_mode=IngestMode.PULL),
         _source("s", ceiling=ceiling, source_type=SourceType.GENERIC,
-                ingest_mode=IngestMode.PUSH_HTTP),
+                ingest_mode=IngestMode.PULL),
     ]
     results = [
         severity_band_from_events(
@@ -302,6 +307,12 @@ def test_the_same_declaration_on_any_connector_type_reads_identically() -> None:
     assert all(r == results[0] for r in results)
     assert results[0]["scale_max"] == ceiling
     assert results[0]["value"] == 60.0 and results[0]["band"] == "high"
+
+    push = _source("s", ceiling=ceiling, source_type=SourceType.GENERIC,
+                   ingest_mode=IngestMode.PUSH_HTTP)
+    pushed = severity_band_from_events(_case(severity_max=15.0, source_id="s"),
+                                       Preferences(sources=[push]))
+    assert pushed["scale_max"] == 100.0 and pushed["value"] == 15.0
 
 
 def test_an_undeclared_source_is_the_identity_whatever_its_type() -> None:

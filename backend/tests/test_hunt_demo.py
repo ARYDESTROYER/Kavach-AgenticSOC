@@ -29,7 +29,7 @@ from app.engine import demo_hunts
 from app.es.fake import InMemoryESClient
 from app.llm.providers import MockProvider
 from app.state import AppState
-from app.stores.hunts import INDEX_KEY, SCHEDULE_KEY, leads_key, metrics_key, report_key
+from app.stores.hunts import INDEX_KEY, SCHEDULE_KEY, HuntStore, leads_key, metrics_key, report_key
 
 UTC = timezone.utc
 #: Monday 2026-12-14 at 09:00 UTC; the seven starts are this and the six days after it.
@@ -92,7 +92,22 @@ def _compute(start_ms: int, run_id: str) -> dict[str, Any]:
         return await _snapshot(store)
 
     demo_hunts.reset()
-    return asyncio.run(go())
+    # Ruling I46: each run's finalize purges the documents past retention as of the wall
+    # clock's date (``hunt_run._update_index``), which keeps the metrics months of that month
+    # and the three before it. The computation's own date is its Demo start, fixed here in
+    # December 2026, so the purge reads that date: on the wall clock it removed the starts'
+    # metrics months from April 2027 on.
+    original = HuntStore.purge_expired
+    s_day = demo_hunts.start_date(start_ms)
+
+    async def purge(self: Any, *, today: Any, **kwargs: Any) -> int:
+        return await original(self, today=s_day, **kwargs)
+
+    HuntStore.purge_expired = purge  # type: ignore[method-assign]
+    try:
+        return asyncio.run(go())
+    finally:
+        HuntStore.purge_expired = original  # type: ignore[method-assign]
 
 
 @pytest.fixture(scope="module")
@@ -558,10 +573,15 @@ def test_the_demo_reads_serve_the_seven_reports(demo_box) -> None:
     newest = items[0]
     report = client.get(f"/api/hunts/reports/{newest['run_id']}")
     assert report.status_code == 200 and report.json()["demo"] is True and report.json()["owner"] == "Demo"
+    # I36: the newest lead that kept its events. A first-seen lead keeps none by design (its pairs
+    # are counted from aggregations and open in Logs instead), and which lead comes first follows
+    # the hour the Demo was turned on, so taking the first lead read red in some windows of the day.
     run_id, lead = next((i["run_id"], lead) for i in items
-                        for lead in client.get(f"/api/hunts/reports/{i['run_id']}").json()["leads"])
+                        for lead in client.get(f"/api/hunts/reports/{i['run_id']}").json()["leads"]
+                        if lead["event_refs"])
     rows = client.get(f"/api/hunts/reports/{run_id}/rows", params={"lead": lead["lead_id"].split(".", 1)[1]})
     assert rows.status_code == 200 and rows.json()["rows"], rows.text
+    assert rows.json()["total"] == len(lead["event_refs"])
     download = client.get(f"/api/hunts/reports/{newest['run_id']}/download", params={"format": "csv"})
     assert download.status_code == 200 and "attachment" in download.headers["content-disposition"]
     leads = client.get("/api/hunts/leads", params={"from": (s_day - timedelta(days=7)).isoformat(),

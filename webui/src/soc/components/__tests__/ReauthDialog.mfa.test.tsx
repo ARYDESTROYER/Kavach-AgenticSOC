@@ -7,7 +7,7 @@
  * cannot be right is named and never sent; each refusal shows a fixed sentence.
  */
 import * as React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 
 const reauthMock = vi.fn();
@@ -40,6 +40,12 @@ vi.mock('@/soc/auth', () => ({
 
 import { ApiError } from '@/lib/api';
 import { ReauthDialog } from '../ReauthDialog';
+
+// I43: the code entry is a lazy chunk. Load it once before the file, so a case's one second
+// wait for the code field never covers its first, cold load.
+beforeAll(async () => {
+  await import('@/soc/components/auth/ReauthCode');
+});
 
 beforeEach(() => {
   reauthMock.mockReset();

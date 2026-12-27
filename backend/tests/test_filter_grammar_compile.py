@@ -339,7 +339,7 @@ def _pattern(text: str) -> fg.Value:
     return value
 
 
-def test_a_pathological_pattern_over_a_long_value_finishes_at_once() -> None:
+def test_a_pathological_pattern_over_a_long_value_finishes_at_once(earlier_heap_frozen) -> None:
     import time
 
     value = _pattern("a*a*a*a*a*a*a*a*b")

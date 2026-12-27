@@ -98,6 +98,15 @@ function renderPage() {
   );
 }
 
+/**
+ * The loaded Catalog tab. The first-load frame already draws the header, the tab list (its other
+ * tabs disabled) and a "Model summary" strip frame, so a wait on any of those ends before the
+ * catalogue answers; only the loaded strip carries this test id.
+ */
+function loadedCatalog() {
+  return screen.findByTestId('models-summary');
+}
+
 describe('Models — Add local model', () => {
   beforeEach(() => {
     catalogMock.mockReset();
@@ -210,8 +219,9 @@ describe('Models — Add local model', () => {
   it('explains first-use recovery when no provider is registered', async () => {
     providersMock.mockResolvedValue({ providers: [] });
     renderPage();
+    await loadedCatalog();
 
-    await userEvent.click(await screen.findByRole('tab', { name: 'Providers' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Providers' }));
 
     const empty = await screen.findByRole('group', {
       name: 'No model providers are registered',
@@ -253,7 +263,8 @@ describe('Models on the Round 14 console grammar (MO1 to MO4)', () => {
 
   it('shows the counts as a strip, underline tabs and the catalog in a panel', async () => {
     renderPage();
-    const strip = await screen.findByRole('group', { name: 'Model summary' });
+    await loadedCatalog();
+    const strip = screen.getByRole('group', { name: 'Model summary' });
     // Round 19 (UIX 5.0): the shared strip density, comfortable from 768px.
     expect(strip).toHaveAttribute('data-kpi-strip', 'comfortable');
     expect(strip.querySelectorAll('svg')).toHaveLength(0);
@@ -269,7 +280,8 @@ describe('Models on the Round 14 console grammar (MO1 to MO4)', () => {
 
   it('lists providers as rows with a status in words', async () => {
     renderPage();
-    await userEvent.click(await screen.findByRole('tab', { name: 'Providers' }));
+    await loadedCatalog();
+    await userEvent.click(screen.getByRole('tab', { name: 'Providers' }));
     const panel = await screen.findByRole('region', { name: 'Providers' });
     expect(within(panel).getByText('1 of 2 configured')).toBeInTheDocument();
     expect(within(panel).getByTestId('provider-status-openai')).toHaveTextContent('Configured');

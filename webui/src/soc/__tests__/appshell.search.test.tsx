@@ -14,7 +14,7 @@
  * The api client + every provider the shell consumes (theme/prefs/auth/demo/router)
  * are supplied with mocked load-time calls so the test is fully offline.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 vi.mock('@/lib/api', () => {
@@ -72,6 +72,7 @@ import { TooltipProvider } from '@/ui/tooltip';
 import { AppShell } from '../AppShell';
 import { clearChatActivity, putChatActivity } from '../chat-activity/activity';
 import type { PageId } from '../nav';
+import { layerReady } from '@/test/radix-layer';
 
 const WIDE_TRIGGER = 'Search cases, sources, and actions';
 const MOBILE_OPENER = 'Open search';
@@ -114,6 +115,23 @@ function renderShell(onNavigate = vi.fn(), page: PageId = 'overview') {
   );
   return { ...result, onNavigate };
 }
+
+/**
+ * The open palette, once it takes Escape (I43 sweep, seen in a strict run; I52 moved the wait
+ * into the shared `layerReady`): the palette draws outside act, and its dialog ignores Escape
+ * until Radix has made it the top layer, which its inline `pointer-events: auto` shows.
+ */
+async function openPaletteInput(): Promise<HTMLElement> {
+  return layerReady(await screen.findByPlaceholderText(PALETTE_INPUT));
+}
+
+// I35: the palette's search is a lazy chunk. Load it once before the file, so a case's first render
+// never waits on a cold chunk that finishes loading after the case has ended, outside act. I43: the
+// palette is a lazy chunk of the shell too, so a case's one second wait for it never covers its
+// first, cold load.
+beforeAll(async () => {
+  await Promise.all([import('@/soc/chat/report/PaletteSearch'), import('@/soc/components/CommandPalette')]);
+});
 
 describe('AppShell top-nav search (W0.10)', () => {
   beforeEach(() => {
@@ -160,14 +178,14 @@ describe('AppShell top-nav search (W0.10)', () => {
 
     wide.focus();
     fireEvent.click(wide);
-    expect(await screen.findByPlaceholderText(PALETTE_INPUT)).toBeInTheDocument();
+    expect(await openPaletteInput()).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByPlaceholderText(PALETTE_INPUT)).toBeNull());
     await waitFor(() => expect(wide).toHaveFocus());
 
     mobile.focus();
     fireEvent.click(mobile);
-    expect(await screen.findByPlaceholderText(PALETTE_INPUT)).toBeInTheDocument();
+    expect(await openPaletteInput()).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByPlaceholderText(PALETTE_INPUT)).toBeNull());
     await waitFor(() => expect(mobile).toHaveFocus());

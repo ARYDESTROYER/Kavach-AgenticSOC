@@ -93,9 +93,12 @@ describe('SettingsSection', () => {
     // No description line, no "Modified" text.
     expect(container.textContent).not.toMatch(/How the read-only assistant/);
     expect(container.textContent).not.toMatch(/Modified|No unsaved changes/);
-    // A form section is capped at 44rem; groups sit 40px apart.
-    expect(region).toHaveClass('max-w-[44rem]');
-    expect(region.querySelector('[data-settings-section-title]')?.nextElementSibling).toHaveClass('space-y-10');
+    // A form section caps its groups at 44rem (Round 21, UIG2-D13: the section and its title
+    // row span the column); groups sit 40px apart.
+    expect(region).not.toHaveClass('max-w-[44rem]');
+    const groups = region.querySelector('[data-settings-section-title]')?.nextElementSibling;
+    expect(groups).toHaveClass('space-y-10');
+    expect(groups).toHaveClass('max-w-[44rem]');
   });
 
   it('takes the full width for a table section and keeps room for the save bar while modified', () => {
@@ -105,7 +108,9 @@ describe('SettingsSection', () => {
       </SettingsSection>,
     );
     const region = screen.getByRole('region', { name: 'Users' });
-    expect(region).toHaveClass('max-w-none');
+    expect(region).toHaveAttribute('data-settings-section', 'full');
+    expect(region.className).not.toMatch(/max-w-/);
+    expect(region.querySelector('[data-settings-groups]')?.className ?? '').not.toMatch(/max-w-/);
     expect(region).not.toHaveClass('pb-[72px]');
     rerender(
       <SettingsSectionContext.Provider value={{ modified: true }}>

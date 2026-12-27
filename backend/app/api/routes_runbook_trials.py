@@ -71,6 +71,7 @@ from ..engine import runbook_trial as RT
 from ..engine import runbook_trial_stats as stats
 from ..engine.runbook_catalog import CatalogError
 from ..engine.runbook_model import builtin_runbook
+from ..engine.runbook_trial_running import method_in_force, read_running_trials, trial_hashes
 from ..models import (
     RunbookDetail,
     RunbookTrialLimits,
@@ -140,15 +141,9 @@ def _now() -> datetime:
 # --------------------------------------------------------------------------- #
 # Shared reads (also used by routes_runbooks.py)
 # --------------------------------------------------------------------------- #
-def _hashes(doc: Any) -> tuple[int | None, str | None, int | None, str | None]:
-    in_review = getattr(doc, "in_review", None) if doc is not None else None
-    live = getattr(doc, "live", None) if doc is not None else None
-    return (
-        getattr(in_review, "version", None),
-        catalog.stored_hash(in_review) if in_review is not None else None,
-        getattr(live, "version", None),
-        catalog.stored_hash(live) if live is not None else None,
-    )
+#: Round 21 (RBT): moved to ``engine.runbook_trial_running.trial_hashes``; kept for the
+#: route's own callers.
+_hashes = trial_hashes
 
 
 async def _self_heal(state: AppState, runbook_id: str, meta: RunbookTrialMeta | None, doc: Any) -> RunbookTrialMeta | None:
@@ -158,8 +153,10 @@ async def _self_heal(state: AppState, runbook_id: str, meta: RunbookTrialMeta | 
     if meta is None or meta.phase == "ended":
         return meta
     in_review_version, in_review_hash, live_version, live_hash = _hashes(doc)
+    # Round 21 (RBS-D9): a trial a selection method change ended reads as ended here too.
     ended = RT.end_on_read(meta, in_review_version=in_review_version, in_review_hash=in_review_hash,
-                           live_version=live_version, live_hash=live_hash, at=iso_now())
+                           live_version=live_version, live_hash=live_hash, at=iso_now(),
+                           selection_method=method_in_force(state))
     if ended is None:
         return meta
     try:
@@ -189,25 +186,38 @@ async def active_trial_for(state: AppState, runbook_id: str, record: Any | None)
 
 async def trial_summaries(state: AppState) -> dict[str, RunbookTrialSummary]:
     """Every runbook's running trial as its chip (one read of the active index and of
-    each running trial, at most ``max_active_trials``), after the self-healing end."""
+    each running trial, at most ``max_active_trials``), after the self-healing end.
+    Round 21 (RBT): the reads are ``engine.runbook_trial_running.read_running_trials``
+    (the one reader Start runbook shares; it never writes a trial); this route keeps the
+    self-healing end's write. Round 20 (LOGS SPEC 4.13): the investigator log access
+    comparison is a setting's evidence, never a runbook's chip."""
     out: dict[str, RunbookTrialSummary] = {}
-    try:
-        # Round 20 (LOGS SPEC 4.13): the investigator log access comparison is a setting's
-        # evidence, never a runbook's chip.
-        trials = await state.runbook_trials.runbook_trials_running()
-    except Exception as exc:  # noqa: BLE001 - the chips degrade alone
-        logger.warning("runbook trials not read for the library: %s", exc)
-        return out
-    for meta in trials:
-        try:
-            record = await _library(state).get(meta.runbook_id)
-        except Exception:  # noqa: BLE001
-            record = None
-        current = await _self_heal(state, meta.runbook_id, meta, getattr(record, "runbook", None)) \
-            if record is not None else meta
-        if current is not None and current.phase != "ended":
-            out[meta.runbook_id] = RT.summary_of(_with_phase(current, None))
+    for read in await read_running_trials(state):
+        meta = read.meta
+        if meta.phase == "ended":
+            continue
+        if read.record is None:
+            out[meta.runbook_id] = RT.summary_of(_with_phase(meta, None))
+            continue
+        if read.ended is not None:
+            try:
+                await state.runbook_trials.end(meta.runbook_id, read.ended)
+                invalidate_trial_views()
+                _note_changed(state)
+            except Exception as exc:  # noqa: BLE001 (the next read retries)
+                logger.info("runbook trial self-healing end skipped for %s: %s", meta.runbook_id[:80], exc)
+            continue
+        out[meta.runbook_id] = RT.summary_of(_with_phase(meta, None))
     return out
+
+
+def _selection_method(state: AppState) -> str:
+    """The runbook selection method in force (Round 21, RBS-D9), recorded on every trial
+    this release starts: a later change of method ends it."""
+    from ..engine.runbook_select import context_from_prefs
+
+    prefs = getattr(state, "execution_prefs", None) or state.prefs
+    return context_from_prefs(prefs).effective_method
 
 
 def _library(state: AppState) -> Any:
@@ -1162,6 +1172,7 @@ async def get_trial_preview(
         trials_enabled=bool(config.enabled),
         scoped=bool(viewer.scoped),
         live_version=live_version, meanwhile_options=options,
+        selection_method=_selection_method(state),  # type: ignore[arg-type]
     )
     try:
         out.active_trials = len(await state.runbook_trials.runbook_trials_running())
@@ -1180,11 +1191,26 @@ async def get_trial_preview(
                                origin=getattr(doc, "origin", "operator"))
     as_published = RT.as_published_catalog(entries, entry, replaces=getattr(doc, "replaces", None))
     cases, capped = await _recent_cases(state)
-    preview = RT.trial_preview(
-        cases, as_published, runbook_id=runbook_id, version=version, days=PREVIEW_DAYS, capped=capped,
-        fallback=bool(getattr(prefs.runbooks, "fallback", True)), prefs=prefs,
-        source_types=catalog.source_types_of(prefs),
-    )
+
+    def run_preview() -> Any:
+        return RT.trial_preview(
+            cases, as_published, runbook_id=runbook_id, version=version, days=PREVIEW_DAYS, capped=capped,
+            fallback=bool(getattr(prefs.runbooks, "fallback", True)), prefs=prefs,
+            source_types=catalog.source_types_of(prefs),
+        )
+
+    if _selection_method(state) == "rules":
+        preview = run_preview()
+    else:
+        # Round 21 (RBS-D21): a method other than Rules runs over the cases off the event loop,
+        # under the process limiter shared with Settings Compare and the match preview.
+        from ..engine.runbook_select import SelectionBusy, selection_work_slot
+
+        try:
+            async with selection_work_slot() as slot:
+                preview = await slot.run(run_preview)
+        except SelectionBusy as exc:
+            raise _http(429, "runbook_preview_busy", "The trial preview is busy. Try again in a moment.") from exc
     out.considered, out.matched = preview.considered, preview.matched
     out.per_day, out.at_least = preview.per_day, preview.at_least
     per_paired, days, median, estimate = RT.trial_estimates(
@@ -1332,6 +1358,7 @@ async def start_trial(
     meta = RunbookTrialMeta(
         trial_id=RT.new_trial_id(), runbook_id=runbook_id, version=int(working.version),
         content_hash=body.content_hash, started_at=now, started_by=actor, settings=settings,
+        selection_method=_selection_method(state),  # type: ignore[arg-type]
     )
 
     async def write() -> Any:
@@ -1564,6 +1591,7 @@ async def return_to_trial(
         content_hash=catalog.stored_hash(live), started_at=now, started_by=actor, settings=settings,
         origin="returned", returned_from_version=number, meanwhile=meanwhile,
         restored_version=restored_number, published_from_trial=published_from,
+        selection_method=_selection_method(state),  # type: ignore[arg-type]
     )
     reproject = _reproject_ids(doc)
 

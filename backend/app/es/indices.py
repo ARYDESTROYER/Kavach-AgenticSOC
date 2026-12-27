@@ -46,7 +46,9 @@ index that already maps it keeps its mapping. When bootstrap cannot give the cas
 evidence references the same way: ``evidence.event_refs`` (an object of keyword sub-fields),
 ``evidence.read_refs`` (keyword) and ``evidence.queries`` (stored, never indexed: it holds
 query renderings with source-controlled values); ``queries`` follows the ``inputs`` rule
-(:func:`cases_evidence_queries_storable`), the references stay.
+(:func:`cases_evidence_queries_storable`), the references stay. Round 21 (R21-RBS) adds
+``selection_facts`` the same way (stored, never indexed: rule names the source sent), with the
+``queries`` rule (:func:`cases_selection_facts_storable`).
 """
 
 from __future__ import annotations
@@ -140,6 +142,10 @@ CASES_MAPPING = {
             "type": "text",
             "fields": {"keyword": {"type": "keyword", "ignore_above": 256}},
         },
+        # Round 21 (R21-RBS, RBS-D6): the runbook selection facts (rule names and techniques
+        # the source reported, the AI's choice, the guidance) hold source-controlled strings, so
+        # they are stored and never indexed (the cases index date-detects).
+        "selection_facts": {"type": "object", "enabled": False},
     }
 }
 
@@ -512,6 +518,11 @@ _EVIDENCE_QUERIES_STORABLE: "weakref.WeakKeyDictionary[Any, bool]" = weakref.Wea
 _EVIDENCE_QUERIES_PATHS = frozenset({"evidence", "evidence.queries"})
 
 
+#: Round 21 (R21-RBS): the same record for ``selection_facts`` (stored, never indexed).
+_SELECTION_FACTS_STORABLE: "weakref.WeakKeyDictionary[Any, bool]" = weakref.WeakKeyDictionary()
+_SELECTION_FACTS_PATHS = frozenset({"selection_facts"})
+
+
 def _record_risk_inputs_storable(es: Any, storable: bool) -> None:
     try:
         _RISK_INPUTS_STORABLE[es] = bool(storable)
@@ -524,6 +535,22 @@ def _record_evidence_queries_storable(es: Any, storable: bool) -> None:
         _EVIDENCE_QUERIES_STORABLE[es] = bool(storable)
     except TypeError:
         pass
+
+
+def _record_selection_facts_storable(es: Any, storable: bool) -> None:
+    try:
+        _SELECTION_FACTS_STORABLE[es] = bool(storable)
+    except TypeError:
+        pass
+
+
+def cases_selection_facts_storable(es: Any) -> bool:
+    """Whether a case document written through ``es`` may carry ``selection_facts`` (Round 21,
+    R21-RBS): the :func:`cases_evidence_queries_storable` rule for that field."""
+    try:
+        return _SELECTION_FACTS_STORABLE.get(es, True)
+    except TypeError:
+        return True
 
 
 def cases_evidence_queries_storable(es: Any) -> bool:
@@ -606,6 +633,11 @@ async def extend_cases_mapping(es: Any, base: str = CASES_INDEX,
     queries_kept = bool(_EVIDENCE_QUERIES_PATHS.intersection(kept_paths))
     _record_evidence_queries_storable(
         es, outcome in ("added", "present", "kept") and not queries_kept,
+    )
+    # Round 21 (R21-RBS): ``selection_facts`` follows the same rule.
+    facts_kept = bool(_SELECTION_FACTS_PATHS.intersection(kept_paths))
+    _record_selection_facts_storable(
+        es, outcome in ("added", "present", "kept") and not facts_kept,
     )
     return outcome
 

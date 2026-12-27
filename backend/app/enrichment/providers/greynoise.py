@@ -44,18 +44,18 @@ class GreyNoiseProvider(EnrichmentProvider):
                 ),
             ],
             keyless=False,
-            free_tier="~50 lookups/week (free Community key)",
-            docs_url="https://docs.greynoise.io/reference/get_v3-community-ip",
+            free_tier=("A small weekly allowance with a free Community key; the GreyNoise "
+                       "page shows the current figure"),
+            docs_url="https://docs.greynoise.io/docs/using-the-greynoise-community-api",
             default_enabled=False,
             setup_steps=[
-                "Create a free account at viz.greynoise.io and open Account → API key.",
-                "Copy the Community API key (~50 lookups/week; cached results "
-                "stretch it a long way).",
-                "Set TLSOC_GREYNOISE_API_KEY in .env (compose maps it to "
-                "GREYNOISE_API_KEY), or paste it in this card (in-memory until "
-                "restart).",
-                "Flip this provider's toggle ON. Key-gated providers stay off until "
-                "you opt in.",
+                "Create a free GreyNoise account and open "
+                "viz.greynoise.io/account/api-key, then select View API Key.",
+                "Copy the key and paste it into the key field below.",
+                "GreyNoise is off by default. Turn it on after you save the key.",
+                "A key saved here lasts until the backend restarts. To keep it, set "
+                "TLSOC_GREYNOISE_API_KEY in the deployment's .env file; until then, the "
+                "Console installs no update.",
             ],
             example=(
                 "GreyNoise tells you an IP hammering your firewall is a known "

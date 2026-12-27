@@ -33,12 +33,17 @@ describe('RefreshButton display="icon"', () => {
     expect(button).toHaveAttribute('aria-describedby');
   });
 
-  it('spins and is busy only while a load is in flight', () => {
-    const { container } = render(<RefreshButton display="icon" refreshing />);
+  it('is busy while a load is in flight, and spins only after its own press (Round 21, UIL L6)', () => {
+    const { container, rerender } = render(<RefreshButton display="icon" refreshing />);
     const button = screen.getByRole('button', { name: 'Refresh' });
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('aria-busy', 'true');
-    expect(container.querySelector('svg')).toHaveClass('animate-spin', 'motion-reduce:animate-none');
+    // A load it did not start never turns it.
+    expect(container.querySelector('svg')).not.toHaveClass('console-spin');
+    rerender(<RefreshButton display="icon" refreshing={false} />);
+    fireEvent.click(button);
+    rerender(<RefreshButton display="icon" refreshing />);
+    expect(container.querySelector('svg')).toHaveClass('console-spin');
   });
 
   it('keeps the visible word by default', () => {

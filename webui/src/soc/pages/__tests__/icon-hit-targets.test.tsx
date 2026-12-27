@@ -1,12 +1,19 @@
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import type { Preferences } from '@/lib/types';
 import { AdvancedSection } from '../settings/advanced';
 import { ImportCard, ThreatIntelImportCard } from '../Knowledge';
 
+// I35: Advanced draws the investigator log comparison, its own lazy chunk. Load it once before
+// the file, so the Advanced case's first render never waits on a cold chunk that finishes loading
+// after the case has ended, outside act.
+beforeAll(async () => {
+  await import('@/soc/pages/settings/investigator-logs-comparison');
+});
+
 describe('compact icon-control target standard', () => {
-  it('keeps Advanced allowlist removal labelled and at least 24px', () => {
+  it('keeps Advanced allowlist removal labelled and at least 24px', async () => {
     const update = vi.fn();
     render(
       <AdvancedSection
@@ -14,6 +21,10 @@ describe('compact icon-control target standard', () => {
         update={update}
       />,
     );
+    // The loaded chunk still resolves on the next turn: let the panel draw, and its read
+    // settle, inside the case's own act.
+    await act(async () => {});
+    expect(screen.getByTestId('investigator-logs-comparison')).toBeInTheDocument();
 
     // Round 14 (W9a): the allowlist is the shared TagInput, so its chips use the same
     // labelled remove button as every other tag field (24px target, 12px glyph).

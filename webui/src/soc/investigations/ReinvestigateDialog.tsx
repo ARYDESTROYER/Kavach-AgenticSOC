@@ -22,7 +22,8 @@
  * again. Nothing here decides anything: the run's result comes from the server (#3).
  */
 import * as React from 'react';
-import { AlertTriangle, LoaderCircle, Play, Zap } from 'lucide-react';
+import { AlertTriangle, Play, Zap } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import { api, ApiError } from '@/lib/api';
@@ -339,7 +340,7 @@ export const ReinvestigateDialog: React.FC<ReinvestigateDialogProps> = ({
           </Button>
           <Button onClick={() => void runReinvestigate()} disabled={starting || !caseId}>
             {starting ? (
-              <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden />
+              <LoadingGlyph size="xs" />
             ) : (
               <Play className="h-4 w-4" aria-hidden />
             )}

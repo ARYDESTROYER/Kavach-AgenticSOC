@@ -42,6 +42,7 @@ DOCS_GENERATED_CHECKS = (
     "python scripts/build_app_knowledge.py --check",
     "python scripts/build_release_notes.py --check",
     "python scripts/build_hunt_usecases.py --check",
+    "python scripts/build_key_guides.py --check",
 )
 #: Flags that turn the rollback lane into a one-off rehearsal or drop its
 #: self-forward scenario; the required lane never passes them.

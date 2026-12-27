@@ -139,7 +139,7 @@ describe('Overview — Cyber Defence Center', () => {
 
     expect(screen.getByRole('button', { name: 'Last 24h, time range' })).toBeInTheDocument();
     // Sentence case since Round 14 (SPEC §3.1): the cadence reads "Live", never "LIVE".
-    const live = screen.getByRole('combobox', { name: 'Auto-refresh interval: Live' });
+    const live = screen.getByRole('combobox', { name: 'Live, auto-refresh' });
     expect(live).toBeInTheDocument();
     expect(live.querySelectorAll('.animate-pulse.bg-success')).toHaveLength(1);
     expect(live.querySelector('.lucide-refresh-cw')).toBeNull();
@@ -223,7 +223,7 @@ describe('Overview — Cyber Defence Center', () => {
     // Busy: one spinner, `aria-busy`, and no second press while the reload runs.
     expect(refresh).toHaveAttribute('aria-busy', 'true');
     expect(refresh).toBeDisabled();
-    expect(refresh.querySelector('.lucide-refresh-cw')).toHaveClass('animate-spin');
+    expect(refresh.querySelector('.lucide-refresh-cw')).toHaveClass('console-spin');
     expect(refresh).toHaveFocus();
     // A browser moves the focus off the control it just disabled, to the page body. jsdom
     // neither does that nor blurs a disabled control, so the test drops the focus to the

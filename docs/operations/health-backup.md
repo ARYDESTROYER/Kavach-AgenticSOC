@@ -239,6 +239,10 @@ a part's state word or a figure on the page for the same rule with that reading'
 | This build is not fully stamped | Note | Its commit or build time is unknown | Supervised updates refuse it |
 | The circuit breaker is open | Note | A model key's breaker is open | Open Models |
 | Reads from sources were turned away | Note | A source refused a read in the last hour | Open Sources |
+| Background steps failed and were skipped | Note | A step allowed to fail failed in the last hour: reading event cases that wait for budget room, counting events dated in the future, or listing a source's indices for a rule filter. Work carried on and the step runs again on its next pass | Read the backend log |
+
+This note never changes the verdict. A count that keeps growing while the backend runs means the
+step fails each time it tries; read the backend log for its error.
 
 ## What to back up
 

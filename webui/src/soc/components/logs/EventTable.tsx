@@ -210,6 +210,7 @@ const EventRow = React.memo(function EventRow({
     <TableRow
       ref={rowRef}
       data-testid="event-row"
+      data-tour="logs.event-row"
       data-row-index={index}
       data-active={active ? '' : undefined}
       data-open={open ? '' : undefined}

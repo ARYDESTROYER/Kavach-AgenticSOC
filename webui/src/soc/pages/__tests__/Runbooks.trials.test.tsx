@@ -11,7 +11,7 @@
  * the metrics read and are sortable; the Trials panel is drawn only with `cases:read`; the
  * landing focuses the Trials heading.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
@@ -122,8 +122,13 @@ function NavGrabber() {
   return null;
 }
 
-function renderPage() {
-  return render(
+/**
+ * I35: the Trials panel is its own lazy chunk (`React.lazy` in Runbooks.tsx). Each case waits
+ * inside itself for the panel to draw its read (for a viewer with `cases:read`), so the chunk's
+ * load and the panel's first render never land after the case has ended, outside act.
+ */
+async function renderPage() {
+  const view = render(
     <TooltipProvider>
       <RouterProvider>
         <NavGrabber />
@@ -131,6 +136,10 @@ function renderPage() {
       </RouterProvider>
     </TooltipProvider>,
   );
+  if (mocks.grants.has('cases:read')) {
+    await waitFor(() => expect(document.querySelector('[data-trials-panel="ready"]')).not.toBeNull());
+  }
+  return view;
 }
 
 function words(el: Element | null | undefined): string {
@@ -159,6 +168,12 @@ async function openMenu(title: string) {
   return screen.findByRole('menu');
 }
 
+// I35: load the Trials panel's chunk once before the file, so its first load is not paid inside
+// a case's one second wait.
+beforeAll(async () => {
+  await import('@/soc/runbooks/library/TrialsPanel');
+});
+
 beforeEach(() => {
   window.location.hash = '#/runbooks';
   mocks.grants = new Set(['runbooks:read', 'runbooks:manage', 'runbooks:publish', 'cases:read']);
@@ -177,13 +192,13 @@ afterEach(() => {
 
 describe('the state cell', () => {
   it('reads a running trial under its state', async () => {
-    renderPage();
+    await renderPage();
     const row = await libraryRow('Scanner triage with the approved scanner list');
     expect(row.querySelector('[data-trial-line]')?.textContent).toBe('Not enough evidence yet · 31 of 100 paired · day 18 of at least 14');
   });
 
   it('says which next version of a published runbook is in trial', async () => {
-    renderPage();
+    await renderPage();
     const row = await libraryRow('Phishing sender checks');
     expect(row.querySelector('[data-trial-chip]')?.textContent).toBe('v2 in trial');
   });
@@ -197,7 +212,7 @@ describe('the state cell', () => {
 describe('a phone row', () => {
   it('reads a running trial and offers the row actions, as the table does (TRIAL-X14)', async () => {
     mocks.phone = true;
-    renderPage();
+    await renderPage();
     const rows = await screen.findByRole('list', { name: 'Runbooks' });
     const row = within(rows)
       .getAllByRole('listitem')
@@ -210,13 +225,13 @@ describe('a phone row', () => {
 
 describe('the row menu', () => {
   it('offers Open trial and Stop trial on a running trial', async () => {
-    renderPage();
+    await renderPage();
     const menu = await openMenu('Scanner triage with the approved scanner list');
     expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Open trial', 'Stop trial']);
   });
 
   it('offers Move back to trial on a published runbook, Start trial on a draft, nothing on a built-in', async () => {
-    renderPage();
+    await renderPage();
     let menu = await openMenu('Brute force, tuned');
     expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Move back to trial']);
     fireEvent.keyDown(menu, { key: 'Escape' });
@@ -227,7 +242,7 @@ describe('the row menu', () => {
   });
 
   it('opens the editor with the request in memory, the href carrying the id only', async () => {
-    renderPage();
+    await renderPage();
     const menu = await openMenu('Brute force, tuned');
     await act(async () => {
       fireEvent.click(within(menu).getByRole('menuitem', { name: 'Move back to trial' }));
@@ -245,7 +260,7 @@ describe('the row menu', () => {
 
   it('offers only Open trial to a viewer who cannot publish', async () => {
     mocks.grants = new Set(['runbooks:read', 'cases:read']);
-    renderPage();
+    await renderPage();
     const menu = await openMenu('Scanner triage with the approved scanner list');
     expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Open trial']);
     expect(screen.queryByRole('button', { name: 'Actions for Brute force, tuned' })).toBeNull();
@@ -253,7 +268,7 @@ describe('the row menu', () => {
 
   it('shows the menu in Demo mode too: the dialogs hold the submit back there', async () => {
     mocks.demo = true;
-    renderPage();
+    await renderPage();
     const menu = await openMenu('Brute force, tuned');
     expect(within(menu).getByRole('menuitem', { name: 'Move back to trial' })).toBeTruthy();
   });
@@ -261,7 +276,7 @@ describe('the row menu', () => {
 
 describe('Completed and Median to complete', () => {
   it('come from the metrics read, with None yet for a runbook without a median', async () => {
-    renderPage();
+    await renderPage();
     const builtin = await libraryRow('Brute force and password spray');
     await waitFor(() => expect(words(builtin)).toContain('100 min'));
     const draft = await libraryRow('VPN sign-ins');
@@ -271,7 +286,7 @@ describe('Completed and Median to complete', () => {
   });
 
   it('sort the rows by Median to complete', async () => {
-    renderPage();
+    await renderPage();
     await waitFor(() => expect(screen.getAllByText(/min$/).length).toBeGreaterThan(0));
     const header = screen.getByRole('columnheader', { name: /Median to complete/ });
     fireEvent.click(within(header).getByRole('button'));
@@ -290,19 +305,19 @@ describe('Completed and Median to complete', () => {
 
 describe('the Trials panel and its landing', () => {
   it('draws the Trials panel above the library with cases:read, and not without', async () => {
-    const { unmount } = renderPage();
+    const { unmount } = await renderPage();
     expect(await screen.findByRole('heading', { name: /^Trials/ })).toBeTruthy();
     unmount();
     mocks.grants = new Set(['runbooks:read', 'runbooks:publish']);
     mocks.getRunbookTrials.mockClear();
-    renderPage();
+    await renderPage();
     await libraryRow('Scanner triage with the approved scanner list');
     expect(screen.queryByRole('heading', { name: /^Trials/ })).toBeNull();
     expect(mocks.getRunbookTrials).not.toHaveBeenCalled();
   });
 
   it('lands on the Trials heading from Agent effectiveness', async () => {
-    renderPage();
+    await renderPage();
     await libraryRow('Scanner triage with the approved scanner list');
     // The in-memory request the Agent effectiveness link sends.
     await act(async () => {

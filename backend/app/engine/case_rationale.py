@@ -382,6 +382,18 @@ def build_rationale(case_id: str, case: Any, rows: list[Any]) -> dict[str, Any]:
     if not runbook_reason:
         runbook_reason = str(procedure_provenance["runbook"]["selection_reason"] or "")
     explanation = runbook_selection.get("explanation")
+    # Round 21 (R21-RBS 8.5): the selection method and posture of the latest run's choice
+    # (``runbook_selection.selection``, or ``selection`` when nothing was named). A run recorded
+    # before Round 21 records neither, and the two keys are left out (the shape it always had).
+    selection_record: dict[str, Any] = {}
+    if isinstance(runbook_selection.get("selection"), dict):
+        selection_record = runbook_selection["selection"]
+    elif selector_row is not None:
+        raw_input = audit_get(selector_row, "tool_input") or {}
+        if isinstance(raw_input, dict) and isinstance(raw_input.get("selection"), dict):
+            selection_record = raw_input["selection"]
+    selection_method = str(selection_record.get("method") or "") or None
+    selection_posture = str(selection_record.get("posture") or "") or None
 
     # --- deterministic decision rationale (case_manager DECISION, then the
     #     case.history "decision" event as a fallback) ------------------------
@@ -453,6 +465,8 @@ def build_rationale(case_id: str, case: Any, rows: list[Any]) -> dict[str, Any]:
             "status": str(runbook_selection.get("status") or ""),
             "tier": _int_or_none(runbook_selection.get("tier")),
             "explanation": explanation if isinstance(explanation, dict) else None,
+            **({"selection_method": selection_method, "posture": selection_posture}
+               if selection_method is not None else {}),
         },
         "memory_used": memory_used,
         "knowledge": knowledge,

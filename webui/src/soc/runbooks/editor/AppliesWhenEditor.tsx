@@ -38,6 +38,7 @@ import { Label } from '@/ui/label';
 import { Popover, PopoverAnchor, PopoverContent } from '@/ui/popover';
 import { RadioGroup, RadioGroupItem } from '@/ui/radio-group';
 import { Switch } from '@/ui/switch';
+import { PATTERN_LABEL, RULES_PATTERN_HINT } from '@/soc/runbooks/selection/method-words';
 
 import {
   CASE_STATUSES,
@@ -67,6 +68,11 @@ export interface AppliesWhenEditorProps {
   suggestions: CriteriaSuggestions;
   /** Issues for `applies_when.*`, shown under the chips. */
   issues?: string[];
+}
+
+/** A rule value that matches rule names rather than one rule (Round 21, `pattern:`). */
+export function isRulePattern(rule: string): boolean {
+  return rule.trim().toLowerCase().startsWith('pattern:');
 }
 
 const TECHNIQUE_RE = /^T\d{4}(?:\.\d{3})?$/;
@@ -164,11 +170,13 @@ interface ValueAdderProps {
   validate: (value: string) => string | null;
   onAdd: (value: string) => void;
   mono?: boolean;
+  /** A line under the field that says how values are read (Round 21: rule patterns). */
+  hint?: string;
 }
 
 /** A text value with suggestions: type and press Enter, or pick a suggestion. */
 const ValueAdder = React.forwardRef<ValueAdderHandle, ValueAdderProps>(function ValueAdder(
-  { label, placeholder, suggestions, taken, validate, onAdd, mono },
+  { label, placeholder, suggestions, taken, validate, onAdd, mono, hint },
   ref,
 ) {
   const [text, setText] = React.useState('');
@@ -220,7 +228,7 @@ const ValueAdder = React.forwardRef<ValueAdderHandle, ValueAdderProps>(function 
           value={text}
           placeholder={placeholder}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-describedby={[error ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean).join(' ') || undefined}
           aria-controls={shown.length ? listId : undefined}
           className={cn('h-9', mono && 'font-mono text-xs')}
           onChange={(e) => {
@@ -241,6 +249,11 @@ const ValueAdder = React.forwardRef<ValueAdderHandle, ValueAdderProps>(function 
       {error ? (
         <p id={`${id}-error`} role={error.alert ? 'alert' : undefined} className="text-sm text-critical-text">
           {error.message}
+        </p>
+      ) : null}
+      {hint ? (
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground" data-value-hint="">
+          {hint}
         </p>
       ) : null}
       {shown.length ? (
@@ -323,6 +336,7 @@ function CriterionPicker({
           suggestions={suggestions.rules}
           taken={value.rule_ids}
           mono
+          hint={RULES_PATTERN_HINT}
           validate={(v) =>
             !v
               ? 'Type a rule value.'
@@ -520,8 +534,9 @@ export function AppliesWhenEditor({ value, onChange, readOnly, suggestions, issu
     chips.push(
       <CriterionChip
         key={`r:${rule}`}
-        label="Rule"
-        removeLabel={`Remove rule ${rule}`}
+        // Round 21 (R21-RBS 8.7): a rule that starts with pattern: matches rule names.
+        label={isRulePattern(rule) ? PATTERN_LABEL : 'Rule'}
+        removeLabel={`Remove ${isRulePattern(rule) ? 'pattern' : 'rule'} ${rule}`}
         onRemove={editable ? () => change({ ...value, rule_ids: value.rule_ids.filter((r) => r !== rule) }) : undefined}
       >
         <span className="font-mono text-xs">{rule}</span>

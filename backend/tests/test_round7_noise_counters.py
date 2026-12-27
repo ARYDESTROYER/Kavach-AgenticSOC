@@ -75,12 +75,18 @@ def test_severity_scale_for_source_reads_the_declaration_not_the_connector_type(
                                  severity_scale_max=10.0, **kwargs)
     same_type_b = SourceInstance(id="b", source_type=SourceType.ELASTICSEARCH,
                                  severity_scale_max=1000.0, **kwargs)
-    other_type = SourceInstance(id="c", source_type=SourceType.WEBHOOK,
-                                ingest_mode=IngestMode.PUSH_HTTP, display_name="x",
-                                severity_scale_max=10.0)
+    other_type = SourceInstance(id="c", source_type=SourceType.OPENSEARCH,
+                                severity_scale_max=10.0, **kwargs)
     assert severity_scale_for_source(same_type_a) == 10.0
     assert severity_scale_for_source(same_type_b) == 1000.0        # same type, differs
     assert severity_scale_for_source(other_type) == 10.0           # other type, agrees
+
+    # Round 21 (SRC-D23, severity read once): a push source's STORED severity was
+    # projected with its ceiling at normalisation, so its readers use the identity.
+    push = SourceInstance(id="p", source_type=SourceType.WEBHOOK,
+                          ingest_mode=IngestMode.PUSH_HTTP, display_name="x",
+                          severity_scale_max=10.0)
+    assert severity_scale_for_source(push) == DEFAULT_SEVERITY_SCALE_MAX
 
     # UNDECLARED -> the identity ceiling, whatever the type/mode.
     undeclared = SourceInstance(id="d", source_type=SourceType.ELASTICSEARCH, **kwargs)

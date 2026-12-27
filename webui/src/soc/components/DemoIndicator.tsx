@@ -33,6 +33,7 @@
  */
 import * as React from 'react';
 import { FlaskConical, RotateCcw, Settings2 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { badgeVariants } from '@/ui/badge';
@@ -188,10 +189,11 @@ export const DemoIndicator: React.FC<DemoIndicatorProps> = ({ onNavigate, announ
               onClick={() => void onReset()}
               disabled={busy !== null}
             >
-              <RotateCcw
-                className={cn('h-3.5 w-3.5', busy === 'reset' && 'animate-spin')}
-                aria-hidden
-              />
+              {busy === 'reset' ? (
+                <LoadingGlyph size="xs" className="size-3.5" />
+              ) : (
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              )}
               Reset
             </Button>
             <Button

@@ -143,12 +143,16 @@ export function InvestigationReads({
   const list = React.useMemo(() => view?.reads ?? [], [view]);
   const runs = view?.runs ?? [];
 
-  // A new run on screen closes every disclosure and starts at its first row.
+  // A new run on screen closes every disclosure and starts at its first row, in the render that
+  // draws the run (I25). An effect after it drew the new run's rows once with the old run's
+  // disclosures open, and left one more render for after the rows were on screen.
   const viewKey = `${caseId}|${view?.run_id ?? ''}`;
-  React.useEffect(() => {
+  const [shownKey, setShownKey] = React.useState(viewKey);
+  if (shownKey !== viewKey) {
+    setShownKey(viewKey);
     setOpenRows(new Set());
     setActive(0);
-  }, [viewKey]);
+  }
 
   const toggle = React.useCallback((key: string) => {
     setOpenRows((prev) => {

@@ -30,7 +30,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
 vi.mock('@/soc/pages/CaseDetail', () => ({ CaseDetail: () => null }));
 
 import { TooltipProvider } from '@/ui/tooltip';
-import Investigate from '../Investigate';
+import Investigate, { INVESTIGATE_HELP } from '../Investigate';
 
 const RECENT_KEY = 'tlsoc.investigate.recent';
 
@@ -66,14 +66,12 @@ describe('Investigate — Round-6 sweep', () => {
   });
   afterEach(() => sessionStorage.clear());
 
-  it('explains that an entity investigation scopes telemetry, analyzes it, and creates a case', () => {
+  it('explains itself in the help tip, with no idle steps panel before a run (Round 21 UIG2-D18)', () => {
     renderPage();
     expect(screen.getByRole('heading', { name: 'Entity investigation' })).toBeInTheDocument();
-    const workflow = screen.getByRole('region', { name: 'Entity investigation workflow' });
-    expect(workflow).toHaveTextContent('1. Scope telemetry');
-    expect(workflow).toHaveTextContent('2. Analyse evidence');
-    expect(workflow).toHaveTextContent('3. Create a case');
-    expect(screen.getByText(/result is saved to Cases/i)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Entity investigation workflow' })).toBeNull();
+    expect(screen.queryByText('1. Scope telemetry')).toBeNull();
+    expect(INVESTIGATE_HELP).toMatch(/saved as a case/);
   });
 
   it('renders the entity-type switch as an accessible SegmentedControl (radiogroup)', () => {

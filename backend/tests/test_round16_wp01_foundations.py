@@ -224,7 +224,9 @@ def _ids(frames: list[str]) -> list[str]:
     return [line.split(": ", 1)[1] for f in frames for line in f.splitlines() if line.startswith("id: ")]
 
 
-async def test_publish_many_delivers_one_frame_with_one_id_to_a_subscriber_on_all_topics() -> None:
+async def test_publish_many_delivers_one_frame_with_one_id_to_a_subscriber_on_all_topics(
+    earlier_heap_frozen,
+) -> None:
     bus = EventBus(heartbeat_seconds=60)
     topics = ["cases", "cases:case-1", "investigations"]
     gen = bus.subscribe(topics, user=None)

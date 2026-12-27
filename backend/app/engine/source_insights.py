@@ -21,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from datetime import datetime, timezone
 from typing import Any
 
 from ..constants import NOISE_KEY, NOISE_NS
@@ -493,8 +494,42 @@ async def _feeds_part(state: Any, src: Any) -> list[dict[str, Any]]:
         out.append({"feed_id": fid, "pattern": pattern, "label": label, "role": role, "enabled": enabled,
                     "auto_investigate": auto, "interval_s": interval, "cursor_key": key,
                     "cursor_millis": cursor_ms,
-                    "lag_seconds": int((now_ms - cursor_ms) / 1000) if cursor_ms else None})
+                    "lag_seconds": int((now_ms - cursor_ms) / 1000) if cursor_ms else None,
+                    "held_back": _held_back(src.id, fid) if key else None,
+                    "cursor_ahead_seconds": _cursor_ahead_seconds(cursor_ms, now_ms)})
     return out
+
+
+def _held_back(source_id: str, feed_id: str) -> dict[str, Any] | None:
+    """Round 21 (FIX-D6, FIX-D7): the feed's last held-back count in this process (events dated
+    more than a minute after a poll's bound, in the indices the feed owns), or ``None`` when it
+    was not counted since the backend started."""
+    from ..connectors import future_dated
+
+    reading = future_dated.reading(source_id, feed_id)
+    if reading is None:
+        return None
+    return {"count": int(reading.count), "at_least": bool(reading.at_least),
+            "latest_at": _iso_ms(reading.latest_ms), "checked_at": _iso_ms(reading.checked_at_ms)}
+
+
+def _cursor_ahead_seconds(cursor_ms: int | None, now_ms: int) -> int | None:
+    """Round 21 (FIX-D5): how far a stored read position is ahead of this server's present,
+    when it is more than a minute ahead; else ``None``."""
+    from ..connectors.future_dated import FUTURE_SLACK_MS
+
+    if not cursor_ms or cursor_ms - now_ms <= FUTURE_SLACK_MS:
+        return None
+    return int((cursor_ms - now_ms) // 1000)
+
+
+def _iso_ms(ms: int | None) -> str | None:
+    if ms is None:
+        return None
+    try:
+        return datetime.fromtimestamp(int(ms) / 1000.0, tz=timezone.utc).isoformat()
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 def _demo_feeds(row: dict[str, Any], demo_auto: bool) -> list[dict[str, Any]]:
@@ -514,10 +549,13 @@ def _demo_feeds(row: dict[str, Any], demo_auto: bool) -> list[dict[str, Any]]:
     if not feeds:
         return [{"feed_id": "", "pattern": str(config.get("data_view_pattern") or ""), "label": "All data",
                  "role": "legacy", "enabled": True, "auto_investigate": demo_auto, "interval_s": None,
-                 "cursor_key": None, "cursor_millis": None, "lag_seconds": None}]
+                 "cursor_key": None, "cursor_millis": None, "lag_seconds": None,
+                 "held_back": None, "cursor_ahead_seconds": None}]
+    # Round 21 (FIX-D6): the Demo connector never counts held-back events and never polls.
     return [{"feed_id": f.id, "pattern": f.pattern, "label": f.label or f.pattern, "role": f.role.value,
              "enabled": f.enabled, "auto_investigate": f.effective_auto_investigate(), "interval_s": None,
-             "cursor_key": None, "cursor_millis": None, "lag_seconds": None} for f in feeds]
+             "cursor_key": None, "cursor_millis": None, "lag_seconds": None,
+             "held_back": None, "cursor_ahead_seconds": None} for f in feeds]
 
 
 async def _bounded(coro: Any) -> Any:

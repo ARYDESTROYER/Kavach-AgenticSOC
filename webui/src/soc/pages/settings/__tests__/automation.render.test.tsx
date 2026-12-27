@@ -113,8 +113,9 @@ describe('Round 20: the Daily event review row while its schedule is read (CX-9)
     expect(within(group).getByText('Daily event review', { selector: 'p' })).toBeTruthy();
     expect(within(group).getByRole('button', { name: /open schedule/i })).toBeTruthy();
     const status = within(group).getByRole('status', { name: 'Reading the schedule' });
-    // The delayed grammar: invisible for its first 200ms, then shown, the row's place kept.
-    await waitFor(() => expect(status).toHaveAttribute('data-loading-delayed', 'shown'));
+    // The delayed grammar (Round 21, UIL L3): the ring and its words wait 200ms in CSS, the
+    // row's place kept.
+    expect(status).toHaveClass('loading-reveal');
     expect(group).not.toHaveTextContent(/not loaded/i);
   });
 

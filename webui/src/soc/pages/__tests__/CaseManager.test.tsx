@@ -452,10 +452,13 @@ describe('CaseManager', () => {
     // Let the mount-time owner list settle inside act (strict console gate).
     await act(async () => {});
 
+    // Round 21 (UIL): the box carries the layout; the status inside it the words.
     const loading = screen.getByRole('status', { name: 'Loading cases' });
-    expect(loading).toHaveAttribute('data-loading-layout', 'panel');
-    expect(loading).toHaveClass('items-center', 'justify-center');
-    expect(within(loading).getByText('Preparing the case queue.')).toBeInTheDocument();
+    const box = loading.closest('[data-loading-layout]');
+    expect(box).toHaveAttribute('data-loading-layout', 'panel');
+    expect(box).toHaveClass('items-center', 'justify-center');
+    // A first load names its wait and carries no description line (UIL L5, UIL-D8).
+    expect(loading.querySelectorAll('p')).toHaveLength(1);
     expect(within(loading).getByTestId('console-loading-glyph')).toBeInTheDocument();
   });
 
@@ -586,8 +589,10 @@ describe('CaseManager', () => {
     expect(within(critical).queryByText('IP 198.51.100.45')).not.toBeInTheDocument();
     expect(within(critical).getByRole('button', { name: /IP 198\.51\.100\.45/ })).toBeInTheDocument();
     expect(within(critical).queryByTestId('case-queue-fact')).toBeNull();
-    // The severity rail reinforces the word: solid for critical.
+    // Round 21 (UIG1-D9): the rail marks an open Critical or High case nobody has responded
+    // to yet, so this one draws it.
     expect(within(critical).getByTestId('case-queue-severity-rail')).toHaveClass('bg-critical');
+    expect(within(critical).getByTestId('case-queue-severity-rail')).toHaveAttribute('data-rail', 'critical');
 
     const high = rows.find((row) => within(row).queryByText('Multiple failed logins')) as HTMLElement;
     expect(within(high).getByTestId('case-queue-severity')).toHaveTextContent('High');
@@ -633,10 +638,8 @@ describe('CaseManager', () => {
     const row = screen.getAllByTestId('case-queue-row')[0];
     expect(within(row).queryByText('User pnair')).not.toBeInTheDocument();
     expect(within(row).getByTestId('case-queue-id')).toHaveTextContent(/^CASE-2026-0100$/);
-    // Medium is reinforced by a dashed (gradient) rail, not a solid one.
-    expect(within(row).getByTestId('case-queue-severity-rail').className).toMatch(
-      /repeating-linear-gradient/,
-    );
+    // Round 21 (UIG1-D9): a medium case draws no rail (the dashed medium rail is gone).
+    expect(within(row).queryByTestId('case-queue-severity-rail')).toBeNull();
 
     fireEvent.click(screen.getByRole('radio', { name: 'All' }));
     // The All view is a new server query; wait for it so no update lands after the test.
@@ -647,10 +650,8 @@ describe('CaseManager', () => {
     // No entity recorded: the source name is the secondary fact, in the row's name.
     expect(within(resolved).getByRole('button', { name: /Wazuh Manager/ })).toBeInTheDocument();
     expect(within(resolved).getByTestId('case-queue-status')).toHaveTextContent(/^Resolved$/);
-    // Low severity carries no rail colour: colour appears only where it flags something.
-    expect(within(resolved).getByTestId('case-queue-severity-rail').className).not.toMatch(
-      /\bbg-/,
-    );
+    // An ended low case draws no rail: colour appears only where it flags something.
+    expect(within(resolved).queryByTestId('case-queue-severity-rail')).toBeNull();
   });
 
   it('falls through a redundant entity to the source name instead of dropping the fact', async () => {
@@ -946,7 +947,7 @@ describe('CaseManager', () => {
     expect((otherSeverity.nextElementSibling as HTMLElement).className).not.toMatch(/\bhidden\b/);
   });
 
-  it('lets the outcome badge of an ended case give way to a run mark below a 30rem queue (XFCM)', async () => {
+  it('lets the outcome of an ended case give way to a run mark below a 30rem queue (XFCM)', async () => {
     const closed: Case = {
       ...RESOLVED_LOW,
       decision_by: 'analyst',
@@ -963,6 +964,12 @@ describe('CaseManager', () => {
     const outcome = within(row).getByTestId('case-queue-outcome');
     expect(within(outcome).getByTestId('ai-run-mark-words').className).not.toMatch(/\bhidden\b/);
     expect(within(outcome).getByTestId('case-outcome')).toHaveClass('hidden', '@[30rem]/queue:inline-flex');
+    // Round 21 (UIG1, SPEC 4.4.5): the outcome is its actor glyph and words, no chip.
+    const word = within(outcome).getByTestId('case-outcome');
+    expect(word).not.toHaveClass('border');
+    expect(word).not.toHaveClass('px-1.5');
+    expect(word).toHaveTextContent('Benign');
+    expect(word.querySelector('[data-outcome-glyph="analyst"]')).not.toBeNull();
   });
 
   // Round 18 (UI/UX item 10): the status truncated on almost every row at the 340px

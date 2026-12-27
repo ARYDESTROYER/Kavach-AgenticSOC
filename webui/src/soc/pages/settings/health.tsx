@@ -9,7 +9,7 @@
  */
 import * as React from 'react';
 
-import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { EmptyState } from '@/soc/components/EmptyState';
 
 import { SettingsSection } from './primitives';
@@ -33,9 +33,9 @@ function HealthFallback() {
     <div className="space-y-3">
       <div className="h-8" aria-hidden="true" />
       <div className="min-h-[36rem]">
-        <DelayedLoadingState
+        <RegionLoadingState
+          page="settings"
           label="Checking health"
-          description="Reading this server's figures."
           layout="panel"
           shape="panel"
         />

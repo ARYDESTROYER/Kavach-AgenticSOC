@@ -941,6 +941,11 @@ describe('the rule sheet', () => {
     // The visible prefix gives way on a phone; the screen-reader text keeps the attribution.
     expect(within(link).getByText('AI verdict', { selector: '[aria-hidden="true"]' })).toHaveClass('max-sm:hidden');
     expect(within(section).queryAllByTestId('case-ai-verdict')).toHaveLength(3);
+    // Round 21 (UIG1, SPEC 4.4.9): the AI verdict words with the Bot glyph, no chip.
+    const verdict = within(link).getByTestId('case-ai-verdict');
+    expect(verdict).not.toHaveClass('border');
+    expect(verdict).toHaveClass('text-2xs', 'shrink-0');
+    expect(verdict.querySelector('svg')).not.toBeNull();
   });
 
   it('says where the rule is defined, its tuning and its analyst policy', async () => {

@@ -61,6 +61,126 @@ def test_expected_updated_at_conflict() -> None:
         assert detail["updated_at"] != stamp
 
 
+def _by_id(response) -> dict[str, dict]:
+    return {s["id"]: s for s in response.json()["sources"]}
+
+
+def test_a_source_someone_else_demoted_refuses_a_save_built_on_the_older_reading() -> None:
+    """Ruling I47 (NP-LIST-V1-1): Make primary on another source gives the source it demotes a
+    fresh revision, so a list or page save built on the reading from before (Prod still
+    primary) is refused as ``source_changed`` instead of making Prod primary again. The save's
+    answer names the source it demoted with its new revision, and a save built on that
+    revision is accepted."""
+    with _client() as client:
+        prod = client.post("/api/sources", json={"id": "prod", "source_type": "elasticsearch",
+                                                 "display_name": "Prod", "is_primary": True, "config": {}})
+        assert prod.status_code == 200, prod.text
+        lake = client.post("/api/sources", json={"id": "lake", "source_type": "elasticsearch",
+                                                 "display_name": "Lake", "config": {}})
+        assert lake.status_code == 200, lake.text
+        read_before = _by_id(lake)["prod"]
+        assert read_before["is_primary"] is True
+        lake_rev = _by_id(lake)["lake"]["updated_at"]
+
+        # Someone else makes Lake primary.
+        switch = client.post("/api/sources", json={"id": "lake", "source_type": "elasticsearch",
+                                                   "display_name": "Lake", "is_primary": True, "config": {},
+                                                   "expected_updated_at": lake_rev})
+        assert switch.status_code == 200, switch.text
+        after = _by_id(switch)
+        assert after["lake"]["is_primary"] is True and after["prod"]["is_primary"] is False
+
+        # A Turn off of Prod built on the reading from before the switch is refused.
+        stale = client.post("/api/sources", json={"id": "prod", "source_type": "elasticsearch",
+                                                  "display_name": "Prod", "enabled": False, "is_primary": True,
+                                                  "config": {}, "expected_updated_at": read_before["updated_at"]})
+        assert stale.status_code == 409, stale.text
+        detail = stale.json()["detail"]
+        assert detail["code"] == "source_changed" and detail["removed"] is False
+        stored = {s["id"]: s for s in client.get("/api/sources").json()["sources"]}
+        assert stored["lake"]["is_primary"] is True
+        assert stored["prod"]["is_primary"] is False and stored["prod"]["enabled"] is True
+        assert after["prod"]["updated_at"] != read_before["updated_at"]
+        assert switch.json()["demoted"] == [{"id": "prod", "updated_at": after["prod"]["updated_at"]}]
+
+        # The revision the switch answered with is accepted, and Prod stays demoted.
+        fresh = client.post("/api/sources", json={"id": "prod", "source_type": "elasticsearch",
+                                                  "display_name": "Prod", "enabled": False, "config": {},
+                                                  "expected_updated_at": after["prod"]["updated_at"]})
+        assert fresh.status_code == 200, fresh.text
+        assert fresh.json()["demoted"] == []
+        assert _by_id(fresh)["lake"]["is_primary"] is True and _by_id(fresh)["prod"]["enabled"] is False
+
+
+def test_a_save_with_a_revision_for_a_removed_source_never_creates_it_again() -> None:
+    """Ruling I48: a save carrying ``expected_updated_at`` for a source that is no longer stored
+    (someone removed it) answers ``409 source_changed`` with ``removed: true`` and writes
+    nothing; a save without a revision still creates a source."""
+    with _client() as client:
+        first = client.post("/api/sources", json={"id": "wh", "source_type": "webhook",
+                                                  "display_name": "Hook", "config": {}})
+        stamp = _by_id(first)["wh"]["updated_at"]
+        assert client.delete("/api/sources/wh").status_code == 200
+        stale = client.post("/api/sources", json={"id": "wh", "source_type": "webhook", "display_name": "Hook",
+                                                  "enabled": False, "config": {}, "expected_updated_at": stamp})
+        assert stale.status_code == 409, stale.text
+        detail = stale.json()["detail"]
+        assert detail["code"] == "source_changed" and detail["removed"] is True
+        assert detail["message"] == "Someone removed this source after you opened it, so nothing was saved."
+        assert detail["updated_at"] is None
+        assert "wh" not in {s["id"] for s in client.get("/api/sources").json()["sources"]}
+        # Only the first save created it.
+        created_rows = [r for r in _source_rows(client) if r.get("action") == "source.created"]
+        assert len(created_rows) == 1
+
+        created = client.post("/api/sources", json={"id": "wh", "source_type": "webhook",
+                                                    "display_name": "Hook", "config": {}})
+        assert created.status_code == 200, created.text
+        assert "wh" in _by_id(created)
+
+
+def test_a_change_saved_while_the_key_check_runs_is_refused(monkeypatch) -> None:
+    """Rulings I47 and I48: the revision is checked again against the freshest stored copy, so a
+    change someone saves after the first check (while the key check runs) is refused, never
+    written over; and a removal in that time answers ``source_changed`` with ``removed``."""
+    from app.api import routes_source_test
+
+    real_check = routes_source_test.check_key_before_save
+    with _client() as client:
+        state = client.app.state.tlsoc
+        first = client.post("/api/sources", json={"id": "wh", "source_type": "webhook",
+                                                  "display_name": "Hook", "config": {}})
+        stamp = _by_id(first)["wh"]["updated_at"]
+        meanwhile: dict[str, str] = {}
+
+        async def check_then_change(*args, **kwargs):
+            if meanwhile.get("do") == "rename":
+                stored = state.prefs.source_by_id("wh")
+                renamed = stored.model_copy(update={"display_name": "Theirs", "updated_at": "their-revision"})
+                await state.update_prefs(state.prefs.model_copy(update={
+                    "sources": [s for s in state.prefs.sources if s.id != "wh"] + [renamed]}))
+            elif meanwhile.get("do") == "remove":
+                await state.update_prefs(state.prefs.model_copy(update={
+                    "sources": [s for s in state.prefs.sources if s.id != "wh"]}))
+            return await real_check(*args, **kwargs)
+
+        monkeypatch.setattr(routes_source_test, "check_key_before_save", check_then_change)
+        meanwhile["do"] = "rename"
+        changed = client.post("/api/sources", json={"id": "wh", "source_type": "webhook", "display_name": "Mine",
+                                                    "config": {}, "expected_updated_at": stamp})
+        assert changed.status_code == 409, changed.text
+        assert changed.json()["detail"]["code"] == "source_changed"
+        assert changed.json()["detail"]["removed"] is False
+        assert state.prefs.source_by_id("wh").display_name == "Theirs"
+
+        meanwhile["do"] = "remove"
+        removed = client.post("/api/sources", json={"id": "wh", "source_type": "webhook", "display_name": "Mine",
+                                                    "config": {}, "expected_updated_at": "their-revision"})
+        assert removed.status_code == 409, removed.text
+        assert removed.json()["detail"]["removed"] is True
+        assert state.prefs.source_by_id("wh") is None
+
+
 def _source_rows(client: TestClient) -> list[dict]:
     state = client.app.state.tlsoc
 

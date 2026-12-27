@@ -383,7 +383,7 @@ describe('LogsExplorer: Demo, composition, columns', () => {
 
 describe('LogsExplorer: Live', () => {
   async function turnOnLive(user: ReturnType<typeof userEvent.setup>) {
-    await user.click(screen.getByRole('combobox', { name: /Auto-refresh interval/ }));
+    await user.click(screen.getByRole('combobox', { name: /, auto-refresh/ }));
     await user.click(await screen.findByRole('option', { name: 'Live' }));
   }
 

@@ -472,6 +472,11 @@ describe('accessibility', () => {
     const { container } = render(<CaseManager />);
     await screen.findByText('Event cluster 1');
     await screen.findByTestId('event-activity-intro');
+    // Side by side, the queue opens its first case on arrival, one render after the rows show.
+    // Wait for it inside the async wrapper, so that render never lands outside act while axe
+    // runs (it re-renders the view menu's trigger, whose anchor update then warned), and axe
+    // reads the settled page (V-FLAKE-1).
+    await waitFor(() => expect(screen.getByTestId('embedded-case-detail')).toHaveAttribute('data-case-id', BUSY.case_id));
     expect(await axe(container)).toHaveNoViolations();
   });
 });

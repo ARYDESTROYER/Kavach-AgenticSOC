@@ -100,6 +100,25 @@ describe('Approvals (Round 14 Overview grammar)', () => {
     vi.unstubAllGlobals();
   });
 
+  it('a reload with proposals on screen shows the slim bar, a first load does not, and the refresh glyph turns only after a press (Round 21, UIL 7.7)', async () => {
+    getCaseMock.mockResolvedValue({ case_id: 'demo-hitl-a', case_number: 'CASE-000040' });
+    listProposalsMock.mockResolvedValue({ proposals: [SUPPRESSION] });
+    renderPage();
+    expect(screen.queryByRole('progressbar', { name: 'Loading approvals' })).toBeNull();
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'Approvals' });
+    const header = h1.closest('[data-page-header]') as HTMLElement;
+    await within(header).findByText('1 pending');
+
+    let resolveSecond: (v: unknown) => void = () => {};
+    listProposalsMock.mockImplementationOnce(() => new Promise((res) => { resolveSecond = res; }));
+    const refresh = within(header).getByRole('button', { name: 'Refresh approvals' });
+    fireEvent.click(refresh);
+    expect(await screen.findByRole('progressbar', { name: 'Loading approvals' })).toBeInTheDocument();
+    await waitFor(() => expect(refresh).toHaveAttribute('data-refresh-spinning'));
+    resolveSecond({ proposals: [SUPPRESSION] });
+    await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Loading approvals' })).toBeNull());
+  });
+
   it('has the Overview header: title, help, pending count and an icon Refresh; no breadcrumb or callout', async () => {
     getCaseMock.mockResolvedValue({ case_id: 'demo-hitl-a', case_number: 'CASE-000040' });
     listProposalsMock.mockResolvedValue({ proposals: [SUPPRESSION, ackProposal('prop-a', 'demo-hitl-a')] });

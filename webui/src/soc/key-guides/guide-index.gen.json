@@ -1,0 +1,158 @@
+{
+  "schema": 2,
+  "generator": "scripts/build_key_guides.py",
+  "guides": {
+    "elasticsearch-read-key": {
+      "title": "Create a read-only Elasticsearch API key",
+      "help": "sources/keys/#elasticsearch-read-key"
+    },
+    "elastic-cloud-endpoint": {
+      "title": "Find your Elastic Cloud endpoint",
+      "help": "sources/keys/#elastic-cloud-endpoint"
+    },
+    "receiver-token": {
+      "title": "Create a token for a webhook source",
+      "help": "sources/keys/#receiver-token"
+    },
+    "hec-token": {
+      "title": "Create a token for a Splunk HEC source",
+      "help": "sources/keys/#hec-token"
+    },
+    "event-hubs-connection": {
+      "title": "Get an Azure Event Hubs connection string",
+      "help": "sources/keys/#event-hubs-connection"
+    },
+    "virustotal-key": {
+      "title": "Find your VirusTotal API key",
+      "help": "administration/keys/#virustotal-key"
+    },
+    "abuseipdb-key": {
+      "title": "Create an AbuseIPDB API key",
+      "help": "administration/keys/#abuseipdb-key"
+    },
+    "abusech-auth-key": {
+      "title": "Create an abuse.ch Auth-Key",
+      "help": "administration/keys/#abusech-auth-key"
+    },
+    "greynoise-key": {
+      "title": "Find your GreyNoise Community API key",
+      "help": "administration/keys/#greynoise-key"
+    },
+    "openai-key": {
+      "title": "Create an OpenAI API key",
+      "help": "administration/keys/#openai-key"
+    },
+    "anthropic-key": {
+      "title": "Create an Anthropic API key",
+      "help": "administration/keys/#anthropic-key"
+    },
+    "teams-workflow": {
+      "title": "Create a Teams Workflows webhook",
+      "help": "administration/keys/#teams-workflow"
+    }
+  },
+  "targets": [
+    [
+      "source",
+      "elasticsearch",
+      "es_api_key",
+      "elasticsearch-read-key"
+    ],
+    [
+      "secret",
+      "es_api_key",
+      null,
+      "elasticsearch-read-key"
+    ],
+    [
+      "source",
+      "elasticsearch",
+      "es_url",
+      "elastic-cloud-endpoint"
+    ],
+    [
+      "source",
+      "webhook",
+      "token",
+      "receiver-token"
+    ],
+    [
+      "source",
+      "hec",
+      "token",
+      "hec-token"
+    ],
+    [
+      "source",
+      "azure_event_hub",
+      "connection_string",
+      "event-hubs-connection"
+    ],
+    [
+      "enrichment",
+      "virustotal",
+      null,
+      "virustotal-key"
+    ],
+    [
+      "secret",
+      "virustotal_api_key",
+      null,
+      "virustotal-key"
+    ],
+    [
+      "enrichment",
+      "abuseipdb",
+      null,
+      "abuseipdb-key"
+    ],
+    [
+      "secret",
+      "abuseipdb_api_key",
+      null,
+      "abuseipdb-key"
+    ],
+    [
+      "enrichment",
+      "urlhaus",
+      null,
+      "abusech-auth-key"
+    ],
+    [
+      "enrichment",
+      "threatfox",
+      null,
+      "abusech-auth-key"
+    ],
+    [
+      "enrichment",
+      "malwarebazaar",
+      null,
+      "abusech-auth-key"
+    ],
+    [
+      "enrichment",
+      "greynoise",
+      null,
+      "greynoise-key"
+    ],
+    [
+      "secret",
+      "openai_api_key",
+      null,
+      "openai-key"
+    ],
+    [
+      "secret",
+      "anthropic_api_key",
+      null,
+      "anthropic-key"
+    ],
+    [
+      "notification",
+      "teams",
+      null,
+      "teams-workflow"
+    ]
+  ]
+}

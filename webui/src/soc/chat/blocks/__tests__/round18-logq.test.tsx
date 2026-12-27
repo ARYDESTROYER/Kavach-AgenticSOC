@@ -15,7 +15,7 @@
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/soc/components/announcer', () => ({ useAnnouncer: () => vi.fn() }));
 const getLogEvent = vi.hoisted(() => vi.fn());
@@ -49,6 +49,12 @@ const EVENT = {
 beforeEach(() => {
   getLogEvent.mockReset();
   getLogEvent.mockResolvedValue(EVENT);
+});
+
+// I43: the event sheet is a lazy chunk. Load it once before the file, so a case's one second wait
+// for the sheet never covers the chunk's first, cold load.
+beforeAll(async () => {
+  await import('@/soc/components/logs/EventSheet');
 });
 
 describe('the runtime validator', () => {

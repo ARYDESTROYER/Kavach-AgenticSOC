@@ -326,6 +326,34 @@ export const CustomizationSection: React.FC = () => {
         </div>
       </section>
 
+      {/* ---- Offer guided tours (personal, Round 21 TOUR SPEC 5.9) ------------
+          Only the one-time offer: turning it off also clears a pending offer in the same
+          write, turning it on never brings one back (TOUR-D26). */}
+      <section id="tours-auto" className="scroll-mt-24 border-t border-border py-5">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h3 id="tours-auto-label" className="text-sm font-semibold text-foreground">
+              Offer guided tours
+            </h3>
+            <p id="tours-auto-help" className="text-sm text-muted-foreground">
+              A new account is offered a short tour of the Console, at most three times. Turn
+              this off to stop the offer. Every tour stays in the Help Center and in search.
+              Saved to your account.
+            </p>
+          </div>
+          <Switch
+            aria-labelledby="tours-auto-label"
+            aria-describedby="tours-auto-help"
+            checked={prefs.misc?.tours_auto !== false}
+            onCheckedChange={(on) =>
+              void patchMisc(on ? { tours_auto: true } : { tours_auto: false, tours_offer: null })
+            }
+            className="mt-0.5"
+            data-testid="tours-auto-switch"
+          />
+        </div>
+      </section>
+
       {/* ---- Saved views (personal) ----------------------------------------- */}
       <section className="space-y-3 border-t border-border py-5">
         <div>

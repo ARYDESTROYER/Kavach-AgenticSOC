@@ -14,7 +14,7 @@ Quick triage:
 ```bash
 # Backend health (the agnostic stack publishes :8088; or exec into the container)
 curl -s localhost:8088/api/health ; echo
-#   -> {"status":"ok","version":"0.2.1","es_connected":...,"store_type":"...","setup_complete":...}
+#   -> {"status":"ok","version":"0.2.2","es_connected":...,"store_type":"...","setup_complete":...}
 
 # Same health THROUGH the web UI's nginx proxy (proves the SPA → backend path)
 curl -fsS http://localhost:8080/api/health ; echo
@@ -229,8 +229,8 @@ stops early with a sentence such as "Fix the connection, then test again."
 The test runs in five groups, one request each (`POST /api/sources/test`): **Connection**
 (URL, Reach and TLS), **Identity and privileges** (Identity, Privileges, Cluster and
 version), **Indices and fields** (Field capabilities, Time field, Index resolution, Entity
-coverage, Mapping coverage), **Data and samples** (Freshness, Ingestion lag, Volume, Alerts
-versus events, Scope filters, Sample events, Reporting hosts, Datasets) and **Poll
+coverage, Mapping coverage), **Data and samples** (Freshness, Future-dated events, Ingestion
+lag, Volume, Alerts versus events, Scope filters, Sample events, Reporting hosts, Datasets) and **Poll
 preview** (Poll preview, Point in time and window, Latency). A push receiver has one group,
 **Receiver checks** (Endpoint, Authentication, Signed request, Listener, Consumer, Recent
 deliveries). Open a failed check to see what it found, **What to do**, the requests it sent
@@ -465,21 +465,51 @@ later activity).
 - **Enrichment** (19 registered providers behind the `EnrichmentProvider` SPI;
   e.g. AbuseIPDB/VirusTotal are two of the keyed ones): without a given provider's
   key, that provider's context is unavailable, but the keyless ones (Shodan
-  InternetDB, IPinfo Lite, the abuse.ch trio, RDAP) still run, and GeoIP already in
-  the source is still read.
+  InternetDB, IPinfo Lite, RDAP) still run, and GeoIP already in the source is still
+  read. The abuse.ch trio (URLhaus, ThreatFox, MalwareBazaar) is on by default but
+  needs the free abuse.ch Auth-Key (`ABUSECH_AUTH_KEY`): without it the three show
+  **Needs key** in **Settings → Integrations → Enrichment** and send nothing.
+- **abuse.ch lookups read `no_answer`** (the `query_status` in the details under the
+  provider's result in **Try a lookup**): abuse.ch did not answer the lookup, most
+  often because the Auth-Key is wrong or has been revoked (an abuse.ch outage reads
+  the same). Create a new key and save it again. The `no_answer` result is cached
+  like any other, so indicators already looked up show answers once their cached
+  result expires.
 - **RAG embeddings**: without an embedding/OpenAI key, the gateway **falls back to
   local hashing embeddings**; on Postgres without pgvector, to JSON cosine.
 - **Standup**: if the summariser model is unavailable, it returns the
   **deterministic** summary.
 
 **Fix.** Add the relevant provider keys you need (e.g. `ABUSEIPDB_API_KEY`,
-`VIRUSTOTAL_API_KEY`, `EMBEDDING_API_KEY` / `OPENAI_API_KEY` — see
-`docs/ENVIRONMENT.md` §2.7 for the full 19-provider list), or accept
-degraded-but-working behaviour.
+`VIRUSTOTAL_API_KEY`, `ABUSECH_AUTH_KEY`, `EMBEDDING_API_KEY` / `OPENAI_API_KEY`; see
+`docs/ENVIRONMENT.md` §2.7 for the full 19-provider list, and the Help Center's
+**Where to find other keys** for where to create each one), or accept
+degraded-but-working behaviour. A key saved in the Console lasts until the backend
+restarts; put it in `.env` as well (the `TLSOC_` name the guide gives). While a key
+saved only in the Console differs from `.env`, the Console installs no update.
 
 **How to confirm.** The usage ledger records provider failures as `outcome: error`
 (visible in the **Cost** summary). A standup summary that is *not* the
 deterministic fallback means the model is reachable.
+
+---
+
+## J2. Teams alerts stop arriving
+
+**Symptom.** A Microsoft Teams channel that used to receive alerts receives nothing,
+and **Send test** fails or reports success without a message in Teams.
+
+**Likely cause.** The channel's address comes from an Office 365 connector (the older
+Incoming Webhook). Microsoft retired those webhooks in May 2026, so the address no
+longer delivers.
+
+**Fix.** In Teams, create a Workflows webhook from the template **Send webhook alerts
+to a channel**, paste its address into the channel's **Workflows webhook URL** field
+and set **Message format** to **Adaptive Card (Workflows)**. The Help Center's
+**Where to find other keys** page shows each step. A workflow belongs to the person
+who created it, so add a co-owner.
+
+**How to confirm.** **Send test** posts a card in the Teams channel.
 
 ---
 

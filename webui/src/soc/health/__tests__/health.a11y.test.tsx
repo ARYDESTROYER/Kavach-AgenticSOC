@@ -3,7 +3,7 @@
  * states, with the `dark` class and without it (jsdom checks structure, names and roles; the
  * colour contrast of the tokens is the design gates' job and the measurement script's).
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
@@ -34,6 +34,13 @@ function renderPage() {
     </TooltipProvider>,
   );
 }
+
+// I43: the section draws its figures only once its groups, a second chunk, have loaded. Load
+// it once before the file, so a case's one second wait for the verdict never covers its first,
+// cold load.
+beforeAll(async () => {
+  await import('@/soc/health/HealthGroups');
+});
 
 describe.each([
   ['light', false],

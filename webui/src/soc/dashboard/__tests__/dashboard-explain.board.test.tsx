@@ -12,7 +12,7 @@
  *   - Spend per investigated case divides investigation spend by the verdicted cases.
  *   - A strip change chip names both counts and the difference (delta-chips-unexplained).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const apiMocks = vi.hoisted(() => ({
@@ -56,6 +56,7 @@ import {
   posture,
   trends,
 } from './dashboard-fixtures';
+import { loadWidgetBodies } from './widget-chunks';
 
 function w(type: string, options: Record<string, unknown> = {}, i = type): DashboardWidget {
   return { i, type, x: 0, y: 0, w: 4, h: 3, options } as unknown as DashboardWidget;
@@ -101,6 +102,12 @@ beforeEach(() => {
   breakdownMock.mockImplementation((q: { by: string }) => fixtureBreakdown(q));
   fetchPostureMock.mockResolvedValue(posture());
   fetchMitreMock.mockResolvedValue(COVERAGE);
+});
+
+// I43: the widget bodies are lazy chunks. Load them once before the file (see widget-chunks.ts), so
+// a case's one second wait for a body never covers their first, cold load.
+beforeAll(async () => {
+  await loadWidgetBodies();
 });
 
 describe('the SLA panel (socops-sla-widget-contradiction)', () => {

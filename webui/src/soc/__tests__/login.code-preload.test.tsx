@@ -2,7 +2,7 @@
  * The code step chunk starts loading with the sign-in request (R17-SIGN review item 13),
  * not after the answer, so a two-factor account never waits for it in series.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const { brandingMock, setupStatusMock, ssoMock, loginMock, codeStepLoaded } = vi.hoisted(() => ({
@@ -52,6 +52,14 @@ vi.mock('@/soc/components/auth/CodeStep', async (importOriginal) => {
 import { ThemeProvider } from '../theme';
 import { TooltipProvider } from '@/ui/tooltip';
 import Login from '../pages/Login';
+import { loadSignInChunks } from './login-chunks';
+
+// I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
+// login-chunks.ts). Load them once before the file, so a case's one second wait for the form
+// never covers their first, cold load. Not the code step, whose request this file times.
+beforeAll(async () => {
+  await loadSignInChunks();
+});
 
 beforeEach(() => {
   window.localStorage.clear();

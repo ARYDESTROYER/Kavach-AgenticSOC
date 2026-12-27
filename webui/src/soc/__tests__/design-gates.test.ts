@@ -29,7 +29,7 @@ import {
   SIGN_IN_TEXT_AXES,
   TEXT_WASH_AXES,
 } from '../../../scripts/gate-contrast.mjs';
-import { CATEGORICAL_SETS, checkCvd, CHART_TOKENS, SEMANTIC_AXES } from '../../../scripts/gate-cvd.mjs';
+import { CATEGORICAL_SETS, checkCvd, CHART_TOKENS, RAIL_SETS, SEMANTIC_AXES } from '../../../scripts/gate-cvd.mjs';
 import { DISPOSITION_DONUT_TOKEN } from '../pages/Metrics';
 import { checkLoginAccents, NON_TEXT_BAR, TEXT_BAR } from '../../../scripts/gate-login-accents.mjs';
 import { checkGrepGuards, loadBaseline, PATTERNS } from '../../../scripts/lib/grep-guard.mjs';
@@ -97,7 +97,9 @@ describe('design gate: CVD safety of the chart ramp + semantic axes', () => {
     // deliberate re-review rather than silently shrinking coverage.
     const semanticTokens = Object.values(SEMANTIC_AXES).reduce((n, toks) => n + toks.length, 0);
     const categoricalTokens = Object.values(CATEGORICAL_SETS).reduce((n, toks) => n + toks.length, 0);
-    expect(resolved).toBe((CHART_TOKENS.length + semanticTokens + categoricalTokens) * 2); // × 2 themes
+    // Round 21 (UIG1-D11): the queue rail set, checked at its own floor.
+    const railTokens = Object.values(RAIL_SETS).reduce((n, set) => n + set.tokens.length, 0);
+    expect(resolved).toBe((CHART_TOKENS.length + semanticTokens + categoricalTokens + railTokens) * 2); // × 2 themes
     expect(resolved).toBeGreaterThan(16); // strictly more than the pre-Round-7 chart-only gate
     expect(problems, JSON.stringify(problems, null, 2)).toEqual([]);
     expect(ok).toBe(true);

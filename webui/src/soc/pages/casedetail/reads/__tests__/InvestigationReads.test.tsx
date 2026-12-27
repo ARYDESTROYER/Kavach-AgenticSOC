@@ -373,6 +373,37 @@ describe('InvestigationReads', () => {
     await waitFor(() => expect(load).toHaveBeenCalledWith('case-5', 'inv-1', expect.anything()));
   });
 
+  it('closes an open disclosure in the very render that shows another run (I25)', async () => {
+    // The reset is part of the render that draws the new run, so no commit ever shows the new
+    // run's row with the old run's disclosure open, and no render is left for after the rows
+    // are on screen (one landing after a test's last wait is an act warning on stderr).
+    const older: InvestigationReadsView = { ...V2, run_id: 'inv-1', mode: 'v1', reads: [read({ hits: 3 })], used: 1 };
+    const load = vi.fn<Parameters<LoadReads>, ReturnType<LoadReads>>((_caseId, runId) =>
+      Promise.resolve(runId === 'inv-1' ? older : V2),
+    );
+    const stale: string[] = [];
+    const onCommit = () => {
+      const first = document.querySelector<HTMLElement>('[data-testid="read-row"]');
+      const result = first?.querySelector('[data-testid="read-result"]')?.textContent ?? '';
+      if (result.startsWith('3 records') && first?.querySelector('[data-testid="read-disclosure"]')) stale.push(result);
+    };
+    render(
+      <React.Profiler id="reads" onRender={onCommit}>
+        <TooltipProvider>
+          <Harness load={load} />
+        </TooltipProvider>
+      </React.Profiler>,
+    );
+    const rows = await screen.findAllByTestId('read-row');
+    fireEvent.keyDown(rows[0], { key: 'Enter' });
+    expect(within(rows[0]).getByTestId('read-disclosure')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('combobox', { name: 'Investigation run' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Original access/ }));
+    await waitFor(() => expect(screen.getByTestId('read-result')).toHaveTextContent('3 records, exact'));
+    expect(screen.queryByTestId('read-disclosure')).toBeNull();
+    expect(stale).toEqual([]);
+  });
+
   it('says when no investigation ran, and has no picker for one run', async () => {
     show({ case_id: 'case-5', run_id: null, runs: [], reads: [] });
     expect(await screen.findByText('No investigation has run on this case yet.')).toBeInTheDocument();

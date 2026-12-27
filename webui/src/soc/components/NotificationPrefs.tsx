@@ -13,7 +13,8 @@
  * they govern fan-out only and NEVER feed the deterministic `decide()` (#3).
  */
 import * as React from 'react';
-import { BellRing, Check, Clock, Loader2, Minus, RotateCcw, Save } from 'lucide-react';
+import { BellRing, Check, Clock, Minus, RotateCcw, Save } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/cn';
@@ -438,7 +439,7 @@ export function NotificationPrefs({ className, onSaved }: NotificationPrefsProps
         ) : null}
         <Button size="sm" onClick={() => void save()} disabled={!dirty || saving}>
           {saving ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden />
+            <LoadingGlyph size="xs" />
           ) : (
             <Save className="size-4" aria-hidden />
           )}

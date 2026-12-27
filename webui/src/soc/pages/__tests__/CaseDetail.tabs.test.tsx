@@ -253,9 +253,11 @@ describe('CaseDetail: the six-tab shell (Round 16, D8)', () => {
     }
   });
 
-  it('the header keeps the ONE outcome badge and the inspector its auto-close deadline', () => {
+  it('the header keeps the ONE outcome and the inspector its auto-close deadline', () => {
     const header = readFileSync(path.resolve(__dirname, '..', 'casedetail', 'CaseHeaderMeta.tsx'), 'utf8');
-    expect(header).toContain('<OutcomeBadge outcome={outcome}');
+    // Round 21 (UIG1): the outcome is its glyph and words, no chip.
+    expect(header).toContain('<OutcomeWord outcome={outcome}');
+    expect(header).not.toContain('<OutcomeBadge');
     const rail = readFileSync(path.resolve(__dirname, '..', 'casedetail', 'FactsRail.tsx'), 'utf8');
     expect(rail).toContain("isAutoClosedByAI(c.status, c.decision_by) ? 'Reopen before '");
     expect(src).toContain('<CaseHeaderMeta');

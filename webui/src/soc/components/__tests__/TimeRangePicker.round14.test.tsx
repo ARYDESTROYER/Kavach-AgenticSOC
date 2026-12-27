@@ -73,7 +73,7 @@ describe('TimeRangePicker refreshOptions', () => {
         refreshOptions={['live', 'off']}
       />,
     );
-    fireEvent.click(screen.getByRole('combobox', { name: 'Auto-refresh interval: Off' }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Live off, auto-refresh' }));
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Off', 'Live']);
   });
 
@@ -87,7 +87,7 @@ describe('TimeRangePicker refreshOptions', () => {
         refreshOptions={['off', 'live']}
       />,
     );
-    fireEvent.click(screen.getByRole('combobox', { name: 'Auto-refresh interval: 1 minute' }));
+    fireEvent.click(screen.getByRole('combobox', { name: '1 min, auto-refresh every minute' }));
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Off', 'Live', '1 minute']);
   });
 });

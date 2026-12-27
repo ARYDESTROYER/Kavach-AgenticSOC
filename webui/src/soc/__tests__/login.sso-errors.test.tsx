@@ -10,7 +10,7 @@
 import * as React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 
 const { brandingMock, setupStatusMock, ssoMock } = vi.hoisted(() => ({
@@ -52,6 +52,7 @@ vi.mock('@/lib/api', () => {
 import { ThemeProvider } from '../theme';
 import { TooltipProvider } from '@/ui/tooltip';
 import Login from '../pages/Login';
+import { loadSignInChunks } from './login-chunks';
 
 const ROUTES_PY = path.resolve(__dirname, '..', '..', '..', '..', 'backend', 'app', 'api', 'routes.py');
 
@@ -81,6 +82,14 @@ function renderAt(search: string) {
     </ThemeProvider>,
   );
 }
+
+// I43: the sign-in page's first paint waits for its tiles and Remember me chunks (see
+// login-chunks.ts), and a callback error's sentence is a chunk too. Load them once before the
+// file, so a case's one second wait for the form or the sentence never covers their first, cold
+// load.
+beforeAll(async () => {
+  await Promise.all([loadSignInChunks(), import('@/soc/components/auth/ssoErrors')]);
+});
 
 beforeEach(() => {
   window.localStorage.clear();

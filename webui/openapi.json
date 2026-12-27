@@ -2615,6 +2615,16 @@
             ],
             "title": "Runbook Version"
           },
+          "selection_facts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseSelectionFacts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "severity_band": {
             "anyOf": [
               {
@@ -3644,6 +3654,127 @@
           }
         },
         "title": "CaseRunbooks",
+        "type": "object"
+      },
+      "CaseSelectionComparison": {
+        "description": "``GET /api/cases/{case_id}/runbooks/selection``: what each method would choose on the\ncase now, at $0 (no model call), after the verdict. ``note`` is the honesty line for a case\ncreated before selection facts were recorded.",
+        "properties": {
+          "available_methods": {
+            "items": {
+              "enum": [
+                "rules",
+                "scored",
+                "similar",
+                "ai_shortlist"
+              ],
+              "type": "string"
+            },
+            "title": "Available Methods",
+            "type": "array"
+          },
+          "basis": {
+            "default": "after_verdict",
+            "enum": [
+              "before_verdict",
+              "after_verdict"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "facts_recorded": {
+            "default": true,
+            "title": "Facts Recorded",
+            "type": "boolean"
+          },
+          "in_force": {
+            "enum": [
+              "rules",
+              "scored",
+              "similar",
+              "ai_shortlist"
+            ],
+            "title": "In Force",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "picks": {
+            "items": {
+              "$ref": "#/components/schemas/MethodPick"
+            },
+            "title": "Picks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "case_id",
+          "in_force"
+        ],
+        "title": "CaseSelectionComparison",
+        "type": "object"
+      },
+      "CaseSelectionFacts": {
+        "description": "Selection facts that exist only before the verdict (RBS-D6): the detection's rule\nnames and the techniques the source reported on its events, the AI's recorded choice and\nthe latest investigation's guidance. Untrusted, bounded, repaired on load (clipped,\ninvalid techniques dropped, a malformed nested record read as absent), never rejected.\nStored on the case and never indexed (``es.indices``).",
+        "properties": {
+          "ai_choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordedAiChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "guidance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordedGuidance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recorded_at": {
+            "default": "",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "rule_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rule Names",
+            "type": "array"
+          },
+          "source_techniques": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Techniques",
+            "type": "array"
+          },
+          "version": {
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "title": "CaseSelectionFacts",
         "type": "object"
       },
       "CaseStatus": {
@@ -8676,7 +8807,8 @@
               "jobs_failed",
               "build_unstamped",
               "breaker_open",
-              "source_reads_refused"
+              "source_reads_refused",
+              "steps_skipped"
             ],
             "title": "Id",
             "type": "string"
@@ -15035,6 +15167,11 @@
             "title": "Another Wins",
             "type": "array"
           },
+          "close_calls": {
+            "default": 0,
+            "title": "Close Calls",
+            "type": "integer"
+          },
           "considered": {
             "default": 0,
             "title": "Considered",
@@ -15049,6 +15186,17 @@
             },
             "title": "Gets It",
             "type": "array"
+          },
+          "method": {
+            "default": "rules",
+            "enum": [
+              "rules",
+              "scored",
+              "similar",
+              "ai_shortlist"
+            ],
+            "title": "Method",
+            "type": "string"
           },
           "near_misses": {
             "items": {
@@ -15069,6 +15217,69 @@
           }
         },
         "title": "MatchPreview",
+        "type": "object"
+      },
+      "MatchPreviewBody": {
+        "additionalProperties": false,
+        "description": "``POST /api/runbooks/match-preview`` (Round 21, R21-RBS 5.2): the source body plus the\nselection ``method`` to preview with (the method in force when absent). Only this route\ntakes it; create, validate and import keep refusing an unknown ``method`` key.",
+        "properties": {
+          "content": {
+            "description": "Legacy key of the old write shape; any value answers 410 runbooks_moved.",
+            "title": "Content"
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookDefinition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rules",
+                  "scored",
+                  "similar",
+                  "ai_shortlist"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 2621440,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "title": "MatchPreviewBody",
         "type": "object"
       },
       "MatchPreviewCase": {
@@ -15402,6 +15613,118 @@
           }
         },
         "title": "MemoryUpdate",
+        "type": "object"
+      },
+      "MethodPick": {
+        "description": "One selection method's pick on one case now (Round 21, R21-RBS 5.3).",
+        "properties": {
+          "available": {
+            "default": true,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "method": {
+            "enum": [
+              "rules",
+              "scored",
+              "similar",
+              "ai_shortlist"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "needs_ai": {
+            "default": false,
+            "title": "Needs Ai",
+            "type": "boolean"
+          },
+          "posture": {
+            "enum": [
+              "guides_agent",
+              "people_only",
+              "fallback",
+              "none"
+            ],
+            "title": "Posture",
+            "type": "string"
+          },
+          "record": {
+            "$ref": "#/components/schemas/SelectionRecord"
+          },
+          "runbook_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runbook Id"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "method",
+          "posture",
+          "record"
+        ],
+        "title": "MethodPick",
+        "type": "object"
+      },
+      "MethodPickBrief": {
+        "properties": {
+          "needs_ai": {
+            "default": false,
+            "title": "Needs Ai",
+            "type": "boolean"
+          },
+          "posture": {
+            "enum": [
+              "guides_agent",
+              "people_only",
+              "fallback",
+              "none"
+            ],
+            "title": "Posture",
+            "type": "string"
+          },
+          "runbook_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runbook Id"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "posture"
+        ],
+        "title": "MethodPickBrief",
         "type": "object"
       },
       "MetricsBreakdown": {
@@ -17238,6 +17561,18 @@
             "title": "Payload",
             "type": "string"
           },
+          "severity_scale_max": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity Scale Max"
+          },
           "source_id": {
             "anyOf": [
               {
@@ -17267,6 +17602,124 @@
           "payload"
         ],
         "title": "ReceiverParseRequest",
+        "type": "object"
+      },
+      "RecordedAiChoice": {
+        "description": "The AI's choice under AI picks from a shortlist (``runbook_id`` ``None``: it answered\nnone), kept so an answer already paid for is reused after the verdict.",
+        "properties": {
+          "asked_at": {
+            "default": "",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "runbook_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runbook Id"
+          },
+          "shortlist": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Shortlist",
+            "type": "array"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "weights_version": {
+            "default": 1,
+            "title": "Weights Version",
+            "type": "integer"
+          }
+        },
+        "title": "RecordedAiChoice",
+        "type": "object"
+      },
+      "RecordedGuidance": {
+        "description": "The latest investigation's guidance, stamped by the pipeline when it builds the case\n(RBS-D23): the runbook the investigator was given (``None``: it was given none), with the\nselection's method and posture.",
+        "properties": {
+          "at": {
+            "default": "",
+            "title": "At",
+            "type": "string"
+          },
+          "method": {
+            "default": "rules",
+            "enum": [
+              "rules",
+              "scored",
+              "similar",
+              "ai_shortlist"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "posture": {
+            "default": "none",
+            "enum": [
+              "guides_agent",
+              "people_only",
+              "fallback",
+              "none"
+            ],
+            "title": "Posture",
+            "type": "string"
+          },
+          "runbook_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runbook Id"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "title": "RecordedGuidance",
         "type": "object"
       },
       "RefreshBody": {
@@ -20141,7 +20594,7 @@
         "type": "object"
       },
       "RunbookCandidate": {
-        "description": "One entry of the Start runbook picker (``GET .../runbooks/candidates``).",
+        "description": "One entry of the Start runbook picker (``GET .../runbooks/candidates``).\n\nRound 21 (RBT): ``in_trial`` entries (a runbook in trial with no published version,\nshown to people who manage or publish runbooks) come last and cannot start\n(``startable`` false, ``unavailable_reason`` says why); ``trial`` marks a published\nentry whose later version is in trial. An older server sends none of the three, and\n``startable`` then reads true.",
         "properties": {
           "explanation": {
             "anyOf": [
@@ -20159,7 +20612,8 @@
               "other",
               "fallback",
               "all",
-              "suggested"
+              "suggested",
+              "in_trial"
             ],
             "title": "Group",
             "type": "string"
@@ -20203,6 +20657,21 @@
             ],
             "title": "Reason"
           },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startable": {
+            "default": true,
+            "title": "Startable",
+            "type": "boolean"
+          },
           "summary": {
             "default": "",
             "title": "Summary",
@@ -20212,6 +20681,27 @@
             "default": "",
             "title": "Title",
             "type": "string"
+          },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookCandidateTrial"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
           },
           "version": {
             "title": "Version",
@@ -20225,6 +20715,22 @@
           "group"
         ],
         "title": "RunbookCandidate",
+        "type": "object"
+      },
+      "RunbookCandidateTrial": {
+        "additionalProperties": false,
+        "description": "Round 21 (RBT): the only trial fact the Start runbook picker carries, the version\nin trial. Never the trial's id, phase, reading or figures, and never whether this\ncase was sampled (the blinding rule, RBT-D2).",
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "RunbookCandidateTrial",
         "type": "object"
       },
       "RunbookCandidates": {
@@ -21054,6 +21560,11 @@
             },
             "title": "Attached By",
             "type": "object"
+          },
+          "attached_people_only": {
+            "default": 0,
+            "title": "Attached People Only",
+            "type": "integer"
           },
           "by_version": {
             "items": {
@@ -23691,6 +24202,17 @@
             ],
             "title": "Ended At"
           },
+          "ended_because": {
+            "anyOf": [
+              {
+                "const": "selection_changed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended Because"
+          },
           "ended_by": {
             "anyOf": [
               {
@@ -23779,6 +24301,23 @@
               }
             ],
             "title": "Returned From Version"
+          },
+          "selection_method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rules",
+                  "scored",
+                  "similar",
+                  "ai_shortlist"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection Method"
           },
           "settings": {
             "$ref": "#/components/schemas/RunbookTrialSettings"
@@ -24113,6 +24652,17 @@
             "default": false,
             "title": "Scoped",
             "type": "boolean"
+          },
+          "selection_method": {
+            "default": "rules",
+            "enum": [
+              "rules",
+              "scored",
+              "similar",
+              "ai_shortlist"
+            ],
+            "title": "Selection Method",
+            "type": "string"
           },
           "settings": {
             "$ref": "#/components/schemas/RunbookTrialSettings"
@@ -25864,7 +26414,7 @@
         "type": "object"
       },
       "RunbookValidation": {
-        "description": "``POST /api/runbooks/validate``: the issues and the investigator guidance\nlength against its budget. Nothing is written.",
+        "description": "``POST /api/runbooks/validate``: the issues and the investigator guidance\nlength against its budget. Nothing is written.\n\nRound 21 (R21-RBS, RBS-D14): ``warnings`` are worth checking but never block a save or a\npublish (codes ``shared_rule`` and ``duplicates_builtin``), computed against the active\nlibrary view; a library that cannot be read gives none.",
         "properties": {
           "issues": {
             "items": {
@@ -25882,6 +26432,13 @@
             "default": 0,
             "title": "Prompt Chars",
             "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookIssue"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "title": "RunbookValidation",
@@ -26805,6 +27362,676 @@
         "title": "SecretsUpdate",
         "type": "object"
       },
+      "SelectionAi": {
+        "description": "What the AI was asked and answered under AI picks from a shortlist. ``reason`` is AI\ntext, plain, at most 280 characters; the cost is never recorded here.",
+        "properties": {
+          "asked": {
+            "default": false,
+            "title": "Asked",
+            "type": "boolean"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "outcome": {
+            "enum": [
+              "not_needed",
+              "answered",
+              "none",
+              "not_asked",
+              "reused",
+              "budget",
+              "timeout",
+              "provider",
+              "invalid",
+              "parse"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "shortlist": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Shortlist",
+            "type": "array"
+          },
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "SelectionAi",
+        "type": "object"
+      },
+      "SelectionAlternative": {
+        "description": "A runbook the method ranked after the pick (``score`` is ``None`` under Rules).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "tier": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Tier",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "tier"
+        ],
+        "title": "SelectionAlternative",
+        "type": "object"
+      },
+      "SelectionCompareBody": {
+        "additionalProperties": false,
+        "description": "``POST /api/runbook-selection/compare``: an optional unsaved ``runbooks.selection``\ndraft, checked as a settings write is.",
+        "properties": {
+          "settings": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings"
+          }
+        },
+        "title": "SelectionCompareBody",
+        "type": "object"
+      },
+      "SelectionComparison": {
+        "description": "``POST /api/runbook-selection/compare``: each method over the recent cases, before the\nverdict, at $0. ``differences`` lists at most 50 cases where the four picks differ.",
+        "properties": {
+          "available_methods": {
+            "items": {
+              "enum": [
+                "rules",
+                "scored",
+                "similar",
+                "ai_shortlist"
+              ],
+              "type": "string"
+            },
+            "title": "Available Methods",
+            "type": "array"
+          },
+          "basis": {
+            "default": "before_verdict",
+            "enum": [
+              "before_verdict",
+              "after_verdict"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "considered": {
+            "default": 0,
+            "title": "Considered",
+            "type": "integer"
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/SelectionDifference"
+            },
+            "title": "Differences",
+            "type": "array"
+          },
+          "facts_missing": {
+            "default": 0,
+            "title": "Facts Missing",
+            "type": "integer"
+          },
+          "in_force": {
+            "enum": [
+              "rules",
+              "scored",
+              "similar",
+              "ai_shortlist"
+            ],
+            "title": "In Force",
+            "type": "string"
+          },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/SelectionMethodSummary"
+            },
+            "title": "Methods",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "window_label": {
+            "default": "",
+            "title": "Window Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "in_force"
+        ],
+        "title": "SelectionComparison",
+        "type": "object"
+      },
+      "SelectionDifference": {
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "case_number": {
+            "default": "",
+            "title": "Case Number",
+            "type": "string"
+          },
+          "picks": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MethodPickBrief"
+            },
+            "title": "Picks",
+            "type": "object"
+          },
+          "rule": {
+            "default": "",
+            "title": "Rule",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id"
+        ],
+        "title": "SelectionDifference",
+        "type": "object"
+      },
+      "SelectionFactor": {
+        "description": "One factor a score counted: its name, the weight it added (4 decimals), the case value\nit matched and, for a technique, where that technique came from.",
+        "properties": {
+          "name": {
+            "enum": [
+              "rule",
+              "applies_when",
+              "technique",
+              "technique_family",
+              "tactic",
+              "entity_type",
+              "source",
+              "severity",
+              "priority"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "enum": [
+                  "operator",
+                  "source",
+                  "model",
+                  "runbook"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "weight"
+        ],
+        "title": "SelectionFactor",
+        "type": "object"
+      },
+      "SelectionMethodSummary": {
+        "properties": {
+          "available": {
+            "default": true,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "close_calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Calls"
+          },
+          "estimate_simulated": {
+            "default": false,
+            "title": "Estimate Simulated",
+            "type": "boolean"
+          },
+          "estimated_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cost Usd"
+          },
+          "fallback_or_none": {
+            "default": 0,
+            "title": "Fallback Or None",
+            "type": "integer"
+          },
+          "guides": {
+            "default": 0,
+            "title": "Guides",
+            "type": "integer"
+          },
+          "method": {
+            "enum": [
+              "rules",
+              "scored",
+              "similar",
+              "ai_shortlist"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "people_only": {
+            "default": 0,
+            "title": "People Only",
+            "type": "integer"
+          },
+          "same_as_in_force": {
+            "default": 0,
+            "title": "Same As In Force",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "method"
+        ],
+        "title": "SelectionMethodSummary",
+        "type": "object"
+      },
+      "SelectionRecord": {
+        "description": "What a selection did and why (stored in ``runbook.selected`` and ``attached_reason``).\nBounded; every string is untrusted case data or AI text and is rendered as text.\n\n``guided_investigation`` and ``guided_by`` are set on attachment records only (basis\n``after_verdict``, RBS-D23): whether the attached runbook is the one the latest\ninvestigation was given, and that runbook's id; ``None`` when not recorded.",
+        "properties": {
+          "ai": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionAi"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/SelectionAlternative"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "bar": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bar"
+          },
+          "basis": {
+            "enum": [
+              "before_verdict",
+              "after_verdict"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rules",
+                  "scored",
+                  "similar",
+                  "ai_shortlist"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "exact_matches": {
+            "default": 0,
+            "title": "Exact Matches",
+            "type": "integer"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/SelectionFactor"
+            },
+            "title": "Factors",
+            "type": "array"
+          },
+          "facts_recorded": {
+            "default": true,
+            "title": "Facts Recorded",
+            "type": "boolean"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_needed",
+                  "answered",
+                  "none",
+                  "not_asked",
+                  "reused",
+                  "budget",
+                  "timeout",
+                  "provider",
+                  "invalid",
+                  "parse"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "guided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guided By"
+          },
+          "guided_investigation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guided Investigation"
+          },
+          "method": {
+            "enum": [
+              "rules",
+              "scored",
+              "similar",
+              "ai_shortlist"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "posture": {
+            "enum": [
+              "guides_agent",
+              "people_only",
+              "fallback",
+              "none"
+            ],
+            "title": "Posture",
+            "type": "string"
+          },
+          "rule_names_used": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rule Names Used",
+            "type": "array"
+          },
+          "runner_up": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runner Up"
+          },
+          "runner_up_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runner Up Score"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "shared_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Shared Terms",
+            "type": "array"
+          },
+          "weights_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weights Version"
+          }
+        },
+        "required": [
+          "method",
+          "posture",
+          "basis"
+        ],
+        "title": "SelectionRecord",
+        "type": "object"
+      },
+      "SelectionTrialRef": {
+        "properties": {
+          "runbook_id": {
+            "title": "Runbook Id",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runbook_id",
+          "version"
+        ],
+        "title": "SelectionTrialRef",
+        "type": "object"
+      },
+      "SelectionTrialsAffected": {
+        "description": "``GET /api/runbook-selection/trials-affected``: the running runbook trials a change of\nmethod would end (the investigator log access comparison never counts), with those the\nviewer may open listed and the rest counted in ``hidden``.",
+        "properties": {
+          "available_methods": {
+            "items": {
+              "enum": [
+                "rules",
+                "scored",
+                "similar",
+                "ai_shortlist"
+              ],
+              "type": "string"
+            },
+            "title": "Available Methods",
+            "type": "array"
+          },
+          "demo": {
+            "default": false,
+            "title": "Demo",
+            "type": "boolean"
+          },
+          "hidden": {
+            "default": 0,
+            "title": "Hidden",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "trials": {
+            "items": {
+              "$ref": "#/components/schemas/SelectionTrialRef"
+            },
+            "title": "Trials",
+            "type": "array"
+          }
+        },
+        "title": "SelectionTrialsAffected",
+        "type": "object"
+      },
       "SetupAccountBody": {
         "properties": {
           "display_name": {
@@ -27101,7 +28328,7 @@
           "check": {
             "anyOf": [
               {
-                "pattern": "^(C(1[0-8]|[1-9]|2[123])|R[1-6])$",
+                "pattern": "^(C(1[0-8]|[1-9]|2[1-4])|R[1-6])$",
                 "type": "string"
               },
               {
@@ -32936,7 +34163,7 @@
   "info": {
     "description": "Vendor-neutral Agentic SOC API. It consumes source data read-only and owns only Agentic SOC application state.",
     "title": "Agentic SOC API",
-    "version": "0.2.1"
+    "version": "0.2.2"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -37274,6 +38501,46 @@
         "summary": "Get Runbook Candidates"
       }
     },
+    "/api/cases/{case_id}/runbooks/selection": {
+      "get": {
+        "description": "What each method would choose on the case now, after its verdict, at $0. AI picks'\nclose call says the AI would be asked (``needs_ai``); it is never asked here.",
+        "operationId": "get_case_selection_api_cases__case_id__runbooks_selection_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseSelectionComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Case Selection"
+      }
+    },
     "/api/cases/{case_id}/runbooks/suggest": {
       "post": {
         "description": "Ask the AI which Published runbook fits (one gateway call; never attaches).\n``dry_run=true`` returns the estimate (its cost only to a holder of ``models:read``).",
@@ -39628,7 +40895,7 @@
     "/api/connectors/test": {
       "post": {
         "deprecated": true,
-        "description": "Validate the connector instance currently shown in the source editor.\n\nDraft config/secrets are request-scoped and never written to Preferences or the\nsecret tier. With an empty body, preserve the legacy primary-source test.",
+        "description": "Validate one connector instance in a single call (the legacy test; the Console's Test\nconnection uses ``POST /api/sources/test``).\n\nDraft config/secrets are request-scoped and never written to Preferences or the\nsecret tier. With an empty body, preserve the legacy primary-source test.",
         "operationId": "test_connector_api_connectors_test_post",
         "requestBody": {
           "content": {
@@ -47325,6 +48592,92 @@
         "summary": "List Rule Versions"
       }
     },
+    "/api/runbook-selection/compare": {
+      "post": {
+        "description": "What each method would choose on the recent cases, before their verdict. Changes\nnothing and calls no model.",
+        "operationId": "compare_methods_api_runbook_selection_compare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectionCompareBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectionComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compare Methods"
+      }
+    },
+    "/api/runbook-selection/trials-affected": {
+      "get": {
+        "description": "The running runbook trials a change of selection method would end (the confirm lists\nthem). ``to`` is the method chosen: a trial recorded under it keeps running, as the save\nends only the trials recorded under another method (review RBS-A7). Read only, not\naudited.",
+        "operationId": "trials_affected_api_runbook_selection_trials_affected_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectionTrialsAffected"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trials Affected"
+      }
+    },
     "/api/runbook-trials": {
       "get": {
         "description": "Round 19: every running trial and the trials ended in the last 90 days, for the\nlibrary's Trials panel. A viewer without ``runbooks:manage`` or ``runbooks:publish``\nsees only trials of runbooks with a public version. ``409\nrunbook_scope_unsupported`` under row-level data scope; ``503\nrunbook_trial_unavailable`` when the trial index cannot be read.",
@@ -47605,7 +48958,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RunbookSourceBody"
+                "$ref": "#/components/schemas/MatchPreviewBody"
               }
             }
           },
@@ -47744,7 +49097,7 @@
     },
     "/api/runbooks/validate": {
       "post": {
-        "description": "Every issue of a definition or Markdown source and the investigator guidance\nlength against its budget. Nothing is written. A built-in's own bundled text is\nchecked as a built-in (its Source view is not told its id is taken).",
+        "description": "Every issue of a definition or Markdown source and the investigator guidance\nlength against its budget. Nothing is written. A built-in's own bundled text is\nchecked as a built-in (its Source view is not told its id is taken).\n\nRound 21 (R21-RBS, RBS-D14): ``warnings`` (a rule shared with a published runbook, an\nunmarked copy of a built-in) are computed against the active library view and never\nblock anything; a library that cannot be read gives none.",
         "operationId": "validate_runbook_route_api_runbooks_validate_post",
         "requestBody": {
           "content": {

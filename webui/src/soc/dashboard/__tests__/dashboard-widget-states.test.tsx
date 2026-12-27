@@ -19,7 +19,7 @@
  *     per-case reads) failed to refresh, and its one Retry reads every one again.
  */
 import type { ComponentType } from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const apiMocks = vi.hoisted(() => ({
@@ -73,6 +73,7 @@ import {
   posture,
   trends,
 } from './dashboard-fixtures';
+import { loadWidgetBodies } from './widget-chunks';
 
 function w(type: string, options: Record<string, unknown> = {}, i = type, x = 0): DashboardWidget {
   return { i, type, x, y: 0, w: 4, h: 3, options } as unknown as DashboardWidget;
@@ -127,6 +128,12 @@ beforeEach(() => {
   breakdownMock.mockImplementation((q: { by: string }) => fixtureBreakdown(q));
   fetchPostureMock.mockResolvedValue(posture());
   fetchMitreMock.mockResolvedValue(COVERAGE);
+});
+
+// I43: the widget bodies are lazy chunks. Load them once before the file (see widget-chunks.ts), so
+// a case's one second wait for a body never covers their first, cold load.
+beforeAll(async () => {
+  await loadWidgetBodies();
 });
 
 describe('the shift report', () => {

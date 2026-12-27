@@ -27,7 +27,7 @@
  *
  * Fully offline; nothing here touches #3 runtime behaviour.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -250,6 +250,13 @@ async function switchMetric(key: string) {
 
 const rowText = () =>
   screen.getAllByTestId('kpi-drilldown-row').map((r) => r.textContent ?? '');
+
+// I35: a KPI tile's rolling numeral is a lazy chunk. Load it once before the file, so a case's
+// first render never waits on a cold chunk that finishes loading after the case has ended, outside
+// act.
+beforeAll(async () => {
+  await import('@/soc/components/motion/AnimatedNumber');
+});
 
 describe('Overview — KPI drill-down', () => {
   beforeEach(() => {

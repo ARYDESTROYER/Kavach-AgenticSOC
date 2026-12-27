@@ -10,7 +10,7 @@
  *
  * Mirrors the offline mock setup of the existing WidgetGrid spec (RGL + data mocked).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('react-grid-layout', () => {
@@ -60,6 +60,7 @@ import { DashboardDataProvider } from '@/soc/dashboard/DashboardDataProvider';
 import type { DashboardWidget } from '@/lib/types';
 
 import { OPEN_BY_VERDICT, USAGE } from './dashboard-fixtures';
+import { loadWidgetChunks } from './widget-chunks';
 
 function w(partial: Record<string, unknown>): DashboardWidget {
   return partial as unknown as DashboardWidget;
@@ -81,6 +82,13 @@ const TWO: DashboardWidget[] = [
 function renderGrid(ui: React.ReactNode) {
   return render(<DashboardDataProvider>{ui}</DashboardDataProvider>);
 }
+
+// I35: a board's widget bodies and its editable grid are lazy chunks. Load them once before the
+// file, so a case's first render never waits on a cold chunk that finishes loading after the case
+// has ended, outside act.
+beforeAll(async () => {
+  await loadWidgetChunks();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();

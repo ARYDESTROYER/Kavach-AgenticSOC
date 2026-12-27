@@ -18,7 +18,7 @@ import type {
   StorageLifecycleStatus,
   StorageLifecycleTarget,
 } from '@/lib/types';
-import { Callout, LoadingGlyph, LoadingState, StatusDot, type StatusTone } from '@/design-system';
+import { Callout, LoadingGlyph, StatusDot, type StatusTone } from '@/design-system';
 import { Button } from '@/ui/button';
 import { RefreshButton } from '@/soc/components/RefreshButton';
 import { useDemo } from '@/soc/demo';
@@ -31,6 +31,8 @@ import {
 
 import { DEMO_JOB_REASON } from './demo-jobs';
 import { NumPref, SettingRow, SettingsGroup, SettingsSection, errMsg } from './primitives';
+import { LoadingBar } from '@/design-system/loading-bar';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 const DEFAULT_STORAGE_LIFECYCLE: StorageLifecycleConfig = {
   enabled: true,
@@ -291,11 +293,18 @@ export function StorageLifecycleSection({
           />
         }
       >
-        {loading ? (
+        {/* A reload with the status on screen (Round 21, UIL 7.7): a slim bar on top, the
+            rows stay. Only a first load draws the region. */}
+        {loading && status ? (
+          <div className="relative">
+            <LoadingBar size="sm" label="Loading storage" className="absolute inset-x-0 -top-1.5 z-10" />
+          </div>
+        ) : null}
+        {loading && !status ? (
           <SettingRow variant="block">
-            <LoadingState
+            <RegionLoadingState
+              page="settings"
               label="Loading storage lifecycle"
-              description="Checking the state backend and its native tiering capability."
               layout="panel"
               shape="rows"
             />

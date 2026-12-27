@@ -18,10 +18,15 @@
  * is a page-level fact and is pinned in `soc/__tests__/overview.render.test.tsx`, against
  * the same server-outage fixture the rest of that arm uses.
  */
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 
 import { KpiTile, numeralSize } from '../KpiTile';
+import { warmKpiNumeral } from './kpi-chunks';
+
+// I35: the rolling numeral is a lazy chunk and these cases end as soon as they render, so the
+// file resolves it once first; no case's tile then suspends on it.
+beforeAll(warmKpiNumeral);
 
 /** The big numeral's own span — the element the ladder sizes and the marker annotates. */
 function numeral(tile: HTMLElement): HTMLElement {

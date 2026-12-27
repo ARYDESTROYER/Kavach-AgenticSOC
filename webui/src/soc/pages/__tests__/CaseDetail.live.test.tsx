@@ -115,10 +115,12 @@ describe('CaseDetail live SSE wiring (Wave 4 dead-code fix)', () => {
   it('names its blocking activity load and reserves the timeline footprint', () => {
     render(<CaseActivityFeed items={[]} loading />);
 
+    // Round 21 (UIL): the box carries aria-busy, the height and the frame.
     const status = screen.getByRole('status', { name: 'Loading case activity' });
-    expect(status).toHaveAttribute('aria-busy', 'true');
-    expect(status).toHaveClass('min-h-[14.25rem]');
-    expect(status.querySelector('[data-loading-shape="rows"]')).not.toBeNull();
+    const box = status.closest('[data-loading-layout]') as HTMLElement;
+    expect(box).toHaveAttribute('aria-busy', 'true');
+    expect(box).toHaveClass('min-h-[14.25rem]');
+    expect(box.querySelector('[data-loading-shape="rows"]')).not.toBeNull();
   });
 
   it('STATIC: CaseDetail forwards liveCaseId + live handlers to both surfaces', () => {

@@ -170,6 +170,69 @@ describe('the sampled cases', () => {
   });
 });
 
+describe('the selection method (Round 21, R21-RBS SPEC 8.8 and 9.7)', () => {
+  function readingOf(trial: Partial<NonNullable<ReturnType<typeof makeView>['trial']>>) {
+    const view = makeView('not_enough_evidence');
+    return { ...view, trial: { ...view.trial!, ...trial } };
+  }
+
+  it('says a trial started under another method was matched by it, and says nothing under Rules or unknown', () => {
+    const { rerender } = render(
+      <TooltipProvider>
+        <TrialReading view={readingOf({ selection_method: 'scored' })} username={null} />
+      </TooltipProvider>,
+    );
+    expect(document.querySelector('[data-trial-method="scored"]')!.textContent).toBe(
+      'Cases are matched by Weighted score, the selection method when the trial started.',
+    );
+    for (const method of ['rules', null] as const) {
+      rerender(
+        <TooltipProvider>
+          <TrialReading view={readingOf({ selection_method: method })} username={null} />
+        </TooltipProvider>,
+      );
+      expect(document.querySelector('[data-trial-method]')).toBeNull();
+    }
+  });
+
+  it('reads a trial a change of method ended as a stopped trial, with its note', () => {
+    render(
+      <TooltipProvider>
+        <TrialReading
+          view={readingOf({
+            phase: 'ended',
+            end_reason: 'stopped',
+            ended_at: '2026-12-20T10:00:00Z',
+            ended_because: 'selection_changed',
+            end_note: 'The runbook selection method changed from Rules to Weighted score.',
+          })}
+          username={null}
+        />
+      </TooltipProvider>,
+    );
+    expect(document.querySelector('[data-trial-end-note]')!.textContent).toContain(
+      'The runbook selection method changed from Rules to Weighted score.',
+    );
+    expect(document.querySelector('[data-trial-phase="ended"]')!.textContent).toMatch(/^Stopped/);
+  });
+
+  it('says the Start trial count follows the method in force, only when it is not Rules', async () => {
+    mocks.getRunbookTrialPreview.mockResolvedValue(preview({ selection_method: 'scored' }));
+    const { unmount } = render(
+      <StartTrialDialog open onOpenChange={() => undefined} runbookId="op" version={2} onStart={vi.fn()} busy={false} />,
+    );
+    await waitFor(() => expect(document.querySelector('[data-trial-preview-method]')).toBeTruthy());
+    expect(document.querySelector('[data-trial-preview-method]')!.textContent).toBe(
+      'Cases are counted with the selection method in force, Weighted score.',
+    );
+    unmount();
+    mocks.getRunbookTrialPreview.mockResolvedValue(preview({}));
+    render(<StartTrialDialog open onOpenChange={() => undefined} runbookId="op" version={2} onStart={vi.fn()} busy={false} />);
+    await waitFor(() => expect(document.querySelector('[data-trial-preview]')).toBeTruthy());
+    expect(document.querySelector('[data-trial-preview-method]')).toBeNull();
+  });
+});
+
 describe('Start trial', () => {
   it('says why a version cannot start, before the click, and keeps Start disabled', async () => {
     mocks.getRunbookTrialPreview.mockResolvedValue(

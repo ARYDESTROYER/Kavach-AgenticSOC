@@ -474,7 +474,7 @@ def test_retiring_stops_matching_and_publishing_a_copy_replaces_the_built_in(box
     assert copy_id not in ids and BASE_BUILTIN in ids
 
 
-def test_publish_retire_and_restore_ask_retrieval_to_reproject(box, monkeypatch) -> None:
+def test_publish_retire_and_restore_ask_retrieval_to_reproject(earlier_heap_frozen, box, monkeypatch) -> None:
     client, state = box["client"], box["state"]
     calls: list[set[str]] = []
 
@@ -515,7 +515,9 @@ def test_without_the_published_only_projection_no_reindex_is_asked(box, monkeypa
     assert calls == []
 
 
-def test_a_copy_that_replaces_a_built_in_reprojects_the_built_in_too(box, monkeypatch) -> None:
+def test_a_copy_that_replaces_a_built_in_reprojects_the_built_in_too(
+    earlier_heap_frozen, box, monkeypatch,
+) -> None:
     client, state = box["client"], box["state"]
     calls: list[set[str]] = []
 

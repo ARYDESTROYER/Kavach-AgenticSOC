@@ -37,8 +37,8 @@ class VirusTotalProvider(EnrichmentProvider):
             name=cls.name,
             display_name="VirusTotal",
             description=(
-                "Aggregated AV/scanner verdicts. Score is the malicious-vendor ratio "
-                "(0..100). Free public API: ~4 lookups/min, 500/day."
+                "Verdicts from many antivirus engines and scanners. The score is the "
+                "share that call it malicious, from 0 to 100."
             ),
             # Wave 1 shipped IP (legacy parity); Wave 2 adds DOMAIN/URL/FILE_HASH via
             # the matching VT v3 endpoints. The IP scoring path is byte-identical.
@@ -51,22 +51,28 @@ class VirusTotalProvider(EnrichmentProvider):
                     key="virustotal_api_key",
                     label="VirusTotal API key",
                     required=True,
-                    help="Free public API key from your VirusTotal account (API key).",
+                    help=("Your VirusTotal API key. The free public key must not be used "
+                          "in commercial products or services, so check VirusTotal's terms "
+                          "before using it at work."),
                     help_link="https://www.virustotal.com/gui/my-apikey",
                 ),
             ],
             keyless=False,
-            free_tier="~4 lookups/min, 500/day (free public key)",
+            free_tier=("4 lookups a minute and 500 a day with the free public key, which "
+                       "must not be used in commercial products or services"),
             docs_url="https://docs.virustotal.com/reference/overview",
             default_enabled=True,
+            # Round 21 (KGD F7): the licence quoted from VirusTotal's own page.
             setup_steps=[
-                "Sign up at virustotal.com and open your profile → API key.",
-                "Copy the free public API key (~4 lookups/min, 500/day).",
-                "Set TLSOC_VIRUSTOTAL_API_KEY in .env (compose maps it to "
-                "VIRUSTOTAL_API_KEY), or paste it in this card (in-memory until "
-                "restart).",
-                "Enabled by default. It covers IPs, domains, URLs and file hashes with "
-                "one key.",
+                "Sign in to VirusTotal and open your API key page, "
+                "virustotal.com/gui/my-apikey.",
+                "Copy the key and paste it into the key field below.",
+                "The free public key allows 4 lookups a minute and 500 a day and must not "
+                "be used in commercial products or services. Check VirusTotal's terms "
+                "before using the free key at work.",
+                "A key saved here lasts until the backend restarts. To keep it, set "
+                "TLSOC_VIRUSTOTAL_API_KEY in the deployment's .env file; until then, the "
+                "Console installs no update.",
             ],
             example=(
                 "A file hash flagged malicious by 43 of 70 AV engines turns a vague "

@@ -1258,6 +1258,61 @@ _ROUND19_PREFS: dict[str, Any] = {
     TIME_ZONE_PREF_KEY: _normalise_choice(TIME_ZONE_CHOICES),
 }
 
+#: Round 21 (TOUR, D18): the guided tour keys in ``UserPrefs.misc``. ``tours_seen`` lists
+#: the tours this person finished (``<tour>.<version>``); ``tours_offer`` is the one-time
+#: offer stamped on a new account (``<tour>:<times left>``); ``tours_auto`` is the
+#: personal switch "Offer guided tours" (a bool, absent means on). Normalised on load: an
+#: invalid value is removed, never coerced. Nothing on the server reads them to decide
+#: anything.
+TOURS_SEEN_PREF_KEY = "tours_seen"
+TOURS_OFFER_PREF_KEY = "tours_offer"
+TOURS_AUTO_PREF_KEY = "tours_auto"
+TOUR_SEEN_PATTERN = r"^[a-z][a-z-]{1,23}\.[1-9][0-9]{0,2}$"
+TOUR_OFFER_PATTERN = r"^[a-z][a-z-]{1,23}:[1-3]$"
+_TOUR_SEEN_RE = re.compile(TOUR_SEEN_PATTERN)
+_TOUR_OFFER_RE = re.compile(TOUR_OFFER_PATTERN)
+MAX_TOURS_SEEN = 30
+#: The offer a new account is stamped with: the Console tour, at most three showings.
+TOUR_OFFER_NEW_ACCOUNT = "console:3"
+
+
+def _normalise_tours_seen(value: Any) -> list[str] | None:
+    """``misc.tours_seen``: ``<tour>.<version>`` strings; a repeated value keeps only its
+    last position; the newest :data:`MAX_TOURS_SEEN` are kept. ``None`` for a non-list
+    (the key is then removed); invalid items are dropped.
+
+    Linear and bounded: the list is read from its end with a set and the walk stops once
+    the newest :data:`MAX_TOURS_SEEN` are found, so a long list sent to the preferences route
+    cannot hold the event loop."""
+    if not isinstance(value, (list, tuple)):
+        return None
+    seen: set[str] = set()
+    kept: list[str] = []
+    for item in reversed(value):
+        if not isinstance(item, str) or item in seen or not _TOUR_SEEN_RE.fullmatch(item):
+            continue
+        seen.add(item)
+        kept.append(item)
+        if len(kept) >= MAX_TOURS_SEEN:
+            break
+    kept.reverse()
+    return kept
+
+
+def _normalise_tours_offer(value: Any) -> str | None:
+    """``misc.tours_offer``: ``<tour>:<times left>`` as written; ``None`` for anything
+    else, ``null`` included (the key is then removed)."""
+    if isinstance(value, str) and _TOUR_OFFER_RE.fullmatch(value):
+        return value
+    return None
+
+
+_ROUND21_PREFS: dict[str, Any] = {
+    TOURS_SEEN_PREF_KEY: _normalise_tours_seen,
+    TOURS_OFFER_PREF_KEY: _normalise_tours_offer,
+    TOURS_AUTO_PREF_KEY: _normalise_whats_new_auto,
+}
+
 
 class ChatPrompt(BaseModel):
     """One saved composer prompt (chat revamp SPEC §10.4). Plain user text: rendered
@@ -1340,6 +1395,9 @@ class UserPrefs(BaseModel):
       on) are normalised on load; an invalid value is removed. Round 19 (UIF):
       ``misc.table_density`` (``default`` or ``compact``) and ``misc.time_zone``
       (``local`` or ``utc``) are the Appearance choices, normalised the same way.
+      Round 21 (TOUR): ``misc.tours_seen`` (finished tours, at most 30),
+      ``misc.tours_offer`` (the one-time offer) and ``misc.tours_auto`` (a bool, absent
+      means on) are normalised the same way.
     * ``chat_prompts`` — the user's saved chat prompts (chat revamp SPEC §10.4).
     """
 
@@ -1369,13 +1427,20 @@ class UserPrefs(BaseModel):
             and not any(k in value for k in _ROUND14_LIST_PREFS)
             and not any(k in value for k in _ROUND16_PREFS)
             and not any(k in value for k in _ROUND19_PREFS)
+            and not any(k in value for k in _ROUND21_PREFS)
         ):
             return value
         out = dict(value)
         # Round 14 (SPEC §4.4.1, §4.9.2): the personal list keys are normalised, a
         # non-list value is removed, never coerced. Round 16 (SPEC D7): the What's new
         # marker and switch the same way. Round 19 (UIF): the Appearance choices too.
-        normalisers = (*_ROUND14_LIST_PREFS.items(), *_ROUND16_PREFS.items(), *_ROUND19_PREFS.items())
+        # Round 21 (TOUR): the guided tour keys too.
+        normalisers = (
+            *_ROUND14_LIST_PREFS.items(),
+            *_ROUND16_PREFS.items(),
+            *_ROUND19_PREFS.items(),
+            *_ROUND21_PREFS.items(),
+        )
         for key, normalise in normalisers:
             if key in out:
                 cleaned = normalise(out[key])
@@ -1448,6 +1513,23 @@ class UserPrefs(BaseModel):
         """Round 19: the zone the viewer reads times in (``local`` when none is stored)."""
         value = self.misc.get(TIME_ZONE_PREF_KEY)
         return value if value in TIME_ZONE_CHOICES else "local"
+
+    @property
+    def tours_seen(self) -> list[str]:
+        """Round 21: the guided tours this viewer finished (``<tour>.<version>``)."""
+        value = self.misc.get(TOURS_SEEN_PREF_KEY)
+        return list(value) if isinstance(value, list) else []
+
+    @property
+    def tours_offer(self) -> str | None:
+        """Round 21: the one-time tour offer (``<tour>:<times left>``), or ``None``."""
+        value = self.misc.get(TOURS_OFFER_PREF_KEY)
+        return value if isinstance(value, str) else None
+
+    @property
+    def tours_auto(self) -> bool:
+        """Round 21: the viewer's "Offer guided tours" switch (default on)."""
+        return self.misc.get(TOURS_AUTO_PREF_KEY) is not False
 
 
 # --------------------------------------------------------------------------- #
@@ -2178,6 +2260,338 @@ class CaseRouting(BaseModel):
     held: Literal["share", "cap"] | None = None
 
 
+# --------------------------------------------------------------------------- #
+# Round 21 (R21-RBS SPEC 5.2): how a runbook was chosen, and the selection facts a case keeps.
+# Additive. Every string here is untrusted case data or AI text and is shown as text; a record
+# is bounded and repaired on load, never rejected. ``decide()`` reads none of it (#3).
+# --------------------------------------------------------------------------- #
+SelectionMethod = Literal["rules", "scored", "similar", "ai_shortlist"]
+SelectionPosture = Literal["guides_agent", "people_only", "fallback", "none"]
+SelectionBasis = Literal["before_verdict", "after_verdict"]
+SelectionFactorName = Literal["rule", "applies_when", "technique", "technique_family", "tactic",
+                              "entity_type", "source", "severity", "priority"]
+TechniqueOrigin = Literal["operator", "source", "model", "runbook"]
+SelectionAiOutcome = Literal["not_needed", "answered", "none", "not_asked", "reused",
+                             "budget", "timeout", "provider", "invalid", "parse"]
+SELECTION_RULE_NAMES_MAX = 5
+SELECTION_RULE_NAME_MAX_CHARS = 200
+SELECTION_TECHNIQUES_MAX = 20
+SELECTION_SHORTLIST_MAX = 5
+SELECTION_ALTERNATIVES_MAX = 3
+SELECTION_SHARED_TERMS_MAX = 8
+SELECTION_SHARED_TERM_MAX_CHARS = 40
+SELECTION_REASON_MAX_CHARS = 280
+SELECTION_FACTORS_MAX = 10
+SELECTION_RULE_NAMES_USED_MAX = 2
+SELECTION_VALUE_MAX_CHARS = 256
+SELECTION_ID_MAX_CHARS = 64
+#: An ATT&CK technique or sub-technique id (the grammar ``engine.runbook_match`` holds every
+#: technique to; repeated here because the matcher imports this module).
+_SELECTION_TECHNIQUE_RE = re.compile(r"^T\d{4}(?:\.\d{3})?$")
+
+
+def _selection_line(value: Any, limit: int) -> str | None:
+    """``value`` as one clean line of at most ``limit`` characters, or ``None``."""
+    if not isinstance(value, str):
+        return None
+    text = single_line(value, limit).strip()
+    return text or None
+
+
+def _selection_lines(value: Any, *, items: int, chars: int) -> list[str]:
+    """Up to ``items`` distinct clean lines of at most ``chars`` characters each."""
+    out: list[str] = []
+    for item in value if isinstance(value, (list, tuple)) else []:
+        text = _selection_line(item, chars)
+        if text and text not in out:
+            out.append(text)
+        if len(out) >= items:
+            break
+    return out
+
+
+def selection_techniques(value: Any, *, limit: int = SELECTION_TECHNIQUES_MAX) -> list[str]:
+    """The well-formed technique ids in ``value`` (upper case, unique, first seen first, at
+    most ``limit``); anything else is dropped."""
+    out: list[str] = []
+    for item in value if isinstance(value, (list, tuple)) else []:
+        if not isinstance(item, str):
+            continue
+        text = item.strip().upper()
+        if _SELECTION_TECHNIQUE_RE.match(text) and text not in out:
+            out.append(text)
+        if len(out) >= limit:
+            break
+    return out
+
+
+class SelectionFactor(BaseModel):
+    """One factor a score counted: its name, the weight it added (4 decimals), the case value
+    it matched and, for a technique, where that technique came from."""
+
+    model_config = ConfigDict(extra="ignore")
+    name: SelectionFactorName
+    weight: float
+    value: str | None = None
+    origin: TechniqueOrigin | None = None
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def _bounded_value(cls, value: Any) -> Any:
+        return _selection_line(value, SELECTION_VALUE_MAX_CHARS) if value is not None else None
+
+
+class SelectionAlternative(BaseModel):
+    """A runbook the method ranked after the pick (``score`` is ``None`` under Rules)."""
+
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    tier: int = Field(ge=0, le=3)
+    score: float | None = None
+
+
+class SelectionAi(BaseModel):
+    """What the AI was asked and answered under AI picks from a shortlist. ``reason`` is AI
+    text, plain, at most 280 characters; the cost is never recorded here."""
+
+    model_config = ConfigDict(extra="ignore")
+    asked: bool = False
+    outcome: SelectionAiOutcome
+    shortlist: list[str] = Field(default_factory=list)
+    choice: str | None = None
+    confidence: Literal["high", "medium", "low"] | None = None
+    reason: str | None = None
+    model: str | None = None
+    tokens: int | None = None
+
+    @field_validator("shortlist", mode="before")
+    @classmethod
+    def _bounded_shortlist(cls, value: Any) -> Any:
+        return _selection_lines(value, items=SELECTION_SHORTLIST_MAX, chars=SELECTION_ID_MAX_CHARS)
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def _bounded_reason(cls, value: Any) -> Any:
+        return _selection_line(value, SELECTION_REASON_MAX_CHARS) if value is not None else None
+
+
+class SelectionRecord(BaseModel):
+    """What a selection did and why (stored in ``runbook.selected`` and ``attached_reason``).
+    Bounded; every string is untrusted case data or AI text and is rendered as text.
+
+    ``guided_investigation`` and ``guided_by`` are set on attachment records only (basis
+    ``after_verdict``, RBS-D23): whether the attached runbook is the one the latest
+    investigation was given, and that runbook's id; ``None`` when not recorded."""
+
+    model_config = ConfigDict(extra="ignore")
+    method: SelectionMethod
+    posture: SelectionPosture
+    basis: SelectionBasis
+    weights_version: int | None = None
+    score: float | None = None
+    bar: float | None = None
+    runner_up: str | None = None
+    runner_up_score: float | None = None
+    exact_matches: int = 0
+    factors: list[SelectionFactor] = Field(default_factory=list)
+    shared_terms: list[str] = Field(default_factory=list)
+    rule_names_used: list[str] = Field(default_factory=list)
+    ai: SelectionAi | None = None
+    decided_by: SelectionMethod | None = None
+    fallback_reason: SelectionAiOutcome | None = None
+    alternatives: list[SelectionAlternative] = Field(default_factory=list)
+    facts_recorded: bool = True
+    guided_investigation: bool | None = None
+    guided_by: str | None = None
+
+    @field_validator("factors", mode="before")
+    @classmethod
+    def _bounded_factors(cls, value: Any) -> Any:
+        return list(value)[:SELECTION_FACTORS_MAX] if isinstance(value, (list, tuple)) else []
+
+    @field_validator("shared_terms", mode="before")
+    @classmethod
+    def _bounded_terms(cls, value: Any) -> Any:
+        return _selection_lines(value, items=SELECTION_SHARED_TERMS_MAX, chars=SELECTION_SHARED_TERM_MAX_CHARS)
+
+    @field_validator("rule_names_used", mode="before")
+    @classmethod
+    def _bounded_names(cls, value: Any) -> Any:
+        return _selection_lines(value, items=SELECTION_RULE_NAMES_USED_MAX, chars=SELECTION_RULE_NAME_MAX_CHARS)
+
+    @field_validator("alternatives", mode="before")
+    @classmethod
+    def _bounded_alternatives(cls, value: Any) -> Any:
+        return list(value)[:SELECTION_ALTERNATIVES_MAX] if isinstance(value, (list, tuple)) else []
+
+
+class RecordedGuidance(BaseModel):
+    """The latest investigation's guidance, stamped by the pipeline when it builds the case
+    (RBS-D23): the runbook the investigator was given (``None``: it was given none), with the
+    selection's method and posture."""
+
+    model_config = ConfigDict(extra="ignore")
+    runbook_id: str | None = None
+    version: int | None = None
+    method: SelectionMethod = "rules"
+    posture: SelectionPosture = "none"
+    at: str = ""
+
+
+class RecordedAiChoice(BaseModel):
+    """The AI's choice under AI picks from a shortlist (``runbook_id`` ``None``: it answered
+    none), kept so an answer already paid for is reused after the verdict."""
+
+    model_config = ConfigDict(extra="ignore")
+    runbook_id: str | None = None
+    version: int | None = None
+    confidence: Literal["high", "medium", "low"] | None = None
+    shortlist: list[str] = Field(default_factory=list)
+    asked_at: str = ""
+    weights_version: int = 1
+
+    @field_validator("shortlist", mode="before")
+    @classmethod
+    def _bounded_shortlist(cls, value: Any) -> Any:
+        return _selection_lines(value, items=SELECTION_SHORTLIST_MAX, chars=SELECTION_ID_MAX_CHARS)
+
+
+class CaseSelectionFacts(BaseModel):
+    """Selection facts that exist only before the verdict (RBS-D6): the detection's rule
+    names and the techniques the source reported on its events, the AI's recorded choice and
+    the latest investigation's guidance. Untrusted, bounded, repaired on load (clipped,
+    invalid techniques dropped, a malformed nested record read as absent), never rejected.
+    Stored on the case and never indexed (``es.indices``)."""
+
+    model_config = ConfigDict(extra="ignore")
+    version: int = 1
+    recorded_at: str = ""
+    rule_names: list[str] = Field(default_factory=list)
+    source_techniques: list[str] = Field(default_factory=list)
+    ai_choice: RecordedAiChoice | None = None
+    guidance: RecordedGuidance | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _repair(cls, data: Any) -> Any:
+        if isinstance(data, CaseSelectionFacts) or not isinstance(data, dict):
+            return data
+        out = dict(data)
+        version = out.get("version", 1)
+        out["version"] = version if isinstance(version, int) and not isinstance(version, bool) else 1
+        recorded = out.get("recorded_at", "")
+        out["recorded_at"] = _selection_line(recorded, 64) or ""
+        out["rule_names"] = _selection_lines(out.get("rule_names"), items=SELECTION_RULE_NAMES_MAX,
+                                       chars=SELECTION_RULE_NAME_MAX_CHARS)
+        out["source_techniques"] = selection_techniques(out.get("source_techniques"))
+        for name, model in (("ai_choice", RecordedAiChoice), ("guidance", RecordedGuidance)):
+            raw = out.get(name)
+            if raw is None or isinstance(raw, model):
+                continue
+            try:
+                out[name] = model.model_validate(raw)
+            except Exception:  # noqa: BLE001 - a malformed record reads as absent, never rejected
+                out[name] = None
+        return out
+
+
+class MethodPick(BaseModel):
+    """One selection method's pick on one case now (Round 21, R21-RBS 5.3)."""
+
+    method: SelectionMethod
+    runbook_id: str | None = None
+    title: str = ""
+    version: int | None = None
+    posture: SelectionPosture
+    needs_ai: bool = False
+    #: False for a method that missed its corpus gate (SIGNOFF S5): shown here, not offered.
+    available: bool = True
+    record: SelectionRecord
+
+
+class CaseSelectionComparison(BaseModel):
+    """``GET /api/cases/{case_id}/runbooks/selection``: what each method would choose on the
+    case now, at $0 (no model call), after the verdict. ``note`` is the honesty line for a case
+    created before selection facts were recorded."""
+
+    case_id: str
+    in_force: SelectionMethod
+    basis: SelectionBasis = "after_verdict"
+    facts_recorded: bool = True
+    picks: list[MethodPick] = Field(default_factory=list)
+    note: str | None = None
+    available_methods: list[SelectionMethod] = Field(default_factory=list)
+
+
+class SelectionCompareBody(BaseModel):
+    """``POST /api/runbook-selection/compare``: an optional unsaved ``runbooks.selection``
+    draft, checked as a settings write is."""
+
+    model_config = ConfigDict(extra="forbid")
+    settings: dict[str, Any] | None = None
+
+
+class SelectionMethodSummary(BaseModel):
+    method: SelectionMethod
+    guides: int = 0
+    people_only: int = 0
+    fallback_or_none: int = 0
+    same_as_in_force: int = 0
+    close_calls: int | None = None
+    estimated_cost_usd: float | None = None
+    estimate_simulated: bool = False
+    available: bool = True
+
+
+class MethodPickBrief(BaseModel):
+    runbook_id: str | None = None
+    title: str = ""
+    posture: SelectionPosture
+    needs_ai: bool = False
+
+
+class SelectionDifference(BaseModel):
+    case_id: str
+    case_number: str = ""
+    title: str = ""
+    rule: str = ""
+    picks: dict[str, MethodPickBrief] = Field(default_factory=dict)
+
+
+class SelectionComparison(BaseModel):
+    """``POST /api/runbook-selection/compare``: each method over the recent cases, before the
+    verdict, at $0. ``differences`` lists at most 50 cases where the four picks differ."""
+
+    considered: int = 0
+    window_label: str = ""
+    in_force: SelectionMethod
+    basis: SelectionBasis = "before_verdict"
+    methods: list[SelectionMethodSummary] = Field(default_factory=list)
+    differences: list[SelectionDifference] = Field(default_factory=list)
+    truncated: bool = False
+    facts_missing: int = 0
+    note: str | None = None
+    available_methods: list[SelectionMethod] = Field(default_factory=list)
+
+
+class SelectionTrialRef(BaseModel):
+    runbook_id: str
+    title: str = ""
+    version: int
+
+
+class SelectionTrialsAffected(BaseModel):
+    """``GET /api/runbook-selection/trials-affected``: the running runbook trials a change of
+    method would end (the investigator log access comparison never counts), with those the
+    viewer may open listed and the rest counted in ``hidden``."""
+
+    total: int = 0
+    trials: list[SelectionTrialRef] = Field(default_factory=list)
+    hidden: int = 0
+    demo: bool = False
+    available_methods: list[SelectionMethod] = Field(default_factory=list)
+
+
 class Case(BaseModel):
     case_id: str
     cluster_signature: str
@@ -2379,6 +2793,24 @@ class Case(BaseModel):
     # (``engine.precedent.AnalystPolicyMatch.as_dict()``). ``None`` on every ordinary
     # case. Paired with ``decision_by == analyst_policy``.
     analyst_policy: dict[str, Any] | None = None
+    # Round 21 (R21-RBS, RBS-D6): the selection facts that exist only before the verdict (the
+    # detection's rule names, the techniques its source reported), the AI's recorded runbook
+    # choice and the latest investigation's guidance. Written by the pipeline's case builders;
+    # ``None`` on a case created before selection facts were recorded ("not recorded").
+    # Untrusted and bounded; stored and never indexed; never read by
+    # ``engine.case_manager.decide()`` (#3).
+    selection_facts: CaseSelectionFacts | None = None
+
+    @field_validator("selection_facts", mode="wrap")
+    @classmethod
+    def _selection_facts_never_reject(cls, value: Any, handler: Any) -> Any:
+        """A malformed stored block reads as absent ("not recorded"); a case always loads."""
+        if value is None:
+            return None
+        try:
+            return handler(value)
+        except Exception:  # noqa: BLE001 - never reject a case over its selection facts
+            return None
 
     @field_validator("knowledge_used", mode="before")
     @classmethod
@@ -6562,11 +6994,16 @@ class RunbookIssue(BaseModel):
 
 class RunbookValidation(BaseModel):
     """``POST /api/runbooks/validate``: the issues and the investigator guidance
-    length against its budget. Nothing is written."""
+    length against its budget. Nothing is written.
+
+    Round 21 (R21-RBS, RBS-D14): ``warnings`` are worth checking but never block a save or a
+    publish (codes ``shared_rule`` and ``duplicates_builtin``), computed against the active
+    library view; a library that cannot be read gives none."""
 
     issues: list[RunbookIssue] = Field(default_factory=list)
     prompt_chars: int = 0
     prompt_budget: int = 0
+    warnings: list[RunbookIssue] = Field(default_factory=list)
 
 
 class MatchPreviewCase(BaseModel):
@@ -6617,6 +7054,10 @@ class MatchPreview(BaseModel):
     near_misses: list[MatchPreviewNearMiss] = Field(default_factory=list)
     counts: MatchPreviewCounts = Field(default_factory=MatchPreviewCounts)
     truncated: bool = False
+    #: Round 21 (R21-RBS 5.2): the selection method the preview chose with, and under AI picks
+    #: from a shortlist the close calls it counted (previewed without the AI, never decided).
+    method: SelectionMethod = "rules"
+    close_calls: int = 0
 
 
 class RunbookMetricsRunbookRow(BaseModel):
@@ -6780,6 +7221,9 @@ class RunbookPerformance(BaseModel):
     runs: RunbookPerformanceVersionRow = Field(default_factory=RunbookPerformanceVersionRow)
     by_version: list[RunbookPerformanceVersionRow] = Field(default_factory=list)
     attached_by: dict[str, int] = Field(default_factory=dict)
+    #: Round 21 (R21-RBS): of the ``rule`` runs, those a selection method attached for people
+    #: only (its choice was not confident enough to guide the agent).
+    attached_people_only: int = 0
     phases: list[RunbookPerformancePhaseRow] = Field(default_factory=list)
     steps: list[RunbookPerformanceStepRow] = Field(default_factory=list)
     guided: RunbookPerformanceGuided = Field(default_factory=RunbookPerformanceGuided)
@@ -6804,18 +7248,39 @@ class CaseRunbooks(BaseModel):
     role_labels: dict[str, str] = Field(default_factory=dict)
 
 
+class RunbookCandidateTrial(BaseModel):
+    """Round 21 (RBT): the only trial fact the Start runbook picker carries, the version
+    in trial. Never the trial's id, phase, reading or figures, and never whether this
+    case was sampled (the blinding rule, RBT-D2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: int = Field(ge=1)
+
+
 class RunbookCandidate(BaseModel):
-    """One entry of the Start runbook picker (``GET .../runbooks/candidates``)."""
+    """One entry of the Start runbook picker (``GET .../runbooks/candidates``).
+
+    Round 21 (RBT): ``in_trial`` entries (a runbook in trial with no published version,
+    shown to people who manage or publish runbooks) come last and cannot start
+    (``startable`` false, ``unavailable_reason`` says why); ``trial`` marks a published
+    entry whose later version is in trial. An older server sends none of the three, and
+    ``startable`` then reads true."""
 
     id: str
     title: str = ""
     summary: str = ""
     version: int
     origin: RunbookOrigin
-    group: Literal["best", "other", "fallback", "all", "suggested"]
+    group: Literal["best", "other", "fallback", "all", "suggested", "in_trial"]
     phases: list[PhaseId] = Field(default_factory=list)
     explanation: MatchExplanation | None = None
     reason: str | None = None
+    startable: bool = True
+    unavailable_reason: str | None = None
+    trial: RunbookCandidateTrial | None = None
+    #: Round 21 (R21-RBS): on the best entry, how the selection method in force chose it.
+    selection: SelectionRecord | None = None
 
 
 class RunbookCandidates(BaseModel):
@@ -7066,6 +7531,12 @@ class RunbookTrialMeta(BaseModel):
     #: log access comparison (``runbook_id`` ``@investigator-logs``, ``version`` 2: the mode it
     #: trials); absent reads ``runbook``, so every stored trial loads unchanged.
     subject: RunbookTrialSubject = "runbook"
+    #: Round 21 (R21-RBS, RBS-D9): the runbook selection method in force when the trial
+    #: started (``None``: unknown, a document an older build rewrote; such a trial never ends on
+    #: read for the method). ``ended_because`` is ``selection_changed`` for a trial a method
+    #: change ended (its ``end_reason`` stays ``stopped``, a value every build reads).
+    selection_method: SelectionMethod | None = None
+    ended_because: Literal["selection_changed"] | None = None
 
 
 class RunbookTrialIncumbent(BaseModel):
@@ -7383,6 +7854,9 @@ class RunbookTrialMetaView(BaseModel):
     published_from_trial: str | None = None
     #: Round 20 (LOGS-D15), as on :class:`RunbookTrialMeta`.
     subject: RunbookTrialSubject = "runbook"
+    #: Round 21 (R21-RBS), as on :class:`RunbookTrialMeta`.
+    selection_method: SelectionMethod | None = None
+    ended_because: Literal["selection_changed"] | None = None
 
 
 class RunbookTrialView(BaseModel):
@@ -7507,6 +7981,10 @@ class RunbookTrialPreview(BaseModel):
     live_version: int | None = None
     open_runs_on_live: int | None = None
     meanwhile_options: list[RunbookReturnMeanwhileOption] = Field(default_factory=list)
+    #: Round 21 (R21-RBS part 4, SPEC 8.8): the runbook selection method in force, the one
+    #: ``matched`` was counted with and a started trial would record, so the Start trial
+    #: dialog can say which. ``rules`` when an older build left it out.
+    selection_method: SelectionMethod = "rules"
 
 
 class RunbookTrialRecordsPage(BaseModel):
@@ -7944,6 +8422,14 @@ class RunbookSourceBody(_RunbookRequest):
     @classmethod
     def _bounded_definition(cls, value: Any) -> Any:
         return _within_transport_bound(value, RUNBOOK_DEFINITION_TRANSPORT_MAX_CHARS, "The definition")
+
+
+class MatchPreviewBody(RunbookSourceBody):
+    """``POST /api/runbooks/match-preview`` (Round 21, R21-RBS 5.2): the source body plus the
+    selection ``method`` to preview with (the method in force when absent). Only this route
+    takes it; create, validate and import keep refusing an unknown ``method`` key."""
+
+    method: SelectionMethod | None = None
 
 
 class RunbookDraftBody(_RunbookRequest):

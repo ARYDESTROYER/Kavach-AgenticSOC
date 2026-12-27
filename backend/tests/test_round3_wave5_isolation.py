@@ -172,7 +172,9 @@ class _SlowInvestigatorProvider(MockProvider):
 
 
 @pytest.mark.asyncio
-async def test_investigation_timeout_accounts_partial_ledger_cost(secrets: Secrets) -> None:
+async def test_investigation_timeout_accounts_partial_ledger_cost(
+    earlier_heap_frozen, secrets: Secrets,
+) -> None:
     provider = _SlowInvestigatorProvider(sleep_seconds=5.0)
     overrides = {"anthropic": provider, "openai": provider, "mock": provider}
     state = AppState.create(secrets=secrets, es=InMemoryESClient(), provider_overrides=overrides)
@@ -259,7 +261,7 @@ async def test_repeated_timeout_keeps_token_cost_in_lockstep_with_ledger(secrets
 
 @pytest.mark.asyncio
 async def test_stale_nrt_ledger_total_never_erases_current_run_cost(
-    secrets: Secrets, monkeypatch: pytest.MonkeyPatch,
+    earlier_heap_frozen, secrets: Secrets, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An Elasticsearch search can briefly return only the prior run's rows.
 

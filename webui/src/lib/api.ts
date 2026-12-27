@@ -97,6 +97,7 @@ import type {
   SourceInstance,
   SourceLogsQuery,
   SourceLogsResponse,
+  SourceRevision,
   SourcesHealthResponse,
   SourcesResponse,
   SourceUpsert,
@@ -1150,8 +1151,9 @@ export const api = {
       body: draft ?? {},
     }),
   listSources: () => request<SourcesResponse>('GET', 'sources'),
+  // `demoted` (ruling I47): the sources this save demoted from primary, with their new revisions.
   upsertSource: (source: SourceUpsert) =>
-    request<{ ok: boolean; sources: SourceInstance[] }>('POST', 'sources', { body: source }),
+    request<{ ok: boolean; sources: SourceInstance[]; demoted?: SourceRevision[] }>('POST', 'sources', { body: source }),
   deleteSource: (sourceId: string) =>
     request<{ ok: boolean; sources: SourceInstance[] }>(
       'DELETE',

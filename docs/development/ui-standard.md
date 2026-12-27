@@ -377,7 +377,14 @@ page file; a card (`Card`, `StatCard`, a framed `KpiTile`) inside a panel (`Pane
 `SectionShell rail`; a raw `type="number"`; `Alert variant="info"` in a page file; an icon
 button red at rest outside a dialog; any arbitrary text size below 11px (`text-[10px]`,
 `text-[0.65rem]`) outside the badge primitive; and any prototype preview folder or
-prototype data attribute in any file under `src`, stylesheets included. A page file is a
+prototype data attribute in any file under `src`, stylesheets included. Round 21 (UIL) added
+the four loading rules: `inline-spinner` (a lucide `Loader2` or `LoaderCircle` import under any
+alias, an `animate-spin` class, or `console-spin` outside `RefreshButton`), `page-local-pulse`
+(an `animate-pulse` class), `text-only-loading` ("Loading" as JSX text or a string child, or a
+KPI `sub="Loading"`, in `soc/`; a label, sr-only text and words after a `LoadingGlyph` are not
+counted) and `page-layout-in-page` (`layout="page"` outside the route fallback and the boot
+spinner). Their permanent floors (the header counts, the hidden case title, the pending window
+captions, the Live dot and the terminal timeline marker) are in `UIL.json`. A page file is a
 routed page or rule screen, or any other file that renders a routed (not `embedded`)
 `PageHeader`. Violations that existed when the guard landed are listed per owning package
 in `src/soc/__tests__/guard-allow/<package>.json` (one file per package, so page
@@ -539,17 +546,36 @@ new window). Only a safe href becomes a link (`safeRouteHref`: a hash route, a
 same-origin path or an http(s) URL); anything else renders the title as text, the row
 action disabled, or the Settings row without a link.
 
+**Fact grammar (Round 21).** A case or system fact is never a chip. A state is a glyph and
+words with no border, fill or padding (`CaseStatus`, `SeverityWord`, `OutcomeWord`,
+`AiVerdictWord`, `DispositionWord`, `UrgencyWord` in `soc/components/fact-words.tsx`). A number
+is a tabular figure: `RiskFigure` reads "Risk 21 Low", the label muted, the number in the
+foreground ink and the band word in the band's text colour, by the one rounding rule the risk
+explanation uses (`displayScore`, `displayBand`); `ConfidenceFigure` is a plain "55%" with no
+colour, since the product defines no confidence bands. A chip is kept for labels and tags only
+(a category, a kind, the Analyst provenance tag, a tag on a case). A system state is a
+`StatusDot` from `soc/components/system-states.ts`: neutral when healthy or in progress, coloured
+only for an exception; a running job keeps the info tone. An outcome always draws its actor
+glyph (a person, the AI or a question mark for an outcome not recorded), never a severity glyph,
+so a reader sees who decided before reading the words; a disposition nobody has classified keeps
+its own glyph and axis colour. The retired chips (`OutcomeBadge`, `AiVerdictChip`, `RiskBadge`,
+`VerdictBadge`, `DispositionBadge`, `ConfidenceBadge`, `UrgencyPill`, `StatusBadge`,
+`AutoClosedBadge`) stay exported for one release, and the fact grammar guard
+(`soc/__tests__/fact-grammar.guard.test.ts`) holds their remaining uses to an exact ratchet.
+
 **Case status.** A case's lifecycle status is `CaseStatus` everywhere it shows (Round 19):
 the status glyph and sentence-case words ("Investigating", "On hold", "Open · awaiting
 analyst"), no chip and no colour, `size="sm"` in a cell or row and `size="md"` in a record
-header. An ended case shows its outcome instead (the filled disposition badge); the AI
-verdict is an outline chip. `StatusBadge`, the tinted chip, has no page left (the chat
-tables and the case's WhyPanel moved at the Round 19 integration); it stays exported for one
-release.
+header. An ended case shows its outcome instead, its actor glyph and words (`OutcomeWord`);
+the AI verdict is the AI glyph and words (`AiVerdictWord`), labelled "AI verdict" where it
+could be mistaken for a person's outcome (Round 21). `StatusBadge`, the tinted chip, has no
+page left (the chat tables and the case's WhyPanel moved at the Round 19 integration); it
+stays exported for one release.
 
 **Severity in rows (Round 19, D43).** A row on Cases, Logs, case Evidence or a chat table
 shows severity as `SeverityWord`: the band's glyph and word in the band's text colour, no
-tinted chip. A log row's level is `LogLevelBadge` (`soc/components/logs/LogLevelBadge.tsx`),
+tinted chip. A record header's meta strip uses `SeverityWord` too ("Critical severity", Round
+21). A log row's level is `LogLevelBadge` (`soc/components/logs/LogLevelBadge.tsx`),
 which renders `SeverityWord` and keeps the source's own reading in its tooltip ("Severity 12
 on this source's 0 to 15 scale."), so a source's scale is never lost; the word, never the
 colour alone, carries the meaning.
@@ -565,7 +591,12 @@ one with the reason beside it.
 
 **Status and actions.** A status is a `StatusDot`: a 6px dot and words, coloured only
 when it is not the healthy default ("Needs key", "Unsupported"); "Ready" and "Active"
-are the default and are not badged. Row actions are `RowActions`: neutral ghost icons
+are the default and are not badged. The system vocabularies live in
+`soc/components/system-states.ts` (Round 21): a worker reads the Health page's words and
+tones (Running, Paused and Off neutral, Failing critical, Stopped warning); a job is neutral
+when queued, succeeded or cancelled, the info tone while it runs, warning when partial and
+critical when failed; a proposal's decided status is neutral and an expiry warning; a tuning
+rule's Needs attention is warning and its other states neutral. Row actions are `RowActions`: neutral ghost icons
 named by their label (also the tooltip), with destructive ones neutral at rest and red
 only on hover, keyboard focus and in their confirm dialog; the row menu is named for
 its row ("More actions for CASE-000048") and lists destructive actions last. Row action
@@ -713,8 +744,11 @@ loaded in the queue shares it (`sharedCaseNumberPrefix`, at least two rows), so 
 left on screen still tell any two rows apart; a template with a date after the sequence, a
 yearly reset across years or a changed prefix keeps every number whole. A status lozenge cut to "Investigat..." hides
 the one word the row exists to show. A secondary fact that adds to the title stays in the row's
-accessible name. The word carries severity; a left rail only reinforces it (solid for
-critical and high, dashed for medium, none below). Hover, keyboard focus, selected (checked box and a
+accessible name. The word carries severity. A left rail marks a Critical or High case
+nobody has responded to yet, by the SLA response rule (Round 21, `queueRail`); that fact is
+also in the row's accessible name ("awaiting a first response"), the severity word's title, the
+queue footer's count of the railed rows beside a swatch of the rail, and the page help, so the rail
+is never the only place it is said. Hover, keyboard focus, selected (checked box and a
 light tint) and open (a stronger tint, a primary edge rail and `aria-current`) never
 look alike. Labels and titles are sentence case, never tracked capitals. Panels inside a
 resizable pane lay out against the pane width with container queries, not the viewport.
@@ -742,14 +776,15 @@ glyph; for a role that may do bulk work it becomes the row checkbox on hover and
 and stays the checkbox while anything is selected or a bulk job runs, and always on a
 touch screen (a role with no bulk action keeps the glyph). Line one is the title (one
 line, its full value accessible) and the age; line two the severity word, "Risk N", the
-case number, and either the status of an open case or the outcome badge of a case that
-ended, never both, with the owner monogram at the end. "Risk N" is neutral
-(`text-foreground/80`): the severity word and the rail carry the row's colour, and the
+case number, and either the status of an open case or the outcome (its actor glyph and
+words) of a case that ended, never both, with the owner monogram at the end. "Risk N" is neutral
+(`text-foreground/80`): the severity word (and, on an unanswered Critical or High case, the
+rail) carries the row's colour, and the
 risk keeps its band colour in the case header and in the inspector's Signal section. It
 wears the risk explainer's mouse-only row hover card, with no focusable content inside
 the row; the row's accessible name carries the number. While the AI investigates a case,
 its run mark takes the status glyph's place inside the status node (before the outcome
-badge on a case that ended), never the case chat glyph's slot before the age, so a row
+on a case that ended), never the case chat glyph's slot before the age, so a row
 can show both, and the row's accessible name says so. The runbook chip and the source
 fact are not on the row. A compact density is one line. The
 list is one tab stop with a roving focus (↑/↓ or J/K move and open, X or Space select,
@@ -793,8 +828,9 @@ are added on each case, never collected in bulk.
 
 **Case outcome.** Status answers "where is the work", the outcome answers "what was it"
 and the AI verdict answers "what did the model think"; the three never share a style
-(status is glyph and text, the outcome a filled disposition badge with an `Analyst`
-tag, the AI verdict an outline chip with the AI glyph). Once an analyst classifies a
+(status is its glyph and words, the outcome its actor glyph and words in the disposition's
+colour with an `Analyst` tag, the AI verdict the AI glyph and words; Round 21, the fact
+grammar). Once an analyst classifies a
 case (the classification history entry, exactly as the ground-truth authority reads
 it), the classification is the headline ("Closed as false positive") and the AI verdict
 stays as a labelled secondary line. On a case the AI agent closed, a recorded auto-close
@@ -817,11 +853,11 @@ options" menu (copy link, open in new tab), the inspector toggle (`]`) and Back.
 alone; Take action shows as an icon named for assistive technology; and the header has one
 overflow menu: More options hides and Take action holds the case link (Copy link, Open in
 new tab) as its last group. The meta strip never wraps: the case number with its copy control, severity,
-the status while the case is open or its outcome once it ended, the Risk chip (its
-explanation on hover or click), the AI verdict (explained the same way) with the live AI
+the status while the case is open or its outcome once it ended, the risk ("Risk 21 Low",
+its explanation on hover or click), the AI verdict (explained the same way) with the live AI
 run chip after it, the owner (its one editable home, opened with M), the SLA while open
 and the review chip while an auto-close review waits. As the pane narrows, items give way
-by container query, never the viewport: the Risk chip below 30rem, the long severity
+by container query, never the viewport: the risk below 30rem, the long severity
 label and the outcome's `Analyst` tag below 36rem (its word is still read aloud), the
 verdict below 40rem (below 48rem while the AI run chip shows: below those widths, beside
 the longest status words, it would sit at its floor), the owner's name and the review
@@ -829,7 +865,7 @@ chip below 44rem, the SLA below 52rem. The owner's
 monogram never hides, and the case number never hides. On a short line the owner's name
 gives way first, whole: a name that would show cut is hidden (the monogram stays, with the
 full name as the owner button's hover title) and comes back on a new owner or once the
-strip has grown by the name's width; then the verdict's words down to the chip's 5rem floor (its label and
+strip has grown by the name's width; then the verdict's words down to the verdict's 5rem floor (its label and
 confidence keep their width), then the start of a long case number, and the status words
 or the outcome give way last, only once the others are at their minimum: on a phone-width
 strip, where the owner's name and the verdict are already hidden, a long case number and
@@ -839,9 +875,9 @@ number longer than twelve characters ends in a middle ellipsis on a short line, 
 first five characters and its last six ("CASE-…000041"), and takes the room of 20
 characters at most; its whole value is its hover title and what assistive technology reads.
 The default template's numbers ("CASE-000046") never shrink. The
-outcome badge is never cut: when the outcome gives way, the `Analyst` tag drops whole first
+outcome is never cut: when the outcome gives way, the `Analyst` tag drops whole first
 at any pane width (a long case number leaves the line short on a wide pane too), then the
-badge's words end in an ellipsis inside its whole border, and the whole outcome is its hover
+outcome's words end in an ellipsis after its glyph, and the whole outcome is its hover
 title. A review
 sample has no band in the header: its sentence is the review chip's hover and the
 Summary's first block. Tags, the campaign, Ask AI about the case and the Sample mark live
@@ -1153,10 +1189,10 @@ a viewer who may manage users sees it.
   again every 3 s.
 - **Queue row mark.** The ring and "AI working" or "AI queued" in the row's status node
   (see the queue above). The words always show. In a queue narrower than 30rem the status
-  words give way to the run's words while it runs (the outcome badge of a case that ended
+  words give way to the run's words while it runs (the outcome of a case that ended
   does the same), and so does the severity word at the start of line two, so the words
   never run under the owner monogram; the row's accessible name keeps all three, the
-  leading glyph and the rail keep the severity, and the case header still shows the
+  leading glyph keeps the severity, and the case header still shows the
   status. It is decorative for assistive technology: the row's accessible
   name ends with "AI investigation running" or "AI investigation waiting". It carries no
   elapsed time: the row is drawn again only when its run changes, so a time in the name
@@ -2050,30 +2086,87 @@ own page instead.
 
 ## Motion and loading
 
-Every lazy route renders the shared centered route fallback immediately. A blocking
-page, panel, or empty-table load uses `LoadingState` from `@/design-system`: one named,
-centered, reduced-motion-safe indeterminate progress ring over optional static geometry. Never show a blank
-canvas, only the word “Loading”, a page-local spinner, or several competing shimmer
-animations. Keep usable content mounted during refresh and use the existing
-`LoadingBar`; do not add another animation dependency. Button-level progress remains
-local to the button it disables.
+The Console has one loading language (Round 21, UIL). Every Console surface follows these
+rules, and the grammar guard enforces L1, L4, L5 and L7.
 
-**A first load keeps the page's geometry (Round 19).** A page draws its header, its KPI strip
-and each panel's frame before the data arrives, so nothing moves when it lands. A header count
-reads "Loading {noun}" until it has a number, never a zero. A KPI tile on a first load shows
-`LoadingNumeral` (`soc/components/LoadingNumeral.tsx`, a quiet bar the size of a numeral) with
-"Loading" under it; a tile whose figure is being replaced keeps KpiTile `pending`. A panel
-frame waiting for its data uses `DelayedLoadingState` (`soc/components/DelayedLoadingState.tsx`):
-the shared `LoadingState`, geometry kept but invisible and unannounced for its first 200ms
-(`useDelayedFlag`), so a fast load never flashes a ring and a slow one still says what it waits
-for. **Hold the height until the first answer.** A region whose height depends on the answer
-(the Logs source strip, the field lists beside the results) keeps its last known height, or
-one line, until the first answer arrives, then draws in one frame, rather than drawing empty
-and pushing the content below it down.
+1. **L1 One wait, one mark.** A view shows at most one moving loading mark at a time: the
+   shared ring (`LoadingGlyph`). Every other region still loading is a static frame. The ring
+   sits in the page's primary region while that region waits (its main table, the
+   conversation being restored, the Logs results), else in the first waiting region in
+   reading order, and never in the page centre once the page header is drawn. When the ring's
+   region lands, the next waiting region takes the ring on the same clock
+   (`RegionLoadingState`, `useLoadingTurn`), so a view that still waits always shows one ring
+   and says what it waits for. A `LoadingBar` over content that is already mounted counts as
+   the view's one mark while it runs. Not loading marks: the sanctioned live markers (the time
+   range picker's Live dot, the newest terminal timeline marker, the chat activity glyph, the
+   AI run mark, the chat brand ring, and the glyph of a running background job), each marked
+   with `data-live-marker` or its own `chat-activity` or `chat-brand-ring` class; and a
+   control's own glyph while the action the person started on it runs (a waiting button, a
+   pressed Refresh).
+2. **L2 Frames match the final layout.** The route fallback (`PageSkeleton`) draws today's page
+   outline: a title bar where the page title sits, a KPI strip frame on pages that have a
+   strip, a panel frame for the main region, a section rail on Settings, and no title on Case
+   Manager and Chat. The outline is chosen in CSS by the page id (`theme.css`,
+   `.route-frame`, keyed by `data-route-fallback`). A table's first load draws its own rows,
+   with its own displayed columns, at the viewer's density. Frames are static and draw at
+   once: no pulse, no shimmer, no hold.
+3. **L3 The ring waits 200 ms.** On every blocking loader, the route fallback included, the
+   ring and its words, and any loading status a screen reader would hear, stay unseen and
+   unannounced for the first 200 ms of the wait, then fade in over 120 ms. Frames draw at
+   once, so the page keeps its shape. It is CSS (`.loading-reveal` on the loader's status
+   element), not a timer. A wait is one-shot: it opens when you navigate, or when a region of
+   the page starts waiting while none is open; every region that starts waiting while it is
+   open shares its clock, so a hand-over never restarts the hold or the ring's phase; it
+   closes one frame after its last waiting region lands, and a later wait (a filter change,
+   another report) opens its own, with the full 200 ms.
+4. **L4 Never chain page loaders.** Only the route fallback is a page-level loader
+   (`layout="page"`, beside the boot spinner). A page that still waits after its chunk arrived
+   draws its header and the controls that do not depend on the data, then frames
+   (`PageBodyFrame` for a body with a strip and panels), and puts the ring in its region. A
+   page that has nothing of its own to draw yet renders the route fallback for the same page,
+   which continues the same wait.
+5. **L5 One label per region.** The ring's label names the wait ("Loading cases"). First-load
+   states carry no description line. KPI tiles on a first load show a static numeral bar and
+   no caption (`KpiTile loading`); the strip carries one `aria-busy` and one screen reader
+   line, "Loading figures", which holds 200 ms like the ring (`KpiStrip loading`). A header
+   count keeps "Loading {noun}" until it has a number. A control whose options are still
+   loading shows the glyph followed by its words (a select's placeholder included), never the
+   words alone.
+6. **L6 Refresh is for refreshes.** `RefreshButton` turns only after its own press, never
+   during a first load and never during a reload it did not start. A reload of mounted
+   content the person did not press (a filter, a range, a tab, a realtime update) shows the
+   slim `LoadingBar` on the region it reloads.
+7. **L7 One glyph, one period.** A button or inline wait uses `LoadingGlyph size="xs"` (16 px)
+   in the place of the icon it replaces, never lucide `Loader2` or `LoaderCircle`. A waiting
+   button keeps its action label (never "Loading…", "Loading 200 more"). A running background
+   job's glyph is the same ring (a live marker, L1). One period, 1.35 s, for the ring, the
+   refresh glyph, the chat activity glyph, the AI run mark and the chat brand ring.
+   `animate-spin` does not appear in product code.
+8. **L8 Hold the height.** A frame is as tall as what replaces it. A panel that appears only
+   after its data draws its frame from the first paint. First-load layout shift is at most
+   0.05 on every page, on a production build, throttled and cold. A region whose height
+   depends on the answer (the Logs source strip, the field lists beside the results) keeps
+   its last known height, or one line, until the first answer arrives.
+9. **L9 Land quietly.** Content replaces a frame with a 120 ms opacity fade (`.loading-land`)
+   on the shared primitives (table rows, KPI numerals). No KPI entrance stagger, and a figure
+   never counts up on a first load (counting stays for changes the person caused).
+10. **L10 Reduced motion.** The ring is its static partial arc. The 200 ms hold of the ring and
+    its words stays (it is not motion); the fades are instant. Frames are static already.
+11. **L11 Long work is a job.** Work over about 10 s (exports, imports, bulk work, the
+    supervised update) shows the existing Jobs progress (determinate when known, with Cancel),
+    never a ring alone.
+12. **L12 Guarded.** `console-grammar.guard.test.ts` enforces L1, L4, L5 and L7 through four
+    rules: `inline-spinner`, `page-local-pulse`, `text-only-loading` and
+    `page-layout-in-page`.
+
+Never show a blank canvas, only the word "Loading", a page-local spinner, or several
+competing shimmer animations. Do not add another animation dependency.
 
 Manual page and queue reloads use the shared `RefreshButton`. Keep its visible action
-label and fixed icon slot mounted while the request runs; indicate progress with the
-same reduced-motion-safe rotating refresh glyph, `aria-busy`, and a disabled control.
+label and fixed icon slot mounted while the request runs; the refresh glyph turns only
+after its own press, while the reload that press started is in flight, at 1.35 s
+(`console-spin`, reduced-motion safe), with `aria-busy` and a disabled control. A reload
+you did not press shows the slim `LoadingBar` on the region it reloads, never the glyph.
 Do not swap the glyph for a differently sized spinner, rename the action to
 “Refreshing…”, or allow a second click while the request is in flight: those variants
 create toolbar movement and inconsistent feedback. Initial blocking loads and
@@ -2085,8 +2178,8 @@ terminal live marker. It does not decorate static content. Honor
 animate continuously: the newest terminal timeline marker, the agent-activity glyph
 while a chat turn is running, and the same glyph as the AI run ring while an AI
 investigation runs or waits on a case (the header chip, the queue row mark and the Case
-Manager navigation item). The glyph is a rotation or arc sweep with a period of about
-1.2 to 1.35 s, never a slow "breathing" loop. Under reduced motion it is a static mark,
+Manager navigation item). The glyph is a rotation or arc sweep with a period of 1.35 s,
+never a slow "breathing" loop. Under reduced motion it is a static mark,
 with the word "Working" for a chat turn and "AI working" or "AI queued" for a run (on a
 case header strip narrower than 30rem, the word "AI", never the mark alone). A
 successfully committed data refresh
@@ -2133,8 +2226,9 @@ density (between compact and default: `px-4 py-3` at `xl`, `px-5 py-4` at `2xl`,
 embedded in a denser surface (a panel, a tab, a chat answer), and the default density for a
 strip that stands alone. Density changes padding and numeral scale only; it must never alter
 the cell count or the per-breakpoint divider rules above, which are tuned to an exact number
-of cells. Numerals roll (count up) on the first load and on a window change, never on a LIVE
-or manual refresh (`roll={false}`): data on an automatic refresh does not animate. The rule
+of cells. Numerals never count up on a first load (they land at their value, Round 21 L9);
+they roll on a window change, never on a LIVE or manual refresh (`roll={false}`): data on an
+automatic refresh does not animate. The rule
 covers every counting numeral on the page — donut centres, hero counts and flow stage totals
 included — not only the strip; a one-shot sweep may replay on a refresh, its numerals may not. A strip tile's focus ring is drawn inset: the tile's cell clips anything
 drawn outside it, and an outset ring there is invisible to a keyboard user.
@@ -2917,7 +3011,17 @@ admin cards:
   in one sticky, opaque hairline action bar (`StickySaveBar width="form"` under a form
   section), with 72px of room under the last row so the bar never covers a control.
   Nothing in the section header says "Modified". Never introduce a second
-  section-local preference save path.
+  section-local preference save path. A sticky save bar registers the toast clearance
+  (`soc/hooks/useToastClearance.ts`) while it shows, so toasts stack above it and never cover
+  its buttons: every `StickySaveBar` does, and so does the source page's Configuration bar
+  (Round 21, ruling I34).
+- **Connector field help** (Round 21, KGD-D4). A connector field never has a (?) help popover.
+  Its help line stays under the field; a `help_link` is an inline **Learn more** link under that
+  line (a new tab, with "opens in a new tab" for screen readers), and a `help_code` is a closed
+  **Show an example** disclosure with **Copy** after it. A field with a ready key guide shows
+  **Where do I find this?** in the example's place. A field with a guide or an example spans
+  the Connection grid and stops at 46rem. Nothing sits beside a label or a switch. The key guide's rules are in the design system's Key guides
+  section.
 - `SectionTitle`, `SectionShell`, `SettingsCard` and in-section anchor rails are the
   pre-Round-14 grammar, kept only until every section has moved; a new section never
   uses them.
@@ -2935,6 +3039,53 @@ in-section anchors, but it must not reveal a section the current role cannot acc
 Secrets remain write-only. Destructive or externally consequential actions require a
 clear label, scoped confirmation, permission gate, and audited backend operation. Never
 place deterministic case decisions behind an LLM-generated button.
+
+## Guided tours
+
+Round 21 (TOUR) adds short guided tours (`webui/src/soc/tours/**`). A tour is data: seven
+definitions in `tours/defs/`, each step naming one anchor, its copy and the variants a grant,
+Demo mode or a phone picks. The engine is a Console module, never a design-system export.
+
+- **Non-modal, never a Radix layer.** A step is a portalled `role="dialog"` panel with no
+  `aria-modal` and no `data-state`, carrying `data-tour-step`. The page's modal checks
+  (`blockingDialogOpen`, the chat composer's `anyLayerOpen`, hover cards'
+  `[role="dialog"][data-state="open"]`) read no dialog while it shows, so Escape in the
+  composer, the rail flyout and hover cards keep working; What's new waits for it. On a case,
+  Alt+1 to Alt+6 and `]` act on the case with focus in the step (TOUR-D25); any other key typed
+  in a step belongs to the step, so a page's own key handler returns for a target inside
+  `[data-tour-step]` (Case Manager's `/`, `?`, `[`, J and K do).
+- **Anatomy.** Desktop: a card (z-42) beside a 2px spotlight ring (z-41) on the target, the
+  card holding the tour title and the progress line ("{tour} · Step {n} of {total}"), the step
+  title (which takes focus), one or two sentences, Back, Next or Done, and **Close the tour**.
+  Phones: a bottom sheet, the target scrolled into view above it, docked under the top bar
+  instead when the target sits where the sheet would. The desktop card never covers the top
+  bar for a target below it (WCAG 2.4.11); card and ring are placed with a transform, so a
+  target that appears late moves neither as a layout shift. Nothing moves under reduced
+  motion; forced colours draw the ring as a system colour outline.
+- **Anchors.** An anchor id is `<area>.<name>`. A shell anchor is an alias of a literal the
+  shell already renders (`tours/anchors.ts`), so the entry gains no attribute. A page anchor is
+  `data-tour="<area>.<name>"`, set in a lazy page chunk only where a step names it (S19), and an
+  anchor on a `Panel` resolves to its title row (the panel itself is what scrolls into view).
+  A tour's first step resolves at once, on an element drawn on the page's first render (W10);
+  the four second wait starts once the routed page has drawn, an optional step gives up after
+  one and a half seconds once nothing on the page is loading, and a required step shown as
+  missing is placed as soon as its anchor appears. A step reached without a focus move (a case
+  the person opened, a modal that closed) is announced in a polite live region.
+- **Copy.** Section 9 of the TOUR SPEC, guarded by `tour-copy.guard.test.ts`: sentence case,
+  British spelling, no dash, "Demo mode", no figure except key names, 06:00 (with its zone) and
+  24 hours, log rows are records, never "the AI closes" a case, and the RBS-D24 guidance
+  sentence word for word. Every Console label a step quotes is listed in
+  `tours/__tests__/tour-labels.ts` with the file that draws it.
+- **One offer.** A new account is offered the Console tour once, at most three times and once
+  per browser tab, never in a tab where What's new opened, never on Chat; **Don't show again** needs no
+  confirmation, and the Help Center says where the switch is (W13).
+- **Entry points.** One control, `TourStart` (help tip footer, menu item, link, button), labels
+  itself by the tour's state, renders nothing when the viewer cannot take the tour, and passes
+  itself as the invoker so focus returns to it (in a help tip, the tip's trigger, since the
+  button goes with the tip).
+- **Review checklist.** A page change that moves an anchor or renames a quoted label updates the
+  definition and `tour-labels.ts` in the same change; the anchor contract
+  (`tour-anchors.contract.test.ts`) and the copy guard fail otherwise.
 
 ## Guided setup workflows
 

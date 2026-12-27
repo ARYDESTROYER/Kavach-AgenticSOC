@@ -4,7 +4,8 @@ A *webhook* is the lowest-common-denominator way to forward security events to
 us: almost every SIEM, EDR, SOAR and cloud service can POST JSON/NDJSON/CEF/LEEF
 to an HTTPS endpoint. :class:`WebhookReceiver` owns that path; :class:`HECReceiver`
 is a thin specialisation that understands the Splunk HTTP Event Collector
-envelope so anything already configured to ship to HEC works unchanged.
+envelope at the same ``/api/ingest/<source-id>`` address (Round 21 KGD-D10: there is no
+``/services/collector`` route, so a sender must let you set its full address).
 
 The FastAPI app owns the listening port (one shared port, many connectors). A
 route resolves the connector for the path, calls :meth:`verify_auth` then
@@ -70,24 +71,25 @@ class WebhookReceiver(PayloadReceiver):
             display_name="Generic Webhook (HTTP push)",
             category="transport",
             description=(
-                "Universal HTTP(S) push endpoint. Accepts JSON, NDJSON, CEF, LEEF, "
-                "GELF or key=value bodies from any SIEM/EDR/SOAR/cloud service. "
-                "Splunk-HEC compatible (see the HEC connector for the HEC envelope)."
+                "Universal HTTP(S) push address. Accepts JSON, NDJSON, CEF, LEEF, GELF or "
+                "key=value bodies from any SIEM, EDR, SOAR or cloud service. For the "
+                "Splunk HEC envelope, use the HEC connector."
             ),
             ingest_modes=[IngestMode.PUSH_HTTP],
             capabilities=["subscribe", "test"],
+            # Round 21 (KGD-D7): plain numbered steps (connector K of the KGD SPEC).
             setup_help=(
-                "## Connect a Webhook (HTTP push)\n"
-                "1. **Save the source** — it gets a stable endpoint: `POST "
-                "/api/ingest/<source-id>` on this backend's base URL.\n"
-                "2. **Authentication** — pick `bearer` (the sender sends "
-                "`Authorization: Bearer <token>`) or `hmac` (the sender signs the body "
-                "with a shared secret); use `none` ONLY behind a trusted proxy.\n"
-                "3. **Set the secret** — after saving, set the bearer token / HMAC secret "
-                "via the source's secrets (stored in the secret tier, never echoed).\n"
-                "4. **Point your SIEM/EDR/SOAR/cloud service** at the endpoint, sending "
-                "JSON / NDJSON / CEF / LEEF / GELF / key=value bodies (auto-detected).\n"
-                "_Splunk-HEC senders should use the HEC connector instead._"
+                "1. Save the source to get its address: `POST /api/ingest/<source id>` on "
+                "this Console's address.\n"
+                "2. Choose **Authentication**: `bearer` (the sender sends `Authorization: "
+                "Bearer` and the token) or `hmac` (the sender signs the body with a shared "
+                "secret). Use `none` only behind a trusted proxy.\n"
+                "3. Create the token or secret yourself, for example with **Generate a "
+                "token** or **Generate a secret**, and save it with the source. It is never "
+                "shown again.\n"
+                "4. Point the sender at the address. It can send JSON, NDJSON, CEF, LEEF, "
+                "GELF or key=value bodies; the format is detected.\n"
+                "5. Open the source's **Test** tab to see the first delivery."
             ),
             auth_fields=[
                 AuthField(
@@ -98,13 +100,17 @@ class WebhookReceiver(PayloadReceiver):
                 ),
                 AuthField(
                     key="token", label="Bearer token", type="password", secret=True,
-                    help="Required when auth=bearer. Sent as 'Authorization: Bearer <token>'.",
+                    help=("A secret you create. Senders send it in the Authorization header "
+                          "as Bearer followed by the token."),
                     help_code="Authorization: Bearer <your-token>",
                     help_code_language="bash",
+                    generate="token",
                 ),
                 AuthField(
                     key="shared_secret", label="HMAC shared secret", type="password", secret=True,
-                    help="Required when auth=hmac. Used to sign the request body (HMAC-SHA256).",
+                    help=("A secret you create and share with the sender, which signs the "
+                          "exact request body with it (HMAC-SHA256)."),
+                    generate="token",
                     help_code=(
                         "# hex HMAC-SHA256 of the exact request body, in the signature header:\n"
                         "X-Signature: sha256=$(printf '%s' \"$BODY\" | openssl dgst -sha256 -hmac \"$SECRET\" | awk '{print $2}')"
@@ -124,11 +130,9 @@ class WebhookReceiver(PayloadReceiver):
                     default="auto",
                     help="Pin the body parser; 'auto' sniffs per request (Content-Type aware).",
                 ),
-                AuthField(
-                    key="path", label="URL path", type="string",
-                    default="/webhook",
-                    help="The path the source POSTs to (relative to the receiver base URL).",
-                ),
+                # Round 21 (KGD-D10): the "URL path" field is gone. Nothing ever read it;
+                # every source receives at /api/ingest/<source-id>. A stored value stays in
+                # stored configs and is never read or shown.
             ],
             requires_pip=[],  # stdlib only — the FastAPI app already owns the port
         )
@@ -235,27 +239,53 @@ class WebhookReceiver(PayloadReceiver):
 
 
 class HECReceiver(WebhookReceiver):
-    """Splunk HTTP Event Collector-compatible receiver.
+    """Receiver for the Splunk HTTP Event Collector envelope.
 
     HEC senders POST one or more ``{"event": <payload>, "fields": {...},
     "time": <epoch>, "host": ..., "source": ..., "sourcetype": ...}`` envelopes
     (newline-delimited for batches). We unwrap ``event`` (a string or an object),
     merge the indexed ``fields``/``host``/``source``, and normalise the inner
-    payload — so an existing HEC pipeline forwards to us with no change."""
+    payload. Round 21 (KGD-D10): the envelope is accepted at ``/api/ingest/<source-id>``
+    with ``Authorization: Splunk`` and the token, not at ``/services/collector``, so a
+    sender must let you set its full address."""
 
     source_type = SourceType.HEC
 
     @classmethod
     def manifest(cls) -> ConnectorManifest:
         base = WebhookReceiver.manifest()
+        # Round 21 (KGD-D10): the HEC token field has its own label and copy. A deep copy
+        # of the webhook's fields, so the webhook's list is never changed; the stored key
+        # stays ``token``, so saved HEC sources keep their token.
+        auth_fields = [f.model_copy(deep=True) for f in base.auth_fields]
+        for field in auth_fields:
+            if field.key == "token":
+                field.label = "HEC token"
+                field.help = ("A secret you create. Senders send it in the Authorization "
+                              "header as Splunk followed by the token.")
+                field.help_code = "Authorization: Splunk <your-token>"
+                field.generate = "token"
         return base.model_copy(update={
             "source_type": SourceType.HEC,
             "display_name": "Splunk HEC (HTTP Event Collector)",
             "description": (
-                "HEC-compatible endpoint. Accepts the Splunk HEC envelope "
-                "({\"event\": ..., \"fields\": {...}, \"time\": ...}); unwraps the "
-                "'event' payload and merges indexed fields. Auth via 'Authorization: "
-                "Splunk <token>' (bearer mode)."
+                "Accepts the Splunk HTTP Event Collector envelope at this Console's "
+                "/api/ingest/ address for the source, not at /services/collector. Senders "
+                "authenticate with Authorization: Splunk and the token, so use a sender "
+                "whose full address you can set."
+            ),
+            "auth_fields": auth_fields,
+            # Round 21 (KGD-D7): plain numbered steps (connector H of the KGD SPEC).
+            "setup_help": (
+                "1. Save the source to get its address: `POST /api/ingest/<source id>` on "
+                "this Console's address. Splunk forwarders and the Fluent Bit `splunk` "
+                "output post to `/services/collector` and cannot reach it, so use a sender "
+                "whose full address you can set.\n"
+                "2. Choose **Authentication** `bearer`, create a long random token, for "
+                "example with **Generate a token**, and save it with the source.\n"
+                "3. Point the sender at the address with the header `Authorization: Splunk` "
+                "and the token, sending HEC event envelopes, one JSON object per line.\n"
+                "4. Open the source's **Test** tab to see the first delivery."
             ),
         })
 

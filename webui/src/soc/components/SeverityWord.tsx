@@ -1,9 +1,10 @@
 /**
  * Round 19: `SeverityWord`, the one way a severity reads in a table or list row (Cases,
  * Logs, case Evidence and chat): the band's glyph and the band word ("Critical", "High",
- * "Medium", "Low", "Info") in the band's text colour, with no border and no fill. Headers
- * and summaries keep the filled `SeverityBadge`. An absent or unknown severity reads as
- * the dash.
+ * "Medium", "Low", "Info") in the band's text colour, with no border and no fill. Summary
+ * badges (a campaign's rollup) keep the filled `SeverityBadge`; a record header's meta strip
+ * uses this word, with `suffix` ("Critical severity", Round 21 UIG1). An absent or unknown
+ * severity reads as the dash.
  *
  * Meaning is never colour alone (WCAG 1.4.1): the word carries it and the glyph repeats it
  * (decorative, `aria-hidden`). Sizes follow `CaseStatus`.
@@ -27,10 +28,12 @@ export interface SeverityWordProps {
   /** The maximum of a numeric severity scale (default the one 0 to 100 ladder). */
   scaleMax?: number;
   size?: 'sm' | 'md';
+  /** Words after the band, in the same colour and title ("Critical severity"). */
+  suffix?: string;
   className?: string;
 }
 
-export function SeverityWord({ severity, scaleMax = 100, size = 'sm', className }: SeverityWordProps) {
+export function SeverityWord({ severity, scaleMax = 100, size = 'sm', suffix, className }: SeverityWordProps) {
   const band = severityBand(severity, scaleMax);
   const words = size === 'md' ? 'text-sm' : 'text-xs';
   if (!band) {
@@ -41,7 +44,7 @@ export function SeverityWord({ severity, scaleMax = 100, size = 'sm', className 
     );
   }
   const Icon = SEMANTIC_ICON[band];
-  const label = SEVERITY_LABEL[band];
+  const label = suffix ? `${SEVERITY_LABEL[band]} ${suffix}` : SEVERITY_LABEL[band];
   return (
     <span
       data-severity={band}

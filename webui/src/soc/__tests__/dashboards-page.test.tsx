@@ -3,7 +3,7 @@
  * library and a personal board land calmly (#10) and ship ZERO grid JS (react-grid-layout's
  * module factory is never evaluated outside Edit mode).
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }), Toaster: () => null }));
@@ -56,6 +56,7 @@ import { RouterProvider } from '@/soc/router';
 import { Dashboards } from '@/soc/pages/Dashboards';
 
 import { OPEN_BY_VERDICT } from '../dashboard/__tests__/dashboard-fixtures';
+import { loadWidgetBodies } from '../dashboard/__tests__/widget-chunks';
 
 function renderAt(hash: string) {
   window.history.replaceState(null, '', hash);
@@ -88,6 +89,12 @@ afterEach(() => {
   window.history.replaceState(null, '', '#/');
 });
 
+// I43: a board and its widget bodies are lazy chunks. Load them once before the file (see
+// widget-chunks.ts), so a case's one second wait for a board never covers their first, cold load.
+beforeAll(async () => {
+  await Promise.all([import('@/soc/dashboard/BoardView'), loadWidgetBodies()]);
+});
+
 describe('Dashboards page', () => {
   it('the library renders its header and cards with zero grid JS', async () => {
     renderAt('#/dashboards');
@@ -103,7 +110,9 @@ describe('Dashboards page', () => {
   it('uses the shared blocking state while a personal board waits for the list', async () => {
     apiMocks.dashboards.list.mockReturnValue(new Promise(() => {}));
     renderAt('#/dashboards?board=overview');
-    expect(await screen.findByRole('status', { name: 'Loading dashboard' })).toBeInTheDocument();
+    // Round 21 (UIL 7.1): the route outline for the board, with one ring.
+    expect(await screen.findByRole('status', { name: 'Loading the dashboard' })).toBeInTheDocument();
+    expect(screen.getByTestId('route-loading-fallback')).toHaveAttribute('data-route-fallback', 'dashboards');
     expect(screen.getAllByTestId('console-loading-glyph')).toHaveLength(1);
     expect(screen.queryByTestId('widget-grid-view')).toBeNull();
   });

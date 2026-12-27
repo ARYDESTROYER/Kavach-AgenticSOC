@@ -36,7 +36,9 @@ describe('VolumeChart', () => {
     const legend = screen.getByRole('list', { name: 'Legend' });
     expect(legend).toHaveTextContent('Info10');
     expect(legend).toHaveTextContent('High4');
-    expect(screen.getByRole('button', { name: /Events over time/ })).toBeInTheDocument();
+    // Round 21 UIG2-D15: a plain panel title, and the Explain is the caption, "one-hour bars".
+    expect(screen.getByRole('heading', { level: 2, name: 'Events over time' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /one-hour bars/ })).toBeInTheDocument();
   });
 
   it('reads a bucket from the keyboard, and a span with Shift', () => {
@@ -102,7 +104,8 @@ describe('VolumeChart', () => {
     expect(legend).toHaveTextContent('Alerts1');
     expect(screen.getByRole('radio', { name: 'Kind' })).toHaveAttribute('aria-checked', 'true');
     // Under the Kind split the title says records (review N2): "Events" is one of its kinds.
-    fireEvent.click(screen.getByRole('button', { name: /Records over time/ }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Records over time' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /one-hour bars/ }));
     expect(await screen.findByText(/split by kind\./)).toBeInTheDocument();
   });
 
@@ -126,7 +129,7 @@ describe('VolumeChart', () => {
     expect(tip).toHaveTextContent(/: 12 records/);
     expect(tip).toHaveTextContent('Undeclared: 12');
     expect(tip).not.toHaveTextContent(/\d events/);
-    fireEvent.click(screen.getByRole('button', { name: /Records over time/ }));
+    fireEvent.click(screen.getByRole('button', { name: /one-hour bars/ }));
     expect(await screen.findByText(/Each bar counts the matching records/)).toBeInTheDocument();
     render(
       <VolumeChart result={{ ...undeclared, buckets: [{ start_ms: 0, counts: {} }] }} phase="ready" split="role" onSplit={vi.fn()} onZoom={vi.fn()} onRetry={vi.fn()} />,

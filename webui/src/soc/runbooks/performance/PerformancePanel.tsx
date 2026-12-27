@@ -38,6 +38,7 @@ import {
   explainStep,
   minutes,
 } from './explain';
+import { peopleOnlyCount } from '@/soc/runbooks/selection/method-words';
 
 /** The windows Performance offers (the window grammar of `/runbooks/metrics`). */
 export const PERFORMANCE_WINDOWS = [
@@ -147,11 +148,18 @@ export function PerformanceView({ data, noneLive }: { data: RunbookPerformance; 
     { id: 'escalated', header: 'Escalated', align: 'right', kind: 'number', cell: (v) => v.escalated.toLocaleString() },
     { id: 'person', header: 'Left for a person', align: 'right', kind: 'number', cell: (v) => v.left_for_person.toLocaleString() },
   ];
+  // Round 21 (R21-RBS 8.5): the automatic runs a selection method attached for people only.
+  const peopleOnly = Math.max(0, data.attached_people_only ?? 0);
   const attach = (['rule', 'fallback', 'person', 'suggestion'] as const).map((key) => ({
     key,
     label: { rule: 'Rule', fallback: 'Fallback', person: 'Person', suggestion: 'Suggestion' }[key],
     value: data.attached_by[key] ?? 0,
-    display: <Figure explanation={explainAttached(key, data.attached_by[key] ?? 0, p)}>{(data.attached_by[key] ?? 0).toLocaleString()}</Figure>,
+    display: (
+      <Figure explanation={explainAttached(key, data.attached_by[key] ?? 0, p, key === 'rule' ? peopleOnly : 0)}>
+        {(data.attached_by[key] ?? 0).toLocaleString()}
+      </Figure>
+    ),
+    sub: key === 'rule' && peopleOnly > 0 ? peopleOnlyCount(peopleOnly) : undefined,
   }));
   const withRun = data.cohorts.with_completed_run;
   const without = data.cohorts.without;

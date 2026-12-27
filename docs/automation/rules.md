@@ -47,8 +47,8 @@ runbooks are offered. The runbook guides the people who work the case. It never 
 verdict, the status or the disposition, and it never starts a new investigation.
 
 A runbook attaches to a case at most once, so a rule that fires again on the same case does
-nothing more. When the rule's runbook is not published (it is only a draft, retired or
-unknown), the rule is skipped and the audit log records why; the rule editor shows
+nothing more. When the rule's runbook is not published (it is only a draft, in trial with no
+published version, retired or unknown), the rule is skipped and the audit log records why; the rule editor shows
 **Needs a runbook** on that rule until you pick a published one. A built-in runbook that your
 team's published copy replaces for matching is still attached by a rule that names it; the
 rule editor says so and offers your copy.

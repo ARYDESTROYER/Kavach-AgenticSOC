@@ -26,7 +26,13 @@ export interface SubsystemStripProps {
 
 export function SubsystemStrip({ health, t }: SubsystemStripProps) {
   return (
-    <KpiStrip label={HEALTH_COPY.stripLabel} density="compact" data-testid="health-strip">
+    <KpiStrip
+      label={HEALTH_COPY.stripLabel}
+      density="compact"
+      data-testid="health-strip"
+      // A status strip never hides a failing part on a phone (Round 21 UIG2-D11).
+      phoneCollapse={false}
+    >
       {SECTION_ORDER.map((section) => {
         const state = sectionState(health, section);
         const word = STATE_WORDS[state];
