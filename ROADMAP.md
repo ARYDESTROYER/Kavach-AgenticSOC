@@ -1148,15 +1148,23 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   return while a Make primary saves and show the notice's retry disabled while it does, with a
   Console case in which the completion fails once, a Make primary is held and **Try again** calls
   neither the completion nor `onComplete` until the save settles, then finishes, and the entry chunk
-  delta, if any, in its own ENTRY-LEDGER row under W1); a page reload or a session that ends while a
-  Make primary saves drops the Console's state with the wizard, and the server's revision check
-  refuses a second save built on the old reading, so nothing is written over, a residual SIGNOFF I97
-  records; a plugin receiver whose manifest lists no ingest modes, stored with ingest mode pull, is
-  still offered Make primary, and the server answers 200 with `is_primary` false and the list warns,
-  a residual SIGNOFF I88 records; and, from the line above, the Enabled switch turned while a bulk
-  action's save of that row is in flight (built on the list's reading and refused if it lands
-  second, as ruled), the record of the viewer's own saves living only while the list is open, and
-  the wizard's list read that lands after the Add flow's save.
+  delta, if any, in its own ENTRY-LEDGER row under W1); the same path bears on
+  `docs/sources/index.md` and `docs/getting-started/first-run.md`, which say the wizard's Make
+  primary runs one at a time with no "while the wizard stays open", since a wizard finished there
+  and run again from Settings sends a second Make primary while the first is in flight, and `INT.md`
+  section 22.11 says those two pages "say only that the three buttons wait" (NP-REC-I99-4, nit, the
+  I99 records verifier's id, a ROADMAP line under SIGNOFF I93, since it is NP-SRC-P12-V1-1's path,
+  not a new defect, its proposed code fix makes all three pages true and SIGNOFF I97 reads one at a
+  time as about the open wizard; `INT.md` section 22.12; if the pages are reworded instead of the
+  code changed, the two pages' one at a time needs the same look as `docs/USAGE.md`); a page reload
+  or a session that ends while a Make primary saves drops the Console's state with the wizard, and
+  the server's revision check refuses a second save built on the old reading, so nothing is written
+  over, a residual SIGNOFF I97 records; a plugin receiver whose manifest lists no ingest modes,
+  stored with ingest mode pull, is still offered Make primary, and the server answers 200 with
+  `is_primary` false and the list warns, a residual SIGNOFF I88 records; and, from the line above,
+  the Enabled switch turned while a bulk action's save of that row is in flight (built on the list's
+  reading and refused if it lands second, as ruled), the record of the viewer's own saves living
+  only while the list is open, and the wizard's list read that lands after the Add flow's save.
 - ☐ **The setup wizard's Make primary toast over the footer button** (`INT.md` section 22.11;
   NP-SRC-P12-V1-2, nit, a ROADMAP line under SIGNOFF I93, since it blocks nothing, the lower edge of
   the button stays clickable and moving the pointer clears the toast, and the toast sits where it
@@ -1492,7 +1500,13 @@ Quality lanes and open test items:
   which the old wording named only if its "these records" is read as every records commit waiting
   for the push, and the commits of the I96 records review have none (NP-REC-I96-3, which folds into
   this line). On the next pass of the page, name them all as `INT.md` sections 22.2, 22.9 and 22.10
-  do.
+  do. Since the I99 records (`e6080956`; `INT.md` section 22.11), the bullet names the commits after
+  `75c290fe` by range up to `954feac6`, as this line asks, and calls the later ones "the I99 records
+  after `954feac6`", so the description above is of the bullet before `e6080956`; the commits of
+  the I99 records review (`INT.md` section 22.12) fall under that name only if it is read as every
+  records commit after `954feac6`, the shape NP-REC-I96-3 found for "these records", so the line
+  stays open for them (found by the I99 records review and folded into this line under SIGNOFF I93,
+  since it is record wording about a record, not about the product or a public page).
 - ☐ **The Round 3 enrichment row of `docs/ENVIRONMENT.md` section 2.3 and section 2.7's keyed list**
   (`INT.md` section 22.9; NP-DOCS-V10-2, nit, a ROADMAP line under SIGNOFF I93, since each
   provider's default is stated correctly by its own clause, the shape predates I95 and the same
@@ -1537,6 +1551,37 @@ Quality lanes and open test items:
   lines), and the `INT.md` figure is not reproduced: that pattern gives 580 before section 22.9, at
   `e9eb55aa` and at the head, and `^\s*[-*] ` gives 577. On the next pass: name the method once and
   give `INT.md` the figure it yields, or say only that each file's count was equal before and after.
+- ☐ **The DONE text of the ticked line for the source saves left after I94** (`INT.md` section
+  22.12; NP-REC-I99-1, nit, a ROADMAP line under SIGNOFF I93, since it is record wording, not a
+  false record: read whole, the line names the exception two sentences later and points to
+  NP-SRC-P12-V1-1, open in the next line, and it is not a public page): its DONE text for
+  NP-SRC-P11-V1-1 and NP-SRC-V10-1 says that Close and the last step's **Apply changes** or
+  **Launch Agentic SOC** are disabled while a Make primary saves, "so neither closing nor finishing
+  the wizard drops the flag", which on its own is untrue, since after one failed completion the
+  notice's **Try again** still finishes the wizard during a save (`onRetry={finish}` in
+  `webui/src/soc/pages/Wizard.tsx`, with no disabled state). On the next pass of section M: scope
+  the clause to the controls it names, for example "so neither Close nor those buttons drop the
+  flag".
+- ☐ **The breadcrumb warning count in the checks of `INT.md` section 22.11** (`INT.md` section
+  22.12; NP-REC-I99-2, nit, a ROADMAP line under SIGNOFF I93, since it is a self-check figure
+  attributed to a verifier's report and says nothing about the product or a public page): its
+  account of the documentation verifier's checks gives `build_app_knowledge --check` "two
+  breadcrumb warnings on pages this range does not touch", where the check prints five (on
+  `docs/automation/rules.md`, `docs/intelligence/knowledge-memory.md`,
+  `docs/intelligence/mitre-threat-context.md`, `docs/operations/troubleshooting.md` and
+  `docs/releases/known-limitations.md`, none of them changed after `954feac6`, so `954feac6` prints
+  the same five), as the same subsection's own checks say. On the next pass of section 22.11: say
+  that the check prints five, or quote the two as the verifier's own count.
+- ☐ **The rewrap of the Round 21 status bullet in `docs/HANDOFF.md`** (`INT.md` section 22.12;
+  NP-REC-I99-3, nit, a ROADMAP line under SIGNOFF I93, since it is wording and layout in an
+  onboarding record the Help Center leaves out with `exclude_docs`, its rendering is unchanged and
+  nothing it says about the product is false): the rewrap dropped the "and" before I95, so the
+  clause reads "(NP-DOCS-V8-1) I95 has the Round 3 row ..." with no comma or conjunction, and left
+  six continuation lines of the list item at column 0 (those starting "is on every step", "else,
+  and", "**How to run what is new:**", "Center's Guided tours page", "--check`" and "keeps the
+  guides current."), which Markdown reads as lazy continuations, so the list and the code span
+  `python scripts/build_key_guides.py --check` render as before. On the next pass of HANDOFF:
+  "(NP-DOCS-V8-1), I95 has" and the six lines indented by two spaces, as the rest of the bullet is.
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
