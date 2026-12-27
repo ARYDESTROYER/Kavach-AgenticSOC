@@ -1704,10 +1704,8 @@ The sign-off's ruling on NP-SRC-P7-V2-1 (`SIGNOFF.md`, I72) was built on `r21/p8
 * **Left as they are.** The Enabled switch of the primary source turned while a Make primary on
   another row is in flight is built on the list's reading and is refused if it reaches the server
   after that Make primary, never written over (a bulk action waits for the Make primary; the
-  switch does not, as with the switch during a bulk save above). A bulk Turn on checks a syslog
-  source's port after its wait and before its save (loading the draft module the first time); a
-  Make primary on another row confirmed in that window is not held by the bulk's save of that row,
-  which has not started.
+  switch does not, as with the switch during a bulk save above). The bulk Turn on's syslog port
+  check window this bullet first named is closed in the second round below (NP-SRC-P8-V1-1).
 * **Tests run.** Console: `npx tsc --noEmit` clean; eslint on the two changed files clean;
   `Sources.source-revisions.round21` 19 passed (4 failed and 15 passed with `e0dcc478`'s
   `Sources.tsx`); the track's suites (`Sources*`, `Wizard*` and `src/soc/sources/**`, 39 files) 450
@@ -1715,3 +1713,69 @@ The sign-off's ruling on NP-SRC-P7-V2-1 (`SIGNOFF.md`, I72) was built on `r21/p8
   changed): the 40 files that read the docs, 1,415 passed and 7 skipped. `check_docs` 103 pages;
   `build_app_knowledge --check` stale only for the chunk above. Spine diff against `dfbcd6bf`
   empty.
+
+### I72, second round (2026-12-27)
+
+The verifier's round on `r21/p8-src` marked I72 fixed and raised NP-SRC-P8-V1-1 (the syslog port
+check window above is no residual); the second worker found NP-SRC-P8-W2-1 while checking it.
+Both are in `bulkSetEnabled` (`pages/Sources.tsx`), whose wait before each row now sits right
+before the save and looks again until no save of the list is in flight.
+
+* **NP-SRC-P8-W2-1: a bulk action resumed after a Make primary that waited for the same save.**
+  I72 made Make primary wait for a save of the primary source. A bulk action at its wait for the
+  same save (the primary's Enabled switch save in flight when it reached a row) resumed one step
+  after the Make primary was sent, because `Promise.all` settles a step after a direct wait, and
+  it built the row on the revision from before: with Prod ES's switch save held, a bulk Turn off
+  of Quiet ES and Make primary on Quiet ES both waited; on release Make primary went out and the
+  bulk's save of Quiet ES followed on Quiet ES's old revision and was refused ("0 turned off, 1
+  not. Quiet ES changed after the list loaded, so nothing was saved for it."). With the bulk on
+  Prod ES instead, its save went out with `is_primary` true on the switch's revision and was
+  refused the same way. The wait now looks at the list's saves in flight again after each wait
+  and waits for any that started meanwhile, so the Make primary lands first and the row is built
+  on what it stored.
+* **NP-SRC-P8-V1-1: the syslog port check window.** The verifier is right that a Make primary on
+  another row in that window refuses neither save: a syslog source is never primary (the route
+  stores `is_primary` only for a pull source that is not a receiver), so Make primary changes
+  neither that row's revision nor the bulk's body for it, and the bulk's next row waits for it. One
+  form was real: the same row. `canBePrimary` reads the row's own ingest mode, and the route
+  accepts any ingest mode on a save, so a receiver a client outside the Console stored with ingest
+  mode pull is offered Make primary (the route answers that only a pull source can be primary). A
+  Make primary on that row confirmed during the port check and still saving when the check ended
+  was refused, because the bulk's save of the row went out on the revision from before ("Edge
+  syslog was not made the primary source. Someone changed this source after the list loaded, so
+  nothing was saved."). The bulk's wait now comes after the port check, so nothing can start
+  between the wait and the save, and the residual is gone rather than reworded.
+* **Tests** (`pages/__tests__/Sources.source-revisions.round21.test.tsx`, four cases; the file's
+  test server now keeps the route's receiver rule, and a syslog port check can be held through
+  the draft module's `enableConflict`). The two W2-1 cases (the bulk on the row made primary, and
+  on the source it demotes, with the primary's switch save held) and the same-row case fail with
+  the round-one head's `Sources.tsx` (3 failed, 20 passed) and with `e0dcc478`'s (7 failed, 16
+  passed, with the four I72 cases); with one `Promise.all` after the port check and no second look
+  the two W2-1 cases fail (2 failed, 21 passed). The fourth case, Make primary on another row
+  during the port check, passes on all three and guards the verifier's reading. At the head the
+  file reads 23 passed.
+* **Browser check** (own seeded Demo, Demo Mode off, Prod ES, Lake ES and Quiet ES pulling and an
+  Edge syslog receiver, created through the API; Playwright holding the first save, or the draft
+  chunk's first load and the Make primary save). With the round-one head file: the switch case
+  answered 200, 200 and 409 with the notice above, and the demoted variant sent Prod ES with
+  `is_primary` true and got 409; the same-row case answered 409 for Make primary with its notice.
+  At the head all of them answered 200 with no warning beyond "Only a pull source can be the
+  primary source." for the receiver, and the round-one cases (the bulk, the switch, two rows, and
+  Lake ES with Quiet ES, where Make primary is still not held behind Lake ES's save) read as
+  before. With Make primary confirmed on Lake ES during the port check, every save answered 200
+  with both files, as the verifier read it.
+* **Entry bytes.** The Sources route is lazy. Stamped as CI builds it (`TLSOC_VERSION=0.2.2`,
+  `TLSOC_RELEASE_CHANNEL=testing`, a 40-character `TLSOC_BUILD_SHA`, an ISO `TLSOC_BUILD_DATE`, the
+  same stamp both times): **310,547 B** with the round-one head's `Sources.tsx` and at the head,
+  286 chunks and four preloads both times; the Sources chunk grows from 32,215 B to 32,286 B.
+  `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`.
+* **Pages.** `sources/index.md` and `docs/USAGE.md` say a bulk action waits for the saves in
+  flight right before each save, and for any that start while it waits, so a Make primary on a
+  row it is about to save is not refused either. The knowledge corpus stays stale for
+  `sources/index#the-sources-page:4` until the merge step regenerates it (ruling I9).
+* **Tests run.** Console: `npx tsc --noEmit` clean; eslint on the two changed files clean;
+  `Sources.source-revisions.round21` 23 passed; the track's suites (`Sources*`, `Wizard*` and
+  `src/soc/sources/**`, 39 files) 454 passed with no act warnings. Backend, proxy and AWS
+  variables unset (no backend change; the pages changed): the 14 files that read `USAGE.md` or
+  the sources pages, 643 passed. `check_docs` 103 pages; `build_app_knowledge --check` stale only
+  for the chunk above. Ruff `E9,F63,F7,F82` clean. Spine diff against `dfbcd6bf` empty.
