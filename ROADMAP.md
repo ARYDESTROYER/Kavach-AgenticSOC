@@ -1047,7 +1047,7 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   when it lists ingest modes, lists pull, held for all 19 registered connectors by
   `test_round21_primary_manifest_rule.py` (`INT.md` section 21, `SRC/AS-BUILT.md` "I79 and I80").
   The other items of this line stay open in the line below.
-- ☐ **Source saves left after I79 and I80, for a ruling or an owner** (`INT.md` section 21.12,
+- ☑ **Source saves left after I79 and I80, for a ruling or an owner** (`INT.md` section 21.12,
   `SRC/AS-BUILT.md` "I79 and I80"): the demoted primary is released when the Make primary's save
   settles, not when the whole action ends, since holding it to the end fails the existing I47 case
   (for a ruling); a manifest that lists no ingest modes falls back to the row's own mode, so a
@@ -1062,7 +1062,45 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   turned while a bulk action's save of that row is in flight (built on the list's reading and
   refused if it lands second, since the bulk action holds no rows, as ruled), the record of the
   viewer's own saves living only while the list is open, and the wizard's list read that lands after
-  the Add flow's save.
+  the Add flow's save. DONE for the I79 release point under SIGNOFF I87, which keeps it as built (by
+  the release the list holds the demoted revision the save returned, so a save of that row is
+  accepted); for the I80 fallback under SIGNOFF I88, which keeps it, since refusing would hide Make
+  primary from a plugin pull connector that declares no modes, so the plugin receiver whose manifest
+  lists none stays a recorded residual; and, in part, for NP-SRC-P9-V2-1 under SIGNOFF I89: while
+  one Make primary saves on the setup wizard's Data sources step, every row's Make primary is
+  disabled, as every row's Edit already was, so the busy flag never moves to another row and the
+  saving row's Remove keeps waiting, while another row's Remove stays available as the Round 14 case
+  pins (`1dfbac32`, with three Console cases that fail before; `INT.md` section 22,
+  `SRC/AS-BUILT.md` "I87 to I89"). The verifier read I89 as partly done: a viewer who leaves the
+  step and comes back while the save is in flight finds the controls on again (NP-SRC-P10-V1-1).
+  That and the other items of this line stay open in the line below.
+- ☐ **Source saves left after I87 to I89, for the orchestrator or an owner** (`INT.md` section 22,
+  `SRC/AS-BUILT.md` "I87 to I89"): the setup wizard keeps its Make primary busy flag in the Data
+  sources step's own state, the step unmounts when the viewer leaves it, and Back, Continue and the
+  step list stay on while a Make primary runs, so a viewer who leaves the step and comes back while
+  a save is in flight finds every row's Make primary on again and the saving row's Remove no longer
+  waiting, and a second Make primary on that row is sent on the revision the first save is replacing
+  and refused with the notice that blames someone else; `docs/USAGE.md`, `docs/sources/index.md` and
+  `docs/getting-started/first-run.md` say the wizard runs one Make primary at a time, which is
+  untrue on that path (NP-SRC-P10-V1-1, low, in `75c290fe` too; classed fix under SIGNOFF I93 as a
+  wrong built-in behaviour and an untrue sentence on three public pages, for the orchestrator to
+  decide: keep the Make primary in flight in `Wizard`, which stays mounted, or hold the step
+  navigation while one runs, with a Console case that leaves the step and comes back, or else say
+  "while you stay on the step" on the three pages); a plugin receiver whose manifest lists no ingest
+  modes, stored with ingest mode pull, is still offered Make primary, and the server answers 200
+  with `is_primary` false and the list warns, a residual SIGNOFF I88 records; and, from the line
+  above, the Enabled switch turned while a bulk action's save of that row is in flight (built on the
+  list's reading and refused if it lands second, as ruled), the record of the viewer's own saves
+  living only while the list is open, and the wizard's list read that lands after the Add flow's
+  save.
+- ☐ **The setup wizard's Make primary sentence in `docs/USAGE.md`** (`INT.md` section 22;
+  NP-SRC-P10-V1-2, nit, a ROADMAP line under SIGNOFF I93, since each part of the sentence is true):
+  it says every row's Make primary is off while one saves and then that the Edit buttons are off
+  until that Make primary has read the list again, which suggests that Make primary and the saving
+  row's Remove come back when the save lands; one flag, cleared only after the list read, holds all
+  three, so they come back together, and the sentence's added line is longer than the paragraph's
+  wrap. On the next pass of that paragraph: every row's Make primary and Edit, and the saving row's
+  Remove, stay off until that Make primary has read the list again.
 
 Interface and tours (UIL, UIG1, UIG2, TOUR):
 
@@ -1247,7 +1285,7 @@ Quality lanes and open test items:
   fixed columns without the two em dashes in its UNTRUSTED DATA row, held by the diagram width check
   (I84) (`FIX/AS-BUILT.md` section 18, `INT.md` section 21). The repeated detail sentence and the
   frozen Compose comment stay, as I84 rules, and are in the line below.
-- ☐ **Documentation left after I81 to I84, for a ruling or an owner** (`INT.md` section 21.12,
+- ☑ **Documentation left after I81 to I84, for a ruling or an owner** (`INT.md` section 21.12,
   `FIX/AS-BUILT.md` section 18): the "More enrichment providers (Round 3, optional)" bullet of
   `DEPLOY.md` section 3.1 still says 17 providers and names three keyless providers as on by
   default, where the registry holds 38, six keyless on and four keyless off (NP-DOCS-V7-2, minor,
@@ -1263,7 +1301,51 @@ Quality lanes and open test items:
   registry guard, since its name stays in the keyless sentence; the OpenSearch and Wazuh detail
   views repeat the card's first sentence (SRC2 X7), which stays under I84; and the comment in
   `deploy/docker-compose.agnostic.yml` that lists OpenSearch and Wazuh among the pull sources waits
-  for the next updater base protocol, as the abuse.ch one does (a known limitation under I77).
+  for the next updater base protocol, as the abuse.ch one does (a known limitation under I77). DONE
+  for NP-DOCS-V7-2 under SIGNOFF I90: the bullet counts the 38 registered providers, names the six
+  keyless ones on by default and the four off, keeps its abuse.ch sentence and its key list and
+  points to `docs/ENVIRONMENT.md` section 2.7 for every key, and the registry guard reads
+  `DEPLOY.md`; and for NP-DOCS-V8-1 under SIGNOFF I91: section 18 lists the abbreviation clause
+  break and the named-clause denial as limits, each with its probe, held by `_GUARD_LIMITS`, and the
+  guard does not change (`f9adf822`; `FIX/AS-BUILT.md` section 18, `INT.md` section 22). The other
+  items of this line stay open in the line below.
+- ☐ **Documentation left after I90 and I91, for the orchestrator or an owner** (`INT.md` section 22,
+  `FIX/AS-BUILT.md` section 18): the Round 3 row of the table in `docs/ENVIRONMENT.md` section 2.3
+  says "the 17-provider enrichment SPI", where the registry held 19 at Round 3 and holds 38 now, the
+  claim SIGNOFF I90 corrected in `DEPLOY.md`, and no registry guard reads that page (NP-DOCS-V9-4,
+  minor, classed fix under SIGNOFF I93 as an untrue sentence on a public page, for the orchestrator
+  to decide; the cell could say what Round 3 added, as `.env.example` does); the guard stays a
+  reading of sentences, I82 being its last widening in Round 21, so its recorded limits stand as
+  written and a later miss is a line here; a keyless provider dropped from a full provider list
+  still passes the registry guard, since its name stays in the keyless sentence; the OpenSearch and
+  Wazuh detail views repeat the card's first sentence (SRC2 X7), which stays under I84; and the
+  comment in `deploy/docker-compose.agnostic.yml` that lists OpenSearch and Wazuh among the pull
+  sources waits for the next updater base protocol, as the abuse.ch one does (a known limitation
+  under I77).
+- ☐ **The wording of the `DEPLOY.md` enrichment bullet** (`INT.md` section 22; NP-DOCS-V9-1, nit, a
+  ROADMAP line under SIGNOFF I93, since each statement still points to a real, forwarded key and the
+  right Settings section): `TLSOC_IPINFO_TOKEN` is listed among the keyed providers off by default
+  while the same bullet names IPinfo Lite among the keyless ones on by default (the token is
+  optional and raises the rate limit); the rewrap dropped "DoH" from "RDAP/DoH", though the provider
+  still does DNS-over-HTTPS; "for every key" points to `docs/ENVIRONMENT.md` section 2.7, which does
+  not name `ABUSEIPDB_API_KEY` or `VIRUSTOTAL_API_KEY` (section 2.3 and the bullet before name
+  them); and "Settings → Enrichment" is short for Settings → Integrations → Enrichment. On the next
+  pass of that page: the token beside IPinfo Lite as an optional rate-limit token, "RDAP (with
+  DNS-over-HTTPS)", "for every key of these providers" and the full Settings path.
+- ☐ **Two guard limits in `FIX/AS-BUILT.md` section 18 worded wider than the guard** (`INT.md`
+  section 22; NP-DOCS-V9-2, nit, a ROADMAP line under SIGNOFF I93, since it is record wording about
+  a test guard and only overstates a limit): the abbreviation limit holds only for a broad denial
+  (never read or polled, nothing is pulled, neither is read, reads no data, only Elasticsearch), and
+  a narrow denial after an abbreviation still clears ("OpenSearch (e.g. version 2) is not read."
+  passes); the named-clause limit holds only when the claim and the denial share one sentence piece,
+  joined by a comma or a contrast word, and across a semicolon or a full stop the claim is flagged.
+  Qualify both bullets, for example "whose broad denial follows an abbreviation" and "beside, in the
+  same sentence, a denial about something else".
+- ☐ **The comment above `_GUARD_LIMITS`** (`backend/tests/test_round21_help_center_docs.py`;
+  NP-DOCS-V9-3, nit, a ROADMAP line under SIGNOFF I93, since a test comment changes nothing the test
+  checks): it says the last three rows are the shapes the guard of `c4dd6f57` flagged and ruling
+  I82's refers-back rule and natural denials let through, but the two I91 rows now follow those
+  three; reword it to the three rows before the I91 rows, or move the I91 rows above them.
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
