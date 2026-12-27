@@ -1418,10 +1418,12 @@ Quality lanes and open test items:
   the list on to the later commits), so the deployment guide's enrichment bullet and its registry
   guard in `f9adf822`, the corpus regenerations (`4cf88afe` among them) and the Journal entries
   (`8f1f994d` and `e9eb55aa` among them) have no name of their own. Since the I96 records, "these
-  records" means the I96 records, so the I92 records (`a16b7731` to `9b77cfdd`) and the I93 records
-  fixer's commits (`bbcd40ed`, `b80cef89`, `13381d64` and `4ba7db02`) lost the name they had, and
-  the commits of the I96 records review have none (NP-REC-I96-3, which folds into this line). On
-  the next pass of the page, name them all as `INT.md` sections 22.2, 22.9 and 22.10 do.
+  records" means the I96 records, so the I92 records (`a16b7731` to `9b77cfdd`) lost the name they
+  had, and the I93 records fixer's commits (`bbcd40ed`, `b80cef89`, `13381d64` and `4ba7db02`),
+  which the old wording named only if its "these records" is read as every records commit waiting
+  for the push, and the commits of the I96 records review have none (NP-REC-I96-3, which folds into
+  this line). On the next pass of the page, name them all as `INT.md` sections 22.2, 22.9 and 22.10
+  do.
 - ☐ **The Round 3 enrichment row of `docs/ENVIRONMENT.md` section 2.3 and section 2.7's keyed list**
   (`INT.md` section 22.9; NP-DOCS-V10-2, nit, a ROADMAP line under SIGNOFF I93, since each
   provider's default is stated correctly by its own clause, the shape predates I95 and the same
