@@ -2777,3 +2777,258 @@ changed page, OpenSearch, Wazuh or the provider registry, with `test_app_knowled
 Console catalogue tests pass 50 of 50 (no Console file changed this round). `check_docs.py` passes
 (103 public pages), `build_app_knowledge.py --check` reports the corpus current (1,610 chunks),
 `check_version.py` is consistent, ruff is clean, and the spine diff against `dfbcd6bf` is empty.
+
+## 18. I81 to I84
+
+Rulings I81 to I84 of `../SIGNOFF.md` (track `r21/p9-docs`, from `c4dd6f57`): the docs final
+verifier's NP-DOCS-V6-1 to NP-DOCS-V6-4 (`INT.md` sections 20.3 and 20.13) and the leftovers
+section 17 recorded. No product behaviour changes: the product code changed is one comment in
+`config.py`; everything else is pages and the guards beside them. Each test below was run
+against the old text, one page at a time, and fails on each.
+
+**I81, NP-DOCS-V6-1 (`7aa0d49a`).** What the code does: `state._build_es_client` builds
+`RealESClient` when `es_store_enabled` is on and an Elasticsearch key is set, and catches a
+constructor failure; with no key, with the switch off or when the client cannot be built it
+returns `InMemoryESClient`, whose ping and write probe always pass, so `_state_store_probe`
+answers `(True, "InMemoryESClient")` and `GET /api/health` reads `status` `ok`. A keyed client
+whose cluster cannot be reached is kept and reads `degraded`. With `es_ca_cert` set to a path
+that does not exist the backend logs that it could not build the real client and runs on the
+in-memory store (checked on this tree). The `docs/RUNBOOK.md` **State store unreachable** row
+now says a store that cannot be reached does not fall back, and that on the Elasticsearch
+backend a missing key, `es_store_enabled` off or a client the backend cannot build (a CA
+certificate path that does not exist, for example) runs on the in-memory store with `status`
+`ok` and `store_type` `InMemoryESClient`, its data not durable until fixed, keeping its pointer
+to TROUBLESHOOTING sections A and C. The `COMPATIBILITY.md` state backend row ("Falls back to an
+in-memory store if ES is unreachable") and the comment on `Secrets.es_store_enabled` ("when ES is
+unreachable it automatically falls back") say the same. The new
+`test_the_state_store_pages_name_the_cases_that_run_in_memory` builds the three in-memory cases,
+reads health and the probe, and holds the row, the compatibility row and the comment to them;
+`_STORE_TYPE_OLD` gains the two old phrases, and the existing health test reads the row's new
+opening. Fail before: the old RUNBOOK row fails both health tests, the old compatibility row and
+the old comment each fail the new test; all pass now.
+
+**I82, NP-DOCS-V6-2 and NP-DOCS-V6-3 (`8b67bd7d`).** `_NOT_READ` in
+`test_round21_help_center_docs.py` keeps the narrow denials ("not read", "cannot be read",
+"cannot pull from", "not fetched", "not supported") with the V5-3 rule (one counts unless its
+clause names another source and no not-yet connector) and gains the natural denials of the verbs
+the guard reads: "does not pull" (or fetch, poll, read), "is not polled", and "isn't read" (or
+pulled, fetched, polled). The broad denials move to `_BROAD_NOT_READ`: "never read" (or pulled,
+fetched, polled), "only Elasticsearch is read" (or supported, polled, searched, pulled,
+fetched), "Elasticsearch is the only", "reads Elasticsearch only" (the like of "only
+Elasticsearch is read") and the new "nothing is pulled" (or no data, no events; pulled,
+fetched, read, polled), "neither is read" and "reads no data". A broad denial counts only when
+its clause names a connector this backend cannot read, refers back to one (`_REFERS_BACK`: it,
+them, neither, the source) or contrasts Elasticsearch with one: the clause names Elasticsearch
+and no other clause of the sentence names a not-yet connector beside a read verb of its own. A
+sentence end now ends a clause too, so a paragraph read whole never makes one clause of two
+sentences (without it, "This guide is for operators connecting OpenSearch. Agentic SOC polls
+each source. Its secrets are never read back." would pass as one clause naming OpenSearch).
+
+The verifier's three missed sentences join the shape test's claims and its eight true sentences
+its passes. Table 18.1 is the whole shape table, loaded once from `c4dd6f57` and once from this
+head: the 100 sentences already there keep their results (49 claims flagged, 51 true sentences
+clear, before and after), and of the 11 new ones the base gets all 11 wrong and the head none.
+The pytest form fails the same way: with the base's `_NOT_READ` and `denied` put back in place,
+`test_the_read_claim_guard_flags_the_shapes_the_pages_used` fails on the first new claim.
+
+Run over the 99 scanned pages, the base guard flags none; the head guard flagged one true
+sentence of `docs/USAGE.md`, 'OpenSearch and the Wazuh indexer stop at identity (C3 reads "The
+server answered, but this backend reads Elasticsearch only."):', whose verb "C3 reads" (the
+check's message reads) sits beside the not-yet names, so the contrast fails. The page now says
+"C3 says", which is what the check does (its message, from `engine/source_test.py`), and the scan
+flags none. Nothing was excluded or allow-listed.
+
+Own probes beyond the ruling's sentences, base then head: "OpenSearch is polled each minute, and
+the router reads Elasticsearch only." passes then is caught; the three-sentence paragraph above
+passes then is caught; "OpenSearch sources save. Nothing is pulled from them yet." and
+"OpenSearch doesn't poll yet." are flagged then pass; "Only Elasticsearch is polled; OpenSearch
+and the Wazuh indexer wait for a read path." passes on both.
+
+**The guard's limits.** This is its last widening in Round 21 (ruling I82); a later miss is a
+ROADMAP line. It is a reading of sentences, not a parser, and on this head it still:
+
+* clears a claim beside a denial whose clause refers back with "it", "them", "neither" or "the
+  source" though the word means something else ("OpenSearch is polled each minute, and it is
+  never read twice." passes);
+* clears a claim beside a narrow denial whose clause names no source at all, the V5-3 rule
+  ("The Wazuh indexer is polled on a durable cursor, and its secrets are not read back." passes);
+* reads a claim and a denial with no comma, semicolon, colon, contrast word or sentence end
+  between them as one clause ("OpenSearch is polled and its secrets are never read back."
+  passes);
+* misses a claim whose verb is outside `_READ_VERB` ("Agentic SOC collects alerts from
+  OpenSearch and the Wazuh indexer.", "Agentic SOC ingests OpenSearch alerts.");
+* flags a true sentence whose denial sits in a clause naming another source ("OpenSearch saves,
+  but like syslog it cannot be read yet."), one with no denial word it knows ("Neither Splunk nor
+  OpenSearch is read."), and one whose read verb belongs to something else beside a not-yet name
+  (the USAGE sentence with "C3 reads"); these fail loudly and never let a claim pass;
+* names OpenSearch and the Wazuh indexer only by those words (Wazuh only beside "indexer",
+  "pull" or another pull connector) and their backticked ids, so a page that calls them by
+  another name is not read.
+
+**I83, NP-DOCS-V6-4 (`dfa2f42c`).** Counted on this tree: `BUILTIN_PROVIDERS` holds 38 classes
+with 38 distinct names, all registered, in 36 provider files (`abusech.py` holds URLhaus,
+ThreatFox and MalwareBazaar); six are keyless and on by default (`shodan_internetdb`, `ipinfo`,
+`rdap`, `circl_hashlookup`, `dshield`, `onionoo`) and four keyless and off (`spamhaus`,
+`cymru_mhr`, `robtex`, `crt_sh`), as the verifier counted. The Enrichment bullet of
+`docs/TROUBLESHOOTING.md` says 38 and names the six keyless providers on by default and the four
+off (it named three); its pointer says "the full list of the 38 providers". The pointer's target,
+`docs/ENVIRONMENT.md` section 2.7, names all 38 (Round 3's 19 in its opening and three bullets,
+AbuseIPDB and VirusTotal in the opening, IPinfo both as keyless and by its optional token; Round
+11's 19 in its three bullets), so the pointer keeps its place and section 2.7 is unchanged. The
+Enrichment row of `COMPATIBILITY.md` says 38 providers in 36 files, names every one and the
+keyless ones on and off by default, and loses its em dash. The Help Center page
+`docs/intelligence/enrichment.md` ("v0.1 registers 19 provider adapters") says "Agentic SOC
+registers 38 provider adapters", lists all 38 and names the keyless ones on and off.
+`test_the_compatibility_page_counts_the_built_in_enrichment_providers` (the I54 and I77 guard)
+now also reads the three: every provider count on them against the registry, every registered
+provider's name on the two that list them (`_PROVIDER_WORDS`, whose keys must be the registry's
+names, so a new provider fails it until the pages name it), and the keyless lists against the
+manifests. It fails on each old page and on the old pointer alone. The records of earlier rounds
+stay as history: the HANDOFF commit table, `docs/ROADMAP_RESEARCH.md`, the Round 3 summary in
+`SECURITY.md` and the Round 3 framing in `docs/ENVIRONMENT.md` section 2.7.
+
+**I84 (`15c37b0d`).** `main.py::discover_feature_routers()` mounts 57 feature routers (57
+`routes_*.py` modules, each with its `router`). `docs/USAGE.md` section 32 says 57 in place of
+39, and its opening takes a colon where an em dash followed "under `/api`". The new
+`test_the_usage_guide_counts_the_feature_routers` calls `discover_feature_routers` and reads the
+number from the page; it fails on the old page (39 against 57). `SECURITY.md`'s trust boundary
+diagram is redrawn on fixed columns with its content kept: the browser box is two columns wider,
+so "(React/Tailwind)" sits inside its sides; the backend box and the line down from it keep
+their columns on every row (the old box moved a column on its last three rows and the line moved
+a column at its arrow); the TRUST BOUNDARY 3 frame has its sides on every row, every row 89
+characters (the old frame's rows were 87 to 89 and its left side was missing beside the boxes);
+and the third box's border rows sit on its sides. The UNTRUSTED DATA row loses both its em
+dashes ("UNTRUSTED DATA", "suite bookkeeping"). The I77 width check calls the new
+`_security_diagram_misaligned`, which reads every row of the frame, every box's sides and corners
+and the line down from the backend; it reports 16 problems on the old diagram and none now. The
+repeated card sentence of the connector detail (SRC2 X7) and the frozen Compose comment stay.
+
+**Checks.** All runs with the shared interpreter and the proxy and AWS variables unset.
+`test_round21_help_center_docs.py` passes 31 (29 at `c4dd6f57`, with the two new tests). The 34
+test files that hold the docs, version and connector manifest guards, the enrichment registry,
+provider and key tests, `test_app_knowledge` and every backend test that reads a changed page or
+calls `discover_feature_routers` pass 819, with 3 skipped. `check_docs.py` passes (103 public
+pages), `check_version.py` is consistent (0.2.2, docs 0.2), the ruff fatal selection is clean,
+and the spine diff against `dfbcd6bf` is empty. `build_app_knowledge.py --check` reports the
+corpus stale for one chunk, `intelligence/enrichment#built-in-providers:0`, the Help Center page
+I83 changed; the corpus is left for the merge step to regenerate. No Console file changed.
+
+**Table 18.1, the shape test before and after.** Each sentence of the shape test's claims and
+passes as `c4dd6f57` had them (1 to 100), then ruling I82's eleven (101 to 111), read by the
+guard of `c4dd6f57` (Before) and of this head (After); "(wrong)" marks a claim that passes or a
+true sentence that is flagged. A line break in a sentence is written `\n`, a pipe `\|`, and row
+64's cluster address is written as "(the cluster URL)".
+
+| # | Kind | Before (`c4dd6f57`) | After | Sentence |
+|---|---|---|---|---|
+| 1 | claim | flagged | flagged | Three pull connectors read your SIEM or log store with a read-only, scoped key. |
+| 2 | claim | flagged | flagged | A PostgreSQL deployment can read Elasticsearch/OpenSearch/Wazuh or accept only pushed events; |
+| 3 | claim | flagged | flagged | One deployment can read from Elasticsearch, OpenSearch, Wazuh, a webhook, syslog, Kafka, and more. |
+| 4 | claim | flagged | flagged | Agentic SOC reads security sources through 3 pull connectors (Elasticsearch, OpenSearch, and the Wazuh indexer) with a read-only, scoped key. |
+| 5 | claim | flagged | flagged | Set `TLSOC_ES_URL` to pre-seed an Elasticsearch / OpenSearch / Wazuh **pull** log source so it's wired at boot (you can instead add it in the wizard). |
+| 6 | claim | flagged | flagged | > **Honesty about scope.** Today's **pull** connectors are **Elasticsearch, > OpenSearch, and Wazuh** (Wazuh via its indexer). |
+| 7 | claim | flagged | flagged | Pull sources today: Elasticsearch / OpenSearch / Wazuh (point `ES_URL` + a read-only `ES_API_KEY` at that cluster). |
+| 8 | claim | flagged | flagged | Push receivers and the Elasticsearch, OpenSearch and Wazuh connectors list events. |
+| 9 | claim | flagged | flagged | The suite ingests from any number of configured **sources** (pull connectors, Elasticsearch / OpenSearch / Wazuh, or push receivers). |
+| 10 | claim | flagged | flagged | - **Pull sources** (Elasticsearch / OpenSearch / Wazuh) run a **bounded (hard-capped at 200), read-only, field-mapping-aware scoped search**, so what you see is exactly what the agent can read. |
+| 11 | claim | flagged | flagged | Every event that holds the value is matched natively on Elasticsearch, OpenSearch and Wazuh with clauses typed by `_field_caps` on the read-only client (#1). |
+| 12 | claim | flagged | flagged | On Elasticsearch, OpenSearch and Wazuh the search runs in the source itself; |
+| 13 | claim | flagged | flagged | **What is exact.** On Elasticsearch, OpenSearch and Wazuh the counts, Matched as, the top values and first and last seen cover every matching record in the window. |
+| 14 | claim | flagged | flagged | A pull source (Elasticsearch, OpenSearch, Wazuh) is searched natively over everything its index pattern holds, typed by its own field mapping and read with its read-only key. |
+| 15 | claim | flagged | flagged | To search event logs that arrive by push, forward them to Elasticsearch or OpenSearch as well and add that cluster as a pull source. |
+| 16 | claim | flagged | flagged | Existing Elastic/OpenSearch/Wazuh systems remain external data sources; Agentic SOC consumes them with least-privilege credentials. |
+| 17 | claim | flagged | flagged | Elasticsearch, OpenSearch and Wazuh compile it natively, one exact clause per field typed by `_field_caps`. |
+| 18 | claim | flagged | flagged | OpenSearch/Wazuh-compatible endpoints can fall back to offset paging when PIT is not available. |
+| 19 | claim | flagged | flagged | \| Pull \| Agentic SOC polls a read/search API \| Elasticsearch, OpenSearch, Wazuh indexer \| |
+| 20 | claim | flagged | flagged | The OpenSearch-compatible offset fallback is not claimed exactly-once while a live index refreshes. |
+| 21 | claim | flagged | flagged | This backend reads Elasticsearch, OpenSearch and the Wazuh indexer with a read-only key. |
+| 22 | claim | flagged | flagged | Agentic SOC searches OpenSearch and the Wazuh indexer with a read-only key. |
+| 23 | claim | flagged | flagged | Agentic SOC queries OpenSearch and the Wazuh indexer with a read-only key. |
+| 24 | claim | flagged | flagged | We query OpenSearch and the Wazuh indexer with a read-only key. |
+| 25 | claim | flagged | flagged | Supported pull sources: Elasticsearch, OpenSearch and Wazuh. |
+| 26 | claim | flagged | flagged | The investigator browses Elasticsearch, OpenSearch and Wazuh sources. |
+| 27 | claim | flagged | flagged | Elasticsearch, OpenSearch and Wazuh indexer sources work out of the box. |
+| 28 | claim | flagged | flagged | OpenSearch and Wazuh indexer sources are polled on a durable cursor. |
+| 29 | claim | flagged | flagged | **Built (3):** Elasticsearch, OpenSearch, Wazuh (its indexer reuses the OpenSearch connector). |
+| 30 | claim | flagged | flagged | - **Built, all 3 pull connectors:** `elasticsearch`, `opensearch`, `wazuh`, plus the Demo connector. |
+| 31 | claim | flagged | flagged | ### Sources other than Elasticsearch, OpenSearch and Wazuh match an entity in their newest events |
+| 32 | claim | flagged | flagged | Agentic SOC pulls alerts from OpenSearch and the Wazuh indexer. |
+| 33 | claim | flagged | flagged | Agentic SOC fetches events from OpenSearch and Wazuh indexer sources. |
+| 34 | claim | flagged | flagged | OpenSearch and the Wazuh indexer are supported pull sources. |
+| 35 | claim | flagged | flagged | OpenSearch and Wazuh are fully supported. |
+| 36 | claim | flagged | flagged | Pull from Elasticsearch, OpenSearch or the Wazuh indexer. |
+| 37 | claim | flagged | flagged | \| OpenSearch \| Pull \| Supported \| |
+| 38 | claim | flagged | flagged | Alerts are pulled from OpenSearch on a durable cursor. |
+| 39 | claim | flagged | flagged | We pull events from the Wazuh indexer every minute. |
+| 40 | claim | flagged | flagged | Agentic SOC can fetch alerts from an OpenSearch cluster. |
+| 41 | claim | flagged | flagged | Events were fetched from the Wazuh indexer and correlated. |
+| 42 | claim | flagged | flagged | Connect OpenSearch to pull its alerts. |
+| 43 | claim | flagged | flagged | Connect OpenSearch and pull its alerts. |
+| 44 | claim | flagged | flagged | You pull alerts from OpenSearch. |
+| 45 | claim | flagged | flagged | Analysts pull OpenSearch alerts into cases. |
+| 46 | claim | flagged | flagged | Then pull events from the Wazuh indexer. |
+| 47 | claim | flagged | flagged | OpenSearch is supported, unlike Splunk which is not supported. |
+| 48 | claim | flagged | flagged | OpenSearch alerts are read, unlike QRadar alerts, which are not read yet. |
+| 49 | claim | flagged | flagged | The Wazuh indexer is polled on a durable cursor, while Kafka topics are not read. |
+| 50 | true | passes | passes | Three pull connectors are registered: this backend reads Elasticsearch with a read-only, scoped key, and OpenSearch and the Wazuh indexer can be saved but are not read yet. |
+| 51 | true | passes | passes | An OpenSearch or Wazuh Indexer source saves, but this backend reads Elasticsearch only. |
+| 52 | true | passes | passes | Pull, read-only key for Elasticsearch, OpenSearch and Wazuh. |
+| 53 | true | passes | passes | Pull connectors read your log stores with a read-only key and never modify them. |
+| 54 | true | passes | passes | OpenSearch and Wazuh sources are not read. |
+| 55 | true | passes | passes | OpenSearch and Wazuh indexer guides wait for their read path. |
+| 56 | true | passes | passes | \| SIEM and log stores \| Elasticsearch, OpenSearch, Wazuh indexer \| Pull, read-only key \| |
+| 57 | true | passes | passes | One deployment can read from Elasticsearch, a webhook, syslog, Kafka, and more. OpenSearch and Wazuh indexer sources can be saved, but this backend cannot read them yet. |
+| 58 | true | passes | passes | Today's **pull** connectors are **Elasticsearch, OpenSearch, and Wazuh** (Wazuh via its indexer), and this backend reads Elasticsearch only: an OpenSearch or Wazuh indexer source saves, but it cannot be read yet. |
+| 59 | true | passes | passes | The pull source this backend reads today is Elasticsearch (point `ES_URL` + a read-only `ES_API_KEY` at that cluster); OpenSearch and Wazuh indexer sources can be saved but are not read yet. |
+| 60 | true | passes | passes | On an Elasticsearch source the search runs in the source itself; other sources read their newest events and keep the matching ones. OpenSearch and Wazuh indexer sources cannot be read yet. |
+| 61 | true | passes | passes | An Elasticsearch source compiles it natively (OpenSearch and Wazuh indexer sources cannot be read yet), one exact clause per field. |
+| 62 | true | passes | passes | Agentic SOC registers 3 pull connectors (Elasticsearch, OpenSearch, and the Wazuh indexer). It reads Elasticsearch with a read-only, scoped key; OpenSearch and Wazuh indexer sources can be saved but are not read yet. |
+| 63 | true | passes | passes | Forward them to Elasticsearch as well and add that cluster as a pull source (OpenSearch cannot be read yet). |
+| 64 | true | passes | passes | ```\n        log source ── pull: (the cluster URL) (read-only ES_API_KEY)  [Elasticsearch]\n```\n |
+| 65 | true | passes | passes | Each event's raw severity is read on its own source's scale, so a Wazuh 0 to 15 and a QRadar 0 to 10 source land in the same five levels. |
+| 66 | true | passes | passes | An OpenSearch or Wazuh source answers "Hunting reads Elasticsearch sources and push sources only in this version." and is never counted as a zero. |
+| 67 | true | passes | passes | Use a credential limited to `read` and index metadata; never use an OpenSearch/Wazuh administrator. |
+| 68 | true | passes | passes | **Built (3):** Elasticsearch, which this backend reads, and OpenSearch and Wazuh (its indexer reuses the OpenSearch connector), which are registered and save but cannot be read yet (`read_support` `not_yet`); plus a 4th, `DemoPullConnector`, active only in Demo Mode. |
+| 69 | true | passes | passes | - **Built, all 3 pull connectors:** `elasticsearch`, which this backend reads, and `opensearch` and `wazuh` (reuses the OpenSearch connector), which are registered and save but are not read yet (`read_support` `not_yet`); plus the Demo-Mode-only `DemoPullConnector`. |
+| 70 | true | passes | passes | This guide is for operators connecting Elasticsearch, OpenSearch, or a Wazuh indexer. Agentic SOC polls each enabled Elasticsearch source and feed on its own cursor and also uses a primary pull source for ad-hoc read-only investigation queries. OpenSearch and Wazuh indexer sources save, but Agentic SOC cannot read them yet. |
+| 71 | true | passes | passes | ### Sources other than Elasticsearch match an entity in their newest events |
+| 72 | true | passes | passes | ```\n  │  pull: Elasticsearch;    │\n  │   push: webhook/HEC/     │\n```\n |
+| 73 | true | passes | passes | - **19 built-in connectors:** 3 pull connectors (Elasticsearch, OpenSearch, Wazuh indexer) and 16 push receivers. OpenSearch and the Wazuh indexer can be saved but are not read yet. |
+| 74 | true | passes | passes | - **Pull sources** (Elasticsearch / OpenSearch / Wazuh): supply the cluster URL and a **read-only** API key. |
+| 75 | true | passes | passes | An OpenSearch query or a Wazuh indexer search is never sent: the Query blocks name Elasticsearch. |
+| 76 | true | passes | passes | The source credential should have only read and index-metadata access. Never supply an OpenSearch administrator, or a Wazuh administrator. The guide names the patterns the source reads. |
+| 77 | true | passes | passes | Set the ladder maximum: 16 for Wazuh rule levels. On a pull source the maximum is read each poll. |
+| 78 | true | passes | passes | OpenSearch and Wazuh are registered pull connectors this backend cannot read yet. |
+| 79 | true | passes | passes | Elasticsearch is the only pull source this backend reads. |
+| 80 | true | passes | passes | An OpenSearch pull connector is registered beside the Elasticsearch one. |
+| 81 | true | passes | passes | The OpenSearch and Wazuh indexer cards sit under Pull in Browse connectors. |
+| 82 | true | passes | passes | \| OpenSearch \| `opensearch` \| Pull \| Registered \| |
+| 83 | true | passes | passes | OpenSearch and Wazuh indexer pull sources carry `read_support` `not_yet`, never `supported`. |
+| 84 | true | passes | passes | OpenSearch and Wazuh indexer sources are not supported yet. |
+| 85 | true | passes | passes | OpenSearch and Wazuh indexer sources are unsupported in this version. |
+| 86 | true | passes | passes | The OpenSearch manifest names `fetch_by_ids` among its capabilities. |
+| 87 | true | passes | passes | A fetch from an OpenSearch source is never sent. |
+| 88 | true | passes | passes | This backend cannot pull from OpenSearch or the Wazuh indexer yet. |
+| 89 | true | passes | passes | OpenSearch and Wazuh indexer events are not fetched yet. |
+| 90 | true | passes | passes | The same field mapping applies to pull sources such as OpenSearch and the Wazuh indexer. |
+| 91 | true | passes | passes | OpenSearch sources are never fetched. |
+| 92 | true | passes | passes | OpenSearch and Wazuh indexer sources are never pulled or polled. |
+| 93 | true | passes | passes | Only Elasticsearch is supported; OpenSearch and the Wazuh indexer are registered. |
+| 94 | true | passes | passes | Only Elasticsearch is read; OpenSearch and Wazuh indexer sources save. |
+| 95 | true | passes | passes | Elasticsearch is the only pull source this backend reads; OpenSearch and Wazuh are registered. |
+| 96 | true | passes | passes | OpenSearch and Wazuh indexer sources save, but this backend cannot read them yet. |
+| 97 | true | passes | passes | OpenSearch is not supported yet, unlike Elasticsearch, which this backend reads. |
+| 98 | true | passes | passes | OpenSearch and the Wazuh indexer sit beside push and pull sources. |
+| 99 | true | passes | passes | Push and pull connectors both list OpenSearch. |
+| 100 | true | passes | passes | - **For a PULL log source** (Elasticsearch / OpenSearch / Wazuh): a **read-only** credential (an ES-compatible API key) and the cluster URL. |
+| 101 | claim | passes (wrong) | flagged | The Wazuh indexer is polled on a durable cursor, and its secrets are never read back. |
+| 102 | claim | passes (wrong) | flagged | OpenSearch is supported, and only Elasticsearch is read by the router. |
+| 103 | claim | passes (wrong) | flagged | OpenSearch alerts are pulled each minute, and Elasticsearch is the only source with a template. |
+| 104 | true | flagged (wrong) | passes | This backend does not pull from OpenSearch yet. |
+| 105 | true | flagged (wrong) | passes | This backend does not fetch events from OpenSearch yet. |
+| 106 | true | flagged (wrong) | passes | OpenSearch isn't read yet. |
+| 107 | true | flagged (wrong) | passes | The Wazuh indexer is not polled yet. |
+| 108 | true | flagged (wrong) | passes | No data is pulled from OpenSearch or the Wazuh indexer yet. |
+| 109 | true | flagged (wrong) | passes | Wazuh indexer sources can be saved, but nothing is pulled from them yet. |
+| 110 | true | flagged (wrong) | passes | OpenSearch and the Wazuh indexer are registered, and neither is read by this backend yet. |
+| 111 | true | flagged (wrong) | passes | Only Elasticsearch is read today; an OpenSearch source reads no data. |
