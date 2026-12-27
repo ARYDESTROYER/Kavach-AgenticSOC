@@ -1621,7 +1621,16 @@ Quality lanes and open test items:
   while Try again's completion is in flight still lets the wizard finish during that save
   (NP-SRC-P13-V1-1, open in the line for the source saves left after I100), so this line stays open
   until that is settled or the clause is scoped as above (the I100 documentation verifier's
-  reading).
+  reading). The I101 records review (`INT.md` section 22.14) found that this line's own header is
+  out of date too: it says the line points to NP-SRC-P12-V1-1, "open in the next line", but the I101
+  records ticked that line, so NP-SRC-P12-V1-1 is settled by I100, and the body still gives, in the
+  present tense, that Try again "still finishes the wizard during a save" (NP-REC-I101-1, nit,
+  folded into this line under SIGNOFF I93, since it is record wording about which ROADMAP line holds
+  an id, ROADMAP is not a public page, and read whole the sentence above says Try again is disabled
+  during a save and names NP-SRC-P13-V1-1, so no reader is misled about the product). On the same
+  next pass of section M: say that NP-SRC-P12-V1-1 was settled by I100 and point to the line for the
+  source saves left after I100 (NP-SRC-P13-V1-1), put the "still finishes" reason in the past tense
+  or drop it, and keep the scoped clause this line proposes.
 - ☐ **The breadcrumb warning count in the checks of `INT.md` section 22.11** (`INT.md` section
   22.12; NP-REC-I99-2, nit, a ROADMAP line under SIGNOFF I93, since it is a self-check figure
   attributed to a verifier's report and says nothing about the product or a public page): its
