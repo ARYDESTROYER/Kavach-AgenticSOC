@@ -26,8 +26,14 @@ falls behind the code fails here rather than in front of an operator:
 * NP-DOCS-V1-2 and NP-DOCS-V1-3 (rulings I54 and I59): the root guides and the documentation
   pages say only what the pull connector manifests say (OpenSearch and the Wazuh indexer are
   registered and not read yet), and the compatibility page counts the enrichment providers.
+  NP-DOCS-V4-3 (ruling I76): the read-claim guard also reads pull and pulled as verbs, the verb
+  fetch in its forms and supported outside backticks.
 * NP-DOCS-V2-3 (ruling I62): the README's admission gates say what event routing does by
   default, and its Console stage says both chats share one chat engine.
+* NP-DOCS-V4-1 and NP-DOCS-V4-2 (rulings I74 and I75): the troubleshooting, runbook and usage
+  pages say ``store_type`` names the state store wherever they read it, and that
+  ``GET /api/setup/status``'s ``es_connected`` answers true from the in-memory stand-in when no
+  Elasticsearch key is set.
 """
 
 from __future__ import annotations
@@ -517,21 +523,72 @@ _NUMBER_WORDS = {word: number for number, word in _COUNT_WORDS.items()}
 #: ingested from, consumed, searched, queried or browsed (the verbs, never the nouns "search" and
 #: "query"), matched natively, paged through by offset, wired at boot, its search runs in the
 #: source itself, its counts cover every matching event, it lists its events, or it works out of
-#: the box.
+#: the box. Ruling I76 (NP-DOCS-V4-3) adds pull as a verb: "pulls", "pulled" and "pulling" are
+#: verbs only, and "pull" is one after "we", "it", "they", "can" or "will" or before "from",
+#: never the noun of "a pull source", "the pull connectors", "Pull, read-only key", a diagram's
+#: "pull:" label or "under Pull in Browse connectors" ("pull in" is left out for that reason);
+#: the verb fetch in its forms, never the noun after "a" or "the" nor the `fetch_by_ids`
+#: identifier; and "supported", never in backticks (the `read_support` value) and never after
+#: "not", "not yet", "never" or "no longer" ("unsupported" is one word, so never matched).
+#: NP-DOCS-V5-3 adds the forms of the verb pull it still missed: "pull" after "you", "and",
+#: "then" or "to" ("Connect OpenSearch to pull its alerts"), and "pull" before what it takes
+#: ("pull its alerts", "pull OpenSearch alerts"), never the noun before "sources", "connectors",
+#: "group", "requests", "ingestion", "windows" or "receivers" ("applies to pull sources", "push
+#: and pull connectors"), nor after "a" or "the", nor a "pull log source".
 _READ_VERB = re.compile(
     r"(?<!`)\b(?:can (?:also )?read|reads?|reading)\b(?![- ](?:only|path|access|support)\b|`)"
     r"|\bpoll(?:s|ed|ing)?\b|\bingests? from\b|\bconsumes?\b|\bnatively\b"
     r"|\bsearch(?:es|ed)\b|\bquer(?:ies|ied|ying)\b(?! (?:block|DSL|language)s?\b)"
     r"|\bbrows(?:es|ed|ing)\b|\b(?:we|it|they|can|to|will) (?:search|query|browse)\b"
+    r"|\bpull(?:s|ed|ing)\b|\bpull from\b"
+    r"|\b(?:we|it|they|you|can|will|and|then|to) pull\b"
+    r"(?![- ](?:sources?|connectors?|group|requests?|mode|side|ingestion|windows?|receivers?"
+    r"|feeds?|cursors?)\b)"
+    r"|(?<!\ba )(?<!\bthe )\bpull (?:(?:its|their|the|all|every|new|your|our|any) )?(?:[\w`'-]+ )?"
+    r"(?:alerts?|events?|logs?|records?|data|documents?)\b"
+    r"(?![- ](?:sources?|connectors?|feeds?|receivers?)\b)"
+    r"|(?<!`)(?<!a )(?<!the )\bfetch(?:es|ed|ing)?\b(?!`)"
+    r"|(?<!`)(?<!not )(?<!not yet )(?<!never )(?<!longer )\bsupported\b(?!`)"
     r"|\boffset (?:paging|fallback)\b|\bwired at boot\b|\bruns in the source itself\b"
     r"|\bcover every matching\b|\blists? events\b|\bworks? out of the box\b",
     re.IGNORECASE,
 )
-#: How the pages say a connector is not read ("only" never the one in "read-only").
+#: How the pages say a connector is not read ("only" never the one in "read-only"), with the
+#: denials of the verbs ruling I76 adds ("cannot pull from", "not fetched", "not supported") and
+#: those NP-DOCS-V5-3 adds: "never fetched" (or read, pulled, polled), "only Elasticsearch is
+#: supported" (never "read-only Elasticsearch" nor "not only Elasticsearch") and "Elasticsearch
+#: is the only".
 _NOT_READ = re.compile(
-    r"\bnot (?:yet )?read(?:able)?\b|\bcannot (?:be )?read\b|\breads Elasticsearch\b[^.;]*(?<!-)\bonly\b",
+    r"\bnot (?:yet )?read(?:able)?\b|\bcannot (?:be )?read\b|\breads Elasticsearch\b[^.;]*(?<!-)\bonly\b"
+    r"|\bcannot (?:be )?(?:pull|fetch)(?:ed)?\b|\bnot (?:yet )?(?:pulled|fetched|supported)\b"
+    r"|\bnever (?:be )?(?:read|pulled|fetched|polled)\b"
+    r"|(?<![-\w])(?<!not )only Elasticsearch(?: sources?)? (?:is|are|can be) "
+    r"(?:read|supported|polled|searched|pulled|fetched)\b"
+    r"|\bElasticsearch is the only\b",
     re.IGNORECASE,
 )
+#: Where one clause of a sentence ends and the next begins: a comma, semicolon or colon, or a
+#: word that opens a contrast ("but", "unlike", "whereas", "while", "except").
+_CLAUSE_BREAK = re.compile(r"[,;:]\s|\s(?:but|unlike|whereas|while|except)\s", re.IGNORECASE)
+
+
+def _other_sources() -> re.Pattern[str]:
+    """The names of the sources other than the pull connectors: every source type id (the
+    reserved ones such as ``splunk`` and ``qradar`` among them, underscores read as spaces) and
+    each name in the display name of a registered receiver, its bracketed note left out ("Splunk
+    HEC", "Apache Kafka", "Redpanda", "Google Cloud Pub/Sub"), each a whole word or its plural.
+    A denial in a clause that names one of them and no not-yet connector is about that source
+    (NP-DOCS-V5-3)."""
+    from app.connectors.registry import get_registry
+    from app.constants import SourceType
+
+    pull = {m.source_type.value for m in _pull_manifests()} | {"generic", "file"}
+    names = {member.value.replace("_", " ") for member in SourceType if member.value not in pull}
+    for manifest in get_registry().manifests():
+        if manifest.source_type.value not in pull:
+            names.update(part.strip() for part in manifest.display_name.split(" (")[0].split(" / "))
+    alternatives = "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True))
+    return re.compile(rf"\b(?:{alternatives})s?\b", re.IGNORECASE)
 #: A not-yet name that also names something else: the Demo's Wazuh Manager source and Wazuh
 #: alerts sent by push carry "Wazuh" too, so the word names the indexer connector only beside
 #: "indexer", "pull" or another pull connector.
@@ -652,15 +709,37 @@ def _read_claims(text: str) -> list[str]:
     manifests = _pull_manifests()
     read = sum(1 for m in manifests if m.read_support == "supported")
     not_yet = [_PULL_NAMES[m.source_type.value].split()[0] for m in manifests if m.read_support == "not_yet"]
+    other_sources = _other_sources()
 
-    def names(sentence: str) -> bool:
+    def named(sentence: str) -> bool:
         sentence = _PRODUCT_PART.sub("", sentence)
-        named = any(
+        return any(
             (name in sentence and (name not in _SHARED_NAMES or _PULL_CONTEXT.search(sentence.replace(name, ""))))
             or _NOT_YET_IDS[name] in sentence
             for name in not_yet
         )
-        return named and not _NOT_READ.search(sentence)
+
+    def denied(text: str) -> bool:
+        # A denial counts unless the clause that holds it names another source and no not-yet
+        # connector: "OpenSearch is supported, unlike Splunk which is not supported" denies
+        # Splunk, not OpenSearch (NP-DOCS-V5-3), while "OpenSearch and Wazuh indexer sources
+        # save, but this backend cannot read them yet" denies them. A clause opened by "which",
+        # "that" or "who" is read with the clause before it, the one it is about ("unlike QRadar
+        # alerts, which are not read yet").
+        breaks = [(m.start(), m.end()) for m in _CLAUSE_BREAK.finditer(text)]
+        for match in _NOT_READ.finditer(text):
+            ends = [end for begin, end in breaks if end <= match.start()]
+            start = ends[-1] if ends else 0
+            if ends and re.match(r"\s*(?:which|that|who)\b", text[start:], re.IGNORECASE):
+                start = ends[-2] if len(ends) > 1 else 0
+            stop = min((begin for begin, end in breaks if begin >= match.end()), default=len(text))
+            clause = text[start:stop]
+            if named(clause) or not other_sources.search(clause):
+                return True
+        return False
+
+    def names(sentence: str) -> bool:
+        return named(sentence) and not denied(sentence)
 
     claims: list[str] = []
     for sentence in _sentences(text):
@@ -678,7 +757,7 @@ def _read_claims(text: str) -> list[str]:
         if names(sentence) and (_READ_VERB.search(sentence) or _LISTED_AS_READ.search(sentence)):
             claims.append(sentence)
     for paragraph in _paragraph_units(text):
-        if any(claim in paragraph for claim in claims) or _NOT_READ.search(paragraph):
+        if any(claim in paragraph for claim in claims) or denied(paragraph):
             continue
         pieces = _sentences(paragraph, colon=False) if "\n" not in paragraph else paragraph.splitlines()
         for pair in (pieces[i:i + 2] for i in range(max(1, len(pieces) - 1))):
@@ -724,7 +803,16 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
     the box, a "pull sources:" list, the connectors "built", the sources a limitation is "other
     than", and names and verb in neighbouring sentences of one paragraph), and passes the
     sentences that say a connector is registered but not read, the nouns "search" and "query",
-    and "Wazuh" or "OpenSearch" naming something other than the connector."""
+    and "Wazuh" or "OpenSearch" naming something other than the connector. NP-DOCS-V4-3 (ruling
+    I76) adds the verbs it still missed: "pulls", "pulled" and "pull from", "fetches" and its
+    other forms, and "supported" outside backticks, with the verifier's six sentences; and it
+    passes the noun "pull" (a pull source, the Pull group), the backticked `supported`, a denied
+    one ("not supported", "unsupported") and "fetch" as a noun or inside `fetch_by_ids`.
+    NP-DOCS-V5-3 adds the forms of pull it still missed ("to pull", "and pull", "you pull", "then
+    pull" and pull before what it takes) and a claim whose only denial is about another source
+    ("unlike Splunk which is not supported"), and passes the true sentences it flagged ("never
+    fetched", "Only Elasticsearch is supported; ..."), with the noun pull before "sources",
+    "connectors" or "windows" and a "pull log source"."""
     fence = "```"
     for claim in (
         "Three pull connectors read your SIEM or log store with a read-only, scoped key.",
@@ -773,6 +861,28 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
         "**Built (3):** Elasticsearch, OpenSearch, Wazuh (its indexer reuses the OpenSearch connector).",
         "- **Built, all 3 pull connectors:** `elasticsearch`, `opensearch`, `wazuh`, plus the Demo connector.",
         "### Sources other than Elasticsearch, OpenSearch and Wazuh match an entity in their newest events",
+        # NP-DOCS-V4-3 (ruling I76): pull and pulled as verbs, the verb fetch in its forms and
+        # supported outside backticks, which the guard read as no claim at all.
+        "Agentic SOC pulls alerts from OpenSearch and the Wazuh indexer.",
+        "Agentic SOC fetches events from OpenSearch and Wazuh indexer sources.",
+        "OpenSearch and the Wazuh indexer are supported pull sources.",
+        "OpenSearch and Wazuh are fully supported.",
+        "Pull from Elasticsearch, OpenSearch or the Wazuh indexer.",
+        "| OpenSearch | Pull | Supported |",
+        "Alerts are pulled from OpenSearch on a durable cursor.",
+        "We pull events from the Wazuh indexer every minute.",
+        "Agentic SOC can fetch alerts from an OpenSearch cluster.",
+        "Events were fetched from the Wazuh indexer and correlated.",
+        # NP-DOCS-V5-3: pull after "to", "and", "you" or "then" and before what it takes, and a
+        # sentence whose only denial is about another source.
+        "Connect OpenSearch to pull its alerts.",
+        "Connect OpenSearch and pull its alerts.",
+        "You pull alerts from OpenSearch.",
+        "Analysts pull OpenSearch alerts into cases.",
+        "Then pull events from the Wazuh indexer.",
+        "OpenSearch is supported, unlike Splunk which is not supported.",
+        "OpenSearch alerts are read, unlike QRadar alerts, which are not read yet.",
+        "The Wazuh indexer is polled on a durable cursor, while Kafka topics are not read.",
     ):
         assert _read_claims(claim) == [claim], claim
     diagram = "        log source \u2500\u2500 pull: https://<your-cluster>:9200 (read-only ES_API_KEY)  [Elastic/OpenSearch/Wazuh]"
@@ -851,6 +961,36 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
         "The source credential should have only read and index-metadata access. Never supply an "
         "OpenSearch administrator, or a Wazuh administrator. The guide names the patterns the source reads.",
         "Set the ladder maximum: 16 for Wazuh rule levels. On a pull source the maximum is read each poll.",
+        # NP-DOCS-V4-3 (ruling I76): the true sentences, the noun "pull" (a pull source, a pull
+        # connector, the Pull group), supported in backticks or denied, and fetch as a noun or
+        # inside an identifier.
+        "OpenSearch and Wazuh are registered pull connectors this backend cannot read yet.",
+        "Elasticsearch is the only pull source this backend reads.",
+        "An OpenSearch pull connector is registered beside the Elasticsearch one.",
+        "The OpenSearch and Wazuh indexer cards sit under Pull in Browse connectors.",
+        "| OpenSearch | `opensearch` | Pull | Registered |",
+        "OpenSearch and Wazuh indexer pull sources carry `read_support` `not_yet`, never `supported`.",
+        "OpenSearch and Wazuh indexer sources are not supported yet.",
+        "OpenSearch and Wazuh indexer sources are unsupported in this version.",
+        "The OpenSearch manifest names `fetch_by_ids` among its capabilities.",
+        "A fetch from an OpenSearch source is never sent.",
+        "This backend cannot pull from OpenSearch or the Wazuh indexer yet.",
+        "OpenSearch and Wazuh indexer events are not fetched yet.",
+        "The same field mapping applies to pull sources such as OpenSearch and the Wazuh indexer.",
+        # NP-DOCS-V5-3: the true sentences the guard flagged, and pull as a noun beside "and" or
+        # "to" or before a source.
+        "OpenSearch sources are never fetched.",
+        "OpenSearch and Wazuh indexer sources are never pulled or polled.",
+        "Only Elasticsearch is supported; OpenSearch and the Wazuh indexer are registered.",
+        "Only Elasticsearch is read; OpenSearch and Wazuh indexer sources save.",
+        "Elasticsearch is the only pull source this backend reads; OpenSearch and Wazuh are "
+        "registered.",
+        "OpenSearch and Wazuh indexer sources save, but this backend cannot read them yet.",
+        "OpenSearch is not supported yet, unlike Elasticsearch, which this backend reads.",
+        "OpenSearch and the Wazuh indexer sit beside push and pull sources.",
+        "Push and pull connectors both list OpenSearch.",
+        "- **For a PULL log source** (Elasticsearch / OpenSearch / Wazuh): a **read-only** "
+        "credential (an ES-compatible API key) and the cluster URL.",
     ):
         assert _read_claims(fine) == [], fine
 
@@ -984,12 +1124,203 @@ async def test_the_health_pages_say_what_es_connected_and_store_type_report() ->
 
 
 # --------------------------------------------------------------------------- #
+# NP-DOCS-V4-1 (ruling I74): every page says `store_type` names the state store
+# --------------------------------------------------------------------------- #
+#: The phrases of the sentences NP-DOCS-V4-1 found, each calling `store_type` the log-surface
+#: client or saying it never names the state backend.
+_STORE_TYPE_OLD = re.compile(
+    r"log-surface|never (?:reports|names) (?:your )?`?STATE_BACKEND|does not confirm Postgres"
+    r"|ES is unreachable, the backend falls back|degraded to in-memory",
+    re.IGNORECASE,
+)
+
+
+def _how_to_confirm(section: str) -> str:
+    """The folded **How to confirm.** paragraph of a TROUBLESHOOTING section, with the block
+    quote right after it when there is one."""
+    paragraphs = re.split(r"\n\s*\n", section)
+    at = next(i for i, p in enumerate(paragraphs) if p.lstrip().startswith("**How to confirm.**"))
+    text = paragraphs[at]
+    if at + 1 < len(paragraphs) and paragraphs[at + 1].lstrip().startswith(">"):
+        text += "\n" + "\n".join(line.lstrip("> ") for line in paragraphs[at + 1].splitlines())
+    return _flat(text)
+
+
+def _usage_health_note() -> str:
+    """The comment block under ``curl -s localhost:8088/api/health`` in ``docs/USAGE.md`` section
+    32, folded."""
+    lines = USAGE.read_text(encoding="utf-8").splitlines()
+    start = lines.index("curl -s localhost:8088/api/health")
+    note: list[str] = []
+    for line in lines[start + 1:]:
+        if not line.startswith("#"):
+            break
+        note.append(line.lstrip("# "))
+    assert note, "the health example has no note"
+    return _flat(" ".join(note))
+
+
+@pytest.mark.asyncio
+async def test_every_health_page_says_store_type_names_the_state_store() -> None:
+    """``_state_store_probe`` answers ``PostgresStateStore`` or ``SQLiteStateStore`` on the SQL
+    backends and the Elasticsearch client's class otherwise: ``RealESClient`` with a key, or
+    ``InMemoryESClient`` when none is set, the case with no ``STATE_BACKEND`` at all, whose
+    default is ``elasticsearch``. ``docs/TROUBLESHOOTING.md`` (A1 and A3's **How to confirm**,
+    and section C's with its note) and the ``docs/USAGE.md`` health example say so. They said
+    ``store_type`` is the unrelated log-surface client that never names ``STATE_BACKEND`` and
+    does not confirm PostgreSQL, and section C's note said an unreachable cluster falls back to
+    the in-memory store, which only a missing key or a client that cannot be built does.
+    NP-DOCS-V5-2: ``docs/RUNBOOK.md`` section 6's "State store unreachable" row said the same
+    ("Data is not durable while degraded to in-memory"); it says what the code does, a store
+    that cannot be reached fails its probe (``GET /api/health`` ``degraded`` with
+    ``state_store_connected`` ``false``, ``GET /api/health/ready`` ``503`` ``not_ready``) and
+    nothing falls back."""
+    from app.api.routes import _state_store_probe, health, health_ready
+    from app.config import Secrets
+    from app.es.client import RealESClient
+    from app.es.fake import InMemoryESClient
+    from app.state import _build_es_client
+
+    stores = {}
+    for backend in ("postgres", "sqlite"):
+        _ready, stores[backend] = await _state_store_probe(
+            SimpleNamespace(secrets=SimpleNamespace(state_backend=backend), sql_engine=None)
+        )
+    assert Secrets.model_fields["state_backend"].default == "elasticsearch"
+    keyless = _build_es_client(Secrets(es_api_key=None, es_mgmt_api_key=None))
+    assert isinstance(keyless, InMemoryESClient)
+    elastic = SimpleNamespace(state_backend="elasticsearch")
+    assert await _state_store_probe(SimpleNamespace(secrets=elastic, es=keyless)) == (True, "InMemoryESClient")
+    keyed = RealESClient(Secrets(es_url="https://cluster.invalid:9200", es_mgmt_api_key="k"))
+    try:
+        async def unreachable() -> bool:
+            return False
+
+        keyed.ping_state = unreachable  # a cluster that cannot be reached keeps its own client
+        assert await _state_store_probe(SimpleNamespace(secrets=elastic, es=keyed)) == (False, "RealESClient")
+        # No store that cannot be reached falls back: health reads degraded, readiness 503.
+        for unreachable_state in (
+            SimpleNamespace(secrets=elastic, es=keyed, prefs=SimpleNamespace(setup_complete=True)),
+            SimpleNamespace(secrets=SimpleNamespace(state_backend="postgres"), sql_engine=None,
+                            prefs=SimpleNamespace(setup_complete=True)),
+        ):
+            reading = await health(unreachable_state)
+            assert (reading.status, reading.state_store_connected) == ("degraded", False)
+            ready = await health_ready(unreachable_state)
+            assert ready.status_code == 503 and json.loads(ready.body)["status"] == "not_ready"
+    finally:
+        await keyed.close()
+
+    page = (DOCS / "TROUBLESHOOTING.md").read_text(encoding="utf-8")
+    a1 = _how_to_confirm(_section(page, "### A1. Postgres unreachable / wrong `STATE_DB_URL`"))
+    a3 = _how_to_confirm(_section(page, "### A3. Chose the wrong `STATE_BACKEND`"))
+    es_c = _how_to_confirm(_section(page, "## C. Backend can't reach / own its Elasticsearch state (ES backend only)"))
+    usage = _usage_health_note()
+    for text in (a1, a3, es_c, usage):
+        assert not _STORE_TYPE_OLD.search(text), text
+    assert f'`"store_type":"{stores["postgres"]}"`: `store_type` names the state store' in a1
+    assert "says PostgreSQL passed the write probe" in a1
+    assert "`state_backend` is the `STATE_BACKEND` in force and `store_type` names its store" in a3
+    assert f"`{stores['postgres']}` for `postgres` and `{stores['sqlite']}` for `sqlite`" in a3
+    assert ("With `STATE_BACKEND` not set the backend is `elasticsearch`, and `store_type` reads "
+            "`RealESClient`, or `InMemoryESClient` when no Elasticsearch key is set") in a3
+    assert "`store_type:RealESClient`" in es_c
+    assert "the backend uses an **in-memory** store" in es_c and "reads `InMemoryESClient`" in es_c
+    assert "does not fall back: the backend keeps `RealESClient` and `es_connected` reads `false`" in es_c
+    assert f'"store_type" names the state store: "{stores["postgres"]}" with STATE_BACKEND=postgres' in usage
+    assert f'"{stores["sqlite"]}" with sqlite' in usage
+    assert ('with elasticsearch (the default when STATE_BACKEND is not set) the client class, '
+            '"RealESClient", or "InMemoryESClient" when no Elasticsearch key is set') in usage
+    runbook = (DOCS / "RUNBOOK.md").read_text(encoding="utf-8").splitlines()
+    incident = next(line for line in runbook if line.startswith("| **State store unreachable** |"))
+    assert not _STORE_TYPE_OLD.search(incident), incident
+    assert "The backend does not fall back to an in-memory store" in incident, incident
+    assert ("`GET /api/health` reads `status` `degraded` with `state_store_connected` `false`, and "
+            "`GET /api/health/ready` answers `503` `not_ready`") in incident, incident
+    assert "TROUBLESHOOTING §A/§C" in incident, incident
+
+
+# --------------------------------------------------------------------------- #
+# NP-DOCS-V4-2 (ruling I75): setup status answers true from the in-memory stand-in
+# --------------------------------------------------------------------------- #
+#: The clause ruling I75 adds wherever a page names `GET /api/setup/status`'s `es_connected`.
+_KEYLESS_CLAUSE = "With no Elasticsearch key it answers `true` from the in-memory stand-in"
+
+
+def _usage_setup_status_note() -> str:
+    """The comment above ``curl -s localhost:8088/api/setup/status`` in ``docs/USAGE.md``
+    section 32, folded."""
+    lines = USAGE.read_text(encoding="utf-8").splitlines()
+    end = lines.index("curl -s localhost:8088/api/setup/status")
+    note: list[str] = []
+    for line in reversed(lines[:end]):
+        if not line.startswith("#"):
+            break
+        note.insert(0, line.lstrip("# "))
+    return _flat(" ".join(note))
+
+
+@pytest.mark.asyncio
+async def test_the_health_pages_say_setup_status_reads_true_without_a_key() -> None:
+    """With no Elasticsearch key the backend builds the in-memory stand-in
+    (``state._build_es_client``), whose ping always answers, so ``GET /api/setup/status``
+    reads ``es_connected`` ``true`` while ``es_connection_role`` and ``es_required_for_state``
+    say what that connection is for. The ``docs/RUNBOOK.md`` row, the
+    ``docs/TROUBLESHOOTING.md`` note and the ``docs/USAGE.md`` example say so and point to those
+    two fields and to Test connection; they said only that the field pings the deployment's own
+    Elasticsearch connection (NP-DOCS-V4-2)."""
+    from app.api.routes import setup_status
+    from app.config import Secrets
+    from app.es.fake import InMemoryESClient
+    from app.state import AppState
+
+    state = AppState.create(
+        secrets=Secrets(state_backend="sqlite", state_db_url="sqlite+aiosqlite:///:memory:",
+                        es_api_key=None, es_mgmt_api_key=None),
+    )
+    await state.startup(start_poller=False)
+    try:
+        assert isinstance(state.es, InMemoryESClient)
+        status = await setup_status(state)
+    finally:
+        await state.shutdown()
+    assert status["es_connected"] is True
+    assert status["es_connection_role"] == "log_source_only"
+    assert status["es_required_for_state"] is False
+
+    runbook = (DOCS / "RUNBOOK.md").read_text(encoding="utf-8").splitlines()
+    connected = next(line for line in runbook if line.startswith("| `es_connected` |"))
+    note = _quoted_note((DOCS / "TROUBLESHOOTING.md").read_text(encoding="utf-8"), "`store_type`")
+    for text in (connected, note):
+        assert _KEYLESS_CLAUSE in text, text
+        assert ("read `es_connection_role` and `es_required_for_state` on the same response for "
+                "what that connection is for") in text, text
+        assert "use **Test connection**" in text and "for a real check of a log source" in text, text
+    usage = _usage_setup_status_note()
+    assert "with no Elasticsearch key it answers true from the in-memory stand-in" in usage, usage
+    assert '"es_connection_role" and "es_required_for_state"' in usage, usage
+    assert "use Test connection for a real check of a log source" in usage, usage
+
+
+# --------------------------------------------------------------------------- #
 # NP-DOCS-V1-3 (ruling I54): the enrichment provider count
 # --------------------------------------------------------------------------- #
+#: The keyless providers on by default, as ``SECURITY.md``'s egress paragraph names them.
+_KEYLESS_ON_NAMES = {
+    "shodan_internetdb": "Shodan InternetDB", "ipinfo": "IPinfo", "rdap": "RDAP",
+    "circl_hashlookup": "CIRCL hashlookup", "dshield": "SANS ISC DShield", "onionoo": "Onionoo",
+}
+_KEYLESS_ON_COUNT_WORD = "six"
+
+
 def test_the_compatibility_page_counts_the_built_in_enrichment_providers() -> None:
     """``reference/compatibility.md`` gives the number of built-in enrichment provider classes
     the registry registers (``enrichment/providers.BUILTIN_PROVIDERS``, each registered by
-    ``enrichment/registry``); it said 19, the count before Round 11's providers."""
+    ``enrichment/registry``); it said 19, the count before Round 11's providers. Ruling I77
+    holds ``SECURITY.md`` to the same count: its trust boundary diagram said "Enrich: 19
+    providers" and its egress paragraph "19 registered providers", and the diagram's boxes keep
+    their width. The six keyless providers on by default that the paragraph names are the
+    registry's."""
     from app.enrichment.providers import BUILTIN_PROVIDERS
     from app.enrichment.registry import get_provider_registry
 
@@ -999,3 +1330,20 @@ def test_the_compatibility_page_counts_the_built_in_enrichment_providers() -> No
     section = _flat(_section(_page(COMPATIBILITY), "## Models and enrichment"))
     assert f"Agentic SOC registers {count} built-in enrichment provider classes." in section
     assert re.findall(r"registers (\d+) (?:built-in )?enrichment provider", section) == [str(count)]
+
+    security = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+    assert re.findall(r"Enrich: (\d+) providers", security) == [str(count)]
+    assert re.findall(r"\*\*(\d+) registered providers\*\*", security) == [str(count)]
+    # The diagram's content rows around the count keep one width, so its boxes stay aligned.
+    lines = security.splitlines()
+    at = next(i for i, line in enumerate(lines) if "Enrich: " in line)
+    rows = lines[at - 1:at + 3]
+    assert all(line.lstrip().startswith("\u2502") for line in rows), rows
+    assert len({len(line) for line in rows}) == 1, rows
+    egress = _flat(security[security.index("**Enrichment egress.**"):].split("\n\n", 1)[0])
+    keyless_on = {cls.name for cls in BUILTIN_PROVIDERS if cls.manifest().keyless and cls.manifest().default_enabled}
+    assert keyless_on == set(_KEYLESS_ON_NAMES), keyless_on
+    named = egress.split("**keyless** ones (", 1)[1].split(")", 1)[0]
+    assert f"{_KEYLESS_ON_COUNT_WORD} **keyless** ones (" in egress
+    for name in _KEYLESS_ON_NAMES.values():
+        assert name in named, name

@@ -28,14 +28,18 @@ docker logs tlsoc-webui --tail=50
 
 > **Reading `store_type` and `es_connected`.** Both describe the suite's own state store,
 > not a log source. `store_type` is `PostgresStateStore` with `STATE_BACKEND=postgres`,
-> `SQLiteStateStore` with `sqlite`, and with `elasticsearch` the Elasticsearch client's
-> class: `RealESClient`, or `InMemoryESClient` when no Elasticsearch key was configured or
-> the client could not be built, so data is not durable (see §C). `es_connected` is a
-> compatibility alias for `state_store_connected`: whether the selected state backend passed
-> its write probe, so `false` is never expected on a healthy stack, with or without a log
-> source. `GET /api/setup/status` has a field of the same name that pings the deployment's
-> own Elasticsearch connection, never a saved source. Test a log source with **Test
-> connection** (§D).
+> `SQLiteStateStore` with `sqlite`, and with `elasticsearch` (the default when
+> `STATE_BACKEND` is not set) the Elasticsearch client's class: `RealESClient`, or
+> `InMemoryESClient` when no Elasticsearch key was configured or the client could not be
+> built, so data is not durable (see §C). `es_connected` is a compatibility alias for
+> `state_store_connected`: whether the selected state backend passed its write probe, so
+> `false` is never expected on a healthy stack, with or without a log source.
+> `GET /api/setup/status` has a field of the same name that pings the deployment's own
+> Elasticsearch connection, never a saved source. With no Elasticsearch key it answers
+> `true` from the in-memory stand-in, whose ping always succeeds, so it proves nothing on
+> its own: read `es_connection_role` and `es_required_for_state` on the same response for
+> what that connection is for, and use **Test connection** (§D) for a real check of a log
+> source.
 
 ---
 
@@ -60,9 +64,10 @@ host/port/db, the password is wrong, or Postgres isn't up yet.
 
 **How to confirm.** `docker exec tlsoc-postgres pg_isready` → `accepting
 connections`; backend logs `Built async SQL engine` + `SQL state schema ensured` +
-`OWN-state backend: SQL (postgres)`; `GET /api/health` returns
-`{"status":"ok",...}` (note: `store_type` there is the unrelated log-surface ES
-client — see the callout above; it does not confirm Postgres).
+`OWN-state backend: SQL (postgres)`; `GET /api/health` returns `"status":"ok"` with
+`"store_type":"PostgresStateStore"`: `store_type` names the state store, and `status` `ok`
+(with `state_store_connected` `true`) says PostgreSQL passed the write probe (see the note
+above).
 
 ### A2. pgvector extension missing
 
@@ -106,10 +111,12 @@ never guesses production credentials — it raises
 single-node demo but the file must be on a persistent volume to survive restarts.
 
 **How to confirm.** Backend logs show the state backend you intended (`OWN-state
-backend: SQL (postgres|sqlite)`, or the ES-backend bootstrap in §C) — **not**
-`GET /api/health`'s `store_type`, which never names `STATE_BACKEND` (see the
-callout at the top of this file); the data you expect is listed by
-`GET /api/cases`.
+backend: SQL (postgres|sqlite)`, or the ES-backend bootstrap in §C), and so does
+`GET /api/health`: `state_backend` is the `STATE_BACKEND` in force and `store_type` names
+its store, `PostgresStateStore` for `postgres` and `SQLiteStateStore` for `sqlite`. With
+`STATE_BACKEND` not set the backend is `elasticsearch`, and `store_type` reads
+`RealESClient`, or `InMemoryESClient` when no Elasticsearch key is set (see the note at the
+top of this file). The data you expect is listed by `GET /api/cases`.
 
 ---
 
@@ -216,8 +223,11 @@ flow and completes the requested navigation.
 **How to confirm.** `GET /api/health` → `es_connected:true`,
 `store_type:RealESClient`; `_cat/indices/tlsoc-agent-*` lists the five indices.
 
-> If `es_store_enabled` is on but ES is unreachable, the backend falls back to an
-> **in-memory** store so the spine still runs — data is not durable until fixed.
+> With no Elasticsearch key (or `es_store_enabled` off, or a client the backend cannot
+> build), the backend uses an **in-memory** store so the spine still runs: `store_type`
+> reads `InMemoryESClient`, `es_connected` reads `true`, and data is not durable until
+> fixed. A configured cluster that cannot be reached does not fall back: the backend keeps
+> `RealESClient` and `es_connected` reads `false`.
 
 ---
 

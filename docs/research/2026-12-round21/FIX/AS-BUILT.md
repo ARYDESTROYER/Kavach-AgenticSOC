@@ -2600,3 +2600,180 @@ were not among its holders.
 stores or call their `*_store_for`, those that turn the Demo off or reset it, the other Demo
 isolation files, `test_source_key_posture.py` and `test_conftest_heap_freeze.py`) pass 1,499, with
 7 skipped. Ruff is clean, and the spine diff against `dfbcd6bf` is empty.
+
+## 17. I74 to I77
+
+Rulings I74 to I77 of `../SIGNOFF.md` (track `r21/p8-docs`, from `e0dcc478`): the docs final
+verifier's NP-DOCS-V4-1 to NP-DOCS-V4-3 (`INT.md` section 19.2) and the leftovers section 15
+recorded. Product code changes only in manifest text (`connectors/opensearch.py` and
+`connectors/wazuh.py`); everything else is pages and the guards beside them. Each test below
+was run against the old text, one sentence at a time, and fails on each.
+
+**I74, NP-DOCS-V4-1 (`16f8ff59`).** What the code reports: `_state_store_probe` in
+`api/routes.py` answers `PostgresStateStore` or `SQLiteStateStore` on the SQL backends (the name
+is fixed by `STATE_BACKEND`, whether or not the probe passes) and otherwise
+`type(state.es).__name__`. `state._build_es_client` builds `RealESClient` when
+`es_store_enabled` is on and an Elasticsearch key (management or read only) is set, and
+`InMemoryESClient` when no key is set, `es_store_enabled` is off or the client cannot be built.
+`STATE_BACKEND` defaults to `elasticsearch`, so a deployment that sets no backend and no key reads
+`InMemoryESClient`, and its probe passes (the stand-in answers every ping and write). The pages
+now say so:
+
+| Place | What it said | What it says |
+|---|---|---|
+| `docs/TROUBLESHOOTING.md` A1, **How to confirm** | `store_type` "is the unrelated log-surface ES client ... it does not confirm Postgres" | `"store_type":"PostgresStateStore"` names the state store and `status` `ok` says PostgreSQL passed the write probe |
+| `docs/TROUBLESHOOTING.md` A3, **How to confirm** | not `store_type`, "which never names `STATE_BACKEND`" | `state_backend` is the `STATE_BACKEND` in force and `store_type` names its store; with no `STATE_BACKEND` the backend is `elasticsearch`, `RealESClient` or, with no key, `InMemoryESClient` |
+| `docs/USAGE.md` section 32 | `store_type` "is the log-surface ES CLIENT CLASS ... never reports your STATE_BACKEND" | names the state store on each backend, the default included, and `es_connected` is the state store's write probe |
+| `docs/TROUBLESHOOTING.md` note | `elasticsearch` gave the client's class | adds that `elasticsearch` is the default when `STATE_BACKEND` is not set (and the `docs/RUNBOOK.md` row the same) |
+
+Section C's **How to confirm** (`es_connected:true`, `store_type:RealESClient`) holds against the
+code. The note right after it said that with `es_store_enabled` on and Elasticsearch unreachable
+the backend falls back to an in-memory store; no code does that (the client is built without
+connecting, and an unreachable cluster leaves `RealESClient` with `es_connected` false), so the
+note now names the three cases that do use the in-memory store and says an unreachable cluster
+does not fall back. `test_every_health_page_says_store_type_names_the_state_store` reads the
+probe's names for both SQL backends, the keyless client and its probe answer, and a keyed
+`RealESClient` whose state ping fails, and holds the four places to them.
+
+**I75, NP-DOCS-V4-2 (`16f8ff59`).** `GET /api/setup/status` answers `es_connected` from
+`state.es.ping()`, and `InMemoryESClient.ping` returns `True`; the same response carries
+`es_connection_role` (`owned_state_and_log_source` with `STATE_BACKEND=elasticsearch`, else
+`log_source_only`) and `es_required_for_state`. The `docs/RUNBOOK.md` row and the
+`docs/TROUBLESHOOTING.md` note add: "With no Elasticsearch key it answers `true` from the in-memory
+stand-in, whose ping always succeeds, so it proves nothing on its own: read `es_connection_role`
+and `es_required_for_state` on the same response for what that connection is for, and use **Test
+connection** for a real check of a log source." The `docs/USAGE.md` setup status example says
+the same in its comment. `test_the_health_pages_say_setup_status_reads_true_without_a_key`
+builds an `AppState` on SQLite with no key, checks the stand-in and the three fields, and holds
+the three places to the clause. No API field changed.
+
+Fail before (each old sentence put back on its own, the rest kept): A1, A3, the section C note and
+the USAGE note each fail the I74 test; the RUNBOOK row, the TROUBLESHOOTING note and the USAGE
+setup status comment each fail the I75 test; all pass when restored.
+
+**I76, NP-DOCS-V4-3 (`556b8580`).** `_READ_VERB` in `test_round21_help_center_docs.py` now also
+reads:
+
+* pull as a verb: "pulls", "pulled" and "pulling" (verbs only), "pull" after "we", "it", "they",
+  "can" or "will", and "pull from". The noun is never read: "a pull source", "the pull
+  connectors", "Pull, read-only key", a diagram's `pull:` label. "Pull in" is left out because
+  "under Pull in Browse connectors" is the noun followed by "in", and "to pull" because "applies
+  to pull sources" is the preposition and the noun.
+* the verb fetch in its forms ("fetch", "fetches", "fetched", "fetching"), never after "a" or
+  "the" (the noun) nor in backticks, and the word boundary keeps `fetch_by_ids` out.
+* "supported" outside backticks (so the `read_support` value `supported` is never read), never
+  after "not", "not yet", "never" or "no longer"; "unsupported" is one word and never matches.
+
+`_NOT_READ` gains the denials of the new verbs ("cannot pull from", "cannot be fetched", "not
+fetched", "not supported"), so a true sentence saying so is not a claim. The verifier's six
+sentences and four more (pulled, we pull, can fetch, were fetched) join the shape test's claims;
+the old guard misses all ten and the new one flags each. The passes gain the verifier's two true
+sentences, the noun forms, a backticked and a denied `supported`, and `fetch` as a noun or
+inside `fetch_by_ids`. Run over the 99 scanned pages the wider guard flags no sentence, so no page
+needed a change and nothing was excluded.
+
+**I77, the provider count (`c8f05e7d`).** `enrichment/providers.BUILTIN_PROVIDERS` registers 38
+classes (36 provider files). `SECURITY.md`'s diagram said "Enrich: 19 providers" and its egress
+paragraph "19 registered providers across 17 files". Both say 38 (the diagram row keeps its
+width, the digits only); the paragraph lists its 19 names as "among them", names the six
+keyless providers on by default (Shodan InternetDB, IPinfo, RDAP, and Round 11's CIRCL
+hashlookup, SANS ISC DShield and Onionoo, where it named three), and says the other four keyless
+ones are off by default and every other provider needs its own key. The I54 registry guard
+(`test_the_compatibility_page_counts_the_built_in_enrichment_providers`) also reads
+`SECURITY.md`: both counts against the registry, the width of the diagram's content rows around
+the count, and the keyless names against the manifests. It fails on the base page at the diagram,
+and at the paragraph once the diagram alone is fixed.
+
+**I77, the manifests (`13641967`).** The OpenSearch description ("Poll a read-only OpenSearch index
+pattern on a durable cursor and run ad-hoc structured searches ...") and the Wazuh one ("Read Wazuh
+alerts from the Wazuh indexer ... on a durable cursor ...") now open "The OpenSearch (Wazuh)
+connector is registered and a source can be saved, but this backend cannot read OpenSearch (the
+Wazuh indexer) yet", which is the card's first sentence on its own, and add that until it can the
+source reads no data and this backend reads Elasticsearch only. Of the other manifest text,
+OpenSearch's index pattern help said "the agent reads (read-only)" and now says it names the
+pattern and cannot be read yet; its time field help said the field "Drives the durable cursor" and
+now names the field's use without a present poll. The setup text and key help already said they
+are not read. `read_support`, `capabilities` and the fields are unchanged.
+`test_unreadable_connector_descriptions_say_what_read_support_says` (in
+`test_round21_kgd_manifests.py`) holds both and fails on the old descriptions. Pins found: no
+backend test pinned the old text; the generated types, the Console map and the knowledge corpus do
+not carry manifest descriptions; the one Console copy was the `ConnectorPicker.keyboard` fixture,
+which now mirrors the new wording (its parenthetical still tests the card's drop). On a seeded
+Demo, Browse connectors shows for OpenSearch the card "The OpenSearch connector is registered and
+a source can be saved, but this backend cannot read OpenSearch yet." beside **Not read by this
+backend yet**, and the detail repeats it before the full description (the detail leads with the
+card sentence for every connector, SRC2 X7); Wazuh reads the same with "the Wazuh indexer". The
+frozen comment in `deploy/docker-compose.agnostic.yml` is untouched.
+
+**Seen and left.** `COMPATIBILITY.md` (its state backend table) says the Elasticsearch backend
+"Falls back to an in-memory store if ES is unreachable", the claim this section removed from
+`docs/TROUBLESHOOTING.md`, and the comment on `Secrets.es_store_enabled` in `config.py` says the
+same; neither file is in this track. `SECURITY.md`'s Round 3 summary ("19 enrichment providers (§7)
+replaced the original 2") records that round's count and stays. In the `SECURITY.md` diagram the
+rows with the third box's top and bottom borders, the row below them and the frame's bottom line are
+one character shorter than the rows around them, as before this track; aligning them rewrites the
+row that holds the em dashes of "UNTRUSTED DATA" and "suite bookkeeping", which the house rules keep
+out of new lines. `docs/USAGE.md` section 32 still counts "39 auto-discovered `routes_*.py` feature
+routers".
+
+**Checks.** The docs, version and connector manifest files (`test_docs_*`, `test_hunt_docs`,
+`test_release_version_guards`, `test_round21_help_center_docs`, `test_rule_versions_store`, the
+five connector files and `test_round21_kgd_manifests`) pass 349 of 349; the 19 test files that
+read a changed page or connector pass 420 of 420; `test_round21_help_center_docs.py` passes 29.
+The Console catalogue tests (the `ConnectorPicker` files, Browse connectors and the key guide
+sections) pass 50 of 50, with `tsc` and `eslint` clean. `check_docs.py` passes (103 public pages),
+`build_app_knowledge.py --check` reports the corpus current (none of these pages feeds it),
+`check_version.py` is consistent, ruff is clean, and the spine diff against `dfbcd6bf` is empty.
+
+**Second round, NP-DOCS-V5-1 to NP-DOCS-V5-4.** The verifier of `b0b75f89` found I74 to I77 fixed
+and four minor new problems; this round fixes each, with a test or a measurement that fails on the
+first round's text and passes now.
+
+**NP-DOCS-V5-1 (`89d89a35`).** The I77 test had been inserted inside
+`test_unreadable_connectors_say_so`, so that test's last assertion, the OpenSearch `docs_url` pin,
+ran at the end of `test_unreadable_connector_descriptions_say_what_read_support_says`. The pin is
+back where `e0dcc478` had it. With the `docs_url` changed in a scratch copy, the pin failed under
+the descriptions test before and fails under `test_unreadable_connectors_say_so` now.
+
+**NP-DOCS-V5-2 (`39130a23`).** `docs/RUNBOOK.md` section 6's **State store unreachable** row said
+data is not durable "while degraded to in-memory", the fallback I74 took out of TROUBLESHOOTING
+section C. No code swaps a store that cannot be reached for the in-memory one, so the row now says
+the store fails its probe: `GET /api/health` reads `status` `degraded` with `state_store_connected`
+`false`, and `GET /api/health/ready` answers `503` `not_ready`, until the store passes its write
+probe again. `test_every_health_page_says_store_type_names_the_state_store` reads the row
+(`_STORE_TYPE_OLD` gains "degraded to in-memory") and calls both endpoints on an Elasticsearch store
+whose state ping fails and on a PostgreSQL store with no engine; it fails on the old row.
+
+**NP-DOCS-V5-3 (`4e92793b`).** The read-claim guard now also reads "pull" after "you", "and", "then"
+or "to", and "pull" before what it takes ("pull its alerts", "pull OpenSearch alerts"), never the
+noun before "sources", "connectors", "group", "requests", "ingestion", "windows" or "receivers"
+("applies to pull sources", "push and pull connectors"), nor after "a" or "the", nor in a "pull log
+source". So "to pull" is no longer left out as the first round said; it is read as the verb unless a
+noun follows. `_NOT_READ` adds "never fetched" (or read, pulled, polled), "only Elasticsearch is
+supported" (not after a hyphen or "not", so "read-only Elasticsearch" stays out) and "Elasticsearch
+is the only". A denial now counts unless the clause that holds it names another source (a source
+type id, such as Splunk or QRadar, or a receiver's display name) and no not-yet connector, and a
+clause opened by "which", "that" or "who" is read with the clause before it, so "OpenSearch is
+supported, unlike Splunk which is not supported" is a claim. The shape test gains eight claims (the
+verifier's four missed pull forms and its "unlike Splunk" sentence among them) and ten true
+sentences (its "never fetched" and "Only Elasticsearch is supported" among them). The guard of
+`b0b75f89` gets 13 of those 18 wrong, the new one none, and the scan still reads 99 pages and flags
+no sentence, so no page needed a change and nothing was excluded.
+
+**NP-DOCS-V5-4.** One prose line of the **Seen and left** paragraph above was 108 characters; the
+paragraph is rewrapped at 100 with no word changed, and section 17 has no prose line over 100.
+
+**Seen and left, second round.** The guard is still a reading of sentences, not a parser: a denial
+in a clause that names another source is read as that source's, so "OpenSearch saves, but like
+syslog it cannot be read yet" is flagged (it fails loudly; it never lets a claim pass), and "Neither
+Splunk nor OpenSearch is read" is flagged as before, having no denial word. No scanned page writes
+either. `COMPATIBILITY.md` and the comment on `Secrets.es_store_enabled` in `config.py` still claim
+the in-memory fallback, outside this track's files.
+
+**Checks, second round.** The docs, version and connector manifest files pass 349 of 349; the 19
+test files that read a changed page or connector pass 420 of 420; the 47 test files that name a
+changed page, OpenSearch, Wazuh or the provider registry, with `test_app_knowledge`, pass 1,499 of
+1,499; `test_round21_help_center_docs.py` passes 29 and `test_round21_kgd_manifests.py` 17. The
+Console catalogue tests pass 50 of 50 (no Console file changed this round). `check_docs.py` passes
+(103 public pages), `build_app_knowledge.py --check` reports the corpus current (1,610 chunks),
+`check_version.py` is consistent, ruff is clean, and the spine diff against `dfbcd6bf` is empty.

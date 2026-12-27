@@ -32,8 +32,8 @@ Watch these fields (`api/routes.py:health`):
 
 | Field | Healthy | If wrong |
 |---|---|---|
-| `es_connected` | `true` | A compatibility alias for `state_store_connected`: whether the selected state backend (`state_backend`) passed its write probe. `false` is **never expected** on a healthy stack, with or without a log source: the state store failed. It says nothing about a log source; test one with **Test connection**. `GET /api/setup/status` has a field of the same name that pings the deployment's own Elasticsearch connection instead, never a saved source. |
-| `store_type` | `PostgresStateStore`, `SQLiteStateStore` or `RealESClient` | The class of the state store: `PostgresStateStore` with `STATE_BACKEND=postgres`, `SQLiteStateStore` with `sqlite`, and with `elasticsearch` the Elasticsearch client, where `InMemoryESClient` means no Elasticsearch key was configured or the client could not be built, so data is **not durable** (see TROUBLESHOOTING §C). |
+| `es_connected` | `true` | A compatibility alias for `state_store_connected`: whether the selected state backend (`state_backend`) passed its write probe. `false` is **never expected** on a healthy stack, with or without a log source: the state store failed. It says nothing about a log source; test one with **Test connection**. `GET /api/setup/status` has a field of the same name that pings the deployment's own Elasticsearch connection instead, never a saved source. With no Elasticsearch key it answers `true` from the in-memory stand-in, whose ping always succeeds, so it proves nothing on its own: read `es_connection_role` and `es_required_for_state` on the same response for what that connection is for, and use **Test connection** for a real check of a log source. |
+| `store_type` | `PostgresStateStore`, `SQLiteStateStore` or `RealESClient` | The class of the state store: `PostgresStateStore` with `STATE_BACKEND=postgres`, `SQLiteStateStore` with `sqlite`, and with `elasticsearch` (the default when `STATE_BACKEND` is not set) the Elasticsearch client, where `InMemoryESClient` means no Elasticsearch key was configured or the client could not be built, so data is **not durable** (see TROUBLESHOOTING §C). |
 | `setup_complete` | `true` | Wizard not finished; polling/receivers have not started. |
 | `version` | matches the deployed release | Stale container. |
 
@@ -336,7 +336,7 @@ none — plan a migration on an estate with a long archived-precedent tail accor
 | **Bad / suspect verdicts** | Verdicts are **advisory** — no auto-action on TRUE_POSITIVE. Re-investigate the case. | Check the agent **trace** (`GET /api/cases/{id}/trace`); tune `risk_weights`/`escalation_confidence`/suppression; reopen a wrongly auto-closed FP within its objection window. |
 | **Cursor stuck / no new cases** | Confirm scope + `polling_enabled` + kill switch off; `POST /api/poll`. | On ES, inspect/restore the cursor doc; on SQL, the cursor row. See TROUBLESHOOTING "No cases appear". |
 | **LLM/enrichment degraded** | Rising `outcome=error` in usage (§1.2). | Investigations fail safe to NEEDS_HUMAN (never dropped); restore provider egress / rotate keys (§4.1). |
-| **State store unreachable** | Backend can't reach Postgres/ES/SQLite. | Check `STATE_DB_URL`/creds/cert; see TROUBLESHOOTING §A/§C. Data is not durable while degraded to in-memory. |
+| **State store unreachable** | Backend can't reach Postgres/ES/SQLite. | Check `STATE_DB_URL`/creds/cert; see TROUBLESHOOTING §A/§C. The backend does not fall back to an in-memory store: `GET /api/health` reads `status` `degraded` with `state_store_connected` `false`, and `GET /api/health/ready` answers `503` `not_ready`, until the store passes its write probe again. |
 | **A receiver won't start** | `docker logs tlsoc-backend` for `Could not start receiver`. | Install the optional dep (TROUBLESHOOTING §F), publish the port (§G), fix config, restart. |
 
 Cross-reference: [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md) for the full

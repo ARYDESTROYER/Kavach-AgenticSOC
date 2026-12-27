@@ -47,11 +47,13 @@ class WazuhConnector(ElasticConnector):
             source_type=cls.source_type,
             display_name="Wazuh",
             category="siem",
+            # Ruling I77: the description says what ``read_support`` says.
             description=(
-                "Read Wazuh alerts from the Wazuh indexer (an OpenSearch cluster, "
-                "wazuh-alerts-4.x-*) on a durable cursor. Use a read-only role "
-                "scoped to the alert indices; the upstream Wazuh pipeline is never "
-                "modified."
+                "The Wazuh connector is registered and a source can be saved, but this "
+                "backend cannot read the Wazuh indexer (an OpenSearch cluster holding "
+                "wazuh-alerts-4.x-*) yet. Until it can, the source reads no data; this "
+                "backend reads Elasticsearch only, and the upstream Wazuh pipeline is "
+                "never modified."
             ),
             ingest_modes=[IngestMode.PULL],
             query_language="lucene",
