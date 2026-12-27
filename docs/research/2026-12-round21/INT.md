@@ -9189,7 +9189,8 @@ run locally, the I92 records, what is left and the review of those records (sect
 2026-12-27 from 17:22 UTC. Section 22.9 records rulings I94 to I96, on what those checks found, and
 the I96 records, section 22.10 the review of those records, section 22.11 rulings I97 to I99, on
 what the I94 to I96 checks found, and the I99 records, section 22.12 the review of those records,
-and section 22.13 rulings I100 and I101, on what the I97 to I99 checks found, and the I101 records.
+section 22.13 rulings I100 and I101, on what the I97 to I99 checks found, and the I101 records,
+and section 22.14 the review of those records.
 
 ### 22.1 What I87 to I93 decided
 
@@ -10542,7 +10543,7 @@ adversarial verifiers checked the head `94d5ef27` read only, one for the source 
 for the documentation side (the public pages and records I100 touched). I101 sends the records here.
 This subsection records the rulings, the commits, the verifiers' verdicts, new problems and checks,
 the entry chunk, what ran here, the I101 records and what is left. It ran on 2026-12-27 from 21:48
-UTC.
+UTC. Section 22.14 records the review of the I101 records.
 
 **What I100 and I101 decided.**
 
@@ -10896,11 +10897,11 @@ identity and both trailer lines after a blank line, and the spine diff against `
   residual under I88, the Enabled switch during a bulk save of its row, the record of the viewer's
   own saves living only while the list is open, and the wizard's list read that lands after the Add
   flow's save); NP-SRC-P10-V1-2 with NP-DOCS-V12-2 folded in; NP-REC-I99-1, still open on the
-  NP-SRC-P13-V1-1 path; the other lines sections 22.11 and 22.12 list (NP-SRC-P12-V1-2,
-  NP-SRC-P11-V1-2, the documentation left after I98, NP-DOCS-V11-2, NP-DOCS-V9-1 to NP-DOCS-V9-3,
-  NP-DOCS-V10-2 with NP-DOCS-V11-3, NP-CODE-V10-1, NP-REC-V10-1, NP-REC-I92-3, NP-REC-I96-1,
-  NP-REC-I96-2, NP-REC-I99-2 and NP-REC-I99-3); the holders I85 accepts, a watch item; and the CI
-  timing items left after I66 to I69.
+  NP-SRC-P13-V1-1 path, with NP-REC-I101-1 folded in (section 22.14); the other lines sections 22.11
+  and 22.12 list (NP-SRC-P12-V1-2, NP-SRC-P11-V1-2, the documentation left after I98, NP-DOCS-V11-2,
+  NP-DOCS-V9-1 to NP-DOCS-V9-3, NP-DOCS-V10-2 with NP-DOCS-V11-3, NP-CODE-V10-1, NP-REC-V10-1,
+  NP-REC-I92-3, NP-REC-I96-1, NP-REC-I96-2, NP-REC-I99-2 and NP-REC-I99-3); the holders I85 accepts,
+  a watch item; and the CI timing items left after I66 to I69.
 * **The two open questions.** The G1 question for the user: whether gate G1 should leave out a
   must-not pick that Rules makes too (SIGNOFF W19); until it is answered, Rules stays the only
   method that can be chosen. And whether the 0.2.1 records are re-dated again: they name 2026-12-23
@@ -10912,3 +10913,67 @@ identity and both trailer lines after a blank line, and the spine diff against `
 
 Rules stays the only method that can be chosen until the G1 question is answered, and no record says
 otherwise.
+
+### 22.14 The I101 records review
+
+A records verifier read the I101 records on `fe686551` (the ten records commits `d2807975` to
+`fe686551` on top of `94d5ef27`, each with one parent), read only, against the code, the tests, the
+two I100 verifiers' text and the GitHub API. It read every record diff and word-diffed the rewraps;
+counted the list items before and after, rendered them with the Help Center's Markdown extensions
+and checked the 0.2.2 page in a Help Center 0.2 it built (44 items), so no list item was folded into
+another; checked the figures (the ENTRY-LEDGER sums, the 13,081 strict run, CI on `75c290fe`, the
+knowledge chunks changed and the commit ranges on the 0.2.2 page); found the two verifiers' Journal
+entries byte-identical and in order and the blockquotes of section 22.13 equal to the verifiers'
+reasoning; found NP-SRC-P12-V1-1 and NP-DOCS-V11-1 marked settled wherever the records give current
+status and the roadmap-class NP-DOCS-V12-2 in the NP-SRC-P10-V1-2 line; and found no record that
+says a held-back selection method can be chosen or that a page reload or an ended session keeps the
+flag. It read the writer's choice not to settle the NP-REC-I99-1 line, against I101's instruction,
+as right, since that line's clause is still untrue on the NP-SRC-P13-V1-1 path (section 22.13, "Said
+as built, not as ruled"). On the head it built the Console stamped (3,908 modules, 286 chunks, four
+preloads, entry chunk 310,701 B, first-paint 43 of 43 with `REQUIRE_DIST_BUILD=1`) and ran
+`npm run test:strict` once with the build in place (1,091 files, 13,081 passed and 1 skipped,
+nothing on stderr, exit 0); the 34 record and docs test files gave 1,029 passed and 7 skipped;
+`check_docs` (103 pages), the knowledge check (1,615 chunks), `check_version` with and without the
+testing channel, the release notes check and the ruff fatal set pass; the dash, spine, identity and
+trailer checks are clean. Its verdict: the I101 records are complete and true, and I100 stays partly
+met with NP-SRC-P13-V1-1 open for the orchestrator. It found nothing to fix under I93 and reported
+one record nit, classed roadmap; this step checked the claim against its source before changing
+anything, agrees with the class (it states nothing false about the product, it is not on a public
+page and it does not touch security), and changed no record but ROADMAP section M, this subsection,
+the pointers to it in the opening paragraphs of section 22 and section 22.13 and in section 22.13's
+"What is left", and the Journal.
+
+| Id | I93 class | Record | Outcome |
+|---|---|---|---|
+| NP-REC-I101-1 | roadmap | `ROADMAP.md` section M, the NP-REC-I99-1 line | **Not fixed; folded into the NP-REC-I99-1 line.** The claim holds: at `fe686551` the line's header says it "points to NP-SRC-P12-V1-1, open in the next line", and its body still says, in the present tense, that the notice's Try again "still finishes the wizard during a save (`onRetry={finish}` in `webui/src/soc/pages/Wizard.tsx`, with no disabled state)"; the line for the source saves left after I97 reads `- ☐` at `94d5ef27` and `- ☑` since `2435421e`, which ticked it under I100, and `Wizard.tsx` now passes `retryDisabled={leaveBusy}` beside `onRetry={finish}`, with `leaveBusy` true while `primaryBusyId` is set; the sentence the I101 records appended calls only the parenthetical out of date. Read whole, that sentence says that since I100 Try again is disabled during a save and names NP-SRC-P13-V1-1, so no reader is misled about the product, ROADMAP is not a public page, and the line is open and already plans its own rewording, so it is record wording about which ROADMAP line holds an id. The line now records NP-REC-I101-1 and asks the same next pass of section M to say that NP-SRC-P12-V1-1 was settled by I100, to point to the line for the source saves left after I100 (NP-SRC-P13-V1-1), to put the "still finishes" reason in the past tense or drop it, and to keep the scoped clause the line proposes; the ROADMAP's checkbox lines stay 279, since no line was added (`4310cd20`) |
+
+**Found by this step.** Nothing new. The commits of this review come after `94d5ef27` and are not
+named on the 0.2.2 page, whose Pending bullet calls the later commits "the I101 records after
+`94d5ef27`"; the NP-REC-I92-3 line of ROADMAP section M already stays open, in that shape, for the
+commits of any review of those records (section 22.13), so this is not a new problem and the line is
+unchanged.
+
+**Read from the GitHub API, read only.** Pull request 167 is open and not merged, from
+`claude/round21` into `Testing`, with `75c290fe` as its head; of that commit's 25 check runs, 23
+succeeded and 2 were skipped, and `CI passed` completed with success at 17:49 UTC. `v0.2.0` is the
+only `v0.2` tag, so no `v0.2.1` tag exists. This step pushes nothing.
+
+**Regeneration and checks.** None of the files this step changed is in the Help Center: `ROADMAP.md`
+and `Journal.md` sit outside `docs/`, and `mkdocs.yml` leaves `research/` out with `exclude_docs`,
+so the knowledge corpus was not regenerated and the knowledge check reads current. Checks on this
+step's tree: the 34 record and docs test files gave 1,029 passed and 7 skipped; `check_docs` (103
+pages), `build_app_knowledge --check` (current, 1,615 chunks, the five breadcrumb warnings),
+`check_version` (with and without the testing channel; app 0.2.2, docs 0.2) and
+`build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`) pass; the ruff fatal
+set is clean. The dash check over the diff from `fe686551` and over this step's commit messages
+prints nothing, a search of the diff for local paths, addresses, email addresses and model
+identifiers finds none, every commit of this step carries the Claude identity and both trailer lines
+after a blank line, and the spine diff against `dfbcd6bf` is empty. The ROADMAP's checkbox lines
+(`- ☐` or `- ☑` at the start of a line) stay 279, and this subsection adds no list item to `INT.md`
+(620 by the pattern of section 22.13). The records verifier's Journal entry (22:58Z) is in
+`Journal.md` as given, followed by this step's own entry.
+
+**What is left.** Section 22.13's items stand: NP-SRC-P13-V1-1, found as NP-DOCS-V12-1 too, for the
+orchestrator; the ROADMAP section M lines, with NP-REC-I101-1 now folded into the NP-REC-I99-1 line;
+the two open questions; and the push, which this step does not do. Rules stays the only method that
+can be chosen until the G1 question is answered.
