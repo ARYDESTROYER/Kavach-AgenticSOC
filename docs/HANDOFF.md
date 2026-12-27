@@ -45,17 +45,17 @@
   G10), and the four PLAN questions, each built on its recommended default. **Settled by rulings I87
   to I93** (INT.md section 22; I93 makes it the last follow-up batch of Round 21): I87 and I88 keep
   the I79 release point and the I80 fallback as built (a plugin receiver whose manifest lists no
-  ingest modes, stored with ingest mode pull, stays a recorded residual), I89 turns every row's Make
-  primary off in the setup wizard while one saves (NP-SRC-P9-V2-1), I90 has `DEPLOY.md` section 3.1
-  count the 38 enrichment providers (NP-DOCS-V7-2) and I91 adds two more limits of the read-claim
-  guard to `FIX/AS-BUILT.md` section 18 (NP-DOCS-V8-1). **Open for the orchestrator** (classed fix
-  under I93): NP-SRC-P10-V1-1 (the verifier read I89 as partly done: a viewer who leaves the
-  wizard's Data sources step and comes back while a Make primary saves finds the controls on again,
-  so a second click there is refused as a stale save, and three Help Center pages say one at a time)
-  and NP-DOCS-V9-4 (`docs/ENVIRONMENT.md` section 2.3 says "the 17-provider enrichment SPI"); the
-  residuals and the I93 roadmap lines are in ROADMAP section M; the holders I73 left are accepted
-  for 0.2.2 under I85 and kept as a watch item, and the load envelope stays a test infrastructure
-  item (I53).
+  ingest modes, stored with ingest mode pull, stays a recorded residual), I89, in part, turns every
+  row's Make primary off in the setup wizard while one saves (NP-SRC-P9-V2-1), I90 has `DEPLOY.md`
+  section 3.1 count the 38 enrichment providers (NP-DOCS-V7-2) and I91 adds two more limits of the
+  read-claim guard to `FIX/AS-BUILT.md` section 18 (NP-DOCS-V8-1). **Open for the orchestrator**
+  (classed fix under I93): NP-SRC-P10-V1-1 (the verifier read I89 as partly done: a viewer who
+  leaves the wizard's Data sources step and comes back while a Make primary saves finds the controls
+  on again, so a second click there is refused as a stale save, and three Help Center pages say one
+  at a time) and NP-DOCS-V9-4 (`docs/ENVIRONMENT.md` section 2.3 says "the 17-provider enrichment
+  SPI"); the residuals and the I93 roadmap lines are in ROADMAP section M; the holders I73 left are
+  accepted for 0.2.2 under I85 and kept as a watch item, and the load envelope stays a test
+  infrastructure item (I53).
   **How to run what is new:** `DEMO_MODE=seeded ./scripts/run-demo.sh`, then Settings → Integrations
   → Runbooks for How a runbook is chosen and Compare methods, a case's Response tab for Why this
   runbook, Sources → Browse connectors (also in Demo Mode) for presets and key guides, and the Help
