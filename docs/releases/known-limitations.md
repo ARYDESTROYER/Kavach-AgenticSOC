@@ -342,6 +342,17 @@ compatibility names.
 **Required change:** none; save the abuse.ch key in `.env` (`TLSOC_ABUSECH_AUTH_KEY`) to keep it
 across restarts.
 
+### The frozen Compose file still names OpenSearch and Wazuh as pull sources
+
+A comment near the top of `deploy/docker-compose.agnostic.yml` still says "Pull sources today:
+Elasticsearch / OpenSearch / Wazuh", while this backend reads Elasticsearch only (see [OpenSearch
+and the Wazuh indexer cannot be read yet](#opensearch-and-the-wazuh-indexer-cannot-be-read-yet)).
+Updater protocol 1 freezes that file's bytes (`deploy/update-base-v1.sha256`), so the comment
+stays until the next updater base protocol, as does the file's comment on the abuse.ch lookups.
+
+**Required change:** none; the connector catalogue, the connection form and `GET /api/connectors`
+say which connectors this backend reads.
+
 ### Starting a runbook in trial
 
 Start runbook starts a runbook's published version and says which version is in trial; the trial
