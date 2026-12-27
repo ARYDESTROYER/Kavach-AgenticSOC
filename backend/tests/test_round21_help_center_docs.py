@@ -26,6 +26,8 @@ falls behind the code fails here rather than in front of an operator:
 * NP-DOCS-V1-2 and NP-DOCS-V1-3 (rulings I54 and I59): the root guides and the documentation
   pages say only what the pull connector manifests say (OpenSearch and the Wazuh indexer are
   registered and not read yet), and the compatibility page counts the enrichment providers.
+  NP-DOCS-V4-3 (ruling I76): the read-claim guard also reads pull and pulled as verbs, the verb
+  fetch in its forms and supported outside backticks.
 * NP-DOCS-V2-3 (ruling I62): the README's admission gates say what event routing does by
   default, and its Console stage says both chats share one chat engine.
 """
@@ -517,19 +519,30 @@ _NUMBER_WORDS = {word: number for number, word in _COUNT_WORDS.items()}
 #: ingested from, consumed, searched, queried or browsed (the verbs, never the nouns "search" and
 #: "query"), matched natively, paged through by offset, wired at boot, its search runs in the
 #: source itself, its counts cover every matching event, it lists its events, or it works out of
-#: the box.
+#: the box. Ruling I76 (NP-DOCS-V4-3) adds pull as a verb: "pulls", "pulled" and "pulling" are
+#: verbs only, and "pull" is one after "we", "it", "they", "can" or "will" or before "from",
+#: never the noun of "a pull source", "the pull connectors", "Pull, read-only key", a diagram's
+#: "pull:" label or "under Pull in Browse connectors" ("pull in" is left out for that reason);
+#: the verb fetch in its forms, never the noun after "a" or "the" nor the `fetch_by_ids`
+#: identifier; and "supported", never in backticks (the `read_support` value) and never after
+#: "not", "not yet", "never" or "no longer" ("unsupported" is one word, so never matched).
 _READ_VERB = re.compile(
     r"(?<!`)\b(?:can (?:also )?read|reads?|reading)\b(?![- ](?:only|path|access|support)\b|`)"
     r"|\bpoll(?:s|ed|ing)?\b|\bingests? from\b|\bconsumes?\b|\bnatively\b"
     r"|\bsearch(?:es|ed)\b|\bquer(?:ies|ied|ying)\b(?! (?:block|DSL|language)s?\b)"
     r"|\bbrows(?:es|ed|ing)\b|\b(?:we|it|they|can|to|will) (?:search|query|browse)\b"
+    r"|\bpull(?:s|ed|ing)\b|\b(?:we|it|they|can|will) pull\b|\bpull from\b"
+    r"|(?<!`)(?<!a )(?<!the )\bfetch(?:es|ed|ing)?\b(?!`)"
+    r"|(?<!`)(?<!not )(?<!not yet )(?<!never )(?<!longer )\bsupported\b(?!`)"
     r"|\boffset (?:paging|fallback)\b|\bwired at boot\b|\bruns in the source itself\b"
     r"|\bcover every matching\b|\blists? events\b|\bworks? out of the box\b",
     re.IGNORECASE,
 )
-#: How the pages say a connector is not read ("only" never the one in "read-only").
+#: How the pages say a connector is not read ("only" never the one in "read-only"), with the
+#: denials of the verbs ruling I76 adds ("cannot pull from", "not fetched", "not supported").
 _NOT_READ = re.compile(
-    r"\bnot (?:yet )?read(?:able)?\b|\bcannot (?:be )?read\b|\breads Elasticsearch\b[^.;]*(?<!-)\bonly\b",
+    r"\bnot (?:yet )?read(?:able)?\b|\bcannot (?:be )?read\b|\breads Elasticsearch\b[^.;]*(?<!-)\bonly\b"
+    r"|\bcannot (?:be )?(?:pull|fetch)(?:ed)?\b|\bnot (?:yet )?(?:pulled|fetched|supported)\b",
     re.IGNORECASE,
 )
 #: A not-yet name that also names something else: the Demo's Wazuh Manager source and Wazuh
@@ -724,7 +737,11 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
     the box, a "pull sources:" list, the connectors "built", the sources a limitation is "other
     than", and names and verb in neighbouring sentences of one paragraph), and passes the
     sentences that say a connector is registered but not read, the nouns "search" and "query",
-    and "Wazuh" or "OpenSearch" naming something other than the connector."""
+    and "Wazuh" or "OpenSearch" naming something other than the connector. NP-DOCS-V4-3 (ruling
+    I76) adds the verbs it still missed: "pulls", "pulled" and "pull from", "fetches" and its
+    other forms, and "supported" outside backticks, with the verifier's six sentences; and it
+    passes the noun "pull" (a pull source, the Pull group), the backticked `supported`, a denied
+    one ("not supported", "unsupported") and "fetch" as a noun or inside `fetch_by_ids`."""
     fence = "```"
     for claim in (
         "Three pull connectors read your SIEM or log store with a read-only, scoped key.",
@@ -773,6 +790,18 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
         "**Built (3):** Elasticsearch, OpenSearch, Wazuh (its indexer reuses the OpenSearch connector).",
         "- **Built, all 3 pull connectors:** `elasticsearch`, `opensearch`, `wazuh`, plus the Demo connector.",
         "### Sources other than Elasticsearch, OpenSearch and Wazuh match an entity in their newest events",
+        # NP-DOCS-V4-3 (ruling I76): pull and pulled as verbs, the verb fetch in its forms and
+        # supported outside backticks, which the guard read as no claim at all.
+        "Agentic SOC pulls alerts from OpenSearch and the Wazuh indexer.",
+        "Agentic SOC fetches events from OpenSearch and Wazuh indexer sources.",
+        "OpenSearch and the Wazuh indexer are supported pull sources.",
+        "OpenSearch and Wazuh are fully supported.",
+        "Pull from Elasticsearch, OpenSearch or the Wazuh indexer.",
+        "| OpenSearch | Pull | Supported |",
+        "Alerts are pulled from OpenSearch on a durable cursor.",
+        "We pull events from the Wazuh indexer every minute.",
+        "Agentic SOC can fetch alerts from an OpenSearch cluster.",
+        "Events were fetched from the Wazuh indexer and correlated.",
     ):
         assert _read_claims(claim) == [claim], claim
     diagram = "        log source \u2500\u2500 pull: https://<your-cluster>:9200 (read-only ES_API_KEY)  [Elastic/OpenSearch/Wazuh]"
@@ -851,6 +880,22 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
         "The source credential should have only read and index-metadata access. Never supply an "
         "OpenSearch administrator, or a Wazuh administrator. The guide names the patterns the source reads.",
         "Set the ladder maximum: 16 for Wazuh rule levels. On a pull source the maximum is read each poll.",
+        # NP-DOCS-V4-3 (ruling I76): the true sentences, the noun "pull" (a pull source, a pull
+        # connector, the Pull group), supported in backticks or denied, and fetch as a noun or
+        # inside an identifier.
+        "OpenSearch and Wazuh are registered pull connectors this backend cannot read yet.",
+        "Elasticsearch is the only pull source this backend reads.",
+        "An OpenSearch pull connector is registered beside the Elasticsearch one.",
+        "The OpenSearch and Wazuh indexer cards sit under Pull in Browse connectors.",
+        "| OpenSearch | `opensearch` | Pull | Registered |",
+        "OpenSearch and Wazuh indexer pull sources carry `read_support` `not_yet`, never `supported`.",
+        "OpenSearch and Wazuh indexer sources are not supported yet.",
+        "OpenSearch and Wazuh indexer sources are unsupported in this version.",
+        "The OpenSearch manifest names `fetch_by_ids` among its capabilities.",
+        "A fetch from an OpenSearch source is never sent.",
+        "This backend cannot pull from OpenSearch or the Wazuh indexer yet.",
+        "OpenSearch and Wazuh indexer events are not fetched yet.",
+        "The same field mapping applies to pull sources such as OpenSearch and the Wazuh indexer.",
     ):
         assert _read_claims(fine) == [], fine
 
