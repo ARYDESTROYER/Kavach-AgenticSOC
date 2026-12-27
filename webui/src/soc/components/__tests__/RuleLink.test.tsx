@@ -122,7 +122,9 @@ describe('RuleLink', () => {
     wrap(<RuleLink rule="ssh_bruteforce" origin="CASE-000214" window={{ from: 'now-7d', to: 'now' }} />);
     const link = screen.getByRole('button', { name: 'Open rule ssh_bruteforce' });
     await user.click(link);
-    const dialog = await screen.findByRole('dialog');
+    // I57: the sheet is a lazy component that draws outside act when this case runs first;
+    // Escape below waits until it is the top layer.
+    const dialog = await layerReady(await screen.findByRole('dialog'));
     expect(within(dialog).getByRole('heading', { name: 'ssh_bruteforce' })).toBeInTheDocument();
     expect(dialog).toHaveAccessibleDescription('From CASE-000214');
     await waitFor(() => expect(summaryMock).toHaveBeenCalledWith({ rule: 'ssh_bruteforce', window: 'now-7d' }, expect.any(AbortSignal)));
@@ -227,7 +229,8 @@ describe('a shared host (RuleSheetHost)', () => {
       </Page>,
     );
     await user.click(screen.getByRole('button', { name: 'Open rule rule-b' }));
-    const dialog = await screen.findByRole('dialog');
+    // I57: as above, Escape below waits until the lazy sheet is the top layer, not on the timer.
+    const dialog = await layerReady(await screen.findByRole('dialog'));
     // A refresh: rule-b leaves the list.
     rerender(
       <Page>
