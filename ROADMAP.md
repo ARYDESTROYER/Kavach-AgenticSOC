@@ -994,16 +994,30 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   (NP-SRC-V1-1); the list patches its own saves and Make primary reads the row by id; the refusal
   path is a lazy chunk and the entry reads 310,493 B, inside I51's 160 B (`INT.md` section 18).
   The known limitation "A revision does not cover a source demoted or deleted elsewhere" is gone.
-- ☐ **Source revisions left after I47 to I51, for a ruling** (`INT.md` section 18.10,
-  `SRC/AS-BUILT.md` "I47 to I51"): a Make primary confirmed while that row's own switch save is
-  still in flight is built on the old revision, so the second of the viewer's two saves is refused
-  and the toast blames someone else, with nothing overwritten (NP-SRC-V2-1, minor; hold the confirm
-  while the row is busy, as the switch is); an applied threshold tuning change writes a feed's
-  `severity_floor` and keeps the source's revision, so a stale list or page save writes the old
-  floor back (a fresh `updated_at` in that write would close it); `PUT /api/settings` stamps no
-  revision on the sources it writes (Round 19 behaviour); and the setup wizard's own Add a source
-  flow does not take `demoted` (practically unreachable, since it makes a source primary only when
-  the list is empty).
+- ☑ **Source revisions left after I47 to I51** (`INT.md` section 18.10, `SRC/AS-BUILT.md` "I47
+  to I51"): a Make primary confirmed while that row's own switch save is still in flight is built
+  on the old revision, so the second of the viewer's two saves is refused and the toast blames
+  someone else, with nothing overwritten (NP-SRC-V2-1, minor); an applied threshold tuning change
+  writes a feed's `severity_floor` and keeps the source's revision, so a stale list or page save
+  writes the old floor back; `PUT /api/settings` stamps no revision on the sources it writes (Round
+  19 behaviour); and the setup wizard's own Add a source flow does not take `demoted` (practically
+  unreachable, since it makes a source primary only when the list is empty). DONE under SIGNOFF
+  I56 and I63 to I65: the row menu's Make primary is held while the row saves and a confirmation
+  waits for the row's save in flight, every list save, a bulk action's among them, is built on the
+  viewer's own earlier saves (NP-SRC-P7-V1-1); the tuner's floor writer and its rollback give the
+  source a fresh `updated_at`; `PUT /api/settings` gives a fresh `updated_at` to each source whose
+  content it changes and keeps an unchanged source's stored one; and the wizard's Add flow takes
+  `demoted`, defensively (`INT.md` section 19, `SRC/AS-BUILT.md` "I56 and I63 to I65").
+- ☐ **Source revisions left after I56 to I65, for a ruling** (`INT.md` section 19.10,
+  `SRC/AS-BUILT.md`): Make primary on one row waits only for that row's own save, not for a save
+  of the primary source it demotes, so when that earlier save reaches the server after the Make
+  primary it is refused with a notice that blames another change, with nothing overwritten
+  (NP-SRC-P7-V2-1, minor, predates the round; wait for all of the list's saves in flight, as a bulk
+  action now does); the list's Enabled switch confirmed while a bulk action's save of that row is
+  in flight is refused, never written over; the record of the viewer's own saves lives only while
+  the list is open; and in the wizard a list read that started before the Add flow's save and lands
+  after it puts a demoted row back at its old revision, so an Edit opened then is refused, never
+  written over (not reachable through the real Add flow).
 
 Interface and tours (UIL, UIG1, UIG2, TOUR):
 
@@ -1019,6 +1033,12 @@ Interface and tours (UIL, UIG1, UIG2, TOUR):
   viewer's zone; page-scoped actions in the command palette; the board view's menu in the `menu`
   slot; the Cases table's 8 px of sideways scroll at 1440 px with the navigation docked and bulk
   actions.
+- ☐ **Three product edges seen while fixing Console tests** (`FIX/AS-BUILT.md` section 14,
+  outside the I57 track): a title prefix change that comes before the title composer has written
+  the title does not wait for a borrowed title; Case Manager chat forgets a failed chips read at
+  once, so on the lazy chat's first, cold draw the chips endpoint is read twice; and the shell's
+  Ctrl+K window listener knows whether the palette is open only once an effect replaces it, so a
+  press between a close and that effect closes the palette instead of opening it.
 - ☐ **Accessibility readings that predate Round 21** (SIGNOFF I14, I27): the Explain hover line
   sits outside the page's landmarks (axe's best-practice `region` rule), and an open save-failure
   alert's `AlertTitle` is an `h5` (`heading-order`); give the hover card's content a landmark or
@@ -1068,15 +1088,40 @@ Quality lanes and open test items:
   drill-down's cases of about 0.6 s still fail; no CI runner or strict run has come near it. No
   suite-wide change to Testing Library's query error, which would drop the page print from every
   failed query.
-- ☐ **Open test items left after I52, for a ruling** (`INT.md` section 18.10): three Escape cases
-  of the I52 shape pass only in file order, two in `round12-message` ("retries a failed lookup"
-  and "quotes the clarified question") and one in `RuleLink.hosts` ("keeps a letter typed in the
-  rule sheet"; NP-POLISH-V2-1, wrap each find in `layerReady`); `CaseDetail.requested-tab` line
-  627 reads the "Loading the trace" status without waiting (NP-POLISH-V2-2); the Demo source test
-  pins C21 (Latency) to pass, which warns when a call takes more than 2 s of real time, so it can
-  fail under load (NP-DOCS-V2-2, `test_source_test_route.py`); and `Settings.demoSelection`'s
-  first one second wait timed out in 2 of 4 strict runs of an interrupted polish attempt under
-  heavy load and has passed in every strict run since.
+- ☑ **Open test items left after I52** (`INT.md` section 18.10): three Escape cases of the I52
+  shape passed only in file order, two in `round12-message` and one in `RuleLink.hosts`
+  (NP-POLISH-V2-1); `CaseDetail.requested-tab` read the "Loading the trace" status without waiting
+  (NP-POLISH-V2-2); the Demo source test pins C21 (Latency) to pass (NP-DOCS-V2-2); and
+  `Settings.demoSelection`'s first one second wait timed out under heavy load. DONE under SIGNOFF
+  I57, I58 and I61: the named cases wait with `layerReady` or for what they read, and a sweep run
+  with each case alone and with the files shuffled, under a late layer model and a scheduler model,
+  fixed about forty cases in its first round and eight in its second (`FIX/AS-BUILT.md` section
+  14); `Settings.demoSelection` renders inside an async act and reads at once; and the C21 pin
+  holds under load because the autouse fixture of `6a1f7bc7` sets the slow call bound to 30 s,
+  proved under load harnesses with no pin loosened (`FIX/AS-BUILT.md` section 15, `INT.md`
+  section 19).
+- ☐ **What the I57 sweep could not cover** (`FIX/AS-BUILT.md` section 14): a state read inside a
+  helper in another file, or a wait the static pass does not recognise, is covered only by the
+  whole suite's shuffled runs under the two models, and more seeds may still find order faults;
+  the cases left as load or as a model's own (`CaseManager` paging, `HuntsPage.states`,
+  `Tuning.render`, and the late layer model's `Wizard.round14` and `chart-resize.round14`
+  artefacts) and the `Sources.save-window` case that timed out under loads of 11 to 25 and passes
+  alone sit with the load envelope above.
+- ☐ **Product leaks found by the CI timing work, for a ruling** (`FIX/AS-BUILT.md` sections 13.4
+  and 13.5, `INT.md` section 19.10): the four KV store registries (`chat_feedback`,
+  `chat_starters`, `hunts` and `source_tests`) hold every store they are given for the life of the
+  process, each Demo stack's among them, because each value holds its key (NP-BTIMING-V1-2; hold
+  the KV weakly, or key the registry by id with a `weakref.finalize`, with a test that a dropped KV
+  leaves it); `source_read_limiter.LIMITER` holds the last app that configured it, one at a time;
+  and `demo_hunts` keeps the Demo its reports were computed on until another Demo computes its own.
+  The suite releases the registries and the Demo hunt tasks at each file's end, so its heap no
+  longer grows with them; the heap growth by 7,500 tests and the setup collection cost are traced
+  and measured in section 13.4.
+- ☐ **CI timing left after I66 to I69** (`FIX/AS-BUILT.md` section 13.3):
+  `test_round19_rag_case_labels.py::test_demo_mode_reads_the_demo_case_store` turns the Demo on
+  inside the test, after the freeze, so under the pause plugin's strictest model, three forced
+  collections of its own heap, its 0.3 s read is still cut; the jobs runner's 0.5 s idle wait is
+  not swept, since a pause there only makes it look again.
 - ☑ **Copied verifier problems** (`INT.md` sections 3 and 17.9), each a sentence in the
   documentation or a check's message: `docs/sources/pull.md` said the check's total matches the
   source page's held-back count, which differs on a data stream two feeds read (V-INGEST-4); C8's
@@ -1087,13 +1132,26 @@ Quality lanes and open test items:
   pin; the README's first stage and the compatibility page's enrichment count were corrected on the
   way (NP-DOCS-V1-2 in part, NP-DOCS-V1-3; `INT.md` sections 3 and 18). V-CON-2 is the key guide
   regions line above.
-- ☐ **Documentation left after I54, for a ruling** (`INT.md` section 18.10): `DEPLOY.md` (line 64
-  and section 3.5), `docs/concepts/architecture.md` (stage 1) and `docs/ENVIRONMENT.md` (the pull
-  sources line) still say OpenSearch and the Wazuh indexer are read (the rest of NP-DOCS-V1-2; the
-  manifest guard reads only the README and the compatibility page); `INSTALL.md` Path D checks out
-  `v0.2.1` while its Console excerpt defaults `TLSOC_VERSION` to 0.2.2 (NP-DOCS-V2-1); and README
-  stage 5 says event clusters go on at risk 70 or more by default, which the Round 19 signal mode
-  superseded for feeds declared as Events (NP-DOCS-V2-3).
+- ☑ **Documentation left after I54** (`INT.md` section 18.10): `DEPLOY.md`, the architecture
+  concept page and `docs/ENVIRONMENT.md` still said OpenSearch and the Wazuh indexer are read (the
+  rest of NP-DOCS-V1-2); `INSTALL.md` Path D checked out `v0.2.1` beside a 0.2.2 excerpt
+  (NP-DOCS-V2-1); and README stage 5 gave the risk 70 gate as the default (NP-DOCS-V2-3). DONE
+  under SIGNOFF I59, I60 and I62: 20 sentences on 12 pages and, in the second round,
+  `docs/INGESTION.md`, `docs/sources/pull.md`, `SECURITY.md`'s diagram and a 0.2.1 limitation
+  heading say only Elasticsearch is read, with a read-claim guard over 99 pages; Path D says to
+  keep the excerpt's `TLSOC_VERSION` defaults equal to the backend's in the checkout's Compose file;
+  README stage 5 says what event routing does by default; the health pages say what `es_connected`
+  and `store_type` report (NP-DOCS-V3-4; `FIX/AS-BUILT.md` section 15, `INT.md` section 19).
+- ☐ **Documentation left after I59 to I62, for a ruling** (`INT.md` sections 19.2 and 19.10):
+  `docs/TROUBLESHOOTING.md` (its PostgreSQL section) and `docs/USAGE.md` still say `store_type` is
+  the log-surface client, against the corrected note (NP-DOCS-V4-1); the `GET /api/setup/status`
+  sentence leaves out that with no Elasticsearch key its `es_connected` always reads true
+  (NP-DOCS-V4-2); the read-claim guard misses "pulls", "fetches" and "supported" (NP-DOCS-V4-3);
+  the OpenSearch and Wazuh manifest descriptions still describe a read beside the catalogue's "Not
+  read by this backend yet" (code); `SECURITY.md`'s diagram says 19 enrichment providers where the
+  registry holds 38; and the comment in `deploy/docker-compose.agnostic.yml` that lists OpenSearch
+  and Wazuh among the pull sources waits for the next updater base protocol, which unfreezes that
+  file's bytes.
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
