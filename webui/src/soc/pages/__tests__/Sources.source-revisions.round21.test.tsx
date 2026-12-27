@@ -25,6 +25,8 @@
  * - I79 (NP-SRC-P8-V2-1): each row action holds the rows it saves and turns back on only its own
  *   when it settles, so one action's end never re-enables a row another is still saving; Make
  *   primary also holds the primary source it demotes until its save lands.
+ * - I80: Make primary is offered only where the server keeps it, never on a receiver a client
+ *   outside the Console stored with ingest mode pull.
  *
  * The whole route under the real router, against a mock server that keeps the revision check as
  * `POST /api/sources` does: a fresh revision for every source a save demotes, `demoted` in the
@@ -982,9 +984,11 @@ describe('Make primary while a save of the primary source is in flight (I72)', (
 
   it('waits for a Make primary of the same syslog row still saving after its port check, so neither save is refused', async () => {
     const user = userEvent.setup();
-    vi.mocked(api.listConnectors).mockResolvedValue({ connectors: [ES, SYSLOG] } as never);
     // A receiver stored with ingest mode pull (only a client outside the Console stores one) is
-    // offered Make primary, which the server answers without making it primary.
+    // offered Make primary only when its connector's manifest lists no ingest modes (ruling I80:
+    // every registered manifest lists them, so this stands for a connector that does not); the
+    // server answers it without making it primary.
+    vi.mocked(api.listConnectors).mockResolvedValue({ connectors: [ES, { ...SYSLOG, ingest_modes: [] }] } as never);
     const server = revisionServer([edge({ ingest_mode: 'pull' })]);
     heldReads(server.listed());
     renderRoute();
@@ -1223,5 +1227,41 @@ describe('one row action’s end and the rows another is still saving (I79)', ()
     expect(toast.error).not.toHaveBeenCalled();
     expect(server.stored('es-2')).toMatchObject({ enabled: false });
     expect(server.stored('es-3')).toMatchObject({ enabled: false });
+  });
+});
+
+describe('Make primary only where the server keeps it (I80)', () => {
+  const WEBHOOK: ConnectorManifest = {
+    source_type: 'webhook',
+    display_name: 'Webhook',
+    category: 'transport',
+    ingest_modes: ['push_http'],
+    auth_fields: [],
+    config_fields: [],
+  } as unknown as ConnectorManifest;
+
+  it('offers no Make primary for a webhook source stored with ingest mode pull, and still offers it for a pull source', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listConnectors).mockResolvedValue({ connectors: [ES, WEBHOOK] } as never);
+    // Only a client outside the Console stores a receiver with ingest mode pull; the server
+    // answers its Make primary with 200 and never makes it primary.
+    const hook: SourceInstance = {
+      ...pull('wh-1', 'Edge hook'),
+      source_type: 'webhook',
+      config: {},
+      configured_secrets: [],
+    };
+    const server = revisionServer([hook]);
+    heldReads(server.listed());
+    renderRoute();
+    await listed();
+    await user.click(screen.getByRole('button', { name: 'Actions for Edge hook' }));
+    await screen.findByRole('menuitem', { name: 'Edit configuration' });
+    expect(screen.queryByRole('menuitem', { name: 'Make primary' })).toBeNull();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Edit configuration' })).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Actions for Lake ES' }));
+    expect(await screen.findByRole('menuitem', { name: 'Make primary' })).not.toHaveAttribute('aria-disabled');
+    expect(server.bodies).toHaveLength(0);
   });
 });

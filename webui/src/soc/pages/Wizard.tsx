@@ -1239,7 +1239,8 @@ function SourcesStep({
                 );
                 const secretCount = source.configured_secrets?.length || 0;
                 // Only a pull source can be primary, read from the source's own mode, not
-                // from what its connector could do (B46).
+                // from what its connector could do (B46), and never a receiver: a manifest
+                // that lists its ingest modes must list pull (I80).
                 const offerPrimary = !source.is_primary && canBePrimary(source, manifest);
                 return (
                   <div

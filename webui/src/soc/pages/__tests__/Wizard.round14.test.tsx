@@ -363,7 +363,11 @@ describe('Wizard confirmations hand focus back (SPEC §3.3)', () => {
   });
 
   it("does not offer a row's Remove while that row's Make primary is running", async () => {
-    const PULL = { ...SOURCE, id: 'src-3', display_name: 'Lake pull', ingest_mode: 'pull', is_primary: false };
+    // A pull connector's source: since I80 a webhook source stored as pull is offered no Make primary.
+    const PULL = { ...SOURCE, id: 'src-3', source_type: 'elasticsearch', display_name: 'Lake pull', ingest_mode: 'pull', is_primary: false };
+    listConnectorsMock.mockResolvedValue({
+      connectors: [CONNECTOR, { source_type: 'elasticsearch', display_name: 'Elasticsearch', category: 'siem', ingest_modes: ['pull'], fields: [] }],
+    });
     listSourcesMock.mockResolvedValue({ sources: [PULL, SECOND] });
     const { user } = await openDataSources();
     let primaryDone!: () => void;
