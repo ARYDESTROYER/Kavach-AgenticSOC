@@ -393,7 +393,10 @@ name, and toasts stack above the save bar. The Sources list's **Enabled** switch
 nothing is saved for that source, a notice names it and says which, and the list loads again; a
 bulk action counts those refusals apart from its failures and names one. A row's **Make primary**
 is off while that row's switch is saving, and one confirmed while a bulk action is saving the row
-waits for that save and is built on the source it returned. A bulk action waits for the list's
+waits for that save and is built on the source it returned. One confirmed while a save of the
+primary source it replaces is in flight (that source's switch or a bulk action's save) waits for
+that save too, so neither save is refused; a save it waited for that fails keeps its own notice,
+and the Make primary is still sent. A bulk action waits for the list's
 own saves in flight before it saves each row and builds each one on what the viewer's own saves
 left, so when the viewer confirms **Make primary** on a row the action has not reached yet,
 neither that save nor the action's later saves of that row or of the primary source it replaced
