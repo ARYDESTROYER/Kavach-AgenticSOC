@@ -6101,18 +6101,32 @@ of 43 with `REQUIRE_DIST_BUILD=1`. The row is in `ENTRY-LEDGER.md`.
   that blames another change; nothing is written over. The proposed fix makes `setPrimary` wait
   for all of the list's saves in flight, as `bulkSetEnabled` now does, with a Console case; or it
   is recorded as a residual beside the Enabled switch case below. No ruling decides it yet; it is
-  an unticked line in ROADMAP section M (section 19.11).
+  an unticked line in ROADMAP section M (section 19.11). **Settled** by I72: Make primary waits
+  for the row's own save and for every save in flight that leaves a source primary (the primary
+  source's switch or bulk save, or another Make primary), not for an unrelated row's save, since a
+  literal wait for every save fails three NP-SRC-P7-V1-1 cases and no other save can refuse it or
+  be refused by it; in the second round a bulk action waits right before each save and looks again
+  (NP-SRC-P8-W2-1, NP-SRC-P8-V1-1). Both verifiers marked I72 fixed; the final one raised
+  NP-SRC-P8-V2-1, open (sections 20.2, 20.3 and 20.13).
 * **NP-BTIMING-V1-2** (minor, product code in `backend/app/stores/`): the four KV store registries
   (`chat_feedback`, `chat_starters`, `hunts`, `source_tests`) hold every store they are given for
   the life of the process, the Demo stacks' among them, because each `WeakKeyDictionary` value
   holds its key. The proposed fix holds the KV weakly, or keys the registry by id with a
   `weakref.finalize` as `engine/source_posture.py` does, with a test that a dropped KV leaves the
   registry. No ruling decides it yet; it is an unticked line in ROADMAP section M (section 19.11).
+  **Settled** by I73: each registry is keyed by the KV's id and holds the KV and its store only
+  weakly, the KV holds its store, and a `weakref.finalize` removes only its own entry; the ruling's
+  pattern as written, with the store as the registry value, cannot let a KV go, and
+  `engine/source_posture.py` has no finalize. Both verifiers marked I73 fixed, and the conftest
+  comment that still described the old registries (NP-KV-V1-1) was reworded by the merge step
+  (sections 20.2, 20.3 and 20.7).
 * **The 54 B in the entry** (section 19.9): the src track's I65 wiring in the eager setup wizard,
   inside the 64 B the track's task allowed; no ruling of SIGNOFF names that allowance, so the
   records should say whether it comes from W1's reserve for INT. The records cannot decide it: no
   ruling yet says whether the 54 B count against that reserve, so the records give the measured
-  figure and leave the question open for a ruling (section 19.11).
+  figure and leave the question open for a ruling (section 19.11). **Settled** by I71: the 54 B
+  stand, accepted under W1 as a correctness fix, with their own ENTRY-LEDGER row; no package
+  allowance and no reserve is spent (section 20.1).
 * **Recorded by the src track, left as they are** (`SRC/AS-BUILT.md`): the Sources list's Enabled
   switch confirmed while a bulk action's save of that row is in flight is built on the list's
   reading and refused, never written over; `ownSaves` lives only while the list is open; in the
@@ -6126,13 +6140,25 @@ of 43 with `REQUIRE_DIST_BUILD=1`. The row is in `ENTRY-LEDGER.md`.
   file's bytes; the OpenSearch and Wazuh manifest descriptions in `connectors/opensearch.py` and
   `connectors/wazuh.py` still describe a read, beside the catalogue's "Not read by this backend
   yet" (code, outside the docs track); `SECURITY.md`'s diagram says "Enrich: 19 providers" where
-  the registry holds 38 (not a read claim, and no ruling covers it).
+  the registry holds 38 (not a read claim, and no ruling covers it). **Settled** by I77: the
+  OpenSearch and Wazuh manifest descriptions, and the OpenSearch index pattern help, say the
+  connectors are registered and this backend cannot read them yet, as their `read_support` says;
+  `SECURITY.md` counts the 38 registered enrichment providers in the diagram and its egress
+  paragraph, held by the I54 registry guard; and the frozen Compose comment stays until the next
+  base protocol, a known limitation (sections 20.2, 20.3 and 20.14).
 * **The docs track's final verdict did not reach this step** (section 19.2), so whether a second
   docs verifier confirmed the fixes of NP-DOCS-V3-1 to NP-DOCS-V3-6, and any new problem it found,
   is for the records step to take from the workflow record that holds it. **Arrived with the
   records step** as that verifier's Journal entry, not its verdict record: I59 to I62 fixed, with
   three new minor problems, NP-DOCS-V4-1 to NP-DOCS-V4-3, which the records step checked on this
-  head and which are open for a ruling (sections 19.2 and 19.11).
+  head and which are open for a ruling (sections 19.2 and 19.11). **Settled** by I74 to I76:
+  TROUBLESHOOTING and USAGE say `store_type` names the state store (I74); the RUNBOOK row, the
+  TROUBLESHOOTING note and the USAGE setup status comment say `es_connected` reads true from the
+  in-memory stand-in with no key, and point to `es_connection_role`, `es_required_for_state` and
+  Test connection (I75); and the read-claim guard reads pull, fetch and supported as read claims
+  (I76). Both docs verifiers marked I74, I75 and I77 fixed; the final one read I76 as partly done
+  (NP-DOCS-V6-2 and NP-DOCS-V6-3) and raised NP-DOCS-V6-1 and NP-DOCS-V6-4, all four open
+  (sections 20.3 and 20.13).
 * **Seen by the ctests track, outside its scope** (`FIX/AS-BUILT.md` section 14):
   `title-prefix.ts` does not wait for a borrowed title when the prefix changes before the composer
   has written the title (the print export); Case Manager chat forgets a failed chips prefetch on
@@ -6180,7 +6206,8 @@ of 43 with `REQUIRE_DIST_BUILD=1`. The row is in `ENTRY-LEDGER.md`.
   commits needs a new pull request into `Testing`, which is the orchestrator's or the maintainer's
   to open. **Done** for the records (I70): `docs/HANDOFF.md`, `AGENTS.md` and the 0.2.2 page now
   say pull request 166 was merged and that these commits need a new pull request; opening it stays
-  with the orchestrator or the maintainer.
+  with the orchestrator or the maintainer. Pull request 167 into `Testing`, opened on 27 December
+  with `claude/round21` at `e0dcc478`, now holds them (sections 20 and 20.14).
 
 ### 19.11 The I70 records
 
@@ -7238,17 +7265,46 @@ fixed; the worker's evidence files are in its scratch folder.
   shared venv with the proxy and AWS variables unset.", and the first characters of the next line,
   "Docs, v"; the rest of the round's tests, what it left undone and its Journal entry did not
   arrive. `FIX/AS-BUILT.md` section 17 records the round's checks ("Checks, second round").
+* **Arrived with the records step** (section 20.14) as the worker's Journal entry for this round
+  (2026-12-27 11:06Z, now in `Journal.md`), not its report, so only what the entry says is known.
+  Its tests: backend, 349 passed on the docs, version and connector set, 420 on the 19 files that
+  name a changed page or connector and 1,499 on the wider 47 files with `test_app_knowledge`;
+  Console, the catalogue's Vitest files 50 passed; `check_docs` passed with 103 pages,
+  `check_version` consistent, the knowledge corpus current with 1,610 chunks, ruff clean, and the
+  spine and dash checks empty. Its status: done, the worktree clean. Its next steps:
+  `COMPATIBILITY.md`'s state backend table and the comment on `es_store_enabled` in `config.py`
+  still claim the in-memory fallback, outside the track's files and needing a ruling or a track
+  that owns them; and the guard's per-clause edge ("but like syslog it cannot be read yet" is
+  flagged) is recorded in `FIX/AS-BUILT.md` section 17.
 
 **Documentation, first round.** Not in the record (see above); its commits are `556b8580`,
 `16f8ff59`, `c8f05e7d`, `13641967` and `b0b75f89` (section 20.2), and its account is
 `FIX/AS-BUILT.md` section 17 up to "Second round".
+
+* **Arrived with the records step** (section 20.14) as the worker's Journal entry for this round
+  (2026-12-27 10:26Z, now in `Journal.md`), not its report. What it says it did matches section
+  20.2's account of I74 to I77; it adds that the read-claim guard left out the noun pull, "pull
+  in" and "to pull" (the second round reads "to pull" unless a noun follows), and that the
+  OpenSearch and Wazuh wording was checked in Browse connectors on a seeded Demo. Its tests:
+  backend, `test_round21_help_center_docs` 29 passed, the docs, version and connector manifest
+  files 349 passed and the 19 files that read a changed page or connector 420 passed; Console, the
+  catalogue tests 50 passed, with `tsc` and eslint clean; `check_docs` passed with 103 pages, the
+  knowledge corpus current, `check_version` consistent, ruff clean, and the spine and dash checks
+  empty; each new test fails with any one old sentence or manifest put back. Left for a ruling, in
+  its words: `COMPATIBILITY.md` and the `config.py` comment still claim an in-memory fallback when
+  Elasticsearch is unreachable; `SECURITY.md`'s diagram has a one-character offset, older than the
+  track, that only rewriting a row holding dashes would fix; and `docs/USAGE.md` section 32's
+  router count is stale.
 
 ### 20.5 Journal entries in the record
 
 The record carries ten Journal entries: the src and kv workers' entries for both rounds, and the
 src, kv and docs verifiers' entries for both rounds. The docs worker's entries did not arrive
 (section 20.3). They are copied here as they arrived, in timestamp order, each heading set as a bold
-line, for REC to place in `Journal.md` (I78).
+line, for REC to place in `Journal.md` (I78). **Arrived with the records step** (section 20.14):
+the docs worker's two entries, 2026-12-27 10:26Z (first round) and 11:06Z (second round), which
+section 20.4 summarises; they are in `Journal.md` with these ten and the merge step's, in timestamp
+order, and are not copied here.
 
 > **2026-12-27 10:14Z, src track (I72), Make primary waits for a save of the primary source in
 > flight**
@@ -7657,8 +7713,10 @@ track fixed it)
 * **NP-SRC-P8-V2-1** (minor, `pages/Sources.tsx`, predates I72): the list keeps one `busyId` for
   every row, so a row action's `finally` turns back on the switch and Make primary item of another
   row still saving; in the I72 switch case that window now opens every time, and a switch turned in
-  it is refused with the notice that blames someone else. The proposed fix keeps a busy flag per row
-  (a Set, or clearing only the id an action set) with a Console case.
+  it sends a save on the old revision, so whichever of the viewer's two saves lands second is
+  refused with the notice that blames someone else (the Make primary, in the verifier's case;
+  corrected by the I78 records, section 20.14). The proposed fix keeps a busy flag per row (a Set,
+  or clearing only the id an action set) with a Console case.
 * **NP-DOCS-V6-1** (minor, `docs/RUNBOOK.md`): the State store unreachable row now says flatly that
   the backend does not fall back to an in-memory store, but a client that cannot be built (for
   example a CA certificate path that does not exist) does, with `status` ok and `store_type`
@@ -7713,11 +7771,71 @@ track fixed it)
   lines for the items above for a ruling or an owner and the recorded residuals), `INT.md` section
   20 (this section), AGENTS, HANDOFF and the Journal, with this section's figures (sections 20.9 and
   20.12), and names pull request 167 into `Testing`. Rules stays the only method that can be chosen
-  until the G1 question is answered.
+  until the G1 question is answered. **Done** (I78, section 20.14).
 * Place the ten Journal entries of section 20.5 in `Journal.md`, in timestamp order. The docs
   worker's two entries did not reach this step; if REC receives them, they belong between the
-  entries around them by their times.
+  entries around them by their times. **Done** (I78): the ten, the docs worker's two, which reached
+  the records step, and the merge step's entry, in timestamp order (section 20.14).
 * The NP-SRC-P8-V1-1 residual is closed in code and in `SRC/AS-BUILT.md`, so REC carries no syslog
-  port window line into ROADMAP section M, as the first src verifier asked.
+  port window line into ROADMAP section M, as the first src verifier asked. **Done** (I78): no such
+  line is in section M.
 * This step pushes nothing; pull request 167 holds `claude/round21`, and the commits of this step
   reach it when the orchestrator or the maintainer pushes the branch.
+
+### 20.14 The I78 records
+
+The records step (ruling I78) ran on 2026-12-27 from 13:11 UTC on `5f176661`, with no code change.
+It received the merge step's report, the same verifier record the merge step had and thirteen
+Journal entries: the ten of section 20.5, the docs worker's two (10:26Z for its first round and
+11:06Z for its second), which had not reached the merge step, and the merge step's own (13:11Z).
+Against its copy of the verifier record it checked section 20.3 item by item: each track's first
+and final verdict, every item's reasoning, every new problem with its evidence and proposed fix,
+and the tests run are there in full, so nothing had to be added. A word comparison of the ten
+entries of section 20.5 with the copies in its task found them identical. From the docs worker's
+two entries it completed section 20.4 (that worker's two rounds, as far as the entries go) and
+section 20.5's note, and it placed all thirteen in `Journal.md` with its own entry after them.
+
+| Record | Change |
+|---|---|
+| `INT.md` section 19.10 | each item a ruling of I71 to I77 decided reads **Settled** with its ruling and a pointer to section 20: NP-SRC-P7-V2-1 (I72, narrower than its words, with NP-SRC-P8-V2-1 named as the case left), NP-BTIMING-V1-2 (I73, with the variant that lets a KV go), the 54 entry bytes (I71), the docs track's leftovers (I77, the frozen Compose comment a known limitation) and NP-DOCS-V4-1 to NP-DOCS-V4-3 (I74 to I76, I76 read as partly done by the final verifier); the pull request 166 item says pull request 167 now holds the later commits |
+| `INT.md` sections 20.4, 20.5 and 20.13 | section 20.4 gains the docs worker's two rounds from their Journal entries; section 20.5 names the two entries; section 20.13's clause on NP-SRC-P8-V2-1 said a switch turned in the window is refused, where the final verifier's evidence shows that whichever of the viewer's two saves lands second is refused (the Make primary, in its case), and now says so; section 20.13's records items read **Done** |
+| `CHANGELOG.md` `[Unreleased]` | the source saves bullet names I72 and says what it does: Make primary also waits for a save in flight of the primary source it replaces and for another Make primary still saving, and a bulk action waits for the list's saves in flight right before each save and for any that start meanwhile; a new Fixed bullet records I73 (turning Demo Mode off or resetting it lets the Demo's key-value store go, where each Demo start left one more in the four registries, a Demo task still running holding it for a moment); the connector setup text bullet names I77, the OpenSearch and Wazuh descriptions and the OpenSearch index pattern help. The source saves bullet was rewrapped in its own commit with no word changed. The `[0.2.2]` placeholder heading and the other release sections are untouched; no compatibility line changes, since no API shape changed |
+| `docs/releases/known-limitations.md` | a new Version 0.2.2 entry, "The frozen Compose file still names OpenSearch and Wazuh as pull sources" (I77); no other 0.2.2 entry was made untrue by I72 to I77 |
+| `docs/releases/0.2.2.md` | the source saves line says Make primary also waits for a save of the primary source it replaces and a bulk action waits before each source it saves; the verification evidence reads `40ec7e2e` with section 20.9's figures and the 54 B accepted under W1 by I71; Pending says the commits after `79852774` ship in pull request 167, whose head `e0dcc478` passed the `CI passed` aggregate, and that the commits after `e0dcc478` wait for the push |
+| `ROADMAP.md` section M | three lines ticked under their rulings (the source revisions left after I56 to I65 for NP-SRC-P7-V2-1, I72; the product leaks for NP-BTIMING-V1-2, I73; the documentation left after I59 to I62, I74 to I77), each naming the items it leaves open; three new unticked lines: the source saves left after I72 (NP-SRC-P8-V2-1, the primary's Enabled switch during a Make primary, `canBePrimary` on a receiver stored as pull, and the three residuals carried from the ticked line), the holders left after I73 (the read limiter, `demo_hunts`, a Demo task in flight, the thread race) and the documentation left after I74 to I77 (NP-DOCS-V6-1 to V6-4, the in-memory fallback claims, the diagram's border rows, the router count, the repeated detail sentence and the frozen Compose comment); no syslog port window line |
+| `AGENTS.md` | the section 7 and 8 test count lines (19,112 collected, 19,070 passed; 13,067 passed), the section 10 ruling range (I1 to I77), the Round 21 baseline paragraph (`40ec7e2e`, section 20's figures, pull request 167, the items of section 20.13) and the Round 21 bullet (the cases I50, I56 and I72 cover in place of NP-SRC-P7-V2-1 as open, NP-SRC-P8-V2-1 as the case left, rulings I11 to I77, pull request 167) |
+| `docs/HANDOFF.md` | the Round 21 status (pull request 166 merged as `e8adb96e`, pull request 167 open with the later commits, the gates on `40ec7e2e`), the open items of section 20.13 and the quick start counts |
+| `docs/research/2026-12-round21/README.md` | the SIGNOFF row reads I1 to I78, the INT row names section 20, the FIX row sections 16 and 17 and the SRC row the ruling I72 |
+| `Journal.md` | the thirteen entries of this workflow in timestamp order, as written, then the records step's own entry |
+| Knowledge corpus | regenerated in its own commit after these records (`f7dc9e99`): one chunk added (the new known limitation) and five of the 0.2.2 page changed, so 1,611 chunks, with the same five breadcrumb warnings |
+
+**Read from the GitHub API, read only.** Pull request 167 is open, from `claude/round21` into
+`Testing`, created on 2026-12-27 at 09:53 UTC, with `e0dcc478` as its head; that commit's `CI
+passed` check run completed with success at 10:22 UTC.
+
+**Said as built, not as ruled.** The records say what I72 does, which is narrower than its words:
+Make primary waits for the row's own save and for every save in flight that leaves a source
+primary, not for an unrelated row's save, as both src verifiers confirmed (section 20.2). Its task
+summed I72 up as Make primary waiting for every save of the list in flight; no record says that.
+
+Checks on the records: `check_docs` (103 pages), `check_version` (with and without the testing
+channel), `build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`),
+`build_app_knowledge --check` (1,611 chunks), `build_key_guides --check` (12 ready guides, 2 held,
+30 drawings) and `build_hunt_usecases --check` (18 use cases) pass; the backend record and docs
+tests (the files matching docs, release, whats_new, records, changelog, journal, known_limit and
+version, with `test_app_knowledge`, `test_shipped_content_portable`, `test_docs_hidden_characters`,
+`test_round21_help_center_docs` and `test_round21_int_seams`, 33 files) gave 1,023 passed and 7
+skipped; the ruff fatal set is clean; the read-claim guard flags nothing in the new known
+limitation. The dash check over the records' diff from `5f176661` and their commit messages and a
+search of the diff for local paths, addresses and email addresses print nothing, every prose line
+the records add or rewrap is at most 100 characters where the file keeps that width, and the spine
+diff against `dfbcd6bf` is empty.
+
+**What the records cannot settle.** No ruling decides NP-SRC-P8-V2-1 or NP-DOCS-V6-1 to
+NP-DOCS-V6-4, and `COMPATIBILITY.md` and `docs/intelligence/enrichment.md` need a ruling for
+NP-DOCS-V6-4, so the records give the facts and leave each for a ruling; the residuals the tracks
+recorded are unticked ROADMAP lines. The commits after `e0dcc478` reach pull request 167 when the
+orchestrator or the maintainer pushes the branch; the records step pushes nothing.
+
+Rules stays the only method that can be chosen until the G1 question is answered, and no record
+says otherwise.
