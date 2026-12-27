@@ -32,6 +32,9 @@
  * left it (the source a save returned, and the revision a save gave a source it demoted), and a
  * bulk action waits for the list's saves in flight before it saves each row, so a Make primary
  * the viewer saved on a row the bulk action had not reached is not refused as someone's change.
+ * Ruling I72: Make primary also waits for a save of the primary source in flight. NP-SRC-P8-W2-1
+ * and NP-SRC-P8-V1-1: a bulk action's wait sits right before each save, after a syslog source's
+ * port check, and looks again for saves that started while it waited.
  */
 import * as React from 'react';
 import { ArrowUpRight, Blocks, Check, Database, KeyRound, Link2, MoreHorizontal, Pencil, Play, Plug, Plus, Star, Trash2, X } from 'lucide-react';
@@ -651,15 +654,21 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     const changed: SourceInstance[] = [];
     const gone: SourceInstance[] = [];
     for (const target of targets) {
-      // NP-SRC-P7-V1-1: the list's saves in flight land first (a Make primary of a row this
-      // action has not reached), and the row is built on what the viewer's own saves left.
-      await Promise.all(inFlight.current.values());
-      const s = latest(target);
-      const conflict = next ? await portConflict(s, pool) : null;
+      const conflict = next ? await portConflict(latest(target), pool) : null;
       if (conflict) {
-        refused.push(`${sourceLabel(s)} was not turned on. ${conflict.sentence}`);
+        refused.push(`${sourceLabel(latest(target))} was not turned on. ${conflict.sentence}`);
         continue;
       }
+      // NP-SRC-P7-V1-1: the list's saves in flight land first (a Make primary of a row this
+      // action has not reached), and the row is built on what the viewer's own saves left.
+      // NP-SRC-P8-W2-1: a save that starts while it waits is waited for too (a Make primary that
+      // waited for the same save, ruling I72, is sent as that save lands, before this resumes).
+      // NP-SRC-P8-V1-1: the wait comes after the syslog port check, so a Make primary confirmed
+      // during that check is waited for as well; nothing starts between the wait and the save.
+      for (let waiting = [...inFlight.current.values()]; waiting.length; waiting = [...inFlight.current.values()]) {
+        await Promise.all(waiting);
+      }
+      const s = latest(target);
       try {
         await upsert(s, { enabled: next });
         ok += 1;

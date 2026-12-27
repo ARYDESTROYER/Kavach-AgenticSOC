@@ -19,6 +19,9 @@
  * - I72: Make primary also waits for a save of the primary source it replaces (that source's
  *   switch or a bulk action's save), so that save lands first and neither save is refused. A save
  *   it waited for that fails keeps its own notice, and Make primary is still sent.
+ * - NP-SRC-P8-W2-1 and NP-SRC-P8-V1-1: a bulk action waits for the list's saves in flight right
+ *   before each save, after a syslog source's port check, and for any that start while it waits
+ *   (a Make primary that waited for the same save, or one confirmed during the port check).
  *
  * The whole route under the real router, against a mock server that keeps the revision check as
  * `POST /api/sources` does: a fresh revision for every source a save demotes, `demoted` in the
@@ -36,6 +39,9 @@ const h = vi.hoisted(() => ({
   listSources: vi.fn(),
   upsertSource: vi.fn(),
   saveSourceAtomic: vi.fn(),
+  // NP-SRC-P8-V1-1: while set, a syslog source's port check (a bulk Turn on) waits for it.
+  portCheck: null as Promise<void> | null,
+  portWaits: 0,
 }));
 
 vi.mock('@/lib/api', async (importOriginal) => {
@@ -75,6 +81,17 @@ vi.mock('@/lib/api-sources', async (importOriginal) => ({
   saveSourceAtomic: h.saveSourceAtomic,
   runSourceTestGroup: vi.fn(),
 }));
+vi.mock('@/soc/sources/draft', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/soc/sources/draft')>();
+  return {
+    ...actual,
+    enableConflict: (...args: Parameters<typeof actual.enableConflict>) => {
+      if (!h.portCheck) return actual.enableConflict(...args);
+      h.portWaits += 1;
+      return h.portCheck.then(() => actual.enableConflict(...args));
+    },
+  };
+});
 vi.mock('@/lib/api-events-routing', () => ({ getEventsRouting: vi.fn().mockResolvedValue({ mode: 'signal', undeclared: [] }) }));
 vi.mock('@/lib/api-audit', () => ({ listAuditPage: vi.fn().mockResolvedValue({ records: [], next_cursor: null }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), message: vi.fn() }, Toaster: () => null }));
@@ -132,6 +149,29 @@ const pull = (id: string, name: string, patch: Partial<SourceInstance> = {}): So
 
 const SOURCES: SourceInstance[] = [pull('es-1', 'Prod ES', { is_primary: true }), pull('es-2', 'Lake ES'), pull('es-3', 'Quiet ES')];
 
+const SYSLOG: ConnectorManifest = {
+  source_type: 'syslog',
+  display_name: 'Syslog',
+  category: 'transport',
+  ingest_modes: ['push_syslog'],
+  auth_fields: [],
+  config_fields: [{ key: 'port', label: 'Port', type: 'number', default: 514 }],
+} as unknown as ConnectorManifest;
+
+/** A syslog receiver, off; `ingest_mode: 'pull'` is a row only a client outside the Console stores. */
+const edge = (patch: Partial<SourceInstance> = {}): SourceInstance => ({
+  id: 'sys-1',
+  source_type: 'syslog',
+  display_name: 'Edge syslog',
+  enabled: false,
+  is_primary: false,
+  ingest_mode: 'push_syslog',
+  config: { protocol: 'udp', port: 5514 },
+  configured_secrets: [],
+  updated_at: '2026-12-26T09:00:00.000001+00:00#sys-1',
+  ...patch,
+});
+
 const CHANGED = 'Someone changed this source after you opened it. Reload it to see their changes.';
 const REMOVED = 'Someone removed this source after you opened it, so nothing was saved.';
 
@@ -141,8 +181,8 @@ const REMOVED = 'Someone removed this source after you opened it, so nothing was
  * `removed` for a revision sent for a source that is no longer stored (which is never created
  * again). `holdNextSave` keeps the next save in flight until the case releases it.
  */
-function revisionServer() {
-  const stored = new Map(SOURCES.map((s) => [s.id, { ...s }]));
+function revisionServer(extra: SourceInstance[] = []) {
+  const stored = new Map([...SOURCES, ...extra].map((s) => [s.id, { ...s }]));
   const bodies: Record<string, unknown>[] = [];
   let n = 0;
   let hold: { wait: Promise<void>; fail: boolean } | null = null;
@@ -170,7 +210,9 @@ function revisionServer() {
       }
     }
     const demoted: { id: string; updated_at: string }[] = [];
-    if (body.is_primary === true) {
+    // As the route does, a receiver is never stored as the primary source and demotes nothing.
+    const primary = body.is_primary === true && (current?.source_type ?? body.source_type) !== 'syslog';
+    if (primary) {
       for (const [other, s] of stored) {
         if (other === id || !s.is_primary) continue;
         const r = revision();
@@ -182,7 +224,7 @@ function revisionServer() {
       ...(current ?? { id, source_type: body.source_type as string, ingest_mode: 'pull' }),
       display_name: body.display_name as string,
       enabled: body.enabled as boolean,
-      is_primary: body.is_primary === true,
+      is_primary: primary,
       config: body.config as Record<string, unknown>,
       updated_at: revision(),
     });
@@ -283,6 +325,8 @@ beforeEach(() => {
   h.listSources.mockReset();
   h.upsertSource.mockReset();
   h.saveSourceAtomic.mockReset();
+  h.portCheck = null;
+  h.portWaits = 0;
   vi.mocked(toast.success).mockReset();
   vi.mocked(toast.error).mockReset();
   vi.mocked(toast.warning).mockReset();
@@ -814,6 +858,160 @@ describe('Make primary while a save of the primary source is in flight (I72)', (
     expect(toast.success).not.toHaveBeenCalledWith('Prod ES turned off');
     expect(server.stored('es-3')).toMatchObject({ is_primary: true });
     expect(server.stored('es-1')).toMatchObject({ is_primary: false, enabled: true });
+  });
+
+  /** Selects the rows and starts the bulk Turn off while another save is in flight (it waits). */
+  async function bulkTurnOffWaiting(ids: string[]) {
+    for (const id of ids) fireEvent.click(screen.getByRole('checkbox', { name: `Select row ${id}` }));
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('region', { name: 'Bulk actions' })).getByRole('button', { name: 'Turn off' }));
+    });
+  }
+
+  it('builds the bulk save of the row made primary on its revision when both waited for the primary’s save', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    heldReads(server.listed());
+    renderRoute();
+    await listed();
+    // Prod ES's switch save is held; a bulk Turn off of Quiet ES waits for it, and so does Make
+    // primary on Quiet ES. Both resume when it lands, Make primary first.
+    const release = await primarySwitchOffHeld(server);
+    await bulkTurnOffWaiting(['es-3']);
+    await makePrimary(user, 'Quiet ES');
+    expect(server.bodies).toHaveLength(1);
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(3));
+    expect(server.bodies[1]).toMatchObject({ id: 'es-3', is_primary: true, expected_updated_at: SOURCES[2].updated_at });
+    // The bulk waits for that Make primary too and builds its save of Quiet ES on what it stored.
+    const primaried = (await h.upsertSource.mock.results[1].value) as { sources: SourceInstance[] };
+    expect(server.bodies[2]).toMatchObject({
+      id: 'es-3',
+      enabled: false,
+      is_primary: true,
+      expected_updated_at: primaried.sources.find((x) => x.id === 'es-3')?.updated_at,
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('1 source turned off'));
+    expect(toast.success).toHaveBeenCalledWith('Prod ES turned off');
+    expect(toast.success).toHaveBeenCalledWith('Quiet ES is now the primary source');
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(server.stored('es-3')).toMatchObject({ is_primary: true, enabled: false });
+    expect(server.stored('es-1')).toMatchObject({ is_primary: false, enabled: false });
+  });
+
+  it('builds the bulk save of the demoted source on its demoted revision when both waited for its save', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    heldReads(server.listed());
+    renderRoute();
+    await listed();
+    // Prod ES's switch save is held; a bulk Turn off of Prod ES and Make primary on Quiet ES,
+    // which demotes Prod ES, both wait for it.
+    const release = await primarySwitchOffHeld(server);
+    await bulkTurnOffWaiting(['es-1']);
+    await makePrimary(user, 'Quiet ES');
+    expect(server.bodies).toHaveLength(1);
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(3));
+    expect(server.bodies[1]).toMatchObject({ id: 'es-3', is_primary: true });
+    // The bulk's save of Prod ES is built on the revision Make primary's demotion gave it, so it
+    // is accepted and never makes Prod ES primary again.
+    const primaried = (await h.upsertSource.mock.results[1].value) as { demoted: { id: string; updated_at: string }[] };
+    expect(server.bodies[2]).toMatchObject({
+      id: 'es-1',
+      enabled: false,
+      is_primary: false,
+      expected_updated_at: primaried.demoted.find((x) => x.id === 'es-1')?.updated_at,
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('1 source turned off'));
+    expect(toast.success).toHaveBeenCalledWith('Prod ES turned off');
+    expect(toast.success).toHaveBeenCalledWith('Quiet ES is now the primary source');
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(server.stored('es-3')).toMatchObject({ is_primary: true });
+    expect(server.stored('es-1')).toMatchObject({ is_primary: false, enabled: false });
+  });
+
+  /** Starts a bulk Turn on of the rows with a syslog source's port check held; returns its release. */
+  async function bulkTurnOnAtPortCheck(ids: string[]) {
+    let release = () => undefined as void;
+    h.portCheck = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    for (const id of ids) fireEvent.click(screen.getByRole('checkbox', { name: `Select row ${id}` }));
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('region', { name: 'Bulk actions' })).getByRole('button', { name: 'Turn on' }));
+    });
+    await waitFor(() => expect(h.portWaits).toBe(1));
+    return release;
+  }
+
+  it('sends Make primary on another row at once while a bulk Turn on checks a syslog port, and refuses neither save', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listConnectors).mockResolvedValue({ connectors: [ES, SYSLOG] } as never);
+    const server = revisionServer([edge()]);
+    heldReads(server.listed());
+    renderRoute();
+    await listed();
+    // A syslog source is never primary, so Make primary on Lake ES changes neither Edge syslog's
+    // revision nor anything the bulk built for it.
+    const release = await bulkTurnOnAtPortCheck(['sys-1', 'es-1']);
+    const before = server.bodies.length;
+    await makePrimary(user, 'Lake ES');
+    await waitFor(() => expect(server.bodies).toHaveLength(before + 1));
+    expect(server.bodies[before]).toMatchObject({ id: 'es-2', is_primary: true });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lake ES is now the primary source'));
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 sources turned on'));
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(server.stored('es-2')).toMatchObject({ is_primary: true });
+    expect(server.stored('es-1')).toMatchObject({ is_primary: false, enabled: true });
+    expect(server.stored('sys-1')).toMatchObject({ is_primary: false, enabled: true });
+  });
+
+  it('waits for a Make primary of the same syslog row still saving after its port check, so neither save is refused', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listConnectors).mockResolvedValue({ connectors: [ES, SYSLOG] } as never);
+    // A receiver stored with ingest mode pull (only a client outside the Console stores one) is
+    // offered Make primary, which the server answers without making it primary.
+    const server = revisionServer([edge({ ingest_mode: 'pull' })]);
+    heldReads(server.listed());
+    renderRoute();
+    await listed();
+    const releasePort = await bulkTurnOnAtPortCheck(['sys-1']);
+    expect(server.bodies).toHaveLength(0);
+    const releasePrimary = server.holdNextSave();
+    await makePrimary(user, 'Edge syslog');
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    expect(server.bodies[0]).toMatchObject({ id: 'sys-1', is_primary: true, expected_updated_at: edge().updated_at });
+    // The port check ends while Make primary is still saving: the bulk waits for it.
+    await act(async () => {
+      releasePort();
+    });
+    expect(server.bodies).toHaveLength(1);
+    await act(async () => {
+      releasePrimary();
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(2));
+    const primaried = (await h.upsertSource.mock.results[0].value) as { sources: SourceInstance[] };
+    expect(server.bodies[1]).toMatchObject({
+      id: 'sys-1',
+      enabled: true,
+      expected_updated_at: primaried.sources.find((x) => x.id === 'sys-1')?.updated_at,
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('1 source turned on'));
+    expect(toast.warning).toHaveBeenCalledWith('Only a pull source can be the primary source.');
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(server.stored('sys-1')).toMatchObject({ is_primary: false, enabled: true });
   });
 
   it('still sends Make primary on the row’s last known source when the row’s own save it waited for fails', async () => {
