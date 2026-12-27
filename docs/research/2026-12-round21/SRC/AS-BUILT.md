@@ -1739,12 +1739,13 @@ before the save and looks again until no save of the list is in flight.
   neither that row's revision nor the bulk's body for it, and the bulk's next row waits for it. One
   form was real: the same row. `canBePrimary` reads the row's own ingest mode, and the route
   accepts any ingest mode on a save, so a receiver a client outside the Console stored with ingest
-  mode pull is offered Make primary (the route answers that only a pull source can be primary). A
-  Make primary on that row confirmed during the port check and still saving when the check ended
-  was refused, because the bulk's save of the row went out on the revision from before ("Edge
-  syslog was not made the primary source. Someone changed this source after the list loaded, so
-  nothing was saved."). The bulk's wait now comes after the port check, so nothing can start
-  between the wait and the save, and the residual is gone rather than reworded.
+  mode pull is offered Make primary (the route answers 200 with `is_primary` false, and the list
+  warns that only a pull source can be the primary source). A Make primary on that row confirmed
+  during the port check and still saving when the check ended was refused, because the bulk's save
+  of the row went out on the revision from before ("Edge syslog was not made the primary source.
+  Someone changed this source after the list loaded, so nothing was saved."). The bulk's wait now
+  comes after the port check, so nothing can start between the wait and the save, and the residual
+  is gone rather than reworded.
 * **Tests** (`pages/__tests__/Sources.source-revisions.round21.test.tsx`, four cases; the file's
   test server now keeps the route's receiver rule, and a syslog port check can be held through
   the draft module's `enableConflict`). The two W2-1 cases (the bulk on the row made primary, and

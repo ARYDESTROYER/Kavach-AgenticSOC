@@ -7010,10 +7010,11 @@ marked I72 fixed, so the round-one Make primary wait was left as it was.
   Enabled switch turned while a Make primary on another row is in flight is still built on the
   list's reading and is refused (never written over) if it lands after; the switch does not wait.
   Also kept: `canBePrimary` offers Make primary on a receiver stored with ingest mode pull, and the
-  server answers "Only a pull source can be the primary source."; narrowing `canBePrimary` to the
-  server's receiver rule would mean editing `sources-primary.ts`, outside the track's scope. The
-  knowledge corpus is stale for one `sources/index` chunk, which the merge step regenerates. The
-  CHANGELOG, ROADMAP and INT records are REC's (I78).
+  server answers 200 without making it primary (`is_primary` false), so the Console warns "Only a
+  pull source can be the primary source."; narrowing `canBePrimary` to the server's receiver rule
+  would mean editing `sources-primary.ts`, outside the track's scope. The knowledge corpus is stale
+  for one `sources/index` chunk, which the merge step regenerates. The CHANGELOG, ROADMAP and INT
+  records are REC's (I78).
 
 **Sources list, first round** (head `148a322b`, base `e0dcc478`).
 
@@ -7742,9 +7743,9 @@ track fixed it)
 * **src** (`SRC/AS-BUILT.md`, I72 and its second round): the primary source's Enabled switch turned
   while a Make primary on another row is in flight is built on the list's reading and refused, never
   written over, if it lands after (the switch does not wait); `canBePrimary` offers Make primary on
-  a receiver a client outside the Console stored with ingest mode pull, which the server refuses
-  ("Only a pull source can be the primary source."), and narrowing it would mean editing
-  `sources-primary.ts`.
+  a receiver a client outside the Console stored with ingest mode pull, which the server does not
+  make primary (it answers 200 with `is_primary` false, and the Console warns "Only a pull source
+  can be the primary source."), and narrowing it would mean editing `sources-primary.ts`.
 * **kv** (`FIX/AS-BUILT.md` section 16 and the verifiers): a Demo task still in flight can hold the
   Demo KV for a moment after Demo Mode is turned off (gone within 3 s in every try); a whole app
   state is held by the process-wide source read limiter until another app state configures it,

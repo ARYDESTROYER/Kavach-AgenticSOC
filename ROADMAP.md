@@ -1033,11 +1033,11 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   source's Enabled switch turned while a Make primary on another row is in flight is built on the
   list's reading and refused, never written over, if it lands after (the switch does not wait);
   `canBePrimary` offers Make primary on a receiver a client outside the Console stored with ingest
-  mode pull, which the server refuses ("Only a pull source can be the primary source."), and
-  narrowing it means editing `sources-primary.ts`; and, from the line above, the Enabled switch
-  confirmed while a bulk action's save of that row is in flight, the record of the viewer's own
-  saves living only while the list is open, and the wizard's list read that lands after the Add
-  flow's save.
+  mode pull, which the server does not make primary (it answers 200 with `is_primary` false, and the
+  Console warns "Only a pull source can be the primary source."), and narrowing it means editing
+  `sources-primary.ts`; and, from the line above, the Enabled switch confirmed while a bulk action's
+  save of that row is in flight, the record of the viewer's own saves living only while the list is
+  open, and the wizard's list read that lands after the Add flow's save.
 
 Interface and tours (UIL, UIG1, UIG2, TOUR):
 
