@@ -32,6 +32,9 @@
  * left it (the source a save returned, and the revision a save gave a source it demoted), and a
  * bulk action waits for the list's saves in flight before it saves each row, so a Make primary
  * the viewer saved on a row the bulk action had not reached is not refused as someone's change.
+ * Ruling I72: Make primary also waits for a save of the primary source in flight. NP-SRC-P8-W2-1
+ * and NP-SRC-P8-V1-1: a bulk action's wait sits right before each save, after a syslog source's
+ * port check, and looks again for saves that started while it waited.
  */
 import * as React from 'react';
 import { ArrowUpRight, Blocks, Check, Database, KeyRound, Link2, MoreHorizontal, Pencil, Play, Plug, Plus, Star, Trash2, X } from 'lucide-react';
@@ -345,6 +348,9 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
   const [busyId, setBusyId] = React.useState<string | null>(null);
   // Ruling I56: each row's save in flight, settling on the source the next save is built on.
   const inFlight = React.useRef(new Map<string, Promise<SourceInstance>>());
+  // Ruling I72: the saves in flight that leave their source primary (a save of the primary source,
+  // or a Make primary), which a Make primary on another row waits for, as it demotes that source.
+  const primaryInFlight = React.useRef(new Set<Promise<SourceInstance>>());
   // NP-SRC-P7-V1-1: what the viewer's own saves left, by the revision each one replaced.
   const ownSaves = React.useRef(new Map<string, SourceInstance>());
   const revisionKey = (s: SourceInstance) => `${s.id} ${s.updated_at}`;
@@ -403,6 +409,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     // saved, the source as the list read it.
     const settled = request.then((saved) => saved.sources?.find((x) => x.id === s.id) ?? s, () => s);
     inFlight.current.set(s.id, settled);
+    if (body.is_primary) primaryInFlight.current.add(settled);
     try {
       const saved = await request;
       // Ruling I50 (as I31 on the source page): the list holds the source this save returned, and
@@ -421,6 +428,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       return saved;
     } finally {
       if (inFlight.current.get(s.id) === settled) inFlight.current.delete(s.id);
+      primaryInFlight.current.delete(settled);
     }
   };
 
@@ -435,8 +443,19 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     if (row.demo) return;
     setBusyId(row.id);
     // Ruling I56: a save of this row still in flight lands first, and Make primary is built on
-    // the source it returned, so neither of the viewer's two saves is refused.
-    const s = (await inFlight.current.get(row.id)) ?? row;
+    // the source it returned, so neither of the viewer's two saves is refused. Ruling I72: so does
+    // every save in flight that leaves a source primary (the primary source's switch or bulk save,
+    // or another Make primary), which this one demotes. Each is awaited itself, so Make primary is
+    // sent as the last one lands, before a bulk action saves its next row (which then waits for
+    // it). A save that fails settles too, on the source as the list read it, and keeps its notice.
+    let s = row;
+    for (;;) {
+      const own = inFlight.current.get(row.id);
+      const next = own ?? primaryInFlight.current.values().next().value;
+      if (!next) break;
+      const settled = await next;
+      if (next === own) s = settled;
+    }
     try {
       const saved = await upsert(s, { is_primary: true });
       if (primaryConfirmed(saved, s.id)) toast.success(`${sourceLabel(s)} is now the primary source`);
@@ -635,15 +654,21 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     const changed: SourceInstance[] = [];
     const gone: SourceInstance[] = [];
     for (const target of targets) {
-      // NP-SRC-P7-V1-1: the list's saves in flight land first (a Make primary of a row this
-      // action has not reached), and the row is built on what the viewer's own saves left.
-      await Promise.all(inFlight.current.values());
-      const s = latest(target);
-      const conflict = next ? await portConflict(s, pool) : null;
+      const conflict = next ? await portConflict(latest(target), pool) : null;
       if (conflict) {
-        refused.push(`${sourceLabel(s)} was not turned on. ${conflict.sentence}`);
+        refused.push(`${sourceLabel(latest(target))} was not turned on. ${conflict.sentence}`);
         continue;
       }
+      // NP-SRC-P7-V1-1: the list's saves in flight land first (a Make primary of a row this
+      // action has not reached), and the row is built on what the viewer's own saves left.
+      // NP-SRC-P8-W2-1: a save that starts while it waits is waited for too (a Make primary that
+      // waited for the same save, ruling I72, is sent as that save lands, before this resumes).
+      // NP-SRC-P8-V1-1: the wait comes after the syslog port check, so a Make primary confirmed
+      // during that check is waited for as well; nothing starts between the wait and the save.
+      for (let waiting = [...inFlight.current.values()]; waiting.length; waiting = [...inFlight.current.values()]) {
+        await Promise.all(waiting);
+      }
+      const s = latest(target);
       try {
         await upsert(s, { enabled: next });
         ok += 1;
