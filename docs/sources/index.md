@@ -113,16 +113,19 @@ it. On the Sources list, a row's **Enabled** switch, **Make primary** in its row
 bulk **Turn on** and **Turn off** are refused the same way when the source was changed or removed
 elsewhere after the list loaded: nothing is saved for that source, a notice names it and says
 which, and the list reloads with their change. A bulk action counts those sources apart from any
-that failed and names one of them. A row's **Make primary** is not offered while that row's
-switch is saving, and one confirmed while a bulk action is saving the row waits for that save and
-is built on what it saved. One confirmed while the primary source it replaces is saving (its
-switch or a bulk action) waits for that save too, so neither save is refused; if that save fails,
-its own notice says so and the row is still made primary. A bulk action waits for your saves in
-flight right before it saves each source, and for any that start while it waits, and builds each
-source on what they left, so when you confirm **Make primary** on a row it has not reached yet or
-is about to save, neither that save nor the bulk action's later saves of that row or of the
-primary source it replaced are refused. The setup wizard's **Make primary** is refused the same
-way.
+that failed and names one of them. A row's **Enabled** switch and **Make primary** are off while an
+action of that row is saving (its switch, its **Make primary** or its removal) and, from the moment
+a **Make primary** on another row is confirmed until its save lands, on the primary source that row
+replaces (or the one a **Make primary** it waited for has just made primary); one row's action
+finishing never turns another row's controls back on. A **Make primary** confirmed while a bulk
+action is saving the row waits for that save and is built on what it saved. One confirmed while the
+primary source it replaces is saving (its switch or a bulk action) waits for that save too, so
+neither save is refused; if that save fails, its own notice says so and the row is still made
+primary. A bulk action waits for your saves in flight right before it saves each source, and for any
+that start while it waits, and builds each source on what they left, so when you confirm
+**Make primary** on a row it has not reached yet or is about to save, neither that save nor the bulk
+action's later saves of that row or of the primary source it replaced are refused. The setup
+wizard's **Make primary** is refused the same way.
 In the Add a source flow, **Save mappings** is built on the flow's own save, so a change someone
 else saved to the new source in between is refused with the flow's conflict notice.
 
@@ -131,7 +134,9 @@ else saved to the new source in between is refused with the flow's conflict noti
 Authorised operators create, update, enable, disable, and delete sources. A new enabled
 primary source unsets the previous primary. Only a pull/search connector can be primary;
 push receivers still participate fully in ingestion and cases. The Console offers Make
-primary only for a pull source, and says it worked only when the server confirms it.
+primary only for a pull source whose connector can pull, so a push receiver another client
+stored with ingest mode pull is not offered it, and says it worked only when the server confirms
+it.
 While Demo Mode is on, the Demo sources are read-only: a change to one is refused with
 `409 source_demo_readonly`, and their **Configuration** is a read-only summary. A test of a
 real source, through the source page or the older one-shot connection test, is refused
