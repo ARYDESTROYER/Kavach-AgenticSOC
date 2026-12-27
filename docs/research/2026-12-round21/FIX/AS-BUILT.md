@@ -2848,8 +2848,9 @@ and the Wazuh indexer wait for a read path." passes on both.
 ROADMAP line. It is a reading of sentences, not a parser, and on this head it still:
 
 * clears a claim beside a denial whose clause refers back with "it", "them", "neither" or "the
-  source" though the word means something else ("OpenSearch is polled each minute, and it is
-  never read twice." passes);
+  source" when the word refers back to the connector but the denial is about something else,
+  such as reading twice or another reader ("OpenSearch is polled each minute, and it is never
+  read twice." passes);
 * clears a claim beside a narrow denial whose clause names no source at all, the V5-3 rule
   ("The Wazuh indexer is polled on a durable cursor, and its secrets are not read back." passes);
 * reads a claim and a denial with no comma, semicolon, colon, contrast word or sentence end
@@ -2864,6 +2865,16 @@ ROADMAP line. It is a reading of sentences, not a parser, and on this head it st
 * names OpenSearch and the Wazuh indexer only by those words (Wazuh only beside "indexer",
   "pull" or another pull connector) and their backticked ids, so a page that calls them by
   another name is not read.
+
+Three of these shapes pass only since ruling I82: the guard of `c4dd6f57` flagged each, and the
+refers-back rule and the natural denials the ruling asked for let them through. "OpenSearch is
+queried, and neither is read by the router." (a "neither" that refers back), "OpenSearch is
+polled, and the Console reads no data from it." ("reads no data" with "it") and "OpenSearch is
+browsed in Logs, and it isn't read twice." (the narrow "isn't read" under the V5-3 rule) pass
+on this head, beside the limits above, for ROADMAP section M (ruling I86). The new
+`test_the_guard_limits_recorded_in_section_18_still_hold` holds each probe of this list, these
+three among them, to the guard and to this record, so a later widening that fixes one fails it
+until the record says so (NP-DOCS-V7-1).
 
 **I83, NP-DOCS-V6-4 (`dfa2f42c`).** Counted on this tree: `BUILTIN_PROVIDERS` holds 38 classes
 with 38 distinct names, all registered, in 36 provider files (`abusech.py` holds URLhaus,

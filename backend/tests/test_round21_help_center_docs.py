@@ -1067,6 +1067,41 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
         assert _read_claims(fine) == [], fine
 
 
+#: The guard's limits as section 18 of ``docs/research/2026-12-round21/FIX/AS-BUILT.md`` records
+#: them after its last Round 21 widening (ruling I82), each with its probe: a claim it clears
+#: ("miss") or a true sentence it flags ("flags"). The last three are the shapes the guard of
+#: ``c4dd6f57`` flagged and ruling I82's refers-back rule and natural denials let through
+#: (NP-DOCS-V7-1).
+_GUARD_LIMITS = (
+    ("OpenSearch is polled each minute, and it is never read twice.", "miss"),
+    ("The Wazuh indexer is polled on a durable cursor, and its secrets are not read back.", "miss"),
+    ("OpenSearch is polled and its secrets are never read back.", "miss"),
+    ("Agentic SOC collects alerts from OpenSearch and the Wazuh indexer.", "miss"),
+    ("Agentic SOC ingests OpenSearch alerts.", "miss"),
+    ("OpenSearch saves, but like syslog it cannot be read yet.", "flags"),
+    ("Neither Splunk nor OpenSearch is read.", "flags"),
+    ('OpenSearch and the Wazuh indexer stop at identity (C3 reads "The server answered, but this '
+     'backend reads Elasticsearch only."):', "flags"),
+    ("OpenSearch is queried, and neither is read by the router.", "miss"),
+    ("OpenSearch is polled, and the Console reads no data from it.", "miss"),
+    ("OpenSearch is browsed in Logs, and it isn't read twice.", "miss"),
+)
+
+
+def test_the_guard_limits_recorded_in_section_18_still_hold() -> None:
+    """Section 18 of the FIX record lists what the read-claim guard still cannot read, which
+    ROADMAP section M carries. Each probe there behaves as recorded (a later widening that fixes
+    one fails here until the record says so), and the record quotes every one, the three shapes
+    ruling I82 let through among them (NP-DOCS-V7-1)."""
+    record = (DOCS / "research" / "2026-12-round21" / "FIX" / "AS-BUILT.md").read_text(encoding="utf-8")
+    section = _flat(record[record.index("## 18. I81 to I84"):])
+    for probe, kind in _GUARD_LIMITS:
+        assert bool(_read_claims(probe)) is (kind == "flags"), (kind, probe)
+        assert _flat(probe) in section, probe
+    assert "the word refers back to the connector but the denial is about something else" in section
+    assert "means something else" not in section
+
+
 # --------------------------------------------------------------------------- #
 # NP-DOCS-V2-3 (ruling I62): the README's admission gates say what routing does by default
 # --------------------------------------------------------------------------- #
