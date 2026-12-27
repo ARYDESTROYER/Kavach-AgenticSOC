@@ -1410,14 +1410,18 @@ Quality lanes and open test items:
   checks): it says the last three rows are the shapes the guard of `c4dd6f57` flagged and ruling
   I82's refers-back rule and natural denials let through, but the two I91 rows now follow those
   three; reword it to the three rows before the I91 rows, or move the I91 rows above them.
-- ☐ **The Pending bullet of `docs/releases/0.2.2.md`** (`INT.md` section 22.8; NP-REC-I92-3, a
-  ROADMAP line under SIGNOFF I93, since it is record wording and every commit it names is real): it
-  names the commits after `75c290fe` loosely, as the sign-off of I87 to I96, the setup wizard
-  changes of rulings I89 and I94, the I90, I91 and I95 records and these records (the I96 records
-  carried the list on to the later commits), so the deployment guide's enrichment bullet and its
-  registry guard in `f9adf822`, the corpus regenerations (`4cf88afe` among them) and the Journal
-  entries (`8f1f994d` and `e9eb55aa` among them) have no name of their own; on the next pass of the
-  page, name them as `INT.md` sections 22.2 and 22.9 do.
+- ☐ **The Pending bullet of `docs/releases/0.2.2.md`** (`INT.md` sections 22.8 and 22.10;
+  NP-REC-I92-3 and NP-REC-I96-3, nits, a ROADMAP line under SIGNOFF I93, since it is record wording,
+  every commit it names is real and "up to `e9eb55aa`" bounds the range): it names the commits after
+  `75c290fe` loosely, as the sign-off of I87 to I96, the setup wizard changes of rulings I89 and
+  I94, the I90, I91 and I95 records, up to `e9eb55aa`, and these records (the I96 records carried
+  the list on to the later commits), so the deployment guide's enrichment bullet and its registry
+  guard in `f9adf822`, the corpus regenerations (`4cf88afe` among them) and the Journal entries
+  (`8f1f994d` and `e9eb55aa` among them) have no name of their own. Since the I96 records, "these
+  records" means the I96 records, so the I92 records (`a16b7731` to `9b77cfdd`) and the I93 records
+  fixer's commits (`bbcd40ed`, `b80cef89`, `13381d64` and `4ba7db02`) lost the name they had, and
+  the commits of the I96 records review have none (NP-REC-I96-3, which folds into this line). On
+  the next pass of the page, name them all as `INT.md` sections 22.2, 22.9 and 22.10 do.
 - ☐ **The Round 3 enrichment row of `docs/ENVIRONMENT.md` section 2.3 and section 2.7's keyed list**
   (`INT.md` section 22.9; NP-DOCS-V10-2, nit, a ROADMAP line under SIGNOFF I93, since each
   provider's default is stated correctly by its own clause, the shape predates I95 and the same
@@ -1440,6 +1444,23 @@ Quality lanes and open test items:
   them AbuseIPDB and VirusTotal, the two Wave 1 providers Round 3 refactored behind the SPI rather
   than added. On the next pass: "19 after Round 3 (AbuseIPDB and VirusTotal refactored, +17 new:
   greynoise · ...)".
+- ☐ **The ENTRY-LEDGER clause in `INT.md` section 22.9** (NP-REC-I96-1, nit, a ROADMAP line under
+  SIGNOFF I93, since it is a statement about the round's ledger, a record, and no built-in
+  behaviour, public page or security matter is involved): the entry chunk paragraph calls the I94
+  row (`9a6cad8e`) "the one row of this round's ledger that records no merge", but the INT browser
+  fix row (measured on `a20b149a` and `3d125c18`), the INT console track row (on `ae8a8aef`) and the
+  UIG2 follow-ups row (on `2164c040`) were measured on commits that are not merges, and the wave 1
+  package rows FIX to UIL name no merge. On the next pass of section 22.9: "records no merge, as
+  the INT browser fix row does", or drop the clause.
+- ☐ **The list item counts in the checks on the records of `INT.md` section 22.9** (NP-REC-I96-2,
+  nit, a ROADMAP line under SIGNOFF I93, since it is a self-check figure in a research record and
+  the property it supports, that no item was folded, holds): the counts (842 in the CHANGELOG, 44 on
+  the 0.2.2 page, 87 in AGENTS, 77 in HANDOFF, 578 in `INT.md` before the subsection and the
+  ROADMAP's 263 to 269) mix methods without naming them (the CHANGELOG's top-level `- ` lines, the
+  pattern `^\s*([-*]|[0-9]+\.) ` for the 0.2.2 page, AGENTS and HANDOFF, the ROADMAP's checkbox
+  lines), and the `INT.md` figure is not reproduced: that pattern gives 580 before section 22.9, at
+  `e9eb55aa` and at the head, and `^\s*[-*] ` gives 577. On the next pass: name the method once and
+  give `INT.md` the figure it yields, or say only that each file's count was equal before and after.
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
