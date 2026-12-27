@@ -262,10 +262,16 @@ source-derived data.
    and queue batches join the same pipeline.
 4. **Correlate and score.** Deterministic code groups events into entity clusters, a case
    signature keeps cases idempotent, and each cluster gets a risk score from 0 to 100.
-5. **Admission gates.** Event clusters go on at risk 70 or more by default, and alert feeds
-   go straight on. Anything below the floor stays a visible `$0` candidate. The budget gate
-   checks the daily AI budget and caps before an investigation calls a model; over budget,
-   the case goes to a person.
+5. **Admission gates.** Alert feeds go straight on. A cluster from a feed declared as Events
+   goes on when it shows a signal (a rule on the auto-forward allowlist, a detection rule
+   mapped to ATT&CK, a high or critical event, a known bad address, a baseline anomaly or a
+   busy critical asset), or at a routing score of 70 or more when `events_routing.mode` is
+   `volume`. A cluster from a feed that declares no role goes on at a routing score of 70 or
+   more, or on an allowlisted rule. Anything held back stays a visible `$0` candidate, and an
+   event cluster no signal sent waits in Case Manager's **Event activity**. Investigations of
+   event clusters stop at 60% of the daily AI budget so alerts keep the rest, and the budget
+   gate checks the daily AI budget before an investigation calls a model; over budget, the
+   case goes to a person.
 6. **AI investigation (advisory).** The router triages, the investigator queries logs,
    enrichment, knowledge, Published runbooks and ATT&CK context through read-only tools,
    and the formatter returns a verdict, a confidence and evidence. Source-derived evidence
@@ -279,7 +285,8 @@ source-derived data.
    log.
 10. **Console and API.** Analysts review, approve and close cases in the Console through the
     FastAPI API. Notifications go out by email, Slack, Teams, PagerDuty, webhook or the in-app
-    Inbox. Workspace Chat is the one chat engine and uses only read-only tools.
+    Inbox. Workspace Chat and the chat on each case share one chat engine, which uses only
+    read-only tools.
 11. **State store.** The application's own records live in PostgreSQL with pgvector, in
     Elasticsearch, or in SQLite, apart from your source logs.
 

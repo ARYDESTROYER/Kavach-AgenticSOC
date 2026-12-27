@@ -61,8 +61,9 @@ because it already carries the final SemVer.
 
 > **The SIEM is NOT baked into the stack.** You connect your log source(s) from
 > the **first-run wizard** ("add a source") AFTER the stack is up — not in a
-> compose file. One deployment can read from Elasticsearch, OpenSearch, Wazuh, a
-> webhook, syslog, Kafka, and more.
+> compose file. One deployment can read from Elasticsearch, a webhook, syslog, Kafka, and
+> more. OpenSearch and Wazuh indexer sources can be saved, but this backend cannot read
+> them yet (see [`COMPATIBILITY.md`](COMPATIBILITY.md)).
 
 > **New here?** Start with **[`docs/HANDOFF.md`](docs/HANDOFF.md)** — the
 > onboarding map (repo layout, the green baseline, how to run it) — then return
@@ -142,10 +143,9 @@ For Mode A you must fill in:
 
 Optional for Mode A:
 
-- `TLSOC_ES_URL` + `TLSOC_ES_API_KEY` — pre-seed an Elasticsearch / OpenSearch /
-  Wazuh **pull** log source so it's wired at boot (you can instead add it in the
-  wizard). `TLSOC_ES_CA_CERT` + `TLSOC_ES_VERIFY_CERTS` if that cluster uses a
-  private CA.
+- `TLSOC_ES_URL` + `TLSOC_ES_API_KEY`: pre-seed one Elasticsearch **pull** log source so
+  it's wired at boot (you can instead add it in the wizard). `TLSOC_ES_CA_CERT` +
+  `TLSOC_ES_VERIFY_CERTS` if that cluster uses a private CA.
 - `TLSOC_ABUSEIPDB_API_KEY`, `TLSOC_VIRUSTOTAL_API_KEY` — enrichment (degrades
   gracefully if absent).
 - **Cloud LLM providers (Round 3, optional, default-off):** `TLSOC_AZURE_OPENAI_API_KEY`
@@ -309,12 +309,14 @@ You can also pre-seed one pull source at boot via `TLSOC_ES_URL` +
 `TLSOC_ES_API_KEY` (mapped to `ES_URL` / `ES_API_KEY`).
 
 > **Honesty about scope.** Today's **pull** connectors are **Elasticsearch,
-> OpenSearch, and Wazuh** (Wazuh via its indexer). `PollerManager` fans out across
-> every enabled pull-source/feed pair with an independent durable cursor and
-> in-flight signature lock, so one deployment can poll multiple configured pull
-> clusters. Native PULL for Splunk / Microsoft Sentinel / QRadar / Chronicle /
-> EDR-XDR vendors remains outside 0.2; those vendors can push to the suite today
-> through the generic receivers below.
+> OpenSearch, and Wazuh** (Wazuh via its indexer), and this backend reads Elasticsearch
+> only: an OpenSearch or Wazuh indexer source saves, but it cannot be read yet. It shows
+> **Error** and its Test connection stops at Identity (see
+> [`COMPATIBILITY.md`](COMPATIBILITY.md)). `PollerManager` fans out across every enabled
+> pull-source/feed pair with an independent durable cursor and in-flight signature lock, so
+> one deployment can poll several Elasticsearch clusters. Native PULL for Splunk / Microsoft
+> Sentinel / QRadar / Chronicle / EDR-XDR vendors remains outside 0.2; those vendors can push
+> to the suite today through the generic receivers below.
 
 ### 3.6 Connecting a PUSH source (webhook / HEC / syslog / queues / object stores)
 

@@ -652,18 +652,19 @@ Elasticsearch lane to CI.
 
 The **Matching events** table of an entity answer lists the newest matching events, at
 most 200, and the answer says so. The counts, **Matched as**, the top values and first and
-last seen cover every matching event in the window on Elasticsearch, OpenSearch and Wazuh.
-**Open in Logs** opens the same population on the Logs page, which pages through it.
+last seen cover every matching event in the window on an Elasticsearch source. **Open in Logs** opens the same population on the Logs page, which pages through it.
 
 **Required change:** none.
 
-### Sources other than Elasticsearch, OpenSearch and Wazuh match an entity in their newest events
+### Sources other than Elasticsearch match an entity in their newest events
 
 Push receivers, the Demo's simulated sources and other connectors have no native entity
 query: chat reads their newest events and keeps the ones that hold the value, so their
 counts read "at least", they give no first seen, and they have no Query block. A network
 (CIDR) on a source that maps its address fields as `keyword` or `text` is "not searched"
-with the reason, never an exact zero.
+with the reason, never an exact zero. OpenSearch and Wazuh indexer sources are not read at all
+yet (see [OpenSearch and the Wazuh indexer cannot be read
+yet](#opensearch-and-the-wazuh-indexer-cannot-be-read-yet)).
 
 **Required change:** none.
 
@@ -1888,10 +1889,9 @@ receiver restart logs during evaluation.
 
 ### Pull replay and late-arrival handling are bounded
 
-Elasticsearch uses a PIT with `search_after` and a stable `_shard_doc` tie-breaker;
-OpenSearch/Wazuh-compatible endpoints can fall back to offset paging when PIT is not
-available. Each tick is bounded to 64 frontier pages and 32 late-overlap pages, with
-remaining frontier rows continuing on the next tick. The late-event-time overlap is
+Elasticsearch uses a PIT with `search_after` and a stable `_shard_doc` tie-breaker; an
+endpoint that declines PIT falls back to offset paging. Each tick is bounded to 64 frontier
+pages and 32 late-overlap pages, with remaining frontier rows continuing on the next tick. The late-event-time overlap is
 five minutes and its exact recent-ID ledger is capped at 100,000 entries; saturation
 disables optional late acceptance rather than risking replay.
 

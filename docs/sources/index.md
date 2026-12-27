@@ -13,7 +13,7 @@ file input with its own identity, transport, feeds, mappings, and secret presenc
 
 | Path | Who initiates delivery | Built-in examples |
 | --- | --- | --- |
-| Pull | Agentic SOC polls a read/search API | Elasticsearch, OpenSearch, Wazuh indexer |
+| Pull | Agentic SOC polls a read/search API | Elasticsearch (OpenSearch and the Wazuh indexer can be saved but are not read yet) |
 | HTTP push | The source posts to Agentic SOC | Generic webhook, Splunk HEC-compatible receiver |
 | Socket | The source connects to a listener | RFC 3164/5424 syslog over UDP or TCP |
 | Queue or stream | Agentic SOC consumes a broker | Kafka, SQS, Kinesis, Event Hubs, Pub/Sub, RabbitMQ, NATS, MQTT, Redis Streams |

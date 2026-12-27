@@ -26,15 +26,16 @@ docker logs tlsoc-backend --tail=100
 docker logs tlsoc-webui --tail=50
 ```
 
-> **`store_type` is not the state backend — read it carefully.** It is always
-> `type(state.es).__name__` (`RealESClient` or `InMemoryESClient`), the class of
-> the **log-surface ES client**, built from whether an ES key is configured. It
-> **never** names `STATE_BACKEND` (`elasticsearch`/`postgres`/`sqlite`) or any SQL
-> store. With `STATE_BACKEND=postgres`/`sqlite` and **no ES/OpenSearch/Wazuh pull
-> source wired**, `store_type:InMemoryESClient` is **expected and benign** — not a
-> Postgres/SQLite outage; `es_connected` there reflects only whether that optional
-> pull source is reachable. Push-only deployments may have no ES at all. `store_type`
-> only signals a durability problem when `STATE_BACKEND=elasticsearch` (see §C).
+> **Reading `store_type` and `es_connected`.** Both describe the suite's own state store,
+> not a log source. `store_type` is `PostgresStateStore` with `STATE_BACKEND=postgres`,
+> `SQLiteStateStore` with `sqlite`, and with `elasticsearch` the Elasticsearch client's
+> class: `RealESClient`, or `InMemoryESClient` when no Elasticsearch key was configured or
+> the client could not be built, so data is not durable (see §C). `es_connected` is a
+> compatibility alias for `state_store_connected`: whether the selected state backend passed
+> its write probe, so `false` is never expected on a healthy stack, with or without a log
+> source. `GET /api/setup/status` has a field of the same name that pings the deployment's
+> own Elasticsearch connection, never a saved source. Test a log source with **Test
+> connection** (§D).
 
 ---
 
@@ -282,7 +283,9 @@ turned-off source is still read.
 **Likely cause and fix.**
 - **"This source cannot list its events."**: the connector does not advertise the `browse`
   capability, so the tab does not read it and offers nothing to try again, and no **Open in
-  Logs**. Push receivers and the Elasticsearch, OpenSearch and Wazuh connectors list events.
+  Logs**. Push receivers and the Elasticsearch connector list events. The OpenSearch and Wazuh
+  indexer connectors advertise `browse` too, but this backend cannot read them yet, so their
+  tab lists no events either.
 - **"Demo mode is on, and the Demo view reads only the Demo sources, so this source's
   events are not listed here."**: a real source read while Demo mode is on. Turn Demo mode
   off to see its events.

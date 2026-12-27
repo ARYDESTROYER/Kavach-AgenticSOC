@@ -16,8 +16,9 @@ shipped UI (`webui/src/soc/`) and the backend API contract (`backend/app/api/`).
 > back here for the feature-by-feature how-to.
 
 The suite is **vendor-agnostic**: it ingests from any number of configured
-**sources** (pull connectors — Elasticsearch / OpenSearch / Wazuh — or push
-receivers — webhook / HEC / syslog / Kafka / SQS / …), normalises every event to
+**sources** (an Elasticsearch pull connector, or push receivers such as webhook / HEC /
+syslog / Kafka / SQS / …; OpenSearch and Wazuh indexer sources can be saved but are not read
+yet), normalises every event to
 **OCSF** (`backend/app/ocsf/`), and runs the same correlate → risk →
 two-tier-LLM → deterministic-case-manager pipeline regardless of where the alert
 came from.
@@ -495,7 +496,8 @@ The per-source route `GET /api/sources/{id}/logs?limit=&query=&from=&to=`
 (auth-protected) has no Console caller now and stays for scripts. How it produces rows
 depends on the source's runtime mode:
 
-- **Pull sources** (Elasticsearch / OpenSearch / Wazuh) run a **bounded
+- **Pull sources** (an Elasticsearch source; OpenSearch and Wazuh indexer sources cannot be
+  read yet) run a **bounded
   (hard-capped at 200), read-only, field-mapping-aware scoped search** against the
   source's own `data_view_pattern` / field mapping / TLS (via the per-source ES
   client, `state.es_client_for_source()`) — so what you see is exactly what the
@@ -1009,8 +1011,9 @@ model call goes through the single gateway and cost ledger (#6).
   runs one `investigate_entity` lookup: every event that holds the value in any role field
   of its kind (`source.ip`, `destination.ip`, `client.ip`, `server.ip`, `host.ip`,
   `related.ip` and each source's mapped fields for an IP; the user, host, domain, hash and
-  URL fields for the other kinds), matched natively on Elasticsearch, OpenSearch and
-  Wazuh with clauses typed by `_field_caps` on the read-only client (#1). The answer gives
+  URL fields for the other kinds), matched natively on an Elasticsearch source with clauses
+  typed by `_field_caps` on the read-only client (#1); OpenSearch and Wazuh indexer sources
+  cannot be read yet. The answer gives
   the exact total, first and last seen, **Matched as** (overlapping role counts), what it
   touched (destination and source addresses, ports, hosts, users, domains, URL paths,
   processes, outcomes), a role timeline, the newest records (at most 200; the row's

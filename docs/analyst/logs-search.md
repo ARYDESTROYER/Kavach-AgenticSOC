@@ -243,16 +243,17 @@ open: their rule, severity, source and entity filters are written into the query
 
 ## Sources held in memory and event logs that arrive by push
 
-A pull source (Elasticsearch, OpenSearch, Wazuh) is searched natively over everything its
-index pattern holds, typed by its own field mapping and read with its read-only key. A
+An Elasticsearch pull source is searched natively over everything its index pattern holds,
+typed by its own field mapping and read with its read-only key. OpenSearch and Wazuh indexer
+sources cannot be read yet. A
 push, queue or object-store receiver keeps only its newest 500 events in memory; Logs
 searches those, comparing values exactly, and its chip says *Held in memory*.
 
 !!! warning "Forward event logs you want to search"
 
     To search event logs that arrive by push (syslog, HTTP, queues), forward them to
-    Elasticsearch or OpenSearch as well and add that cluster as a pull source. The push
-    buffer is volatile: restarting the backend clears it.
+    Elasticsearch as well and add that cluster as a pull source (OpenSearch cannot be read
+    yet). The push buffer is volatile: restarting the backend clears it.
 
 **Check a cluster before you rely on it.** An operator can run
 `scripts/probe_log_explore.py` against an index with a read-only key: it reads the field

@@ -787,11 +787,11 @@ network, a hash or a URL, required otherwise) and `entity_role` (`any`, the defa
 `source` or `destination`; for `ip`, `user` and `domain` only). It matches every event
 that holds the value in any role field of its kind: for an IP `source.ip`,
 `destination.ip`, `client.ip`, `server.ip`, `host.ip` and `related.ip`, plus the source's
-own mapped field and its `entity_fields` overlay. Elasticsearch, OpenSearch and Wazuh
-compile it natively, one exact clause per field typed by `_field_caps` read on the
-read-only client and cached for ten minutes (a `term` on `ip` and keyword fields, the
-`.keyword` twin of a text field, a network only on `ip` fields, never a non-IP value on an
-`ip` field, absent fields left out); other sources match it on their newest events. A bad
+own mapped field and its `entity_fields` overlay. An Elasticsearch source compiles it
+natively (OpenSearch and Wazuh indexer sources cannot be read yet), one exact clause per
+field typed by `_field_caps` read on the read-only client and cached for ten minutes (a
+`term` on `ip` and keyword fields, the `.keyword` twin of a text field, a network only on
+`ip` fields, never a non-IP value on an `ip` field, absent fields left out); other sources match it on their newest events. A bad
 entity answers `400` with a plain sentence in `detail` ("give entity_kind (user, host or
 domain)", "entity_kind and entity_role need an entity"). Applied, the `filters` echo adds
 `entity`, `entity_kind` and `entity_role`, and the counting rules above apply. Rows of a

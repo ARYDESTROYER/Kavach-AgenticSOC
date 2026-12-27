@@ -160,8 +160,9 @@ Self-contained; **no Elasticsearch required for the app's own state.** Brings up
   only the bounded control socket.
 
 Your SIEM/EDR/XDR is **not** part of this stack — connect to it from the UI's
-first-run wizard ("add a source"). Pull sources today: Elasticsearch / OpenSearch
-/ Wazuh (point `ES_URL` + a read-only `ES_API_KEY` at that cluster). Push sources
+first-run wizard ("add a source"). The pull source this backend reads today is
+Elasticsearch (point `ES_URL` + a read-only `ES_API_KEY` at that cluster); OpenSearch and
+Wazuh indexer sources can be saved but are not read yet. Push sources
 (webhook/HEC/syslog/Kafka/SQS/…) need no ES at all; publish the inbound port(s)
 you configure in the wizard (e.g. `1514/udp` for syslog).
 
@@ -308,7 +309,7 @@ GHCR packages must be public and anonymously pullable by exact digest. See
 analyst browser ─ webui:80 (nginx) ─ /api proxy ─ tlsoc-backend:8088
                                                     │
         own state ── postgresql+asyncpg ── tlsoc-postgres:5432 (cases/audit/usage/config/cursor/RAG via pgvector)
-        log source ── pull: https://<your-cluster>:9200 (read-only ES_API_KEY)  [Elastic/OpenSearch/Wazuh]
+        log source ── pull: https://<your-cluster>:9200 (read-only ES_API_KEY)  [Elasticsearch]
                     ── push: webhook/HEC :8088 · syslog :1514 · queues/object-stores (egress)
         enrichment ── Redis(tlsoc-redis:6379) + AbuseIPDB/VirusTotal (egress)
         LLM ────────── api.anthropic.com / api.openai.com (egress)
