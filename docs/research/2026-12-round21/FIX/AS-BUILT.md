@@ -2567,7 +2567,8 @@ has no `weakref.finalize`, so the finalize is this change's own. A KV with no at
 of its own (none in the product: `EsKVStore` and `SqlKVStore` have one) falls back to the registry
 holding its store, as before I73. The conftest fixture that clears the registries at each file's
 end is unchanged and still works (each `_STORES` is a dict); its comment still describes the
-registries as they were before I73.
+registries as they were before I73 (NP-KV-V1-1). `conftest.py` is outside this track's scope, so
+the merge step rewords only that comment and leaves the fixture's code as it is.
 
 **Tests.** `backend/tests/test_kv_store_registries.py`, four tests for each registry, 16 in all:
 
