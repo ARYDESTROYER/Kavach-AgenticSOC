@@ -1667,15 +1667,22 @@ The whole runs before the last two used the list of 1,085 files the sweep began 
 files this section adds were not in (they ran in shuffled runs of their own, under S and L with seeds
 3579 and 4680, and without a model over eight seeds or more); the last two use all 1,088 files.
 Each whole run under S found fewer such cases than the one before, but the last still found two, so
-more seeds may still find some.
+more seeds may still find some. Nor was the sweep complete: its static pass chose 733 cases, and
+the verifier's own models then found six cases of the shape that it had not reached (round two,
+below).
 
 **Fixed.** Each is fixed the way the four are: a press inside a layer, or Escape, waits with
-`layerReady`; a read waits for what it reads; an order dependence is taken out. No assertion
-changed. The four named cases are `6765a165`; the sweep's fixes are `0597e4f6` (layers), `0f6058ae`
-(reads), `4004dadf` (the modified click) and `a6546074` (the placeholders), and from the later
-shuffled runs `1d0d59f6` (three cases that left state for the next), `00e83849` (two layers),
-`c5d33e67` (the save window), and from the whole suite's runs `04545591` (three), `c430728c`
-(seven files), `9863c406` (the chat activity effects), `969dc698` (four reads) and `9054e771` (two).
+`layerReady`; a read waits for what it reads; an order dependence is taken out. No assertion was
+loosened. Some were restated or added: the three modified click cases no longer assert what
+`fireEvent.click` returns but the same thing, through a window listener that records whether the
+router let each click through; `glyph` adds a check that the title reads as before once the
+composer has written it; and reads that raced now wait for what they read (`waitFor` or `findBy` in
+place of a read at once). The four named cases are `6765a165`; the sweep's fixes are `0597e4f6`
+(layers), `0f6058ae` (reads), `4004dadf` (the modified click) and `a6546074` (the placeholders),
+and from the later shuffled runs `1d0d59f6` (three cases that left state for the next), `00e83849`
+(two layers), `c5d33e67` (the save window), and from the whole suite's runs `04545591` (three),
+`c430728c` (seven files), `9863c406` (the chat activity effects), `969dc698` (four reads) and
+`9054e771` (two).
 
 | Case | Shape | Base | Head |
 |---|---|---|---|
@@ -1919,9 +1926,87 @@ sixth of a processor the whole Settings page it renders takes longer than that, 
 first, at its one second wait. The limit is left as it is. The other case of the file passed on both
 sides in every run. No act warning appears in the head's runs.
 
+**Round two.** The first round's verifier built two models of its own (a load hook on the
+dismissable layer, and React DOM's scheduler replaced by a queue of its own) and found six cases of
+the ruled shape that the sweep above had not reached, and one untrue sentence in this section:
+
+* NP-CTESTS-V1-1: two Escape cases in `RuleLink`, "opens the sheet, marks itself while open and
+  gives focus back on close" and "keeps the sheet open when a refresh drops the row that opened it",
+  failed alone under its late layer model. Each pressed Escape on the lazy rule sheet it found, and
+  was safe only because an earlier case in the file had drawn the sheet.
+* NP-CTESTS-V1-2: `overview.inventory`, "falls back to all-time verdicts", failed without any model
+  when its file ran shuffled with seed 72: its `openDeeper` helper read the Deeper analytics trigger
+  at once after the case waited for the hero, and the trigger draws in a later render.
+* NP-CTESTS-V1-3: three reads from a sample of 450 of the 1,852 read cases its own static scan
+  chose, each run alone under its scheduler model: `Approvals.round14`, "lists proposals as rows of
+  one queue panel" (the row, after the panel), `AuditPage`, "labels Demo Mode rows" (the grid, after
+  the demo note), and `CaseManager`, "J below xl opens the next case" (the queue row, after the
+  embedded detail).
+* NP-CTESTS-V1-4: "No assertion changed", corrected above.
+
+Each of the six now waits for what it reads, or with `layerReady` before Escape. The verifier's
+sample suggested more, so round two ran every case of the shape alone rather than a sample. A wider
+static pass, by the TypeScript parser over all 11,323 Console test cases in the 1,088 files, picks a
+case when a synchronous DOM read (`getBy`, `queryBy`, `querySelector`, `document.activeElement`) is
+the statement right after one that awaits something, directly or through a helper in its file, or
+when the case presses Escape, presses outside a layer, or clicks inside a layer it found with
+`findBy`, with no `layerReady`. It picked 3,524 cases in 500 files (3,298 reads and 641 presses;
+some cases are both). Each ran alone at the head: one case per file in a Vitest run, chosen by an
+anchored full name pattern, with the report checked that the file ran that case and no other. Two
+names are each shared by two rows of one table in their file (`ReviewCard` and `login.remember`), so
+those two pairs ran as pairs; all four rows passed under both models.
+
+| Run | Cases | Failed | Taken as |
+|---|---|---|---|
+| Each case alone, S | 3,524 | 1 | `dashboards-library`, fixed (`73e563e6`) |
+| Each case alone, L | 3,524 | 1 | `round14-drill.render`, fixed (`8d2679a4`) |
+| Whole suite shuffled, no model 8191 | 13,022 | 0 | |
+| Whole suite shuffled, S 9283 | 13,022 | 0 | |
+| Whole suite shuffled, L 1357 | 13,017 | 1 and one file | the `Wizard.round14` and `chart-resize.round14` artefacts of L (above) |
+
+The S run was made with the six fixed, and the L run in two halves, the second after the
+`dashboards-library` fix; the whole runs are at `8d2679a4`. Under L the `Wizard.round14` case,
+"leaves focus on the next stage's heading when the draft is discarded", failed with "Tooltip must be
+used within TooltipProvider" in its log, as above: its file shuffled with seed 1357 failed it under
+L 2 of 2 and passed it without a model 2 of 2, and alone under L it passed 3 of 3. The seven files
+this round changes also ran on their own, shuffled: without a model with seeds 81 to 86, under S
+with 91 to 93 and under L with 95 to 97; all 329 of their cases passed in every run. The whole runs
+count 13,022 cases, as the strict runs do: the 29 cases that need a built `dist/` skip, and the
+first round's table above counts them with the rest (13,051).
+
+The cases, each alone, five runs a side unless the row says otherwise; "base" is the case before
+this round's fix, run in the head tree with the file put back briefly:
+
+| Case | Shape | Base | Head |
+|---|---|---|---|
+| RuleLink, opens the sheet and gives focus back on close | Escape, rule sheet | L: failed 3 of 3 | passed 5 of 5 |
+| RuleLink, keeps the sheet open when a refresh drops the row | Escape, rule sheet | L: failed 3 of 3 | passed 5 of 5 |
+| overview.inventory, falls back to all-time verdicts | read, Deeper analytics | S: failed 4 of 4; no model, file shuffled with seed 72: failed 1 of 4 | passed 5 of 5; passed 4 of 4 |
+| Approvals.round14, lists proposals as rows of one queue panel | read, the row | S: failed 4 of 4 | passed 5 of 5 |
+| AuditPage, labels Demo Mode rows | read, the grid | S: failed 4 of 4 | passed 5 of 5 |
+| CaseManager, J below xl opens the next case | read, the queue row | S: failed 4 of 4 | passed 5 of 5 |
+| dashboards-library, at 24 dashboards no draft is offered | read, the New tile | S: failed 5 of 5; no model: failed 1 of 2 | passed 5 of 5; passed 3 of 3 |
+| round14-drill.render, a rule sheet only opened and closed | Escape, rule sheet | L: failed 3 of 3 | passed 5 of 5; no model 2 of 2 |
+
+* `dashboards-library`, "at 24 dashboards no draft is offered: the tile says why and the header
+  action is disabled": the New tile draws as the New dashboard link while the boards load, and
+  turns into the limit sentence only once they land; the case found the tile and read it at once.
+  It now waits for the last board first. It is the only case of the 3,524 that failed alone under S,
+  and alone without a model it failed too, in 1 of 2 runs.
+* `round14-drill.render`, "remembers nothing when a rule sheet is only opened and closed": the case
+  pressed Escape once the sheet's Logs link drew, while the lazy sheet, drawn outside act when the
+  case runs first, was not yet the top layer. It now waits with `layerReady`, as the file's other
+  Escape case does.
+
+What the static pass cannot see stays a limit of this sweep: a read inside a helper in another
+file, or a wait that the parser does not recognise as one, is not picked, and such a case is
+covered only by the whole suite's shuffled runs under the two models.
+
 **Checks.** At `9054e771`, `npm run test:strict` ran three times in a row: 1,088 files, 13,022
-passed and 29 skipped each time, with 0 bytes on stderr each time (573, 568 and 516 s).
-`tsc --noEmit` is clean; eslint with no warnings allowed reports nothing over the 46 Console test files
-this section changes or adds; the ruff fatal set is clean (no backend file changed); the spine diff
-against `dfbcd6bf` is empty; and neither the diff nor a commit message has an en or em dash. Nothing
-is regenerated: no Help Center page, response field or Console map entry changed.
+passed and 29 skipped each time, with 0 bytes on stderr each time (573, 568 and 516 s). At
+`8d2679a4`, after round two, it ran three times in a row again, with the same counts and 0 bytes on
+stderr each time (631, 646 and 634 s). `tsc --noEmit` is clean; eslint with no warnings allowed
+reports nothing over the 49 Console test files this section changes or adds; the ruff fatal set
+is clean (no backend file changed); the spine diff against `dfbcd6bf` is empty; and neither the diff
+nor a commit message has an en or em dash. Nothing is regenerated: no Help Center page, response
+field or Console map entry changed.
