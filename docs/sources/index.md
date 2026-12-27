@@ -134,9 +134,12 @@ else saved to the new source in between is refused with the flow's conflict noti
 Authorised operators create, update, enable, disable, and delete sources. A new enabled
 primary source unsets the previous primary. Only a pull/search connector can be primary;
 push receivers still participate fully in ingestion and cases. The Console offers Make
-primary only for a pull source whose connector can pull, so a push receiver another client
-stored with ingest mode pull is not offered it, and says it worked only when the server confirms
-it.
+primary only for a source stored with ingest mode pull whose connector's manifest lists pull or
+lists no ingest modes, and says it worked only when the server confirms it. Every built-in
+connector lists its modes and no built-in push receiver lists pull, so a built-in receiver another
+client stored with ingest mode pull is not offered it; a plugin receiver whose manifest lists none
+is, and choosing it leaves it not primary with a notice that only a pull source can be the primary
+source.
 While Demo Mode is on, the Demo sources are read-only: a change to one is refused with
 `409 source_demo_readonly`, and their **Configuration** is a read-only summary. A test of a
 real source, through the source page or the older one-shot connection test, is refused

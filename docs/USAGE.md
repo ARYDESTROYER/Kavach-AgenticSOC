@@ -335,9 +335,12 @@ attention), key banners (a key that is
 too powerful, a key lost at restart), "Role not declared" for a source whose feeds
 declare no role, filters and search, bulk **Turn on**, **Turn off** and **Remove**,
 and a row menu: **Open**, **Test now**, **Open in Logs**, **Make primary**, **Edit
-configuration** and **Remove**. **Make primary** is offered only for a pull source whose
-connector can pull, never for a push receiver another client stored with ingest mode pull, and
-the setup wizard offers it the same way. On a phone each source is a stacked row.
+configuration** and **Remove**. **Make primary** is offered only for a source stored with ingest
+mode pull whose connector's manifest lists pull or lists no ingest modes. Every built-in connector
+lists its modes and no built-in push receiver lists pull, so a built-in receiver another client
+stored with ingest mode pull is never offered it; a plugin receiver whose manifest lists none is,
+and choosing it leaves it not primary with a notice that only a pull source can be the primary
+source. The setup wizard offers it the same way. On a phone each source is a stacked row.
 
 **Status** and **Last Event** are derived, honestly, from `GET /api/sources/health`
 — the durable poll cursor age for a PULL source, the live-tail buffer depth for a
