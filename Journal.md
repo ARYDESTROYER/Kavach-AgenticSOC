@@ -17643,3 +17643,29 @@
 - Next:
   - Rulings on NP-SRC-P7-V2-1, NP-BTIMING-V1-2, the 54 entry bytes and NP-DOCS-V4-1 to V4-3.
   - A new pull request into Testing for the commits since 79852774, which is the orchestrator's or the maintainer's to open.
+
+### 2026-12-27 09:45Z, second records verifier (ruling I70), the records fixer's four fixes checked
+- Context: Adversarial verification, read only, of the records fixer's commits e0ba3084, edbebcc8, c57475b1 and a55a733c on claude/round21 (from 85d0f6d3) against NP-REC-I70-1 to NP-REC-I70-4.
+- Did:
+  - NP-REC-I70-1 fixed: the CHANGELOG now claims only that the row's own save and its Make primary are not refused, which matches setPrimary; AGENTS names the I50 and I56 cases and NP-SRC-P7-V2-1 as open; no other record keeps an absolute claim.
+  - NP-REC-I70-2 fixed: the CHANGELOG and 0.2.2 page name a source the writes changed, which matches _source_revisions_in_settings and the tuner.
+  - NP-REC-I70-3 fixed: INT section 19.11 notes the four moved cases and keeps the 00:12Z entry as written.
+  - NP-REC-I70-4 fixed: the test id line and the five docs lines are at most 100 characters, and token hashes show no word changed.
+  - Found two minor problems the fixes introduced. NP-REC2-I70-1: INT section 19.12 calls chunk compatibility-and-api-changes:3 the third where it is the fourth and last of four. NP-REC2-I70-2: the new AGENTS clause omits that the open case is a save still in flight, so it reads against the CHANGELOG's next save accepted.
+- Tests: check_version consistent with and without the testing channel; check_docs 103 pages; release notes, knowledge (1,610 chunks), key guides and hunt use cases --check current; check_ci_contract passed; docs:check consistent; 33 record and docs test files 1,021 passed and 7 skipped; ruff fatal set clean; dash check over the diff and commit messages empty; spine diff against dfbcd6bf empty; trailers on all four commits; corpus diff exactly four chunks.
+- Status: all four findings fixed; two minor wording problems for a fixer, both one-line edits in records outside the knowledge corpus. The committed corpus regeneration matches earlier records steps and is current. Rules stays the only method that can be chosen.
+- Next:
+  - A records fixer makes the two edits: the AGENTS clause gains 'still in flight when', and INT section 19.12 reads 'fourth and last'.
+  - The rulings on NP-SRC-P7-V2-1, NP-BTIMING-V1-2, the 54 entry bytes and NP-DOCS-V4-1 to V4-3 stay open.
+  - A new pull request into Testing for the commits since 79852774, for the orchestrator or the maintainer to open.
+
+### 2026-12-27 09:50Z, orchestrator, the I56 to I70 workflow reviewed, the second records review's two gaps fixed, rulings I71 to I78
+- Context: Workflow wi9adxil9 (rulings I56 to I70) finished on claude/round21 at a55a733c; pull request 166 had been squash merged into Testing by the maintainer at 03:58Z as e8adb96e, and the maintainer asked for a new pull request for the work since 79852774.
+- Did:
+  - Read every final verdict: I56 to I69 fixed on all four tracks (src, ctests, btiming, docs), I70 done, and the records review's NP-REC-I70-1 to 4 fixed; the merge step had already brought origin/Testing in (6d9b9f24, tree unchanged).
+  - Fixed the second records verifier's two gaps: INT 19.12 names chunk compatibility-and-api-changes:3 the fourth and last (NP-REC2-I70-1), and the AGENTS Round 21 bullet says the open NP-SRC-P7-V2-1 case is a save still in flight (NP-REC2-I70-2).
+  - Rewrapped the 101 to 105 character prose lines of FIX AS-BUILT sections 13 to 15 at 100; a whitespace token comparison before and after is identical.
+  - Wrote INT section 19.13 and SIGNOFF rulings I71 to I78: the 54 entry bytes stand under W1 as a correctness fix (I71); Make primary waits for every save of the list in flight (I72); the four KV store registries let a dropped store go (I73); NP-DOCS-V4-1 to V4-3 (I74 to I76); the SECURITY.md provider count and the OpenSearch and Wazuh manifest descriptions (I77); records (I78).
+- Tests: the 33 record and docs test files 1,021 passed and 7 skipped (proxy and AWS variables unset); check_docs 103 pages; build_app_knowledge --check current (1,610 chunks); check_version consistent; build_release_notes --check current; ruff fatal set clean; dash check over the diff from a55a733c empty; spine diff against dfbcd6bf empty; no local paths or addresses in the added lines.
+- Status: records current; pushing claude/round21 and opening a new pull request into Testing; rulings I71 to I78 to be worked next. Rules stays the only method that can be chosen until the G1 question is answered.
+- Next: open the pull request, watch CI, run the I71 to I78 tracks with two reviews each, merge with full gates and lanes, records and a records review, then push to the same pull request.

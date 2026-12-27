@@ -6256,8 +6256,8 @@ fixed, and no record says a method other than Rules can be chosen. It found four
 | NP-REC-I70-4 | `FIX/AS-BUILT.md`, `docs/reference/api.md`, `docs/releases/known-limitations.md`, `docs/sources/pull.md` | section 13.3 item (a)'s 144 character line now breaks after "take the fixture;", so the test id starts its own line at 100 characters; the five lines over 100 characters the src and docs tracks left (two in the API reference, two in the known limitations, one on the pull sources page) are rewrapped at 100 through the end of their paragraph or until the next line fits, with no word changed |
 
 The 0.2.2 page, the known limitations and the pull sources page are in the knowledge corpus, so it
-was regenerated in its own commit (`c57475b1`): four chunks changed (the 0.2.2 page's third
-Compatibility and API changes chunk, the two known limitations entries and the pull page's 0.2
+was regenerated in its own commit (`c57475b1`): four chunks changed (the 0.2.2 page's fourth and
+last Compatibility and API changes chunk, the two known limitations entries and the pull page's 0.2
 boundaries), still 1,610 chunks with the same five breadcrumb warnings; the API reference is not in
 the corpus, and the CHANGELOG, AGENTS and the research records are not either. Checks after the
 fixes: `check_docs` (103 pages), `check_version` (with and without the testing channel),
@@ -6274,3 +6274,38 @@ Section 19.10's items for a ruling or an owner stand (NP-SRC-P7-V2-1, NP-BTIMING
 bytes and NP-DOCS-V4-1 to NP-DOCS-V4-3), the commits since `79852774` still need a new pull request
 into `Testing`, and Rules stays the only method that can be chosen until the G1 question is
 answered.
+
+### 19.13 The second records review and what follows
+
+A second records verifier read the records fixer's four commits on `a55a733c` (`e0ba3084`,
+`edbebcc8`, `c57475b1` and `a55a733c`) and found all four gaps fixed: the CHANGELOG claims only that
+the row's own save and its Make primary are not refused, and AGENTS names NP-SRC-P7-V2-1 as open;
+the CHANGELOG and the 0.2.2 page name a source the writes changed; section 19.11 notes the four
+moved cases; and the long lines are at most 100 characters with no word changed. Its checks match
+the fixer's: `check_version`, `check_docs` (103 pages), the five generators' `--check`,
+`check_ci_contract`, `docs:check`, the 33 record and docs test files (1,021 passed, 7 skipped), the
+ruff fatal set, the dash check and the spine diff. It found two minor problems in the fixes, both
+fixed by the orchestrator:
+
+| Id | Record | Fix |
+|---|---|---|
+| NP-REC2-I70-1 | `INT.md` section 19.12 | the regenerated chunk `compatibility-and-api-changes:3` is the fourth and last of four (ids count from zero), not the third; section 19.12 now says so, and the commit message of `c57475b1` is kept as written |
+| NP-REC2-I70-2 | `AGENTS.md`, the Round 21 bullet | the clause on NP-SRC-P7-V2-1 left out that the open case is a save still in flight, so it read against the CHANGELOG's "the viewer's own next save of the replaced source is accepted"; it now says a save of the primary source still in flight when a Make primary on another row demotes it can still be refused |
+
+The verifier also observed that `FIX/AS-BUILT.md` sections 13 to 15 held prose lines of 101 to 105
+characters from the btiming and ctests tracks. The orchestrator carried each forward at 100
+characters to the end of its paragraph or until the next line fitted; a whitespace token comparison
+of the file before and after is identical, so no word changed. Table rows and the one test id longer
+than a line's remainder stay as they are. The research records are not in the knowledge corpus, so
+nothing was regenerated.
+
+Pull request 166 was squash merged into `Testing` by the maintainer on 27 December at 03:58 UTC as
+`e8adb96e`, whose tree equals `79852774`; the merge step brought it into this branch as `6d9b9f24`
+with the tree unchanged. The commits since `79852774` (the I56 to I70 work and these records) go to
+`Testing` in a new pull request from `claude/round21`, which the maintainer asked for. `SIGNOFF.md`
+gains rulings I71 to I78 on section 19.10's open items: the 54 entry bytes stand under W1 as a
+correctness fix (I71), Make primary waits for every save of the list in flight (I72, for
+NP-SRC-P7-V2-1), the four KV store registries let a dropped store go (I73, for NP-BTIMING-V1-2),
+NP-DOCS-V4-1 to NP-DOCS-V4-3 are fixed in the pages and the guard (I74 to I76), the docs track's
+leftovers are corrected (I77), and the records follow (I78). Rules stays the only method that can be
+chosen until the G1 question is answered.
