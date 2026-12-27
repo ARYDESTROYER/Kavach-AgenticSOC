@@ -9077,3 +9077,71 @@ orchestrator or the maintainer pushes the branch; the records step pushes nothin
 
 Rules stays the only method that can be chosen until the G1 question is answered, and no record
 says otherwise.
+
+### 21.14 The I86 records review
+
+A records verifier read the I86 records on `2d836279` (the nine records commits `b6139b87` to
+`2d836279` on top of the merge step's `df6c715b`, with the merge step's section 21 and ENTRY-LEDGER
+row), read only: each I79 and I80 claim against `Sources.tsx`, `sources-primary.ts` and the source
+page and wizard call sites; the figures against sections 21.8 to 21.11, with its own count of the
+new test cases (six Console and six backend) and of the enrichment page's 38 providers; pull request
+167 and the `CI passed` results for `e0dcc478` and `c38ef85e` through the GitHub API, read only; the
+eight entries of section 21.5 and the verifier record's four entries against `Journal.md` word by
+word; sections 20.13 to 20.15 for completeness; a Help Center bundle it built into scratch, with the
+rendered 0.2.2 page; style and the generators. It marked I86 partly done: every I79 and I80 claim in
+the CHANGELOG, the 0.2.2 page, ROADMAP section M, sections 20.13 to 20.15, 21.12 and 21.13 and the
+SRC note matches the code, the counts and the GitHub results match, every item of sections 20.13 to
+20.15 reads Settled, Accepted or Done, no record says Weighted score, Similar description or AI
+picks can be chosen, and the ten new Journal entries are in ascending order with the heading shape
+and no duplicates. Its checks: the 33 record and docs test files gave 1,026 passed and 7 skipped;
+the ruff fatal set is clean; `check_version` (with and without the testing channel), `check_docs`
+(103 pages), `build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`),
+`build_app_knowledge --check` (1,613 chunks, the five breadcrumb warnings),
+`build_key_guides --check` (12 ready, 2 held, 30 drawings), `build_hunt_usecases --check` (18),
+`check_ci_contract` (3 workflows, 3 Dockerfiles) and the docs bundle check on its scratch bundle
+pass; the dash check over the diff from `c4dd6f57` and the commit messages and the spine diff
+against `dfbcd6bf` are empty; the added lines hold no retired word, model identifier, local path,
+address or email address; every commit since `c4dd6f57` carries the Claude identity and both trailer
+lines. It found one major problem and one minor (NP-REC-I86-1, NP-REC-I86-2), each fixed in the
+records; no code changed.
+
+| Id | Record | Fix |
+|---|---|---|
+| NP-REC-I86-1 | `docs/releases/0.2.2.md` ("Also in this release") | the rewrap of the source saves bullet in `daad7c9a` folded the next two list items into it, so "Receiver self check and live updates" and "Pushed records without a readable time" were no longer list items: the rendered page drew both inside the source saves item after ". - ", and the knowledge corpus regenerated in `20c3b384` carried the folded text; the bullet now ends at its link to the Sources page, and the two items read exactly as on `df6c715b` |
+| NP-REC-I86-2 | `AGENTS.md` (the Round 21 baseline and the Round 21 bullet), `docs/research/2026-12-round21/README.md` (the SRC row) | each said Make primary is offered only where the server keeps it, the ruling's wording, while a plugin receiver whose manifest lists no ingest modes is still offered it and the server answers 200 with `is_primary` false (`canBePrimary` lets such a manifest fall back to the row's own mode; section 21.13, "Said as built, not as ruled"); the baseline now reads no longer offering Make primary on a receiver whose connector lists its ingest modes, and the bullet and the README row Make primary no longer offered on a receiver whose connector lists its ingest modes |
+
+**Before and after.** NP-REC-I86-1: in a Help Center bundle built into scratch from `2d836279`,
+neither item of `releases/0.2.2/index.html` starts its own list item and both follow ". - " inside
+the source saves item, so a scratch check of the rendered page fails; built again after the fix,
+each starts its own list item and neither is folded, and the check passes.
+`build_app_knowledge --check` after the page fix and before the regeneration reported the corpus
+stale with one changed chunk, `releases/0.2.2#also-in-this-release:1`; regenerated in its own
+commit, that chunk alone changed, still 1,613 chunks with the same five breadcrumb warnings, and the
+check reads current. The chunk `releases/0.2.2#also-in-this-release:2` that section 21.13 records as
+added stays, the source saves bullet having grown. A search of the Help Center pages, the CHANGELOG,
+AGENTS and ROADMAP for a bold item folded after a full stop finds none after the fix, and in the
+records' diff from `df6c715b` it found only these two. NP-REC-I86-2: a search of `AGENTS.md` and the
+round README for "where the server keeps it" found three lines before the fix and none after. The
+words remain in SIGNOFF's I80 ruling (the ruling's own), in section 21.2 as the subject of commit
+`7fdccdb9`, in the Journal copy in section 21.5 and in section 21.13's AGENTS row, which records
+what `508431f1` wrote; each is a record of its time and stays.
+
+The baseline paragraph is rewrapped at 100 characters until its line breaks meet the old ones (ten
+lines), the Round 21 bullet's short line keeps its break, and the README row is a table row; a word
+diff of each commit shows only the fix. The fixes are `9d52d27f` (NP-REC-I86-1), its corpus
+regeneration `533ae1a7` and `c20ccea7` (NP-REC-I86-2); AGENTS, the README and the research records
+are not in the corpus. Checks after the fixes: `check_docs` (103 pages), `check_version` (with and
+without the testing channel), `build_release_notes --check` (4 releases, newest update
+`0.2.2.2026-12-r21`), `build_app_knowledge --check` (1,613 chunks), `build_key_guides --check` (12
+ready guides, 2 held, 30 drawings), `build_hunt_usecases --check` (18 use cases),
+`check_ci_contract` (3 workflows, 3 shipping Dockerfiles) and the docs bundle check on a bundle
+built into scratch (app 0.2.2, docs 0.2) pass; the 33 record and docs test files gave 1,026 passed
+and 7 skipped; the ruff fatal set is clean. The dash check over the fixer's diff from `2d836279` and
+its commit messages prints nothing, and the spine diff against `dfbcd6bf` is empty. The verifier's
+Journal entry and the fixer's are in `Journal.md` in timestamp order.
+
+Section 21.12's items for a ruling or an owner stand (the I79 release point, the I80 fallback,
+NP-SRC-P9-V2-1, NP-DOCS-V7-2, NP-DOCS-V8-1 and the residuals the tracks recorded), the commits after
+`c38ef85e` reach pull request 167 when the orchestrator or the maintainer pushes the branch, which
+this step does not do, and Rules stays the only method that can be chosen until the G1 question is
+answered.
