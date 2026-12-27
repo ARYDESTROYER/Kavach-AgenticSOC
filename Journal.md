@@ -17820,3 +17820,23 @@
 - Next:
   - Rulings on NP-SRC-P8-V2-1 and NP-DOCS-V6-1 to V6-4 (COMPATIBILITY.md and the Help Center enrichment page need one for V6-4).
   - Push claude/round21 to pull request 167, which is the orchestrator's or the maintainer's to do, and CI on the commits after e0dcc478.
+
+### 2026-12-27 13:43Z, records verifier (ruling I78), the I71 to I77 records checked against code, figures, GitHub and the verifier record
+- Context: Adversarial read only check of the I78 records on claude/round21, e0dcc478 to 9623c891 (records commits a919a130 to 9623c891 on top of the merge step's 5f176661). Records checked: CHANGELOG, known limitations, the 0.2.2 page, ROADMAP section M, AGENTS, HANDOFF, the round README, INT sections 19 and 20, ENTRY-LEDGER, the SRC and FIX notes and the Journal.
+- Did: Checked each I72, I73 and I77 claim against the Sources.tsx, KV store and manifest diffs. Checked the figures against INT sections 20.9 to 20.12. Checked pull requests 166 and 167 and the CI passed result for e0dcc478 through the GitHub API, read only. Compared the ten INT 20.5 entries with the Journal word by word. Recounted entries, chunks, providers, use cases, routers and test files. Checked INT 19.10 completeness, the Journal order and shape, the style rules and the generators. No record says a method other than Rules can be chosen. Found three minor slips: INT 20.14 says no record gives I72's literal wording, but INT 19.13 does; ROADMAP and INT 20.13 say the server refuses Make primary on a receiver stored as pull, but it answers 200 and the Console shows the warning; the AGENTS baseline says I71 to I77 were merged, but I71 had no merge.
+- Tests: 33 record and docs files: 1,023 passed, 7 skipped. Ruff fatal set clean. check_version and check_docs (103 pages) pass. Every generator --check is current (1,611 chunks). docs:check consistent. Spine and dash checks empty.
+- Status: done; I78 partly: three minor accuracy fixes in the records, NP-REC-I78-1 to NP-REC-I78-3.
+- Next: A records fixer makes the three wording fixes (INT 20.14, ROADMAP line 1036 and INT 20.13, AGENTS line 1957) and regenerates nothing, since none of these files is in the corpus. Then the branch is pushed to pull request 167.
+
+### 2026-12-27 13:52Z, records fixer (ruling I78), NP-REC-I78-1 to NP-REC-I78-3 fixed in the records
+- Context: The records verifier read the I78 records on claude/round21 at 9623c891 and marked I78 partly done, with three minor accuracy slips. Each claim was checked against its source before the fix: SIGNOFF I72 and INT 19.13 for the first, upsert_source in the backend routes, sources-primary.ts B46 and setPrimary in Sources.tsx for the second, and INT section 20's opening for the third.
+- Did:
+  - NP-REC-I78-1 (c5513754): INT 20.14 now says no record says I72 was built as its literal words, that section 19.13 gives the ruling's own words and that sections 19.10 and 20.13 say how it was built.
+  - NP-REC-I78-2 (b24cab5c): ROADMAP section M and INT 20.13 now say the server does not make a receiver stored as pull primary (it answers 200 with is_primary false) and the Console warns "Only a pull source can be the primary source."; the same claim, found while checking, is corrected in INT 20.4 and the SRC note on NP-SRC-P8-V1-1.
+  - NP-REC-I78-3 (d830fdb3): the AGENTS baseline reads after ruling I71 on the entry bytes and the merges of I72 to I77; the same slip, found while checking, is corrected in HANDOFF (the I72 to I77 tracks) and the 0.2.2 page's Pending line (the rulings I72 to I77 merges). The 0.2.2 page is in the corpus, so the corpus was regenerated in its own commit (f54aeef4): one chunk changed, 1,611 chunks.
+  - INT section 20.15 (e5eb42d0) records the review, the three findings and their fixes. Every fixed passage is rewrapped at 100 characters with no other word changed. No code changed, so no behaviour test applies.
+- Tests: 33 record and docs files: 1,023 passed, 7 skipped. Ruff fatal set clean. check_version (with and without the testing channel), check_docs (103 pages), check_ci_contract (3 workflows, 3 shipping Dockerfiles) and docs:check (app 0.2.2, docs 0.2) pass. build_release_notes, build_app_knowledge (1,611 chunks), build_key_guides and build_hunt_usecases --check are current. Dash check over the diff from 9623c891 and the commit messages empty. Spine diff against dfbcd6bf empty.
+- Status: done; nothing pushed. Rules stays the only method that can be chosen, and no record says otherwise.
+- Next:
+  - Rulings on NP-SRC-P8-V2-1 and NP-DOCS-V6-1 to V6-4 (COMPATIBILITY.md and the Help Center enrichment page need one for V6-4).
+  - Push claude/round21 to pull request 167, which is the orchestrator's or the maintainer's to do, and CI on the commits after e0dcc478.
