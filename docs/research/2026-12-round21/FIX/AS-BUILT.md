@@ -1589,3 +1589,339 @@ with the machine's load near 10 and passes alone at that instant and on the wall
 * NP-DOCS-V1-3 (`b76cea01`): the compatibility page said Agentic SOC registers 19 enrichment
   provider classes; it now says 38 built-in ones, the length of
   `enrichment/providers.BUILTIN_PROVIDERS`, which a test reads.
+
+## 14. I57 and I58
+
+Rulings I57 and I58 of `../SIGNOFF.md` (track `r21/p7-ctests`), NP-POLISH-V2-1 and NP-POLISH-V2-2
+of `../INT.md`. No product code changed; each change is in a Console test.
+
+**Section 11's sweep ran in file order.** The I52 sweep in section 11 ran each of its files whole,
+its cases in file order, under both of its models. A case that is safe only because an earlier case
+in its file has already drawn a lazy layer, loaded a chunk or settled a read passes there and fails
+when it runs alone or first (NP-POLISH-V2-1). The sweep below runs each case alone and the files in
+shuffled order.
+
+**The models.** Two scratch models outside the repository, on the pattern of section 11's, in a
+Vitest config that extends the tree's own; a setup file in every run fails the file when the model
+it asks for is not in force.
+
+* L, the late layer: Radix's dismissable layer is rewritten through Vite so that a layer whose first
+  render commits outside act is not ready for 300 ms whatever re-renders it: it is not the top layer
+  for Escape, it ignores an outside press, a modal one keeps `pointer-events: none`, and its outside
+  press listener starts 300 ms late. A layer first drawn inside act is ready at once.
+* S, the scheduler: React's `scheduler` package is rewritten as Node loads it, so each slice of work
+  starts 2 to 6 ms late on a timer, the delay drawn from a seeded generator, and runs one task; a
+  commit, its effects and the render an effect asks for land in separate late slices. Work inside
+  act never reaches the scheduler. A second setting starts each slice 15 to 30 ms late (I58 below).
+
+"Base" below is a copy of the file as it stood before this track changed it (the track's base is
+`59904823`), run beside the head file in the same Vitest run; "alone" is one case per run
+(`vitest -t`).
+
+**The four named cases.** Each alone, five runs a side:
+
+| Case | L: base | head | S: base | head |
+|---|---|---|---|---|
+| round12-message, retries a failed lookup and returns focus to Inspect | failed 5 of 5 | passed 5 of 5 | failed 5 of 5 | passed 5 of 5 |
+| round12-message, quotes the clarified question plus the pick | failed 5 of 5 | passed 5 of 5 | passed 5 of 5 | passed 5 of 5 |
+| RuleLink.hosts, a letter typed in the rule sheet, and Escape | failed 4 of 5 | passed 5 of 5 | passed 5 of 5 | passed 5 of 5 |
+| CaseDetail.requested-tab, Loading the trace | passed 5 of 5 | passed 5 of 5 | failed 5 of 5 | passed 5 of 5 |
+
+At the base, after Escape focus was not back on Inspect, or the dialog or sheet was still open (the
+first three now wait with `layerReady`); under S the status was read before it drew ("Unable to find
+an accessible element with the role status and name Loading the trace"; the case now finds it, then
+waits for the empty count slot it reads). Run alone without a model, the two round12-message cases
+and the trace read passed at the base in two runs of two.
+
+**The sweep.** A static pass picked 234 Console test files that press Escape, press outside a layer,
+click inside a layer they found, or read state at once after waiting for something else. Their 733
+such cases (in 190 files) each ran alone under L and under S. A static pass misses some reads, so the
+other 851 Console test files ran whole, once under each model. Then the files ran with files and
+cases shuffled (`--sequence.shuffle`): the 234 (235 once the placeholder file below was added), then
+the whole suite. Each case that failed ran again alone, and its file alone shuffled with the same
+seed, under the model and without one, to tell order or a missing wait from load or the model: a case
+that failed only in a whole run on a busy machine and passed every rerun is not changed here (below).
+Each run was at the head with the fixes before it:
+
+| Run | Cases | Failed | Taken as |
+|---|---|---|---|
+| Each case alone, L; S | 733 | 29; 23 (20 and 14 at the five second case limit) | fixed below, or load |
+| The other 851 files whole, S; L | 9,148; 9,143 | 2; 4 and one file | fixed below, or the model |
+| 234 files shuffled, L, seed 1101 | 3,904 | 47 (load near 20, nearly all at the case limit) | fixed below, or load |
+| 234 files shuffled, L 2202; S 3303; S 4404 | 3,904 | 5; 6; 5 | fixed below, or load |
+| 235 files shuffled, L 5505 | 3,904 | 35 in five files | fixed below (`1d0d59f6`, `00e83849`) |
+| 235 files shuffled, S 6606 | 3,904 | 3 | load or the model (below) |
+| 235 files shuffled, no model 7707 | 3,904 | 0 | |
+| 235 files shuffled, L 9909 | 3,904 | 1 | the `Wizard.round14` artefact of L (below) |
+| 235 files shuffled, S 1212 | 3,904 | 5 | `Sources.save-window` fixed (`c5d33e67`); four load or the model |
+| Whole suite shuffled, S 2468 | 13,051 | 4 | three fixed (`04545591`); `HuntsPage.states`, the model |
+| Whole suite shuffled, S 2468 again | 13,050 | 2 | the model (`HuntsPage.states`, `Tuning.render`) |
+| Whole suite shuffled, no model 3579 | 13,050 | 9 in seven files | fixed (`c430728c`) |
+| Whole suite shuffled, no model 4680 | 13,048 | 0 | |
+| Whole suite shuffled, no model 5791 | 13,048 | 1 | fixed (`9863c406`) |
+| Whole suite shuffled, S 6802 | 13,048 | 4 | fixed (`969dc698`) |
+| Whole suite shuffled, no model 7913 | 13,051 | 0 | |
+| Whole suite shuffled, S 8024 | 13,051 | 2 | fixed (`9054e771`) |
+
+The whole runs before the last two used the list of 1,085 files the sweep began with, which the three
+files this section adds were not in (they ran in shuffled runs of their own, under S and L with seeds
+3579 and 4680, and without a model over eight seeds or more); the last two use all 1,088 files.
+Each whole run under S found fewer such cases than the one before, but the last still found two, so
+more seeds may still find some.
+
+**Fixed.** Each is fixed the way the four are: a press inside a layer, or Escape, waits with
+`layerReady`; a read waits for what it reads; an order dependence is taken out. No assertion
+changed. The four named cases are `6765a165`; the sweep's fixes are `0597e4f6` (layers), `0f6058ae`
+(reads), `4004dadf` (the modified click) and `a6546074` (the placeholders), and from the later
+shuffled runs `1d0d59f6` (three cases that left state for the next), `00e83849` (two layers),
+`c5d33e67` (the save window), and from the whole suite's runs `04545591` (three), `c430728c`
+(seven files), `9863c406` (the chat activity effects), `969dc698` (four reads) and `9054e771` (two).
+
+| Case | Shape | Base | Head |
+|---|---|---|---|
+| SelectionCards, Change how runbooks are chosen? | Escape, alert dialog | L alone: failed 4 of 5 | passed 5 of 5 |
+| round14-drill.render, opens a level with its disclosure | Escape, dialog | L: failed 4 of 5; S: failed 2 of 5 | passed 5 of 5 each |
+| round12-message, names the answer in an Explain request | Escape, step inspector | L: failed 3 of 5 | passed 5 of 5 |
+| round12-message, names which of several answers | Escape, step inspector | L: failed 4 of 5 | passed 5 of 5 |
+| inspector-host, returns focus to the Inspect button | Escape, step inspector | L: failed 5 of 5; S: failed 5 of 5 | passed 5 of 5 each |
+| RuleLink, focus on the rule link after a refresh | Escape, rule sheet | L: failed 2 of 5 | passed 5 of 5 |
+| round14-entity-rules, a link in the rule sheet | click, rule sheet | L: failed 5 of 5 | passed 5 of 5 |
+| metrics-explain, TimingExplain lists the cases | click, samples sheet | S: failed 5 of 5 | passed 5 of 5 |
+| TestPanel, two cases | read, the announcement | S: failed 3 of 3 each | passed 3 of 3 each |
+| RunbookEditor, 19 cases | read, the loaded editor | S: failed 3 of 3 each | passed 3 of 3 each |
+| CaseDetail.summary-sheets, View record closes the review sheet | read, Start review | S: failed 3 of 3 | passed 3 of 3 |
+| appshell.search, mobile utilities in one sheet | read, the theme | S: failed 3 of 3 | passed 3 of 3 |
+| CustomizationSection.orgclobber, System, Light and Dark | read, the preferences | S: failed 5 of 5 | passed 5 of 5 |
+| Runbooks.management, four cases | read, the loaded table | S: each failed 3 of 3, alone or in its file | passed 3 of 3 each |
+| Roles.descriptions, the roster | read, the loaded table | S: failed in all 7 runs | passed 3 of 3 |
+| release-updates, per-channel observations | read, the observation | S: failed 5 of 5 | passed 5 of 5 |
+| primitives, route-link, PageHeader: a modified click | order | failed in each of 6 shuffled seeds | passed in each |
+| round13-message, the block placeholders | order | failed in each of 8 shuffled runs | passed in all 11 |
+| nav.behaviour, the cases after the edge strip case | order | no model, 15 shuffled seeds: failed in 5 (8 to 58 cases) | passed in all 15 |
+| overview.inventory, a repeated figure named when equal | order | no model, seed 5505: failed 3 of 3 (1 of 6 seeds) | passed in all |
+| Wizard.round14, three cases that open the editor | order | no model, 8 shuffled seeds: failed in 4; seed 5505 3 of 3 | passed in all |
+| RuleLink.hosts, Auto-tuning opens a ledger rule | Escape, rule sheet | L, seed 5505: failed 3 of 3 (3 of 6 seeds) | passed in all |
+| round12-message, a single-choice case pick | typing, Add to case | L, seed 5505: failed 3 of 3 (1 of 6 seeds) | passed in all |
+| Sources.save-window, a read that started before the save | press, Refresh | S alone: failed 5 of 5; S, seeds 1212 to 1214: 2 of 3 | passed in all |
+| router-same-page, the hash echo keeps the `__terminal__` facet | order | no model, 8 shuffled seeds: failed in 3; S, seed 2468: 3 of 3 | passed in all |
+| LoadingNumeral, a tile that loads and then gets countTo | order | no model, 8 shuffled seeds: failed in 3; S, seed 2468: 3 of 3 | passed in all |
+| Overview.permissions, reads metrics with metrics:view | read, Response time | S with 15 to 30 ms slices alone: failed 5 of 5 | passed 5 of 5 |
+| glyph, the title waits while the print export holds it | order | no model: seed 3579 3 of 3, 8 more seeds 3 | alone 3 of 3; passed in all |
+| NavSidebar.nav-count, up to three cases after "before the first read" | order | no model: seed 3579 3 of 3, 8 more seeds 8 | passed in all |
+| openEvent, renders nothing while no event is open | order | no model: seed 3579 3 of 3, 8 more seeds 5 | passed in all |
+| case-hover, arms a later block once the preview is loaded | order | no model: seed 3579 3 of 3, 8 more seeds 5; alone 3 of 3 | alone 3 of 3; passed in all |
+| CaseChat.starters, the quick actions when no chip can be read | order | no model: seed 3579 3 of 3, 8 more seeds 5; alone 3 of 3 | alone 8 of 8 (5 without a model, 3 under S); passed in all |
+| dashboard-widget-grid, edit mode loads the grid library | order | no model: seed 3579 3 of 3, 8 more seeds 5 | passed in all |
+| LeadsTab.keyboard, the active suppressions | read, the suppressions | S alone: failed 5 of 5 | passed 5 of 5 |
+| effects, two lifetime cases (a clear they did not cause) | order | no model, 16 seeds: failed in 7 | passed in all 16 |
+| customization.render, theme mode persists the chosen mode | read, the preferences | S alone: failed 5 of 5 | passed 5 of 5 |
+| Cases.askai, no entity chip for a kind it cannot name | read, the Entity column | S alone: failed 5 of 5 | passed 5 of 5 |
+| CaseDetail.files, a paste inside the close dialog | paste, the dialog's screenshots | S alone: failed 5 of 5 | passed 5 of 5 |
+| Overview.permissions, an empty install without metrics:view | read, Open cases | S alone: failed 5 of 5 | passed 5 of 5 |
+| appshell.palette-lazy, the chunk cannot load, then Ctrl+K | key, the shell's listener | S alone: failed 3 of 3, then 3 of 5 | passed 5 of 5 |
+| Approvals.round14, groups rows by source or rule | read, the Group select | S alone: failed 5 of 5 | passed 5 of 5 |
+
+Every base above passes in the suite's own runs, which keep file order; the rows marked order fail
+without a model too once the cases are shuffled. What each was:
+
+* The Escape and click cases: the layer draws outside act (a lazy sheet, or a dialog that opens once a
+  read lands), and the press came before it was the top layer. `metrics-explain` was found by the run
+  over the other 851 files: user-event refused the click inside the samples sheet, still at
+  `pointer-events: none`.
+* `TestPanel`: the panel sets its announcement in an effect after the last group draws.
+* `RunbookEditor`: while it loads, the editor already draws a "Runbook" heading beside its "Loading
+  the editor" status, so a wait for the page heading could end before the runbook drew. The 20 cases
+  that waited for that heading now use one helper that waits for the status to go; one of them
+  passes at the base too.
+* `CustomizationSection.orgclobber`: the preferences read starts once `GET /api/auth/me` has answered
+  and applies the account's colour mode when it lands. Under S it landed after the first choice and
+  put System back, so the stored mode read System after Light was chosen. The case now waits for that
+  read before the first choice. A first attempt that waited for the stored mode instead failed at the
+  head too, 5 of 5, and was replaced.
+* `Runbooks.management` and `Roles.descriptions`: the table draws loading rows before the read lands,
+  and the cases read the first table drawn; they now wait until no loading row is left. The roster's
+  fresh install case ("no Modified mark") read nothing before: in a scratch copy where the read does
+  name a modified role, the base copy still passed under S, 3 of 3, and the head copy failed, 3 of 3,
+  as it should (without a model both fail, 2 of 2). `Roles.descriptions` was found by a check of the
+  table reads in files outside the 234, before the run over the 851.
+* `release-updates`: the section heading draws before the observation read.
+* The modified click: jsdom follows a link on a ctrl, shift, meta or middle click (it opens no new
+  tab) on a task of its own, after the case has ended, so with the cases shuffled the next case found
+  the address moved (to `#/sources`, `#/logs` or `#/dashboards` from the case before). The three
+  cases now record on the window that the click was left to the browser and stop the follow there.
+  Without a model, shuffled with seeds 2202, 3, 8, 10, 11 and 12, the base copies failed one to three
+  cases in each seed and the heads none.
+* The placeholders: the case relied on being the first in `round13-message` to draw blocks, while
+  the lazy blocks kit was still cold. It moves to `round13-message.placeholders.test.tsx`, where the
+  kit is cold whatever the order, and `round13-message` loads the kit before its cases (as
+  `Tuning.render` loads the rule sheet), so its compact chat case, a one second wait, no longer
+  depends on another case loading the kit first. The base failed in every shuffled run (seeds 3303 to
+  3305 under S, 3303 and 3304 without a model, and 3304 three more times under S), and its compact
+  chat case failed once in four runs at seed 3304; the head file and the new file passed in all
+  eleven shuffled runs.
+* `nav.behaviour`: jsdom runs animation frames on one interval, which the first frame requested
+  while none waits starts. "Collapses from the edge strip too" toggles the rail under fake timers
+  and ends there, so that interval started on the fake clock, and once the real timers returned no
+  frame ran again in the file: every later case that waits for a frame failed, and one that timed
+  out inside act left the rest rendering nothing. The file's `afterEach` now lets that frame run on
+  the fake clock (17 ms) before the real timers return.
+* `overview.inventory`: "leaves a hidden flow out of the stamp" hides the noise flow, which the page
+  keeps in localStorage; only its own describe cleared the key, so a describe that ran after it
+  found no flow. Every case now starts with the key cleared.
+* `Wizard.round14`: the case whose editor chunk cannot load ended with `vi.doUnmock`, which also
+  drops the file's own stub of the editor, so a later case loaded the real editor in its place. The
+  stub's factory is now hoisted and the case puts it back (`tours/entry` does the same).
+* `RuleLink.hosts` and `round12-message`: the press came before a lazy layer drawn outside act was
+  the top layer, as in the first round. Alone they passed because the press came more than 300 ms
+  after the layer drew; with the model's delay raised to 3 s, the model's log shows the layer late
+  alone too.
+* `Sources.save-window`, "keeps the saved source when a read that started before the save lands
+  after it": the case pressed Refresh as soon as the Sources table drew, but the table draws while
+  the first list read is in flight and Refresh is disabled until it lands, so under S the press did
+  nothing. In file order the case before it had already loaded the page, and the base passed there
+  under S, 3 of 3, and alone without a model, 3 of 3. The case now waits for Refresh to be enabled.
+  The static pass had picked only the file's other case, so it was not run alone; the shuffled run
+  found it.
+* `router-same-page`: jsdom fires `hashchange` on a zero-delay timer. A case that set the hash and
+  ended left those events for the next case: "reopens the Overview facets on refresh" sets it four
+  times, and with the cases shuffled the echo case that ran next read them as a Back or Forward and
+  replaced the `__terminal__` facet it checks. The file's `afterEach` now lets them fire.
+* `LoadingNumeral`: the count-up case reads the `count-up` node, which a KPI tile draws as its
+  Suspense fallback the first time its lazy numeral renders. React suspends once for each lazy
+  component, so once another case had drawn a counting tile the case found the numeral itself and
+  no `count-up`. It moves to `LoadingNumeral.countup.test.tsx`, where no case runs before it, as the
+  placeholders did.
+* `Overview.permissions`: the case waited for the posture read to be called and then read the
+  Response time panel at once, but the panel draws once that read's answer lands. It failed once in
+  the whole suite's run under S; alone without a model both copies passed 3 of 3. The read now waits
+  for the panel.
+* `glyph`, "waits while someone else holds the title": the title composer waits only for a title it
+  has written itself, and it writes only on a change. Run first, the case's empty prefix over an
+  empty one wrote nothing, so the composer took the borrowed title back at once. In file order the
+  case before it had written one. The case now has the composer write the title (a prefix, then
+  none) before the title is borrowed. Alone the base failed 3 of 3. (A prefix change that comes
+  before the composer has ever written the title does not wait for a borrowed one; that is product
+  code and is not changed here.)
+* `NavSidebar.nav-count`: "shows nothing before the first read" gave the poller a read that never
+  answers. The poller keeps one read in flight and every later read joins it, so each case after it
+  in the file saw no count. Its read now answers once the case has looked.
+* `openEvent`: the sheet's mock counts renders across the file, so "renders nothing" found the
+  render of the case before it. Each case now starts the count from none.
+* `case-hover`: the loaded-preview case relied on the first case having loaded the preview (the
+  file said so). It moves to `case-hover.loaded.test.tsx`, where an earlier block loads the preview
+  the way a pointer does, and the first case keeps the file, so it always sees the preview unloaded.
+* `CaseChat.starters`, "shows the quick actions at once when no chip can be read": the tab's shell
+  starts the chips read as it mounts, and the lazy chat takes that read when it draws. A failed read
+  is forgotten at once, so on a first, cold draw the chat arrived after the failure and read again,
+  and the case counted two reads. In file order the case before it had drawn the chat. Loading the
+  chat's module first was not enough (alone the case still failed 5 of 5), as a lazy component
+  waits once whatever is loaded; the case now draws the chat once, then starts again from a clean
+  state and checks the one read.
+* `dashboard-widget-grid`: the edit case checks that edit mode is what first runs the grid
+  library's module, which runs once a file. With the cases shuffled the keyboard case could run
+  first and run it. The keyboard case moves to `dashboard-widget-grid.keyboard.test.tsx`.
+* `LeadsTab.keyboard`, "lists the active suppressions": the panel draws while its read is in
+  flight, and the case read "No lead is hidden." at once; it now waits for it.
+* `effects` (the chat activity effects), "keeps every turn when the shell goes away" and "forgets
+  every turn on a sign-out": the effects remember, across shells, whose turns the store holds, so
+  that a shell for another user starts clean, and a case's last shell left its user for the next
+  case. A case that mounted alice after one that ended with bob, or with auth off, saw a clear it
+  did not cause. Each case now starts after a shell that goes away on a confirmed sign-out, which
+  forgets the user.
+* The last four rows, found by the whole run under S with seed 6802, each passed alone without a
+  model at the base, 2 of 2. `customization.render`, theme mode, is `CustomizationSection.orgclobber`
+  again: the case waited for "system", which is also the mode before the preferences read lands,
+  and its choice was replaced when the read landed; it now waits for the read. `Cases.askai`, "offers
+  no entity chip for a kind it cannot name", shows every column through the preferences read and
+  read the Entity column's value at once; it now finds the value first, so the check that the
+  command line has no chip reads a column that is drawn. `CaseDetail.files`, "takes a paste inside
+  the dialog once": the close dialog's screenshots are a lazy chunk whose paste listener is attached
+  in an effect after they draw, and the case pasted as soon as they drew; it now opens the dialog
+  inside act, which draws them and runs their effects before it returns (as `Settings.demoSelection`
+  renders, below). `Overview.permissions`, "never takes a quiet window for an empty install": Open
+  cases draws once the second case read lands; the case now waits for it. After the fixes each of
+  the 35 cases of these four files ran alone under S and passed.
+* `appshell.palette-lazy`, "closes, offers a reload and returns focus when the palette chunk cannot
+  load": after the failure the case pressed Ctrl+K once focus came back, to show that the next open
+  loads again. The focus comes back on an animation frame, and the shell's Ctrl+K listener, which
+  knows whether the palette is open, is replaced in an effect once the closed palette has drawn,
+  which under S can come later; the press then reached the old listener, which closes the palette,
+  and the second load never came (the case reached its five second limit). Nothing on the page
+  shows that the listener is new, so before the press the case renders the shell again inside act,
+  which runs the shell's pending work and effects first. Without a model the case takes about
+  340 ms, base and head.
+* `Approvals.round14`, "groups rows by source or rule": the Group select draws with the rows, after
+  the panel the case waited for; it now waits for the select.
+
+**Not fixed, load or the model.** Each failed only in a whole run on a busy machine and passed every
+rerun, or is the model's own:
+
+* `CaseManager`, four paging cases (S, seed 4404), two of them again (S, seed 6606) and two with
+  seed 1212: the file alone, shuffled with 4404, passed twice under S and once without a model, and
+  once in file order under S; shuffled with 6606 it passed once under S and once without a model,
+  and the two cases alone passed three times under S; shuffled with 1212 it passed under S and
+  without a model. Each failed at its one second wait during the run.
+* `HuntsPage.states`, "lead= opens that lead's sheet", and `Tuning.render`, "names each monitored rule
+  as a RuleLink" (S, seed 3303): alone three times under S and once without a model, and their files
+  shuffled with 3303 twice under S, all passed. The `HuntsPage.states` case failed again under S
+  with seeds 6606 and 2468 (twice), and `Tuning.render` with 1212 and 2468, each at a one second
+  wait; their files shuffled with those seeds passed under S and without a model. Each waits for
+  what it reads; what costs the time is the model, which runs one task a slice, and the chain from
+  the first read to the sheet or dialog is long. Without a model the two cases took 116 to 168 ms;
+  under S the `HuntsPage.states` case took 364 and 894 ms alone and 1,017 to 1,234 ms in the whole
+  runs, and `Tuning.render` 665 to 1,377 ms in them.
+* `Reports` (two cases) and `Runbooks.trials`, "offers only Open trial" (the alone runs): alone three
+  times under S and three under L, all passed.
+* `overview.drilldown.depth`, the sort menu and the statuses (L, seed 2202), and the statuses again
+  at the five second limit (S, seed 1212, whose file shuffled with 1212 then passed under S and
+  without a model): the sort menu read `pointer-events: none` once. Alone five times under L, the
+  file three times under both models at once and three times shuffled with 2202 under L, base and
+  head passed, so a `layerReady` added for it was taken out again.
+* `RunbookEditor`, "shows nothing for an older server" (one alone run under each model, load near
+  10): alone five times under S and five under L, three times with 15 to 30 ms slices and three times
+  beside six busy loops, the base passed; it is left as it was.
+* `Wizard.round14`, "leaves focus on the next stage's heading when the draft is discarded", under L
+  only: when the editor chunk failure case (which calls `vi.resetModules`) runs before it, the next
+  import, with Radix run through Vite as L needs, loads a second copy of Radix whose tooltip finds no
+  provider ("Tooltip must be used within TooltipProvider"). It is the model's artefact: without the
+  model Radix is not reloaded, and the head passes the case in all 8 shuffled runs without one
+  (under L it failed in 2 of 4). (The same case and two others also failed without a model, from
+  the unmocked editor; that is fixed above.)
+* `chart-resize.round14` under L: the file mocks `react`, and with Radix run through Vite, Radix
+  reads `useEffectEvent` from that mock, which has none, so the file does not load. Also the model's.
+* Under L over the other 851 files: `Settings.health`, "with the grant, the section renders Health"
+  (the case whose load envelope section 9 records), the axe cases of `health.a11y` and
+  `SummaryPanel`, and `Settings.demoSelection`'s head at the five second limit; alone under L, three
+  times each, all passed (the last also below).
+* The rest stopped at the five second case limit during the whole runs, at load 10 to 24, and
+  passed when their files ran alone.
+
+**I58.** `Settings.demoSelection`'s cases first waited, for a second, for "How a runbook is chosen";
+the page draws it only once several reads have settled. Each case now renders inside an async act,
+which settles them, and then reads the group at once (`a462645c`). The case that timed out, "reads
+the settings again, and a save of another runbook setting sends no selection", base copy beside the
+head, alone:
+
+| Run | Base | Head |
+|---|---|---|
+| S with 15 to 30 ms slices, 5 runs | failed 5 of 5 ("Unable to find role radiogroup") | passed 5 of 5 |
+| S, 3 runs | failed 1 of 3 | passed 3 of 3 |
+| L, 3 runs, both files together | failed 3 of 3 | passed 3 of 3 |
+| No model, 3 runs | passed 3 of 3 | passed 3 of 3 |
+| Four busy loops in the runs' session, two copies a side, 3 rounds | failed 6 of 6 | passed 3 of 6, 3 at the five second case limit |
+| Six busy loops (section 9's load), two copies a side, 3 rounds | failed 6 of 6 | passed 1 of 6, 5 at the five second case limit |
+| Two busy loops, one copy a side, 4 rounds; no loops, 3 rounds | passed | passed |
+
+A run's share of a processor was 0.26 to 0.27 in the first two rounds of four loops (the base failed
+4 of 4, the head passed 3 of 4), 0.14 to 0.17 in the rest of the loaded rounds, and 0.48 to 0.72 with
+two loops. Under load the head never failed at a wait, only at the case's own five second limit: at a
+sixth of a processor the whole Settings page it renders takes longer than that, while the base fails
+first, at its one second wait. The limit is left as it is. The other case of the file passed on both
+sides in every run. No act warning appears in the head's runs.
+
+**Checks.** At `9054e771`, `npm run test:strict` ran three times in a row: 1,088 files, 13,022
+passed and 29 skipped each time, with 0 bytes on stderr each time (573, 568 and 516 s).
+`tsc --noEmit` is clean; eslint with no warnings allowed reports nothing over the 46 Console test files
+this section changes or adds; the ruff fatal set is clean (no backend file changed); the spine diff
+against `dfbcd6bf` is empty; and neither the diff nor a commit message has an en or em dash. Nothing
+is regenerated: no Help Center page, response field or Console map entry changed.
