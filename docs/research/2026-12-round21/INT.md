@@ -9181,7 +9181,7 @@ only. I93 makes this the last batch of follow-up rulings for Round 21. This sect
 rulings, the commits, the verifiers' verdicts and checks, the entry chunk, what this batch did not
 run locally, the I92 records, what is left and the review of those records (section 22.8). It ran on
 2026-12-27 from 17:22 UTC. Section 22.9 records rulings I94 to I96, on what those checks found, and
-the I96 records.
+the I96 records, and section 22.10 the review of those records.
 
 ### 22.1 What I87 to I93 decided
 
@@ -9646,7 +9646,7 @@ the round branch, with no track and no merge, and two adversarial verifiers chec
 `e9eb55aa` read only, one for the source side (I94) and one for the documentation side (I95,
 NP-REC-I92-2 and the public pages I89 to I94 touch). This subsection records the rulings, the
 commits, the verifiers' verdicts, new problems and checks, the entry chunk, what ran here, the I96
-records and what is left. It ran on 2026-12-27 from 18:47 UTC.
+records and what is left. It ran on 2026-12-27 from 18:47 UTC. Section 22.10 records their review.
 
 **What I94 to I96 decided.**
 
@@ -10031,3 +10031,54 @@ after a blank line, and the spine diff against `dfbcd6bf` is empty.
 
 Rules stays the only method that can be chosen until the G1 question is answered, and no record says
 otherwise.
+
+### 22.10 The I96 records review
+
+A records verifier read the I96 records on `71106441` (the ten records commits `0f93340e` to
+`71106441` on top of `e9eb55aa`), read only: `Wizard.tsx` and `App.tsx` at the head, where the
+wizard holds the Make primary in flight and Close and the last step's button stay on during a save,
+so the qualifier the records kept, "while the wizard stays open", is true and nothing stronger is
+claimed; that no current-status record keeps "stays on the step" or "partly done:
+NP-SRC-P10-V1-1", and that no record says Weighted score, Similar description or AI picks can be
+chosen; the quotes of section 22.9 and the two verifier entries in `Journal.md` against the given
+text (both match byte for byte); the list items of the CHANGELOG, the 0.2.2 page (44 rendered in a
+Help Center it built), AGENTS and HANDOFF before and after (unchanged), and the ROADMAP's six new
+lines; and pull request 167, its check runs and the tags through the GitHub API, read only. It built
+`e9eb55aa` stamped as CI builds it (3,908 modules, no warnings, entry chunk 310,607 B, +60 B and
+8,379 B to the budget, first-paint 43 of 43) and ran `npm run test:strict` once (1,091 files,
+13,077 passed and 1 skipped, nothing on stderr). Its checks: the 34 record and docs test files gave
+1,029 passed and 7 skipped; `check_docs` (103 pages), the knowledge check (1,614 chunks, four
+changed), `check_version` with and without the testing channel, the release notes check and the
+ruff fatal set pass; the dash, spine, identity and trailer checks are clean; on `75c290fe`, 23 of 25
+check runs succeeded, 2 were skipped and `CI passed` succeeded, and no `v0.2.1` tag exists. Its
+verdict: the I96 records are true, and I96 is partly met only because its premise, I94 complete,
+failed, which waits on the orchestrator's decision on NP-SRC-P11-V1-1 (it reads that item as fix
+class, as the source verifier did). It found nothing to fix under I93 and reported three new record
+nits, all classed roadmap; this step checked each claim against its source before changing
+anything, and changed no record but ROADMAP section M, this subsection and the Journal.
+
+| Id | I93 class | Record | Outcome |
+|---|---|---|---|
+| NP-REC-I96-1 | roadmap | `INT.md` section 22.9, the entry chunk paragraph | **Not fixed; a ROADMAP section M line.** The claim holds: the paragraph calls the I94 row (`9a6cad8e`) "the one row of this round's ledger that records no merge", but `a20b149a` and `3d125c18` (the INT browser fix row), `ae8a8aef` (the INT console track row) and `2164c040` (the UIG2 follow-ups row) each have one parent, and the wave 1 package rows FIX to UIL name no merge. The evidence's list of rows is wider than the ledger bears: the SRC part 2 and RBS gate step rows name a merge commit, and the KGD part 2, UIG1, UIG2, RBS parts 2 to 4, TOUR part 1, W3FIX and TOUR part 2 rows were measured on commits with two parents; the claim stands without them. It is a statement about the round's ledger, a record, with no built-in behaviour, public page or security matter involved, so the line asks the next pass of section 22.9 to say "records no merge, as the INT browser fix row does", or to drop the clause (`00f46feb`) |
+| NP-REC-I96-2 | roadmap | `INT.md` section 22.9, the checks on the records | **Not fixed; a ROADMAP section M line.** The claim holds. Counted again here: the pattern that gives section 22.9's AGENTS and HANDOFF figures (a `-`, `*` or numbered marker after any indent, then a space) gives 87 in AGENTS, 77 in HANDOFF and 44 on the 0.2.2 page, and 580 in `INT.md` before section 22.9 at `e9eb55aa` and at `71106441`, where `^\s*[-*] ` gives 577, so 578 is not reproduced; the CHANGELOG's 842 are its top-level `- ` lines (the same pattern gives 1,043, and 1,049 with any white space after the marker, the verifier's figure); the ROADMAP's 263 and 269 are its checkbox lines. Every count is the same before and after under each method, so no item was folded, as the verifier found. A self-check figure in a research record, so the line asks the next pass to name the method once and give `INT.md` the figure it yields, or to say only that the counts were equal before and after (`00f46feb`) |
+| NP-REC-I96-3 | roadmap | `docs/releases/0.2.2.md` (Pending) | **Not fixed; folded into the NP-REC-I92-3 line.** The claim holds: at `4ba7db02` the parenthetical ended "the I90 and I91 records and these records", in a page the I92 records last changed (`6b5e45dd`), and `d0ca42dd` made it "the I90, I91 and I95 records, up to `e9eb55aa`, and these records", now the I96 records, so the I92 records (`a16b7731` to `9b77cfdd`) lost the name they had, the I93 records fixer's commits (`bbcd40ed`, `b80cef89`, `13381d64` and `4ba7db02`) have none, and the NP-REC-I92-3 line named only `f9adf822`, `4cf88afe`, `8f1f994d` and `e9eb55aa`. One nuance: the fixer's commits had a name under the old wording only if its "these records" is read as every records commit waiting for the push, so the ROADMAP line says that. The commits of this review have no name there either. Every commit the bullet names is real and "up to `e9eb55aa`" bounds the range, so it understates and is record wording; the page is unchanged, and the NP-REC-I92-3 line now names both ids and these commits and asks the next pass to name them all as sections 22.2, 22.9 and this subsection do (`00f46feb`, `98e05299`) |
+
+**Regeneration and checks.** None of the files this step changed is in the Help Center: `ROADMAP.md`
+and `Journal.md` sit outside `docs/`, and `mkdocs.yml` leaves `research/` out with `exclude_docs`,
+so the knowledge corpus was not regenerated and the knowledge check reads current. Checks on this
+step's tree: the 34 record and docs test files gave 1,029 passed and 7 skipped; `check_docs` (103
+pages), `build_app_knowledge --check` (current, 1,614 chunks, the five breadcrumb warnings),
+`check_version` (with and without the testing channel; app 0.2.2, docs 0.2) and
+`build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`) pass; the ruff fatal
+set is clean. The dash check over the diff from `71106441` and over this step's commit messages
+prints nothing, a search of the diff for local paths, addresses, email addresses and model
+identifiers finds none, every commit of this step carries the Claude identity and both trailer
+lines after a blank line, and the spine diff against `dfbcd6bf` is empty. The ROADMAP's checkbox
+lines go from 269 to 271, and this subsection adds no list item to `INT.md`. The records verifier's
+Journal entry (19:54Z) is in `Journal.md` as given, followed by this step's own entry.
+
+**What is left.** Section 22.9's items stand: NP-SRC-P11-V1-1 and NP-DOCS-V10-1 for the
+orchestrator, with the three Help Center sentences on the wizard's Make primary unchanged; the
+ROADMAP section M lines, now with one each for NP-REC-I96-1 and NP-REC-I96-2 and with NP-REC-I96-3
+in the NP-REC-I92-3 line; the two open questions; and the push, which this step does not do. Rules
+stays the only method that can be chosen until the G1 question is answered.
