@@ -2642,11 +2642,11 @@ frozen comment in `deploy/docker-compose.agnostic.yml` is untouched.
 `docs/TROUBLESHOOTING.md`, and the comment on `Secrets.es_store_enabled` in `config.py` says the
 same; neither file is in this track. `SECURITY.md`'s Round 3 summary ("19 enrichment providers (§7)
 replaced the original 2") records that round's count and stays. In the `SECURITY.md` diagram the
-rows with the third box's top and bottom borders, the row below them and the frame's bottom line
-are one character shorter than the rows around them, as before this track; aligning them
-rewrites the row that holds the em dashes of "UNTRUSTED DATA" and "suite bookkeeping", which the
-house rules keep out of new lines. `docs/USAGE.md` section 32 still counts "39 auto-discovered `routes_*.py`
-feature routers".
+rows with the third box's top and bottom borders, the row below them and the frame's bottom line are
+one character shorter than the rows around them, as before this track; aligning them rewrites the
+row that holds the em dashes of "UNTRUSTED DATA" and "suite bookkeeping", which the house rules keep
+out of new lines. `docs/USAGE.md` section 32 still counts "39 auto-discovered `routes_*.py` feature
+routers".
 
 **Checks.** The docs, version and connector manifest files (`test_docs_*`, `test_hunt_docs`,
 `test_release_version_guards`, `test_round21_help_center_docs`, `test_rule_versions_store`, the
@@ -2655,4 +2655,57 @@ read a changed page or connector pass 420 of 420; `test_round21_help_center_docs
 The Console catalogue tests (the `ConnectorPicker` files, Browse connectors and the key guide
 sections) pass 50 of 50, with `tsc` and `eslint` clean. `check_docs.py` passes (103 public pages),
 `build_app_knowledge.py --check` reports the corpus current (none of these pages feeds it),
+`check_version.py` is consistent, ruff is clean, and the spine diff against `dfbcd6bf` is empty.
+
+**Second round, NP-DOCS-V5-1 to NP-DOCS-V5-4.** The verifier of `b0b75f89` found I74 to I77 fixed
+and four minor new problems; this round fixes each, with a test or a measurement that fails on the
+first round's text and passes now.
+
+**NP-DOCS-V5-1 (`89d89a35`).** The I77 test had been inserted inside
+`test_unreadable_connectors_say_so`, so that test's last assertion, the OpenSearch `docs_url` pin,
+ran at the end of `test_unreadable_connector_descriptions_say_what_read_support_says`. The pin is
+back where `e0dcc478` had it. With the `docs_url` changed in a scratch copy, the pin failed under
+the descriptions test before and fails under `test_unreadable_connectors_say_so` now.
+
+**NP-DOCS-V5-2 (`39130a23`).** `docs/RUNBOOK.md` section 6's **State store unreachable** row said
+data is not durable "while degraded to in-memory", the fallback I74 took out of TROUBLESHOOTING
+section C. No code swaps a store that cannot be reached for the in-memory one, so the row now says
+the store fails its probe: `GET /api/health` reads `status` `degraded` with `state_store_connected`
+`false`, and `GET /api/health/ready` answers `503` `not_ready`, until the store passes its write
+probe again. `test_every_health_page_says_store_type_names_the_state_store` reads the row
+(`_STORE_TYPE_OLD` gains "degraded to in-memory") and calls both endpoints on an Elasticsearch store
+whose state ping fails and on a PostgreSQL store with no engine; it fails on the old row.
+
+**NP-DOCS-V5-3 (`4e92793b`).** The read-claim guard now also reads "pull" after "you", "and", "then"
+or "to", and "pull" before what it takes ("pull its alerts", "pull OpenSearch alerts"), never the
+noun before "sources", "connectors", "group", "requests", "ingestion", "windows" or "receivers"
+("applies to pull sources", "push and pull connectors"), nor after "a" or "the", nor in a "pull log
+source". So "to pull" is no longer left out as the first round said; it is read as the verb unless a
+noun follows. `_NOT_READ` adds "never fetched" (or read, pulled, polled), "only Elasticsearch is
+supported" (not after a hyphen or "not", so "read-only Elasticsearch" stays out) and "Elasticsearch
+is the only". A denial now counts unless the clause that holds it names another source (a source
+type id, such as Splunk or QRadar, or a receiver's display name) and no not-yet connector, and a
+clause opened by "which", "that" or "who" is read with the clause before it, so "OpenSearch is
+supported, unlike Splunk which is not supported" is a claim. The shape test gains eight claims (the
+verifier's four missed pull forms and its "unlike Splunk" sentence among them) and ten true
+sentences (its "never fetched" and "Only Elasticsearch is supported" among them). The guard of
+`b0b75f89` gets 13 of those 18 wrong, the new one none, and the scan still reads 99 pages and flags
+no sentence, so no page needed a change and nothing was excluded.
+
+**NP-DOCS-V5-4.** One prose line of the **Seen and left** paragraph above was 108 characters; the
+paragraph is rewrapped at 100 with no word changed, and section 17 has no prose line over 100.
+
+**Seen and left, second round.** The guard is still a reading of sentences, not a parser: a denial
+in a clause that names another source is read as that source's, so "OpenSearch saves, but like
+syslog it cannot be read yet" is flagged (it fails loudly; it never lets a claim pass), and "Neither
+Splunk nor OpenSearch is read" is flagged as before, having no denial word. No scanned page writes
+either. `COMPATIBILITY.md` and the comment on `Secrets.es_store_enabled` in `config.py` still claim
+the in-memory fallback, outside this track's files.
+
+**Checks, second round.** The docs, version and connector manifest files pass 349 of 349; the 19
+test files that read a changed page or connector pass 420 of 420; the 47 test files that name a
+changed page, OpenSearch, Wazuh or the provider registry, with `test_app_knowledge`, pass 1,499 of
+1,499; `test_round21_help_center_docs.py` passes 29 and `test_round21_kgd_manifests.py` 17. The
+Console catalogue tests pass 50 of 50 (no Console file changed this round). `check_docs.py` passes
+(103 public pages), `build_app_knowledge.py --check` reports the corpus current (1,610 chunks),
 `check_version.py` is consistent, ruff is clean, and the spine diff against `dfbcd6bf` is empty.
