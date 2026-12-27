@@ -7892,3 +7892,1101 @@ Section 20.13's items for a ruling or an owner stand (NP-SRC-P8-V2-1, NP-DOCS-V6
 and the residuals the tracks recorded), the commits after `e0dcc478` reach pull request 167 when
 the orchestrator or the maintainer pushes the branch, which this step does not do, and Rules stays
 the only method that can be chosen until the G1 question is answered.
+
+## 21. Rulings I79 to I85
+
+SIGNOFF's last table (I79 to I86) rules on what sections 20.13 to 20.15 left open. I79 and I80 went
+to the src track: the Sources list's busy rows (NP-SRC-P8-V2-1) and `canBePrimary` on a receiver
+stored with ingest mode pull. I81 to I84 went to the docs track: NP-DOCS-V6-1 to NP-DOCS-V6-4 and
+the leftovers that `FIX/AS-BUILT.md` section 17 recorded. I85 accepts the holders I73 left and needs
+no track. I86 is REC's. Both tracks started from `c4dd6f57`, the sign-off of I79 to I86. `git fetch
+origin Testing claude/round21` found nothing this branch lacks: `origin/claude/round21` is
+`c38ef85e`, the head pull request 167 was pushed at, which `c4dd6f57` holds, and `origin/Testing` is
+`e8adb96e`, the squash of pull request 166 that this branch merged as `6d9b9f24` (section 19.4), so
+neither was merged again. This section records I85, the tracks, their verifiers, the two merges, the
+regeneration, the gates and lanes on the merged head `028a6dd2`, the entry chunk and what is still
+open for the records. It ran on 2026-12-27 from 15:27 UTC.
+
+### 21.1 I85, the holders I73 left
+
+The kv track recorded four holders that I73 did not remove (section 20.13, "Recorded by the
+tracks"): the process-wide source read limiter keeps the last app state that configured it,
+`demo_hunts` keeps the Demo it computed its reports on, a Demo task still running when Demo Mode is
+turned off holds the Demo KV for a moment, and the existing thread race in `*_store_for` can build a
+second store for one KV. I85 accepts them for 0.2.2 as recorded: each holds at most one state or
+lasts a moment, and the race builds a second store for one KV only under threads. No track was given
+them and no code changed; their ROADMAP section M line stays as a watch item, which is REC's (I86).
+
+### 21.2 The two tracks
+
+| Track | Rulings | Branch, head | Commits, in order |
+|---|---|---|---|
+| src | I79, I80 | `r21/p9-src`, `017f7b50` | `64b35f2c` I80, a backend test holds the manifest rule canBePrimary reads; `c442dbe8` I79 (NP-SRC-P8-V2-1), the Sources list holds the rows each action saves; `7fdccdb9` I80, Make primary is offered only where the server keeps it; `9721fb03` I79 and I80, the Sources page and USAGE say which rows are held and where Make primary is offered; `51865554` SRC notes, I79 and I80; `082e11b9` NP-SRC-P9-V1-1 (I80), the pages name the manifest that lists no ingest modes; `017f7b50` SRC notes, I79 and I80, the second round (NP-SRC-P9-V1-1) |
+| docs | I81 to I84 | `r21/p9-docs`, `4fa943a7` | `7aa0d49a` I81 (NP-DOCS-V6-1), the pages name the cases that run on the in-memory store; `8b67bd7d` I82 (NP-DOCS-V6-2, NP-DOCS-V6-3), the read-claim guard narrows its broad denials; `dfa2f42c` I83 (NP-DOCS-V6-4), three more pages count the 38 enrichment providers; `15c37b0d` I84, the usage guide counts 57 feature routers and the SECURITY diagram lines up; `8a43c0ab` FIX AS-BUILT section 18, I81 to I84; `8feceaff` I81 (NP-DOCS-V7-3), the es_store_enabled comment scopes its in-memory sentences to the elasticsearch backend; `490ae94e` I82 (NP-DOCS-V7-1), section 18 records the three shapes I82 let through and rewords its first limit; `4fa943a7` FIX AS-BUILT section 18, the second round (NP-DOCS-V7-1 to NP-DOCS-V7-3) |
+
+* **src.** On the Sources list (`pages/Sources.tsx`) `busyId`, one id for every row, is replaced by
+  `busy`, a multiset of the row ids the row actions hold: `hold(ids)` adds one entry for each action
+  and row and returns a release that removes only those, once, so an action that settles turns back
+  on only what it held. The Enabled switch, Make primary and Remove hold their row until they
+  settle; the switch's `disabled` and the row menu's Make primary read the list. Make primary also
+  holds the primary source it demotes (the row the list reads as primary when it is confirmed, when
+  that is another row and not a Demo row) and, beyond the ruling's words, any source a Make primary
+  it waited for left primary; it lets those go when its own save settles rather than when the whole
+  action ends, because holding them to the end fails the existing I47 case (section 21.3).
+  `canBePrimary` (`pages/sources-primary.ts`) now also requires that a manifest which lists ingest
+  modes lists pull; a manifest that lists none falls back to the row's own mode. The new
+  `backend/tests/test_round21_primary_manifest_rule.py` holds that every registered connector (19: 3
+  pull, 16 receivers) lists pull exactly when `upsert_source` would keep it primary and, since the
+  second round, that the pages name the manifest that lists no ingest modes. Two Console fixtures
+  that relied on the old offer were adapted; `Wizard.tsx` changed only in a comment.
+  `docs/sources/index.md` and `docs/USAGE.md` say which rows are held and where Make primary is
+  offered. The record is `SRC/AS-BUILT.md`, "I79 and I80" and its second round.
+* **docs.** No product behaviour changes; the product code changed is the comment on
+  `Secrets.es_store_enabled` in `backend/app/config.py`. The `docs/RUNBOOK.md` State store
+  unreachable row, the `COMPATIBILITY.md` elasticsearch row and that comment say a store that cannot
+  be reached fails its probe and does not fall back, while a missing key, `es_store_enabled` off or
+  a client that cannot be built runs on the in-memory store with `status` ok and `store_type`
+  `InMemoryESClient`; since the second round the comment scopes those sentences to the elasticsearch
+  state backend and says the sqlite and postgres backends keep their state in SQL (I81). In the
+  read-claim guard of `test_round21_help_center_docs.py` a broad denial counts only when its clause
+  names, refers back to or contrasts Elasticsearch with a connector this backend cannot read, the
+  natural denials of the guard's verbs count as denials and a sentence end ends a clause; one true
+  USAGE line that the wider guard flagged now reads "C3 says" for "C3 reads"; `FIX/AS-BUILT.md`
+  Table 18.1 holds the whole shape test before and after, and section 18 writes down the guard's
+  limits, which a new test holds to the guard and to the record (I82). `docs/TROUBLESHOOTING.md`,
+  the `COMPATIBILITY.md` Enrichment row and the Help Center page `docs/intelligence/enrichment.md`
+  count the 38 registered providers and name the keyless ones on and off by default, held by the
+  registry guard (I83). `docs/USAGE.md` section 32 counts 57 feature routers, held by a test that
+  counts them, and the `SECURITY.md` diagram is redrawn on fixed columns without its two em dashes,
+  held by the diagram width check (I84). The record is `FIX/AS-BUILT.md` section 18.
+
+### 21.3 The verifiers' verdicts
+
+The workflow record handed to this step holds, for each track, the first and the final verifier's
+verdicts (each item's reasoning, the new problems with their evidence and proposed fix, the tests
+run and the verifier's Journal entry), and then the track summary (each worker's second and first
+rounds: head, commits, what changed per item, tests, what was left undone and the Journal entry).
+Both arrived whole, for both tracks: nothing in them stops short. They are copied below in plain
+prose, with the verifiers' and workers' scratch locations left out; the Journal entries are in
+section 21.5.
+
+**Sources list, first verifier** (`r21/p9-src`, base `c4dd6f57`, head `51865554`, the five commits
+`64b35f2c` to `51865554`): I79 **fixed**, I80 **fixed**; one new minor problem, NP-SRC-P9-V1-1.
+
+* **I79.** `busyId` is replaced by a multiset of held row ids. Each action adds its own entries and
+  its release removes only those, once. The switch's `disabled` and the row menu's Make primary item
+  read it. Make primary also holds the primary the list reads when it is confirmed, plus any source
+  a waited-for Make primary left primary. The 4 new cases all fail with the base `Sources.tsx` in
+  place and pass at `51865554` (28 of 28, three repeat runs). Without the chain hold only the chain
+  case fails, and a plain set (a release that removes every copy) is caught by the chain case. In
+  the browser, on the verifier's own seeded Demo with Demo Mode off, three Elasticsearch pull
+  sources and a webhook created through the API and the saves held, the verifier's case: at the
+  head, after the switch save and its reload, Quiet ES's switch and Make primary are disabled, a
+  click sends nothing, both saves answer 200 and the list reads Quiet ES primary and Prod ES off; on
+  the base both controls are enabled and the click sends a third save on the same revision, so one
+  save is refused 409 with the notice that someone changed the source (in the verifier's run, the
+  Make primary lost). The demoted case: at the head Prod ES's switch is disabled while the Make
+  primary saves and a click sends nothing; on the base the click sends Prod ES `is_primary` true on
+  the old revision. One deviation: the demoted row is released when the Make primary's save settles,
+  not when the action ends. Holding it to the end fails the existing I47 case and two new ones,
+  which the verifier reproduced. Once the save lands the list already holds the demoted revision, so
+  this meets the ruling's purpose; the integrator should confirm it.
+* **I80.** `canBePrimary` now also requires that a manifest which lists ingest modes includes pull.
+  A manifest that lists none falls back to the row's own mode, a reasoned choice the brief asked
+  for. The default registry holds 19 connectors: `elasticsearch`, `opensearch` and `wazuh` list only
+  pull and are not receivers, and all 16 receivers list modes without pull, so the rule matches
+  `upsert_source` (mode pull and not a receiver). The new backend file passes (2); mutating the
+  webhook manifest to add pull fails it (webhook and hec flagged), and so does Wazuh listing only
+  `push_http`; both were restored. The list case and the wizard case fail with the base
+  `sources-primary.ts` and pass at the head; `Wizard.round14` (18) and `Wizard.sources.round16` (8)
+  pass. The API accepts a webhook stored with ingest mode pull (200). In the browser on the base,
+  Edge hook offered Make primary on the list and in the wizard, and a click got 200, `is_primary`
+  false and the warning toast; at the head it is offered neither, while Lake ES still is, on the
+  list, in the wizard and on the source page menu. The entry chunk, built with Vite stamped as CI
+  does (the same stamp both times): 310,547 B with the base Console files and at the head, +0 B; the
+  Sources chunk 32,286 B to 32,668 B. `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`.
+* **NP-SRC-P9-V1-1** (minor, `docs/USAGE.md`). The two new public sentences say outright that a push
+  receiver stored with ingest mode pull is never offered Make primary, but `canBePrimary` still
+  offers it when the receiver's manifest lists no ingest modes. Evidence: `sources-primary.ts`
+  returns `!source.demo && mode === 'pull' && (!modes.length || modes.includes(mode))`, and
+  `ConnectorManifest.ingest_modes` defaults to an empty list (`backend/app/connectors/base.py`,
+  `Field(default_factory=list)`), so a `tlsoc.connectors` plugin receiver that declares no modes and
+  is stored as pull is still offered Make primary; the server then answers 200 with `is_primary`
+  false. The SRC AS-BUILT note records this as a residual. USAGE.md says Make primary is offered
+  only for a pull source whose connector can pull, "never for a push receiver another client stored
+  with ingest mode pull", and `sources/index.md` says such a receiver "is not offered it". The 19
+  built-in connectors all list modes, so only plugins are affected. Proposed fix: qualify both
+  sentences (for example "never for a push receiver whose connector lists its ingest modes (every
+  built-in connector does)"), or name the plugin exception; or rule that the Console treats a known
+  manifest with no modes as not pull.
+* **Tests run.** Console at `51865554`: `Sources.source-revisions.round21` 28 passed (four runs);
+  with the base `Sources.tsx` in place, 4 failed and 24 passed (the four I79 cases); with the base
+  `sources-primary.ts` in place, the I80 list case and the `Wizard.sources.round16` I80 case fail (2
+  failed and 52 passed across the three files). Variants: the demoted row held to the end gives 3
+  failures (the I47 case and two I79 cases); no chain hold fails 1; set semantics fail 1. The track
+  suites (pages `Sources*`, `Wizard*` and `src/soc/sources`): 39 files, 460 passed, no act warnings
+  or stderr. `tsc --noEmit` clean; eslint `--max-warnings 0` on the 6 changed files clean. Entry,
+  Vite build stamped (`TLSOC_VERSION=0.2.2`, testing, a 40-character SHA, an ISO date, the same
+  stamp): 310,547 B at base and head; `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`;
+  `dist` removed. Backend (proxy and AWS variables unset): the new manifest file 2 passed and fails
+  under two manifest mutations (restored); with the 12 docs-reading files, 490 passed. Ruff
+  `E9,F63,F7,F82` clean. `check_docs` 103 pages. `build_app_knowledge --check` stale only for
+  `sources/index#source-lifecycle:0` and `:1` and `#the-sources-page:4` (expected, docs changed, not
+  regenerated). Browser: the verifier's own seeded Demo with Demo Mode off, Playwright holding
+  POSTs, on the base files and at the head: the verifier's case, the demoted case, and the webhook
+  stored as pull on the list, in the wizard and on the source page. The Demo was stopped by its
+  process group, and the venvs, docs bundle and caches it created were removed. Spine diff against
+  `dfbcd6bf` empty. No dashes in the diff or the 5 commit messages; commit identity and trailers
+  correct. Worktree left clean (only the ignored `node_modules`).
+
+**Sources list, final verifier** (head `017f7b50`, the round-two commits `082e11b9` and `017f7b50`;
+the verifier read `c4dd6f57..017f7b50` in full): I79 **fixed**, I80 **fixed**; one new minor
+problem, NP-SRC-P9-V2-1.
+
+* **I79.** `busyId` is replaced by a multiset, `busy`, with hold and release. The switch and the
+  menu's Make primary read `busy.includes`. Make primary holds its own row until the action settles.
+  It also holds the primary the list reads (another row, not a Demo row) and any primary a save it
+  waited for left, and lets those go when its save settles. Tests: with the base `Sources.tsx` all 4
+  new cases fail at the disabled assertions; at the head they pass, under three shuffle seeds and
+  under CPU load. Mutations: dropping the waited-for hold fails only the queued case; plain set
+  removal fails the queued case; holding the demoted row to the end fails the I47 case and 2 demoted
+  cases, which confirms the worker's reason for the early release. Browser (the verifier's own Demo,
+  Demo Mode off, three Elasticsearch pull sources and a webhook stored as pull, all through the API;
+  Playwright holding POSTs). The busy row case on the base: after the switch save and its reload,
+  Quiet ES's switch and Make primary were on; a click sent a third save; Make primary got 409,
+  "Quiet ES was not made the primary source. Someone changed...", and Prod ES ended primary but off.
+  The same case at the head: both controls off and the click sent nothing; two saves, both 200;
+  toasts "Prod ES turned off" and "Quiet ES is now the primary source"; Quiet ES ends primary and
+  Prod ES off. The demoted case on the base: Prod ES's click sent a save on the old revision and got
+  409. At the head Prod ES was off while Make primary saved; once the save landed, with the reload
+  held, its switch came back and a save there got 200 on the demotion's revision. The integrator
+  must still confirm the early release by ruling.
+* **I80.** Registry read: 19 connectors. `elasticsearch`, `opensearch` and `wazuh` list `['pull']`;
+  the 16 receivers all list modes, and none lists pull. The new backend file passes 3 of 3. Changing
+  manifests in memory makes the registry test fail: webhook listing pull (hec inherits it), Wazuh
+  listing only `push_http`, and syslog listing none. The page test fails on the pages at `c4dd6f57`
+  and at `51865554`, and passes at the head. The new list and wizard Console cases fail with the
+  base `sources-primary.ts` and pass at the head. The API accepts a webhook stored with
+  `ingest_mode` pull (200, `is_primary` false). Browser: on the base, Edge hook offered Make primary
+  in the list menu (enabled) and in the wizard; at the head it is offered in neither, and Lake ES is
+  still offered in both. Entry, stamped as CI builds it, the same stamp both times: 310,547 B at
+  base and at head (+0 B, no ENTRY-LEDGER row); the new `canBePrimary` is in the entry; the Sources
+  chunk grows from 32,286 B to 32,668 B. `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`.
+  The pages now say what the code does: Make primary is offered when the manifest lists pull or
+  lists no modes; no built-in receiver lists pull; a plugin receiver with no modes is offered it and
+  warned. Whether a known manifest with no modes should read as not pull needs a ruling.
+* **NP-SRC-P9-V2-1** (minor, `webui/src/soc/pages/Wizard.tsx`). The setup wizard's Data sources step
+  still keeps one `busyId`, set only by `setPrimary`. Starting Make primary on a second row moves
+  the flag: the first row's Make primary button is then enabled again while its save is in flight,
+  and its Remove guard (`aria-disabled` when `busyId` is that row) is lifted. This is the
+  NP-SRC-P8-V2-1 defect class, which I79 fixed only on the Sources list, and it predates this track:
+  the wizard changed only in a comment. Evidence: a scratch Vitest case (deleted afterwards) built
+  on the `Wizard.sources.round16` harness, with two Elasticsearch pull sources, Lake search (r2) and
+  Quiet search (r3), and every upsert held. Make primary on Lake search: its button reads disabled.
+  Then Make primary on Quiet search: Lake's button reads `disabled=false` and its Remove has no
+  `aria-disabled`. A click on Lake's button sends a third upsert, so the calls are `[es-2,r2]`,
+  `[es-3,r3]`, `[es-2,r2]`. When the first Lake save lands, the second is sent on a revision that is
+  now stale, so it is refused with the notice that blames someone else. The code comment says the
+  Remove guard prevents a removal racing the Make primary. Proposed fix: use the list's per-row hold
+  in the wizard (a multiset of held ids, each action releasing only its own), or, smaller, disable
+  every row's Make primary and Remove while any Make primary runs, as the Edit button already does
+  with `busyId !== null`, with a Console case that fails before.
+* **Tests run.** Console: at the head the 3 changed test files, 54 passed; the same files with the
+  base `Sources.tsx` and `sources-primary.ts` in a scratch copy, 6 failed and 48 passed (the 4 I79
+  cases, the I80 list case and the I80 wizard case); the track suites (pages `Sources*` and
+  `Wizard*`, `src/soc/sources`), 39 files, 460 passed, no act warnings or stderr; the round21 file
+  28 passed under each of three shuffle seeds; the I79 and I80 cases 5 passed under CPU load;
+  mutations on the round21 file: no waited-for hold, 1 failed (the queued case); plain set removal,
+  1 failed (the queued case); the demoted row held to the end, 3 failed (the I47 case and two
+  demoted cases); `npx tsc --noEmit` clean; eslint `--max-warnings 0` on the 6 changed Console files
+  clean. Backend (proxy and AWS variables unset): `test_round21_primary_manifest_rule.py` 3 passed;
+  the page test fails on the pages at `c4dd6f57` and at `51865554` and passes at the head; the
+  registry test fails for each of 3 manifest changes made in memory; ruff `E9,F63,F7,F82` clean;
+  `check_docs` 103 pages; `build_app_knowledge --check` stale only for
+  `sources/index#source-lifecycle:0` and `:1` and `#the-sources-page:4`, expected from the doc
+  changes and not regenerated. Browser, the verifier's own seeded Demo with Demo Mode off and
+  sources created through the API, base and head: the busy row case, the demoted primary case
+  (including the reload window), and the webhook stored as pull on the list and in the wizard.
+  Build: the entry stamped (0.2.2, testing, a 40-character SHA, an ISO date) 310,547 B at base and
+  at head; `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`. Other checks: spine diff
+  against `dfbcd6bf` empty; no dashes in the diff from `c4dd6f57` or in the 7 commit messages;
+  identity and trailers correct on all 7; no added Markdown line over 100 characters; no local
+  addresses or paths. Cleanup: the worktree left clean (`dist`, the docs bundle, `.docs-venv`, the
+  venv link and `__pycache__` removed; HEAD still `017f7b50`); the Demo stopped by its process
+  group.
+
+**Documentation, first verifier** (`r21/p9-docs`, base `c4dd6f57`, head `8a43c0ab`, the five commits
+`7aa0d49a` to `8a43c0ab`): I81, I82, I83 and I84 **fixed**; three new minor problems, NP-DOCS-V7-1
+to NP-DOCS-V7-3.
+
+* **I81.** The verifier read `state._build_es_client` and the routes `_state_store_probe` and
+  health, then built `AppState.create` itself. Keyed, with `es_ca_cert` pointing at a path that does
+  not exist, the driver refuses it ("ca_certs parameter is not a path"), and the result is
+  `InMemoryESClient`, the probe `(True, InMemoryESClient)`, health ok and ready 200. No key gives
+  the same, and so does `es_store_enabled` off. A keyed client whose cluster cannot be reached stays
+  `RealESClient`: probe False, health degraded, `state_store_connected` false, ready 503. The
+  RUNBOOK row, the COMPATIBILITY elasticsearch row and the config comment (a comment-only change)
+  say this, and the row keeps its TROUBLESHOOTING A and C pointer. Fail before, on a scratch head
+  tree with one old text put back at a time: the base RUNBOOK fails both health tests, and the base
+  COMPATIBILITY elasticsearch row alone fails the new test, as does the base `config.py` comment
+  (both match `_STORE_TYPE_OLD`). All 31 pass after. A grep found no other unreachable-to-in-memory
+  claim: the remaining ones are Redis cache fallbacks and the HANDOFF record, and
+  `configuration.md`'s "cannot initialize ... can degrade" is true. One small scope gap in the
+  comment is filed as NP-DOCS-V7-3.
+* **I82.** The verifier pulled the shape test's sentences out of both trees with AST and ran the
+  base and head guards on them. The 100 earlier sentences (49 claims, 51 true) give identical
+  results, all right. Of the 11 new sentences, the base guard gets 0 right and the head 11. Table
+  18.1 matches its run on all 111 rows. The head scans 99 pages and flags none. Run over the base
+  pages, the head guard flags only the USAGE "C3 reads" line, which now reads "C3 says", true to
+  `engine/source_test.py`, and nothing is excluded. Every probe recorded in section 18 reproduces.
+  The verifier also wrote 50 sentences of its own (22 claims, 28 true): the base gets 24 wrong and
+  the head 12. The head fixes 15, for example "isn't polled", "Nothing is read from OpenSearch yet",
+  "only Elasticsearch is supported by the template loader" and "reads Elasticsearch only for its own
+  state". Both get 9 wrong: "never polls", "Neither OpenSearch nor the Wazuh indexer is read yet",
+  "cannot be polled", "won't be read", "not searched", "none of them is read" and claims with no
+  comma. Three claims the base flagged now pass. These follow from the refers-back rule and the
+  natural denials the ruling asked for, and fall under the recorded limit classes, but the record
+  does not list them (NP-DOCS-V7-1).
+* **I83.** The verifier's own count: `BUILTIN_PROVIDERS` holds 38 classes in 36 modules
+  (`abusech.py` holds 3). Six are keyless and on by default: Shodan InternetDB, IPinfo Lite, RDAP,
+  CIRCL, DShield and Onionoo. Four are keyless and off: Spamhaus, Cymru MHR, Robtex and crt.sh. Five
+  keyed ones are on by default: AbuseIPDB, VirusTotal and the abuse.ch trio. TROUBLESHOOTING (bullet
+  and pointer), the COMPATIBILITY row (its em dash gone, 1 to 0) and `enrichment.md` now give 38,
+  name every provider and list the keyless ones correctly. ENVIRONMENT 2.7 names all 38: Round 3's
+  19, with AbuseIPDB and VirusTotal in prose, the keyed ones by their environment variable and
+  IPinfo listed twice, plus Round 11's 19, so the pointer is accurate. Fail before, with one page
+  put back at a time: the base TROUBLESHOOTING fails (`['19','19']`), and so do the base
+  COMPATIBILITY row alone (`['19']`) and the base `enrichment.md` (`['19']`). The guard ties the
+  `_PROVIDER_WORDS` keys to the registry, so a new provider fails it. Earlier rounds' records are
+  untouched. One stale current-guide count is left outside the three pages: DEPLOY.md section 3.1
+  (NP-DOCS-V7-2).
+* **I84.** `discover_feature_routers()` returns 57, and there are 57 `routes_*.py` files. USAGE
+  section 32 says 57, with a colon in place of the dash. The new test calls the function and reads
+  the page; the base USAGE fails it (`['39']` against `['57']`). Other counts in AGENTS, HANDOFF and
+  `0.2.2.md` already say 57. The verifier measured the SECURITY diagram by character count and East
+  Asian width. It has no wide characters, and every box character is ambiguous width, so it counts
+  as 1. Rows 0 to 4 are 93 wide. Rows 5 to 8 are 82: free text that ends at the line down in column
+  81, which lines up with the backend box's down tick on row 4. Frame rows 9 to 20 are all 89,
+  against 87 to 89 before. With box characters and dashes stripped, the diagram's 84 words are
+  identical before and after. `SECURITY.md`'s em dashes go from 67 to 65.
+  `_security_diagram_misaligned` reports 16 problems on the old diagram and 0 on the new one, and
+  three edits of the verifier's own each trip it: a top box row one short, the line down moved, and
+  an inner box row one short. The card sentence and the frozen Compose comment are untouched.
+* **NP-DOCS-V7-1** (minor, `docs/research/2026-12-round21/FIX/AS-BUILT.md`). Section 18 lists only
+  what I82 fixed. It does not record that the new denials let three claim shapes through that the
+  base guard flagged, and limit bullet 1 misdescribes its own probe. Evidence, base and head guards
+  on the verifier's own sentences (the base flags, the head passes): "OpenSearch is queried, and
+  neither is read by the router." (the neither refer-back); "OpenSearch is polled, and the Console
+  reads no data from it." ("reads no data" with "it"); "OpenSearch is browsed in Logs, and it isn't
+  read twice." (the new narrow "isn't read", the V5-3 rule). Bullet 1 says the hole is a refer-back
+  word that "means something else", but in its probe ("... and it is never read twice.") "it" does
+  mean OpenSearch and the denial is about something else. ROADMAP section M copies these limits.
+  Proposed fix: reword bullet 1 to say the denial concerns something else (reading twice, another
+  reader) though its word refers back, and add one line saying these three shapes pass the guard
+  only since I82, with the three probes, so ROADMAP section M carries the trade-off.
+* **NP-DOCS-V7-2** (minor, `DEPLOY.md`). Section 3.1 (Configure .env), the "More enrichment
+  providers (Round 3, optional)" bullet, still says 17 providers. It names only three keyless
+  default-on providers and lists only Round 3's keys, so it reads as current guidance with a count
+  below the registry's 38. This predates I83 and sits outside the three pages the ruling named.
+  Evidence: DEPLOY.md lines 170 to 178, "17 providers behind an EnrichmentProvider SPI. Keyless ones
+  (Shodan InternetDB, IPinfo Lite, RDAP/DoH) are default-on"; the registry holds 38 classes, six
+  keyless on and four keyless off; the verifier's grep over the current guides found no other stale
+  provider count outside the earlier rounds' records the ruling keeps. Proposed fix: have the bullet
+  give the registry's 38, or say Round 3 added 17 of the 38; name the six keyless providers on by
+  default; point to ENVIRONMENT 2.7 for the Round 11 keys and the enrichment keys overlay;
+  optionally add DEPLOY.md to the I83 registry guard.
+* **NP-DOCS-V7-3** (minor, `backend/app/config.py`). The rewritten `es_store_enabled` comment scopes
+  only its first sentence to the elasticsearch state backend. Its second sentence says that with no
+  key, the switch off or an unbuildable client "the backend runs on an in-memory store ... and that
+  data is not durable". On the PostgreSQL or SQLite state backend that is untrue: own state stays in
+  SQL, and only `state.es` becomes `InMemoryESClient`. Evidence: `state._bootstrap_state_backend`
+  and `_state_store_probe` use the SQL engine whenever `state_backend` is sqlite or postgres; the
+  default agnostic Compose stack runs PostgreSQL with no Elasticsearch key, so `state.es` is
+  `InMemoryESClient` while the state is durable. The RUNBOOK row says "On the Elasticsearch backend"
+  and the COMPATIBILITY row is the elasticsearch row, so both are scoped; the comment is not.
+  Proposed fix: begin the second sentence with "On the elasticsearch state backend" (a comment-only
+  change), and let the I81 test assert that qualifier.
+* **Tests run.** Backend, using the shared interpreter with the proxy and AWS variables unset:
+  `test_round21_help_center_docs.py` 31 passed at the head and 29 on a scratch base tree; the head
+  test file run against the base docs fails the scan, health, state store, enrichment and router
+  tests, as expected; per-file fail before on a scratch head tree, one old text put back at a time:
+  RUNBOOK (2 tests fail), the COMPATIBILITY elasticsearch row alone, `config.py`, the COMPATIBILITY
+  enrichment row alone, TROUBLESHOOTING, `enrichment.md`, USAGE and SECURITY (16 problems) each
+  fail; the docs, version, knowledge and enrichment set (21 files) 678 passed; the records, health
+  and state backend set (15 files) 218 passed. The guard harness (the verifier's own, using both
+  trees' `_read_claims`): the shape table's 111 sentences, the 100 earlier ones unchanged and all
+  right, base 0 and head 11 right of the 11 new ones, Table 18.1 matching on all 111 rows; the scan
+  of 99 pages, 0 flagged at the head; its 50 sentences, base 24 wrong and head 12 (15 fixed, 9 wrong
+  in both, 3 newly wrong); all 12 section 18 probes reproduce as recorded. The I81 reproduction:
+  `AppState.create` with a missing CA path, with no key, with the switch off and keyed but
+  unreachable, reading the probe, health and ready. Counts: the enrichment registry 38, 36, 6 and 4;
+  `discover_feature_routers` 57. The SECURITY diagram measured by character count and display width,
+  its words identical and three edits of the verifier's own each caught by the check. Checks:
+  `check_docs` passed, 103 pages; `check_version` consistent (0.2.2, docs 0.2); `build_app_knowledge
+  --check` stale for one chunk only, `intelligence/enrichment#built-in-providers:0`, which is
+  expected and left for the merge step; the ruff fatal selection clean; the spine diff against
+  `dfbcd6bf` empty; the dash check over the diff and the commit messages 0; commit identity and both
+  trailers 5 of 5; no model identifiers or local addresses in the diff. No Console file changed, so
+  no entry bytes impact. The worktree's git status is clean and the scratch copies are removed.
+
+**Documentation, final verifier** (head `4fa943a7`, eight commits, the round-two commits `8feceaff`,
+`490ae94e` and `4fa943a7`): I81, I82, I83 and I84 **fixed**; one new minor problem, NP-DOCS-V8-1;
+NP-DOCS-V7-2 still open, outside the track.
+
+* **I81.** The verifier read `_build_es_client` and `_state_store_probe` and health itself, then
+  built a full `AppState` for each case and read health, ready and the probe. No key,
+  `es_store_enabled` off and an `es_ca_cert` path that does not exist all give `InMemoryESClient`
+  (the last logs "Could not build real ES client (ca_certs parameter is not a path)"), with the
+  probe `(True, InMemoryESClient)`, health ok and ready 200. A keyed client whose cluster refuses
+  the connection keeps `RealESClient` and reads degraded, with `state_store_connected` false and
+  ready 503 `not_ready`. SQLite with no key keeps `InMemoryESClient` as `es`, but the probe answers
+  `SQLiteStateStore`. So every new sentence is true: the RUNBOOK row (it keeps its TROUBLESHOOTING A
+  and C pointer and matches section C), the COMPATIBILITY elasticsearch row, and the `config.py`
+  comment, which changes only comment lines and scopes its in-memory and degraded sentences to the
+  elasticsearch backend. In a scratch copy each old text on its own fails the tests: the base
+  RUNBOOK fails both health tests, and the base COMPATIBILITY row, the base comment and the
+  round-one comment (`8a43c0ab`) each fail
+  `test_the_state_store_pages_name_the_cases_that_run_in_memory`; the head passes. A grep of the
+  operator docs finds no remaining claim that an unreachable cluster falls back; the remaining
+  in-memory fallback lines are about the Redis cache.
+* **I82.** The verifier loaded the guard from `c4dd6f57` and from the head. The base shape test
+  passes under the head guard, so all 100 earlier sentences keep their results. The head shape test
+  fails under the base guard at the first new claim. The base gets all 11 of the ruling's sentences
+  wrong and the head none. All 11 limit probes behave as section 18 records on both guards. The page
+  scan (99 pages): the base guard flags 0; the head guard flagged only the USAGE "C3 reads" sentence
+  on the base pages and flags 0 on the head pages. "C3 says" is true, since the message comes from
+  `engine/source_test.py`. Turning off the refers-back rule or the natural denials adds no page
+  flag, so no page relies on the new rules. Of 43 sentences of its own, the head fixes 13 true
+  sentences the base flagged and 1 claim it missed. Its new misses all fall in the recorded classes:
+  "neither" or "it" referring back, and the narrow natural denials under the V5-3 rule. Examples are
+  "OpenSearch is polled each minute, and the poller does not fetch secrets." and "its keys are not
+  polled"; bullet 2 and the third shape cover these in substance. Two shapes are not recorded
+  (NP-DOCS-V8-1). The limits test fails on the round-one record and with refers-back turned off.
+* **I83.** The verifier's own count: `BUILTIN_PROVIDERS` and the registry manifests hold 38 classes
+  with 38 names, in 36 provider modules (37 files less `_common.py`; `abusech` holds URLhaus,
+  ThreatFox and MalwareBazaar). Six keyless providers are on by default (`shodan_internetdb`,
+  `ipinfo`, `rdap`, `circl_hashlookup`, `dshield`, `onionoo`) and four are off (`spamhaus`,
+  `cymru_mhr`, `robtex`, `crt_sh`). The keyed providers on by default are AbuseIPDB, VirusTotal and
+  the abuse.ch trio, which matches the pages. TROUBLESHOOTING, the COMPATIBILITY row (now without
+  its em dash) and the Help Center page give 38 and name the keyless providers correctly.
+  ENVIRONMENT 2.7 does name all 38 (19 from Round 3 and 19 from Round 11), so the pointer is right.
+  In a scratch copy the registry guard fails on each old page, on the old pointer alone and on the
+  em dash alone, and passes at the head. One soft spot: a keyless provider dropped from a full list
+  still passes, because its name stays in the keyless sentence. Still stale outside this track:
+  DEPLOY.md section 3.1 "17 providers" (NP-DOCS-V7-2, already reported). The ENVIRONMENT Round 3 row
+  and the SECURITY Round 3 summary are history.
+* **I84.** `discover_feature_routers` mounts 57; there are 57 `routes_*.py` modules, each with its
+  router. USAGE section 32 says 57 and opens with a colon. In a scratch copy
+  `test_the_usage_guide_counts_the_feature_routers` fails on the base page, fails on the em dash
+  alone, and fails when a 58th `routes_zz` module is added; it passes when restored. The verifier
+  measured the SECURITY diagram by display width (East Asian width; the box characters are 1 wide).
+  The three top boxes are 93 wide on every row, the connector rows 82, and the TRUST BOUNDARY 3
+  frame 89 on every one of its 12 rows. Every box keeps its corner and side columns on each row, and
+  the line down from the backend stays in column 81 down to its arrow. On the base the frame's sides
+  were at columns 8 and 86 to 88. The diagram's words are unchanged (86 against 86); only the two em
+  dashes and the broken left border's stray arrow are gone. The width check reports problems on the
+  base diagram and none on the head. No other public page gives a stale router count; the ROADMAP
+  line is the open records item.
+* **NP-DOCS-V8-1** (minor, `docs/research/2026-12-round21/FIX/AS-BUILT.md`). Section 18's limits
+  list, which ruling I82 says must write down what the guard still cannot read, leaves out two
+  shapes. One is new since I82: the sentence-end clause break also splits at an abbreviation, so a
+  true sentence with e.g., i.e. or etc. is flagged. The other predates I82: a denial about something
+  else in a clause that itself names the connector clears a claim beside it. Evidence,
+  `_read_claims` at `c4dd6f57` and at the head `4fa943a7`: "OpenSearch (e.g. version 2) is never
+  read.", "OpenSearch, Wazuh indexer etc. are never read." and "OpenSearch, i.e. the not-yet
+  connector, is never read." pass at the base and are flagged at the head; the `(?<=[.!?])\s` break
+  leaves the broad denial in a clause with no name, no refers-back word and no contrast. "OpenSearch
+  is polled, and OpenSearch keys are never read back.", its "are not read back" form, and "The Wazuh
+  indexer is searched natively, and Wazuh indexer secrets are never read back." are missed on both,
+  because `named(clause)` counts any denial. Bullets 1 and 2 cover only the refers-back and
+  no-source versions. No scanned page has either shape today (0 flags over 99 pages). Proposed fix:
+  add both shapes to the limits list in section 18 with these probes (the abbreviation one as
+  "flags", new since I82; the named-clause one as "miss"), and add them to `_GUARD_LIMITS` so the
+  limits test holds them, for ROADMAP section M under I86; optionally, keep e.g., i.e. and etc. from
+  ending a clause in `_CLAUSE_BREAK`.
+* **Tests run.** All runs used the shared interpreter with the proxy and AWS variables unset. At the
+  worktree head (`4fa943a7`): `test_round21_help_center_docs.py` 32 passed; a wide set of 56 files
+  passed 1,444, skipped 7, failed 0 (every docs, version, hidden-character, records, enrichment, KGD
+  manifest, health, `routes_health`, `runtime_health`, `state_backend_e2e`, round 5 coupling and
+  w0f, `int_seams` and knowledge test). Scratch copies of `c4dd6f57` and the head, fail before: each
+  old text put back on its own fails its test (RUNBOOK, COMPATIBILITY, the config comment both base
+  and round one, TROUBLESHOOTING, the old pointer alone, the COMPATIBILITY em dash alone, the Help
+  Center page, SECURITY, USAGE, the USAGE dash alone, a 58th router module, the round-one AS-BUILT,
+  and refers-back turned off), and each passes when restored. Guard cross-runs: the base shape test
+  passes under the head guard; the head shape test fails under the base guard; base 11 of 11 wrong,
+  head 0; all 11 limit probes behave as recorded; 43 sentences of its own plus 8 more probes; page
+  scan, base pages and the base guard 0 flags, base pages and the head guard 1 (the USAGE C3 line),
+  head pages 0 under both, and 0 new flags with refers-back or the natural denials turned off. I81:
+  a live `AppState` probe of five cases (health, ready, probe). The registry count: 38 classes in 36
+  modules, 6 keyless on and 4 keyless off. `discover_feature_routers`: 57. The SECURITY diagram:
+  widths and columns per row, and word content compared. Checks: `check_docs` passed (103 public
+  pages); `check_version` consistent (app 0.2.2, docs 0.2); `build_app_knowledge --check` reports
+  one stale chunk, `intelligence/enrichment#built-in-providers:0`, expected since the docs changed
+  and left for the merge step; ruff fatal clean; the spine diff against `dfbcd6bf` 0 lines; the dash
+  check 0 in the diff and 0 in the commit messages; all 8 commits with the right identity and both
+  trailers; added prose lines 100 characters or fewer; no Console file changed, so tsc, eslint and
+  Vitest were not run and the entry bytes are unaffected. The worktree's git status is clean and the
+  scratch copies were removed.
+
+### 21.4 The workers' rounds
+
+The track summary's account of each worker's rounds, as it arrived, in plain prose, first rounds
+first; the commits are in section 21.2.
+
+**Sources list, first round** (head `51865554`, the commits `64b35f2c`, `c442dbe8`, `7fdccdb9`,
+`9721fb03` and `51865554`).
+
+* **I79** (`Sources.tsx`). `busyId` is replaced by `busy`, a list of held row ids with one entry per
+  action and row. `hold(ids)` returns a release that runs once and removes only its own entries. The
+  Enabled switch, Make primary and Remove hold their row until they settle, after their reload as
+  before. The switch's `disabled` and the row menu's Make primary item read the list. Make primary
+  also holds the primary source the list reads as primary when it is confirmed (another row, not a
+  Demo row). Two deliberate readings. First, the demoted source is released when the Make primary's
+  save settles, not when the whole action settles: holding it to the end breaks the existing I47
+  case "accepts the list's next save of the demoted source before the reload lands" (shown: that
+  variant fails I47 and the two demoted cases); once the save lands the list already holds the
+  demoted revision (`patchSource` with `demoted`). Second, beyond the ruling's words, it also holds
+  a source that a save it waited for left primary: the chained case, Make primary on Lake ES still
+  saving when Make primary on Quiet ES is confirmed, so Quiet ES's demotes Lake ES. Tests, 4 new
+  cases (the verifier's case, the demoted primary, two rows' switches, the chain): with the base
+  `Sources.tsx` all 4 fail (case three first at Lake ES's switch; a scratch copy without that line
+  fails at "Quiet ES stays disabled after Lake settles"); without the chain line only the chain case
+  fails; at the head 28 of 28. The bulk action is unchanged.
+* **I80.** The backend test comes first: `backend/tests/test_round21_primary_manifest_rule.py`. All
+  19 registered connectors (3 pull, 16 receivers) list their ingest modes and list pull exactly when
+  they are not receivers; the route keeps `is_primary` exactly when the manifest lists pull; no
+  connector breaks the rule. Mutations caught by both tests: webhook also listing pull, and Wazuh
+  listing only `push_http`. `canBePrimary` now takes `{ ingest_modes: modes = [] } = {}`, with `mode
+  = ingest_mode || modes[0]`, and returns `!demo && mode === 'pull' && (!modes.length ||
+  modes.includes(mode))`. A manifest with no ingest modes falls back to the row's own mode, chosen
+  because the server defaults such a connector to pull and decides by `is_receiver`, which the
+  Console cannot see; refusing would hide Make primary for a plugin pull connector that declares no
+  modes. New tests: the list case (a webhook stored as pull has no Make primary, Lake ES has it) and
+  the wizard case, both failing with the base `canBePrimary` and passing at the head. Two fixtures
+  relied on the bug and were adapted: the NP-SRC-P8-V1-1 same-row syslog case now uses a syslog
+  manifest that lists no modes, and `Wizard.round14` "does not offer Remove while Make primary runs"
+  now uses an Elasticsearch pull row; both pass on base and head. `Wizard.tsx`: comment only.
+* **Browser check** (the worker's own seeded Demo, Demo Mode off, sources created through the API,
+  Playwright holding saves). At the head: Edge hook offers no Make primary; in the verifier's case
+  Quiet ES's switch and Make primary stay disabled after the switch reload, a click sends nothing,
+  and both saves answer 200. On the base: Edge hook is offered Make primary, and the click sends a
+  third save that gets 409 with the notice that blames someone else.
+* **Entry.** 310,547 B on base and at the head (+0 B). The first form with optional chaining was +42
+  B and was replaced. The Sources chunk went from 32,286 B to 32,668 B. `bundle-first-paint` 43 of
+  43 with `REQUIRE_DIST_BUILD=1`. Docs: `sources/index.md` and `USAGE.md`; the note is
+  `SRC/AS-BUILT.md` "I79 and I80".
+* **Tests.** Console: `tsc --noEmit` clean; eslint `--max-warnings 0` on 6 changed files clean;
+  `Sources.source-revisions.round21` 28 passed (the base files 5 failed, 23 passed);
+  `Wizard.sources.round16` 8 passed (1 failed with the base `canBePrimary`); `Wizard.round14` 18
+  passed; the track suites (pages `Sources*` and `Wizard*`, `src/soc/sources`) 39 files, 460 passed,
+  no act warnings or stderr; `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1` on a stamped
+  build. Backend (proxy and AWS variables unset): the new file 2 passed; with the 12 files that read
+  `sources/index.md` or `USAGE.md`, 490 passed; `test_app_knowledge*` 228 passed. Ruff
+  `E9,F63,F7,F82` clean. `check_docs` 103 pages. `build_app_knowledge --check` stale only for
+  `sources/index#the-sources-page:4`, `#source-lifecycle:0` and `:1` (expected, docs changed; not
+  regenerated). The spine diff against `dfbcd6bf` empty; the dash check over the diff and the 5
+  commit messages empty. The Demo stopped by its process group; `dist`, the docs bundle, the docs
+  venv, the venv link and the caches removed; the worktree clean.
+* **Left undone.** No ENTRY-LEDGER row: I80 adds 0 entry bytes. Not regenerated, as instructed: the
+  knowledge corpus and manifest (3 `sources/index` chunks stale), the Console map and generated
+  types. Residuals recorded in the note: a plugin receiver whose manifest lists no ingest modes and
+  is stored as pull is still offered Make primary (the server answers 200 with `is_primary` false
+  and the list warns); a row's switch turned during a bulk save of that row is still built on the
+  list's reading (bulk does not hold rows, as ruled). The demoted-source hold ends at the Make
+  primary's save rather than at the end of the action, narrower than the ruling's "until it
+  settles", and needs to be confirmed or overruled; the reason is that holding it to the end fails
+  the existing I47 case.
+
+**Sources list, second round** (head `017f7b50`, the commits `082e11b9` and `017f7b50`).
+
+* **I79.** The verifier marked it fixed and the worker changed nothing. Its deviation still needs
+  the integrator to confirm it by ruling: the demoted primary is released when the Make primary's
+  save settles, not when the whole action ends, because holding it to the end fails the existing I47
+  case.
+* **I80.** The verifier marked it fixed; `canBePrimary` is unchanged. The verifier called the
+  fallback for a manifest with no ingest modes a reasoned choice; treating a known manifest with no
+  modes as not pull would need a ruling.
+* **NP-SRC-P9-V1-1** (minor, docs), fixed. Both pages now say Make primary is offered for a source
+  stored with ingest mode pull whose connector's manifest lists pull or lists no ingest modes; that
+  every built-in connector lists its modes and no built-in push receiver lists pull, so a built-in
+  receiver another client stored as pull is never (USAGE) or not (`sources/index`) offered it; and
+  that a plugin receiver whose manifest lists none is offered it, and choosing it leaves it not
+  primary with the pull-only notice. Pages: `docs/USAGE.md` (the Sources page paragraph) and
+  `docs/sources/index.md` (Source lifecycle). Checked against the code:
+  `ConnectorManifest.ingest_modes` defaults to `[]`; a missing manifest reads as one with no modes;
+  both lists warn with `PRIMARY_PULL_ONLY`. A third case in
+  `backend/tests/test_round21_primary_manifest_rule.py`,
+  `test_the_pages_name_the_manifest_that_lists_no_ingest_modes`, checks that a `ConnectorManifest`
+  built without modes lists none, that each page's paragraph about Make primary and ingest mode pull
+  contains "lists no ingest modes", and that each clause (split on `.`, `;` and `,`) that says a
+  receiver stored with ingest mode pull is never or not offered it names a "built-in receiver". Fail
+  before and pass after: the pages as `51865554` left them fail at the USAGE paragraph; the old
+  pages with "A manifest that lists no ingest modes." appended still fail, at the clause "never for
+  a push receiver another client stored with ingest mode pull"; USAGE's new clause without
+  "built-in" fails at that clause, and the same for `sources/index`; at the head 3 of 3 pass. A
+  first, sentence-level form of the check passed while the clause was unqualified, because another
+  clause of the sentence said "built-in"; it was tightened to clause level before committing. The
+  SRC AS-BUILT note "I79 and I80" records the second round.
+* **Tests.** Backend (proxy and AWS variables unset): the manifest rule file 3 passed; it and the 12
+  docs-reading files 491 passed (the first round's 490 and the new case); `test_app_knowledge*` 228
+  passed. Checks: ruff `E9,F63,F7,F82` clean; `check_docs` 103 pages; `build_app_knowledge --check`
+  stale only for `sources/index#source-lifecycle:0` and `:1` and `#the-sources-page:4`, expected
+  because the docs changed, not regenerated. Console (no Console file changed this round): `npx tsc
+  --noEmit` clean; eslint `--max-warnings 0` on the track's 6 Console files clean; the track suites
+  (pages `Sources*`, `Wizard*`, `src/soc/sources`) 39 files, 460 passed, no act warnings or stderr;
+  the entry chunk, Vite build stamped as CI builds it (0.2.2, testing, a 40-character SHA, an ISO
+  date), 310,547 B, the same as base and `51865554`, so +0 B, with the Sources chunk 32,668 B;
+  `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`. Other checks: the spine diff against
+  `dfbcd6bf` empty; no dashes in the diff from `c4dd6f57` or in the commit messages; commit identity
+  and trailers correct. `dist`, `.docs-venv`, the ruff caches and the `__pycache__` folders the
+  worker created were removed; the worktree clean apart from `node_modules`.
+* **Left undone.** Not regenerated, as instructed: the knowledge corpus and manifest (3
+  `sources/index` chunks), the Console map and the generated types. Rulings needed: confirm or
+  overrule I79's release of the demoted row at the Make primary's save; decide whether the Console
+  should treat a known manifest with no ingest modes as not pull (today it falls back to the row's
+  own mode, and the pages now say so). Residuals unchanged: a plugin receiver with no modes stored
+  as pull is offered Make primary (the server answers 200 with `is_primary` false and the list
+  warns); a switch turned during a bulk save of that row is still built on the list's reading.
+
+**Documentation, first round** (head `8a43c0ab`, the commits `7aa0d49a`, `8b67bd7d`, `dfa2f42c`,
+`15c37b0d` and `8a43c0ab`).
+
+* **I81.** The worker confirmed the behaviour on this tree before editing. With `es_ca_cert` set to
+  a missing path, `_build_es_client` returns `InMemoryESClient`, the probe answers `(True,
+  InMemoryESClient)` and health reads ok. A keyed client whose cluster cannot be reached stays
+  `RealESClient` and reads degraded. The RUNBOOK State store unreachable row now says that a store
+  that cannot be reached does not fall back. It also names the three cases that do run in memory,
+  with `status` ok and `store_type` `InMemoryESClient`, and keeps its pointer to sections A and C.
+  The COMPATIBILITY elasticsearch row and the `es_store_enabled` comment in `config.py` (a comment
+  only) say the same. A new neighbour test,
+  `test_the_state_store_pages_name_the_cases_that_run_in_memory`, builds the three cases and reads
+  all three texts; `_STORE_TYPE_OLD` gains the two old phrases. Fail before: the old RUNBOOK row
+  fails both health tests, and the old COMPATIBILITY row and the old comment each fail the new test.
+  All pass after.
+* **I82.** The narrow denials keep the V5-3 rule and gain the natural denials: does not or doesn't
+  pull, fetch, poll or read; is not polled; isn't read, pulled, fetched or polled. The broad denials
+  are never read, only Elasticsearch is read or supported, Elasticsearch is the only, reads
+  Elasticsearch only, nothing or no data is pulled, neither is read, and reads no data. A broad
+  denial now counts only when its clause names a not-yet connector, refers back to one (it, them,
+  neither, the source) or contrasts Elasticsearch with one; contrast means no other clause names a
+  not-yet connector beside a read verb. A sentence end now also ends a clause. The 3 claims and 8
+  true sentences joined the shape test. FIX AS-BUILT Table 18.1 holds the whole table before and
+  after: all 100 earlier sentences keep their results (49 claims flagged, 51 true sentences pass);
+  on the 11 new sentences the base guard is wrong on all 11 and the new guard on none. With the base
+  `_NOT_READ` and `denied()` put back in place, the shape test fails on the first new claim. The
+  scan covers 99 pages: the base guard flags 0, and the new guard flagged one true USAGE line ("C3
+  reads ..."), reworded to "C3 says", so 0 are flagged now, with nothing excluded. The guard's
+  limits are written in AS-BUILT section 18, each with a probe sentence.
+* **I83.** The worker's own count: 38 classes in 36 files (`abusech` holds 3), six keyless providers
+  on by default and four keyless off. TROUBLESHOOTING (the bullet and its pointer), the
+  COMPATIBILITY row (its em dash removed) and `enrichment.md` now give 38. The pages that list
+  providers name all 38, plus the keyless ones on and off by default. ENVIRONMENT 2.7 does name all
+  38, so the pointer stays and that page is unchanged. The registry guard now reads all three pages
+  (`_PROVIDER_WORDS` must match the registry's names). Fail before: each old page fails, and so does
+  the old pointer on its own; pass after. Earlier rounds' records are untouched.
+* **I84.** `discover_feature_routers` returns 57. USAGE section 32 now says 57 and its opening uses
+  a colon instead of the dash; the new test `test_the_usage_guide_counts_the_feature_routers` fails
+  on the old page (39 against 57). The SECURITY diagram is redrawn on fixed columns with its content
+  kept: the browser box is wider so it holds (React/Tailwind), the backend box and the line down
+  from it keep their columns, the frame has its sides on every row, all 89 characters wide, the
+  third box's borders line up, and both em dashes are gone. The new `_security_diagram_misaligned`
+  check reads every frame row, every box's sides and the line down from the backend box: 16 problems
+  on the old diagram, 0 now. The card sentence (SRC2 X7) and the Compose comment are untouched.
+* **Tests.** Backend, run with the shared interpreter and the proxy and AWS variables unset:
+  `test_round21_help_center_docs.py` 31 passed (29 at base); 34 files in one run, 819 passed and 3
+  skipped (the docs, version, hidden-character and connector manifest tests, the enrichment
+  registry, provider and key tests, `test_app_knowledge`, `test_round5_coupling_routes`, and every
+  test that reads a changed page); rerun after the record, `test_docs_hidden_characters`,
+  `test_round21_help_center_docs` and `test_docs_round16_integration`, 45 passed. Checks:
+  `check_docs.py` passed (103 public pages); `check_version.py` consistent (0.2.2, docs 0.2); the
+  ruff fatal selection clean; the spine diff against `dfbcd6bf` 0 lines; the dash check 0 in the
+  diff from `c4dd6f57` and 0 in the commit messages; prose lines in AS-BUILT section 18 all 100
+  characters or fewer; identity and both trailers correct on all 5 commits. `build_app_knowledge.py
+  --check` reports the corpus stale for one chunk, `intelligence/enrichment#built-in-providers:0`,
+  expected because I83 changed that Help Center page; the merge step regenerates it and nothing was
+  committed. No Console file changed, so tsc, eslint and Vitest were not run; no Demo was started.
+* **Left undone.** Nothing in scope. Notes for the merge step: the knowledge corpus and manifest
+  need regenerating for `docs/intelligence/enrichment.md`; I82 changed one USAGE line outside the
+  named I82 files ("C3 reads" became "C3 says") because the wider guard flagged it, the rule being
+  that a flagged page is corrected and never excluded; I82 also made "reads Elasticsearch only" a
+  broad denial, the like of "only Elasticsearch is read", since without it "OpenSearch is polled
+  each minute, and the router reads Elasticsearch only." would pass; the guard's remaining limits
+  are in FIX AS-BUILT section 18 as the residuals for ROADMAP, each shown by a probe sentence; the
+  `.docs-venv` the knowledge check created and the scratch copies were removed, and the worktree is
+  clean.
+
+**Documentation, second round** (head `4fa943a7`, the commits `8feceaff`, `490ae94e` and
+`4fa943a7`). The verifier found I81 to I84 fixed, and the worker left them as they were. It fixed
+the two new problems inside the track's scope; the third is outside it.
+
+* **NP-DOCS-V7-3** (`8feceaff`), the comment on `Secrets.es_store_enabled` in
+  `backend/app/config.py` (a comment-only change). The sentences about the in-memory store and the
+  degraded probe now open with "On the elasticsearch state backend" and "On that backend". A new
+  last sentence says the sqlite and postgres backends keep their own state in SQL either way, and
+  the health probe reads the SQL store, which matches `_state_store_probe`. The I81 test now builds
+  the in-memory client and checks that the probe still answers `SQLiteStateStore` or
+  `PostgresStateStore` on those backends; it also checks that every comment sentence naming the
+  in-memory store or "reads degraded" opens with the elasticsearch scope, and that the SQL sentence
+  is there. Fail before: with the old comment put back, the test fails; run alone, the scope check
+  finds 2 unscoped sentences and no SQL sentence. Restored, 3 of 3 health and state store tests
+  pass.
+* **NP-DOCS-V7-1** (`490ae94e`), FIX/AS-BUILT section 18. Limit bullet 1 now says the word refers
+  back to the connector but the denial is about something else, such as reading twice or another
+  reader. A new paragraph names the three shapes the `c4dd6f57` guard flagged and I82 lets through,
+  each with its probe ("neither is read by the router", "reads no data from it", "it isn't read
+  twice"), for ROADMAP section M (ruling I86); the worker reproduced all three (the base guard flags
+  them and the head guard clears them). The new
+  `test_the_guard_limits_recorded_in_section_18_still_hold` checks each of the 11 recorded probes in
+  two ways: it behaves as recorded under the guard (8 claims cleared, 3 true sentences flagged), and
+  the record quotes it; it also requires the new bullet 1 wording. Fail before: on the old record it
+  fails at the first of the three new probes, and with only the old bullet 1 put back it fails on
+  that wording. It passes now.
+* **NP-DOCS-V7-2**, DEPLOY.md section 3.1, not changed: DEPLOY.md is outside the track's named
+  pages, so the worker reported it instead of editing it. It confirmed the registry: 38 classes in
+  36 modules; six keyless providers on by default (`shodan_internetdb`, `ipinfo`, `rdap`,
+  `circl_hashlookup`, `dshield`, `onionoo`) and four off (`spamhaus`, `cymru_mhr`, `robtex`,
+  `crt_sh`). The bullet says "17 providers" and names only three keyless providers as on by default.
+  The second-round note at the end of section 18 (`4fa943a7`) records all three.
+* **Tests.** Backend, the shared interpreter with the proxy and AWS variables unset: 34 files, 885
+  passed, 0 skipped, 0 failed (the docs, version and hidden-character tests and
+  `test_app_knowledge`; the enrichment registry, provider, key, settings and copy tests and the KGD
+  manifests; `test_round21_help_center_docs.py`, 32 passed, the first round's 31 and the new limits
+  test; every records test that reads a changed page, the round 12, 15, 16, 17 and 18 records,
+  `int_seams` and `start_runbook_trials`; `test_round5_coupling_routes` and
+  `test_round5_w0f_config_endpoints`; and the health and state backend tests, `routes_health`,
+  `state_backend_e2e`, `runtime_health` and `health_instrumentation`). Checks: `check_docs.py`
+  passed (103 public pages); `check_version.py` consistent (app 0.2.2, docs 0.2); the ruff fatal
+  selection clean; the spine diff against `dfbcd6bf` 0 lines; the dash check 0 in the diff from
+  `c4dd6f57` and 0 in the commit messages; all 8 commits with the right identity and both trailers;
+  prose lines added to AS-BUILT 100 characters or fewer; the worktree clean, scratch files and
+  `dist` removed. Not run: the knowledge check again (this round changed no Help Center page, so the
+  one stale chunk of the first round, `intelligence/enrichment#built-in-providers:0`, is unchanged
+  and left for the merge step), and tsc, eslint and Vitest (no Console file changed).
+* **Left undone.** One item for the integrator: NP-DOCS-V7-2, DEPLOY.md section 3.1, outside the
+  track's named scope. Suggested fix: the bullet gives the registry's 38 (or says Round 3 added 17
+  of the 38); it names the six keyless providers on by default (Shodan InternetDB, IPinfo Lite,
+  RDAP, CIRCL, DShield, Onionoo) and the four off (Spamhaus, Team Cymru MHR, Robtex, crt.sh); it
+  keeps the abuse.ch key sentence and points to `docs/ENVIRONMENT.md` section 2.7 for the Round 11
+  keys; optionally, the I83 registry guard also reads DEPLOY.md, whose stale-count pattern catches
+  "17 providers". Notes for the merge step: the knowledge corpus still needs regenerating for
+  `docs/intelligence/enrichment.md`; the new limits test reads FIX AS-BUILT section 18, so a later
+  edit to those probes must keep the record and the test in step.
+
+### 21.5 Journal entries in the record
+
+The record carries eight Journal entries: the src and docs workers' entries for both rounds and the
+src and docs verifiers' entries for both rounds. They are copied here as they arrived, in timestamp
+order, each heading set as a bold line, for REC to place in `Journal.md` (I86) with this step's own
+entry.
+
+> **2026-12-27 14:28Z, docs track worker (I81 to I84), docs leftovers: fallback cases, guard
+> denials, provider and router counts, SECURITY diagram**
+> - Context: Rulings I81 to I84 on track r21/p9-docs from c4dd6f57, covering the docs final
+>   verifier's NP-DOCS-V6-1 to NP-DOCS-V6-4 and the leftovers that FIX AS-BUILT section 17 recorded.
+> - Did: I81: the RUNBOOK State store unreachable row, the COMPATIBILITY state backend row and the
+>   es_store_enabled comment in config.py (a comment only) say that a store that cannot be reached
+>   does not fall back. They also say that a missing key, es_store_enabled off or a client that
+>   cannot be built runs in memory, with status ok and store_type InMemoryESClient. A new health
+>   docs test holds all three. I82: in the read-claim guard a broad denial counts only when its
+>   clause names, refers back to, or contrasts Elasticsearch with a connector this backend cannot
+>   read. The natural denials of the guard's verbs now count, and a sentence end ends a clause. The
+>   verifier's 3 claims and 8 true sentences joined the shape test, and all 100 earlier sentences
+>   keep their results. One true USAGE line, 'C3 reads', now says 'C3 says'. The guard's limits are
+>   recorded. I83: TROUBLESHOOTING, COMPATIBILITY and the Help Center enrichment page count the 38
+>   providers in 36 files and name the keyless providers on and off by default. ENVIRONMENT 2.7
+>   already names all 38, so the pointer stays. The registry guard reads all three pages. I84: USAGE
+>   section 32 counts 57 feature routers, held by a test, and its opening dash is gone. The SECURITY
+>   diagram is redrawn on fixed columns without its em dashes, and the width check reads every frame
+>   row and every box. FIX AS-BUILT section 18 records all of this and Table 18.1, the whole shape
+>   test before and after.
+> - Tests: test_round21_help_center_docs.py 31 passed. The 34-file docs, version, enrichment and
+>   page-reading set: 819 passed, 3 skipped. check_docs passed (103 pages), check_version
+>   consistent, ruff fatal clean, spine diff empty, no dashes in the diff or the commit messages.
+>   Every change fails on its old text and passes now. The knowledge check reports one stale chunk,
+>   the enrichment page, which is left for the merge step.
+> - Status: done, 5 commits, head 8a43c0ab, not pushed.
+> - Next: Merge r21/p9-docs and regenerate the knowledge corpus. The guard's limits in FIX AS-BUILT
+>   section 18 are the ROADMAP section M residuals for REC (ruling I86).
+
+> **2026-12-27 14:38Z, src track worker (I79, I80), Sources row holds and Make primary only where
+> the server keeps it**
+> - Context: rulings I79 (NP-SRC-P8-V2-1, one busyId for every Sources row) and I80 (canBePrimary
+>   offered Make primary on a receiver stored with ingest mode pull), on r21/p9-src from c4dd6f57.
+> - Did: Sources.tsx holds the rows each action saves, one entry per action and row, and each action
+>   releases only its own. Make primary also holds the primary it demotes, as listed when confirmed
+>   or as a waited-for Make primary left it, until its save lands (the I47 case needs it released
+>   then). A new backend test holds the manifest rule for all 19 registered connectors and the
+>   upsert route. canBePrimary requires that a manifest which lists ingest modes lists pull. Two
+>   fixtures adapted. The Sources page, USAGE and the SRC AS-BUILT note "I79 and I80" record it.
+> - Tests: revisions file 28 passed (5 fail on base); wizard case fails on base; track suites 460
+>   passed in 39 files; backend 490 passed plus knowledge 228; ruff, check_docs, tsc and eslint
+>   clean; entry 310,547 B before and after; bundle-first-paint 43/43; browser check on own seeded
+>   Demo, base and head.
+> - Status: done, five commits, not pushed.
+> - Next: the merge step regenerates the knowledge corpus (three sources/index chunks). A ruling is
+>   needed on releasing the demoted row at the Make primary's save rather than at the end of the
+>   action. The verifier rechecks I79 and I80.
+
+> **2026-12-27 14:43Z, docs track verifier round 1 (I81 to I84), docs leftovers checked against
+> code, guards and pages**
+> - Context: Adversarial verification of track r21/p9-docs (base c4dd6f57, head 8a43c0ab, 5 commits)
+>   for rulings I81 to I84.
+> - Did:
+>   - I81: built app states myself with a missing CA path, with no key, with es_store_enabled off,
+>     and keyed but unreachable. The first three run in memory with health ok; the last stays
+>     degraded with ready 503. The RUNBOOK and COMPATIBILITY rows and the config comment say so.
+>   - Fail-before for every new assertion: put back each old text one at a time in scratch trees,
+>     and each one fails.
+>   - I82: extracted the shape test from both trees. The 100 earlier results are unchanged, the 11
+>     new ones go from 0 right to 11, and Table 18.1 matches on all 111 rows. The scan of 99 pages
+>     flags nothing.
+>   - Ran 50 sentences of my own: base 24 wrong, head 12. Three claims that the base flagged now
+>     pass, which the record does not list.
+>   - I83: counted the registry myself (38 providers in 36 files, 6 keyless on, 4 keyless off). The
+>     three pages match, and ENVIRONMENT 2.7 names all 38.
+>   - I84: counted 57 routers. Measured the SECURITY diagram by display width (frame rows all 89,
+>     the words kept); the check catches my own misalignments.
+>   - New minor problems: NP-DOCS-V7-1 (section 18 limits leave out the three trade-offs and misword
+>     bullet 1), NP-DOCS-V7-2 (DEPLOY.md section 3.1 still says 17 providers), NP-DOCS-V7-3 (the
+>     config comment's in-memory sentence lacks the elasticsearch backend scope).
+> - Tests: help center docs 31 passed (29 at base); docs, version and enrichment set 678 passed;
+>   records and health set 218 passed. check_docs passed (103 pages), check_version consistent, ruff
+>   clean, spine empty, no dashes, identity and trailers correct. The knowledge corpus is stale only
+>   for the enrichment chunk, as expected.
+> - Status: done. I81, I82, I83 and I84 are fixed; three minor new problems are filed for the
+>   integrator.
+> - Next: Merge r21/p9-docs and regenerate the knowledge corpus. Rule on NP-DOCS-V7-1 to V7-3: a
+>   record edit, a DEPLOY.md count line and a one-line comment scope.
+
+> **2026-12-27 14:51Z, docs track worker round 2 (I81 to I84), verifier problems NP-DOCS-V7-1 and
+> NP-DOCS-V7-3 fixed, V7-2 reported**
+> - Context: The track verifier found I81 to I84 fixed and filed three minor problems on track
+>   r21/p9-docs, from head 8a43c0ab.
+> - Did: NP-DOCS-V7-3: the comment on es_store_enabled in config.py (a comment only) now scopes its
+>   in-memory and degraded-probe sentences to the elasticsearch state backend. It also says the
+>   sqlite and postgres backends keep their state in SQL and the probe reads the SQL store. The I81
+>   test reads that scope and shows the SQL probe answers the SQL store while the in-memory client
+>   is in place. NP-DOCS-V7-1: limit bullet 1 in FIX AS-BUILT section 18 now says the word refers
+>   back to the connector but the denial is about something else. A new paragraph names the three
+>   shapes the base guard flagged that ruling I82 lets through, each with its probe, for ROADMAP
+>   section M. A new test holds all eleven recorded probes both to the guard and to the record.
+>   Section 18 gained a second-round note. NP-DOCS-V7-2 (DEPLOY.md section 3.1 still says 17
+>   providers) is outside the track's named pages, so it is reported with a suggested text, not
+>   edited.
+> - Tests: 34 files with the docs, version, enrichment, records and health tests: 885 passed.
+>   test_round21_help_center_docs: 32 passed. Each change fails on its old text and passes now.
+>   check_docs passed (103 pages), check_version consistent, ruff fatal clean, spine diff empty, no
+>   dashes in the diff or commit messages, identity and trailers correct.
+> - Status: done; 3 commits, head 4fa943a7, not pushed.
+> - Next: Merge r21/p9-docs and regenerate the knowledge corpus for the enrichment page. Rule on
+>   NP-DOCS-V7-2: one DEPLOY.md bullet, and optionally add DEPLOY.md to the I83 registry guard.
+
+> **2026-12-27 14:56Z, src track verifier round 1 (I79, I80), Sources row holds and Make primary on
+> receivers rechecked**
+> - Context: adversarial verification of r21/p9-src (c4dd6f57 to 51865554, five commits) against
+>   rulings I79 (NP-SRC-P8-V2-1) and I80.
+> - Did: reviewed the full diff. Reran the four I79 cases and the two I80 cases with the base files
+>   restored in place (all fail) and at the head (all pass), plus three variants: demoted row held
+>   to the end, no chain hold, set semantics. Mutated two connector manifests to confirm the backend
+>   test catches them, read the registry (3 pull, 16 receivers) and the upsert rule. Drove the real
+>   Sources list, the wizard and the source page on an own seeded Demo with Demo Mode off, on the
+>   base and the head. Measured the stamped entry on both.
+> - Tests: revisions file 28 passed (4 or 2 failures on the base files); track suites 460 passed in
+>   39 files; backend 490 passed; tsc, eslint and ruff clean; check_docs 103 pages; entry 310,547 B
+>   before and after; bundle-first-paint 43 of 43; knowledge check stale only for three
+>   sources/index chunks (expected).
+> - Status: I79 fixed (the demoted row is released when its save settles, not at the end of the
+>   action, which the existing I47 contract needs; to be confirmed by ruling). I80 fixed. One minor
+>   new problem: the public pages say outright that a receiver stored as pull is never offered Make
+>   primary, but a plugin receiver whose manifest lists no ingest modes still is.
+> - Next: the integrator records the demoted-row release ruling and decides on the docs
+>   qualification; the merge step regenerates the knowledge corpus.
+
+> **2026-12-27 15:06Z, src track worker round 2 (I79, I80), the pages name the manifest that lists
+> no ingest modes**
+> - Context: second round on r21/p9-src after the verifier marked I79 and I80 fixed and confirmed
+>   one minor new problem, NP-SRC-P9-V1-1. The USAGE and sources pages said a push receiver stored
+>   with ingest mode pull is never offered Make primary, but a plugin receiver whose manifest lists
+>   no ingest modes still is.
+> - Did: qualified both pages. Make primary is offered for a source stored with ingest mode pull
+>   whose connector's manifest lists pull or lists no ingest modes, no built-in receiver is offered
+>   it that way, and a plugin receiver whose manifest lists none is, with the pull-only notice when
+>   chosen. A third case in the manifest rule test holds the pages to the code, clause by clause.
+>   The SRC AS-BUILT note records the second round. canBePrimary and the I79 release point are
+>   unchanged and wait for rulings.
+> - Tests: new case fails on the pages as they were, on the old wording with the phrase appended,
+>   and on either new clause without built-in; passes at the head. Backend 491 passed plus knowledge
+>   228; ruff and check_docs clean; Console track suites 460 passed in 39 files; tsc and eslint
+>   clean; entry 310,547 B unchanged; bundle-first-paint 43 of 43; knowledge check stale only for
+>   three sources/index chunks (expected).
+> - Status: done, two commits, not pushed.
+> - Next: the merge step regenerates the knowledge corpus. The integrator rules on the I79 release
+>   point and on the fallback for a manifest with no ingest modes.
+
+> **2026-12-27 15:08Z, docs track verifier round 2 (I81 to I84), four rulings fixed, one minor
+> record gap**
+> - Context: Adversarial check of track r21/p9-docs from c4dd6f57 to head 4fa943a7 (eight commits)
+>   against rulings I81 to I84.
+> - Did:
+>   - I81: read _build_es_client, _state_store_probe and health, and probed a live AppState. No key,
+>     the switch off and a missing CA certificate run in memory, read ok and are ready. A keyed
+>     cluster that cannot be reached keeps the real client and reads degraded, with ready not_ready.
+>     SQLite reads its own store. Every new RUNBOOK, COMPATIBILITY and config comment sentence is
+>     true.
+>   - I82: loaded the guard from base and head. Every earlier shape sentence keeps its result, base
+>     gets the 11 ruling sentences wrong and head none, the limit probes hold, and the page scan is
+>     clean. Tried 51 sentences of my own.
+>   - I83: counted the registry myself (38 classes in 36 modules, six keyless on, four off).
+>     ENVIRONMENT 2.7 lists all 38.
+>   - I84: counted 57 feature routers, and measured the SECURITY diagram by display width (every
+>     frame row 89, boxes on fixed columns, words unchanged).
+>   - Fail before: each guard failed on each old text in scratch copies.
+> - Tests: 56 backend files passed 1444 with 7 skipped; test_round21_help_center_docs passed 32.
+>   check_docs passed (103 pages) and check_version is consistent. The knowledge check is stale for
+>   the enrichment page only, as expected. Ruff fatal is clean, the spine diff is empty, and no
+>   dashes are in the diff or the commit messages.
+> - Status: I81, I82, I83 and I84 fixed. One minor new problem, NP-DOCS-V8-1: section 18's limits
+>   leave out the abbreviation split (new since I82, flags true sentences) and a denial about
+>   something else in a clause that names the connector (misses a claim, base and head alike).
+>   NP-DOCS-V7-2 (DEPLOY.md section 3.1 still says 17 providers) is still open outside the track.
+> - Next: The integrator merges r21/p9-docs, regenerates the knowledge corpus for the enrichment
+>   page, rules on NP-DOCS-V7-2, and records NP-DOCS-V8-1 in section 18 or ROADMAP section M under
+>   I86.
+
+> **2026-12-27 15:25Z, src track verifier round 2 (I79, I80), the Sources list's held rows and Make
+> primary on a receiver**
+> - Context: adversarial check of r21/p9-src at 017f7b50 against base c4dd6f57 for rulings I79 and
+>   I80, after the worker's second round (NP-SRC-P9-V1-1).
+> - Did:
+>   - Reviewed the whole diff.
+>   - Ran the new tests at head, and against the base files in a scratch copy.
+>   - Mutation runs on the hold rules.
+>   - Broke manifests in memory to check the registry guard, and ran the page test on the old pages.
+>   - Drove the Sources list and the setup wizard in a browser on an own seeded Demo with Demo Mode
+>     off and sources created through the API: the busy row case, the demoted primary case and a
+>     webhook stored as pull, at base and at head.
+>   - Measured the stamped entry at base and at head.
+> - Tests:
+>   - Console: 6 cases fail on the base files and pass at head; the track suites pass 460 in 39
+>     files; tsc and eslint clean.
+>   - Backend: manifest file 3 passed, and its guards fail when broken; ruff and check_docs clean.
+>   - Entry 310,547 B at base and at head; bundle-first-paint 43 of 43.
+>   - Knowledge check stale only for three sources/index chunks (expected).
+> - Status: I79 fixed (the demoted row is released when the save settles, not when the action ends;
+>   I47 requires that, and it needs the integrator's confirmation). I80 fixed (the fallback for a
+>   manifest with no ingest modes needs a ruling). One new minor problem: NP-SRC-P9-V2-1, the
+>   wizard's single busy flag, which predates this track.
+> - Next: the integrator rules on the I79 release point, on the fallback for a manifest with no
+>   ingest modes, and on NP-SRC-P9-V2-1. The merge step regenerates the knowledge corpus.
+
+### 21.6 The merges
+
+Each merge used `git merge --no-ff`, in the order the task sets, one merge commit each, with the
+house identity and the two trailer lines as the message's last lines and no conflict comment lines:
+
+| Step | Branch | Head | Merge commit | Conflicts |
+|---|---|---|---|---|
+| 1 | `r21/p9-src` | `017f7b50` | `592d3089` | none |
+| 2 | `r21/p9-docs` | `4fa943a7` | `a5f3237a` | none |
+
+`origin/claude/round21` and `origin/Testing` held no commit this branch lacks (the opening of this
+section), so neither was merged. Both tracks started from `c4dd6f57`, and they touch one file in
+common, `docs/USAGE.md`.
+
+* **`docs/USAGE.md`** merged without a conflict: the src track's hunks are in the Sources page
+  paragraph (the held rows and where Make primary is offered) and the docs track's are the "C3 says"
+  line and section 32's router count, in other places of the file. The merged file holds both: the
+  diff from the docs side to the merge is exactly the src track's changes (the same ten files and
+  556 added and 37 removed lines), and the diff from the src side to the merge in `docs/USAGE.md` is
+  exactly the docs track's three changed lines.
+* **The seam the merge could open.** The docs track's read-claim guard reads every public page, the
+  src track's new Make primary sentences in `docs/USAGE.md` and `docs/sources/index.md` among them,
+  and the src track's new page test reads those two pages clause by clause. Both were run on the
+  merged tree before anything else: `test_round21_help_center_docs.py` and
+  `test_round21_primary_manifest_rule.py`, 35 passed (32 and 3). No merge caused a seam, so this
+  step adds no fix commit (section 21.9).
+
+### 21.7 Regeneration
+
+| Generator | Result |
+|---|---|
+| `scripts/build_app_knowledge.py`, then `--check` | committed in `028a6dd2`: one chunk added, `sources/index#source-lifecycle:1`, and three changed, `sources/index#source-lifecycle:0` and `sources/index#the-sources-page:4` (the src track's Make primary sentences) and `intelligence/enrichment#built-in-providers:0` (the docs track's provider count); 1,611 to 1,612 chunks, with the same five breadcrumb warnings. The docs track's other pages (`TROUBLESHOOTING.md`, `RUNBOOK.md`, `USAGE.md`, `SECURITY.md`, `COMPATIBILITY.md`) are not in the corpus |
+| `npm run gen:console-map` | no change |
+| `npm run check:types` (with the backend interpreter) | no change; no drift (358 paths). No response field was added: the tracks change no API shape |
+| `scripts/build_release_notes.py`, then `--check` | no change; current, 4 releases, newest update `0.2.2.2026-12-r21` |
+| `scripts/build_key_guides.py --check` | current: 12 ready guides, 2 held, 30 drawings |
+| `scripts/build_hunt_usecases.py --check` | current: 18 use cases |
+
+### 21.8 Gates on the merged head
+
+Every gate below ran on `028a6dd2`, the head after the two merges and the regenerated corpus; this
+note's commit after it changes records only.
+
+| Gate | Result |
+|---|---|
+| Backend, the full suite with the proxy and AWS variables unset (`-o addopts="" -q -p no:cacheprovider -o faulthandler_timeout=900 --durations=40`, in the background, 15:29:40 to 16:15:30 UTC, with the CI order run, the lanes of section 21.10 and the first two strict Console runs beside it) | **19,118 collected: 19,076 passed, 42 skipped, 0 failed, 0 errors**, in 2,745.71 s; 6 tests more than section 20.9's 19,070 passed, all from the tracks' new tests (the docs track's three in `test_round21_help_center_docs.py`, for the state store cases, the router count and the guard's limits, and the src track's three in `test_round21_primary_manifest_rule.py`), with the same 42 skips. One warning, the `SecurityWarning` that `test_round4_wave2_poller_manager.py` prints on the earlier heads too; no test reached the 900 s faulthandler bound, and the slowest were a 76.3 s setup (`test_investigator_logs_corpus.py`) and a 41.1 s call (`test_chat_golden_set.py`) |
+| Backend, the full suite once in CI order (`python -m pytest -q` from `backend`, the repository's `addopts` `-q --strict-markers`, proxy and AWS variables unset) | run from a detached scratch worktree of `028a6dd2` (removed afterwards), 15:29:40 to 16:15:56 UTC, at the same time as the run above: **19,076 passed, 42 skipped, 0 failed**, exit 0, in 2,776 s, with the same one warning. With `-q` given twice pytest prints no summary line, so the counts are the progress marks (19,076 passed and 42 skipped, no failure or error mark) |
+| Ruff fatal set (`E9,F63,F7,F82`) over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`, `scripts` | clean with ruff 0.16.9, and with the CI pin 0.12.5 (`--no-cache`), which prints section 9's 12 warnings for the `E704` codes in `noqa` comments |
+| `npm run build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, `028a6dd24ed2d94acf7e79e6c889f593e47e9c37`, `2026-12-27T15:30:30Z`) | clean, 3,908 modules, no warnings, 286 chunks; entry chunk 310,547 B (section 21.11) |
+| `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` | 43 of 43 |
+| `npm run test:strict` three times in a row (stamped build in place) | three runs, 15:32 to 16:24 UTC: each 1,090 files, 13,073 passed, 1 skipped (the built `dist/` lets the first-paint cases run), 0 failed, its 5 contract checks passed, nothing on stderr and no captured console output, exit 0, in 1,287, 1,045 and 770 s, the first two beside the backend runs (section 21.9); six tests more than section 20.9's 13,067, the src track's new cases (four I79 cases and the I80 list case in `Sources.source-revisions.round21` and the I80 wizard case in `Wizard.sources.round16`), in the same 1,090 files |
+| `npx tsc --noEmit` | clean (inside the build) |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run gates` | all passed: 37 tokens, contrast on 430 axes in both themes, no new arbitrary text size or raw hex, chart ramps separable for 3 dichromacies, 365 login accent composites |
+| `npm run check:types` | no drift (358 paths) |
+| `npm run docs:check` | consistent, app 0.2.2, docs 0.2 |
+| `scripts/check_version.py` | consistent, app 0.2.2, docs 0.2 (with and without `TLSOC_RELEASE_CHANNEL=testing`) |
+| `scripts/check_docs.py` | passed, 103 public pages |
+| `scripts/check_ci_contract.py` | passed, 3 workflows, 3 shipping Dockerfiles |
+| `build_app_knowledge.py --check`, `build_release_notes.py --check`, `build_key_guides.py --check`, `build_hunt_usecases.py --check` | current: 1,612 chunks with the five breadcrumb warnings; 4 releases, newest update `0.2.2.2026-12-r21`; 12 ready guides, 2 held, 30 drawings; 18 use cases |
+| Dash check on every line added since `dfbcd6bf` and since `c4dd6f57`, images left out, and on every commit message since `dfbcd6bf` | 0 em or en dashes (685 commits up to `028a6dd2`, and this note's commit) |
+| Commit identity since `c4dd6f57` | the 18 commits of this step up to `028a6dd2` (the tracks' 15, the two merges and the corpus) authored and committed by Claude with both trailer lines as their last two lines, and this note's commit |
+| Spine check against `dfbcd6bf` (`engine/case_manager.py`, `engine/risk.py`, `engine/signatures.py`) | no change |
+
+### 21.9 Failures and readings that are not merge seams
+
+* **No merge seam showed.** Nothing failed that the merges or the regeneration caused: both full
+  backend runs passed (the docs track's read-claim guard over the pages the src track changed, the
+  src track's page test and manifest rule, the health docs tests and the knowledge tests among
+  them), the lanes passed, and the Console gates passed. Neither merge conflicted (section 21.6),
+  and the only commit besides the merges is the corpus, so this step adds no seam fix commit.
+* **The strict runs ran under load.** The first strict run started at 15:32 UTC, while both full
+  backend runs and the lanes were going, and ended at a one-minute load of 7.14; the second ran from
+  15:54 to 16:11, still beside the backend runs, and ended at 7.34; the third started at 16:11 and
+  ran on after the backend runs ended at 16:16, ending at 5.11 (section 21.8). All three passed with
+  nothing on stderr. As sections 15.5, 16.3, 18.7, 19.7 and 20.10 found, a pass at these loads
+  proves little for a case that fails only under a higher one.
+* **The backend runs took less time.** The full run took 2,746 s and the CI order run 2,776 s,
+  against section 20.9's 2,901 s and 2,928 s, with the lanes and the first two strict runs beside
+  them; no test reached the faulthandler bound, and the counts and the one warning are the same in
+  both runs.
+
+### 21.10 Lanes
+
+Since `40ec7e2e`, where section 20.11 last ran the backend lanes, the backend has changed in one
+comment (`Secrets.es_store_enabled` in `backend/app/config.py`), in data (the regenerated corpus)
+and in tests (the docs track's guards and checks and the src track's manifest rule file). No
+workflow, shell script, deploy file, updater file, Dockerfile or requirements file changed (`git
+diff --stat 40ec7e2e 028a6dd2` over `deploy`, `updater`, `.github`, `scripts`, the shell scripts,
+the Dockerfiles and the requirements files is empty). The backend lanes ran again on the merged head
+`028a6dd2` all the same, the way section 9 records them, between 15:33 and 15:44 UTC beside the two
+backend runs and the first strict Console run: the backend interpreter (Python 3.11.18) with the
+proxy and AWS variables unset, a fresh scratch PostgreSQL 16.15 cluster on a loopback port (made
+with `initdb` and run as the mapped unprivileged user, as section 9 describes, with the job's role,
+password and database) and Redis 7.0.15 on another with no persistence, both stopped afterwards and
+the cluster's data removed. No lane exposed a defect.
+
+| Lane | What ran | Result |
+|---|---|---|
+| PostgreSQL and Redis acceptance: boot and verify | `STATE_BACKEND=postgres`, `REDIS_URL` set, auth off, Elasticsearch store off | `/api/health/ready` answered exactly the job's document (`ready`, version 0.2.2, `PostgresStateStore`, `state_store` true); the readiness sentinel count is 1 and Redis answers `PING`; the pgvector extension count reads 0, the one assertion that fails, as in section 9 (the backend logged its "IN-MEMORY store" and "RAG uses JSON cosine" warnings, as on `40ec7e2e`) |
+| PostgreSQL and Redis acceptance: the five modules with `POSTGRES_TEST_DB_URL`, `-rs` and `--junit-xml` | the job's modules | 31 tests: 29 passed, 2 failed, 0 skipped, in 25.1 s (`test_postgres_state_acceptance` 7 of 9, `test_postgres_json_nul` 14, `test_postgres_rollback_compat` 3, `test_postgres_runbook_fallback` 1, `test_postgres_case_json_casts` 4); the two failures are the ones section 9 names, both asserting the extension is installed (`test_pgvector_ranking_matches_the_matrix_and_python_paths`, `test_without_numpy_postgresql_ranks_in_the_database`) |
+| The job's report check | on that report, and on a rerun with the two deselected | fails on the two failures; with them deselected, 29 passed, 0 skipped, and the check passes |
+| Verdict stability gate | `tests/test_verdict_stability_gate.py`, `-rs` | 7 passed, 0 skipped |
+| Rollback lane: unit tests | `python -m unittest scripts.test_rollback_lane` from the root | 64 ran, OK, none skipped |
+| Rollback lane: both scenarios | `scripts/rollback_lane.py --database-url ... --work-dir ...` against the cluster | passed in 60 s with 74 ok lines, 37 for each scenario (the pinned v0.2.0 `57eab676` and self-forward scenarios), as in sections 18.8, 19.8 and 20.11; the lane dropped its scratch databases (only `postgres`, `tlsoc` and the templates were left) |
+| Hunt evaluation gate | `HUNT_CANARY_SEEDS=50`, `HUNT_REQUIRE_LOGS_LANE=1`, the four hunt modules and `test_investigator_logs_corpus.py` | 159 passed, 0 skipped (tool gate 28, planner gate 49, canaries 57, scenario contract 9, investigator logs corpus 16), in 4 min 5 s beside the backend runs |
+| Workflow and shell contracts, policy part | `check_ci_contract.py` and its unit tests in a venv holding the pins of `.ci/requirements.txt` (PyYAML 6.0.2, ruff 0.12.5); `bash -n` on every tracked `*.sh` | policy passed for 3 workflows and 3 shipping Dockerfiles, 84 tests OK; 4 scripts, 0 failed |
+| Python static correctness | ruff 0.12.5, the job's pin, `--select E9,F63,F7,F82 --no-cache` over `backend/app`, `backend/tests`, `updater/agentic_soc_updater` and `scripts` | all checks passed, with section 9's 12 warnings for the `E704` code in `noqa` comments |
+| Help Center and docs | with the pinned MkDocs toolchain (MkDocs 1.6.1, Material 9.6.19, mike 2.2.0): `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `--check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,612 chunks, with the five breadcrumb warnings and no other; 4 releases, newest update `0.2.2.2026-12-r21`; 18 use cases; 12 ready guides, 2 held, 30 drawings; the bundle built at `/docs/0.2/` and is consistent (app 0.2.2, docs 0.2) |
+| Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1, isolated) on a `git archive` of `028a6dd2`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers and names `0.2.2.2026-12-r21` as its newest update |
+| Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
+
+Not run again, with section 15.6's readings standing, since no deploy, updater, workflow or shell
+file changed: the deploy and updater contracts, and actionlint with ShellCheck. Not run here, as in
+section 9: Bootstrap portability (it needs macOS Bash 3.2) and the release image builds (they need
+the container registries).
+
+### 21.11 Entry chunk
+
+Stamped as CI builds it, with the full `npm run build` (`TLSOC_VERSION=0.2.2`, `testing`,
+`028a6dd24ed2d94acf7e79e6c889f593e47e9c37`, `2026-12-27T15:30:30Z`): **310,547 B** on `028a6dd2`, 0
+B from the 310,547 B of section 20.12 on `40ec7e2e`, which is the figure this step was given to
+compare with, 8,439 B inside the 318,986 B budget and under the 400,000 B ceiling, with 286 chunks
+and four module preloads, as on `40ec7e2e`. I80's `canBePrimary` change is in the entry
+(`sources-primary.ts`) and adds no bytes: the worker replaced a first form with optional chaining,
+which measured 310,589 B (+42 B), by a destructured parameter, so the W1 acceptance I80 allows (a
+correctness fix of up to 64 B, with its own row) is not drawn on. I79's code is in the lazy Sources
+chunk, which grows from 32,286 B to 32,668 B (both src verifiers measured the same, 310,547 B at the
+track's base and head); the docs track changes no Console file, and the regenerated corpus is not in
+the entry. `bundle-first-paint` reads 43 of 43 with `REQUIRE_DIST_BUILD=1`. The row for `028a6dd2`
+is in `ENTRY-LEDGER.md`.
+
+### 21.12 Open for the records
+
+**I79 to I85 as built**
+
+* **I79** is fixed by both verifiers, built with two readings of its words that the verifiers
+  confirmed and asked to have ruled on. The demoted primary is released when the Make primary's save
+  settles, not when the whole action settles: held to the end, the existing I47 case "accepts the
+  list's next save of the demoted source before the reload lands" fails with two of the new cases,
+  as the worker and both verifiers reproduced, and once the save lands the list already holds the
+  demoted revision, so a switch there is no longer sent on the list's earlier reading (the final
+  verifier's browser run: a save there got 200 on the demotion's revision). And beyond the ruling's
+  words, Make primary also holds a source that a Make primary it waited for left primary (the chain
+  case). Whether the release point stands as built is for a ruling.
+* **I80** is fixed by both verifiers, with the fallback the worker chose: a manifest that lists no
+  ingest modes says nothing either way, so the row's own mode decides, which the first verifier read
+  as the reasoned choice the brief asked for. NP-SRC-P9-V1-1, the pages saying more than the code,
+  was fixed in the second round, and the final verifier confirmed that the pages now say what the
+  code does. Whether the Console should treat a known manifest with no modes as not pull is for a
+  ruling. The entry chunk did not grow (section 21.11), so the W1 acceptance of up to 64 B is not
+  drawn on and no ENTRY-LEDGER row is needed for I80; this step adds the row for the merged head.
+* **I81 to I84** are fixed by both verifiers; NP-DOCS-V7-1 and NP-DOCS-V7-3 were fixed in the docs
+  track's second round and the final verifier confirmed both.
+* **I85** is accepted as recorded, with no track and no code (section 21.1).
+
+**For a ruling or an owner** (each found by a verifier and outside what its track could change, so
+no track fixed it)
+
+* **The I79 release point and the I80 fallback** (above).
+* **NP-SRC-P9-V2-1** (minor, `webui/src/soc/pages/Wizard.tsx`, predates the track): the setup
+  wizard's Data sources step keeps one `busyId`, set only by `setPrimary`, so starting Make primary
+  on a second row turns the first row's Make primary and Remove guard back on while its save is in
+  flight, and a second click on the first row is sent on a stale revision and refused with the
+  notice that blames someone else (the NP-SRC-P8-V2-1 class that I79 fixed on the Sources list
+  only). The proposed fix uses the list's per-row hold in the wizard, or disables every row's Make
+  primary and Remove while any Make primary runs, as the Edit button already does, with a Console
+  case that fails before.
+* **NP-DOCS-V7-2** (minor, `DEPLOY.md` section 3.1, outside the docs track's named pages): the "More
+  enrichment providers (Round 3, optional)" bullet still says 17 providers and names three keyless
+  providers as on by default, where the registry holds 38, six keyless on and four keyless off. The
+  proposed text gives the 38 (or says Round 3 added 17 of them), names the six and the four, keeps
+  the abuse.ch key sentence and points to `docs/ENVIRONMENT.md` section 2.7, and optionally the I83
+  registry guard reads DEPLOY.md too.
+* **NP-DOCS-V8-1** (minor, `FIX/AS-BUILT.md` section 18): the guard's limits leave out two shapes,
+  the clause break at an abbreviation (e.g., i.e., etc.), new since I82, which flags a true
+  sentence, and a denial about something else in a clause that names the connector, which misses a
+  claim on the base and the head alike; no scanned page has either today. The proposed fix adds both
+  to section 18 with the verifier's probes and to `_GUARD_LIMITS`, for ROADMAP section M under I86,
+  and optionally keeps e.g., i.e. and etc. from ending a clause.
+
+**Recorded by the tracks, left as they are**
+
+* **src** (`SRC/AS-BUILT.md`, "I79 and I80" and its second round): a plugin receiver whose manifest
+  lists no ingest modes, stored with ingest mode pull, is still offered Make primary (the route
+  answers 200 with `is_primary` false and the list warns "Only a pull source can be the primary
+  source."), which the pages now say; a row's switch turned while a bulk action is saving that row
+  is still built on the list's reading and refused if it lands second, since the bulk action does
+  not hold rows, as ruled.
+* **docs** (`FIX/AS-BUILT.md` section 18 and the verifiers): the guard is a reading of sentences,
+  and its limits, with the three shapes I82 let through since the second round, are written down
+  there and held by the limits test, which reads section 18, so a later edit to those probes keeps
+  the record and the test in step; a keyless provider dropped from a full list still passes the
+  registry guard, because its name stays in the keyless sentence; no other public page gives a stale
+  router count, and the ROADMAP section M line for the router count is REC's to tick. The repeated
+  card sentence in the connector detail (SRC2 X7) and the frozen Compose comment stay, as I84 rules.
+
+**Records (I86)**
+
+* REC records I79 to I85 in the CHANGELOG (I79 and I80 are visible on the Sources list and in the
+  wizard; I83's page is in the Help Center), known limitations where one stops being true, ROADMAP
+  section M, `INT.md` section 21 (this section), AGENTS, HANDOFF, the 0.2.2 page and the Journal,
+  naming pull request 167, with this section's figures (sections 21.8 and 21.11). Rules stays the
+  only method that can be chosen until the G1 question is answered.
+* Place the eight Journal entries of section 21.5 and this step's own entry in `Journal.md`, in
+  timestamp order.
+* The holders I85 accepts keep their ROADMAP section M line as a watch item; the items above for a
+  ruling or an owner and the recorded residuals are unticked lines there until a ruling settles
+  them.
+* This step pushes nothing; pull request 167 holds `claude/round21`, and the commits of this step
+  reach it when the orchestrator or the maintainer pushes the branch.
