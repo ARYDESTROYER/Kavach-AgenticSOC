@@ -1618,7 +1618,11 @@ Quality lanes and open test items:
   records (`INT.md` section 22.13), the bullet also names by range the commits from `b74e5d06` to
   `94d5ef27`, those of the I99 records review (`99776c0d` to `137649f6`) among them, and calls the
   later ones "the I101 records after `94d5ef27`", so the line stays open, in the same shape, for the
-  commits of any review of those records.
+  commits of any review of those records. Since the I103 records (`INT.md` section 22.15), the
+  bullet also names by range the commits from `d2807975` to `386ffa87`, those of the I101 records
+  review (`4310cd20` to `595cc73f`) among them, and calls the later ones "the I103 records after
+  `386ffa87`", so the line stays open, in the same shape, for the commits of any review of those
+  records.
 - ☐ **The Round 3 enrichment row of `docs/ENVIRONMENT.md` section 2.3 and section 2.7's keyed list**
   (`INT.md` section 22.9; NP-DOCS-V10-2, nit, a ROADMAP line under SIGNOFF I93, since each
   provider's default is stated correctly by its own clause, the shape predates I95 and the same
