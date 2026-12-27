@@ -8293,7 +8293,7 @@
    "page": "sources/pull.md",
    "anchor": "agentic-soc-02-boundaries",
    "heading": "Agentic SOC 0.2 boundaries",
-   "text": "The offset fallback, for an endpoint that declines a point in time, is not claimed\nexactly-once while a live index refreshes. Late-arrival acceptance is bounded by time, page count, and recent-ID\nmemory. Monitor catch-up lag and keep the source's retention long enough to replay\noutside that overlap.",
+   "text": "The offset fallback, for an endpoint that declines a point in time, is not claimed\nexactly-once while a live index refreshes. Late-arrival acceptance is bounded by time, page count,\nand recent-ID memory. Monitor catch-up lag and keep the source's retention long enough to replay\noutside that overlap.",
    "console": []
   },
   {
@@ -12644,7 +12644,7 @@
    "page": "releases/0.2.2.md",
    "anchor": "compatibility-and-api-changes",
    "heading": "Compatibility and API changes",
-   "text": "`removed: true`, never creating the source again, for a save that carries `expected_updated_at`\n  for a source that is not stored; a changed source's refusal carries `removed: false`. An\n  applied threshold tuning change to a feed's `severity_floor`, and its rollback, give the source a\n  new `updated_at`; `PUT /api/settings` gives a new `updated_at` to each stored source whose\n  content it changes and keeps the stored one of each source it leaves unchanged, whatever the\n  request sends; a later `POST /api/sources` carrying the earlier revision of such a source answers\n  `409 source_changed`.\n- **Health.** A 46th check, `steps_skipped`, a note that never changes the verdict.\n- **Notifications.** A Teams channel takes `payload_format` (`adaptive_card` for a Workflows\n  webhook; anything else sends the older message card).\n- **Enrichment.** URLhaus, ThreatFox and MalwareBazaar send nothing until the abuse.ch key is\n  saved, and a lookup abuse.ch did not answer is marked `no_answer`.\n- **Personal settings.** Three `UserPrefs.misc` keys: `tours_seen` (audited), `tours_offer`\n  (stamped on every new account and on the first setup completion) and `tours_auto`.\n- **Release notes.** A highlight takes an optional `tour` field (a tour id; not with `open`).\n\nSee the API reference and the\nconfiguration reference.",
+   "text": "`removed: true`, never creating the source again, for a save that carries `expected_updated_at`\n  for a source that is not stored; a changed source's refusal carries `removed: false`. An\n  applied threshold tuning change to a feed's `severity_floor`, and its rollback, give the source a\n  new `updated_at`; `PUT /api/settings` gives a new `updated_at` to each stored source whose\n  content it changes and keeps the stored one of each source it leaves unchanged, whatever the\n  request sends; a later `POST /api/sources` carrying the earlier revision of a source either writer\n  changed answers `409 source_changed`.\n- **Health.** A 46th check, `steps_skipped`, a note that never changes the verdict.\n- **Notifications.** A Teams channel takes `payload_format` (`adaptive_card` for a Workflows\n  webhook; anything else sends the older message card).\n- **Enrichment.** URLhaus, ThreatFox and MalwareBazaar send nothing until the abuse.ch key is\n  saved, and a lookup abuse.ch did not answer is marked `no_answer`.\n- **Personal settings.** Three `UserPrefs.misc` keys: `tours_seen` (audited), `tours_offer`\n  (stamped on every new account and on the first setup completion) and `tours_auto`.\n- **Release notes.** A highlight takes an optional `tour` field (a tour id; not with `open`).\n\nSee the API reference and the\nconfiguration reference.",
    "console": []
   },
   {
@@ -13388,7 +13388,7 @@
    "page": "releases/known-limitations.md",
    "anchor": "an-entity-answer-lists-the-newest-events-while-its-counts-cover-them-all",
    "heading": "An entity answer lists the newest events, while its counts cover them all",
-   "text": "The **Matching events** table of an entity answer lists the newest matching events, at\nmost 200, and the answer says so. The counts, **Matched as**, the top values and first and\nlast seen cover every matching event in the window on an Elasticsearch source. **Open in Logs** opens the same population on the Logs page, which pages through it.\n\n**Required change:** none.",
+   "text": "The **Matching events** table of an entity answer lists the newest matching events, at\nmost 200, and the answer says so. The counts, **Matched as**, the top values and first and\nlast seen cover every matching event in the window on an Elasticsearch source. **Open in Logs**\nopens the same population on the Logs page, which pages through it.\n\n**Required change:** none.",
    "console": []
   },
   {
@@ -14208,7 +14208,7 @@
    "page": "releases/known-limitations.md",
    "anchor": "pull-replay-and-late-arrival-handling-are-bounded",
    "heading": "Pull replay and late-arrival handling are bounded",
-   "text": "Elasticsearch uses a PIT with `search_after` and a stable `_shard_doc` tie-breaker; an\nendpoint that declines PIT falls back to offset paging. Each tick is bounded to 64 frontier\npages and 32 late-overlap pages, with remaining frontier rows continuing on the next tick. The late-event-time overlap is\nfive minutes and its exact recent-ID ledger is capped at 100,000 entries; saturation\ndisables optional late acceptance rather than risking replay.\n\nThe first-class Elasticsearch path uses PIT. The offset fallback is safe for a\nquiescent view but is not claimed exactly-once while an index refreshes. Monitor\ncursor saturation/catch-up lag and retain the source long enough to replay events\noutside the five-minute overlap.",
+   "text": "Elasticsearch uses a PIT with `search_after` and a stable `_shard_doc` tie-breaker; an\nendpoint that declines PIT falls back to offset paging. Each tick is bounded to 64 frontier\npages and 32 late-overlap pages, with remaining frontier rows continuing on the next tick. The\nlate-event-time overlap is five minutes and its exact recent-ID ledger is capped at 100,000 entries;\nsaturation disables optional late acceptance rather than risking replay.\n\nThe first-class Elasticsearch path uses PIT. The offset fallback is safe for a\nquiescent view but is not claimed exactly-once while an index refreshes. Monitor\ncursor saturation/catch-up lag and retain the source long enough to replay events\noutside the five-minute overlap.",
    "console": []
   },
   {
