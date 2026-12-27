@@ -1039,7 +1039,7 @@ async def test_the_health_pages_say_what_es_connected_and_store_type_report() ->
 #: client or saying it never names the state backend.
 _STORE_TYPE_OLD = re.compile(
     r"log-surface|never (?:reports|names) (?:your )?`?STATE_BACKEND|does not confirm Postgres"
-    r"|ES is unreachable, the backend falls back",
+    r"|ES is unreachable, the backend falls back|degraded to in-memory",
     re.IGNORECASE,
 )
 
@@ -1078,8 +1078,13 @@ async def test_every_health_page_says_store_type_names_the_state_store() -> None
     and section C's with its note) and the ``docs/USAGE.md`` health example say so. They said
     ``store_type`` is the unrelated log-surface client that never names ``STATE_BACKEND`` and
     does not confirm PostgreSQL, and section C's note said an unreachable cluster falls back to
-    the in-memory store, which only a missing key or a client that cannot be built does."""
-    from app.api.routes import _state_store_probe
+    the in-memory store, which only a missing key or a client that cannot be built does.
+    NP-DOCS-V5-2: ``docs/RUNBOOK.md`` section 6's "State store unreachable" row said the same
+    ("Data is not durable while degraded to in-memory"); it says what the code does, a store
+    that cannot be reached fails its probe (``GET /api/health`` ``degraded`` with
+    ``state_store_connected`` ``false``, ``GET /api/health/ready`` ``503`` ``not_ready``) and
+    nothing falls back."""
+    from app.api.routes import _state_store_probe, health, health_ready
     from app.config import Secrets
     from app.es.client import RealESClient
     from app.es.fake import InMemoryESClient
@@ -1102,6 +1107,16 @@ async def test_every_health_page_says_store_type_names_the_state_store() -> None
 
         keyed.ping_state = unreachable  # a cluster that cannot be reached keeps its own client
         assert await _state_store_probe(SimpleNamespace(secrets=elastic, es=keyed)) == (False, "RealESClient")
+        # No store that cannot be reached falls back: health reads degraded, readiness 503.
+        for unreachable_state in (
+            SimpleNamespace(secrets=elastic, es=keyed, prefs=SimpleNamespace(setup_complete=True)),
+            SimpleNamespace(secrets=SimpleNamespace(state_backend="postgres"), sql_engine=None,
+                            prefs=SimpleNamespace(setup_complete=True)),
+        ):
+            reading = await health(unreachable_state)
+            assert (reading.status, reading.state_store_connected) == ("degraded", False)
+            ready = await health_ready(unreachable_state)
+            assert ready.status_code == 503 and json.loads(ready.body)["status"] == "not_ready"
     finally:
         await keyed.close()
 
@@ -1125,6 +1140,13 @@ async def test_every_health_page_says_store_type_names_the_state_store() -> None
     assert f'"{stores["sqlite"]}" with sqlite' in usage
     assert ('with elasticsearch (the default when STATE_BACKEND is not set) the client class, '
             '"RealESClient", or "InMemoryESClient" when no Elasticsearch key is set') in usage
+    runbook = (DOCS / "RUNBOOK.md").read_text(encoding="utf-8").splitlines()
+    incident = next(line for line in runbook if line.startswith("| **State store unreachable** |"))
+    assert not _STORE_TYPE_OLD.search(incident), incident
+    assert "The backend does not fall back to an in-memory store" in incident, incident
+    assert ("`GET /api/health` reads `status` `degraded` with `state_store_connected` `false`, and "
+            "`GET /api/health/ready` answers `503` `not_ready`") in incident, incident
+    assert "TROUBLESHOOTING §A/§C" in incident, incident
 
 
 # --------------------------------------------------------------------------- #

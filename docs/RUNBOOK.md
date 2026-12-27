@@ -336,7 +336,7 @@ none — plan a migration on an estate with a long archived-precedent tail accor
 | **Bad / suspect verdicts** | Verdicts are **advisory** — no auto-action on TRUE_POSITIVE. Re-investigate the case. | Check the agent **trace** (`GET /api/cases/{id}/trace`); tune `risk_weights`/`escalation_confidence`/suppression; reopen a wrongly auto-closed FP within its objection window. |
 | **Cursor stuck / no new cases** | Confirm scope + `polling_enabled` + kill switch off; `POST /api/poll`. | On ES, inspect/restore the cursor doc; on SQL, the cursor row. See TROUBLESHOOTING "No cases appear". |
 | **LLM/enrichment degraded** | Rising `outcome=error` in usage (§1.2). | Investigations fail safe to NEEDS_HUMAN (never dropped); restore provider egress / rotate keys (§4.1). |
-| **State store unreachable** | Backend can't reach Postgres/ES/SQLite. | Check `STATE_DB_URL`/creds/cert; see TROUBLESHOOTING §A/§C. Data is not durable while degraded to in-memory. |
+| **State store unreachable** | Backend can't reach Postgres/ES/SQLite. | Check `STATE_DB_URL`/creds/cert; see TROUBLESHOOTING §A/§C. The backend does not fall back to an in-memory store: `GET /api/health` reads `status` `degraded` with `state_store_connected` `false`, and `GET /api/health/ready` answers `503` `not_ready`, until the store passes its write probe again. |
 | **A receiver won't start** | `docker logs tlsoc-backend` for `Could not start receiver`. | Install the optional dep (TROUBLESHOOTING §F), publish the port (§G), fix config, restart. |
 
 Cross-reference: [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md) for the full
