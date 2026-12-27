@@ -259,9 +259,9 @@ def _refreeze_session_heap() -> None:
     _SESSION_HEAP["refreeze"] = False
 
 
-#: The product's per KV store registries (``app.stores.<name>._STORES``). Each maps a store
-#: weakly to a value that holds that store, so an entry never goes: in the suite every app the
-#: tests build left its KV store, and all the store holds, alive for the rest of the run (I69).
+#: The product's per KV store registries (``app.stores.<name>._STORES``). Since I73 each holds a
+#: KV and its store only weakly, so a dropped KV leaves its registry and is collected with what
+#: the store holds; clearing them when a file ends (I69) only resets them between files.
 _KV_STORE_REGISTRIES = (
     "app.stores.chat_feedback", "app.stores.chat_starters", "app.stores.hunts", "app.stores.source_tests",
 )
