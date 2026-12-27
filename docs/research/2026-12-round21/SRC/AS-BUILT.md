@@ -1780,3 +1780,96 @@ before the save and looks again until no save of the list is in flight.
   variables unset (no backend change; the pages changed): the 14 files that read `USAGE.md` or
   the sources pages, 643 passed. `check_docs` 103 pages; `build_app_knowledge --check` stale only
   for the chunk above. Ruff `E9,F63,F7,F82` clean. Spine diff against `dfbcd6bf` empty.
+
+## I79 and I80 (2026-12-27)
+
+The sign-off's rulings on NP-SRC-P8-V2-1 and on `canBePrimary` (`SIGNOFF.md`, I79 and I80) were
+built on `r21/p9-src` from `c4dd6f57`: `64b35f2c` (the backend manifest test), `c442dbe8` (I79),
+`7fdccdb9` (I80), `9721fb03` (the pages) and this note.
+
+* **I79, the rows each action is saving** (`pages/Sources.tsx`). `busyId` is gone. The list keeps
+  `busy`, the row ids its row actions hold, one entry for each action and row; `hold(ids)` adds
+  them and returns a release that removes one entry for each, once, so an action that settles
+  turns back on only what it held and a row stays off while any action still holds it. The
+  Enabled switch, Make primary and Remove hold their row until they settle (after their list
+  reload, as `busyId` was cleared); the switch's `disabled` and the row menu's Make primary read
+  the list. Make primary also holds the primary source it demotes: the row the list reads as
+  primary when it is confirmed (when that is another row and not a Demo row) and, beyond the
+  ruling's words, any source a save it waited for left primary (a Make primary on another row
+  still saving when this one was confirmed, whose source this one then demotes). The bulk action
+  does not read the list of held rows and is unchanged.
+* **When the demoted source is let go.** The ruling holds it until the Make primary settles. It is
+  let go when the Make primary's save settles instead, before that action's list reload: held to
+  the end, the I47 case "accepts the list's next save of the demoted source before the reload
+  lands" fails (it turns the demoted source off in that window, which I47 built to be accepted).
+  Once the save has landed the list holds the demoted source at the revision the demotion gave it
+  (`patchSource` with `demoted`, I47), so its switch is no longer sent on the list's earlier
+  reading; a save that failed changed nothing on the server. The row being made primary stays
+  held to the end, as before.
+* **Tests** (`pages/__tests__/Sources.source-revisions.round21.test.tsx`, four cases). The
+  verifier's case (Prod ES's switch save held, Make primary confirmed on Quiet ES with its own save
+  held, the switch save and its reload landed: Quiet ES's switch and Make primary stay off until
+  its Make primary settles, a click on the switch sends nothing); the demoted Prod ES off while
+  the Make primary that demotes it is saving and back once its save lands; two switch saves on
+  Lake ES and Quiet ES, where the first to settle turns back on only its own row; and two Make
+  primaries, Lake ES then Quiet ES, where Lake ES stays off while Quiet ES's demotes it. With
+  `c4dd6f57`'s `Sources.tsx` all four fail (the third first at Lake ES's switch, which starting
+  Quiet ES's switch turned back on; a scratch copy without that assertion fails at Quiet ES's
+  switch once Lake ES's settles). Without the waited-for primary hold only the fourth fails; with
+  the demoted source held to the end, the I47 case fails with the two demoted cases.
+* **I80** (`pages/sources-primary.ts`). `canBePrimary(source, manifest)` reads the manifest's
+  `ingest_modes` (an empty list by default) and offers Make primary when the row is not a Demo row,
+  its mode (its own, else the manifest's first) is pull, and the manifest lists no ingest modes or
+  lists pull. A manifest that lists none says nothing either way, so the row's own mode decides, as
+  before: the route's default mode for such a connector is pull and whether it keeps `is_primary`
+  then depends on whether it is a receiver, which the Console cannot see, and refusing it would
+  hide Make primary from a plugin pull connector that declares no modes. The source page header
+  and its Configuration tab read the same function. Wizard comment only; no wizard code changed.
+* **The manifest rule** (`backend/tests/test_round21_primary_manifest_rule.py`). Every connector
+  the default registry holds (19: 3 pull, 16 receivers) lists its ingest modes, and lists pull
+  exactly when it is not a receiver; and the route, given ingest mode pull and a request to be
+  primary, keeps `is_primary` exactly when the manifest lists pull. No connector breaks it. A
+  webhook manifest that also lists pull, and a Wazuh manifest that lists only `push_http`, each
+  fail both tests (tried in place and restored).
+* **Console tests for I80.** On the list, a webhook source stored with ingest mode pull offers no
+  Make primary and Lake ES does; in the wizard (`Wizard.sources.round16.test.tsx`), the same.
+  Both fail with `c4dd6f57`'s `canBePrimary`. Two fixtures that relied on a receiver stored as pull
+  being offered Make primary now read a connector that can: the same-row syslog case
+  (NP-SRC-P8-V1-1) reads a syslog manifest that lists no ingest modes, the one way left for the
+  list to offer it on a receiver row, and the wizard's "does not offer a row's Remove while that
+  row's Make primary is running" uses an Elasticsearch pull source; both pass on the base and the
+  head.
+* **Browser check** (own seeded Demo, Demo Mode off, Prod ES primary, Lake ES and Quiet ES pulling
+  and an Edge hook webhook stored with ingest mode pull, created through the API; Playwright
+  holding saves). At the head: Edge hook's menu offers no Make primary and Lake ES's does; in the
+  verifier's case, after the switch save and its reload landed, Quiet ES's switch and Make primary
+  were off, a click on the switch sent nothing, both saves answered 200, the toasts were "Prod ES
+  turned off" and "Quiet ES is now the primary source", and the list read Quiet ES primary and Prod
+  ES off. With `c4dd6f57`'s two files: Edge hook offered Make primary; in that window Quiet ES's
+  switch and Make primary were on, and the click sent a third save on the list's revision, refused
+  409 with "Quiet ES was not turned off. Someone changed this source after the list loaded...".
+* **Entry bytes.** Stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `TLSOC_RELEASE_CHANNEL=testing`,
+  a 40-character `TLSOC_BUILD_SHA`, an ISO `TLSOC_BUILD_DATE`, the same stamp each time):
+  **310,547 B** on `c4dd6f57` and at the head, 286 chunks and four preloads; I80 adds no entry
+  bytes, so it needs no ENTRY-LEDGER row (a first form with optional chaining measured 310,589 B,
+  +42 B, and was replaced by the destructured parameter). The Sources chunk grows from 32,286 B to
+  32,668 B. `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`.
+* **Pages.** `sources/index.md` and `docs/USAGE.md` say a row's switch and Make primary are off
+  while an action of that row saves and, until a Make primary on another row has saved, on the
+  primary source it replaces, and that Make primary is offered only for a pull source whose
+  connector can pull. The knowledge corpus is stale for `sources/index#the-sources-page:4` and
+  `sources/index#source-lifecycle:0` and `:1` until the merge step regenerates it (ruling I9).
+* **Left as they are.** A plugin receiver whose manifest lists no ingest modes, stored with ingest
+  mode pull, is still offered Make primary (the route answers 200 with `is_primary` false and the
+  list warns "Only a pull source can be the primary source."). A row's switch turned while a bulk
+  action is saving that row is still built on the list's reading and refused if it lands second
+  (the I56 note; the bulk action does not hold rows, as ruled).
+* **Tests run.** Console: `npx tsc --noEmit` clean; eslint `--max-warnings 0` on the six changed
+  files clean; `Sources.source-revisions.round21` 28 passed (5 failed and 23 passed with
+  `c4dd6f57`'s two files); `Wizard.sources.round16` 8 passed (1 failed with the base
+  `canBePrimary`); the track's suites (`Sources*`, `Wizard*` and `src/soc/sources/**`, 39 files)
+  460 passed with no act warnings or stderr. Backend, proxy and AWS variables unset: the new file
+  2 passed; it and the 12 files that read `sources/index.md` or `USAGE.md`, 490 passed;
+  `test_app_knowledge*` 228 passed. Ruff `E9,F63,F7,F82` clean. `check_docs` 103 pages;
+  `build_app_knowledge --check` stale only for the three chunks above. Spine diff against
+  `dfbcd6bf` empty.
