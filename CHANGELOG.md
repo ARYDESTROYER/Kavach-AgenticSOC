@@ -235,8 +235,8 @@ joins the cases mapping extension on Elasticsearch.
   answers `422`, never `500`.
 
 - **The source page's saves** (Round 21, integration rulings I19, I20, I30, I31, I34, I41, I47 to
-  I50, I56, I63 to I65, I72; Round 19 behaviour). Straight after a save the page reads the source the
-  save returned, so **Unsaved changes**, the leave guard and the next save read it too, and the
+  I50, I56, I63 to I65, I72; Round 19 behaviour). Straight after a save the page reads the source
+  the save returned, so **Unsaved changes**, the leave guard and the next save read it too, and the
   Sources list shows the saved source before its reload lands. A Configuration save sends the
   revision its draft started from, so a change someone else saved meanwhile is refused with the
   existing alert instead of being overwritten; **Turn on**, **Turn off** and **Make primary** send
@@ -262,21 +262,21 @@ joins the cases mapping extension on Elasticsearch.
   **Make primary** confirmed while the row's save is in flight waits for it and is built on what it
   saved, and every save from the list, a bulk action's among them, is built on the row as the
   viewer's own earlier saves left it, so neither the row's own save nor its Make primary is refused
-  as someone else's change. A **Make primary** also waits for a save in flight of the primary
-  source it replaces (that source's switch or a bulk action) and for another **Make primary**
-  still saving, and is built on what they saved, so neither save is refused; if such a save fails,
-  its own notice says so and the row is still made primary. A bulk action waits for the list's
-  saves in flight right before it saves each source, and for any that start while it waits, so a
-  **Make primary** confirmed on a row it is about to save is not refused either. An applied threshold
-  tuning change to a feed's severity floor, and its
-  rollback, give the source a new revision, so a list or page save built on the reading from before
-  is refused and no longer writes the old floor back. `PUT /api/settings` gives a new revision to
-  each source whose content it changes and keeps the stored one of each source it leaves unchanged,
-  so a later save built on the reading from before a settings change is refused too. The setup
-  wizard's Add a source flow also takes the replaced sources from its save's answer, a safeguard,
-  since it makes a new source primary only when no source is listed. The saved toast names the
-  source by its saved name, and toasts and the tour offer no longer cover the save bar. A parse
-  preview by source id whose draft changes the type reads the draft's type.
+  as someone else's change. A **Make primary** also waits for a save in flight of the primary source
+  it replaces (that source's switch or a bulk action) and for another **Make primary** still saving,
+  and is built on what they saved, so neither save is refused; if such a save fails, its own notice
+  says so and the row is still made primary. A bulk action waits for the list's saves in flight
+  right before it saves each source, and for any that start while it waits, so a **Make primary**
+  confirmed on a row it is about to save is not refused either. An applied threshold tuning change
+  to a feed's severity floor, and its rollback, give the source a new revision, so a list or page
+  save built on the reading from before is refused and no longer writes the old floor back.
+  `PUT /api/settings` gives a new revision to each source whose content it changes and keeps the
+  stored one of each source it leaves unchanged, so a later save built on the reading from before a
+  settings change is refused too. The setup wizard's Add a source flow also takes the replaced
+  sources from its save's answer, a safeguard, since it makes a new source primary only when no
+  source is listed. The saved toast names the source by its saved name, and toasts and the tour
+  offer no longer cover the save bar. A parse preview by source id whose draft changes the type
+  reads the draft's type.
 
 - **Receiver self check and live updates** (Round 21, integration rulings I66 and I67). Test
   connection's self check of a UDP syslog receiver (R4) looks for its own test message once more
