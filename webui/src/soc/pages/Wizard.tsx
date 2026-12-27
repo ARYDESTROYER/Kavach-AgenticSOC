@@ -988,7 +988,9 @@ function SourcesStep({
   const [adding, setAdding] = React.useState(false);
   const [editing, setEditing] = React.useState<SourceInstance | null>(null);
   const [error, setError] = React.useState<unknown>(null);
-  // Make primary in flight on this row (its Remove waits for it: see the row's Remove).
+  // The row whose Make primary is in flight (its Remove waits for it: see the row's Remove).
+  // Ruling I89: one runs at a time, so every row's Make primary is disabled while it runs and
+  // the flag never moves to another row while this one saves.
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = React.useState<SourceInstance | null>(null);
   // The remove confirmation is an async confirm (ConfirmDialog `busy`): it stays open while
@@ -1277,7 +1279,7 @@ function SourcesStep({
                             variant="ghost"
                             size="sm"
                             onClick={() => void setPrimary(source)}
-                            disabled={busyId === source.id}
+                            disabled={busyId !== null}
                           >
                             {busyId === source.id ? (
                               <LoadingGlyph size="xs" />

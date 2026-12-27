@@ -125,7 +125,8 @@ primary. A bulk action waits for your saves in flight right before it saves each
 that start while it waits, and builds each source on what they left, so when you confirm
 **Make primary** on a row it has not reached yet or is about to save, neither that save nor the bulk
 action's later saves of that row or of the primary source it replaced are refused. The setup
-wizard's **Make primary** is refused the same way.
+wizard's **Make primary** is refused the same way, and it runs one at a time: while one saves,
+every row's **Make primary** is off.
 In the Add a source flow, **Save mappings** is built on the flow's own save, so a change someone
 else saved to the new source in between is refused with the flow's conflict notice.
 

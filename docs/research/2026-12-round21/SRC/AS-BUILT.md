@@ -1901,3 +1901,32 @@ built on `r21/p9-src` from `c4dd6f57`: `64b35f2c` (the backend manifest test), `
   `--max-warnings 0` on the six Console files of the track clean; the track's suites 39 files, 460
   passed; the entry stamped as CI builds it 310,547 B, as at `51865554`; `bundle-first-paint` 43 of
   43 with `REQUIRE_DIST_BUILD=1`. Spine diff against `dfbcd6bf` empty.
+
+## I87 to I89 (2026-12-27)
+
+Rulings I87 and I88 confirm two readings of the I79 and I80 work as built: Make primary lets go
+of the primary it demotes when its save settles, which the I47 case needs, and a manifest that
+lists no ingest modes falls back to the row's own mode. Neither changes code.
+
+* **I89, NP-SRC-P9-V2-1 (`webui/src/soc/pages/Wizard.tsx`).** The setup wizard's Data sources
+  step kept one `busyId`, set by Make primary on the row that saved, and each row's Make primary
+  was disabled only while `busyId` was that row. Make primary on a second row moved the flag: the
+  first row's Make primary came back while its save was in flight, a click there sent a second
+  save on the revision the first save was replacing, and that save was refused with the notice
+  that blames someone else; the first row's Remove guard was lifted too. Each row's Make primary
+  is now disabled while any Make primary runs (`busyId !== null`), as every row's Edit already was,
+  so the flag never moves while a row saves and that row's Remove keeps waiting until it settles.
+  Another row's Remove stays available, as the Round 14 case "does not offer a row's Remove while
+  that row's Make primary is running" pins. The loading glyph stays on the row that saves.
+* **Tests.** `Wizard.one-make-primary.round21.test.tsx`, three cases on a server that holds each
+  save, keeps the revision check and demotes the primary: every row's Make primary is disabled
+  while one runs and a click on the other row sends nothing, then the other row's Make primary is
+  built on the list read after it and accepted; the first row's Make primary stays disabled after
+  the second row's was tried, so its save is sent once; and the first row's Remove keeps waiting
+  after the second row's Make primary was tried. All three fail with the wizard as `ea4618aa`
+  left it and pass now. The wizard, Sources and source page suites (40 files) pass 463 of 463;
+  `npx tsc --noEmit` and eslint `--max-warnings 0` are clean.
+* **Entry.** Stamped as CI builds it, the entry chunk reads 310,547 B, as before: the change
+  replaces one comparison. `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`.
+* **Docs.** `docs/USAGE.md`, `docs/sources/index.md` and `docs/getting-started/first-run.md` say
+  the wizard runs one Make primary at a time.

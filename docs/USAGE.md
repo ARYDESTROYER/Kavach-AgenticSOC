@@ -411,8 +411,9 @@ waits, such as a **Make primary** that waited for the same save, and builds each
 viewer's own saves left, so when the viewer confirms **Make primary** on a row the action has not
 reached yet or is about to save, neither that save nor the action's later saves of that row or of
 the primary source it replaced are refused. The setup wizard's **Make primary** is refused the
-same way, and its **Edit** buttons are off while its own Make primary reads the list again. The
-Add a source flow's **Save mappings** sends the revision the flow's own save returned, so a
+same way, and it runs one at a time: while one saves, every row's **Make primary** is off, so the
+saving row's **Remove** keeps waiting until it settles, and the **Edit** buttons are off until
+that Make primary has read the list again. The Add a source flow's **Save mappings** sends the revision the flow's own save returned, so a
 change someone else saved in between is refused with the flow's conflict notice.
 
 | Action | Endpoint |
