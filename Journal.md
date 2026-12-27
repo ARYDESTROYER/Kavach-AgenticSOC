@@ -17945,3 +17945,23 @@
 - Next:
   - Rulings on the I79 release point, the I80 fallback for a manifest that lists no ingest modes, NP-SRC-P9-V2-1, NP-DOCS-V7-2 and NP-DOCS-V8-1.
   - Push claude/round21 to pull request 167, which is the orchestrator's or the maintainer's to do, and CI on the commits after c38ef85e.
+
+### 2026-12-27 16:58Z, records verifier (ruling I86), the I79 to I85 records checked against code, figures, GitHub and the verifier record
+- Context: Adversarial, read only check of the I86 records on claude/round21 at 2d836279: the nine records commits on df6c715b, plus the merge step's INT section 21 and ENTRY-LEDGER row, for rulings I79 to I86.
+- Did:
+  - Checked each I79 and I80 claim against Sources.tsx, sources-primary.ts and the source page and wizard call sites.
+  - Checked the figures against INT 21.8 to 21.11, and counted the new test cases myself (Console and backend, six each).
+  - Read pull request 167 and the CI passed results for e0dcc478 and c38ef85e through the GitHub API, read only.
+  - Compared the Journal entries with INT 21.5 and the verifier record word for word, and checked INT 20.13 to 20.15 for completeness.
+  - Built the Help Center bundle into scratch and read the rendered 0.2.2 page.
+  - Applied the list fix in a scratch copy and ran the corpus check.
+- Tests: the 33 record and docs files gave 1,026 passed and 7 skipped; ruff fatal clean; check_version, check_docs (103 pages), release notes, knowledge (1,613 chunks), key guides, hunt use cases, the CI contract and the docs bundle check pass; dash, spine, identity and content checks clean.
+- Status: I86 partly done. One major problem, NP-REC-I86-1: the 0.2.2 page's rewrap folded the next two items of the list into the source saves bullet. One minor problem, NP-REC-I86-2: AGENTS and the round README say Make primary is offered only where the server keeps it, where the I80 fallback still offers it to a plugin receiver whose manifest lists no modes.
+- Next: The records fixer restores the two bullets, regenerates the corpus in its own commit (one chunk changes), rewords the AGENTS and README phrase, and records both fixes. The push to pull request 167 stays with the orchestrator or the maintainer.
+
+### 2026-12-27 17:06Z, records fixer (ruling I86), the 0.2.2 page's list restored and Make primary said as built
+- Context: Fix the two problems the I86 records verifier confirmed on claude/round21 at 2d836279 (NP-REC-I86-1, NP-REC-I86-2), records only, and record the review.
+- Did: Checked both claims against their sources first. The 0.2.2 page's source saves bullet now ends at its link to the Sources page and the two items after it, the receiver self check and pushed records without a readable time, are list items again, exactly as on df6c715b (9d52d27f); the knowledge corpus regenerated in its own commit, one chunk changed and still 1,613 (533ae1a7). AGENTS (the Round 21 baseline and bullet) and the round README's SRC row say Make primary is no longer offered on a receiver whose connector lists its ingest modes, in place of the ruling's wording (c20ccea7). INT section 21.14 records the review, both fixes and the before and after evidence (b416816d). This entry and the verifier's are appended in timestamp order.
+- Tests: Before the fix a check of the rendered 0.2.2 page in a scratch Help Center bundle failed (both items folded into the previous one) and after it passed; the corpus check reported one changed chunk before the regeneration and reads current after it (1,613 chunks, five breadcrumb warnings). A search for the old phrase in AGENTS and the README found three lines before and none after. check_docs (103 pages), check_version with and without the testing channel, release notes (4 releases, newest 0.2.2.2026-12-r21), key guides (12 ready, 2 held, 30 drawings), hunt use cases (18), the CI contract (3 workflows, 3 Dockerfiles) and the docs bundle check pass; the 33 record and docs test files gave 1,026 passed and 7 skipped; ruff fatal clean; dash check over the diff and the commit messages and the spine diff against dfbcd6bf empty.
+- Status: done. No code changed. The branch is not pushed.
+- Next: The orchestrator or the maintainer pushes claude/round21 to pull request 167 and watches CI passed on the new head; the items of INT section 21.12 left for a ruling or an owner stand.
