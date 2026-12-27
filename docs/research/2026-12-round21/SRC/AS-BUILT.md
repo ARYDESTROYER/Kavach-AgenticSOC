@@ -1856,12 +1856,14 @@ built on `r21/p9-src` from `c4dd6f57`: `64b35f2c` (the backend manifest test), `
   32,668 B. `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`.
 * **Pages.** `sources/index.md` and `docs/USAGE.md` say a row's switch and Make primary are off
   while an action of that row saves and, until a Make primary on another row has saved, on the
-  primary source it replaces, and that Make primary is offered only for a pull source whose
-  connector can pull. The knowledge corpus is stale for `sources/index#the-sources-page:4` and
-  `sources/index#source-lifecycle:0` and `:1` until the merge step regenerates it (ruling I9).
+  primary source it replaces, and that Make primary is offered only for a source stored with
+  ingest mode pull whose connector's manifest lists pull or lists no ingest modes (the second
+  round's wording, below). The knowledge corpus is stale for `sources/index#the-sources-page:4`
+  and `sources/index#source-lifecycle:0` and `:1` until the merge step regenerates it (ruling I9).
 * **Left as they are.** A plugin receiver whose manifest lists no ingest modes, stored with ingest
   mode pull, is still offered Make primary (the route answers 200 with `is_primary` false and the
-  list warns "Only a pull source can be the primary source."). A row's switch turned while a bulk
+  list warns "Only a pull source can be the primary source."); the pages say so since the second
+  round. A row's switch turned while a bulk
   action is saving that row is still built on the list's reading and refused if it lands second
   (the I56 note; the bulk action does not hold rows, as ruled).
 * **Tests run.** Console: `npx tsc --noEmit` clean; eslint `--max-warnings 0` on the six changed
@@ -1873,3 +1875,29 @@ built on `r21/p9-src` from `c4dd6f57`: `64b35f2c` (the backend manifest test), `
   `test_app_knowledge*` 228 passed. Ruff `E9,F63,F7,F82` clean. `check_docs` 103 pages;
   `build_app_knowledge --check` stale only for the three chunks above. Spine diff against
   `dfbcd6bf` empty.
+* **Second round, NP-SRC-P9-V1-1** (the verifier's one new problem, minor). The pages said outright
+  that a push receiver stored with ingest mode pull is never (`USAGE.md`) or not
+  (`sources/index.md`) offered Make primary, but `canBePrimary` still offers it when the
+  receiver's manifest lists no ingest modes (`ConnectorManifest.ingest_modes` defaults to an empty
+  list), which only a plugin can do. Both pages now say Make primary is offered for a source stored
+  with ingest mode pull whose connector's manifest lists pull or lists no ingest modes, that every
+  built-in connector lists its modes and no built-in receiver lists pull, so a built-in receiver
+  stored that way is never offered it, and that a plugin receiver whose manifest lists none is,
+  where choosing it leaves it not primary with the pull-only notice. `canBePrimary` is unchanged:
+  the verifier read the fallback as the reasoned choice the brief asked for, and treating a known
+  manifest that lists no modes as not pull would need a ruling. A manifest the Console does not
+  have reads as one that lists none. A third case in
+  `backend/tests/test_round21_primary_manifest_rule.py` holds the pages to the code: a manifest
+  built without ingest modes lists none, each page's paragraph about a receiver stored as pull
+  names the manifest that lists no ingest modes, and each clause there that says such a receiver
+  is never or not offered it names a built-in receiver. With the two pages as `51865554` left them
+  it fails at `USAGE.md`'s paragraph; with "lists no ingest modes" added to those pages it still
+  fails at the clause "never for a push receiver another client stored with ingest mode pull";
+  with either new clause's "built-in" taken out it fails at that clause; at the head 3 of 3 pass.
+* **Second round, tests run.** Backend, proxy and AWS variables unset: the manifest file 3 passed;
+  it and the 12 files that read the two pages, 491 passed; `test_app_knowledge*` 228 passed. Ruff
+  `E9,F63,F7,F82` clean; `check_docs` 103 pages; `build_app_knowledge --check` stale only for the
+  same three chunks. Console (no Console file changed): `npx tsc --noEmit` clean; eslint
+  `--max-warnings 0` on the six Console files of the track clean; the track's suites 39 files, 460
+  passed; the entry stamped as CI builds it 310,547 B, as at `51865554`; `bundle-first-paint` 43 of
+  43 with `REQUIRE_DIST_BUILD=1`. Spine diff against `dfbcd6bf` empty.
