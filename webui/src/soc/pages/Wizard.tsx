@@ -498,6 +498,9 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
     step === 3 ? 'current' : 'available',
   ];
   const isLast = step === STEPS.length - 1;
+  // Closing or finishing unmounts the wizard and its Make primary flag with it, so Close, Apply
+  // changes and Launch wait while a Make primary saves (NP-SRC-P11-V1-1).
+  const leaveBusy = loading || transitionBusy || primaryBusyId !== null;
   const continueLabel =
     (step === 1 && !enabledSources.length && !demoMode) ||
     (step === 2 && !hasProvider && !hasKeyDraft)
@@ -539,7 +542,7 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
                 variant="ghost"
                 size="sm"
                 onClick={(event) => requestNavigation({ kind: 'exit' }, event.currentTarget)}
-                disabled={loading || transitionBusy}
+                disabled={leaveBusy}
               >
                 <X className="h-4 w-4" aria-hidden /> Close
               </Button>
@@ -704,7 +707,7 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
                 <ArrowLeft className="h-4 w-4" aria-hidden /> Back
               </Button>
               {isLast ? (
-                <Button size="lg" onClick={finish} disabled={loading || transitionBusy}>
+                <Button size="lg" onClick={finish} disabled={leaveBusy}>
                   {finishing ? (
                     <LoadingGlyph size="xs" />
                   ) : (

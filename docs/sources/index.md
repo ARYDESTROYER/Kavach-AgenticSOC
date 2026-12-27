@@ -126,7 +126,8 @@ that start while it waits, and builds each source on what they left, so when you
 **Make primary** on a row it has not reached yet or is about to save, neither that save nor the bulk
 action's later saves of that row or of the primary source it replaced are refused. The setup
 wizard's **Make primary** is refused the same way, and it runs one at a time: while one saves,
-every row's **Make primary** is off.
+every row's **Make primary** is off, and the wizard's **Close**, **Apply changes** and **Launch
+Agentic SOC** wait until it settles.
 In the Add a source flow, **Save mappings** is built on the flow's own save, so a change someone
 else saved to the new source in between is refused with the flow's conflict notice.
 

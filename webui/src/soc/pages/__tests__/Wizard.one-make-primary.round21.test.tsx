@@ -6,7 +6,8 @@
  * while its save was in flight, a click on its Make primary sent a second save on the revision
  * the first save was replacing, and that save was refused with the notice that blames someone
  * else. NP-SRC-P10-V1-1: the wizard, not the step, holds the flag, so a step left and opened
- * again while the save runs still knows it.
+ * again while the save runs still knows it. NP-SRC-P11-V1-1: closing or finishing the wizard
+ * unmounts it and the flag with it, so Close, Apply changes and Launch wait while one saves.
  *
  * The step against a mock server that keeps the revision check (`expected_updated_at`), as
  * `POST /api/sources` does, demotes the primary as it does, and holds each save until the test
@@ -134,13 +135,13 @@ function heldServer() {
   };
 }
 
-async function openDataSources() {
+async function openDataSources(props: { onComplete?: () => void; onExit?: () => void } = {}) {
   const user = userEvent.setup();
   render(
     <TooltipProvider>
       <AuthProvider>
         <DemoProvider>
-          <Wizard onComplete={vi.fn()} />
+          <Wizard onComplete={props.onComplete ?? vi.fn()} onExit={props.onExit} />
         </DemoProvider>
       </AuthProvider>
     </TooltipProvider>,
@@ -260,5 +261,52 @@ describe('Wizard Data sources step: one Make primary at a time (I89)', () => {
     expect(removeOf('Lake search')).not.toHaveAttribute('aria-disabled');
     expect(server.refused).toEqual([]);
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('keeps a re-run wizard open while a Make primary saves: Close and Apply changes wait (NP-SRC-P11-V1-1)', async () => {
+    const server = heldServer();
+    const onExit = vi.fn();
+    const onComplete = vi.fn();
+    const { user } = await openDataSources({ onExit, onComplete });
+    await screen.findByText('Quiet search');
+
+    await user.click(makePrimary('Lake search'));
+    await waitFor(() => expect(server.held()).toBe(1));
+    // Before, Close and the last step's Apply changes stayed on: either one unmounted the
+    // wizard and its flag, so a wizard opened again let a second save go on the old revision.
+    expect(screen.getByRole('button', { name: /Close/ })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /Close/ }));
+    await user.click(screen.getByRole('button', { name: /Review & launch/ }));
+    expect(await screen.findByRole('button', { name: /Apply changes/ })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /Apply changes/ }));
+    expect(onExit).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
+
+    await server.release();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lake search is now the primary source'));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Apply changes/ })).toBeEnabled());
+    expect(screen.getByRole('button', { name: /Close/ })).toBeEnabled();
+    expect(server.bodies.map((b) => b.id)).toEqual(['es-2']);
+    expect(server.refused).toEqual([]);
+  });
+
+  it('keeps the first-run wizard open while a Make primary saves: Launch waits (NP-SRC-P11-V1-1)', async () => {
+    const server = heldServer();
+    const onComplete = vi.fn();
+    const { user } = await openDataSources({ onComplete });
+    await screen.findByText('Quiet search');
+
+    await user.click(makePrimary('Lake search'));
+    await waitFor(() => expect(server.held()).toBe(1));
+    await user.click(screen.getByRole('button', { name: /Review & launch/ }));
+    expect(await screen.findByRole('button', { name: /Launch Agentic SOC/ })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /Launch Agentic SOC/ }));
+    expect(onComplete).not.toHaveBeenCalled();
+
+    await server.release();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lake search is now the primary source'));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Launch Agentic SOC/ })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /Launch Agentic SOC/ }));
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
   });
 });
