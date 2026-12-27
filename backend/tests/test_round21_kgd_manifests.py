@@ -106,6 +106,36 @@ def test_unreadable_connectors_say_so():
         assert "basic auth" not in key.help.lower()
     wazuh_url = next(f for f in registry.manifest(SourceType.WAZUH).auth_fields if f.key == "es_url")
     assert "not the Wazuh dashboard" in wazuh_url.help
+
+
+#: What the OpenSearch and Wazuh manifests said before ruling I77: a description that polls or
+#: reads on a durable cursor, and an index pattern help that the agent reads.
+OLD_READ_CLAIMS = (
+    "Poll a read-only", "Read Wazuh alerts", "on a durable cursor", "ad-hoc structured searches",
+    "the agent reads", "Drives the durable cursor",
+)
+
+
+def test_unreadable_connector_descriptions_say_what_read_support_says():
+    """Ruling I77: the OpenSearch and Wazuh manifest descriptions (the text the connector
+    catalogue and Browse connectors show) say what ``read_support`` ``not_yet`` says, registered
+    and not read by this backend yet, with the card's first sentence saying so on its own; no
+    description, setup text or field help of theirs claims a read. The descriptions said "Poll a
+    read-only OpenSearch index pattern on a durable cursor" and "Read Wazuh alerts from the Wazuh
+    indexer ... on a durable cursor" beside the catalogue's "Not read by this backend yet"."""
+    registry = get_registry()
+    for source_type in NOT_READ_YET:
+        manifest = registry.manifest(source_type)
+        assert manifest.read_support == "not_yet"
+        first = manifest.description.split(". ", 1)[0]
+        assert "connector is registered and a source can be saved" in first, source_type
+        assert "this backend cannot read" in first and first.endswith("yet"), source_type
+        assert "the source reads no data; this backend reads Elasticsearch only" in manifest.description
+        texts = [manifest.description, manifest.setup_help]
+        texts += [field.help for field in _fields(manifest)]
+        for claim in OLD_READ_CLAIMS:
+            for text in texts:
+                assert claim not in text, (source_type.value, claim, text)
     assert registry.manifest(SourceType.OPENSEARCH).docs_url == (
         "https://docs.opensearch.org/latest/security/access-control/users-roles/")
 
