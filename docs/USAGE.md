@@ -415,7 +415,8 @@ same way, and it runs one at a time: while one saves, every row's **Make primary
 saving row's **Remove** keeps waiting until it settles, and the **Edit** buttons are off until
 that Make primary has read the list again. The wizard's **Close**, **Apply changes**, **Launch
 Agentic SOC** and the **Try again** of a setup that could not complete wait until it settles too,
-so the wizard stays open while it saves. The Add a source flow's **Save mappings** sends the revision the flow's own save returned, so a
+so the wizard stays open while it saves, and its **Make primary** in turn waits while the wizard
+changes step, completes setup or closes. The Add a source flow's **Save mappings** sends the revision the flow's own save returned, so a
 change someone else saved in between is refused with the flow's conflict notice.
 
 | Action | Endpoint |

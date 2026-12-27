@@ -9,6 +9,8 @@
  * again while the save runs still knows it. NP-SRC-P11-V1-1: closing or finishing the wizard
  * unmounts it and the flag with it, so Close, Apply changes and Launch wait while one saves.
  * NP-SRC-P12-V1-1: so does the finish error's Try again, which finishes the wizard too.
+ * NP-SRC-P13-V1-1: the other order, a Make primary clicked while Try again completes setup,
+ * waits too, so no Make primary starts while the wizard finishes.
  *
  * The step against a mock server that keeps the revision check (`expected_updated_at`), as
  * `POST /api/sources` does, demotes the primary as it does, and holds each save until the test
@@ -342,5 +344,39 @@ describe('Wizard Data sources step: one Make primary at a time (I89)', () => {
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
     expect(api.completeSetup).toHaveBeenCalledTimes(2);
     expect(server.refused).toEqual([]);
+  });
+
+  it('keeps Make primary waiting while Try again completes setup (NP-SRC-P13-V1-1)', async () => {
+    const server = heldServer();
+    const onComplete = vi.fn();
+    vi.mocked(api.completeSetup).mockClear();
+    vi.mocked(api.completeSetup).mockRejectedValueOnce(new ApiError(503, 'Unavailable'));
+    const { user } = await openDataSources({ onComplete });
+    await screen.findByText('Quiet search');
+
+    await user.click(screen.getByRole('button', { name: /Review & launch/ }));
+    await user.click(await screen.findByRole('button', { name: /Launch Agentic SOC/ }));
+    await screen.findByRole('button', { name: 'Try again' });
+    await user.click(screen.getByRole('button', { name: /Data sources/i }));
+    await screen.findByText('Quiet search');
+
+    // Try again's completion is held, so the wizard is finishing.
+    let complete: () => void = () => undefined;
+    vi.mocked(api.completeSetup).mockImplementationOnce(
+      () => new Promise((resolve) => { complete = () => resolve({ ok: true } as never); }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(api.completeSetup).toHaveBeenCalledTimes(2));
+    // Before, Make primary stayed on and its save was still running when the wizard closed.
+    expect(makePrimary('Lake search')).toBeDisabled();
+    await user.click(makePrimary('Lake search'));
+    expect(server.bodies).toEqual([]);
+
+    await act(async () => {
+      complete();
+    });
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+    expect(server.bodies).toEqual([]);
+    expect(server.held()).toBe(0);
   });
 });

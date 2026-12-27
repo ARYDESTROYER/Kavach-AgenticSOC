@@ -650,6 +650,7 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
                       onRetryCatalog={loadWizard}
                       busyId={primaryBusyId}
                       setBusyId={setPrimaryBusyId}
+                      transitionBusy={transitionBusy}
                     />
                   ) : null}
                   {step === 2 ? (
@@ -990,6 +991,7 @@ function SourcesStep({
   onRetryCatalog,
   busyId,
   setBusyId,
+  transitionBusy,
 }: {
   headingRef: React.RefObject<HTMLHeadingElement>;
   connectors: ConnectorManifest[];
@@ -1001,6 +1003,7 @@ function SourcesStep({
   onRetryCatalog: () => Promise<void> | void;
   busyId: string | null;
   setBusyId: (id: string | null) => void;
+  transitionBusy: boolean;
 }) {
   const [adding, setAdding] = React.useState(false);
   const [editing, setEditing] = React.useState<SourceInstance | null>(null);
@@ -1083,8 +1086,10 @@ function SourcesStep({
   };
 
   const setPrimary = async (source: SourceInstance) => {
-    // A Demo overlay row is read-only (B43); its row offers no Make primary.
-    if (source.demo) return;
+    // A Demo overlay row is read-only (B43); its row offers no Make primary. None starts while the
+    // wizard changes step, completes setup or closes: finishing would unmount it mid-save
+    // (NP-SRC-P13-V1-1).
+    if (source.demo || transitionBusy) return;
     setBusyId(source.id);
     setError(null);
     try {
@@ -1296,7 +1301,7 @@ function SourcesStep({
                             variant="ghost"
                             size="sm"
                             onClick={() => void setPrimary(source)}
-                            disabled={busyId !== null}
+                            disabled={busyId !== null || transitionBusy}
                           >
                             {busyId === source.id ? (
                               <LoadingGlyph size="xs" />
