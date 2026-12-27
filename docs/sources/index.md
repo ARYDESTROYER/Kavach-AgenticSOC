@@ -99,7 +99,9 @@ A save is checked against the version of the source your changes started from. I
 else changed the source since then, the save is refused (`409 source_changed`) and nothing is
 overwritten. Making a source primary changes the one it replaces, so a save built on a reading
 from before someone else's **Make primary** is refused too and never makes the old source
-primary again. A save for a source someone else removed is refused the same way and never
+primary again. A threshold tuning change to a feed's severity floor, and its rollback, change the
+source the same way, so a save built on a reading from before it is refused and never writes the
+old floor back. A save for a source someone else removed is refused the same way and never
 creates it again. The tab says "Someone changed this source after you opened it." (or "Someone
 removed this source after you opened it.") and keeps your changes until you choose **Reload**,
 which shows their changes and drops yours, or, for a removed source, shows that it is gone.
@@ -111,7 +113,12 @@ it. On the Sources list, a row's **Enabled** switch, **Make primary** in its row
 bulk **Turn on** and **Turn off** are refused the same way when the source was changed or removed
 elsewhere after the list loaded: nothing is saved for that source, a notice names it and says
 which, and the list reloads with their change. A bulk action counts those sources apart from any
-that failed and names one of them. The setup wizard's **Make primary** is refused the same way.
+that failed and names one of them. A row's **Make primary** is not offered while that row's
+switch is saving, and one confirmed while a bulk action is saving the row waits for that save and
+is built on what it saved. A bulk action builds each source on what your own saves left, so
+when you confirm **Make primary** on a row it has not reached yet, neither that save nor the bulk
+action's later saves of that row or of the primary source it replaced are refused. The setup
+wizard's **Make primary** is refused the same way.
 In the Add a source flow, **Save mappings** is built on the flow's own save, so a change someone
 else saved to the new source in between is refused with the flow's conflict notice.
 

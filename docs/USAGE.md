@@ -372,7 +372,12 @@ the edits until **Reload**, which shows the other change and drops them. A save 
 source primary gives the source it replaces a new revision, so a save built on a reading from
 before someone else's **Make primary** is refused too and never makes the old source primary
 again; the save's answer lists the sources it replaced, with their new revisions, as `demoted`.
-A save that sends a revision for a source someone else removed is refused the same way, with
+A threshold tuning change to a feed's `severity_floor` (applied automatically or on approval) and
+its rollback give the source a new revision too, and so does a `PUT /api/settings` that changes a
+stored source; a settings write that leaves a source unchanged keeps its revision, whatever the
+body sends. A save built on a reading from before any of them is refused the same way and never
+writes the older values back. A save that sends a revision for a source someone else removed is
+refused the same way, with
 `removed: true`, and never creates the source again; a save without a revision still creates
 one. The header's **Turn on**, **Turn off** and **Make primary** send the revision of the
 source the page reads and are refused the same way (nothing saved, a notice that says whether
@@ -385,11 +390,16 @@ name, and toasts stack above the save bar. The Sources list's **Enabled** switch
 **Make primary** (which reads the row as it is when confirmed) and the bulk **Turn on** and
 **Turn off** send the revision of each source as the list read it and are refused the same way:
 nothing is saved for that source, a notice names it and says which, and the list loads again; a
-bulk action counts those refusals apart from its failures and names one. The setup wizard's
-**Make primary** is refused the same way, and its **Edit** buttons are off while its own Make
-primary reads the list again. The Add a source flow's **Save mappings** sends the revision the
-flow's own save returned, so a change someone else saved in between is refused with the flow's
-conflict notice.
+bulk action counts those refusals apart from its failures and names one. A row's **Make primary**
+is off while that row's switch is saving, and one confirmed while a bulk action is saving the row
+waits for that save and is built on the source it returned. A bulk action waits for the list's
+own saves in flight before it saves each row and builds each one on what the viewer's own saves
+left, so when the viewer confirms **Make primary** on a row the action has not reached yet,
+neither that save nor the action's later saves of that row or of the primary source it replaced
+are refused. The setup wizard's **Make primary** is refused the same way, and its **Edit** buttons
+are off while its own Make primary reads the list again. The Add a source flow's **Save
+mappings** sends the revision the flow's own save returned, so a change someone else saved in
+between is refused with the flow's conflict notice.
 
 | Action | Endpoint |
 |---|---|

@@ -70,7 +70,7 @@ from ..stores.proposals import (
 )
 from ..stores.tuning import TuningRecord, TuningStore
 from ..tools.rag import PRECEDENT_RATIFICATION_EVENT
-from ..utils import now_utc
+from ..utils import iso_now, now_utc
 from .analyst_outcomes import analyst_confirmed_outcome as _analyst_outcome
 from .precedent import is_policy_closed as _is_policy_closed
 from .stats import wilson_interval
@@ -645,7 +645,10 @@ def apply_severity_floor(prefs: Preferences, prop: TuningProposal) -> Preference
             return None
         new_config = dict(src.config)
         new_config["index_patterns"] = new_patterns
-        sources[si_idx] = src.model_copy(update={"config": new_config})
+        # Ruling I63: the source gets a fresh revision in the same write, so a list or page
+        # save built on the reading from before is refused (``source_changed``) and never
+        # writes the old floor back.
+        sources[si_idx] = src.model_copy(update={"config": new_config, "updated_at": iso_now()})
         return prefs.model_copy(update={"sources": sources})
     return None
 
@@ -2217,6 +2220,7 @@ def _apply_rollback(writer: ConfigWriter, prefs: Preferences, prop: TuningPropos
                 return None
             new_config = dict(src.config)
             new_config["index_patterns"] = new_patterns
-            sources[idx] = src.model_copy(update={"config": new_config})
+            # Ruling I63: a rollback gives the source a fresh revision too, as the apply does.
+            sources[idx] = src.model_copy(update={"config": new_config, "updated_at": iso_now()})
             return prefs.model_copy(update={"sources": sources})
     return None

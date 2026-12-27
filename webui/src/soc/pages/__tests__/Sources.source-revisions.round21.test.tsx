@@ -10,8 +10,12 @@
  *   the list's, the page header's, the Configuration tab's and a bulk action's sentences say
  *   someone removed it.
  * - I50: each save the list makes puts the source it returned in the list before the reload, and
- *   Make primary reads the row as it is when confirmed, so the viewer's own switch followed by
- *   Make primary from a dialog opened before that switch landed is accepted.
+ *   Make primary reads the row as it is when confirmed, so the viewer's own save of a row followed
+ *   by Make primary from a dialog opened before that save landed is accepted.
+ * - I56: Make primary waits for the row's own save in flight. The row menu's Make primary is held
+ *   while the row's switch saves, and a confirmation made while a save of the row is in flight (a
+ *   bulk action's) waits for it and is built on the source it returned, so neither of the viewer's
+ *   two saves is refused and no notice blames someone else.
  *
  * The whole route under the real router, against a mock server that keeps the revision check as
  * `POST /api/sources` does: a fresh revision for every source a save demotes, `demoted` in the
@@ -424,33 +428,248 @@ describe('a save for a source someone removed (I48)', () => {
 });
 
 describe('the list’s own saves and Make primary (I50)', () => {
-  it('accepts Make primary from a dialog opened while the row’s own switch was saving', async () => {
+  // Since I56 the row menu holds Make primary while the row's switch saves and its list reloads,
+  // so the dialog is opened here during the row's bulk save, the remaining way to open it then.
+  it('accepts Make primary from a dialog opened while the row’s own save was in flight', async () => {
     const user = userEvent.setup();
     const server = revisionServer();
     const reads = heldReads(server.listed());
     renderRoute();
     await listed();
-    // The switch's save stays in flight while the row's Make primary dialog is opened.
+    // The bulk Turn off's save stays in flight while the row's Make primary dialog is opened.
+    const release = server.holdNextSave();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select row es-3' }));
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('region', { name: 'Bulk actions' })).getByRole('button', { name: 'Turn off' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: 'Actions for Quiet ES' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Make primary' }));
+    const dialog = await screen.findByRole('alertdialog');
+    // The bulk save lands; its list reload stays waiting.
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('1 source turned off'));
+    const saved = server.stored('es-3')?.updated_at;
+    await waitFor(() => expect(reads.length).toBeGreaterThan(0));
+    await user.click(within(dialog).getByRole('button', { name: 'Make primary' }));
+    await waitFor(() => expect(server.bodies).toHaveLength(2));
+    // Built on the revision the viewer's own bulk save stored, not the dialog's older reading.
+    expect(server.bodies[1]).toMatchObject({ id: 'es-3', is_primary: true, enabled: false, expected_updated_at: saved });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Quiet ES is now the primary source'));
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(server.stored('es-3')).toMatchObject({ is_primary: true, enabled: false });
+  });
+});
+
+describe('Make primary while the row saves (I56)', () => {
+  it('holds the row menu’s Make primary while the row’s switch is saving, then builds it on the switch', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    const reads = heldReads(server.listed());
+    renderRoute();
+    await listed();
+    // The verifier's steps: the switch's save held, the row's menu opened, Make primary chosen.
     const release = server.holdNextSave();
     await act(async () => {
       fireEvent.click(screen.getByRole('switch', { name: 'Quiet ES turned on' }));
     });
     await waitFor(() => expect(server.bodies).toHaveLength(1));
     await user.click(screen.getByRole('button', { name: 'Actions for Quiet ES' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Make primary' }));
-    const dialog = await screen.findByRole('alertdialog');
-    // The switch's save lands; its list reload stays waiting.
+    const held = await screen.findByRole('menuitem', { name: 'Make primary' });
+    expect(held).toHaveAttribute('aria-disabled', 'true');
+    await user.click(held);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await user.keyboard('{Escape}');
+    // The switch's save lands and so does its list reload; Make primary is offered again.
     await act(async () => {
       release();
     });
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Quiet ES turned off'));
     const switched = server.stored('es-3')?.updated_at;
     await waitFor(() => expect(reads.length).toBeGreaterThan(0));
-    await user.click(within(dialog).getByRole('button', { name: 'Make primary' }));
+    await act(async () => {
+      reads.shift()?.resolve(server.listed());
+    });
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Quiet ES turned on' })).not.toBeDisabled());
+    await user.click(screen.getByRole('button', { name: 'Actions for Quiet ES' }));
+    const offered = await screen.findByRole('menuitem', { name: 'Make primary' });
+    expect(offered).not.toHaveAttribute('aria-disabled');
+    await user.click(offered);
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Make primary' }));
     await waitFor(() => expect(server.bodies).toHaveLength(2));
-    // Built on the revision the viewer's own switch stored, not the dialog's older reading.
     expect(server.bodies[1]).toMatchObject({ id: 'es-3', is_primary: true, enabled: false, expected_updated_at: switched });
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Quiet ES is now the primary source'));
+    // Neither of the viewer's two saves was refused, and nothing blames someone else.
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(server.stored('es-3')).toMatchObject({ is_primary: true, enabled: false });
+  });
+
+  it('waits for the row’s save in flight before a confirmed Make primary is built', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    heldReads(server.listed());
+    renderRoute();
+    await listed();
+    // A bulk Turn off of the row is saving (held) when Make primary is confirmed on that row.
+    const release = server.holdNextSave();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select row es-3' }));
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('region', { name: 'Bulk actions' })).getByRole('button', { name: 'Turn off' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: 'Actions for Quiet ES' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Make primary' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Make primary' }));
+    // Make primary waits: nothing more is sent while the row's save is in flight.
+    expect(server.bodies).toHaveLength(1);
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(2));
+    expect(server.bodies[0]).toMatchObject({ id: 'es-3', enabled: false, is_primary: false });
+    const answer = (await h.upsertSource.mock.results[0].value) as { sources: SourceInstance[] };
+    const saved = answer.sources.find((x) => x.id === 'es-3')?.updated_at;
+    // Built on the source the bulk save returned: its revision, and turned off.
+    expect(server.bodies[1]).toMatchObject({ id: 'es-3', is_primary: true, enabled: false, expected_updated_at: saved });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Quiet ES is now the primary source'));
+    expect(toast.success).toHaveBeenCalledWith('1 source turned off');
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(server.stored('es-3')).toMatchObject({ is_primary: true, enabled: false });
+  });
+});
+
+describe('a bulk action and Make primary on a row it has not reached yet (NP-SRC-P7-V1-1)', () => {
+  /** Selects the rows and starts the bulk Turn off with its first save held. */
+  async function bulkTurnOffHeld(server: ReturnType<typeof revisionServer>, ids: string[]) {
+    const release = server.holdNextSave();
+    for (const id of ids) fireEvent.click(screen.getByRole('checkbox', { name: `Select row ${id}` }));
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('region', { name: 'Bulk actions' })).getByRole('button', { name: 'Turn off' }));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    return release;
+  }
+
+  async function makePrimary(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(screen.getByRole('button', { name: `Actions for ${name}` }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Make primary' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Make primary' }));
+  }
+
+  it('builds the bulk save of a row on the Make primary the viewer saved before the bulk reached it', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    heldReads(server.listed());
+    renderRoute();
+    await listed();
+    // The verifier's steps: two rows selected, the bulk's first save held, Make primary on the second.
+    const release = await bulkTurnOffHeld(server, ['es-2', 'es-3']);
+    expect(server.bodies[0]).toMatchObject({ id: 'es-2', enabled: false });
+    await makePrimary(user, 'Quiet ES');
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Quiet ES is now the primary source'));
+    const primaried = server.stored('es-3')?.updated_at;
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(3));
+    // The bulk reaches Quiet ES and builds its save on the revision the viewer's Make primary stored.
+    expect(server.bodies[2]).toMatchObject({ id: 'es-3', enabled: false, is_primary: true, expected_updated_at: primaried });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 sources turned off'));
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(server.stored('es-3')).toMatchObject({ is_primary: true, enabled: false });
+    expect(server.stored('es-2')).toMatchObject({ enabled: false });
+  });
+
+  it('builds the bulk save of a row the viewer’s Make primary demoted on the demoted revision', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    heldReads(server.listed());
+    renderRoute();
+    await listed();
+    // Lake ES and Prod ES are turned off; while Lake ES saves, Quiet ES is made primary, which
+    // demotes Prod ES before the bulk reaches it.
+    const release = await bulkTurnOffHeld(server, ['es-2', 'es-1']);
+    expect(server.bodies[0]).toMatchObject({ id: 'es-2' });
+    await makePrimary(user, 'Quiet ES');
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Quiet ES is now the primary source'));
+    const demoted = server.stored('es-1')?.updated_at;
+    expect(demoted).not.toBe(SOURCES[0].updated_at);
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(3));
+    expect(server.bodies[2]).toMatchObject({ id: 'es-1', enabled: false, is_primary: false, expected_updated_at: demoted });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 sources turned off'));
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    // The viewer's choices stand: Quiet ES is primary, Prod ES is off and not primary again.
+    expect(server.stored('es-3')).toMatchObject({ is_primary: true });
+    expect(server.stored('es-1')).toMatchObject({ is_primary: false, enabled: false });
+  });
+
+  it('builds the bulk save of the next row on the revision a Make primary confirmed during the bulk gave it', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    heldReads(server.listed());
+    renderRoute();
+    await listed();
+    // Lake ES and Prod ES are turned off; Make primary on Lake ES is confirmed while Lake ES's
+    // bulk save is held, so it is sent once that save lands and demotes Prod ES, which the bulk
+    // saves next.
+    const release = await bulkTurnOffHeld(server, ['es-2', 'es-1']);
+    expect(server.bodies[0]).toMatchObject({ id: 'es-2' });
+    await makePrimary(user, 'Lake ES');
+    expect(server.bodies).toHaveLength(1);
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(3));
+    expect(server.bodies[1]).toMatchObject({ id: 'es-2', is_primary: true, enabled: false });
+    expect(server.bodies[2]).toMatchObject({ id: 'es-1', enabled: false, is_primary: false });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 sources turned off'));
+    expect(toast.success).toHaveBeenCalledWith('Lake ES is now the primary source');
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(server.stored('es-2')).toMatchObject({ is_primary: true, enabled: false });
+    expect(server.stored('es-1')).toMatchObject({ is_primary: false, enabled: false });
+  });
+
+  it('waits for a Make primary still saving before the bulk saves that row', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    heldReads(server.listed());
+    renderRoute();
+    await listed();
+    const releaseBulk = await bulkTurnOffHeld(server, ['es-2', 'es-3']);
+    // Make primary on Quiet ES is confirmed and its save is held too.
+    const releasePrimary = server.holdNextSave();
+    await makePrimary(user, 'Quiet ES');
+    await waitFor(() => expect(server.bodies).toHaveLength(2));
+    expect(server.bodies[1]).toMatchObject({ id: 'es-3', is_primary: true });
+    // The bulk's first save lands; it does not save Quiet ES while Make primary is still saving.
+    await act(async () => {
+      releaseBulk();
+    });
+    await waitFor(() => expect(server.stored('es-2')).toMatchObject({ enabled: false }));
+    expect(server.bodies).toHaveLength(2);
+    await act(async () => {
+      releasePrimary();
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(3));
+    const primaried = (await h.upsertSource.mock.results[1].value) as { sources: SourceInstance[] };
+    expect(server.bodies[2]).toMatchObject({
+      id: 'es-3',
+      enabled: false,
+      is_primary: true,
+      expected_updated_at: primaried.sources.find((x) => x.id === 'es-3')?.updated_at,
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 sources turned off'));
+    expect(toast.success).toHaveBeenCalledWith('Quiet ES is now the primary source');
+    expect(toast.warning).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
     expect(server.stored('es-3')).toMatchObject({ is_primary: true, enabled: false });
   });
