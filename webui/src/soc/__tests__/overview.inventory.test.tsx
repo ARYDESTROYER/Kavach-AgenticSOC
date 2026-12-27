@@ -780,7 +780,8 @@ describe('Overview — Round 12 review: one population per instrument, honest bo
   });
 
   async function openDeeper() {
-    const trigger = screen.getByRole('button', { name: /Deeper analytics/i });
+    // I57: the trigger draws in a render after the hero a case waits for; wait for it.
+    const trigger = await screen.findByRole('button', { name: /Deeper analytics/i });
     await userEvent.click(trigger);
     return screen.findByRole('region', { name: 'Case outcomes' });
   }
