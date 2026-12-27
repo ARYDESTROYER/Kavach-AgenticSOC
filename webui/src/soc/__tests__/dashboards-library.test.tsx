@@ -271,7 +271,10 @@ describe('Library: Yours', () => {
     });
     renderLibrary();
     const yours = await screen.findByRole('region', { name: 'Yours' });
-    const tile = await within(yours).findByTestId('dashboard-new-tile');
+    // I57: the New tile draws as a link while the boards load; wait for the boards, then read
+    // the tile they turn into the limit sentence.
+    await within(yours).findByRole('link', { name: 'Board 23' });
+    const tile = within(yours).getByTestId('dashboard-new-tile');
     expect(tile).toHaveTextContent('You have 24 dashboards, the most allowed. Delete one to add another.');
     expect(tile.tagName).toBe('P');
     expect(within(yours).queryByRole('link', { name: /New dashboard/ })).toBeNull();
