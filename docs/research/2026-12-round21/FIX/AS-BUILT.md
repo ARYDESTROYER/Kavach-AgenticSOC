@@ -2532,3 +2532,70 @@ skipped; `test_round21_help_center_docs.py` passes 27 and `test_release_version_
 stale (12 chunks changed, and the limitation's chunk under its new anchor), all from this track's
 pages, as expected before the merge step regenerates it. Ruff is clean, the spine diff against
 `dfbcd6bf` is empty, and no Console file changed.
+
+## 16. I73
+
+NP-BTIMING-V1-2, ruled in I73: the four KV store registries in `backend/app/stores/`
+(`chat_feedback`, `chat_starters`, `hunts` and `source_tests`) stop keeping a store, and its KV,
+alive. Commits: `ed812511` (the four registries and their tests) and this record.
+
+**What changed.** Each `_STORES` was a `WeakKeyDictionary` from the KV to its store, and the
+store holds the KV (`self._kv`), so the value kept its own key alive and no entry ever went. Each
+is now a dict keyed by `id(kv)` that holds a weak reference to the KV and a weak reference to its
+store, with a `weakref.finalize` on the KV (`atexit` off) that removes the entry it registered and
+no other: `_forget` compares the weak reference it was given with the entry's. A lookup returns the
+store only when the entry's weak reference still names this KV, so a new KV that takes a dead one's
+id gets a store of its own. Each `*_store_for` is still synchronous, with no await between the
+lookup and the insert, so its thread and async safety is as before; the store is the same class,
+built over the KV itself, so `store._kv is kv` still holds; the same live KV gets the same store;
+and a KV that is not weakly referenceable still raises `TypeError`, as the weak dictionary did.
+
+**Why not the ruling's pattern as written.** Keyed by id with a finalize but with the store as the
+value, the registry still holds the store and the store holds the KV, so the finalize never fires.
+With that variant put in all four modules in place (and restored), the new dropped KV test failed
+for all four (4 failed, 12 passed): the KV was still alive after `gc.collect()`. The nearest safe
+variant keeps the ruling's key, finalize and id guard and moves the one strong reference: the KV
+holds its store in an attribute of its own (`_own_chat_feedback_store`,
+`_own_chat_starters_store`, `_own_hunt_store`, `_own_source_test_store`), one cycle the collector
+frees with the KV, and the registry holds both weakly. A store that held its KV weakly (a
+`weakref.proxy`, or a subclass with a weak `_kv`) was not chosen: `store._kv is kv` would no longer
+hold, and `test_chat_round12_fixes.py` pins it for the feedback store; and a caller still holding a
+store after the KV's owner let go (a request in flight while Demo Mode is turned off) would meet a
+dead KV, where now, as before, the store keeps its KV. `engine/source_posture.py`, the pattern the
+ruling names, keys by id with a weak reference and an id check and prunes dead entries past 64; it
+has no `weakref.finalize`, so the finalize is this change's own. A KV with no attribute dictionary
+of its own (none in the product: `EsKVStore` and `SqlKVStore` have one) falls back to the registry
+holding its store, as before I73. The conftest fixture that clears the registries at each file's
+end is unchanged and still works (each `_STORES` is a dict); its comment still describes the
+registries as they were before I73.
+
+**Tests.** `backend/tests/test_kv_store_registries.py`, four tests for each registry, 16 in all:
+
+- A KV passed to `*_store_for` and then dropped leaves the registry after `gc.collect()` and is
+  collected, with its store; a caller that still holds the store keeps the KV and its entry until
+  it lets go. On the base `e0dcc478`: 4 failed, each on the assertion that the KV is gone. After:
+  4 passed.
+- The same live KV gets the same store back, also after a collection with no caller holding the
+  store, and `store._kv is kv`; once the registry is cleared, as the conftest fixture does, the next
+  call builds a fresh store over the same KV. It passes before and after: the behaviour is kept.
+- A new KV whose id holds a dead KV's entry, or another live KV's entry, gets its own store, and the
+  other KV keeps its store.
+- A KV's finalizer leaves an entry another KV registered under its id.
+
+The last two cannot run on the base, whose registry has no ids (8 failed with `TypeError: cannot
+create weak reference to 'int' object`); with the two id checks taken out in place (and restored)
+both fail for all four registries (8 failed, 8 passed).
+
+**The Demo.** A scratch test, not committed, turned the seeded Demo on in the test app, asked each
+registry for the Demo KV's store, turned the Demo off, waited three seconds for the Demo's work
+still in flight and collected. On the base the Demo KV stayed alive in three of three starts in one
+process, held by each of the four modules' weak dictionaries, and each registry held one more entry
+per start (1, 2, 3). With I73 it was collected in six of six and the four registries were empty.
+Collected at once, without the wait, it was still alive in five of the six: a Demo task still in
+flight (in one walk, a task in `engine/runbook_runs`'s task set) held it, and the four registries
+were not among its holders.
+
+**Checks.** The new file passes 16 of 16. With it, 49 test files in all (those that import these
+stores or call their `*_store_for`, those that turn the Demo off or reset it, the other Demo
+isolation files, `test_source_key_posture.py` and `test_conftest_heap_freeze.py`) pass 1,499, with
+7 skipped. Ruff is clean, and the spine diff against `dfbcd6bf` is empty.
