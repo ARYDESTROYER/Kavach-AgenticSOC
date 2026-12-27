@@ -12,18 +12,20 @@
   `Testing`), with `origin/Testing` merged in at `c6293fdc` (the 0.2.1 records re-dated to
   2026-12-23, PR #164) and again at `6d9b9f24`. It folds into the untagged **0.2.2** Testing
   candidate on documentation line 0.2. **Where we are:** every package, the integration review's fix
-  tracks, the rulings up to I77 and the records (PLAN 5.11, I45, I55, I70, I78) are on the branch.
-  Pull request 166 passed CI on its last head `79852774` (2026-12-26) and was merged into `Testing`
-  on 2026-12-27 as the squash commit `e8adb96e`, whose push run passed the `CI passed` aggregate.
-  The commits since `79852774` are in pull request 167 into `Testing`, opened on 2026-12-27, whose
-  head `e0dcc478` (the I56 to I70 work and the sign-off of I71 to I78) passed the `CI passed`
-  aggregate; the commits after it (the I72 to I77 tracks, their merge and the I78 records) reach it
-  when the branch is pushed. The gates on the merged head `40ec7e2e` (INT.md section 20): backend
-  19,070 passed, 42 skipped and 0 failed, the same once more in CI order with the session heap
-  freeze of ruling I69; Console 13,067 passed and 1 skipped over 1,090 files, three strict runs with
-  no stderr; entry chunk 310,547 B against its 318,986 B budget, 206 B more than at the close (152 B
-  inside the 160 B ruling I51 allows, and 54 B for the wizard's part of ruling I65, which ruling I71
-  accepts under W1 as a correctness fix).
+  tracks, the rulings up to I85 and the records (PLAN 5.11, I45, I55, I70, I78, I86) are on the
+  branch. Pull request 166 passed CI on its last head `79852774` (2026-12-26) and was merged into
+  `Testing` on 2026-12-27 as the squash commit `e8adb96e`, whose push run passed the `CI passed`
+  aggregate. The commits since `79852774` are in pull request 167 into `Testing`, opened on
+  2026-12-27 and pushed at `e0dcc478` (the I56 to I70 work and the sign-off of I71 to I78) and then
+  at `c38ef85e` (the I72 to I77 tracks, their merge and the I78 records), each of which passed the
+  `CI passed` aggregate; the commits after `c38ef85e` (the sign-off of I79 to I86, the I79 to I84
+  tracks, their merge and the I86 records) reach it when the branch is pushed. The gates on the
+  merged head `028a6dd2` (INT.md section 21): backend 19,076 passed, 42 skipped and 0 failed, the
+  same once more in CI order with the session heap freeze of ruling I69; Console 13,073 passed and 1
+  skipped over 1,090 files, three strict runs with no stderr; entry chunk 310,547 B against its
+  318,986 B budget, 0 B from `40ec7e2e` and 206 B more than at the close (152 B inside the 160 B
+  ruling I51 allows, and 54 B for the wizard's part of ruling I65, which ruling I71 accepts under W1
+  as a correctness fix).
   **What shipped:** runbook selection with four methods built and
   a setting (`engine/runbook_select.py`, `runbooks.selection`, **How a runbook is chosen** and
   **Compare methods** in Settings, **Why this runbook** on each case), of which only **Rules** can
@@ -38,16 +40,18 @@
   out a must-not pick that Rules makes too (SIGNOFF W19; a yes reruns G1 to G11 on both holdouts and
   could make Weighted score and AI picks choosable, while Similar description stays held back by
   G10), and the four PLAN questions, each built on its recommended default. **Open for a ruling or
-  an owner** (INT.md section 20.13): NP-SRC-P8-V2-1 (the Sources list's one busy flag lets a row
-  action turn back on the switch and Make primary of another row still saving, so a switch turned
-  then can make one of the viewer's two saves refused; nothing is written over), NP-DOCS-V6-1 (the
-  RUNBOOK's State store unreachable row denies the in-memory fallback that a client which cannot be
-  built does take), NP-DOCS-V6-2 and NP-DOCS-V6-3 (the read-claim guard's broad denials can clear a
-  real claim, and it flags natural denials of its verbs, so the final verifier read I76 as partly
-  done; no page is affected today), NP-DOCS-V6-4 (counts of 19 enrichment providers in
-  TROUBLESHOOTING, `COMPATIBILITY.md` and the Help Center's enrichment page, where the registry
-  holds 38), and the residuals the tracks recorded (ROADMAP section M); the load envelope stays a
-  test infrastructure item (I53).
+  an owner** (INT.md section 21.12): the I79 release point (the primary source a Make primary
+  replaces is released when that Make primary's save settles, not when the whole action ends, which
+  the existing I47 case needs) and the I80 fallback (a manifest that lists no ingest modes falls
+  back to the row's own mode, so a plugin receiver whose manifest lists none, stored with ingest
+  mode pull, is still offered Make primary), NP-SRC-P9-V2-1 (the setup wizard's one busy flag lets a
+  second Make primary turn the first row's Make primary and Remove guard back on while its save is
+  in flight, so a second click there is refused as a stale save), NP-DOCS-V7-2 (`DEPLOY.md` section
+  3.1 still says 17 enrichment providers where the registry holds 38), NP-DOCS-V8-1 (the read-claim
+  guard's limits in `FIX/AS-BUILT.md` section 18 leave out two shapes, one new since I82; no page is
+  affected today), and the residuals the tracks recorded (ROADMAP section M); the holders I73 left
+  are accepted for 0.2.2 under I85 and kept as a watch item, and the load envelope stays a test
+  infrastructure item (I53).
   **How to run what is new:** `DEMO_MODE=seeded ./scripts/run-demo.sh`, then Settings → Integrations
   → Runbooks for How a runbook is chosen and Compare methods, a case's Response tab for Why this
   runbook, Sources → Browse connectors (also in Demo Mode) for presets and key guides, and the Help
@@ -55,7 +59,7 @@
   (`tests/test_runbook_selection_gate.py`, the `test_round21_selection_*` files and
   `scripts/measure_runbook_selection.py` for the timings), and `python scripts/build_key_guides.py
   --check` keeps the guides current. **What is next:** the user's answer to the G1 question, rulings
-  on those items, the commits since `e0dcc478` pushed to pull request 167 once authorised, and CI
+  on those items, the commits since `c38ef85e` pushed to pull request 167 once authorised, and CI
   on them; the What's new update id is `0.2.2.2026-12-r21` (I40). **0.2.1** is on
   `main` at `1212b34e` and still awaits its maintainer's `v0.2.1` tag (see the next bullet). Read
   `docs/research/2026-12-round21/README.md` (it indexes the notes, PLAN, SIGNOFF, the wave and INT
@@ -695,7 +699,7 @@ can never override.
 cd backend
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt        # greenlet is pinned, so a fresh install is green
-python -m pytest -q                         # latest recorded full run: 19,070 passed, 42 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
+python -m pytest -q                         # latest recorded full run: 19,076 passed, 42 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
 ```
 
 ### WebUI build + tests + lint
@@ -704,7 +708,7 @@ cd webui
 npm ci
 npm run check:types # hard-fail API drift in CI with TLSOC_REQUIRE_TYPEGEN=1
 npm run gates       # tokens, contrast, CVD, and raw-style regression guards
-npm run test:strict # latest recorded full run: 13,067 passed, 1 skipped / 1,090 files with the stamped build in place; CI-parity quiet-output gate
+npm run test:strict # latest recorded full run: 13,073 passed, 1 skipped / 1,090 files with the stamped build in place; CI-parity quiet-output gate
 npm run lint -- --max-warnings=0
 npm run build      # version-matched MkDocs Help Center + tsc --noEmit + Vite
 npm run docs:check # verify the generated docs artifact matches VERSION
