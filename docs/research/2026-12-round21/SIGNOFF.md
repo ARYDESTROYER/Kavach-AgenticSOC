@@ -289,3 +289,15 @@ Rulings on what `INT.md` section 21.12 left open:
 | I91 | NP-DOCS-V8-1. `FIX/AS-BUILT.md` section 18's list of the guard's limits adds the two shapes the verifier found, each with its probe and held by the limits test: a clause break at an abbreviation (e.g., i.e., etc.) flags a true sentence, new since I82; and a denial about something else in a clause that itself names the connector clears a claim beside it. The guard does not change (I82 was its last widening). |
 | I92 | REC records I87 to I91 in the CHANGELOG (I89 is visible in the setup wizard), the 0.2.2 page, ROADMAP section M, `INT.md` section 22, AGENTS, HANDOFF, the round README and the Journal, naming pull request 167. Rules stays the only method that can be chosen until the G1 question is answered. |
 | I93 | This is the last batch of follow-up rulings for Round 21. A problem the I89 to I92 verifiers find is fixed in this batch only when a built-in behaviour is wrong, a public page says something untrue, or it touches security. Anything else (record wording, a plugin-only edge case, a limit of a test guard) gets a ROADMAP section M line and is not fixed in this round. |
+
+## Rulings on what the I87 to I92 checks found (2026-12-27)
+
+The verifiers and the records review of I87 to I92 (`INT.md` section 22) left two problems that
+ruling I93 sends back to this batch, a built-in behaviour that is wrong and a public page that says
+something untrue, and one record claim the records fixer showed to be wrong:
+
+| Id | Ruling |
+|---|---|
+| I94 | NP-SRC-P10-V1-1. The setup wizard, not its Data sources step, holds the Make primary in flight, so a step left and opened again while a save runs still has every row's Make primary disabled and the saving row's Remove waiting, and the second save that was refused with the notice that blames someone else is never sent. A Console case fails before (the save held, Back, then Data sources). The fix adds 60 B to the entry chunk, which this ruling accepts under W1 as a correctness fix with its own ENTRY-LEDGER row, as I71 did, no package allowance or reserve spent. With it the three pages' "one at a time" is true without a qualifier, and the records drop the "while the viewer stays on the step" qualifier and mark I89 done. |
+| I95 | NP-DOCS-V9-4. The Round 3 enrichment cell of `docs/ENVIRONMENT.md` section 2.3 says Round 3 added 17 of the enrichment SPI's providers and that the registry holds 38, in place of "the 17-provider enrichment SPI", and calls its three keyless providers the ones Round 3 added. NP-REC-I92-2 is settled by the records fixer's reading: the table is laid out by round and the Round 11 row names the other keyless providers, so the clause was true as a Round 3 row. |
+| I96 | REC records I94 and I95 in the CHANGELOG and the 0.2.2 page (the qualifier dropped), ROADMAP section M (NP-SRC-P10-V1-1 and NP-DOCS-V9-4 ticked), `INT.md` section 22, the ENTRY-LEDGER, AGENTS, HANDOFF, the round README and the Journal. I93 still holds: a later minor finding gets a ROADMAP line. Rules stays the only method that can be chosen until the G1 question is answered. |
