@@ -7816,7 +7816,9 @@ passed` check run completed with success at 10:22 UTC.
 **Said as built, not as ruled.** The records say what I72 does, which is narrower than its words:
 Make primary waits for the row's own save and for every save in flight that leaves a source
 primary, not for an unrelated row's save, as both src verifiers confirmed (section 20.2). Its task
-summed I72 up as Make primary waiting for every save of the list in flight; no record says that.
+summed I72 up as Make primary waiting for every save of the list in flight; no record says it was
+built that way; section 19.13 gives the ruling's own words, and sections 19.10 and 20.13 say how it
+was built.
 
 Checks on the records: `check_docs` (103 pages), `check_version` (with and without the testing
 channel), `build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`),
