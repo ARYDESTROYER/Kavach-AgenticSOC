@@ -33,7 +33,9 @@ falls behind the code fails here rather than in front of an operator:
 * NP-DOCS-V4-1 and NP-DOCS-V4-2 (rulings I74 and I75): the troubleshooting, runbook and usage
   pages say ``store_type`` names the state store wherever they read it, and that
   ``GET /api/setup/status``'s ``es_connected`` answers true from the in-memory stand-in when no
-  Elasticsearch key is set.
+  Elasticsearch key is set. NP-DOCS-V6-1 (ruling I81): the runbook row, the compatibility page's
+  state backend row and the comment on ``Secrets.es_store_enabled`` say that a store that cannot
+  be reached does not fall back and name the three cases that do run on the in-memory store.
 """
 
 from __future__ import annotations
@@ -1130,7 +1132,9 @@ async def test_the_health_pages_say_what_es_connected_and_store_type_report() ->
 #: client or saying it never names the state backend.
 _STORE_TYPE_OLD = re.compile(
     r"log-surface|never (?:reports|names) (?:your )?`?STATE_BACKEND|does not confirm Postgres"
-    r"|ES is unreachable, the backend falls back|degraded to in-memory",
+    r"|ES is unreachable, the backend falls back|degraded to in-memory"
+    r"|falls back to an in-memory store if ES is unreachable"
+    r"|when ES is unreachable it (?:automatically )?falls back",
     re.IGNORECASE,
 )
 
@@ -1234,10 +1238,88 @@ async def test_every_health_page_says_store_type_names_the_state_store() -> None
     runbook = (DOCS / "RUNBOOK.md").read_text(encoding="utf-8").splitlines()
     incident = next(line for line in runbook if line.startswith("| **State store unreachable** |"))
     assert not _STORE_TYPE_OLD.search(incident), incident
-    assert "The backend does not fall back to an in-memory store" in incident, incident
+    assert "A store that cannot be reached does not fall back to an in-memory store" in incident, incident
     assert ("`GET /api/health` reads `status` `degraded` with `state_store_connected` `false`, and "
             "`GET /api/health/ready` answers `503` `not_ready`") in incident, incident
     assert "TROUBLESHOOTING §A/§C" in incident, incident
+
+
+# --------------------------------------------------------------------------- #
+# NP-DOCS-V6-1 (ruling I81): the pages name the cases that do run on the in-memory store
+# --------------------------------------------------------------------------- #
+#: The three cases ``state._build_es_client`` answers with the in-memory store, as each page
+#: names them: no key, the switch off, and a client that cannot be built.
+_IN_MEMORY_CASES = (
+    re.compile(r"\b(?:a missing key|no key)\b"),
+    re.compile(r"`es_store_enabled` off\b"),
+    re.compile(r"\ba client the backend cannot build \(a CA certificate path that does not exist, "
+               r"for example\)"),
+)
+
+
+def _config_comment(field: str) -> str:
+    """The comment block right above ``field`` in ``backend/app/config.py``, folded."""
+    lines = (ROOT / "backend" / "app" / "config.py").read_text(encoding="utf-8").splitlines()
+    at = next(i for i, line in enumerate(lines) if line.strip().startswith(f"{field}:"))
+    comment: list[str] = []
+    for line in reversed(lines[:at]):
+        if not line.strip().startswith("#"):
+            break
+        comment.insert(0, line.strip().lstrip("# "))
+    assert comment, f"{field} has no comment"
+    return _flat(" ".join(comment))
+
+
+@pytest.mark.asyncio
+async def test_the_state_store_pages_name_the_cases_that_run_in_memory() -> None:
+    """``state._build_es_client`` builds the in-memory store when no Elasticsearch key is set,
+    when ``es_store_enabled`` is off and when ``RealESClient`` cannot be built (a CA certificate
+    path that does not exist, for example), and ``_state_store_probe`` then answers
+    ``InMemoryESClient`` with its probe passing, so ``GET /api/health`` reads ``status`` ok. A
+    keyed client whose cluster cannot be reached is kept and reads degraded. The
+    ``docs/RUNBOOK.md`` State store unreachable row said flatly that nothing falls back, and the
+    ``COMPATIBILITY.md`` state backend row and the comment on ``Secrets.es_store_enabled`` said
+    an unreachable cluster falls back (NP-DOCS-V6-1); each now says both."""
+    from app.api.routes import _state_store_probe, health
+    from app.config import Secrets
+    from app.es.fake import InMemoryESClient
+    from app.state import _build_es_client
+
+    elastic = SimpleNamespace(state_backend="elasticsearch")
+    keyed = {"es_url": "https://cluster.invalid:9200", "es_mgmt_api_key": "k", "es_api_key": "r"}
+    for secrets in (
+        Secrets(es_api_key=None, es_mgmt_api_key=None),
+        Secrets(**keyed, es_store_enabled=False),
+        Secrets(**keyed, es_ca_cert=str(ROOT / "no-such-dir" / "ca.crt")),
+    ):
+        client = _build_es_client(secrets)
+        assert isinstance(client, InMemoryESClient), secrets
+        reading = await health(SimpleNamespace(secrets=elastic, es=client,
+                                               prefs=SimpleNamespace(setup_complete=True)))
+        assert (reading.status, reading.store_type) == ("ok", "InMemoryESClient")
+        assert await _state_store_probe(SimpleNamespace(secrets=elastic, es=client)) == (
+            True, "InMemoryESClient")
+
+    runbook = (DOCS / "RUNBOOK.md").read_text(encoding="utf-8").splitlines()
+    incident = next(line for line in runbook if line.startswith("| **State store unreachable** |"))
+    compatibility = (ROOT / "COMPATIBILITY.md").read_text(encoding="utf-8").splitlines()
+    es_row = next(line for line in compatibility if line.startswith("| `elasticsearch` (default) |"))
+    comment = _config_comment("es_store_enabled")
+    for text in (incident, es_row, comment):
+        assert not _STORE_TYPE_OLD.search(text), text
+        assert re.search(r"cannot be reached does not fall back", text), text
+        assert "in-memory store" in text and "not durable" in text, text
+    for text in (incident, es_row):
+        for case in _IN_MEMORY_CASES:
+            assert case.search(text), (case.pattern, text)
+        assert "`InMemoryESClient`" in text, text
+    assert "with `status` `ok` and `store_type` `InMemoryESClient`" in incident, incident
+    assert re.search(r"health probe reads `degraded`", es_row), es_row
+    assert "When true and an Elasticsearch key is set" in comment, comment
+    for case in ("with no key", "With it off", "when the client cannot be built (a CA certificate "
+                 "path that does not exist, for example)"):
+        assert case in comment, comment
+    assert "the health probe reads degraded" in comment, comment
 
 
 # --------------------------------------------------------------------------- #

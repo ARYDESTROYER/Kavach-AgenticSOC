@@ -265,8 +265,12 @@ class Secrets(BaseSettings):
     # trail only, never an authorization input.
     trusted_proxies: str = "tlsoc-webui"
 
-    # When true the backend persists to Elasticsearch; when ES is unreachable it
-    # automatically falls back to an in-memory store so the spine still runs.
+    # When true and an Elasticsearch key is set, the backend builds the real Elasticsearch
+    # client, where the elasticsearch state backend persists the suite's own state. With
+    # it off, with no key, or when the client cannot be built (a CA certificate path that
+    # does not exist, for example), the backend runs on an in-memory store so the spine
+    # still runs, and that data is not durable. A cluster that cannot be reached does not
+    # fall back: the real client stays, and the health probe reads degraded.
     es_store_enabled: bool = True
 
     # --- State backend selector (Epoch A: vendor-agnostic OWN-state) ---
