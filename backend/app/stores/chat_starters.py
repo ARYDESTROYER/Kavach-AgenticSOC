@@ -42,7 +42,11 @@ from .chat_conversations import ChatHistoryUnavailable, partition_key_for_user
 CHAT_STARTERS_NS = "chat_starters"
 STARTERS_FIELD = "chat_starters_json"
 CAS_RETRIES = 8
-_STORES: "weakref.WeakKeyDictionary[Any, ChatStartersStore]" = weakref.WeakKeyDictionary()
+#: ``{id(kv): (a weak reference to the KV, a weak reference to its store)}`` (I73). The KV
+#: holds its store in an attribute, one cycle the collector frees with the KV, so the
+#: registry never keeps a KV, or what it holds, alive: a ``weakref.finalize`` on the KV
+#: removes its entry, and a lookup checks the entry is this KV's, not a dead one's.
+_STORES: dict[int, tuple[Any, Any]] = {}
 
 
 def _rev(doc: dict[str, Any] | None) -> int:
@@ -92,14 +96,33 @@ def _encode(state: StarterUserState) -> dict[str, Any]:
     return {"schema": STATE_SCHEMA, STARTERS_FIELD: canonical(fit(state))}
 
 
+def _forget(stack: int, kv_ref: Any) -> None:
+    """The KV registered under ``stack`` went: drop its entry, never one a KV that took
+    its id since holds (I73)."""
+    entry = _STORES.get(stack)
+    if entry is not None and entry[0] is kv_ref:
+        _STORES.pop(stack, None)
+
+
 def starters_store_for(kv: KVStore) -> "ChatStartersStore":
     """THE starter state store over ``kv`` (one per KV, so its per-user locks serialise
     every in-process write). Callers pass the ACTIVE chat KV (the chat history store's),
     so Demo Mode reads and writes the demo stack's throwaway KV."""
-    store = _STORES.get(kv)
-    if store is None:
-        store = ChatStartersStore(kv)
-        _STORES[kv] = store
+    stack = id(kv)
+    entry = _STORES.get(stack)
+    if entry is not None and entry[0]() is kv:
+        store = entry[1]()
+        if store is not None:
+            return store
+    kv_ref = weakref.ref(kv)
+    store = ChatStartersStore(kv)
+    try:
+        vars(kv)["_own_chat_starters_store"] = store
+    except TypeError:  # no attributes of its own: the registry holds the store, as before I73
+        _STORES[stack] = (kv_ref, lambda: store)
+    else:
+        _STORES[stack] = (kv_ref, weakref.ref(store))
+    weakref.finalize(kv, _forget, stack, kv_ref).atexit = False
     return store
 
 
