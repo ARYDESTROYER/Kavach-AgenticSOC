@@ -44,27 +44,27 @@ The suite spans these tiers. Each arrow crosses a trust boundary; the suite
 superuser/admin credential at runtime.
 
 ```
-┌──────────────┐   TLS reverse proxy   ┌──────────────┐                ┌──────────────────┐
-│  Analyst     │   (nginx serves the   │  Standalone  │   relative     │  tlsoc-backend   │
-│  browser     │ ──SPA + proxies /api─▶│  web UI      │ ──/api/* call─▶ │  (FastAPI +      │
-│(React/Tailwind)                      │  (nginx)     │   server-side   │   LangGraph)     │
-└──────────────┘                       └──────────────┘                 └───────┬──────────┘
-        ▲  booleans only,                                                       │
-        │  never secret values            TRUST BOUNDARY 2                      │
-   TRUST BOUNDARY 1                        (proxy: no secret in browser)        │
-   (untrusted client)                                                          ▼
-        ┌──────────────────────────── TRUST BOUNDARY 3 ───────────────────────────────┐
-        │  per-source read-only creds      state-backend creds      egress (HTTPS)      │
-        │           │                            │                        │             │
-        ▼           ▼                            ▼                        ▼             │
-  ┌──────────────────────────┐   ┌────────────────────────┐   ┌──────────────────────┐ │
-  │ LOG SOURCES (READ-ONLY)  │   │ OWN STATE              │   │ LLM (7 providers)     │ │
-  │  pull: Elasticsearch;    │   │  ES tlsoc-agent-* OR   │   │ Enrich: 38 providers  │ │
-  │   push: webhook/HEC/     │   │  Postgres+pgvector OR  │   │  (AbuseIPDB, VT, ...) │ │
-  │   syslog/queues/…        │   │  SQLite                │   │ Cache:  Redis         │ │
-  │  — UNTRUSTED DATA        │   │  — suite bookkeeping   │   └──────────────────────┘ │
-  └──────────────────────────┘   └────────────────────────┘                            │
-        └──────────────────────────────────────────────────────────────────────────────┘
+┌────────────────┐   TLS reverse proxy   ┌──────────────┐                ┌──────────────────┐
+│  Analyst       │   (nginx serves the   │  Standalone  │   relative     │  tlsoc-backend   │
+│  browser       │ ──SPA + proxies /api─▶│  web UI      │ ──/api/* call─▶│  (FastAPI +      │
+│(React/Tailwind)│                       │  (nginx)     │   server-side  │   LangGraph)     │
+└────────────────┘                       └──────────────┘                └───────┬──────────┘
+        ▲  booleans only,                                                        │
+        │  never secret values             TRUST BOUNDARY 2                      │
+   TRUST BOUNDARY 1                        (proxy: no secret in browser)         │
+   (untrusted client)                                                            ▼
+┌────────────────────────────────── TRUST BOUNDARY 3 ───────────────────────────────────┐
+│          per-source read-only creds      state-backend creds      egress (HTTPS)      │
+│                   │                            │                        │             │
+│                   ▼                            ▼                        ▼             │
+│ ┌──────────────────────────┐   ┌────────────────────────┐   ┌───────────────────────┐ │
+│ │ LOG SOURCES (READ-ONLY)  │   │ OWN STATE              │   │ LLM (7 providers)     │ │
+│ │  pull: Elasticsearch;    │   │  ES tlsoc-agent-* OR   │   │ Enrich: 38 providers  │ │
+│ │   push: webhook/HEC/     │   │  Postgres+pgvector OR  │   │  (AbuseIPDB, VT, ...) │ │
+│ │   syslog/queues/…        │   │  SQLite                │   │ Cache:  Redis         │ │
+│ │  UNTRUSTED DATA          │   │  suite bookkeeping     │   └───────────────────────┘ │
+│ └──────────────────────────┘   └────────────────────────┘                             │
+└───────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 | # | Boundary | Posture |

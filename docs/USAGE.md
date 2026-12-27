@@ -607,7 +607,7 @@ stored without secrets, samples or values in the `source_tests` namespace and re
 `GET /api/sources/{id}/test`; each request writes one `source.tested` audit row (the Add
 flow's Check pattern requests coalesce to one row per person, source, address and
 configuration every ten minutes). OpenSearch and the Wazuh indexer stop at identity (C3
-reads "The server answered, but this backend reads Elasticsearch only."): the bundled
+says "The server answered, but this backend reads Elasticsearch only."): the bundled
 driver reads Elasticsearch only.
 
 ## 2c. The Logs explorer
@@ -3307,8 +3307,8 @@ curl -s -b cookies.txt "localhost:8088/api/audit?source_id=prod-es&limit=50"   #
 
 ## 32. Using the API directly (`curl`)
 
-Every surface is backed by an HTTP route under `/api` — the base monolith
-(`backend/app/api/routes.py`) plus 39 auto-discovered `routes_*.py` feature
+Every surface is backed by an HTTP route under `/api`: the base monolith
+(`backend/app/api/routes.py`) plus 57 auto-discovered `routes_*.py` feature
 routers (`main.py::discover_feature_routers()`; no manual registration needed).
 You can drive them directly for ops/automation. Examples below hit the backend on
 `localhost:8088` (the agnostic stack publishes it); through the web UI's nginx,
