@@ -7717,12 +7717,19 @@ track fixed it)
   it sends a save on the old revision, so whichever of the viewer's two saves lands second is
   refused with the notice that blames someone else (the Make primary, in the verifier's case;
   corrected by the I78 records, section 20.14). The proposed fix keeps a busy flag per row (a Set,
-  or clearing only the id an action set) with a Console case.
+  or clearing only the id an action set) with a Console case. **Settled** by I79: the list holds the
+  rows each action saves, one entry for each action and row, and each action releases only its own;
+  Make primary also holds the primary source it demotes, and one a Make primary it waited for left
+  primary, until its own save settles, a release point left for a ruling (sections 21.2, 21.3 and
+  21.12).
 * **NP-DOCS-V6-1** (minor, `docs/RUNBOOK.md`): the State store unreachable row now says flatly that
   the backend does not fall back to an in-memory store, but a client that cannot be built (for
   example a CA certificate path that does not exist) does, with `status` ok and `store_type`
   `InMemoryESClient`, as TROUBLESHOOTING section C says. The proposed fix names that case in the row
-  and has the health docs test read it.
+  and has the health docs test read it. **Settled** by I81: the row names the cases that run on the
+  in-memory store, the `COMPATIBILITY.md` elasticsearch row and the comment on
+  `Secrets.es_store_enabled` say the same, and the health docs test reads all three (sections 21.2
+  and 21.3).
 * **NP-DOCS-V6-2 and NP-DOCS-V6-3** (minor, `test_round21_help_center_docs.py`, why I76 reads
   partly): the second round's broad denials clear real claims in a sentence whose denial is about
   something other than a source (three sentences the base or round one caught are missed), and the
@@ -7730,13 +7737,20 @@ track fixed it)
   "nothing is pulled", "neither is read", "reads no data") are flagged as claims. No scanned page is
   affected today (99 pages, 0 flagged). The proposed fixes narrow the broad denials to clauses that
   name or refer back to a not-yet connector, add the natural denials, and add both sets of sentences
-  to the shape test.
+  to the shape test. **Settled** by I82: a broad denial counts only when its clause names, refers
+  back to or contrasts Elasticsearch with a connector this backend cannot read, the natural denials
+  count as denials, and the guard's limits are written in `FIX/AS-BUILT.md` section 18 and held by a
+  test; the final verifier found two shapes those limits leave out (NP-DOCS-V8-1, sections 21.3 and
+  21.12).
 * **NP-DOCS-V6-4** (minor): stale enrichment provider counts of 19 remain in
   `docs/TROUBLESHOOTING.md` (lines 478 and 498, in the docs track's files), `COMPATIBILITY.md`
   (line 156) and the Help Center page `docs/intelligence/enrichment.md` (line 22), while the
   registry holds 38 and the I54 and I77 guard reads only `compatibility.md` and `SECURITY.md`. The
   proposed fix corrects TROUBLESHOOTING and extends the guard to it; `COMPATIBILITY.md` and the Help
-  Center page need a ruling, being outside that track's files.
+  Center page need a ruling, being outside that track's files. **Settled** by I83, which rules on
+  all three pages: TROUBLESHOOTING, the `COMPATIBILITY.md` Enrichment row and the Help Center page
+  count the 38 providers and name the keyless ones on and off by default, and the registry guard
+  reads all three; `DEPLOY.md` section 3.1 still says 17 (NP-DOCS-V7-2, section 21.12).
 
 **Recorded by the tracks, left as they are**
 
@@ -7746,11 +7760,16 @@ track fixed it)
   a receiver a client outside the Console stored with ingest mode pull, which the server does not
   make primary (it answers 200 with `is_primary` false, and the Console warns "Only a pull source
   can be the primary source."), and narrowing it would mean editing `sources-primary.ts`.
+  **Settled** by I79 and I80: the primary source's switch is held while a Make primary on another
+  row saves, until that save settles, and a receiver whose manifest lists its ingest modes is no
+  longer offered Make primary; a plugin receiver whose manifest lists none still is (sections 21.2
+  and 21.12).
 * **kv** (`FIX/AS-BUILT.md` section 16 and the verifiers): a Demo task still in flight can hold the
   Demo KV for a moment after Demo Mode is turned off (gone within 3 s in every try); a whole app
   state is held by the process-wide source read limiter until another app state configures it,
   outside I73 and bounded to one; an existing thread race can build a few extra stores under
-  contention, on the base and the head alike, with `*_store_for` still synchronous.
+  contention, on the base and the head alike, with `*_store_for` still synchronous. **Accepted** for
+  0.2.2 by I85 as recorded, a watch item in ROADMAP section M (section 21.1).
 * **docs** (`FIX/AS-BUILT.md` section 17): `COMPATIBILITY.md`'s state backend table and the comment
   on `Secrets.es_store_enabled` in `config.py` still claim the in-memory fallback when a cluster
   cannot be reached; the guard is a reading of sentences, not a parser ("OpenSearch saves, but like
@@ -7762,7 +7781,10 @@ track fixed it)
   `routes_*.py` feature routers" (the installed wheel discovers 57); the OpenSearch and Wazuh detail
   views repeat the card's first sentence; and the frozen Compose comment ("Pull sources today:
   Elasticsearch / OpenSearch / Wazuh") stays until the next updater base protocol, a known
-  limitation under I77.
+  limitation under I77. **Settled** by I81 (the state backend table and the comment), I82 (the
+  guard's limits written down in `FIX/AS-BUILT.md` section 18) and I84 (the diagram on fixed columns
+  and the router count, 57); the repeated detail sentence and the frozen Compose comment stay, as
+  I84 rules (section 21).
 
 **Records (I78)**
 
@@ -7781,7 +7803,8 @@ track fixed it)
   port window line into ROADMAP section M, as the first src verifier asked. **Done** (I78): no such
   line is in section M.
 * This step pushes nothing; pull request 167 holds `claude/round21`, and the commits of this step
-  reach it when the orchestrator or the maintainer pushes the branch.
+  reach it when the orchestrator or the maintainer pushes the branch. **Done**: the branch was
+  pushed to pull request 167 at `c38ef85e` (section 21.13).
 
 ### 20.14 The I78 records
 
@@ -7838,7 +7861,9 @@ diff against `dfbcd6bf` is empty.
 NP-DOCS-V6-4, and `COMPATIBILITY.md` and `docs/intelligence/enrichment.md` need a ruling for
 NP-DOCS-V6-4, so the records give the facts and leave each for a ruling; the residuals the tracks
 recorded are unticked ROADMAP lines. The commits after `e0dcc478` reach pull request 167 when the
-orchestrator or the maintainer pushes the branch; the records step pushes nothing.
+orchestrator or the maintainer pushes the branch; the records step pushes nothing. **Settled**
+since: I79, I81, I82 and I83 decide those items and I85 accepts the kv track's holders (section 21),
+and the branch was pushed to pull request 167 at `c38ef85e`.
 
 Rules stays the only method that can be chosen until the G1 question is answered, and no record
 says otherwise.
@@ -7891,7 +7916,8 @@ order.
 Section 20.13's items for a ruling or an owner stand (NP-SRC-P8-V2-1, NP-DOCS-V6-1 to NP-DOCS-V6-4
 and the residuals the tracks recorded), the commits after `e0dcc478` reach pull request 167 when
 the orchestrator or the maintainer pushes the branch, which this step does not do, and Rules stays
-the only method that can be chosen until the G1 question is answered.
+the only method that can be chosen until the G1 question is answered. **Settled** since: rulings I79
+to I85 decide those items (section 21), and the branch was pushed to pull request 167 at `c38ef85e`.
 
 ## 21. Rulings I79 to I85
 
@@ -8990,3 +9016,64 @@ no track fixed it)
   them.
 * This step pushes nothing; pull request 167 holds `claude/round21`, and the commits of this step
   reach it when the orchestrator or the maintainer pushes the branch.
+
+### 21.13 The I86 records
+
+The records step (ruling I86) ran on 2026-12-27 from 16:30 UTC on `df6c715b`, with no code change.
+It received the merge step's report, the same verifier record the merge step had and nine Journal
+entries: the eight of section 21.5 and the merge step's own (16:29Z). Against its copy of the
+verifier record it checked sections 21.3 and 21.4 item by item: each track's first and final
+verdict, every item's reasoning, every new problem with its evidence and proposed fix, and the
+tests run are there in full, so nothing had to be added. A word comparison of the eight entries of
+section 21.5 with the copies in its task found them identical. It placed all nine in `Journal.md`
+in timestamp order, with its own entry after them.
+
+| Record | Change |
+|---|---|
+| `INT.md` sections 20.13 to 20.15 | each item a ruling of I79 to I85 decided reads **Settled** with its ruling and a pointer to section 21: NP-SRC-P8-V2-1 (I79, with the release point left for a ruling), NP-DOCS-V6-1 (I81), NP-DOCS-V6-2 and NP-DOCS-V6-3 (I82, with NP-DOCS-V8-1 named), NP-DOCS-V6-4 (I83, with NP-DOCS-V7-2 named), the src track's residuals (I79 and I80, with the plugin receiver whose manifest lists no modes named) and the docs track's leftovers (I81, I82 and I84, the repeated detail sentence and the frozen Compose comment staying); the kv track's holders read **Accepted** under I85; the push items of sections 20.13 to 20.15 read **Done** or **Settled**, the branch having been pushed to pull request 167 at `c38ef85e` |
+| `CHANGELOG.md` `[Unreleased]` | the source saves bullet names I79 and I80: a row's Enabled switch and Make primary stay off while any action of that row is saving, and on the primary source a Make primary replaces until its save lands; Make primary is no longer offered on the Sources list, a source's page or the setup wizard for a push receiver stored with ingest mode pull whose connector lists its ingest modes, while a plugin receiver whose manifest lists none still is and gets the pull-only notice. The documentation bullet names I83, the Help Center's enrichment page with the registry's 38 providers. Both bullets are rewrapped with no other word changed; the `[0.2.2]` placeholder heading and the other release sections are untouched; no compatibility line changes, since no API shape changed (`b6139b87`) |
+| `docs/releases/known-limitations.md` | unchanged: no Version 0.2.2 entry names the Sources list's busy rows, Make primary on a receiver, the state store fallback, the read-claim guard, the provider counts or the router count, so I79 to I85 made none untrue |
+| `docs/releases/0.2.2.md` | the source saves line says a row's switch and Make primary stay off while that row is being saved or removed and on the primary source a Make primary replaces until its save lands, and that Make primary is no longer offered for a push receiver stored with ingest mode pull whose connector lists its ingest modes; the verification evidence reads `028a6dd2` with section 21.8's figures and the lanes on it; Pending says pull request 167's head was `e0dcc478` and then `c38ef85e`, the aggregate passing on each, and that the commits after `c38ef85e` wait for the push (`daad7c9a`) |
+| `ROADMAP.md` section M | the line for the source saves left after I72 is ticked (NP-SRC-P8-V2-1 and the primary source's switch under I79, `canBePrimary` under I80), with a new unticked line for what stays open (the I79 release point and the I80 fallback for a ruling, NP-SRC-P9-V2-1 and the three residuals carried from before); the line for the documentation left after I74 to I77 is ticked under I81 to I84 (the router count among them), with a new unticked line for NP-DOCS-V7-2, NP-DOCS-V8-1, the guard's recorded limits, the registry guard's soft spot, the repeated detail sentence and the frozen Compose comment; the holders left after I73 stay unticked as a watch item accepted under I85 (`54c77f53`) |
+| `AGENTS.md` | the section 7 and 8 test count lines (19,118 collected, 19,076 passed; 13,073 passed), the section 10 ruling range (I1 to I84), the Round 21 baseline paragraph (`028a6dd2`, section 21's figures, pull request 167 pushed at `e0dcc478` and then `c38ef85e`, the items of section 21.12) and the Round 21 bullet (the held rows and Make primary offered only where the server keeps it in place of NP-SRC-P8-V2-1 as open, rulings I11 to I84) (`508431f1`) |
+| `docs/HANDOFF.md` | the Round 21 status (the rulings up to I85 and the records through I86, pull request 167 pushed at `e0dcc478` and then `c38ef85e`, the gates on `028a6dd2`), the open items of section 21.12 with the I73 holders a watch item, and the quick start counts (`fb4ec706`) |
+| `docs/research/2026-12-round21/README.md` | the SIGNOFF row reads I1 to I86, the INT row names section 21, the FIX row section 18 and the SRC row the rulings I79 and I80 (`d533eb2a`) |
+| `Journal.md` | the nine entries of this workflow in timestamp order, as written, then the records step's own entry |
+| Knowledge corpus | regenerated in its own commit after the 0.2.2 page changed (`20c3b384`): one chunk added (`releases/0.2.2#also-in-this-release:2`) and four changed (`#also-in-this-release:1` and `#verification-evidence:0` to `:2`), so 1,613 chunks, with the same five breadcrumb warnings; the other records are not in the corpus |
+
+**Read from the GitHub API, read only.** Pull request 167 is open and not merged, from
+`claude/round21` into `Testing`, created on 2026-12-27 at 09:53 UTC, with `c38ef85e` as its head.
+That commit's `CI passed` check run completed with success at 14:38 UTC, as `e0dcc478`'s did at
+10:22 UTC; of the 25 check runs on `c38ef85e`, 23 succeeded and 2 were skipped (Assemble Stable
+documentation and Deploy Stable documentation). `c38ef85e` is the last of the I78 records commits,
+and this branch holds it.
+
+**Said as built, not as ruled.** The records say what I79 and I80 do. I79's demoted primary is
+released when the Make primary's save settles, not when the whole action settles, and Make primary
+also holds a source that a Make primary it waited for left primary; I80 lets a manifest that lists
+no ingest modes fall back to the row's own mode. No record says either reading was ruled: both are
+for a ruling (section 21.12). I80's ruling names the Sources list and the wizard; `canBePrimary` is
+also what a source's page reads (its header menu and its Configuration tab), so the changelog names
+the source page too, which the first src verifier's browser run covered (section 21.3).
+
+Checks on the records: `check_docs` (103 pages), `check_version` (with and without the testing
+channel), `build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`),
+`build_app_knowledge --check` (1,613 chunks), `build_key_guides --check` (12 ready guides, 2 held,
+30 drawings), `build_hunt_usecases --check` (18 use cases) and `check_ci_contract` (3 workflows, 3
+shipping Dockerfiles) pass; the backend record and docs tests (the files matching docs, release,
+whats_new, records, changelog, journal, known_limit and version, with `test_app_knowledge`,
+`test_shipped_content_portable`, `test_docs_hidden_characters`, `test_round21_help_center_docs` and
+`test_round21_int_seams`, 33 files) gave 1,026 passed and 7 skipped; the ruff fatal set is clean.
+The dash check over the records' diff from `df6c715b` and their commit messages and a search of the
+diff for local paths, addresses and email addresses print nothing, every prose line the records add
+or rewrap is at most 100 characters where the file keeps that width, and the spine diff against
+`dfbcd6bf` is empty.
+
+**What the records cannot settle.** No ruling decides the I79 release point, the I80 fallback,
+NP-SRC-P9-V2-1, NP-DOCS-V7-2 or NP-DOCS-V8-1, so the records give the facts and leave each for a
+ruling or an owner; the residuals the tracks recorded are unticked ROADMAP lines, and the holders
+I85 accepts stay a watch item. The commits after `c38ef85e` reach pull request 167 when the
+orchestrator or the maintainer pushes the branch; the records step pushes nothing.
+
+Rules stays the only method that can be chosen until the G1 question is answered, and no record
+says otherwise.
