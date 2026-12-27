@@ -396,14 +396,15 @@ is off while that row's switch is saving, and one confirmed while a bulk action 
 waits for that save and is built on the source it returned. One confirmed while a save of the
 primary source it replaces is in flight (that source's switch or a bulk action's save) waits for
 that save too, so neither save is refused; a save it waited for that fails keeps its own notice,
-and the Make primary is still sent. A bulk action waits for the list's
-own saves in flight before it saves each row and builds each one on what the viewer's own saves
-left, so when the viewer confirms **Make primary** on a row the action has not reached yet,
-neither that save nor the action's later saves of that row or of the primary source it replaced
-are refused. The setup wizard's **Make primary** is refused the same way, and its **Edit** buttons
-are off while its own Make primary reads the list again. The Add a source flow's **Save
-mappings** sends the revision the flow's own save returned, so a change someone else saved in
-between is refused with the flow's conflict notice.
+and the Make primary is still sent. A bulk action waits for the list's own saves in flight right
+before it saves each row (after a syslog source's port check), and for any that start while it
+waits, such as a **Make primary** that waited for the same save, and builds each one on what the
+viewer's own saves left, so when the viewer confirms **Make primary** on a row the action has not
+reached yet or is about to save, neither that save nor the action's later saves of that row or of
+the primary source it replaced are refused. The setup wizard's **Make primary** is refused the
+same way, and its **Edit** buttons are off while its own Make primary reads the list again. The
+Add a source flow's **Save mappings** sends the revision the flow's own save returned, so a
+change someone else saved in between is refused with the flow's conflict notice.
 
 | Action | Endpoint |
 |---|---|
