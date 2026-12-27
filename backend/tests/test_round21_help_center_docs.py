@@ -1192,10 +1192,22 @@ async def test_the_health_pages_say_setup_status_reads_true_without_a_key() -> N
 # --------------------------------------------------------------------------- #
 # NP-DOCS-V1-3 (ruling I54): the enrichment provider count
 # --------------------------------------------------------------------------- #
+#: The keyless providers on by default, as ``SECURITY.md``'s egress paragraph names them.
+_KEYLESS_ON_NAMES = {
+    "shodan_internetdb": "Shodan InternetDB", "ipinfo": "IPinfo", "rdap": "RDAP",
+    "circl_hashlookup": "CIRCL hashlookup", "dshield": "SANS ISC DShield", "onionoo": "Onionoo",
+}
+_KEYLESS_ON_COUNT_WORD = "six"
+
+
 def test_the_compatibility_page_counts_the_built_in_enrichment_providers() -> None:
     """``reference/compatibility.md`` gives the number of built-in enrichment provider classes
     the registry registers (``enrichment/providers.BUILTIN_PROVIDERS``, each registered by
-    ``enrichment/registry``); it said 19, the count before Round 11's providers."""
+    ``enrichment/registry``); it said 19, the count before Round 11's providers. Ruling I77
+    holds ``SECURITY.md`` to the same count: its trust boundary diagram said "Enrich: 19
+    providers" and its egress paragraph "19 registered providers", and the diagram's boxes keep
+    their width. The six keyless providers on by default that the paragraph names are the
+    registry's."""
     from app.enrichment.providers import BUILTIN_PROVIDERS
     from app.enrichment.registry import get_provider_registry
 
@@ -1205,3 +1217,20 @@ def test_the_compatibility_page_counts_the_built_in_enrichment_providers() -> No
     section = _flat(_section(_page(COMPATIBILITY), "## Models and enrichment"))
     assert f"Agentic SOC registers {count} built-in enrichment provider classes." in section
     assert re.findall(r"registers (\d+) (?:built-in )?enrichment provider", section) == [str(count)]
+
+    security = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+    assert re.findall(r"Enrich: (\d+) providers", security) == [str(count)]
+    assert re.findall(r"\*\*(\d+) registered providers\*\*", security) == [str(count)]
+    # The diagram's content rows around the count keep one width, so its boxes stay aligned.
+    lines = security.splitlines()
+    at = next(i for i, line in enumerate(lines) if "Enrich: " in line)
+    rows = lines[at - 1:at + 3]
+    assert all(line.lstrip().startswith("\u2502") for line in rows), rows
+    assert len({len(line) for line in rows}) == 1, rows
+    egress = _flat(security[security.index("**Enrichment egress.**"):].split("\n\n", 1)[0])
+    keyless_on = {cls.name for cls in BUILTIN_PROVIDERS if cls.manifest().keyless and cls.manifest().default_enabled}
+    assert keyless_on == set(_KEYLESS_ON_NAMES), keyless_on
+    named = egress.split("**keyless** ones (", 1)[1].split(")", 1)[0]
+    assert f"{_KEYLESS_ON_COUNT_WORD} **keyless** ones (" in egress
+    for name in _KEYLESS_ON_NAMES.values():
+        assert name in named, name
