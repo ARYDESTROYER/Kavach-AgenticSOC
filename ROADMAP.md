@@ -1024,20 +1024,45 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   action waits right before each save and looks again (NP-SRC-P8-W2-1, NP-SRC-P8-V1-1; `INT.md`
   section 20, `SRC/AS-BUILT.md` "I72"). The other three items of this line stay open in the line
   below.
-- ☐ **Source saves left after I72, for a ruling or an owner** (`INT.md` section 20.13,
-  `SRC/AS-BUILT.md` "I72"): the list keeps one busy flag for every row, so a row action's
-  `finally` turns back on the switch and Make primary item of another row still saving; in the I72
-  switch case that window opens every time, and a switch turned in it sends a save on the old
-  revision, so one of the viewer's two saves is refused with the notice that blames someone else
-  (NP-SRC-P8-V2-1, minor, predates I72; a busy flag per row, with a Console case); the primary
-  source's Enabled switch turned while a Make primary on another row is in flight is built on the
-  list's reading and refused, never written over, if it lands after (the switch does not wait);
-  `canBePrimary` offers Make primary on a receiver a client outside the Console stored with ingest
-  mode pull, which the server does not make primary (it answers 200 with `is_primary` false, and the
-  Console warns "Only a pull source can be the primary source."), and narrowing it means editing
-  `sources-primary.ts`; and, from the line above, the Enabled switch confirmed while a bulk action's
-  save of that row is in flight, the record of the viewer's own saves living only while the list is
-  open, and the wizard's list read that lands after the Add flow's save.
+- ☑ **Source saves left after I72, for a ruling or an owner** (`INT.md` section 20.13,
+  `SRC/AS-BUILT.md` "I72"): the list keeps one busy flag for every row, so a row action's `finally`
+  turns back on the switch and Make primary item of another row still saving; in the I72 switch case
+  that window opens every time, and a switch turned in it sends a save on the old revision, so one
+  of the viewer's two saves is refused with the notice that blames someone else (NP-SRC-P8-V2-1,
+  minor, predates I72; a busy flag per row, with a Console case); the primary source's Enabled
+  switch turned while a Make primary on another row is in flight is built on the list's reading and
+  refused, never written over, if it lands after (the switch does not wait); `canBePrimary` offers
+  Make primary on a receiver a client outside the Console stored with ingest mode pull, which the
+  server does not make primary (it answers 200 with `is_primary` false, and the Console warns "Only
+  a pull source can be the primary source."), and narrowing it means editing `sources-primary.ts`;
+  and, from the line above, the Enabled switch confirmed while a bulk action's save of that row is
+  in flight, the record of the viewer's own saves living only while the list is open, and the
+  wizard's list read that lands after the Add flow's save. DONE for NP-SRC-P8-V2-1 and the primary
+  source's switch under SIGNOFF I79: the list holds the rows each action saves, one entry for each
+  action and row, and an action releases only its own, so one row's action finishing no longer turns
+  back on another row's switch or Make primary; a Make primary also holds the primary source it
+  replaces (and one a Make primary it waited for left primary) from its confirmation until its own
+  save settles (once it lands, the list holds the revision the demotion gave that source). DONE for
+  `canBePrimary` under SIGNOFF I80: Make primary is offered only where the connector's manifest,
+  when it lists ingest modes, lists pull, held for all 19 registered connectors by
+  `test_round21_primary_manifest_rule.py` (`INT.md` section 21, `SRC/AS-BUILT.md` "I79 and I80").
+  The other items of this line stay open in the line below.
+- ☐ **Source saves left after I79 and I80, for a ruling or an owner** (`INT.md` section 21.12,
+  `SRC/AS-BUILT.md` "I79 and I80"): the demoted primary is released when the Make primary's save
+  settles, not when the whole action ends, since holding it to the end fails the existing I47 case
+  (for a ruling); a manifest that lists no ingest modes falls back to the row's own mode, so a
+  plugin receiver whose manifest lists none, stored with ingest mode pull, is still offered Make
+  primary, and the server answers 200 with `is_primary` false and the list warns (whether a known
+  manifest with no modes should read as not pull is for a ruling); the setup wizard's Data sources
+  step keeps one `busyId`, so starting Make primary on a second row turns the first row's Make
+  primary and its Remove guard back on while its save is in flight, and a second click there is sent
+  on a stale revision and refused with the notice that blames someone else (NP-SRC-P9-V2-1, minor,
+  predates I79; the list's per-row hold in the wizard, or every row's Make primary and Remove off
+  while any Make primary runs, with a Console case); and, from the line above, the Enabled switch
+  turned while a bulk action's save of that row is in flight (built on the list's reading and
+  refused if it lands second, since the bulk action holds no rows, as ruled), the record of the
+  viewer's own saves living only while the list is open, and the wizard's list read that lands after
+  the Add flow's save.
 
 Interface and tours (UIL, UIG1, UIG2, TOUR):
 
@@ -1142,11 +1167,14 @@ Quality lanes and open test items:
   turned off or reset among them, is collected, with four tests per registry (`FIX/AS-BUILT.md`
   section 16, `INT.md` section 20). The other two holders stay open in the line below.
 - ☐ **Holders left after I73** (`FIX/AS-BUILT.md` section 16, `INT.md` section 20.13):
-  `source_read_limiter.LIMITER` holds the last app state that configured it until another one
-  does, one at a time; `demo_hunts` keeps the Demo its reports were computed on until another Demo
+  `source_read_limiter.LIMITER` holds the last app state that configured it until another one does,
+  one at a time; `demo_hunts` keeps the Demo its reports were computed on until another Demo
   computes its own; a Demo task still running when Demo Mode is turned off holds the Demo's store
   for a moment (gone within 3 s in every try); and an existing thread race can build a few extra
   stores under contention, on the base and the head alike, with `*_store_for` still synchronous.
+  Accepted for 0.2.2 under SIGNOFF I85 as recorded, since each holds at most one state or lasts a
+  moment and the race builds a second store for one KV only under threads; the line stays as a watch
+  item (`INT.md` section 21.1).
 - ☐ **CI timing left after I66 to I69** (`FIX/AS-BUILT.md` section 13.3):
   `test_round19_rag_case_labels.py::test_demo_mode_reads_the_demo_case_store` turns the Demo on
   inside the test, after the freeze, so under the pause plugin's strictest model, three forced
@@ -1188,7 +1216,7 @@ Quality lanes and open test items:
   what their `read_support` says; and `SECURITY.md` counts 38 providers, held by the I54 registry
   guard (`FIX/AS-BUILT.md` section 17, `INT.md` section 20). The frozen Compose comment is a known
   limitation under I77 and stays open in the line below.
-- ☐ **Documentation left after I74 to I77, for a ruling or an owner** (`INT.md` section 20.13,
+- ☑ **Documentation left after I74 to I77, for a ruling or an owner** (`INT.md` section 20.13,
   `FIX/AS-BUILT.md` section 17): the RUNBOOK's State store unreachable row says nothing falls back,
   while a client that cannot be built (for example a CA certificate path that does not exist) does
   run on the in-memory store with `status` ok and `store_type` `InMemoryESClient` (NP-DOCS-V6-1);
@@ -1204,7 +1232,38 @@ Quality lanes and open test items:
   `docs/USAGE.md` section 32 counts 39 feature routers where the wheel discovers 57; the OpenSearch
   and Wazuh detail views repeat the card's first sentence; and the comment in
   `deploy/docker-compose.agnostic.yml` that lists OpenSearch and Wazuh among the pull sources waits
-  for the next updater base protocol, as the abuse.ch one does.
+  for the next updater base protocol, as the abuse.ch one does. DONE under SIGNOFF I81 to I84: the
+  RUNBOOK's State store unreachable row, the `COMPATIBILITY.md` elasticsearch row and the comment on
+  `Secrets.es_store_enabled` say a store that cannot be reached fails its probe and does not fall
+  back, while a missing key, the switch off or a client that cannot be built runs on the in-memory
+  store, the comment scoped to the elasticsearch state backend (I81); the read-claim guard counts a
+  broad denial only when its clause names, refers back to or contrasts Elasticsearch with a
+  connector this backend cannot read, reads the natural denials of its verbs as denials and ends a
+  clause at a sentence end, with its limits written in `FIX/AS-BUILT.md` section 18 and held by a
+  test (I82); `docs/TROUBLESHOOTING.md`, the `COMPATIBILITY.md` Enrichment row and
+  `docs/intelligence/enrichment.md` count the 38 registered providers and name the keyless ones on
+  and off by default, held by the registry guard (I83); and `docs/USAGE.md` section 32 counts 57
+  feature routers, held by a test that counts them, and the `SECURITY.md` diagram is redrawn on
+  fixed columns without the two em dashes in its UNTRUSTED DATA row, held by the diagram width check
+  (I84) (`FIX/AS-BUILT.md` section 18, `INT.md` section 21). The repeated detail sentence and the
+  frozen Compose comment stay, as I84 rules, and are in the line below.
+- ☐ **Documentation left after I81 to I84, for a ruling or an owner** (`INT.md` section 21.12,
+  `FIX/AS-BUILT.md` section 18): the "More enrichment providers (Round 3, optional)" bullet of
+  `DEPLOY.md` section 3.1 still says 17 providers and names three keyless providers as on by
+  default, where the registry holds 38, six keyless on and four keyless off (NP-DOCS-V7-2, minor,
+  outside the docs track's named pages; the bullet could give the 38 and the ten keyless ones and
+  point to `docs/ENVIRONMENT.md` section 2.7, and the I83 registry guard could read `DEPLOY.md`
+  too); the guard's limits in section 18 leave out two shapes, the clause break at an abbreviation
+  (e.g., i.e., etc.), new since I82, which flags a true sentence, and a denial about something else
+  in a clause that names the connector, which misses a claim on the base and the head alike, with no
+  scanned page holding either today (NP-DOCS-V8-1, minor; both shapes into section 18 and
+  `_GUARD_LIMITS`); the guard stays a reading of sentences, I82 being its last widening in Round 21,
+  so its recorded limits, the three shapes I82 let through among them, stand as written and a later
+  miss is a line here; a keyless provider dropped from a full provider list still passes the
+  registry guard, since its name stays in the keyless sentence; the OpenSearch and Wazuh detail
+  views repeat the card's first sentence (SRC2 X7), which stays under I84; and the comment in
+  `deploy/docker-compose.agnostic.yml` that lists OpenSearch and Wazuh among the pull sources waits
+  for the next updater base protocol, as the abuse.ch one does (a known limitation under I77).
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
