@@ -1628,3 +1628,90 @@ test half of V1-2), `6e1ad800` (V1-1), `0c643549` (the pages) and this note.
   same Demo for both. Ruff `E9,F63,F7,F82` clean;
   `check_docs` 103 pages; `build_app_knowledge --check` stale only for the two chunks above. Spine
   diff against `dfbcd6bf` empty.
+
+## I72 (2026-12-27)
+
+The sign-off's ruling on NP-SRC-P7-V2-1 (`SIGNOFF.md`, I72) was built on `r21/p8-src` from
+`e0dcc478`: `a70f902b` (the list and its tests), `61b9a8c8` (the pages) and this note.
+
+* **Make primary waits for a save of the primary source** (`pages/Sources.tsx`). The list keeps a
+  second record beside `inFlight`: `primaryInFlight`, the saves in flight whose body leaves their
+  source primary (a save of the primary source, or another Make primary). `upsert` adds a save to
+  it when its body has `is_primary` true and removes it when the save settles. `setPrimary` now
+  waits, before it builds its body, for the row's own save in flight (I56) and for every save in
+  that record, until none is left, and is built on what they returned: the source the row's own
+  save returned, then `latest()` over the viewer's own saves, so a demoted source's record chains
+  from the revision the primary's save stored. A save of the primary source still in flight when
+  the viewer confirms Make primary on another row therefore lands first, and neither save is
+  refused. Each save is awaited itself, so Make primary is sent as the last one lands, before a
+  bulk action saves its next row; the bulk then waits for the Make primary (NP-SRC-P7-V1-1) and
+  builds that row on its revision. A save it waited for that fails settles on the source as the
+  list read it: Make primary is still sent on the row's last known source, and the failed save
+  keeps its own notice ("Could not update the source" for the switch, "0 updated, 1 failed" for a
+  bulk action).
+* **Which saves it waits for.** The ruling says every save of the list in flight. A wait for every
+  save was tried first and three existing cases fail with it (`Sources.source-revisions.round21`,
+  the NP-SRC-P7-V1-1 cases "builds the bulk save of a row on the Make primary the viewer saved
+  before the bulk reached it", "builds the bulk save of a row the viewer's Make primary demoted on
+  the demoted revision" and "waits for a Make primary still saving before the bulk saves that
+  row"): a Make primary confirmed on a row a bulk action has not reached yet would be held behind
+  the bulk's save of an unrelated row, which changes the list's behaviour the ruling keeps
+  ("Nothing else on the list changes"). A save of a row that is neither the row nor primary
+  cannot refuse Make primary or be refused by it, since the server's demotion changes primary
+  sources only, so the wait covers every save that can: the row's own, the current primary's
+  switch or bulk save, which the ruling names, and another Make primary still saving, whose
+  source this one demotes. With `Promise.all` in place of a direct wait, two cases fail (the
+  NP-SRC-P7-V1-1 case "builds the bulk save of the next row on the revision a Make primary
+  confirmed during the bulk gave it" and the new "sends Make primary once the primary source's
+  save lands, before the bulk saves the row next"): `Promise.all` settles a step after the bulk
+  continues, so the bulk's next save and Make primary go out together and one is refused.
+* **Tests** (`pages/__tests__/Sources.source-revisions.round21.test.tsx`, five cases; the mock
+  server's `holdNextSave` can now fail the save it holds). The verifier's steps (a bulk Turn off of
+  Prod ES, the primary source, held, then Make primary confirmed on Quiet ES); the same with Prod
+  ES's switch held; a bulk Turn off of Prod ES and Quiet ES with Make primary confirmed on Quiet ES
+  while Prod ES's save is held; the primary's held switch save failing; and the row's own held bulk
+  save failing. Each ends with both of the viewer's saves accepted and no warning, or with the
+  failed save's own notice and the row made primary. With `e0dcc478`'s `Sources.tsx` the first
+  four fail (Make primary is sent at once: two saves while the first is held); a scratch copy
+  without that assertion showed the outcome the verifier saw, "0 turned off, 1 not. Prod ES changed
+  after the list loaded, so nothing was saved for it." with Prod ES still on, and for the switch
+  "Prod ES was not turned off. Someone changed this source after the list loaded, so nothing was
+  saved. The list is reloading; check it and try again." The fifth passes on the base too (I56
+  settles a failed save on the list's reading); it guards that path. At the head the file reads 19
+  passed.
+* **Browser check** (own seeded Demo, Demo Mode off, three Elasticsearch pull sources created
+  through the API with Prod ES primary, Playwright holding the first `POST /api/sources`). At the
+  head: a bulk Turn off of Prod ES held, Make primary confirmed on Quiet ES, and no second save
+  sent in the next two seconds; after the release both saves answered 200, the toasts were "1
+  source turned off" and "Quiet ES is now the primary source", and the list read Quiet ES primary
+  and Prod ES off and not primary. The switch variant went the same way ("Prod ES turned off").
+  With Prod ES and Quiet ES selected, the bulk's second save was built on the Make primary's
+  revision (three saves, all 200, "2 sources turned off"); with Lake ES and Quiet ES selected, Make
+  primary was not held behind Lake ES's save (two saves while it was held, all 200), as before.
+  With `e0dcc478`'s `Sources.tsx` the bulk and switch variants sent both saves while the first was
+  held, the held one answered 409, and the notices were the two sentences above, with Prod ES left
+  on.
+* **Entry bytes.** The Sources route is lazy. Stamped as CI builds it (`TLSOC_VERSION=0.2.2`,
+  `TLSOC_RELEASE_CHANNEL=testing`, a 40-character `TLSOC_BUILD_SHA`, an ISO `TLSOC_BUILD_DATE`, the
+  same stamp both times): **310,547 B** on `e0dcc478` and at the head, 286 chunks and four
+  preloads both times; the Sources chunk grows from 32,054 B to 32,215 B. `bundle-first-paint` 43
+  of 43 with `REQUIRE_DIST_BUILD=1`.
+* **Pages.** `sources/index.md` and `docs/USAGE.md` say that a Make primary confirmed while a save
+  of the primary source it replaces is in flight waits for that save too, so neither is refused,
+  and that a save it waited for that fails keeps its notice while the row is still made primary.
+  The knowledge corpus is stale for `sources/index#the-sources-page:4` until the merge step
+  regenerates it (ruling I9).
+* **Left as they are.** The Enabled switch of the primary source turned while a Make primary on
+  another row is in flight is built on the list's reading and is refused if it reaches the server
+  after that Make primary, never written over (a bulk action waits for the Make primary; the
+  switch does not, as with the switch during a bulk save above). A bulk Turn on checks a syslog
+  source's port after its wait and before its save (loading the draft module the first time); a
+  Make primary on another row confirmed in that window is not held by the bulk's save of that row,
+  which has not started.
+* **Tests run.** Console: `npx tsc --noEmit` clean; eslint on the two changed files clean;
+  `Sources.source-revisions.round21` 19 passed (4 failed and 15 passed with `e0dcc478`'s
+  `Sources.tsx`); the track's suites (`Sources*`, `Wizard*` and `src/soc/sources/**`, 39 files) 450
+  passed with no act warnings. Backend, proxy and AWS variables unset (no backend change; the pages
+  changed): the 40 files that read the docs, 1,415 passed and 7 skipped. `check_docs` 103 pages;
+  `build_app_knowledge --check` stale only for the chunk above. Spine diff against `dfbcd6bf`
+  empty.
