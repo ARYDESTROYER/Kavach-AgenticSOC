@@ -12,70 +12,80 @@
   `Testing`), with `origin/Testing` merged in at `c6293fdc` (the 0.2.1 records re-dated to
   2026-12-23, PR #164) and again at `6d9b9f24`. It folds into the untagged **0.2.2** Testing
   candidate on documentation line 0.2. **Where we are:** every package, the integration review's fix
-  tracks, the rulings up to I96 (I93 the last follow-up batch, and I94 to I96 its rulings on what
-  the I87 to I92 checks found), the I89 to I91, I94 and I95 changes and the records (PLAN 5.11, I45,
-  I55, I70, I78, I86, I92, I96) are on the branch. Pull request 166 passed CI on its last head
-  `79852774` (2026-12-26) and was merged into `Testing` on 2026-12-27 as the squash commit
-  `e8adb96e`, whose push run passed the `CI passed` aggregate. The commits since `79852774` are in
-  pull request 167 into `Testing`, opened on 2026-12-27 and pushed at `e0dcc478` (the I56 to I70
-  work and the sign-off of I71 to I78), then at `c38ef85e` (the I72 to I77 tracks, their merge and
-  the I78 records) and then at `75c290fe` (the sign-off of I79 to I86, the I79 to I84 tracks, their
-  merge and the I86 records), each of which passed the `CI passed` aggregate; the commits after
-  `75c290fe` (the sign-off of I87 to I96, the I89 to I91, I94 and I95 changes and the I92 and I96
-  records) reach it when the branch is pushed. The gates on the merged head `028a6dd2` (INT.md
-  section 21): backend 19,076 passed, 42 skipped and 0 failed, the same once more in CI order with
-  the session heap freeze of ruling I69; Console 13,073 passed and 1 skipped over 1,090 files, three
-  strict runs with no stderr; entry chunk 310,547 B against its 318,986 B budget, 0 B from
-  `40ec7e2e` and 206 B more than at the close (152 B inside the 160 B ruling I51 allows, and 54 B
-  for the wizard's part of ruling I65, which ruling I71 accepts under W1 as a correctness fix); on
-  `8f1f994d`, after I89's wizard change, one strict run read 13,076 passed and 1 skipped over 1,091
-  files and the entry chunk is unchanged (INT.md section 22); on `e9eb55aa`, after I94's wizard
-  change, one strict run read 13,077 passed and 1 skipped over 1,091 files and the entry chunk reads
-  310,607 B, 60 B more, which ruling I94 accepts under W1 as a correctness fix (INT.md section
-  22.9). **What shipped:** runbook selection with four methods built and a setting
-  (`engine/runbook_select.py`, `runbooks.selection`, **How a runbook is chosen** and **Compare
-  methods** in Settings, **Why this runbook** on each case), of which only **Rules** can be chosen
-  in this release (`RUNBOOK_SELECTION_AVAILABLE_MODES`): Weighted score, Similar description and AI
-  picks missed gate G1 on the second holdout, and Similar description also G10, so they show only in
-  Compare methods and the explanation; trial runbooks listed in Start runbook (RBT); key guides,
-  "Where do I find this?", for source, enrichment and AI keys (KGD, `docs/guides/keys/*.toml`,
-  `scripts/build_key_guides.py`); 16 vendor presets, Browse connectors and category marks with no
-  vendor logos (SRC, `connectors/presets.py`); one loading language, fact grammar and header grammar
-  (UIL, UIG1, UIG2); seven guided tours (TOUR, `webui/src/soc/tours/**`); and the fork review's
-  fixes (FIX). **Open questions for the user:** whether gate G1 should leave out a must-not pick
-  that Rules makes too (SIGNOFF W19; a yes reruns G1 to G11 on both holdouts and could make Weighted
-  score and AI picks choosable, while Similar description stays held back by G10), and the four PLAN
-  questions, each built on its recommended default. **Settled by rulings I87 to I96** (INT.md
-  section 22; I93 makes it the last follow-up batch of Round 21): I87 and I88 keep the I79 release
-  point and the I80 fallback as built (a plugin receiver whose manifest lists no ingest modes,
-  stored with ingest mode pull, stays a recorded residual), I89 and I94, in part, turn every row's
-  Make primary off in the setup wizard while one saves, with the wizard holding it so a Data sources
-  step left and opened again still waits (NP-SRC-P9-V2-1, NP-SRC-P10-V1-1), I90 has `DEPLOY.md`
-  section 3.1 count the 38 enrichment providers (NP-DOCS-V7-2), I91 adds two more limits of the
-  read-claim guard to `FIX/AS-BUILT.md` section 18 (NP-DOCS-V8-1) and I95 has the Round 3 row of
-  `docs/ENVIRONMENT.md` section 2.3 say Round 3 added 17 of the registry's 38 providers
-  (NP-DOCS-V9-4). **Open for the orchestrator** (classed fix under I93): NP-SRC-P11-V1-1 (the
-  verifier read I94 as partly done: closing or finishing the wizard while a Make primary saves and
-  running it again from Settings finds the controls on again, so a second click there is refused as
-  a stale save, and three Help Center pages say one at a time) and NP-DOCS-V10-1 (`DEPLOY.md`
-  section 3.1 points to the Help Center's key guides "for where to create each key", where that page
-  guides two of the 13 keys the bullet names); the residuals and the I93 roadmap lines are in
-  ROADMAP section M; the holders I73 left are accepted for 0.2.2 under I85 and kept as a watch item,
-  and the load envelope stays a test infrastructure item (I53). **How to run what is new:**
-  `DEMO_MODE=seeded ./scripts/run-demo.sh`, then Settings → Integrations → Runbooks for How a
-  runbook is chosen and Compare methods, a case's Response tab for Why this runbook, Sources →
-  Browse connectors (also in Demo Mode) for presets and key guides, and the Help Center's Guided
-  tours page or the palette for the tours; the selection gate runs offline
+  tracks, the rulings up to I99 (I93 the last follow-up batch, I94 to I96 its rulings on what the
+  I87 to I92 checks found, and I97 to I99 those on what the I94 to I96 checks found), the I89 to
+  I91, I94, I95, I97 and I98 changes and the records (PLAN 5.11, I45, I55, I70, I78, I86, I92, I96,
+  I99) are on the branch. Pull request 166 passed CI on its last head `79852774` (2026-12-26) and
+  was merged into `Testing` on 2026-12-27 as the squash commit `e8adb96e`, whose push run passed the
+  `CI passed` aggregate. The commits since `79852774` are in pull request 167 into `Testing`, opened
+  on 2026-12-27 and pushed at `e0dcc478` (the I56 to I70 work and the sign-off of I71 to I78), then
+  at `c38ef85e` (the I72 to I77 tracks, their merge and the I78 records) and then at `75c290fe` (the
+  sign-off of I79 to I86, the I79 to I84 tracks, their merge and the I86 records), each of which
+  passed the `CI passed` aggregate; the commits after `75c290fe` (the sign-off of I87 to I99, the
+  I89 to I91, I94, I95, I97 and I98 changes and the I92, I96 and I99 records) reach it when the
+  branch is pushed. The gates on the merged head `028a6dd2` (INT.md section 21): backend 19,076
+  passed, 42 skipped and 0 failed, the same once more in CI order with the session heap freeze of
+  ruling I69; Console 13,073 passed and 1 skipped over 1,090 files, three strict runs with no
+  stderr; entry chunk 310,547 B against its 318,986 B budget, 0 B from `40ec7e2e` and 206 B more
+  than at the close (152 B inside the 160 B ruling I51 allows, and 54 B for the wizard's part of
+  ruling I65, which ruling I71 accepts under W1 as a correctness fix); on `8f1f994d`, after I89's
+  wizard change, one strict run read 13,076 passed and 1 skipped over 1,091 files and the entry
+  chunk is unchanged (INT.md section 22); on `e9eb55aa`, after I94's wizard change, one strict run
+  read 13,077 passed and 1 skipped over 1,091 files and the entry chunk reads 310,607 B, 60 B more,
+  which ruling I94 accepts under W1 as a correctness fix (INT.md section 22.9); on `954feac6`, after
+  I97's wizard change, one strict run read 13,079 passed and 1 skipped over 1,091 files and the
+  entry chunk reads 310,616 B, 9 B more, which ruling I97 accepts under W1 the same way (INT.md
+  section 22.11). **What shipped:** runbook selection with four methods built and a setting
+  (`engine/runbook_select.py`, `runbooks.selection`, **How a runbook is chosen** and
+  **Compare methods** in Settings, **Why this runbook** on each case), of which only **Rules** can
+  be chosen in this release (`RUNBOOK_SELECTION_AVAILABLE_MODES`): Weighted score, Similar
+  description and AI picks missed gate G1 on the second holdout, and Similar description also G10,
+  so they show only in Compare methods and the explanation; trial runbooks listed in Start runbook
+  (RBT); key guides, "Where do I find this?", for source, enrichment and AI keys (KGD,
+  `docs/guides/keys/*.toml`, `scripts/build_key_guides.py`); 16 vendor presets, Browse connectors
+  and category marks with no vendor logos (SRC, `connectors/presets.py`); one loading language, fact
+  grammar and header grammar (UIL, UIG1, UIG2); seven guided tours (TOUR, `webui/src/soc/tours/**`);
+  and the fork review's fixes (FIX). **Open questions for the user:** whether gate G1 should leave
+  out a must-not pick that Rules makes too (SIGNOFF W19; a yes reruns G1 to G11 on both holdouts and
+  could make Weighted score and AI picks choosable, while Similar description stays held back by
+  G10), and the four PLAN questions, each built on its recommended default.
+  **Settled by rulings I87 to I99** (INT.md section 22; I93 makes it the last follow-up batch of
+  Round 21): I87 and I88 keep the I79 release point and the I80 fallback as built (a plugin receiver
+  whose manifest lists no ingest modes, stored with ingest mode pull, stays a recorded residual),
+  I89, I94 and I97, in part, turn every row's Make primary off in the setup wizard while one saves,
+  with the wizard holding it so a Data sources step left and opened again still waits, and its
+  Close, Apply changes and Launch Agentic SOC waiting until the save settles (NP-SRC-P9-V2-1,
+  NP-SRC-P10-V1-1, NP-SRC-P11-V1-1 with NP-SRC-V10-1), I90 has `DEPLOY.md` section 3.1 count the 38
+  enrichment providers (NP-DOCS-V7-2), I91 adds two more limits of the read-claim guard to
+  `FIX/AS-BUILT.md` section 18 (NP-DOCS-V8-1) I95 has the Round 3 row of `docs/ENVIRONMENT.md`
+  section 2.3 say Round 3 added 17 of the registry's 38 providers (NP-DOCS-V9-4) and I98 has the
+  `DEPLOY.md` enrichment bullet point to the Help Center's key guides only for the abuse.ch and
+  GreyNoise keys they cover and to each provider's sheet in Settings → Integrations → Enrichment for
+  the steps to get its key (NP-DOCS-V10-1). **Open for the orchestrator** (classed fix under I93):
+  NP-SRC-P12-V1-1, found by the documentation verifier too as NP-DOCS-V11-1 (both verifiers read I97
+  as partly done: after one failed completion, the "Couldn't complete setup" notice's **Try again**
+is on every step and still finishes the wizard while a Make primary saves, so a wizard run again
+  from Settings sends a second save on the old revision, refused with the notice that blames someone
+else, and `docs/USAGE.md` says the wizard stays open while it saves); the residuals and the I93
+  roadmap lines are in ROADMAP section M; the holders I73 left are accepted for 0.2.2 under I85 and
+  kept as a watch item, and the load envelope stays a test infrastructure item (I53).
+**How to run what is new:** `DEMO_MODE=seeded ./scripts/run-demo.sh`, then Settings → Integrations →
+  Runbooks for How a runbook is chosen and Compare methods, a case's Response tab for Why this
+  runbook, Sources → Browse connectors (also in Demo Mode) for presets and key guides, and the Help
+Center's Guided tours page or the palette for the tours; the selection gate runs offline
   (`tests/test_runbook_selection_gate.py`, the `test_round21_selection_*` files and
-  `scripts/measure_runbook_selection.py` for the timings), and `python scripts/build_key_guides.py
-  --check` keeps the guides current. **What is next:** the user's answer to the G1 question, the
-  orchestrator's decision on NP-SRC-P11-V1-1 and NP-DOCS-V10-1, whether the 0.2.1 records are
-  re-dated again (no `v0.2.1` tag has been pushed), the commits since `75c290fe` pushed to pull
-  request 167 once authorised, and CI on them; the What's new update id is `0.2.2.2026-12-r21`
-  (I40). **0.2.1** is on `main` at `1212b34e` and still awaits its maintainer's `v0.2.1` tag (see
-  the next bullet). Read `docs/research/2026-12-round21/README.md` (it indexes the notes, PLAN,
-  SIGNOFF, the wave and INT records and every package folder), the Round 21 bullet in `AGENTS.md`
-  and the `[Unreleased]` changelog.
+  `scripts/measure_runbook_selection.py` for the timings), and
+  `python scripts/build_key_guides.py
+--check`
+keeps the guides current. **What is next:** the
+  user's answer to the G1 question, the orchestrator's decision on NP-SRC-P12-V1-1, whether
+  the 0.2.1 records are re-dated again (no `v0.2.1` tag has been pushed), the
+  commits since `75c290fe` pushed to pull request 167 once authorised, and CI on them; the What's
+  new update id is `0.2.2.2026-12-r21` (I40). **0.2.1** is on `main` at `1212b34e` and still awaits
+  its maintainer's `v0.2.1` tag (see the next bullet). Read
+  `docs/research/2026-12-round21/README.md` (it indexes the notes, PLAN, SIGNOFF, the wave and INT
+  records and every package folder), the Round 21 bullet in `AGENTS.md` and the `[Unreleased]`
+  changelog.
 - **0.2.1 release preparation (2026-12-21, re-dated 2026-12-22 and 2026-12-23, after Round 20):** the user
   approved the 0.2.1 release. Round 20 merged into `Testing` as `6a2bd975` (PR #159,
   2026-12-17), whose push run passed every CI lane and the `CI passed` aggregate. The frozen
@@ -719,7 +729,7 @@ cd webui
 npm ci
 npm run check:types # hard-fail API drift in CI with TLSOC_REQUIRE_TYPEGEN=1
 npm run gates       # tokens, contrast, CVD, and raw-style regression guards
-npm run test:strict # latest recorded full run: 13,077 passed, 1 skipped / 1,091 files with the stamped build in place; CI-parity quiet-output gate
+npm run test:strict # latest recorded full run: 13,079 passed, 1 skipped / 1,091 files with the stamped build in place; CI-parity quiet-output gate
 npm run lint -- --max-warnings=0
 npm run build      # version-matched MkDocs Help Center + tsc --noEmit + Vite
 npm run docs:check # verify the generated docs artifact matches VERSION
