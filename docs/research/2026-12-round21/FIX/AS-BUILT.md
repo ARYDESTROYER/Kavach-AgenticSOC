@@ -1626,22 +1626,22 @@ a cancellation too, and `Timeout.__aexit__` turns it into `TimeoutError` only wh
 cancel count shows no other request (`uncancel()` no higher than at entry); an outside cancellation
 on the same pass keeps the count above that and goes on as `CancelledError`. That is the code of
 3.11.18, and from 3.12 on `wait_for` is itself written on `asyncio.timeout`, so the bus behaves the
-same on both. The other candidate, a check of `cancelling()` after `wait_for`, would have to re-raise
-by hand what `asyncio.timeout` already raises. Frames, ids, replay and heartbeats are unchanged; in a
-race where the heartbeat deadline and a frame land on one pass, the heartbeat can now come first, as
-it already did on 3.12.
+same on both. The other candidate, a check of `cancelling()` after `wait_for`, would have to
+re-raise by hand what `asyncio.timeout` already raises. Frames, ids, replay and heartbeats are
+unchanged; in a race where the heartbeat deadline and a frame land on one pass, the heartbeat can
+now come first, as it already did on 3.12.
 
 `test_round3_wave1_sse.py::test_a_subscriber_cancelled_as_a_frame_lands_ends_at_once` publishes a
 frame and cancels the subscriber on one pass, in its second case with the 1 s heartbeat timer due
 on that pass too (a 1.05 s block), and gives the task 3 s to end, so the old behaviour fails
 instead of hanging the suite. Before, both cases failed with "the subscriber went on after its
 cancellation" and two heartbeats after the frame; after, both pass. With the pause plugin of 10.2
-(10,000,000 lists held, a pause past each wait's limit queued at its start) and `earlier_heap_frozen`
-taken off `test_publish_many_delivers_one_frame_with_one_id_to_a_subscriber_on_all_topics`, the old
-bus hung after its two pauses (1.44 s and 1.40 s at its 0.5 s and 0.3 s waits) until the run was
-stopped at 90 s; the new one passes, with pauses of 2.83 s and 1.21 s. The test keeps the fixture.
-Every test file that touches the bus or the event stream, 33 files, passes on the head: 1,097
-passed.
+(10,000,000 lists held, a pause past each wait's limit queued at its start) and
+`earlier_heap_frozen` taken off
+`test_publish_many_delivers_one_frame_with_one_id_to_a_subscriber_on_all_topics`, the old bus hung
+after its two pauses (1.44 s and 1.40 s at its 0.5 s and 0.3 s waits) until the run was stopped at
+90 s; the new one passes, with pauses of 2.83 s and 1.21 s. The test keeps the fixture. Every test
+file that touches the bus or the event stream, 33 files, passes on the head: 1,097 passed.
 
 ### 13.3 I68: the short limits the product sets by default
 
@@ -1674,9 +1674,10 @@ The Health reading's 5 s is in 10.2.
 that starts while a pause is queued and has not run raises that pause's limit instead of queueing
 another, as one collection holds every waiting coroutine at once. And a pause stops once it has
 outlasted its limit by 0.25 s, or once it has run 2.5 times the count of full collections that would
-outlast it at the speed of the first, so over a frozen heap it stays that count of short collections.
-Every pause in a case without the fixture outlasted its limit. The windows took the target plugin at
-a chosen call: the second or third read inside a cache's 5 s, the second trigger of an incident.
+outlast it at the speed of the first, so over a frozen heap it stays that count of short
+collections. Every pause in a case without the fixture outlasted its limit. The windows took the
+target plugin at a chosen call: the second or third read inside a cache's 5 s, the second trigger of
+an incident.
 
 **Classification.**
 
@@ -1695,14 +1696,14 @@ a chosen call: the second or third read inside a cache's 5 s, the second trigger
   builds its own `DemoSimulator` and gives it a clock that stands still (`monotonic=`), as
   `test_seeded_manual_incident_cooldown_expires_on_monotonic_time` already did.
 - (b) The jobs runner's idle wait.
-- (c) The rest passed with a pause past each limit: in the named modules, 510 of the 512 tests of the
-  31 files that reach them; of the twelve other sites, 246 functions without the fixture, whose read
-  finished within its first pass of the loop, so the timer had nothing to cut, or whose outcome holds
-  whether the read finishes or not.
-  `test_chat_entity_ask.py::test_every_kind_answers_in_demo_without_sending_the_value_out` passes for
-  all seven kinds under one pause of 8.7 to 9.4 s at its fan-out. With a pause queued for each of its
-  six reads (six in a row, about 100 s) five kinds failed at the chat tool's own 45 s lookup limit,
-  which is not a limit under 10 s.
+- (c) The rest passed with a pause past each limit: in the named modules, 510 of the 512 tests of
+  the 31 files that reach them; of the twelve other sites, 246 functions without the fixture, whose
+  read finished within its first pass of the loop, so the timer had nothing to cut, or whose outcome
+  holds whether the read finishes or not.
+  `test_chat_entity_ask.py::test_every_kind_answers_in_demo_without_sending_the_value_out` passes
+  for all seven kinds under one pause of 8.7 to 9.4 s at its fan-out. With a pause queued for each
+  of its six reads (six in a row, about 100 s) five kinds failed at the chat tool's own 45 s lookup
+  limit, which is not a limit under 10 s.
 - 11 functions of the twelve sites already took the fixture (10.1, 10.2). Three of them failed under
   the plugin only because it forces collections over their own heap in each try, with the machine's
   load near 11: the starters route's Demo and 20,000 case replies (0.62 s and 0.72 s against 0.6 s,
@@ -1728,11 +1729,11 @@ census at the product's default values it is 136, and both passes ran every test
 | Demo incident cooldown, 5 s, three cases | the second trigger | 8.3 to 10.2 s, triggered again | pass: 3.4 and 3.8 s over the test's own heap; the third on its still clock |
 
 **What is left.** `test_round19_rag_case_labels.py::test_demo_mode_reads_the_demo_case_store` turns
-the Demo on inside the test, after the freeze, so the Demo is the test's own heap: under three forced
-collections of it in a row (0.31 s, the plugin's 2.5 times count) its 0.3 s read is still cut; under
-the count that would outlast 0.3 s over the earlier heap (two collections, 0.28 s) it passes, and
-with no fixture one collection of that heap (1.08 s) fails it. The jobs idle wait is not swept; a
-pause only makes it look again.
+the Demo on inside the test, after the freeze, so the Demo is the test's own heap: under three
+forced collections of it in a row (0.31 s, the plugin's 2.5 times count) its 0.3 s read is still
+cut; under the count that would outlast 0.3 s over the earlier heap (two collections, 0.28 s) it
+passes, and with no fixture one collection of that heap (1.08 s) fails it. The jobs idle wait is not
+swept; a pause only makes it look again.
 
 ### 13.4 I69: a session freeze, and what the tests keep alive
 
@@ -1770,26 +1771,27 @@ repository's `addopts`), with a probe that times every collection through `gc.ca
 | Peak memory | 2,208 MB | 2,016 MB | 1,951 MB | 1,915 MB |
 
 The first pair ran from 14:26 UTC on the base, before the release below and the refreeze (the
-fixture then only skipped its unfreeze). The second ran from 17:15 UTC on `ce577bfa`; its run without
-the freeze is the same tree with `pytest_collection_finish` freezing nothing and
+fixture then only skipped its unfreeze). The second ran from 17:15 UTC on `ce577bfa`; its run
+without the freeze is the same tree with `pytest_collection_finish` freezing nothing and
 `test_conftest_heap_freeze.py`, which tests the freeze, taken out (five tests, hence 19,036). The
 session freeze took 1,151,151 objects. With it, full collections come far more often and each is far
-shorter: Python 3.11 starts one when the objects that survived since the last one exceed a quarter of
-those it then held, and frozen objects are not counted, so the quarter is a quarter of a much smaller
-heap. The refreeze ran at the end of the 54 files that froze their earlier heap: 54 full collections
-over the whole heap, 65.6 s in all and 1.89 s at most, in teardown, where no test is timed. At the end
-of the run with the freeze, 1,743,275 objects were frozen; one collection after unfreezing them found
-414,789 unreachable, against 342,398 at the end of the run without it, and 15 descriptors were open
-in both. Between the pairs the release, the I68 fixtures and the machine's load changed, so the pairs
-are not a controlled comparison of each other; within a pair both runs shared the same hours.
+shorter: Python 3.11 starts one when the objects that survived since the last one exceed a quarter
+of those it then held, and frozen objects are not counted, so the quarter is a quarter of a much
+smaller heap. The refreeze ran at the end of the 54 files that froze their earlier heap: 54 full
+collections over the whole heap, 65.6 s in all and 1.89 s at most, in teardown, where no test is
+timed. At the end of the run with the freeze, 1,743,275 objects were frozen; one collection after
+unfreezing them found 414,789 unreachable, against 342,398 at the end of the run without it, and 15
+descriptors were open in both. Between the pairs the release, the I68 fixtures and the machine's
+load changed, so the pairs are not a controlled comparison of each other; within a pair both runs
+shared the same hours.
 
 The one failure of the first pair,
-`test_runbooks_everywhere.py::test_the_demo_seed_attaches_runs_to_the_cases_a_person_works`, compared
-two ISO times as text: a step capped at the plan's now reads `...:55Z` when that now falls on a whole
-second, and as text it sorts after a now in the same second with a fraction (`...:55.008693Z`). It
-failed whenever the check ran within that second, freeze or not; `993be398` compares the instants
-(with a scratch clock on a whole second and the check 8.693 ms later it fails before and passes
-after).
+`test_runbooks_everywhere.py::test_the_demo_seed_attaches_runs_to_the_cases_a_person_works`,
+compared two ISO times as text: a step capped at the plan's now reads `...:55Z` when that now falls
+on a whole second, and as text it sorts after a now in the same second with a fraction
+(`...:55.008693Z`). It failed whenever the check ran within that second, freeze or not; `993be398`
+compares the instants (with a scratch clock on a whole second and the check 8.693 ms later it fails
+before and passes after).
 
 **What else kept the heap growing.** A full collection at the end of each file, over the first 245
 files (8,600 tests) on the base, then with the release below (the figure is the tracked objects
@@ -1832,25 +1834,26 @@ in-memory Elasticsearch fake's `_str_comparable` cache (bounded at 262,144 entri
 methods: 105,000 objects at `test_hunt_audit_before_send.py`, released when the next app reads the
 limiter (102,849 fewer at `test_hunt_chat_words.py`), so one app at a time.
 
-**Setup collection cost.** Over the head pair, the collections that landed in fixture setup took 516.9 s
-without the freeze: 214,325 in all, most of them of the young generations, and 305 full ones, 467.2 s,
-of which 134 forced by `earlier_heap_frozen` (168.5 s, median 1.22 s, longest 2.10 s) and 171
-automatic (298.7 s). With the freeze, 275.6 s: 1,326 full ones, 223.9 s, of which 136 forced (7.8 s
-in all, median 0.00 s, longest 0.60 s, since they walk only what was allocated after the last freeze)
-and 1,190 automatic (216.1 s). On the base pair the forced ones were 113, 275.3 s (median 2.31 s)
-without the freeze and 7.4 s with it. The refreeze adds the 65.6 s above, at the ends of files.
+**Setup collection cost.** Over the head pair, the collections that landed in fixture setup took
+516.9 s without the freeze: 214,325 in all, most of them of the young generations, and 305 full
+ones, 467.2 s, of which 134 forced by `earlier_heap_frozen` (168.5 s, median 1.22 s, longest 2.10 s)
+and 171 automatic (298.7 s). With the freeze, 275.6 s: 1,326 full ones, 223.9 s, of which 136 forced
+(7.8 s in all, median 0.00 s, longest 0.60 s, since they walk only what was allocated after the last
+freeze) and 1,190 automatic (216.1 s). On the base pair the forced ones were 113, 275.3 s (median
+2.31 s) without the freeze and 7.4 s with it. The refreeze adds the 65.6 s above, at the ends of
+files.
 
 **Adoption.** Adopted (`ce577bfa`). On the head the run with the freeze passes, 19,041 passed and
-42 skipped with none failed, and its longest collection falls from 3.52 s to 2.63 s; the collections'
-total falls from 1,031 s to 684 s, full ones of 2 s or more from 69 to 3, and the run from 3,899 s
-to 3,599 s. The figures beyond the longest pause come from two runs beside other agents' work, so
-they are indicative. `earlier_heap_frozen` keeps working with it, as above.
+42 skipped with none failed, and its longest collection falls from 3.52 s to 2.63 s; the
+collections' total falls from 1,031 s to 684 s, full ones of 2 s or more from 69 to 3, and the run
+from 3,899 s to 3,599 s. The figures beyond the longest pause come from two runs beside other
+agents' work, so they are indicative. `earlier_heap_frozen` keeps working with it, as above.
 
-**For a ruling.** The four KV store registries keep every store they ever saw: in the product a store
-lives as long as its app state, so this holds the Demo's store and data after Demo Mode is turned off
-or reset until the process ends (one more for each Demo start). A `WeakKeyDictionary` whose value
-does not hold its key, or a value that holds the store weakly, would let them go. That is product
-code outside this track and is not changed here.
+**For a ruling.** The four KV store registries keep every store they ever saw: in the product a
+store lives as long as its app state, so this holds the Demo's store and data after Demo Mode is
+turned off or reset until the process ends (one more for each Demo start). A `WeakKeyDictionary`
+whose value does not hold its key, or a value that holds the store weakly, would let them go. That
+is product code outside this track and is not changed here.
 
 ### 13.5 Second round
 
@@ -1950,13 +1953,13 @@ and the trace read passed at the base in two runs of two.
 
 **The sweep.** A static pass picked 234 Console test files that press Escape, press outside a layer,
 click inside a layer they found, or read state at once after waiting for something else. Their 733
-such cases (in 190 files) each ran alone under L and under S. A static pass misses some reads, so the
-other 851 Console test files ran whole, once under each model. Then the files ran with files and
+such cases (in 190 files) each ran alone under L and under S. A static pass misses some reads, so
+the other 851 Console test files ran whole, once under each model. Then the files ran with files and
 cases shuffled (`--sequence.shuffle`): the 234 (235 once the placeholder file below was added), then
 the whole suite. Each case that failed ran again alone, and its file alone shuffled with the same
-seed, under the model and without one, to tell order or a missing wait from load or the model: a case
-that failed only in a whole run on a busy machine and passed every rerun is not changed here (below).
-Each run was at the head with the fixes before it:
+seed, under the model and without one, to tell order or a missing wait from load or the model: a
+case that failed only in a whole run on a busy machine and passed every rerun is not changed here
+(below). Each run was at the head with the fixes before it:
 
 | Run | Cases | Failed | Taken as |
 |---|---|---|---|
@@ -1978,8 +1981,8 @@ Each run was at the head with the fixes before it:
 | Whole suite shuffled, no model 7913 | 13,051 | 0 | |
 | Whole suite shuffled, S 8024 | 13,051 | 2 | fixed (`9054e771`) |
 
-The whole runs before the last two used the list of 1,085 files the sweep began with, which the three
-files added after the placeholders file (case-hover.loaded, dashboard-widget-grid.keyboard and
+The whole runs before the last two used the list of 1,085 files the sweep began with, which the
+three files added after the placeholders file (case-hover.loaded, dashboard-widget-grid.keyboard and
 LoadingNumeral.countup) were not in (they ran in shuffled runs of their own, under S and L with
 seeds 3579 and 4680, and without a model over eight seeds or more); the last two use all 1,088
 files. The section adds four files in all: the placeholders file came first and was in the list
@@ -2049,41 +2052,41 @@ and from the later shuffled runs `1d0d59f6` (three cases that left state for the
 Every base above passes in the suite's own runs, which keep file order; the rows marked order fail
 without a model too once the cases are shuffled. What each was:
 
-* The Escape and click cases: the layer draws outside act (a lazy sheet, or a dialog that opens once a
-  read lands), and the press came before it was the top layer. `metrics-explain` was found by the run
-  over the other 851 files: user-event refused the click inside the samples sheet, still at
+* The Escape and click cases: the layer draws outside act (a lazy sheet, or a dialog that opens once
+  a read lands), and the press came before it was the top layer. `metrics-explain` was found by the
+  run over the other 851 files: user-event refused the click inside the samples sheet, still at
   `pointer-events: none`.
 * `TestPanel`: the panel sets its announcement in an effect after the last group draws.
 * `RunbookEditor`: while it loads, the editor already draws a "Runbook" heading beside its "Loading
   the editor" status, so a wait for the page heading could end before the runbook drew. The 20 cases
   that waited for that heading now use one helper that waits for the status to go; one of them
   passes at the base too.
-* `CustomizationSection.orgclobber`: the preferences read starts once `GET /api/auth/me` has answered
-  and applies the account's colour mode when it lands. Under S it landed after the first choice and
-  put System back, so the stored mode read System after Light was chosen. The case now waits for that
-  read before the first choice. A first attempt that waited for the stored mode instead failed at the
-  head too, 5 of 5, and was replaced.
-* `Runbooks.management` and `Roles.descriptions`: the table draws loading rows before the read lands,
-  and the cases read the first table drawn; they now wait until no loading row is left. The roster's
-  fresh install case ("no Modified mark") read nothing before: in a scratch copy where the read does
-  name a modified role, the base copy still passed under S, 3 of 3, and the head copy failed, 3 of 3,
-  as it should (without a model both fail, 2 of 2). `Roles.descriptions` was found by a check of the
-  table reads in files outside the 234, before the run over the 851.
+* `CustomizationSection.orgclobber`: the preferences read starts once `GET /api/auth/me` has
+  answered and applies the account's colour mode when it lands. Under S it landed after the first
+  choice and put System back, so the stored mode read System after Light was chosen. The case now
+  waits for that read before the first choice. A first attempt that waited for the stored mode
+  instead failed at the head too, 5 of 5, and was replaced.
+* `Runbooks.management` and `Roles.descriptions`: the table draws loading rows before the read
+  lands, and the cases read the first table drawn; they now wait until no loading row is left. The
+  roster's fresh install case ("no Modified mark") read nothing before: in a scratch copy where the
+  read does name a modified role, the base copy still passed under S, 3 of 3, and the head copy
+  failed, 3 of 3, as it should (without a model both fail, 2 of 2). `Roles.descriptions` was found
+  by a check of the table reads in files outside the 234, before the run over the 851.
 * `release-updates`: the section heading draws before the observation read.
 * The modified click: jsdom follows a link on a ctrl, shift, meta or middle click (it opens no new
-  tab) on a task of its own, after the case has ended, so with the cases shuffled the next case found
-  the address moved (to `#/sources`, `#/logs` or `#/dashboards` from the case before). The three
-  cases now record on the window that the click was left to the browser and stop the follow there.
-  Without a model, shuffled with seeds 2202, 3, 8, 10, 11 and 12, the base copies failed one to three
-  cases in each seed and the heads none.
+  tab) on a task of its own, after the case has ended, so with the cases shuffled the next case
+  found the address moved (to `#/sources`, `#/logs` or `#/dashboards` from the case before). The
+  three cases now record on the window that the click was left to the browser and stop the follow
+  there. Without a model, shuffled with seeds 2202, 3, 8, 10, 11 and 12, the base copies failed one
+  to three cases in each seed and the heads none.
 * The placeholders: the case relied on being the first in `round13-message` to draw blocks, while
   the lazy blocks kit was still cold. It moves to `round13-message.placeholders.test.tsx`, where the
   kit is cold whatever the order, and `round13-message` loads the kit before its cases (as
   `Tuning.render` loads the rule sheet), so its compact chat case, a one second wait, no longer
-  depends on another case loading the kit first. The base failed in every shuffled run (seeds 3303 to
-  3305 under S, 3303 and 3304 without a model, and 3304 three more times under S), and its compact
-  chat case failed once in four runs at seed 3304; the head file and the new file passed in all
-  eleven shuffled runs.
+  depends on another case loading the kit first. The base failed in every shuffled run (seeds 3303
+  to 3305 under S, 3303 and 3304 without a model, and 3304 three more times under S), and its
+  compact chat case failed once in four runs at seed 3304; the head file and the new file passed in
+  all eleven shuffled runs.
 * `nav.behaviour`: jsdom runs animation frames on one interval, which the first frame requested
   while none waits starts. "Collapses from the edge strip too" toggles the rail under fake timers
   and ends there, so that interval started on the fake clock, and once the real timers returned no
@@ -2154,18 +2157,19 @@ without a model too once the cases are shuffled. What each was:
   did not cause. Each case now starts after a shell that goes away on a confirmed sign-out, which
   forgets the user.
 * The last four rows, found by the whole run under S with seed 6802, each passed alone without a
-  model at the base, 2 of 2. `customization.render`, theme mode, is `CustomizationSection.orgclobber`
-  again: the case waited for "system", which is also the mode before the preferences read lands,
-  and its choice was replaced when the read landed; it now waits for the read. `Cases.askai`, "offers
-  no entity chip for a kind it cannot name", shows every column through the preferences read and
-  read the Entity column's value at once; it now finds the value first, so the check that the
-  command line has no chip reads a column that is drawn. `CaseDetail.files`, "takes a paste inside
-  the dialog once": the close dialog's screenshots are a lazy chunk whose paste listener is attached
-  in an effect after they draw, and the case pasted as soon as they drew; it now opens the dialog
-  inside act, which draws them and runs their effects before it returns (as `Settings.demoSelection`
-  renders, below). `Overview.permissions`, "never takes a quiet window for an empty install": Open
-  cases draws once the second case read lands; the case now waits for it. After the fixes each of
-  the 35 cases of these four files ran alone under S and passed.
+  model at the base, 2 of 2. `customization.render`, theme mode, is
+  `CustomizationSection.orgclobber` again: the case waited for "system", which is also the mode
+  before the preferences read lands, and its choice was replaced when the read landed; it now waits
+  for the read. `Cases.askai`, "offers no entity chip for a kind it cannot name", shows every column
+  through the preferences read and read the Entity column's value at once; it now finds the value
+  first, so the check that the command line has no chip reads a column that is drawn.
+  `CaseDetail.files`, "takes a paste inside the dialog once": the close dialog's screenshots are a
+  lazy chunk whose paste listener is attached in an effect after they draw, and the case pasted as
+  soon as they drew; it now opens the dialog inside act, which draws them and runs their effects
+  before it returns (as `Settings.demoSelection` renders, below). `Overview.permissions`, "never
+  takes a quiet window for an empty install": Open cases draws once the second case read lands; the
+  case now waits for it. After the fixes each of the 35 cases of these four files ran alone under S
+  and passed.
 * `appshell.palette-lazy`, "closes, offers a reload and returns focus when the palette chunk cannot
   load": after the failure the case pressed Ctrl+K once focus came back, to show that the next open
   loads again. The focus comes back on an animation frame, and the shell's Ctrl+K listener, which
@@ -2186,34 +2190,35 @@ rerun, or is the model's own:
   once in file order under S; shuffled with 6606 it passed once under S and once without a model,
   and the two cases alone passed three times under S; shuffled with 1212 it passed under S and
   without a model. Each failed at its one second wait during the run.
-* `HuntsPage.states`, "lead= opens that lead's sheet", and `Tuning.render`, "names each monitored rule
-  as a RuleLink" (S, seed 3303): alone three times under S and once without a model, and their files
-  shuffled with 3303 twice under S, all passed. The `HuntsPage.states` case failed again under S
-  with seeds 6606 and 2468 (twice), and `Tuning.render` with 1212 and 2468, each at a one second
+* `HuntsPage.states`, "lead= opens that lead's sheet", and `Tuning.render`, "names each monitored
+  rule as a RuleLink" (S, seed 3303): alone three times under S and once without a model, and their
+  files shuffled with 3303 twice under S, all passed. The `HuntsPage.states` case failed again under
+  S with seeds 6606 and 2468 (twice), and `Tuning.render` with 1212 and 2468, each at a one second
   wait; their files shuffled with those seeds passed under S and without a model. Each waits for
   what it reads; what costs the time is the model, which runs one task a slice, and the chain from
   the first read to the sheet or dialog is long. Without a model the two cases took 116 to 168 ms;
   under S the `HuntsPage.states` case took 364 and 894 ms alone and 1,017 to 1,234 ms in the whole
   runs, and `Tuning.render` 665 to 1,377 ms in them.
-* `Reports` (two cases) and `Runbooks.trials`, "offers only Open trial" (the alone runs): alone three
-  times under S and three under L, all passed.
+* `Reports` (two cases) and `Runbooks.trials`, "offers only Open trial" (the alone runs): alone
+  three times under S and three under L, all passed.
 * `overview.drilldown.depth`, the sort menu and the statuses (L, seed 2202), and the statuses again
   at the five second limit (S, seed 1212, whose file shuffled with 1212 then passed under S and
   without a model): the sort menu read `pointer-events: none` once. Alone five times under L, the
   file three times under both models at once and three times shuffled with 2202 under L, base and
   head passed, so a `layerReady` added for it was taken out again.
 * `RunbookEditor`, "shows nothing for an older server" (one alone run under each model, load near
-  10): alone five times under S and five under L, three times with 15 to 30 ms slices and three times
-  beside six busy loops, the base passed; it is left as it was.
+  10): alone five times under S and five under L, three times with 15 to 30 ms slices and three
+  times beside six busy loops, the base passed; it is left as it was.
 * `Wizard.round14`, "leaves focus on the next stage's heading when the draft is discarded", under L
   only: when the editor chunk failure case (which calls `vi.resetModules`) runs before it, the next
-  import, with Radix run through Vite as L needs, loads a second copy of Radix whose tooltip finds no
-  provider ("Tooltip must be used within TooltipProvider"). It is the model's artefact: without the
-  model Radix is not reloaded, and the head passes the case in all 8 shuffled runs without one
+  import, with Radix run through Vite as L needs, loads a second copy of Radix whose tooltip finds
+  no provider ("Tooltip must be used within TooltipProvider"). It is the model's artefact: without
+  the model Radix is not reloaded, and the head passes the case in all 8 shuffled runs without one
   (under L it failed in 2 of 4). (The same case and two others also failed without a model, from
   the unmocked editor; that is fixed above.)
 * `chart-resize.round14` under L: the file mocks `react`, and with Radix run through Vite, Radix
-  reads `useEffectEvent` from that mock, which has none, so the file does not load. Also the model's.
+  reads `useEffectEvent` from that mock, which has none, so the file does not load. Also the
+  model's.
 * Under L over the other 851 files: `Settings.health`, "with the grant, the section renders Health"
   (the case whose load envelope section 9 records), the axe cases of `health.a11y` and
   `SummaryPanel`, and `Settings.demoSelection`'s head at the five second limit; alone under L, three
@@ -2238,11 +2243,11 @@ head, alone:
 | Two busy loops, one copy a side, 4 rounds; no loops, 3 rounds | passed | passed |
 
 A run's share of a processor was 0.26 to 0.27 in the first two rounds of four loops (the base failed
-4 of 4, the head passed 3 of 4), 0.14 to 0.17 in the rest of the loaded rounds, and 0.48 to 0.72 with
-two loops. Under load the head never failed at a wait, only at the case's own five second limit: at a
-sixth of a processor the whole Settings page it renders takes longer than that, while the base fails
-first, at its one second wait. The limit is left as it is. The other case of the file passed on both
-sides in every run. No act warning appears in the head's runs.
+4 of 4, the head passed 3 of 4), 0.14 to 0.17 in the rest of the loaded rounds, and 0.48 to 0.72
+with two loops. Under load the head never failed at a wait, only at the case's own five second
+limit: at a sixth of a processor the whole Settings page it renders takes longer than that, while
+the base fails first, at its one second wait. The limit is left as it is. The other case of the file
+passed on both sides in every run. No act warning appears in the head's runs.
 
 **Round two.** The first round's verifier built two models of its own (a load hook on the
 dismissable layer, and React DOM's scheduler replaced by a queue of its own) and found six cases of
@@ -2434,8 +2439,8 @@ log source (Elasticsearch/OpenSearch/Wazuh) is reachable" (fixed in the second r
 `state_store_connected` (`api/routes.py`, `HealthResponse`), and on `/api/setup/status` it pings the
 deployment's own Elasticsearch client, never a saved source. The manifest descriptions of
 `connectors/opensearch.py` ("Poll a read-only OpenSearch index pattern on a durable cursor") and
-`connectors/wazuh.py` ("Read Wazuh alerts from the Wazuh indexer ... on a durable cursor"), which the
-connector catalogue shows beside "Not read by this backend yet", still describe a read; they are
+`connectors/wazuh.py` ("Read Wazuh alerts from the Wazuh indexer ... on a durable cursor"), which
+the connector catalogue shows beside "Not read by this backend yet", still describe a read; they are
 code, outside this track's files.
 
 **Checks.** `check_docs.py` passes (103 public pages). The docs and version files
