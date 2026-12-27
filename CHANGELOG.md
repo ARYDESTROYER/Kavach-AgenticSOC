@@ -235,32 +235,32 @@ joins the cases mapping extension on Elasticsearch.
   answers `422`, never `500`.
 
 - **The source page's saves** (Round 21, integration rulings I19, I20, I30, I31, I34, I41, I47 to
-  I50, I56, I63 to I65, I72, I79, I80, I89, I94, I97, I100; Round 19 behaviour). Straight after a
-  save the page reads the source the save returned, so **Unsaved changes**, the leave guard and the
-  next save read it too, and the Sources list shows the saved source before its reload lands. A
-  Configuration save sends the revision its draft started from, so a change someone else saved
-  meanwhile is refused with the existing alert instead of being overwritten; **Turn on**, **Turn
-  off** and **Make primary** send the revision the page reads, carry their change into an edited
-  draft, and a refusal saves nothing, says so and reloads. The Sources list's **Enabled** switches,
-  **Make primary** from a row and the bulk **Turn on** and **Turn off**, and the setup wizard's
-  **Make primary**, send the revision of each source as the list read it and are refused the same
-  way: nothing is saved for that source, a toast names it ("Someone changed this source after the
-  list loaded, so nothing was saved") and the list reloads, and a bulk action counts those refusals
-  apart from its failures and names one. **Make primary** gives the source it replaces a new
-  revision, so a list or page save built on the reading from before someone else's Make primary is
-  refused too, and no longer makes the old source primary again; the save's answer lists the sources
-  it replaced with their new revisions (an additive `demoted`), so the Sources list takes them at
-  once from its own saves, the source page's and its Add a source flow's, the setup wizard holds
-  **Edit** until its own list read lands, and the viewer's own next save of the replaced source is
-  accepted. A save that sends a revision for a source someone else removed is refused (`409
-  source_changed` with an additive `removed: true`) and never creates it again, and every refusal
-  notice says the source was removed; a save without a revision still creates a source. The list
-  puts each of its own saves into the list, so **Make primary** confirmed after the row's own switch
-  has saved is accepted, even from a dialog opened before. The Add a source flow's **Save mappings**
-  sends the revision its own save returned, so a change someone else saved meanwhile is refused with
-  the flow's alert, which comes into view and takes focus. On the Sources list, the row menu's
-  **Make primary** is held while that row saves, a **Make primary** confirmed while the row's save
-  is in flight waits for it and is built on what it saved, and every save from the list, a bulk
+  I50, I56, I63 to I65, I72, I79, I80, I89, I94, I97, I100, I102; Round 19 behaviour). Straight
+  after a save the page reads the source the save returned, so **Unsaved changes**, the leave guard
+  and the next save read it too, and the Sources list shows the saved source before its reload
+  lands. A Configuration save sends the revision its draft started from, so a change someone else
+  saved meanwhile is refused with the existing alert instead of being overwritten; **Turn on**,
+  **Turn off** and **Make primary** send the revision the page reads, carry their change into an
+  edited draft, and a refusal saves nothing, says so and reloads. The Sources list's **Enabled**
+  switches, **Make primary** from a row and the bulk **Turn on** and **Turn off**, and the setup
+  wizard's **Make primary**, send the revision of each source as the list read it and are refused
+  the same way: nothing is saved for that source, a toast names it ("Someone changed this source
+  after the list loaded, so nothing was saved") and the list reloads, and a bulk action counts those
+  refusals apart from its failures and names one. **Make primary** gives the source it replaces a
+  new revision, so a list or page save built on the reading from before someone else's Make primary
+  is refused too, and no longer makes the old source primary again; the save's answer lists the
+  sources it replaced with their new revisions (an additive `demoted`), so the Sources list takes
+  them at once from its own saves, the source page's and its Add a source flow's, the setup wizard
+  holds **Edit** until its own list read lands, and the viewer's own next save of the replaced
+  source is accepted. A save that sends a revision for a source someone else removed is refused
+  (`409 source_changed` with an additive `removed: true`) and never creates it again, and every
+  refusal notice says the source was removed; a save without a revision still creates a source. The
+  list puts each of its own saves into the list, so **Make primary** confirmed after the row's own
+  switch has saved is accepted, even from a dialog opened before. The Add a source flow's **Save
+  mappings** sends the revision its own save returned, so a change someone else saved meanwhile is
+  refused with the flow's alert, which comes into view and takes focus. On the Sources list, the row
+  menu's **Make primary** is held while that row saves, a **Make primary** confirmed while the row's
+  save is in flight waits for it and is built on what it saved, and every save from the list, a bulk
   action's among them, is built on the row as the viewer's own earlier saves left it, so neither the
   row's own save nor its Make primary is refused as someone else's change. A **Make primary** also
   waits for a save in flight of the primary source it replaces (that source's switch or a bulk
@@ -279,19 +279,20 @@ joins the cases mapping extension on Elasticsearch.
   **Remove** keeps waiting until it settles, and so do the wizard's **Close**, **Apply changes**,
   **Launch Agentic SOC** and the **Try again** of a setup that could not complete, so a second click
   no longer sends a save on the revision the first is replacing and no longer gets the notice that
-  blames someone else. **Make primary** is no longer offered on the Sources list, on a source's page
-  or in the setup wizard for a push receiver stored with ingest mode pull whose connector lists its
-  ingest modes (every built-in one does), which the server never makes primary; a plugin receiver
-  whose manifest lists none still is, and choosing it shows the notice that only a pull source can
-  be the primary source. An applied threshold tuning change to a feed's severity floor, and its
-  rollback, give the source a new revision, so a list or page save built on the reading from before
-  is refused and no longer writes the old floor back. `PUT /api/settings` gives a new revision to
-  each source whose content it changes and keeps the stored one of each source it leaves unchanged,
-  so a later save built on the reading from before a settings change is refused too. The setup
-  wizard's Add a source flow also takes the replaced sources from its save's answer, a safeguard,
-  since it makes a new source primary only when no source is listed. The saved toast names the
-  source by its saved name, and toasts and the tour offer no longer cover the save bar. A parse
-  preview by source id whose draft changes the type reads the draft's type.
+  blames someone else. The wizard's **Make primary** in turn waits while the wizard changes step,
+  completes setup or closes. **Make primary** is no longer offered on the Sources list, on a
+  source's page or in the setup wizard for a push receiver stored with ingest mode pull whose
+  connector lists its ingest modes (every built-in one does), which the server never makes primary;
+  a plugin receiver whose manifest lists none still is, and choosing it shows the notice that only a
+  pull source can be the primary source. An applied threshold tuning change to a feed's severity
+  floor, and its rollback, give the source a new revision, so a list or page save built on the
+  reading from before is refused and no longer writes the old floor back. `PUT /api/settings` gives
+  a new revision to each source whose content it changes and keeps the stored one of each source it
+  leaves unchanged, so a later save built on the reading from before a settings change is refused
+  too. The setup wizard's Add a source flow also takes the replaced sources from its save's answer,
+  a safeguard, since it makes a new source primary only when no source is listed. The saved toast
+  names the source by its saved name, and toasts and the tour offer no longer cover the save bar. A
+  parse preview by source id whose draft changes the type reads the draft's type.
 
 - **Receiver self check and live updates** (Round 21, integration rulings I66 and I67). Test
   connection's self check of a UDP syslog receiver (R4) looks for its own test message once more
