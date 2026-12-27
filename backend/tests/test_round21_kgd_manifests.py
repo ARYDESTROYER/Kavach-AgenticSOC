@@ -106,6 +106,8 @@ def test_unreadable_connectors_say_so():
         assert "basic auth" not in key.help.lower()
     wazuh_url = next(f for f in registry.manifest(SourceType.WAZUH).auth_fields if f.key == "es_url")
     assert "not the Wazuh dashboard" in wazuh_url.help
+    assert registry.manifest(SourceType.OPENSEARCH).docs_url == (
+        "https://docs.opensearch.org/latest/security/access-control/users-roles/")
 
 
 #: What the OpenSearch and Wazuh manifests said before ruling I77: a description that polls or
@@ -136,8 +138,6 @@ def test_unreadable_connector_descriptions_say_what_read_support_says():
         for claim in OLD_READ_CLAIMS:
             for text in texts:
                 assert claim not in text, (source_type.value, claim, text)
-    assert registry.manifest(SourceType.OPENSEARCH).docs_url == (
-        "https://docs.opensearch.org/latest/security/access-control/users-roles/")
 
 
 # --------------------------------------------------------------------------- #
