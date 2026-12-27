@@ -473,7 +473,7 @@ class _SpyStore:
         return list(self.cases[:limit]), self.total
 
 
-async def test_cache_second_call_within_ttl_does_not_hit_the_store() -> None:
+async def test_cache_second_call_within_ttl_does_not_hit_the_store(earlier_heap_frozen) -> None:
     store = _SpyStore([_case("c1", created=_iso(NOW))], total=1)
     a_cases, a_total = await metrics_shared.fetch_case_page(store, 5000)
     b_cases, b_total = await metrics_shared.fetch_case_page(store, 5000)
@@ -540,7 +540,7 @@ async def test_cache_errors_propagate_and_are_never_cached() -> None:
     assert store.calls == 2  # the failure was not cached
 
 
-async def test_cache_collapses_the_endpoint_fanout_to_one_scan(app_state, monkeypatch) -> None:
+async def test_cache_collapses_the_endpoint_fanout_to_one_scan(earlier_heap_frozen, app_state, monkeypatch) -> None:
     """Posture + noise-reduction + auto-close-health + diagnostics/health + trends in
     one refresh burst → the population reads collapse: one read for the 24-hour window
     (the first request) and ONE all-time read that then serves every other window. No

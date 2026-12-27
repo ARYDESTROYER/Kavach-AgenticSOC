@@ -130,7 +130,9 @@ def client():
         yield c
 
 
-def test_a_resolved_case_document_gains_its_number_and_closed_instant(client) -> None:
+def test_a_resolved_case_document_gains_its_number_and_closed_instant(
+    earlier_heap_frozen, client,
+) -> None:
     closed = BASE + timedelta(days=3, hours=4)
     _save(client, _case("c-1", number="CASE-000039", closed=closed))
     _serve(client, [_doc("resolved_case:c-1", "resolved_case")])
@@ -140,7 +142,9 @@ def test_a_resolved_case_document_gains_its_number_and_closed_instant(client) ->
     assert doc["case_closed_at"] == "2026-12-04T13:00:00Z"
 
 
-def test_the_closed_instant_is_the_first_terminal_transition(client) -> None:
+def test_the_closed_instant_is_the_first_terminal_transition(
+    earlier_heap_frozen, client,
+) -> None:
     first = BASE + timedelta(days=1)
     history = [
         StatusHistoryEntry(from_status="open", to_status="investigating", by="a", at=_iso(BASE)),
@@ -155,7 +159,7 @@ def test_the_closed_instant_is_the_first_terminal_transition(client) -> None:
     assert doc["case_closed_at"] == "2026-12-02T09:00:00Z"
 
 
-def test_a_case_without_a_number_has_no_label_but_a_date(client) -> None:
+def test_a_case_without_a_number_has_no_label_but_a_date(earlier_heap_frozen, client) -> None:
     _save(client, _case("c-2", number="", closed=BASE))
     _serve(client, [_doc("resolved_case:c-2", "resolved_case")])
     doc = _by_id(client.get("/api/rag/documents").json())["resolved_case:c-2"]
@@ -163,7 +167,7 @@ def test_a_case_without_a_number_has_no_label_but_a_date(client) -> None:
     assert doc["case_closed_at"] == "2026-12-01T09:00:00Z"
 
 
-def test_other_documents_carry_neither_key(client) -> None:
+def test_other_documents_carry_neither_key(earlier_heap_frozen, client) -> None:
     _save(client, _case("c-1", number="CASE-000001"))
     _serve(client, [
         _doc("resolved_case:c-1", "resolved_case"),
@@ -184,7 +188,9 @@ def test_a_case_that_is_not_in_the_store_reads_none(client) -> None:
     assert doc["case_label"] is None and doc["case_closed_at"] is None
 
 
-def test_only_the_200_most_recently_updated_closed_cases_are_labelled(client) -> None:
+def test_only_the_200_most_recently_updated_closed_cases_are_labelled(
+    earlier_heap_frozen, client,
+) -> None:
     cases = []
     for i in range(250):
         status = CaseStatus.CLOSED if i % 2 else CaseStatus.RESOLVED
@@ -250,7 +256,7 @@ def test_a_case_read_that_raises_labels_nothing(client) -> None:
     assert _by_id(r.json())["resolved_case:c-1"]["case_label"] is None
 
 
-def test_no_cases_read_without_cases_read() -> None:
+def test_no_cases_read_without_cases_read(earlier_heap_frozen) -> None:
     with TestClient(_app(auth=True, denies={"analyst_tier1": {"cases": ["read"]}})) as c:
         c.cookies.clear()
         assert c.post("/api/auth/login",
@@ -289,7 +295,7 @@ def test_no_cases_read_without_cases_read() -> None:
 
 
 @pytest.mark.asyncio
-async def test_row_scope_refuses_one_case() -> None:
+async def test_row_scope_refuses_one_case(earlier_heap_frozen) -> None:
     from app.stores.cases import CaseStore  # noqa: F401 - the real store shape
 
     class Store:
@@ -312,7 +318,7 @@ async def test_row_scope_refuses_one_case() -> None:
     assert await resolve_case_labels(store, {"a", "b"}, visible=broken) == {}
 
 
-def test_row_scope_is_applied_by_the_route(client, monkeypatch) -> None:
+def test_row_scope_is_applied_by_the_route(earlier_heap_frozen, client, monkeypatch) -> None:
     _save(client, _case("c-1", number="CASE-000001"), _case("c-2", number="CASE-000002"))
     _serve(client, [_doc("resolved_case:c-1", "resolved_case"),
                     _doc("resolved_case:c-2", "resolved_case")])
@@ -334,7 +340,7 @@ def test_the_scope_rule_fails_closed(client, monkeypatch) -> None:
     assert doc["case_label"] is None
 
 
-def test_demo_mode_reads_the_demo_case_store(client) -> None:
+def test_demo_mode_reads_the_demo_case_store(earlier_heap_frozen, client) -> None:
     state = _state(client)
     _save(client, _case("real-1", number="CASE-REAL"))
     client.portal.call(state.enable_demo)

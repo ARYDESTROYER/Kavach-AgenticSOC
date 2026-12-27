@@ -95,7 +95,7 @@ async def test_population_retention_ceiling_keeps_the_newest_and_says_so() -> No
     assert pop.store_total == 5 and pop.open_now == 5
 
 
-async def test_population_cache_single_flight_and_covering_reuse() -> None:
+async def test_population_cache_single_flight_and_covering_reuse(earlier_heap_frozen) -> None:
     store = CountingStore()
     for i in range(4):
         await store.save(_case(f"c{i}", hours_ago=i * 10 + 1))

@@ -1069,7 +1069,7 @@ async def test_concurrent_identical_questions_share_one_read(app_state) -> None:
     assert bodies[0]["groups"] == one["groups"]
 
 
-async def test_a_fresh_answer_is_shared_and_expires(app_state, monkeypatch) -> None:
+async def test_a_fresh_answer_is_shared_and_expires(earlier_heap_frozen, app_state, monkeypatch) -> None:
     repo = _CountingRepo(corpus())
     app_state._real_cases = repo  # noqa: SLF001
     first = await _breakdown(app_state, by="severity", window="all")
