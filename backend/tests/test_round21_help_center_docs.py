@@ -1686,6 +1686,20 @@ def test_the_compatibility_page_counts_the_built_in_enrichment_providers() -> No
     assert _names_providers(on_list.group(1), _KEYLESS_ON_NAMES) == [], on_list.group(1)
     assert _names_providers(off_list.group(1), _KEYLESS_OFF_NAMES) == [], off_list.group(1)
 
+    # Ruling I98 (NP-DOCS-V10-1): the bullet sent readers to the Help Center's **Where to find
+    # other keys** "for where to create each key", but that page guides two of the thirteen keys
+    # it names. It names the keys the page guides and sends the reader to each provider's sheet,
+    # which lists the steps every built-in manifest carries.
+    assert "for where to create each key" not in deploy
+    assert "each provider's sheet lists the steps to get its key" in deploy
+    assert all(cls.manifest().setup_steps for cls in BUILTIN_PROVIDERS)
+    guided = re.search(r"\*\*Where to find other keys\*\* for guides to the (.*?) keys\.", deploy)
+    assert guided, deploy
+    keys_page = (DOCS / "administration" / "keys.md").read_text(encoding="utf-8")
+    headings = " ".join(re.findall(r"^## (.+)$", keys_page, re.M))
+    for name in re.split(r", | and ", guided.group(1)):
+        assert name in headings, (name, headings)
+
 
 # --------------------------------------------------------------------------- #
 # Ruling I84: the usage guide counts the feature routers main.py mounts

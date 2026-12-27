@@ -178,9 +178,10 @@ Optional for Mode A:
   `TLSOC_CENSYS_API_ID`/`_SECRET`, `TLSOC_BINARYEDGE_API_KEY`, `TLSOC_IPINFO_TOKEN`,
   `TLSOC_OTX_API_KEY`, `TLSOC_PULSEDIVE_API_KEY`, `TLSOC_SPUR_API_KEY`,
   `TLSOC_XFORCE_API_KEY`/`_PASSWORD`, `TLSOC_URLSCAN_API_KEY`, `TLSOC_HIBP_API_KEY`,
-  `TLSOC_HONEYPOT_ACCESS_KEY`. Toggle each in Settings → Enrichment. See
-  `docs/ENVIRONMENT.md` §2.7 for every key, and the Help Center's **Where to find other
-  keys** for where to create each key. (The agnostic Compose file already forwards every
+  `TLSOC_HONEYPOT_ACCESS_KEY`. Toggle each in Settings → Integrations → Enrichment, where
+  each provider's sheet lists the steps to get its key. See `docs/ENVIRONMENT.md` §2.7 for
+  every key, and the Help Center's **Where to find other keys** for guides to the abuse.ch
+  and GreyNoise keys. (The agnostic Compose file already forwards every
   key named here and the cloud provider keys above; set only the `TLSOC_*` value in
   `.env`.)
 - `TLSOC_EMBEDDING_API_KEY` — embeddings for RAG (falls back to the OpenAI key,
