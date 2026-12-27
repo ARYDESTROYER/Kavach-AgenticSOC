@@ -6309,3 +6309,1415 @@ NP-SRC-P7-V2-1), the four KV store registries let a dropped store go (I73, for N
 NP-DOCS-V4-1 to NP-DOCS-V4-3 are fixed in the pages and the guard (I74 to I76), the docs track's
 leftovers are corrected (I77), and the records follow (I78). Rules stays the only method that can be
 chosen until the G1 question is answered.
+
+## 20. Rulings I71 to I77
+
+SIGNOFF's last table (I71 to I78) rules on what section 19.10 left open. I71 is a ruling on the
+entry bytes and needs no code. I72 to I77 went to three tracks: the Sources list (I72,
+NP-SRC-P7-V2-1), the KV store registries (I73, NP-BTIMING-V1-2) and the documentation (I74 to I76,
+NP-DOCS-V4-1 to NP-DOCS-V4-3, and I77, the docs track's leftovers). I78 is REC's. All three tracks
+started from `e0dcc478`, the sign-off of I71 to I78 and section 19.13, which is also the head of
+`origin/claude/round21`, the branch of pull request 167 into `Testing`. `git fetch origin Testing
+claude/round21` found nothing this branch lacks: `origin/claude/round21` is `e0dcc478` itself, and
+`origin/Testing` is `e8adb96e`, the squash of pull request 166 that this branch merged as `6d9b9f24`
+(section 19.4), so neither was merged again. This section records I71, the tracks, their verifiers,
+the three merges, the comment the kv track left to this step, the regeneration, the gates and lanes
+on the merged head `40ec7e2e`, the entry chunk and what is still open for the records. It ran on
+2026-12-27 from 11:56 UTC.
+
+### 20.1 I71, the 54 entry bytes
+
+Section 19.9 measured the entry at 310,547 B on `48744195`, 54 B more than section 18.9's 310,493 B,
+all of them the src track's I65 wiring in the eager setup wizard (the wizard passes its setter to
+the step and to its own Add flow, with the minifier's renames), and section 19.10 left open whether
+they come from W1's reserve for INT. I71 settles it: the 54 B stand, accepted under W1 as a
+correctness fix, as I51 accepted the wizard's revision line, with their own ENTRY-LEDGER row; no
+package allowance and no reserve is spent. The entry stays 8,439 B inside the 318,986 B budget. None
+of the three tracks below changes the entry (section 20.12). This step adds, at the end of the
+`48744195` ledger row, a note that I71 accepted the 54 B under W1 as a correctness fix, and changes
+nothing else in that row.
+
+### 20.2 The three tracks
+
+| Track | Rulings | Branch, head | Commits, in order |
+|---|---|---|---|
+| src | I72 | `r21/p8-src`, `cb645884` | `a70f902b` I72 (NP-SRC-P7-V2-1), Make primary waits for a save of the primary source in flight; `61b9a8c8` I72, the Sources page and USAGE say Make primary waits for the primary's save; `148a322b` SRC notes, I72; `3c3b0dea` I72 (NP-SRC-P8-W2-1, NP-SRC-P8-V1-1), a bulk action waits right before each save and looks again; `550d212e` I72, the Sources page and USAGE say when a bulk action waits; `cb645884` SRC notes, I72 second round |
+| kv | I73 | `r21/p8-kv`, `bd56ef7f` | `ed812511` I73 (NP-BTIMING-V1-2), the KV store registries let a dropped KV go; `fefab988` FIX AS-BUILT section 16, I73; `bd56ef7f` FIX AS-BUILT section 16, the stale conftest comment named for the merge step (NP-KV-V1-1) |
+| docs | I74 to I77 | `r21/p8-docs`, `a967031f` | `556b8580` I76 (NP-DOCS-V4-3), the read-claim guard catches pull, fetch and supported as read claims; `16f8ff59` I74 and I75, the health pages say `store_type` names the state store and setup status reads true without a key; `c8f05e7d` I77, `SECURITY.md` counts the 38 registered enrichment providers, held by the registry guard; `13641967` I77, the OpenSearch and Wazuh manifests say what `read_support` says; `b0b75f89` FIX AS-BUILT section 17, I74 to I77; `89d89a35` NP-DOCS-V5-1, the OpenSearch `docs_url` pin goes back to its own test; `39130a23` NP-DOCS-V5-2, RUNBOOK: an unreachable state store fails its probe and never falls back to memory; `4e92793b` NP-DOCS-V5-3, the read-claim guard reads the other forms of pull, never fetched, and a denial per clause; `a967031f` FIX AS-BUILT section 17, the second round |
+
+* **src.** On the Sources list (`pages/Sources.tsx`) `upsert` keeps a second record beside
+  `inFlight`, `primaryInFlight`, the saves in flight whose body leaves their source primary (a save
+  of the primary source, or another Make primary). `setPrimary` waits for the row's own save in
+  flight (I56) and for every save in that record, each awaited directly, until none is left, and
+  builds its body on what they returned, so a demoted source's record chains from the revision the
+  primary's save stored. A save it waited for that fails settles on the row's last known source:
+  Make primary is still sent, and the failed save keeps its own notice. The wait is narrower than
+  the ruling's words, "every save of the list still in flight": a literal wait for every save was
+  tried and fails three NP-SRC-P7-V1-1 cases, because Make primary would be held behind a bulk save
+  of an unrelated row that is not primary, which changes the list's behaviour the ruling keeps
+  ("Nothing else on the list changes"); both verifiers confirmed that no save outside the waited set
+  can refuse Make primary or be refused by it, since the server's demotion changes primary sources
+  only. In the second round `bulkSetEnabled` waits right before each save, after a syslog source's
+  port check, and looks at the list's saves in flight again until none is left (NP-SRC-P8-W2-1,
+  which the second worker found, and the one real form of NP-SRC-P8-V1-1, Make primary on the same
+  row). The test file's server keeps the route's receiver rule, its `holdNextSave` can fail the save
+  it holds, and a syslog port check can be held. `docs/sources/index.md` and `docs/USAGE.md` say
+  when Make primary and a bulk action wait. The record is `SRC/AS-BUILT.md`, "I72" and its second
+  round.
+* **kv.** Each of the four registries in `backend/app/stores/` (`chat_feedback`, `chat_starters`,
+  `hunts` and `source_tests`) is a dict keyed by the KV's id holding a weak reference to the KV and
+  one to its store. The KV holds its store in an attribute of its own (`_own_chat_feedback_store`
+  and the like), so the KV and its store are one cycle the collector frees together; a
+  `weakref.finalize` on the KV removes only the entry it registered, and a lookup returns the stored
+  store only when the entry still names this KV. A KV with no attributes of its own falls back to
+  the registry holding the store, as before I73; no product KV is like that. The ruling's pattern as
+  written, with the store as the registry value, cannot let a KV go (the dropped-KV test fails for
+  all four registries with it), and `engine/source_posture.py`, which the ruling names, has no
+  `weakref.finalize`; the record says both. The new file `backend/tests/test_kv_store_registries.py`
+  holds four tests per registry. The conftest fixture that clears the registries stays; its comment,
+  which still described the registries before I73 (NP-KV-V1-1), was left to the merge step (section
+  20.7). The record is `FIX/AS-BUILT.md` section 16.
+* **docs.** No product behaviour changes; the product code changed is manifest text.
+  TROUBLESHOOTING's A1, A3 and section C note and USAGE's health note say that `GET /api/health`'s
+  `store_type` names the state store (`PostgresStateStore` or `SQLiteStateStore` on the SQL
+  backends, else the class of the Elasticsearch state client) (I74). The RUNBOOK row, the
+  TROUBLESHOOTING note and the USAGE setup status comment say that `GET /api/setup/status`'s
+  `es_connected` answers true with no Elasticsearch key, from the in-memory stand-in, and point to
+  `es_connection_role`, `es_required_for_state` and Test connection (I75). The read-claim guard in
+  `test_round21_help_center_docs.py` reads pull, fetch and supported as read claims, and the
+  verifier's six sentences join its shape test (I76). `SECURITY.md` counts the 38 registered
+  enrichment providers and names the six keyless ones on by default, held by the I54 registry guard,
+  and the OpenSearch and Wazuh manifest descriptions in `connectors/opensearch.py` and
+  `connectors/wazuh.py` say the connectors are registered and not read by this backend yet, as their
+  `read_support` says, with `test_round21_kgd_manifests.py` and the Console's
+  `ConnectorPicker.keyboard` fixture following (I77). The second round put the OpenSearch `docs_url`
+  pin back in its own test (NP-DOCS-V5-1), made the RUNBOOK's State store unreachable row say the
+  store fails its probe and nothing falls back (NP-DOCS-V5-2), widened the guard with more forms of
+  pull, "never fetched" and a denial read per clause (NP-DOCS-V5-3) and rewrapped one AS-BUILT line
+  (NP-DOCS-V5-4). The record is `FIX/AS-BUILT.md` section 17.
+
+### 20.3 The verifiers' verdicts
+
+The workflow record handed to this step holds, for each track, the first and the final verifier's
+verdicts (each item's reasoning, the new problems with their evidence and proposed fix, the tests
+run and the verifier's Journal entry), and then the track summary (each worker's second and first
+rounds: head, commits, what changed per item, tests, what was left undone and the Journal entry).
+The verifier record arrived whole, for all three tracks. The track summary holds the src and kv
+workers' two rounds in full; it stops inside the docs worker's second round, in its tests, after
+"Backend tests use the shared venv with the proxy and AWS variables unset." and the first characters
+of the next line, "Docs, v". So the rest of that round's tests, what it left undone and its Journal
+entry, and the docs worker's whole first round, did not arrive; the docs track's commits are read
+from git (section 20.2), and both of its rounds are in `FIX/AS-BUILT.md` section 17. Everything that
+arrived is copied below in plain prose, with the verifiers' and workers' scratch locations, worktree
+paths and local port numbers left out; the Journal entries are in section 20.5.
+
+**Sources list, first verifier** (`r21/p8-src`, base `e0dcc478`, head `148a322b`, commits
+`a70f902b`, `61b9a8c8` and `148a322b`): I72 **fixed**; one new minor problem, NP-SRC-P8-V1-1.
+
+* **I72.** Make primary now waits for every save in flight whose body keeps a source primary, as
+  well as the row's own save. In the browser, against the verifier's own seeded Demo with Demo Mode
+  off (three pull sources and one webhook source), the bulk Turn off of Prod ES was held. With the
+  base `Sources.tsx`, Make primary was sent at once and the held save went out on Prod ES's old
+  revision with `is_primary` true; it got 409, the notice blamed someone else, and Prod ES stayed
+  on. At the head only one save left while the first was held. Make primary followed on Quiet ES's
+  own revision, both answered 200, the toasts read "1 source turned off" and "Quiet ES is now the
+  primary source", and the list showed Quiet ES primary and Prod ES off and not primary. The switch
+  case behaved the same way. When the held save failed (500), Make primary still went out, and the
+  failure kept its own toast. A real change made elsewhere got the true refusal. A second Make
+  primary waited its turn. The webhook bulk was not held up. Tests: 4 of the new cases fail on the
+  base file and pass at the head; 3 also fail on outcome. Two mutations are caught: an unsettled
+  failure and `Promise.all`. The work is narrower than the ruling's words: a literal wait for every
+  save fails 3 NP-SRC-P7-V1-1 cases. The verifier confirmed that no other save can refuse Make
+  primary or be refused by it, since the server only demotes primaries, and asked the integrator to
+  record this as built.
+* **NP-SRC-P8-V1-1** (minor, `SRC/AS-BUILT.md`). The I72 note's second "Left as they are" item was
+  not a real residual. It described a window of a bulk Turn on, the syslog port check, in which a
+  Make primary on another row is not held; no save can be refused in that window. Evidence: the
+  window exists only for syslog rows (`portConflict` returns early for other types). A syslog row
+  can never be primary: the server stores `is_primary` only for pull sources that are not receivers
+  (`backend/app/api/routes.py` line 1259), and the list offers Make primary only where
+  `canBePrimary` allows (`Sources.tsx` line 801). A Make primary on another row R changes only R's
+  revision and the primary's; neither is the syslog row whose body was built before the window, and
+  `bulkSetEnabled` waits for every save in flight before each later row, so it waits for R's Make
+  primary. If REC copied the item into ROADMAP section M as an unticked line, it would record a
+  backlog item that cannot happen. Proposed fix: drop that sentence from the note's "Left as they
+  are" bullet, or reword it to say the window cannot refuse a save (a syslog source is never
+  primary), so REC does not carry it into ROADMAP section M.
+* **Tests run.** In the worktree at `148a322b`, each in-place revert restored with `git checkout`,
+  `git status` clean at the end. Console: `Sources.source-revisions.round21` 19 of 19 at the head,
+  run four times; the same file with the base `Sources.tsx`, 4 failed and 15 passed, all four on
+  "expected length 1 but got 2"; a scratch copy of the five I72 cases without the ordering
+  assertion, with the base file, failed cases 1 to 3 on outcome ("1 source turned off", "Prod ES
+  turned off" and "2 sources turned off" never shown) and passed cases 4 and 5, and with the head
+  all 5 passed (the copy was removed); the literal wait-for-every-save variant, 3 failed (the
+  NP-SRC-P7-V1-1 cases) and 16 passed; the `Promise.all` mutation, 2 failed (the V1-1 "next row"
+  case and the new bulk-next-row case); the mutation where a failed waited-for save never settles, 1
+  failed (case 4); the track suites (`Sources*`, `Wizard*`, `src/soc/sources/**`, 39 files), 450
+  passed with no act warnings or stderr; `tsc --noEmit` clean and eslint `--max-warnings 0` on the 2
+  changed files clean. Entry bytes, stamped (`TLSOC_VERSION=0.2.2`, `TLSOC_RELEASE_CHANNEL=testing`,
+  a 40-character SHA, an ISO date, the same stamp both times): 310,547 B at base and at the head,
+  286 chunks and 4 module preloads both times; the Sources chunk 32,054 B at base and 32,215 B at
+  the head; `bundle-first-paint` with `REQUIRE_DIST_BUILD=1`, 43 of 43; `webui/dist` removed.
+  Browser, on the verifier's own seeded Demo with Demo Mode turned off, sources created through the
+  API (Prod ES, the primary pull source, Lake ES, Quiet ES and an Edge webhook), Playwright holding
+  the first `POST /api/sources`. At the head: the bulk, 1 save while held, then 200 and 200, no
+  warning; the switch, the same; the switch with the held save failing, Make primary still sent and
+  "Could not update the source" shown; the bulk with the held save failing, Make primary still sent
+  and "0 updated, 1 failed" shown; a bulk of Prod ES and Quiet ES, 3 saves, all 200, the third built
+  on Make primary's revision; the webhook bulk, Make primary not held, as before; the row's own bulk
+  save failing, Make primary built on the listed revision, 200; two Make primaries, queued in order,
+  Lake ES primary at the end; the held save refused for a real change elsewhere, the true refusal
+  shown and Make primary still 200. With the base file the bulk and switch cases each sent 2 saves
+  while held; the held save got 409 with the blaming notices, and Prod ES stayed on. Backend (no
+  backend change; proxy and AWS variables unset): the 12 test files that read `sources/index.md` or
+  `USAGE.md`, 486 passed; `test_app_knowledge*` (3 files), 228 passed; ruff `E9,F63,F7,F82` clean.
+  Docs and hygiene: `check_docs` 103 pages; `build_app_knowledge --check` stale only for
+  `sources/index#the-sources-page:4` (changed), as expected and not regenerated; the dash check over
+  the diff and the 3 commit messages empty; the spine diff against `dfbcd6bf` empty; no added
+  Markdown line over 100 characters; the Claude identity and both trailers on all 3 commits; no
+  retired word, local address, path or model identifier in the added lines. The Demo was stopped by
+  its process group, and the venv symlink, `.docs-venv`, `webui/public/docs`, the ruff caches and
+  `__pycache__` were removed; the worktree was left clean.
+
+**Sources list, final verifier** (head `cb645884`, the round-two commits `3c3b0dea`, `550d212e` and
+`cb645884`): I72 **fixed**; one new minor problem, NP-SRC-P8-V2-1.
+
+* **I72.** The verifier reviewed `e0dcc478..cb645884` in full. `setPrimary` now waits for the row's
+  own save and for every save that leaves a source primary, then sends on what they returned;
+  `bulkSetEnabled`'s wait now sits after the syslog port check and loops until no save of the list
+  is in flight. In the browser, on its own seeded Demo with Demo Mode off, three Elasticsearch pull
+  sources and a webhook receiver, the first `POST /api/sources` held. With the base file the bulk
+  and switch cases each sent 2 saves while held; the held Prod ES save got 409 ("0 turned off, 1
+  not. Prod ES changed..." and "Prod ES was not turned off. Someone changed..."), and Prod ES stayed
+  on. At the head: one save while held, then Prod ES (`is_primary` true, old revision) 200 and Quiet
+  ES 200 with Prod ES demoted; success toasts only; at the end Quiet ES primary, and Prod ES off and
+  not primary. With the held save failing (switch, bulk), Make primary still went out (200) and the
+  failure kept its own notice ("Could not update the source", "0 updated, 1 failed"). NP-SRC-P8-W2-1
+  on the round-one file: 200, 200, then a 409 (in the row case on the old revision; in the demoted
+  case with `is_primary` true); 200 at the head. The same-row syslog case: Make primary 409 on round
+  one, 200 at the head. The Lake ES then Prod ES bulk was unchanged. The round21 file: 23 passed at
+  the head (three shuffles, once under CPU load); with the base 7 failed, with `148a322b` 3 failed.
+  Mutations: one `Promise.all` after the port check fails the 2 W2-1 cases; the loop before the
+  check fails the same-row case; a wait for the row's own save only fails 6. Entry 310,547 B at base
+  and at the head.
+* **NP-SRC-P8-V2-1** (minor, `webui/src/soc/pages/Sources.tsx`). The list keeps one `busyId` for
+  every row, so a finishing row action clears the busy flag another row set. In the I72 switch case,
+  Make primary is now always sent just as the primary's switch save lands. The switch's `finally`
+  then sets `busyId` to null after its reload, which turns the switch and the Make primary item of
+  the row being made primary back on while that row's Make primary is still saving. Turning that
+  switch sends a save built on the old revision; if the Make primary lands second, it is refused
+  with the notice that blames someone else, and the old primary stays primary but off. Evidence: a
+  scratch Vitest case, a copy of the round21 file plus one case, deleted afterwards. Prod ES's
+  switch save held, Make primary on Quiet ES confirmed with its save also held, the switch save
+  released and the list reloads landed. At the head the Quiet ES switch read `disabled=false` while
+  its Make primary was held; clicking it sent es-3 `enabled:false`, `is_primary:false` on the list's
+  revision; releasing the Make primary gave the error "Quiet ES was not made the primary source.
+  Someone changed this source after the list loaded, so nothing was saved...", and the store kept
+  Prod ES `primary:true`, `enabled:false`. With `e0dcc478`'s `Sources.tsx` the same steps give the
+  same outcome, because there too the Make primary save was the slower one, so the cause, one shared
+  `busyId`, predates I72. What I72 changes is that, in the switch case, the Make primary save now
+  always outlives the switch's reload, so this window opens every time and no longer depends on
+  timing. In the same way, Prod ES's switch is turned back on while its own save is held, because
+  Make primary set `busyId` to Quiet ES. Proposed fix: keep the busy rows in a Set, or clear only
+  the id each action set (`setBusyId(cur => cur === id ? null : cur)`), so one action's `finally`
+  cannot turn back on another row that is still saving, with a case: the primary's switch save held,
+  Make primary confirmed on another row, the switch save lands, and that row's switch stays disabled
+  until its Make primary settles.
+* **Tests run.** Console, in the worktree at `cb645884`: `Sources.source-revisions.round21` 23
+  passed at the head, plus 23 passed with shuffle seeds 11, 222 and 3333, and 23 passed under three
+  CPU busy loops; with `e0dcc478`'s `Sources.tsx` 7 failed and 16 passed; with `148a322b`'s 3 failed
+  and 20 passed (the two W2-1 cases and the same-row syslog case); the mutation with one
+  `Promise.all` after the port check, 2 failed (the W2-1 cases); the loop moved before the port
+  check, 1 failed (the same-row syslog case); `setPrimary` waiting only for its own row, 6 failed;
+  the track suites (pages `Sources*`, `Wizard*` and `src/soc/sources`), 39 files, 454 passed with no
+  act warnings; `tsc --noEmit` clean and eslint `--max-warnings 0` on both changed files clean.
+  Entry, stamped as CI builds it (0.2.2, `testing`, a 40-character SHA, an ISO date, the same stamp
+  both times): 310,547 B with the `e0dcc478` `Sources.tsx` and at the head, 286 chunks and 4
+  preloads each time; the Sources chunk from 32,054 B to 32,286 B; `bundle-first-paint` 43 of 43
+  with `REQUIRE_DIST_BUILD=1`; `dist` removed. Browser, on its own seeded Demo with Demo Mode off
+  and four sources created through the API, each scenario with the `e0dcc478` file, the `148a322b`
+  file (the W2-1, same-row and bulk cases) and the head: the bulk, the switch, the bulk with the
+  webhook, Lake ES then Prod ES; the switch plus a bulk on the row, the switch plus a bulk on the
+  demoted source, the switch plus a bulk on the webhook; the switch failing, the bulk failing; the
+  same-row syslog case, by holding the draft module's load and the Make primary save. A scratch
+  Vitest case for the busy flag at the head and on the base. Backend, proxy and AWS variables unset:
+  the 12 files that read `USAGE.md` or the sources pages, 486 passed; ruff `E9,F63,F7,F82` clean.
+  Docs and hygiene: `check_docs` 103 pages; `build_app_knowledge --check` stale only for
+  `sources/index#the-sources-page:4`, expected from the page edit and left to the merge step; the
+  spine diff against `dfbcd6bf` empty; the dash check over the diff and the commit messages empty;
+  no added Markdown line over 100 characters; no local address or the retired word; identity and
+  trailers correct on all six commits. The worktree was left clean and the Demo stopped by its
+  process group.
+
+**KV store registries, first verifier** (`r21/p8-kv`, base `e0dcc478`, head `fefab988`, commits
+`ed812511` and `fefab988`): I73 **fixed**; one new minor problem, NP-KV-V1-1.
+
+* **I73.** The verifier read the full diff `e0dcc478..fefab988`. Each of the four registries is now
+  keyed by `id(kv)`; each entry holds a weak reference to the KV and a weak reference to its store,
+  a `weakref.finalize` on the KV removes only the entry it registered, and a lookup checks that the
+  entry names this KV. The KV keeps its store in an attribute of its own (KV and store form one
+  cycle), which is what lets the KV go. The ruling's pattern as written cannot: in a scratch copy
+  with the store as the registry value, the dropped-KV test failed 4 of 4. The new file: 16 passed
+  at the head; on the base 12 failed and 4 passed (the 4 same-store tests): 4 failed because the KV
+  was still alive, and 8 raised `TypeError` on the id lookups. Every mutation made in scratch copies
+  was caught, 4 failed each: the lookup guard removed, the `_forget` guard removed, the store
+  attribute removed, the finalize removed. The verifier's own probe against the real stores: a
+  dropped `EsKVStore` and `SqlKVStore` were collected at the head with all four registries empty,
+  and on the base all stayed alive and the registries grew; three whole AppStates, each with Demo on
+  then off, were collected at the head with their KVs and DemoStacks, while on the base their KVs
+  stayed, six entries per registry; Demo on, off and reset, the Demo KVs went at the head and on the
+  base stayed, held by all four; id reuse, 153 to 199 of 200 reuses per registry, 0 wrong stores. A
+  real AppState is also held by the global source read limiter until a newer state is set up; that
+  is outside I73 and bounded to one. Thread and async behaviour reads as before: still synchronous,
+  no await, the same last-writer race. 114 related files: 4,051 passed, 9 skipped.
+* **NP-KV-V1-1** (minor, `backend/tests/conftest.py`). The comment above `_KV_STORE_REGISTRIES`
+  (lines 262 to 264) now says something false: it still says each registry maps a store weakly to a
+  value that holds that store, so an entry never goes and every app's KV lives for the rest of the
+  run, which describes the code before I73. Evidence: after `fefab988` each registry is a dict keyed
+  by `id(kv)` holding only weak references, with a finalize that removes the entry; the verifier's
+  probe shows dropped KVs leave all four registries at the head (sizes 0 after `gc.collect()`). The
+  track brief kept `conftest.py` out of scope, and the worker flagged the stale comment. Proposed
+  fix: in the merge or records step, reword only the comment (the registries now let a dropped KV
+  go, I73, and the per-file clear only resets them between files), leaving the fixture's code
+  unchanged.
+* **Tests run.** All backend, with the shared interpreter and the proxy and AWS variables unset. The
+  new file `tests/test_kv_store_registries.py`: at the head 16 passed, also with the repository's
+  own addopts, each test function alone (4 passed each) and in reverse function order; on the base
+  (a scratch copy of `e0dcc478` with the new file) 12 failed and 4 passed, 4 assertion failures that
+  the KV is gone and 8 `TypeError` ("cannot create weak reference to 'int' object"). Mutations in
+  scratch copies of the head, 4 failed each: the lookup guard removed (the new-KV-on-a-dead-id test
+  fails); the `_forget` guard removed (the finalizer test fails); the store attribute removed (the
+  same-live-KV test fails); the store kept as the registry value, the ruling as written (the
+  dropped-KV test fails); the finalize removed (the dropped-KV test fails). Its own probes on base
+  and head copies: a plain KV drop, `EsKVStore` and `SqlKVStore` over SQLite, collected at the head
+  and alive on the base; a whole AppState with Demo on and off, three times, the state, KV,
+  DemoStack and Demo KV collected at the head and the KVs alive on the base; Demo on and off, and
+  with a reset, the Demo KVs collected at the head and alive on the base, held by all four
+  registries; id reuse, 153 to 199 of 200 reuses per registry, 0 wrong stores; the Demo KV collected
+  right after Demo off, 0 of 4 still alive at the head. Wider runs and checks: 114 test files at the
+  head, 4,051 passed, 9 skipped, 0 failed (every file that imports or calls the four stores or their
+  accessors, uses `hunt_run_support`, or turns Demo off or resets it, plus `test_source_key_posture`
+  and `test_conftest_heap_freeze`); the ruff fatal set over `backend/app`, `backend/tests`, the
+  updater and scripts clean; a full ruff run on the changed files, 22 findings, all on lines that
+  predate the change, and the new test file clean; the spine diff against `dfbcd6bf` empty; the dash
+  check on the diff and the commit messages clean; AS-BUILT prose lines within 100 characters; no
+  Console change, so the entry bytes are unchanged; `git status` clean and the scratch copies
+  removed.
+
+**KV store registries, final verifier** (head `bd56ef7f`, the round-two commit `bd56ef7f`): I73
+**fixed**; no new problem.
+
+* **I73.** The diff `e0dcc478..bd56ef7f` holds only the four `_STORES` registries and `*_store_for`,
+  the new test file and FIX AS-BUILT section 16. Each registry is now `{id(kv): (a weak reference to
+  the KV, a weak reference to its store)}`. A `weakref.finalize` on the KV removes only the entry it
+  registered, and a lookup checks the entry still names this KV. The KV keeps its store in an
+  attribute, so KV and store form one cycle the collector frees. This differs from the ruling's
+  literal pattern (the store as a strong value), but that pattern cannot work: with it in place the
+  dropped-KV test fails 4 of 4, because the KV stays alive. The ruling's claim that
+  `source_posture.py` uses a finalize is wrong; the record says so. The new tests: 16 passed in 3 of
+  3 runs at the head, also with the repository's addopts; on the base 12 failed and 4 passed (4 KV
+  still alive, 8 `TypeError`). Each mechanism is pinned by its own 4 failures when removed alone:
+  the lookup guard, the finalize guard, the finalize call, the KV attribute, the strong value; the
+  tests are not hollow. Its own probes on real stores: a SQLite and an ES KV go at the head and stay
+  on the base; a whole AppState goes at the head once a second AppState takes the process-wide read
+  limiter, while on the base its KV stays, held by the registries; Demo off three times and reset
+  three times, all Demo KVs collected within 0.8 s at the head with the registries empty, while the
+  base kept 3 of 3, with entries 3, 3, 3, 3 and 3, 3, 4, 4; natural id reuse, 250 to 294 of 300 per
+  registry, never crossed; with finalizers detached to force stale entries, 43 reuses, and the guard
+  held every time; a thread race, an existing race that gives a few extra stores in 300 trials at 8
+  threads, on base and head alike; no await between lookup and insert, so async safety is unchanged.
+  The callers: 151 files, 5,951 passed.
+* **Tests run.** All with the shared interpreter and the proxy and AWS variables unset.
+  `tests/test_kv_store_registries.py` at the head: 16 passed, 3 runs out of 3 (`-o addopts=""`), and
+  with the repository addopts 16 passed, exit 0. The base `e0dcc478` (a scratch archive with the new
+  test file added): 12 failed, 4 passed (4 `AssertionError` on the KV still alive, 8 `TypeError`).
+  Mutations in a scratch copy of the head, each restored afterwards: the lookup guard removed, 4
+  failed; the finalize guard removed, 4 failed; the finalize call removed, 4 failed; the KV
+  attribute removed, 4 failed; the registry holding the store strongly (the literal ruling), 4
+  failed. Its own probes against real stores and AppState, head against base: a SQLite KV and an ES
+  KV dropped; a whole AppState dropped; the seeded Demo off three times and reset three times, with
+  holder chains; natural id reuse, 300 per registry; forced stale entries with finalizers detached,
+  60 per registry; 8-thread contention, 300 trials per registry. Every test file that uses these
+  stores (151 files: a grep for the four modules, the `*_store_for` functions, the store classes and
+  the state accessors, plus the Demo on, off and reset files, `test_demo*`, `test_hunt*`,
+  `test_source_test*`, `test_source_insights*`, `test_chat_starter*`, `test_chat_feedback*`, the
+  `hunt_run_support` users, `test_source_key_posture` and `test_conftest_heap_freeze`), in two
+  shards: 2,478 passed and 2 skipped, and 3,473 passed and 8 skipped, so 5,951 passed, 10 skipped, 0
+  failed. The ruff fatal set over `backend/app`, `backend/tests`, `updater/agentic_soc_updater` and
+  `scripts`: all checks passed. The spine diff against `dfbcd6bf` empty; the dash check over the
+  diff and the three commit messages 0; no file outside scope, no webui change (entry bytes
+  unchanged), and commit identity and trailers correct. `git status` clean at `bd56ef7f` and the
+  scratch tree copies removed.
+
+**Documentation, first verifier** (`r21/p8-docs`, base `e0dcc478`, head `b0b75f89`, commits
+`556b8580`, `16f8ff59`, `c8f05e7d`, `13641967` and `b0b75f89`): I74 **fixed**, I75 **fixed**, I76
+**fixed**, I77 **fixed**; four new minor problems, NP-DOCS-V5-1 to NP-DOCS-V5-4.
+
+* **I74.** The verifier read the code: `_state_store_probe` answers `PostgresStateStore` or
+  `SQLiteStateStore` on the SQL backends (the name is fixed even when the probe fails), otherwise
+  `type(state.es).__name__`. `_build_es_client` builds `RealESClient` only with `es_store_enabled`
+  and a key, else `InMemoryESClient`. `Secrets.state_backend` defaults to `elasticsearch`. Nothing
+  swaps `state.es` when a cluster cannot be reached: `_bootstrap_state_backend` only logs. So every
+  new sentence holds: A1, A3, the section C note, the USAGE note, and the TROUBLESHOOTING note and
+  RUNBOOK row with "the default when STATE_BACKEND is not set". Section C's How to confirm
+  (`store_type:RealESClient`) matches. On its own backend (a copy of the head, seeded Demo, no
+  `STATE_BACKEND`, no key) `/api/health` read `store_type` `InMemoryESClient`, `es_connected` true
+  and `state_backend` `elasticsearch`, as the pages now say. Fail before: in a scratch copy it put
+  back each old hunk on its own; TROUBLESHOOTING A1, A3 and the section C note, and the USAGE health
+  note, each fail `test_every_health_page_says_store_type_names_the_state_store`, and all pass when
+  restored. A grep of every `.md` outside the research folder finds no remaining "log-surface" or
+  "never names STATE_BACKEND" wording; `DEPLOY.md` and the install pages already agree. Left:
+  `docs/RUNBOOK.md` section 6 still says an unreachable state store is "degraded to in-memory"
+  (NP-DOCS-V5-2).
+* **I75.** `setup_status` reads `es_connected` from `state.es.ping()`, and `InMemoryESClient.ping`
+  returns True. The same response carries `es_required_for_state` (`state_backend == elasticsearch`)
+  and `es_connection_role` (`owned_state_and_log_source` or `log_source_only`). The field names and
+  values in the RUNBOOK row, the TROUBLESHOOTING note and the USAGE comment are correct, no API
+  field changed, and the clause is true. On its seeded Demo with no key, `/api/setup/status`
+  answered `es_connected` true, `es_connection_role` `owned_state_and_log_source` and
+  `es_required_for_state` true. Fail before: with each of the three old texts restored on its own,
+  `test_the_health_pages_say_setup_status_reads_true_without_a_key` fails, and it passes when
+  restored. The test also builds a keyless SQLite AppState and checks the stand-in and the three
+  fields, so it is not only a text pin.
+* **I76.** The new `_READ_VERB` catches pulls, pulled and pulling, pull after we, it, they, can or
+  will, pull from, fetch in its forms outside backticks and not after a or the, and supported
+  outside backticks and not after not, not yet, never or longer. Fail before: the old guard passes
+  all ten new shape claims, the verifier's six included, both in the verifier's probe and when it
+  swapped the old `_READ_VERB` and `_NOT_READ` back into the head test; the shape test then fails at
+  "Agentic SOC pulls alerts from OpenSearch and the Wazuh indexer." The verifier's two true
+  sentences pass. The scan covers 99 pages and flags 0, which the verifier confirmed by importing
+  the guard itself, so nothing was excluded. Its own sentences: 23 of 30 false claims flagged. It
+  misses "Connect OpenSearch to pull its alerts.", "Connect OpenSearch and pull its alerts.", "You
+  pull alerts from OpenSearch." and "Analysts pull OpenSearch alerts into cases.". It also passes
+  "OpenSearch is supported, unlike Splunk which is not supported.", because the denial check reads
+  the whole sentence. Two true sentences are flagged: "OpenSearch sources are never fetched." and
+  "Only Elasticsearch is supported; OpenSearch and the Wazuh indexer are registered.". These are
+  heuristic edges beyond what the ruling named (NP-DOCS-V5-3); the ruling's verbs and sentences are
+  all covered.
+* **I77.** The verifier's registry count: `BUILTIN_PROVIDERS` holds 38 classes with 38 unique names
+  in 36 provider files; 10 are keyless, 6 on by default (`shodan_internetdb`, `ipinfo`, `rdap`,
+  `circl_hashlookup`, `dshield`, `onionoo`) and 4 off (`spamhaus`, `cymru_mhr`, `robtex`, `crt_sh`).
+  `SECURITY.md` now says 38 in the diagram and in the egress paragraph and names the six. The
+  diagram's content rows 61 to 64 all measure 89 characters; the 88-character border rows were
+  already short (they predate the track). With either SECURITY hunk restored, the extended I54 guard
+  fails. Manifests: each restored OpenSearch hunk (description, index pattern help, time field help)
+  and the Wazuh description fail
+  `test_unreadable_connector_descriptions_say_what_read_support_says`. `read_support`, the
+  capabilities and the fields are unchanged. No backend test, generated type or knowledge input pins
+  the old text. A grep finds the old phrases only in `elastic.py` and `base.py`, which are true for
+  Elasticsearch. The Console test fixture follows the new wording; Vitest passes 2,094 of 2,094 in
+  198 files. In the browser, on its own seeded Demo, Browse connectors: the OpenSearch and Wazuh
+  cards show the new first sentence in full, with no clamp cut (`scrollHeight` equals
+  `clientHeight`), beside "Not read by this backend yet". The detail views show the full new text,
+  repeating the first sentence (a recorded residual). `deploy/` is untouched. Only test file
+  structure and record width issues remain (NP-DOCS-V5-1, NP-DOCS-V5-4).
+* **NP-DOCS-V5-1** (minor, `backend/tests/test_round21_kgd_manifests.py`). The new test was inserted
+  inside the body of `test_unreadable_connectors_say_so`, so that test's last assertion, the
+  OpenSearch `docs_url` pin, now runs at the end of
+  `test_unreadable_connector_descriptions_say_what_read_support_says`. Evidence: at base `e0dcc478`
+  the `docs_url` assertion is the last line of `test_unreadable_connectors_say_so`; at the head the
+  new `OLD_READ_CLAIMS` constant and the new test's `def` sit between the `wazuh_url` assertion and
+  the `docs_url` assertion, and the diff hunk shows the `docs_url` lines as context after the new
+  test. The assertion still runs, but under a test whose name and docstring are about descriptions.
+  Proposed fix: move the `docs_url` assertion back to the end of
+  `test_unreadable_connectors_say_so`, so each test asserts what its name says.
+* **NP-DOCS-V5-2** (minor, `docs/RUNBOOK.md`). The section 6 row "State store unreachable" still
+  says "Data is not durable while degraded to in-memory", the same false fallback this track removed
+  from TROUBLESHOOTING section C, and the row points readers to that section. Evidence:
+  `docs/RUNBOOK.md` line 339. In the code, `_build_es_client` uses `InMemoryESClient` only with no
+  key, `es_store_enabled` off or a client that cannot be built; `_bootstrap_state_backend` and the
+  SQL probe never swap to in-memory when a store cannot be reached. TROUBLESHOOTING section C now
+  says "A configured cluster that cannot be reached does not fall back". The worker's residuals name
+  `COMPATIBILITY.md` and the `config.py` comment, but not this row in a page the track edited.
+  Proposed fix: say that an unreachable store fails its readiness probe (`status` degraded,
+  `state_store_connected` false) and does not fall back, keep the pointer to TROUBLESHOOTING
+  sections A and C, and extend the I74 health docs test to read this row.
+* **NP-DOCS-V5-3** (minor, `backend/tests/test_round21_help_center_docs.py`). The widened read-claim
+  guard still misses some verb forms of pull, and its sentence-wide denial lets a false "supported"
+  pass; it also flags two true sentences. Evidence: the verifier's probe of `_read_claims` at the
+  head. These pass unflagged: "Connect OpenSearch to pull its alerts.", "Connect OpenSearch and pull
+  its alerts.", "You pull alerts from OpenSearch.", "Analysts pull OpenSearch alerts into cases.",
+  and "OpenSearch is supported, unlike Splunk which is not supported."; the last passes because
+  `_NOT_READ` matches "not supported" anywhere in the sentence. These two true sentences are
+  flagged: "OpenSearch sources are never fetched." and "Only Elasticsearch is supported; OpenSearch
+  and the Wazuh indexer are registered.". No scanned page uses any of these forms today: the scan
+  flags 0 of 99 pages. Proposed fix: add "to pull" when not followed by sources, connectors or
+  group, and pull after you, and or then; add "never (pulled|fetched)" to `_NOT_READ`; consider
+  applying the denial per clause rather than per sentence; add these sentences to the shape test
+  both ways, or record the residual.
+* **NP-DOCS-V5-4** (minor, `docs/research/2026-12-round21/FIX/AS-BUILT.md`). One prose line added in
+  section 17 is 108 characters, over the file's 100-character width, while the worker's report says
+  no added AS-BUILT line is over 100. Evidence: in the "Seen and left" paragraph of section 17, the
+  line beginning "house rules keep out of new lines. `docs/USAGE.md` section 32 still counts "39
+  auto-discovered `routes_*.py`" is 108 characters, measured over the added lines of `git diff
+  e0dcc478 HEAD`, with table rows excluded. Proposed fix: rewrap the paragraph to 100 characters.
+* **Tests run.** In the worktree at `b0b75f89` (base `e0dcc478`), clean before and after. Backend,
+  with the shared interpreter and the proxy and AWS variables unset:
+  `test_round21_help_center_docs.py` and `test_round21_kgd_manifests.py`, 46 passed; 18 docs,
+  version, connector and knowledge files, `test_app_knowledge` included, 577 passed; the 66 test
+  files that name a changed page or connector, 3,148 passed. Fail before, in a scratch copy of the
+  head with each old hunk put back on its own: TROUBLESHOOTING, 4 of 4 hunks fail the I74 or I75
+  test; USAGE, 2 of 2 fail; RUNBOOK, 1 of 1 fails; SECURITY, 2 of 2 fail the I54 and I77 guard;
+  `opensearch.py`, 3 of 3 text hunks fail the KGD test; `wazuh.py`, 1 of 1 fails the KGD test; the
+  old `_READ_VERB` and `_NOT_READ` swapped into the head shape test fail at the first verifier
+  sentence. A guard probe of 30 false and 16 true sentences of its own, old guard against new; the
+  scan covers 99 pages and flags 0. Console: Vitest over `src/soc/components/__tests__` and
+  `src/soc/sources/browse`, 198 files, 2,094 passed; `tsc --noEmit` clean and eslint clean on the
+  changed test file. Checks: `check_docs.py` passed (103 pages); `check_version.py` consistent;
+  `build_app_knowledge.py --check` current, 1,610 chunks; the ruff fatal selection clean; the spine
+  diff against `dfbcd6bf` 0 lines; the dash check over the diff and the commit messages 0; commit
+  identity and trailers correct. Browser and API, on its own backend run from a copy of the head
+  with the seeded Demo, and the Vite dev server: `/api/health` `store_type` `InMemoryESClient` and
+  `es_connected` true; `/api/setup/status` `es_connected` true and role
+  `owned_state_and_log_source`; Browse connectors shows the new OpenSearch and Wazuh card sentences
+  unclamped, and the detail views show the full text. Clean-up: both process groups stopped, the
+  scratch copies removed, and the `.docs-venv` the knowledge check created removed.
+
+**Documentation, final verifier** (head `a967031f`, the round-two commits `89d89a35`, `39130a23`,
+`4e92793b` and `a967031f`): I74 **fixed**, I75 **fixed**, I76 **partly**, I77 **fixed**; four new
+minor problems, NP-DOCS-V6-1 to NP-DOCS-V6-4.
+
+* **I74.** The verifier read `_state_store_probe` and `health` in `routes.py` and `_build_es_client`
+  in `state.py`. The SQL backends answer `PostgresStateStore` or `SQLiteStateStore` whatever the
+  probe says. Otherwise the answer is `type(state.es).__name__`: `RealESClient` when
+  `es_store_enabled` is on and a key is set, `InMemoryESClient` when there is no key, the switch is
+  off or the client cannot be built. `STATE_BACKEND` defaults to `elasticsearch`. The stand-in's
+  `ping_state` and `write_state_probe` succeed, so it reads ok and true; a keyed cluster that cannot
+  be reached keeps `RealESClient` and reads false. Every new sentence in TROUBLESHOOTING A1, A3, the
+  section C note and the USAGE health note says this. Section C's How to confirm also holds:
+  `store_type` `RealESClient`, and the five indices are the three contract indices plus config and
+  cursor. In a scratch copy it put each old hunk back on its own: TROUBLESHOOTING hunks 1 to 3, the
+  USAGE hunk and RUNBOOK hunk 1 each fail
+  `test_every_health_page_says_store_type_names_the_state_store`, and all pass at the head. A grep
+  of the docs finds no remaining claim that `store_type` is the log-surface client. One leftover:
+  the RUNBOOK State store unreachable row (NP-DOCS-V5-2) says flatly that nothing falls back, which
+  is untrue for a client that cannot be built, which the row itself tells the reader to check
+  (NP-DOCS-V6-1).
+* **I75.** `setup_status` sets `es_connected` from `state.es.ping()`, and `InMemoryESClient.ping`
+  returns True. The same response carries `es_required_for_state` (`state_backend == elasticsearch`)
+  and `es_connection_role` (`owned_state_and_log_source` or `log_source_only`), matching the names
+  the pages use. The RUNBOOK row, the TROUBLESHOOTING note and the USAGE setup status comment add
+  the keyless-true clause and describe the two fields accurately: the fields say what the connection
+  is for, and Test connection is the real check. That is more exact than the ruling's wording, and
+  no API field changed. `test_the_health_pages_say_setup_status_reads_true_without_a_key` starts an
+  AppState on SQLite with no key and gets `es_connected` true, role `log_source_only` and required
+  false. Putting back the old RUNBOOK hunk 0, the old TROUBLESHOOTING hunk 0 or the old USAGE hunk
+  each fails the test. Only those three pages mention setup status `es_connected`.
+* **I76.** The verifier loaded the guard from the base, from `b0b75f89` and from the head and ran
+  sentences against each. The ruling's six sentences: the base misses all six, the head catches all
+  six; its two true sentences pass on both. The round-two set of 18 sentences: the round-one guard
+  gets 13 wrong, the head none, matching the worker. The scan reads 99 pages and flags none; no
+  exclusion was added and no assertion removed. Testing both ways found two gaps. First, V5-3's
+  broad denials ("never read", "only Elasticsearch is X", "Elasticsearch is the only") count when
+  the clause names no source, so an unrelated denial clause now clears a real claim: "The Wazuh
+  indexer is polled on a durable cursor, and its secrets are never read back." is caught at the base
+  and in round one, and missed at the head, and two more shapes regressed the same way
+  (NP-DOCS-V6-2). Second, common denials of the very verbs added are flagged: "This backend does not
+  pull from OpenSearch yet.", "does not fetch", "isn't read", "is not polled yet", "No data is
+  pulled from" (NP-DOCS-V6-3). No scanned page uses either shape today, and a monkeypatch shows no
+  page is cleared only by the new denials.
+* **I77.** The verifier's own count: `BUILTIN_PROVIDERS` and the registry manifests are both 38, in
+  36 provider files, with `abusech` holding 3 classes; six keyless providers are on by default
+  (`shodan_internetdb`, `ipinfo`, `rdap`, `circl_hashlookup`, `dshield`, `onionoo`) and four keyless
+  ones are off, so `SECURITY.md`'s paragraph is right. The diagram rows around the count are 89
+  characters before and after, and the width check reads them. Putting back either SECURITY hunk
+  fails the registry guard. Putting back any `opensearch.py` or `wazuh.py` hunk fails
+  `test_unreadable_connector_descriptions_say_what_read_support_says`, and changing `docs_url` fails
+  `test_unreadable_connectors_say_so` again (V5-1 confirmed). No other test, generated type or
+  corpus input pins the old text, and the Console does not show capabilities. On its own seeded
+  Demo, in Browse connectors, the OpenSearch card reads "The OpenSearch connector is registered and
+  a source can be saved, but this backend cannot read OpenSearch yet." beside "Not read by this
+  backend yet"; the Wazuh card drops its parenthetical correctly and the detail shows the full text.
+  The frozen Compose comment is untouched. Stale counts remain elsewhere (NP-DOCS-V6-4).
+* **NP-DOCS-V6-1** (minor, `docs/RUNBOOK.md`). The section 6 State store unreachable row says "The
+  backend does not fall back to an in-memory store". On the Elasticsearch backend, a client that
+  cannot be built does fall back, health reads ok, and the row's own first step is to check the
+  certificate. Evidence: `_build_es_client` catches a `RealESClient` constructor failure and returns
+  `InMemoryESClient`. With an Elasticsearch URL, both keys and `es_ca_cert` set to a path that does
+  not exist, it logs "Could not build real ES client (ca_certs parameter is not a path); using
+  in-memory store". `_state_store_probe` then answers `(True, 'InMemoryESClient')`, so `GET
+  /api/health` reads `status` ok, not degraded. TROUBLESHOOTING section C names this case; the
+  RUNBOOK row denies it. Proposed fix: say that a store that cannot be reached does not fall back,
+  but that a missing key, `es_store_enabled` off, or a client that cannot be built (for example a CA
+  certificate path that does not exist) runs on the in-memory store, with `status` ok and
+  `store_type` `InMemoryESClient`, and have the health docs test read that clause.
+* **NP-DOCS-V6-2** (minor, `backend/tests/test_round21_help_center_docs.py`). V5-3's broader
+  `_NOT_READ` ("never read", "only Elasticsearch is read or supported", "Elasticsearch is the only")
+  plus the clause rule let a denial about something that is not a source clear a real read claim in
+  the same sentence, so claims the base guard caught are now missed. Evidence, `_read_claims` at
+  base `e0dcc478`, round one `b0b75f89` and head `a967031f`: "The Wazuh indexer is polled on a
+  durable cursor, and its secrets are never read back." caught, caught, missed; "OpenSearch is
+  supported, and only Elasticsearch is read by the router." caught, caught, missed; "OpenSearch
+  alerts are pulled each minute, and Elasticsearch is the only source with a template." (the base
+  had no pull verb), caught, missed. No scanned page is affected today. Proposed fix: count a broad
+  denial only when its clause names a not-yet connector or refers back to one (it, them, neither,
+  the source), or contrasts Elasticsearch with one, and add the three sentences to the shape test's
+  claims.
+* **NP-DOCS-V6-3** (minor, `backend/tests/test_round21_help_center_docs.py`). The denial set does
+  not cover the natural denials of the verbs the guard reads, so true sentences are flagged.
+  Evidence: at the head each of these returns a claim: "This backend does not pull from OpenSearch
+  yet.", "This backend does not fetch events from OpenSearch yet.", "OpenSearch isn't read yet.",
+  "The Wazuh indexer is not polled yet.", "No data is pulled from OpenSearch or the Wazuh indexer
+  yet.", "Wazuh indexer sources can be saved, but nothing is pulled from them yet.", "OpenSearch and
+  the Wazuh indexer are registered, and neither is read by this backend yet.", "Only Elasticsearch
+  is read today; an OpenSearch source reads no data." (the manifest's own phrase). `_NOT_READ` has
+  "never polled" but not "not polled", and "not pulled" but not "does not pull". These fail loudly,
+  but ruling I76 asked that true sentences not be flagged. Proposed fix: add "not (yet )?polled",
+  "does not (pull|fetch|poll|read)", "n't (read|pulled|fetched|polled)", "(nothing|no data|no
+  events?) (is|are) (pulled|fetched|read|polled)", "neither is read" and "reads no data" as denials,
+  and add these sentences to the shape test's passes.
+* **NP-DOCS-V6-4** (minor, `docs/TROUBLESHOOTING.md`). Stale enrichment provider counts remain after
+  I77, and the registry guard reads only `compatibility.md` and `SECURITY.md`. Evidence: in this
+  track's page, `docs/TROUBLESHOOTING.md` line 478 says "Enrichment (19 registered providers ..."
+  with the keyless list given as three, and line 498 says "the full 19-provider list". Outside
+  scope: `COMPATIBILITY.md` line 156 says "19 registered providers across 17 files", and the Help
+  Center page `docs/intelligence/enrichment.md` line 22 says "v0.1 registers 19 provider adapters".
+  The registry holds 38. All of these predate this track. Proposed fix: correct TROUBLESHOOTING to
+  38 (and the six keyless providers on by default) and extend the I54 and I77 registry guard to read
+  it, and rule on `COMPATIBILITY.md` and `docs/intelligence/enrichment.md`, which are outside this
+  track's files.
+* **Tests run.** All runs with the shared interpreter and the proxy and AWS variables unset. Backend
+  at the head: `test_round21_help_center_docs.py` and `test_round21_kgd_manifests.py`, 46 passed;
+  the docs, version and connector set plus `test_app_knowledge` (18 files), 577 passed; every
+  backend test file naming RUNBOOK, TROUBLESHOOTING, USAGE, SECURITY, opensearch, wazuh or
+  `BUILTIN_PROVIDERS` (69 files), 3,211 passed. Fail before, in a scratch copy of the head,
+  reverting one diff hunk at a time: every doc hunk fails its guard (TROUBLESHOOTING 4, USAGE 1,
+  RUNBOOK 2, SECURITY 2); every manifest hunk fails its guard (`opensearch.py` 3, `wazuh.py` 1); a
+  changed `docs_url` fails `test_unreadable_connectors_say_so`. Guard comparisons, loading the guard
+  from base `e0dcc478`, round one `b0b75f89` and the head: ruling I76's six claims, 0 of 6 caught at
+  the base and 6 of 6 at the head, its two true sentences ok on both; round two's 18 sentences, 13
+  wrong in round one and 0 at the head; the scan, 99 pages and 0 flagged, and with the new denials
+  removed still 0 flagged; its own sentences, 24 claims (19 caught, 5 missed with verbs outside the
+  ruling) and 21 true sentences (12 ok, 9 flagged), plus 6 regression probes. Console: Vitest over
+  the `ConnectorPicker` files, `sources/browse` and `keyguides`, 6 files, 50 passed; eslint on the
+  changed test clean; `tsc --noEmit` clean. Browser: its own seeded Demo started from the scratch
+  copy, Browse connectors checked for OpenSearch and Wazuh (card and detail), then stopped by its
+  process group. Checks: `check_docs` 103 pages; `check_version` consistent (0.2.2, docs 0.2); the
+  ruff fatal selection clean; the spine diff against `dfbcd6bf` 0 lines; dashes, 0 in the diff from
+  `e0dcc478` and 0 in the commit messages; AS-BUILT section 17, no prose line over 100; commit
+  identity and both trailers correct on all 9 commits. The worktree was left clean: the caches it
+  created removed, the scratch copies deleted, and `git status` empty.
+
+### 20.4 The workers' rounds
+
+The track summary's account of each worker's rounds, as it arrived, in plain prose; the commits are
+in section 20.2.
+
+**Sources list, second round** (head `cb645884`, on the round-one head `148a322b`). The verifier had
+marked I72 fixed, so the round-one Make primary wait was left as it was.
+
+* **NP-SRC-P8-V1-1.** The worker agrees with the verifier for a Make primary on another row: it
+  refuses no save in that window, because a syslog source is never primary (the route stores
+  `is_primary` only for a pull source that is not a receiver). A new guard case, "sends Make primary
+  on another row at once while a bulk Turn on checks a syslog port, and refuses neither save",
+  passes on `e0dcc478`, on `148a322b` and at the head; there was no behaviour to change, so it has
+  no fail-before, and in the browser with both files Make primary on Lake ES during the held port
+  check had every save answer 200. The window was real for the same row: `canBePrimary` reads the
+  row's own `ingest_mode` and the route accepts any ingest mode on a save, so a receiver that a
+  client outside the Console stored with ingest mode pull is offered Make primary; if that Make
+  primary was confirmed during the port check and was still saving when the check ended, the bulk's
+  save went out on the old revision and the Make primary was refused with "Edge syslog was not made
+  the primary source. Someone changed this source after the list loaded, so nothing was saved...".
+  The fix in `bulkSetEnabled` puts the bulk's wait after the port check, right before the save, so
+  nothing can start between the wait and the save; the residual is closed in code rather than
+  reworded, and the AS-BUILT residual sentence is replaced by a pointer to the second-round note.
+  The new case "waits for a Make primary of the same syslog row still saving after its port check"
+  fails on `148a322b` ("expected length 1 but got 2"; in a scratch copy and in the browser its Make
+  primary answered 409 with the notice that blames someone else) and passes at the head (both saves
+  200, and the only warning the true "Only a pull source can be the primary source."). The test
+  server now applies the route's receiver rule, and a syslog port check can be held through a
+  wrapped `enableConflict` on the draft module, which is the real function by default.
+* **NP-SRC-P8-W2-1** (found by the worker while checking the above; a regression from I72's wait).
+  With the primary's switch save in flight, a bulk action reaches a row and waits on `Promise.all`
+  for that save, and Make primary on that row is confirmed and waits for the same save. When the
+  save lands, Make primary is sent first, because a direct await settles one step before
+  `Promise.all`; the bulk then resumed without looking again and built the row on the old revision.
+  With Prod ES's switch save held, a bulk Turn off of Quiet ES and Make primary on Quiet ES: on
+  `148a322b` the bulk's save got 409 with "0 turned off, 1 not. Quiet ES changed after the list
+  loaded, so nothing was saved for it."; with the bulk on Prod ES instead, its save went out with
+  `is_primary` true on the switch's revision and also got 409. The fix: after each wait, the bulk
+  looks at the list's saves in flight again until none is left. Two new cases (the bulk on the row
+  made primary, and on the source that row demotes) both fail on `148a322b`, both fail with a single
+  `Promise.all` after the port check and no second look (2 failed, 21 passed), and both pass at the
+  head.
+* **The file and the browser.** `Sources.source-revisions.round21.test.tsx`: `e0dcc478`, 7 failed
+  (the 4 I72 cases and the 3 new ones) and 16 passed; `148a322b`, 3 failed and 20 passed; the head,
+  23 passed. Browser, on the worker's own seeded Demo with Demo Mode off, three pull sources and an
+  Edge syslog receiver created through the API, Playwright holding the first save, or the draft
+  chunk's first load and the Make primary save: with the `148a322b` file the switch case answered
+  200, 200 and 409, the demoted variant 409 with `is_primary` true, and the same-row case Make
+  primary 409; at the head everything 200 with no warning except the receiver's true one; the
+  round-one cases (the bulk, the switch, two rows, and Lake ES with Quiet ES, where Make primary is
+  still not held behind Lake ES's save) behave as before.
+* **Pages and records.** `docs/sources/index.md` and `docs/USAGE.md` say a bulk action waits for the
+  saves in flight right before each save, and for any that start while it waits, so a Make primary
+  on a row it is about to save is not refused. In `SRC/AS-BUILT.md` the I72 residual is fixed and a
+  new "I72, second round" note is added.
+* **Entry bytes**, stamped as CI builds (`TLSOC_VERSION` 0.2.2, channel `testing`, a 40-character
+  SHA, an ISO date, the same stamp both times): 310,547 B with the `148a322b` `Sources.tsx` and at
+  the head, 286 chunks and 4 preloads both times; the Sources chunk grows from 32,215 B to 32,286 B;
+  `webui/dist` removed.
+* **Tests.** Console: `npx tsc --noEmit` clean, run twice; eslint `--max-warnings 0` on
+  `Sources.tsx` and the test file clean; `Sources.source-revisions.round21` 23 passed at the head
+  (with `e0dcc478`'s `Sources.tsx` 7 failed and 16 passed, with `148a322b`'s 3 failed and 20 passed,
+  with a single wait after the port check and no second look 2 failed and 21 passed); the track
+  suites (`pages/__tests__/Sources*`, `Wizard*` and `src/soc/sources/**`, 39 files), 454 passed with
+  no act warnings and no stderr; `bundle-first-paint` with `REQUIRE_DIST_BUILD=1`, 43 of 43 on the
+  stamped head build. Backend (no backend change; proxy and AWS variables unset): the 14 test files
+  that read `USAGE.md` or the sources pages, `test_app_knowledge` among them, 643 passed; ruff
+  `E9,F63,F7,F82` over `backend/app`, `backend/tests`, `updater/agentic_soc_updater` and `scripts`
+  clean. Docs: `check_docs` 103 pages; `build_app_knowledge --check` stale only for
+  `sources/index#the-sources-page:4` (changed), expected from the page edit and not regenerated or
+  committed. Hygiene: the spine diff against `dfbcd6bf` empty; the dash check over the diff from
+  `e0dcc478` and over all commit messages empty; no added Markdown line over 100 characters; no
+  local addresses, paths or the retired word in the added lines; the Claude identity and both
+  trailers on all three commits; the Demo stopped by its process group, and the venv symlink, probe
+  copies, `.docs-venv`, `webui/public/docs`, ruff caches and `__pycache__` removed; the worktree
+  clean.
+* **Left undone.** Nothing in scope. NP-SRC-P8-W2-1 is a problem the worker found itself, which no
+  verifier had confirmed when it reported; the fix is one loop in `bulkSetEnabled`, inside I72's
+  scope as a regression of I72's own wait (the final verifier then confirmed it, section 20.3). The
+  worker went further than the verifier asked on NP-SRC-P8-V1-1, which suggested only a records fix,
+  because the same-row form refused a real save; the other-row reading holds and is guarded by a
+  test that passes on every version, so it has no fail-before. Kept as before: the primary source's
+  Enabled switch turned while a Make primary on another row is in flight is still built on the
+  list's reading and is refused (never written over) if it lands after; the switch does not wait.
+  Also kept: `canBePrimary` offers Make primary on a receiver stored with ingest mode pull, and the
+  server answers "Only a pull source can be the primary source."; narrowing `canBePrimary` to the
+  server's receiver rule would mean editing `sources-primary.ts`, outside the track's scope. The
+  knowledge corpus is stale for one `sources/index` chunk, which the merge step regenerates. The
+  CHANGELOG, ROADMAP and INT records are REC's (I78).
+
+**Sources list, first round** (head `148a322b`, base `e0dcc478`).
+
+* **The change** (`webui/src/soc/pages/Sources.tsx`). A new ref, `primaryInFlight`, sits beside
+  `inFlight`; `upsert` adds a save's settled promise to it when the save's body has `is_primary`
+  true, and removes it in its `finally`. `setPrimary` loops until nothing is left to wait for: it
+  waits for the row's own save in flight (as I56 already did) and for every save in
+  `primaryInFlight`, each promise awaited directly. The body is built on the source the row's own
+  save returned, then on `latest()`, so when the demoted source's record is chained it starts from
+  the revision the primary's save stored. A save it waited for that fails settles on the row's last
+  known source; Make primary is still sent, and the failed save keeps its own notice.
+* **The deviation from the ruling's wording.** The ruling says to wait for every save of the list;
+  the worker did not, because that breaks three existing tests. A wait for every save in flight was
+  tried first, and three NP-SRC-P7-V1-1 cases then failed ("builds the bulk save of a row on the
+  Make primary the viewer saved before the bulk reached it", "... demoted on the demoted revision"
+  and "waits for a Make primary still saving before the bulk saves that row"): Make primary would be
+  held behind a bulk save of an unrelated row that is not primary, which changes list behaviour that
+  "Nothing else on the list changes" forbids and breaks the instruction to keep every existing test
+  passing. A save of a row that is neither the target row nor primary can neither refuse Make
+  primary nor be refused by it, because the server only demotes primary sources, so the wait covers
+  every save that can interact: the row's own save, the current primary's switch or bulk save (the
+  case the ruling names), and another Make primary still in flight. Mutation: replacing the direct
+  awaits with `Promise.all` fails two cases (one existing V1-1 case and the new bulk-next-row case),
+  because `Promise.all` settles one microtask after the bulk's own continuation, so the bulk's next
+  save and Make primary go out together.
+* **Tests.** Five new cases in `Sources.source-revisions.round21.test.tsx`, and the test server's
+  `holdNextSave` can now fail the save it holds: (1) the verifier's bulk steps, a bulk Turn off of
+  Prod ES held and Make primary on Quiet ES; (2) Prod ES's Enabled switch save held and Make primary
+  on Quiet ES; (3) a bulk of Prod ES and Quiet ES with Make primary on Quiet ES while Prod ES's save
+  is held; (4) the primary's held switch save failing; (5) the row's own held bulk save failing.
+  With `e0dcc478`'s `Sources.tsx`, 4 failed and 15 passed: cases 1 to 4 fail on "expected length 1
+  but got 2", Make primary being sent at once; a scratch copy without that assertion showed the
+  verifier's outcome, the bulk notice "0 turned off, 1 not. Prod ES changed after the list loaded,
+  so nothing was saved for it." with Prod ES still on, and the list's refusal sentence for the
+  switch case. Case 5 also passes on the base (I56 already settles a failed save on the list's
+  reading) and is kept as a guard. At the head, 19 of 19.
+* **Browser.** The worker's own seeded Demo, Demo Mode off, three Elasticsearch pull sources created
+  through the API, Playwright holding the first `POST`. At the head: the bulk case, one save while
+  held, then 200 and 200, the toasts "1 source turned off" and "Quiet ES is now the primary source",
+  and at the end Quiet ES primary and Prod ES off and not primary; the switch case the same, with
+  "Prod ES turned off"; a Prod ES plus Quiet ES bulk, 3 saves, all 200, "2 sources turned off"; a
+  Lake ES plus Quiet ES bulk, Make primary not held behind Lake ES's save, as before. With the base
+  file the bulk and switch cases sent both saves while the first was held, the held save got 409
+  with the blaming notices, and Prod ES stayed on.
+* **Docs and records.** `docs/sources/index.md` and `docs/USAGE.md` say that a Make primary
+  confirmed while the primary source it replaces is saving waits for that save, and that a failed
+  save keeps its own notice while the row is still made primary. A note "I72 (2026-12-27)" is
+  appended to `SRC/AS-BUILT.md`.
+* **Entry chunk**, stamped as CI builds it, the same stamp both times: 310,547 B at base and at the
+  head, 286 chunks, 4 preloads; the Sources chunk from 32,054 B to 32,215 B; `bundle-first-paint` 43
+  of 43 with `REQUIRE_DIST_BUILD=1`; `webui/dist` removed.
+* **Tests run.** Console: `npx tsc --noEmit` clean; eslint on the 2 changed files clean;
+  `Sources.source-revisions.round21` 19 passed at the head, and 4 failed and 15 passed with the base
+  `Sources.tsx`; the wait-for-every-save variant 3 failed and 16 passed; the `Promise.all` mutation
+  2 failed and 17 passed; the track suites (`Sources*`, `Wizard*`, `src/soc/sources/**`, 39 files)
+  450 passed with no act warnings or stderr; `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` 43
+  of 43. Backend (proxy and AWS variables unset; no backend change): the 40 test files that read the
+  docs, 1,415 passed and 7 skipped; ruff `E9,F63,F7,F82` over `backend/app`, `backend/tests`,
+  `updater/agentic_soc_updater` and `scripts` clean. Docs and knowledge: `check_docs` 103 pages;
+  `build_app_knowledge --check` stale only for `sources/index#the-sources-page:4` (changed),
+  expected from the docs edit and not regenerated or committed. Hygiene: the spine diff against
+  `dfbcd6bf` empty; the dash check over the diff and all 3 commit messages empty; the Claude
+  identity and both trailers on all 3 commits; a browser probe at the head and with the base file on
+  its own seeded Demo, stopped by its process group, and the temporary venv symlink, the docs build,
+  `.docs-venv` and caches removed, the worktree clean.
+* **Left undone.** Nothing in scope. The deliberate narrowing of the ruling: Make primary waits for
+  the row's own save and for every save that leaves a source primary, not for saves of unrelated
+  rows that are not primary, because a literal wait for every save fails three NP-SRC-P7-V1-1 cases
+  and changes their behaviour; taking the literal reading anyway would need those cases and their
+  behaviour to change, and so a ruling. Residuals recorded in the AS-BUILT note and left as they are
+  ("Nothing else on the list changes"): the primary source's Enabled switch turned while a Make
+  primary on another row is in flight is built on the list's reading and, if it reaches the server
+  after the Make primary, is refused, never written over (the bulk action waits for that Make
+  primary; the switch does not); and a bulk Turn on checks a syslog source's port between its wait
+  and its save, so a Make primary on another row confirmed in that window is not held by the bulk's
+  save of that row, which has not started yet (the second round closed this, section 20.3). The
+  knowledge corpus is stale for one `sources/index` chunk, which the merge step regenerates. The
+  records step (I78) records I72 in the CHANGELOG and elsewhere.
+
+**KV store registries, second round** (head `bd56ef7f`).
+
+* **I73**, which the verifier said was fixed: no change this round. The worker agreed and left the
+  code alone, and checked again in a scratch copy of base `e0dcc478` with the new test file added:
+  on the base 12 failed and 4 passed (4 assertion failures on the KV still being alive, and 8
+  `TypeError` on the id lookups); at the head 16 passed, 3 times in a row, also with the
+  repository's own addopts.
+* **NP-KV-V1-1** (minor): not fixed in the track, because it is outside the track's scope. The
+  finding is right: the comment above `_KV_STORE_REGISTRIES` in `backend/tests/conftest.py` (lines
+  262 to 264) still describes the registries as they were before I73. The worker did not edit
+  `conftest.py`: it is not in the brief's file list, the brief says to keep that fixture as it is,
+  and the rule for files outside scope is to stop and report. The verifier's own fix points the same
+  way (the merge or records step rewords only the comment), and a comment changes no behaviour, so
+  there is no test that could fail before and pass after. Within scope, `bd56ef7f` adds one sentence
+  to `FIX/AS-BUILT.md` section 16 that names the stale comment as NP-KV-V1-1 and says the merge step
+  rewords only that comment and leaves the fixture's code as it is; the changed lines are 92, 96 and
+  80 characters.
+* **Tests.** All backend runs with the shared interpreter, the proxy and AWS variables unset and `-o
+  addopts=""`. The new file `tests/test_kv_store_registries.py`: at the head 16 passed, 3 runs out
+  of 3, and with the repository's addopts 16 passed; on base `e0dcc478` (a scratch copy, since
+  removed) 12 failed and 4 passed, the 4 being the same-store tests, whose behaviour I73 keeps. The
+  full track run at the head: 122 test files, 4,348 passed, 9 skipped, 0 failed, in 17 min 38 s; the
+  files are every test file that imports the four stores or calls their `*_store_for`, or uses
+  `hunt_run_support`; every test file that turns the Demo off or resets it (a grep for the
+  `/demo/disable` and `/demo/reset` routes and `disable_demo` and `reset_demo`); all `test_demo*.py`
+  and `test_hunt_demo*.py`; and `test_round3_wave5_isolation.py`, `test_source_key_posture.py` and
+  `test_conftest_heap_freeze.py`. Other checks: the ruff fatal set (`E9`, `F63`, `F7`, `F82`) over
+  `backend/app`, `backend/tests`, `updater/agentic_soc_updater` and `scripts`, all checks passed;
+  the spine diff against `dfbcd6bf` over `case_manager.py`, `risk.py` and `signatures.py` empty; the
+  dash check over the diff from `e0dcc478` and over all three commit messages, nothing found; `git
+  status` clean and no `webui/dist`; no Console file changed, so `tsc`, eslint and Vitest were not
+  needed and the entry bytes are unchanged; no regenerated file changed.
+* **Left undone.** NP-KV-V1-1 is open for the merge step: the comment above `_KV_STORE_REGISTRIES`
+  should be reworded so it no longer claims the entries never go (the registries now let a dropped
+  KV go, I73, and the per-file clear only resets them between files), changing only the comment and
+  not the fixture's code; FIX AS-BUILT section 16 now names it. Two notes from the first round still
+  stand: `engine/source_posture.py` has no `weakref.finalize`, so the finalize in this change is its
+  own pattern, which section 16 says; and a Demo task still in flight can hold the Demo KV for a
+  moment after Demo Mode is turned off, a holder outside the four registries.
+
+**KV store registries, first round** (head `fefab988`, base `e0dcc478`).
+
+* **What changed.** Only the `_STORES` registry and the `*_store_for` function in each of
+  `backend/app/stores/chat_feedback.py`, `chat_starters.py`, `hunts.py` and `source_tests.py`. Each
+  `_STORES` was a `WeakKeyDictionary` mapping a KV to its store; the store holds the KV
+  (`self._kv`), so each value kept its own key alive and no entry ever went. Each is now a dict
+  keyed by `id(kv)` whose value is a weak reference to the KV and a weak reference to its store. A
+  `weakref.finalize` on the KV (atexit off) calls `_forget(stack, kv_ref)`, which removes only the
+  entry it registered, checked with `entry[0] is kv_ref`. A lookup returns the stored store only
+  when `entry[0]() is kv`, so a new KV that takes a dead KV's id gets a new store. The KV holds its
+  store in an attribute of its own (`_own_chat_feedback_store`, `_own_chat_starters_store`,
+  `_own_hunt_store` and `_own_source_test_store`), so the KV and its store form one cycle the
+  collector frees together. A KV with no `__dict__` falls back to the registry holding the store, as
+  before I73; no product KV is like that, `EsKVStore` and `SqlKVStore` both having one.
+* **Live callers keep their behaviour.** The same live KV gets the same store object, even with no
+  caller holding the store between calls; the store is the same class, built over the KV itself, so
+  `store._kv is kv` still holds; a caller that still holds a store keeps its KV alive, as before;
+  `*_store_for` is still synchronous, with no await between the lookup and the insert; a KV that
+  cannot be weakly referenced still raises `TypeError`; the conftest fixture still works with
+  `_STORES.clear()`, and was not touched, though its comment still describes the registries as they
+  were before I73.
+* **Why the ruling's pattern as written was not enough.** Keyed by id with a finalize but with the
+  store as the value, the registry still holds the store and the store holds the KV, so the finalize
+  never fires. That variant, put in all four modules in place and then restored, failed the new
+  dropped-KV test for all four (4 failed, 12 passed), with the KV still alive after `gc.collect()`.
+  Also, `engine/source_posture.py` itself has no `weakref.finalize`: it keys by id, keeps a weak
+  reference with an id check, and prunes dead entries past 64. The nearest safe variant keeps the
+  ruling's id key, finalize and id guard, and moves the one strong reference onto the KV. The worker
+  did not make the store hold its KV weakly (a proxy, or a subclass with a weak `_kv`), because
+  `test_chat_round12_fixes.py:1141` checks `store._kv is kv` for the feedback store, and a request
+  still in flight when Demo Mode is turned off would find a dead KV.
+* **Fail before and pass after.** The new file `backend/tests/test_kv_store_registries.py`, four
+  tests for each registry, 16 in all. (1) `test_a_dropped_kv_leaves_the_registry_and_is_collected`:
+  a KV passed to `*_store_for` and then dropped is collected with its store after `gc.collect()`,
+  and its entry goes, while a caller that holds the store keeps the KV and its entry; on the base 4
+  failed, each on `assert kv_gone() is None` (the KV was still alive), and after, 4 passed. (2)
+  `test_the_same_live_kv_gets_the_same_store`: the same store comes back, also after a collection
+  with no caller holding it, and `_kv is kv`, and after a registry clear (as the conftest fixture
+  does) the next call builds a fresh store; this keeps existing behaviour, so it passes before and
+  after. (3) `test_a_new_kv_on_a_dead_kv_s_id_gets_a_new_store`: an entry left by a dead KV, or by
+  another live KV, under the new KV's id never hands over that store. (4)
+  `test_a_kv_s_finalizer_removes_only_the_entry_it_registered`. Tests 3 and 4 cannot run on the
+  base, whose registry has no ids (8 failed with `TypeError: cannot create weak reference to 'int'
+  object`); with the two id checks taken out in place and then restored, both failed for all four
+  registries (8 failed, 8 passed). The full head result: 16 passed.
+* **Demo check.** A scratch test, not committed, turned the seeded Demo on, asked each registry for
+  the Demo KV's store, turned the Demo off, waited 3 s and collected. On the base the Demo KV stayed
+  alive in 3 of 3 starts in one process, held by each module's weak dictionary, and the registries
+  grew by one entry per start (1, 2, 3); at the head it was collected in 6 of 6 and the registries
+  were empty. Collected at once, without the wait, it was still alive in 5 of 6: a Demo task still
+  in flight held it (one walk found a task in the task set of `engine/runbook_runs`), and the four
+  registries were not among its holders.
+* **Record.** Section "16. I73" added to `FIX/AS-BUILT.md`, prose lines within 100 characters.
+* **Tests.** Backend, with the shared interpreter, the proxy and AWS variables unset and `-o
+  addopts=""`: `tests/test_kv_store_registries.py` 16 passed (on the base 12 failed and 4 passed,
+  the 4 being the same-store tests, whose behaviour is kept); the new file alone, and with
+  `test_hunt_store_sizes.py` and `test_source_tests_store.py`, repeated 5 times, 52 passed each
+  time, and also with the repository's own addopts; 49 test files in one run, 1,499 passed and 7
+  skipped (every file that imports these four stores or calls their `*_store_for`, the
+  `hunt_run_support` importers, the 16 files that turn the Demo off or reset it,
+  `test_demo_mode.py`, `test_demo_api_integration.py`, `test_demo_chat_isolation.py`,
+  `test_round3_wave5_isolation.py`, `test_hunt_demo*.py`, `test_demo_prefs_race.py`,
+  `test_source_key_posture.py`, `test_conftest_heap_freeze.py` and the new file). Ruff `--select
+  E9,F63,F7,F82` over `backend/app`, `backend/tests`, `updater/agentic_soc_updater` and `scripts`:
+  all checks passed; a full ruff run on the changed files finds only findings that were already
+  there (23 on the base, 22 at the head), none on the new lines. The spine diff against `dfbcd6bf`
+  over `case_manager.py`, `risk.py` and `signatures.py` empty; the dash check over the diff from
+  `e0dcc478` and the commit messages, nothing found; no Console file changed, so `tsc`, eslint and
+  Vitest were not needed; no regenerated file changed, so no knowledge or corpus regeneration is
+  pending from this track.
+* **Left undone.** Nothing in I73's scope. Three notes: the comment above `_KV_STORE_REGISTRIES` in
+  `backend/tests/conftest.py` still says each registry maps a store weakly to a value that holds it,
+  so an entry never goes, which describes the code before I73, and the fixture and its comment were
+  left as instructed (the records track, or a later ruling, may reword it); the ruling says the
+  pattern is "as `engine/source_posture.py` does", but that file has no `weakref.finalize` (it keys
+  by id with a weak reference and an id check, and prunes past 64 entries), so the finalize here is
+  this change's own, as section 16 says; right after Demo Mode is turned off, a Demo background task
+  still in flight (for example in the `engine/runbook_runs` task set) can hold the Demo KV for a
+  moment, gone within 3 s in every try, a holder outside the four registries that was not changed.
+
+**Documentation, second round** (head `a967031f`, from `b0b75f89`, base `e0dcc478`). The verifier
+had marked I74 to I77 fixed, so they were left unchanged, and its four confirmed new problems were
+fixed; the worker's evidence files are in its scratch folder.
+
+* **NP-DOCS-V5-1** (`89d89a35`). The OpenSearch `docs_url` pin in
+  `backend/tests/test_round21_kgd_manifests.py` goes back to the end of
+  `test_unreadable_connectors_say_so`; `git diff e0dcc478` now shows no `docs_url` lines, so it sits
+  where the base had it. Fail before: in a scratch copy of `b0b75f89` with `opensearch.py`'s
+  `docs_url` changed, `test_unreadable_connector_descriptions_say_what_read_support_says` failed and
+  `test_unreadable_connectors_say_so` passed (1 failed, 16 passed). Pass after: with the fixed test
+  and the same change, `test_unreadable_connectors_say_so` fails, and with `docs_url` restored all
+  17 pass.
+* **NP-DOCS-V5-2** (`39130a23`). The worker checked the code first: `_build_es_client` uses
+  `InMemoryESClient` only when no key is set, `es_store_enabled` is off, or the client cannot be
+  built; `_bootstrap_state_backend` only logs on failure; the SQL probe keeps its store name and
+  returns false; nothing swaps a store that cannot be reached for the in-memory one. The fix: the
+  `docs/RUNBOOK.md` section 6 row "State store unreachable" now says the backend does not fall back
+  to an in-memory store, that `GET /api/health` reads `status` degraded with `state_store_connected`
+  false, and that `GET /api/health/ready` answers 503 `not_ready`, until the store passes its write
+  probe again; the pointer to TROUBLESHOOTING sections A and C stays. The test:
+  `test_every_health_page_says_store_type_names_the_state_store` now reads that row,
+  `_STORE_TYPE_OLD` gains "degraded to in-memory", and it calls `health()` and `health_ready()` on
+  two stores, a keyed `RealESClient` whose state ping fails and a PostgreSQL state with no engine,
+  asserting degraded and false, and 503 and `not_ready`. Fail before: the new test with the old row
+  fails on the "degraded to in-memory" match. Pass after: it passes with the new row.
+* **NP-DOCS-V5-3** (`4e92793b`), in `backend/tests/test_round21_help_center_docs.py`. `_READ_VERB`
+  now catches "pull" after you, and, then or to, never when a noun follows (sources, connectors,
+  group, requests, mode, side, ingestion, windows, receivers, feeds, cursors), and "pull" before
+  what it takes ("pull its alerts", "pull OpenSearch alerts"), not after "a" or "the" and not in
+  "pull log source". `_NOT_READ` adds "never (be) read, pulled, fetched or polled"; "only
+  Elasticsearch (sources) is, are or can be read, supported, polled, searched, pulled or fetched",
+  not after a hyphen or "not", so "read-only Elasticsearch" stays out; and "Elasticsearch is the
+  only". Denials are now read per clause: clauses split at commas, semicolons, colons and but,
+  unlike, whereas, while and except, and a denial counts unless its clause names another source and
+  no not-yet connector; other sources are every `SourceType` id other than the pull ones, plus each
+  name in a registered receiver's display name; a clause opened by which, that or who is read with
+  the clause before it; the paragraph-level skip uses the same rule. The shape test gains 8 claims,
+  the verifier's five sentences among them, and 10 true sentences, its two false flags among them.
+  Fail before: the `b0b75f89` guard gets 13 of these 18 wrong (8 missed, 5 flagged), and the new
+  shape test run against the old `_read_claims` fails at "Connect OpenSearch to pull its alerts.".
+  Pass after: 0 of 18 wrong. The wider scan still reads 99 pages and flags 0 sentences, so no page
+  needed a change and nothing was excluded or allow-listed.
+* **NP-DOCS-V5-4** (`a967031f`). The "Seen and left" paragraph in `FIX/AS-BUILT.md` section 17 is
+  rewrapped at 100 characters with no word changed (checked by comparing word sequences): before,
+  one prose line in section 17 was over 100 (108); after, none. Section 17 also gains the
+  second-round notes (V5-1 to V5-4, residuals and checks), and the first round's "to pull is left
+  out" is corrected by the note that it is read unless a noun follows.
+* The worker disagreed with the verifier on nothing.
+* **Tests.** The record arrived cut short here. It holds only the first line, "Backend tests use the
+  shared venv with the proxy and AWS variables unset.", and the first characters of the next line,
+  "Docs, v"; the rest of the round's tests, what it left undone and its Journal entry did not
+  arrive. `FIX/AS-BUILT.md` section 17 records the round's checks ("Checks, second round").
+
+**Documentation, first round.** Not in the record (see above); its commits are `556b8580`,
+`16f8ff59`, `c8f05e7d`, `13641967` and `b0b75f89` (section 20.2), and its account is
+`FIX/AS-BUILT.md` section 17 up to "Second round".
+
+### 20.5 Journal entries in the record
+
+The record carries ten Journal entries: the src and kv workers' entries for both rounds, and the
+src, kv and docs verifiers' entries for both rounds. The docs worker's entries did not arrive
+(section 20.3). They are copied here as they arrived, in timestamp order, each heading set as a bold
+line, for REC to place in `Journal.md` (I78).
+
+> **2026-12-27 10:14Z, src track (I72), Make primary waits for a save of the primary source in
+> flight**
+> - Context: Ruling I72 on NP-SRC-P7-V2-1. On the Sources list, a bulk or switch save of the primary
+>   source that was still in flight when the viewer confirmed Make primary on another row could
+>   reach the server after it. It was then refused with a notice that blamed another change.
+> - Did: the list now keeps the saves in flight that leave a source primary. Make primary waits for
+>   the row's own save and for every such save, each awaited directly so it is sent before a bulk
+>   action saves its next row. It is built on what those saves returned. A save it waited for that
+>   fails keeps its own notice, and Make primary is still sent. A wait for every save of the list
+>   was tried first; it fails three NP-SRC-P7-V1-1 cases (Make primary would be held behind an
+>   unrelated row's save), so unrelated saves are not waited for. Five Console cases added; the
+>   Sources page and USAGE sentences updated; SRC AS-BUILT note I72 written. Commits a70f902b,
+>   61b9a8c8, 148a322b.
+> - Tests: Sources.source-revisions.round21 19 passed (4 failed with the base file). Track suites 39
+>   files, 450 passed. tsc and eslint clean. Backend docs readers 1,415 passed, 7 skipped. Ruff
+>   clean. check_docs 103 pages. Knowledge check stale only for sources/index#the-sources-page:4.
+>   Entry 310,547 B at base and head, stamped as CI builds it. bundle-first-paint 43 of 43. Browser
+>   probe on a seeded Demo with Demo Mode off: at the head both saves answered 200 with no blaming
+>   notice; with the base file the held save answered 409. Spine and dash checks empty.
+> - Status: done.
+> - Next: the merge step regenerates the knowledge corpus. REC records I72 (CHANGELOG, ROADMAP
+>   section M, INT section 20) and the two residuals in the note: the primary's Enabled switch while
+>   a Make primary is in flight, and the syslog port check window of a bulk Turn on.
+
+> **2026-12-27 10:20Z, kv track (ruling I73), KV store registries let a dropped KV go**
+> - Context: Ruling I73 (NP-BTIMING-V1-2). The chat_feedback, chat_starters, hunts and source_tests
+>   registries in backend/app/stores mapped a KV weakly to a store that holds it, so no entry ever
+>   went and every KV they saw, the Demo's after Demo Mode was turned off or reset, lived until the
+>   process ended.
+> - Did: Each registry is now a dict keyed by the KV's id. It holds a weak reference to the KV and a
+>   weak reference to its store, with a weakref.finalize on the KV that removes the entry it
+>   registered and no other. A lookup checks the entry still names this KV, so a new KV on a dead
+>   KV's id gets a new store. The KV holds its store in an attribute of its own, so the KV and store
+>   are one cycle freed together; this is the nearest safe variant. The ruling's pattern as written,
+>   with the store as the registry value, still kept the KV alive (the new test failed for all
+>   four), and a store holding its KV weakly would break store._kv is kv and strand requests in
+>   flight. The same live KV gets the same store as before, and the conftest fixture is unchanged.
+>   New test file test_kv_store_registries.py, four tests per registry. FIX AS-BUILT section 16.
+>   Commits ed812511 and fefab988.
+> - Tests: New file 16 passed; on the base the dropped-KV test failed for all four registries, and
+>   the id tests could not run. 49 test files (the stores' importers and callers, the Demo off and
+>   reset files, the Demo isolation files, source key posture, the heap freeze test) 1,499 passed, 7
+>   skipped. Ruff fatal set clean, spine diff empty, dash check clean. In a scratch Demo check, the
+>   Demo KV stayed alive on the base (one more registry entry per Demo start) and was collected with
+>   I73.
+> - Status: done.
+> - Next: The merge step takes r21/p8-kv. The conftest comment above the registry list still
+>   describes the registries before I73 and was left as instructed; the records track may reword it.
+
+> **2026-12-27 10:39Z, src verifier (I72, round 1), Make primary waits for the primary's save**
+> - Context: adversarial verification of ruling I72 (NP-SRC-P7-V2-1) on r21/p8-src, commits
+>   a70f902b, 61b9a8c8 and 148a322b on base e0dcc478.
+> - Did: reviewed the full diff. Ran the new Console cases at HEAD and against the base Sources.tsx,
+>   once as written and once in an outcome-only scratch copy. Ran the literal wait-for-every-save
+>   variant, the Promise.all variant and an unsettled-failure mutation. Drove the real Sources list
+>   on my own seeded Demo with Demo Mode off (three pull sources and a webhook source, first save
+>   held) at HEAD and with the base file: the bulk, switch, failing, two-row, webhook, double Make
+>   primary and changed-elsewhere cases. Measured the stamped entry at base and HEAD. Ran the docs
+>   and knowledge checks.
+> - Tests: new file 19 of 19 at HEAD; 4 fail with the base file. Track suites 39 files, 450 passed.
+>   tsc and eslint clean. Entry 310,547 B at base and HEAD. bundle-first-paint 43 of 43. Backend doc
+>   readers 486 passed and knowledge tests 228 passed. Ruff clean. check_docs 103 pages; knowledge
+>   check stale only for sources/index#the-sources-page:4. Spine and dash checks empty.
+> - Status: I72 fixed. The work is narrower than the ruling's words (a literal wait for every save
+>   fails three NP-SRC-P7-V1-1 cases); I confirmed no save outside the waited set can interact with
+>   Make primary. One new minor records problem, NP-SRC-P8-V1-1: the AS-BUILT note's syslog port
+>   window residual cannot refuse a save, because a syslog source is never primary.
+> - Next: the integrator records I72 as built (narrowed, with the reason) and drops or rewords the
+>   syslog window residual before REC copies it into ROADMAP section M. The merge step regenerates
+>   the knowledge corpus.
+
+> **2026-12-27 10:47Z, docs track verifier round 1 (r21/p8-docs), rulings I74 to I77**
+> - Context: Adversarial check of the docs track at b0b75f89 against e0dcc478, for SIGNOFF rulings
+>   I74 to I77. These cover NP-DOCS-V4-1 to V4-3 and the docs leftovers; the work ships in pull
+>   request 167 into Testing.
+> - Did: I read _state_store_probe, health, setup_status, _build_es_client and the ES client pings,
+>   and checked every new health sentence against them. A seeded Demo backend with no STATE_BACKEND
+>   and no key read store_type InMemoryESClient and es_connected true on both endpoints. In a
+>   scratch copy I restored each old hunk of TROUBLESHOOTING, USAGE, RUNBOOK, SECURITY and the two
+>   manifests on its own; each failed its new test. I swapped the old read-claim regexes into the
+>   shape test and it failed at the first verifier sentence. I probed the guard with 46 sentences of
+>   my own. I counted the enrichment registry: 38 classes in 36 files, 6 keyless on and 4 off. I
+>   checked the OpenSearch and Wazuh cards and detail in Browse connectors on my own seeded Demo.
+>   Verdicts: I74, I75, I76 and I77 are fixed. Four minor new problems: NP-DOCS-V5-1, the KGD test
+>   insertion moved the docs_url pin into the new test; NP-DOCS-V5-2, a RUNBOOK section 6 row still
+>   says an unreachable state store degrades to in-memory; NP-DOCS-V5-3, the guard misses 'to pull',
+>   'and pull', 'you pull' and a supported sentence with a denial elsewhere, and flags 'never
+>   fetched'; NP-DOCS-V5-4, one 108-character AS-BUILT line.
+> - Tests: Backend: 46 passed on the two changed files, 577 on the docs, version, connector and
+>   knowledge files, and 3148 on the 66 files that name a changed page or connector. Console: Vitest
+>   2094 passed in 198 files; tsc and eslint clean. check_docs passed with 103 pages, check_version
+>   is consistent, the knowledge corpus is current with 1610 chunks, ruff is clean, and the spine
+>   and dash checks are empty.
+> - Status: done. The worktree was left clean, my processes are stopped and the scratch copies are
+>   removed.
+> - Next: Fix NP-DOCS-V5-1 to V5-4 in a second round, or rule them residual. COMPATIBILITY.md and
+>   the comment on es_store_enabled in config.py still claim the in-memory fallback, as the worker
+>   recorded.
+
+> **2026-12-27 10:57Z, kv verifier round 1 (ruling I73), KV store registries let a dropped KV go**
+> - Context: Adversarial verification of track kv (r21/p8-kv, head fefab988 on e0dcc478) for ruling
+>   I73, NP-BTIMING-V1-2: the chat_feedback, chat_starters, hunts and source_tests registries kept
+>   every KV they saw alive.
+> - Did: Reviewed the full diff and the FIX AS-BUILT section 16 claims against the code. Ran the new
+>   registry tests on base and head copies, and five mutations of the change in scratch copies.
+>   Wrote probes against the real stores:
+>   - plain KV drops, Elasticsearch and SQLite KVs;
+>   - whole AppStates with Demo Mode on and off;
+>   - Demo on, off and reset;
+>   - forced id reuse;
+>   - holder chains.
+>   At head every dropped KV, Demo KV and AppState KV goes with the registries empty. On base they
+>   stay, held by all four registries. Id reuse gave 0 wrong stores. A real AppState is also held by
+>   the global source read limiter until a newer state is set up; that is outside I73 and bounded to
+>   one. Verdict: fixed. One minor leftover: the conftest comment above the registry list still
+>   describes the registries before I73.
+> - Tests: New file 16 passed at head; on base 12 failed and 4 passed. Each mutation was caught (4
+>   failed each). 114 related test files: 4,051 passed, 9 skipped. Ruff fatal set clean, spine diff
+>   empty, dash check clean, no Console change.
+> - Status: done; I73 fixed.
+> - Next: The merge step takes r21/p8-kv and rewords the conftest comment above
+>   _KV_STORE_REGISTRIES, leaving the fixture's code as is.
+
+> **2026-12-27 11:02Z, src track round 2 (I72), a bulk action waits right before each save**
+> - Context: second round of ruling I72 on r21/p8-src. The verifier marked I72 fixed and raised
+>   NP-SRC-P8-V1-1: the I72 note called the syslog port check window a residual, and the verifier
+>   said it was not one. While checking that, the worker found NP-SRC-P8-W2-1. A bulk action that
+>   was waiting for the same primary save as a Make primary resumed after the Make primary had been
+>   sent. It then built its row on the old revision, so the viewer's own save was refused with a
+>   notice that blamed someone else.
+> - Did: in the Sources list, the bulk action's wait now sits right before each save, after a syslog
+>   source's port check. It looks again until no save of the list is in flight. This closes W2-1. It
+>   also closes the one real form of the port check window: Make primary on that same row, a
+>   receiver that a client outside the Console stored with ingest mode pull. For Make primary on
+>   another row, the verifier's reading holds and a guard case keeps it. Four Console cases were
+>   added, and the test server now keeps the route's receiver rule. The Sources page and USAGE
+>   sentences were updated, and the SRC AS-BUILT I72 note gained a second-round section. Commits
+>   3c3b0dea, 550d212e, cb645884.
+> - Tests: the source revisions file reads 23 passed. With the round one head it reads 3 failed,
+>   with e0dcc478 7 failed, and with a single wait and no second look 2 failed. Track suites: 39
+>   files, 454 passed. tsc and eslint clean. A browser check on own seeded Demo with Demo Mode off
+>   reproduced the refusals with the round one file, and every save was accepted at the head. Entry
+>   310,547 B before and after, stamped as CI builds it. bundle-first-paint 43 of 43. Backend docs
+>   readers: 643 passed. Ruff clean. check_docs 103 pages; the knowledge check is stale only for one
+>   sources page chunk. Spine and dash checks empty.
+> - Status: done. W2-1 was found by this worker and awaits a verifier.
+> - Next: a verifier checks W2-1 and the moved wait. The merge step regenerates the knowledge
+>   corpus. REC records I72 with both items.
+
+> **2026-12-27 11:18Z, kv track round 2 (ruling I73), stale conftest comment named for the merge
+> step**
+> - Context: Second round of track kv (r21/p8-kv) after verifier round 1 marked I73 fixed and raised
+>   one minor new problem, NP-KV-V1-1: the comment above _KV_STORE_REGISTRIES in
+>   backend/tests/conftest.py still describes the KV store registries as they were before I73.
+> - Did: Agreed with the verifier, so no code changed. conftest.py is outside this track's scope and
+>   the brief keeps its fixture as it is, so it was not edited. FIX AS-BUILT section 16 now names
+>   the stale comment as NP-KV-V1-1 and leaves its rewording, and only that, to the merge step.
+>   Commit bd56ef7f.
+> - Tests: New registry file 16 passed at head, three runs out of three; on the base the same file
+>   read 12 failed and 4 passed. The track's 122 related test files passed 4,348 with 9 skipped and
+>   none failed. Ruff fatal set clean, spine diff empty, dash check clean over the diff and commit
+>   messages, no Console change.
+> - Status: done; I73 fixed; NP-KV-V1-1 left to the merge step.
+> - Next: The merge step takes r21/p8-kv and rewords only the comment above _KV_STORE_REGISTRIES in
+>   backend/tests/conftest.py, leaving the fixture's code as is.
+
+> **2026-12-27 11:25Z, src verifier round 2 (I72), Make primary and bulk waits confirmed**
+> - Context: adversarial check of track src round 2 on r21/p8-src (e0dcc478 to cb645884). Ruling I72
+>   covers Make primary waiting for the saves that leave a source primary. Round 2 added the bulk
+>   action's moved and repeated wait (NP-SRC-P8-W2-1 and NP-SRC-P8-V1-1).
+> - Did: reviewed the diff in full. Reran the round21 source revisions file at HEAD, on e0dcc478, on
+>   148a322b and with three mutations, one per fix. Drove the real Sources list on my own seeded
+>   Demo with Demo Mode off, with pull sources and a webhook receiver created through the API and
+>   the first save held. That covered the bulk case, the switch case, the two W2-1 forms, both held
+>   saves failing and the same-row syslog case, on the base and round-one files and at HEAD,
+>   checking requests, revisions, is_primary, toasts and the final list. Measured the entry stamped.
+>   Raised NP-SRC-P8-V2-1 (minor): the list's single busy flag lets the switch's finally turn the
+>   switch of the row being made primary back on while its Make primary is saving. It predates I72,
+>   but in the switch case I72 now opens that window every time.
+> - Tests: the round21 file reads 23 passed at HEAD, shuffled and under load. Base 7 failed, round
+>   one 3 failed. Mutations fail 2, 1 and 6 cases, so each test isolates its fix. Track suites 454
+>   passed, tsc and eslint clean. Entry 310,547 B before and after, bundle-first-paint 43 of 43.
+>   Backend docs readers 486 passed, ruff clean, check_docs 103 pages. The knowledge check is stale
+>   only for one sources page chunk, which is expected. Spine and dash checks empty.
+> - Status: done. I72 fixed; one new minor problem raised.
+> - Next: the integrator records I72 as fixed and decides on NP-SRC-P8-V2-1, a busy flag per row.
+>   The merge step regenerates the knowledge corpus.
+
+> **2026-12-27 11:30Z, docs track round 2 verifier (r21/p8-docs at a967031f), rulings I74 to I77**
+> - Context: Adversarial verification of the docs track's second round (NP-DOCS-V5-1 to V5-4) under
+>   rulings I74 to I77, for pull request 167 into Testing.
+> - Did:
+>   - Read routes.py and state.py and checked every new health and setup status sentence against
+>     them.
+>   - Reverted each doc and manifest hunk in a scratch copy: every one fails its guard.
+>   - Loaded the read-claim guard from base, round 1 and head and ran the ruling's sentences, round
+>     2's 18 and my own.
+>   - Counted the enrichment registry myself (38 classes; six keyless providers on by default, four
+>     off).
+>   - Checked the OpenSearch and Wazuh wording in Browse connectors on my own seeded Demo.
+> - Verdicts: I74 fixed, I75 fixed, I76 partly, I77 fixed.
+> - New problems, all minor:
+>   - V6-1: RUNBOOK's State store unreachable row denies the fallback that a client which cannot be
+>     built does take, for example a CA path that does not exist, with health ok.
+>   - V6-2: the guard's broad new denials let a denial about something other than a source clear a
+>     claim, missing three sentences base or round 1 caught.
+>   - V6-3: natural denials of the added verbs are flagged as claims.
+>   - V6-4: stale counts of 19 enrichment providers remain in TROUBLESHOOTING (in scope),
+>     COMPATIBILITY.md and the Help Center enrichment page.
+> - Tests: backend 46, 577 and 3211 passed; Console 50 passed, with tsc and eslint clean; check_docs
+>   103 pages, check_version consistent, ruff clean, spine and dash checks empty.
+> - Status: done; worktree clean.
+> - Next: fix V6-1 to V6-3 in the track's files. V6-4 needs a ruling for COMPATIBILITY.md and
+>   docs/intelligence/enrichment.md, which are outside this track's files.
+
+> **2026-12-27 11:54Z, kv track verifier round 2 (ruling I73), KV store registries let a dropped KV
+> go**
+> - Context: Adversarial check of track kv (r21/p8-kv, head bd56ef7f, base e0dcc478) after its
+>   second round. Under ruling I73 the four KV store registries (chat_feedback, chat_starters,
+>   hunts, source_tests) must stop keeping a KV and its app state alive.
+> - Did: Reviewed the full diff. Each registry is keyed by id with a weak reference to the KV and to
+>   its store; the KV holds its store in an attribute, a finalize removes only its own entry, and a
+>   lookup checks the entry is this KV's. With the store held strongly, as the ruling's literal
+>   pattern has it, no KV is ever freed, so the variant is needed. Five scratch mutations showed
+>   each guard is pinned by the tests. My own probes ran against real stores and app state: a
+>   dropped SQLite or ES KV, a whole app state, the seeded Demo turned off and reset three times
+>   each, natural id reuse, forced stale entries with detached finalizers, and 8 thread contention,
+>   all head against base. No tracked file was edited.
+> - Tests: The new file passed 16 at head (three runs, and with the repo addopts); on the base it
+>   read 12 failed and 4 passed. Each mutation failed 4. At head every Demo KV was collected within
+>   a second and the registries were empty; the base kept 3 of 3, held by the registries. Id reuse
+>   at head: 250 to 294 of 300 per registry, never crossed, and the guard held on all 43 forced
+>   stale entries that were reused. The 151 test files that use these stores or toggle the Demo
+>   passed 5,951 with 10 skipped and none failed. Ruff fatal set clean, spine diff empty, dash check
+>   clean, no Console change.
+> - Status: done; I73 fixed; no new problems. NP-KV-V1-1, the stale comment above the conftest
+>   registry list, stays with the merge step as FIX AS-BUILT section 16 records.
+> - Next: The merge step takes r21/p8-kv and rewords only that conftest comment. A whole app state
+>   is still held by the process-wide source read limiter until another app state configures it;
+>   that holder is outside I73 and limited to one app state.
+
+### 20.6 The merges
+
+Each merge used `git merge --no-ff`, in the order the task sets, one merge commit each, with the
+house identity and the two trailer lines as the message's last lines and no conflict comment lines:
+
+| Step | Branch | Head | Merge commit | Conflicts |
+|---|---|---|---|---|
+| 1 | `r21/p8-src` | `cb645884` | `e9e8482e` | none |
+| 2 | `r21/p8-kv` | `bd56ef7f` | `f91a3153` | none |
+| 3 | `r21/p8-docs` | `a967031f` | `1d74504b` | `FIX/AS-BUILT.md` |
+
+`origin/claude/round21` and `origin/Testing` held no commit this branch lacks (the opening of this
+section), so neither was merged. All three tracks started from `e0dcc478`. Between them they touch
+two files twice: `FIX/AS-BUILT.md` (kv and docs) and `docs/USAGE.md` (src and docs).
+
+* **`FIX/AS-BUILT.md`.** The kv track's "## 16. I73" and the docs track's "## 17. I74 to I77" were
+  each appended after section 15, so step 3 conflicted at the end of the file. Both sides were kept,
+  in number order, 16 then 17, with one blank line between; sections 1 to 15 are the base's lines
+  unchanged, and each appended section is its track's line for line, which a line comparison of the
+  merged file with each branch's file confirmed. Each track numbered its own section, so no number
+  had to change. This is the conflict the task foresaw.
+* **`docs/USAGE.md`** merged without a conflict: the src track's hunks (the Make primary and bulk
+  action sentences) and the docs track's (the health and setup status notes) are in different places
+  of the file, and the merged file holds both; the diff from the docs side to the merge is exactly
+  the src track's 20 changed lines. The docs track's read-claim guard passes over the merged pages
+  (section 20.9).
+
+### 20.7 The conftest comment (NP-KV-V1-1)
+
+`5e03dd44` rewords the comment above `_KV_STORE_REGISTRIES` in `backend/tests/conftest.py`, which
+still said each registry maps a store weakly to a value that holds it, so an entry never goes and
+every app's KV lives for the rest of the run. It now says that since I73 each registry holds a KV
+and its store only weakly, so a dropped KV leaves its registry and is collected with what the store
+holds, and that clearing them when a file ends (I69) only resets them between files. The kv
+verifiers asked for exactly this and `FIX/AS-BUILT.md` section 16 gives it to the merge step; the
+fixture's code is unchanged. A comment changes no behaviour, so no test can fail before it;
+`test_kv_store_registries.py` and `test_conftest_heap_freeze.py` pass after it (22 passed), and the
+full runs of section 20.9 include it. No merge caused a seam, so this step adds no other fix commit
+(section 20.10).
+
+### 20.8 Regeneration
+
+| Generator | Result |
+|---|---|
+| `scripts/build_app_knowledge.py`, then `--check` | committed in `40ec7e2e`: one chunk changed, `sources/index#the-sources-page:4`, from the src track's sentence on when Make primary and a bulk action wait; none added or removed; still 1,610 chunks, with the same five breadcrumb warnings. The docs track's pages (`TROUBLESHOOTING.md`, `RUNBOOK.md`, `USAGE.md`, `SECURITY.md`) are not in the corpus |
+| `npm run gen:console-map` | no change |
+| `npm run check:types` (with the backend interpreter) | no change; no drift (358 paths). No response field was added: the tracks change no API shape |
+| `scripts/build_release_notes.py`, then `--check` | no change; current, 4 releases, newest update `0.2.2.2026-12-r21` |
+| `scripts/build_key_guides.py --check` | current: 12 ready guides, 2 held, 30 drawings |
+| `scripts/build_hunt_usecases.py --check` | current: 18 use cases |
+
+### 20.9 Gates on the merged head
+
+Every gate below ran on `40ec7e2e`, the head after the three merges, the conftest comment and the
+regenerated corpus; this note's commit after it changes records only.
+
+| Gate | Result |
+|---|---|
+| Backend, the full suite with the proxy and AWS variables unset (`-o addopts="" -q -p no:cacheprovider -o faulthandler_timeout=900 --durations=40`, in the background, 11:58:57 to 12:47:20 UTC, with the CI order run, the lanes of section 20.11 and the first two strict Console runs beside it) | **19,112 collected: 19,070 passed, 42 skipped, 0 failed, 0 errors**, in 2,901 s; 19 tests more than section 19.6's 19,051 passed, from the tracks' new tests (the kv track's 16 registry tests and the docs track's three new guard tests), with the same 42 skips. One warning, the `SecurityWarning` that `test_round4_wave2_poller_manager.py` prints on the earlier heads too; no test reached the 900 s faulthandler bound, and the slowest were an 88 s setup (`test_investigator_logs_corpus.py`) and a 42.5 s call (`test_chat_golden_set.py`). The run took 536 s more than section 19.6's 2,365 s, with the first two strict Console runs beside it this time (section 20.10) |
+| Backend, the full suite once in CI order (`python -m pytest -q` from `backend`, the repository's `addopts` `-q --strict-markers`, proxy and AWS variables unset) | run from a detached scratch worktree of `40ec7e2e` (removed afterwards), 11:59:10 to 12:47:58 UTC, at the same time as the run above: **19,070 passed, 42 skipped, 0 failed**, exit 0, in 2,928 s, with the same one warning. With `-q` given twice pytest prints no summary line, so the counts are the progress marks (19,070 passed and 42 skipped, no failure or error mark) |
+| Ruff fatal set (`E9,F63,F7,F82`) over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`, `scripts` | clean with ruff 0.16.9, and with the CI pin 0.12.5 (`--no-cache`), which prints section 9's 12 warnings for the `E704` codes in `noqa` comments |
+| `npm run build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, `40ec7e2e11bacf531ab1878e3e8a19b912aa18a7`, `2026-12-27T11:59:27Z`) | clean, 3,908 modules, no warnings, 286 chunks; entry chunk 310,547 B (section 20.12) |
+| `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` | 43 of 43 |
+| `npm run test:strict` three times in a row (stamped build in place) | three runs, 12:21 to 13:08 UTC: each 1,090 files, 13,067 passed, 1 skipped (the built `dist/` lets the first-paint cases run), 0 failed, its 5 contract checks passed, nothing on stderr and no captured console output, exit 0, in 1,105, 929 and 766 s, the first two beside the backend runs (section 20.10); nine tests more than section 19.6's 13,058, the src track's nine new cases in `Sources.source-revisions.round21` (five in its first round and four in its second), in the same 1,090 files; the docs track's Console change is the `ConnectorPicker.keyboard` fixture and the card sentence it expects, so its count is unchanged |
+| `npx tsc --noEmit` | clean (inside the build) |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run gates` | all passed: 37 tokens, contrast on 430 axes in both themes, no new arbitrary text size or raw hex, chart ramps separable for 3 dichromacies, 365 login accent composites |
+| `npm run check:types` | no drift (358 paths) |
+| `npm run docs:check` | consistent, app 0.2.2, docs 0.2 |
+| `scripts/check_version.py` | consistent, app 0.2.2, docs 0.2 (with and without `TLSOC_RELEASE_CHANNEL=testing`) |
+| `scripts/check_docs.py` | passed, 103 public pages |
+| `scripts/check_ci_contract.py` | passed, 3 workflows, 3 shipping Dockerfiles |
+| `build_app_knowledge.py --check`, `build_release_notes.py --check`, `build_key_guides.py --check`, `build_hunt_usecases.py --check` | current: 1,610 chunks with the five breadcrumb warnings; 4 releases, newest update `0.2.2.2026-12-r21`; 12 ready guides, 2 held, 30 drawings; 18 use cases |
+| Dash check on every line added since `dfbcd6bf` and since `e0dcc478`, images left out, and on every commit message since `dfbcd6bf` | 0 em or en dashes (649 commits up to `40ec7e2e`, and this note's commit) |
+| Commit identity since `e0dcc478` | the 23 commits of this step up to `40ec7e2e` (the tracks' 18, the three merges, the conftest comment and the corpus) authored and committed by Claude with both trailer lines as their last two lines, and this note's commit |
+| Spine check against `dfbcd6bf` (`engine/case_manager.py`, `engine/risk.py`, `engine/signatures.py`) | no change |
+
+### 20.10 Failures and readings that are not merge seams
+
+* **No merge seam showed.** Nothing failed that the merges or the regeneration caused: both full
+  backend runs passed (the kv track's registry tests, the docs track's read-claim guard over the
+  pages the src track also changed, the KGD manifest tests and the health docs test among them), the
+  lanes passed, and the Console gates passed. The one conflict was two appended sections of
+  `FIX/AS-BUILT.md` (section 20.6). The only commit besides the merges and the corpus is the
+  conftest comment the records gave to this step (section 20.7), which changes no behaviour, so this
+  step adds no seam fix commit.
+* **The strict runs ran under load.** The first strict run started at 12:21 UTC, while both full
+  backend runs were still going, and ran at a one-minute load of up to about 7.7 (7.33 when it
+  ended); the second started at 12:39 and ended at 5.36; the third ran after the backend runs had
+  ended and ended at 4.50 (section 20.9). All three passed with nothing on stderr, so the Sources
+  save window case that failed under a load of 11 to 25 in section 19.2 did not show at these loads;
+  as sections 15.5, 16.3, 18.7 and 19.7 found, a pass at a lower load proves little for a case that
+  fails only under a higher one.
+* **The backend runs took longer.** Each full run took about 2,900 s, against section 19.6's 2,365 s
+  and 2,417 s, with the first two strict Console runs and the lanes beside them this time; no test
+  reached the faulthandler bound, and the counts and the one warning are the same in both runs.
+
+### 20.11 Lanes
+
+Since `48744195`, where section 19.8 last ran the backend lanes, the backend has changed in code
+(the four KV store registries in `backend/app/stores/` and the OpenSearch and Wazuh manifest text in
+`connectors/`), in data (the regenerated corpus) and in tests (the kv track's new registry file, the
+docs track's guards and checks, the conftest comment). No workflow, shell script, deploy file,
+updater file, Dockerfile or requirements file changed (`git diff --stat 48744195 40ec7e2e` over
+`deploy`, `updater`, `.github`, `scripts`, the shell scripts, the Dockerfiles and the requirements
+files is empty). So the backend lanes ran again on the merged head `40ec7e2e`, the way section 9
+records them, between 12:01 and 12:16 UTC beside the two backend runs: the backend interpreter
+(Python 3.11.18) with the proxy and AWS variables unset, a fresh scratch PostgreSQL 16.15 cluster on
+a loopback port (made with `initdb` and run as the mapped unprivileged user, as section 9 describes,
+with the job's role, password and database) and Redis 7.0.15 on another with no persistence, both
+stopped afterwards. No lane exposed a defect.
+
+| Lane | What ran | Result |
+|---|---|---|
+| PostgreSQL and Redis acceptance: boot and verify | `STATE_BACKEND=postgres`, `REDIS_URL` set, auth off, Elasticsearch store off | `/api/health/ready` answered exactly the job's document (`ready`, version 0.2.2, `PostgresStateStore`, `state_store` true); the readiness sentinel count is 1 and Redis answers `PING`; the pgvector extension count reads 0, the one assertion that fails, as in section 9 (the backend logged its "IN-MEMORY store" and "RAG uses JSON cosine" warnings, as on `48744195`) |
+| PostgreSQL and Redis acceptance: the five modules with `POSTGRES_TEST_DB_URL`, `-rs` and `--junit-xml` | the job's modules | 31 tests: 29 passed, 2 failed, 0 skipped, in 20.1 s (`test_postgres_state_acceptance` 7 of 9, `test_postgres_json_nul` 14, `test_postgres_rollback_compat` 3, `test_postgres_runbook_fallback` 1, `test_postgres_case_json_casts` 4); the two failures are the ones section 9 names, both asserting the extension is installed (`test_pgvector_ranking_matches_the_matrix_and_python_paths`, `test_without_numpy_postgresql_ranks_in_the_database`) |
+| The job's report check | on that report, and on a rerun with the two deselected | fails on the two failures; with them deselected, 29 passed, 0 skipped, and the check passes |
+| Verdict stability gate | `tests/test_verdict_stability_gate.py`, `-rs` | 7 passed, 0 skipped, in 8.5 s |
+| Rollback lane: unit tests | `python -m unittest scripts.test_rollback_lane` from the root | 64 ran, OK, none skipped |
+| Rollback lane: both scenarios | `scripts/rollback_lane.py --database-url ... --work-dir ...` against the cluster | passed in 57 s with 74 ok lines, 37 for each scenario (the pinned v0.2.0 `57eab676` and self-forward scenarios), as in sections 18.8 and 19.8; the lane dropped its scratch databases (only `postgres`, `tlsoc` and the templates were left) |
+| Hunt evaluation gate | `HUNT_CANARY_SEEDS=50`, `HUNT_REQUIRE_LOGS_LANE=1`, the four hunt modules and `test_investigator_logs_corpus.py` | 159 passed, 0 skipped (tool gate 28, planner gate 49, canaries 57, scenario contract 9, investigator logs corpus 16), in 3 min 58 s beside the backend runs |
+| Workflow and shell contracts, policy part | `check_ci_contract.py` and its unit tests in a venv holding the pins of `.ci/requirements.txt` (PyYAML 6.0.2, ruff 0.12.5); `bash -n` on every tracked `*.sh` | policy passed for 3 workflows and 3 shipping Dockerfiles, 84 tests OK; 4 scripts, 0 failed |
+| Python static correctness | ruff 0.12.5, the job's pin, `--select E9,F63,F7,F82 --no-cache` over `backend/app`, `backend/tests`, `updater/agentic_soc_updater` and `scripts` | all checks passed, with section 9's 12 warnings for the `E704` code in `noqa` comments |
+| Help Center and docs | with the pinned MkDocs toolchain (MkDocs 1.6.1, Material 9.6.19, mike 2.2.0): `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `--check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,610 chunks, with the five breadcrumb warnings and no other; 4 releases, newest update `0.2.2.2026-12-r21`; 18 use cases; 12 ready guides, 2 held, 30 drawings; the bundle built at `/docs/0.2/` and is consistent (app 0.2.2, docs 0.2) |
+| Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1, isolated) on a `git archive` of `40ec7e2e`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers and names `0.2.2.2026-12-r21` as its newest update |
+| Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
+
+Not run again, with section 15.6's readings standing, since no deploy, updater, workflow or shell
+file changed: the deploy and updater contracts, and actionlint with ShellCheck. Not run here, as in
+section 9: Bootstrap portability (it needs macOS Bash 3.2) and the release image builds (they need
+the container registries).
+
+### 20.12 Entry chunk
+
+Stamped as CI builds it, with the full `npm run build`: **310,547 B** on `40ec7e2e`, 0 B from
+section 19.9's 310,547 B on `48744195`, 8,439 B inside the 318,986 B budget and under the 400,000 B
+ceiling, with 286 chunks and four module preloads, as on `48744195`. The src track's I72 code is in
+the lazy Sources chunk, which grows from 32,054 B to 32,286 B (the src verifiers measured the same,
+310,547 B at base and head); the kv track changes no Console file, the docs track changes one
+Console test fixture, and the regenerated corpus is not in the entry. `bundle-first-paint` reads 43
+of 43 with `REQUIRE_DIST_BUILD=1`. The 54 B of `48744195` stand under I71 (section 20.1). The row is
+in `ENTRY-LEDGER.md`.
+
+### 20.13 Open for the records
+
+**I71 to I77 as built**
+
+* **I71** is settled: the 54 B stand under W1 as a correctness fix, no allowance or reserve spent
+  (section 20.1), and the `48744195` ledger row says so.
+* **I72** is fixed by both verifiers, built narrower than its words (Make primary waits for the
+  row's own save and for every save that leaves a source primary, not for an unrelated row's save,
+  since a literal wait fails three NP-SRC-P7-V1-1 cases and no other save can refuse it or be
+  refused by it), with the second round's moved and repeated bulk wait for NP-SRC-P8-W2-1 and
+  NP-SRC-P8-V1-1, which the final verifier confirmed.
+* **I73** is fixed by both verifiers, with the variant that lets a KV go (the store held by the KV,
+  not by the registry) and the record that `engine/source_posture.py` has no finalize; NP-KV-V1-1 is
+  done here (section 20.7).
+* **I74, I75 and I77** are fixed by both verifiers. **I76** is fixed by the first verifier and
+  **partly** by the final one (NP-DOCS-V6-2 and NP-DOCS-V6-3 below).
+
+**For a ruling or an owner** (each found by a final verifier after its track's last round, so no
+track fixed it)
+
+* **NP-SRC-P8-V2-1** (minor, `pages/Sources.tsx`, predates I72): the list keeps one `busyId` for
+  every row, so a row action's `finally` turns back on the switch and Make primary item of another
+  row still saving; in the I72 switch case that window now opens every time, and a switch turned in
+  it is refused with the notice that blames someone else. The proposed fix keeps a busy flag per row
+  (a Set, or clearing only the id an action set) with a Console case.
+* **NP-DOCS-V6-1** (minor, `docs/RUNBOOK.md`): the State store unreachable row now says flatly that
+  the backend does not fall back to an in-memory store, but a client that cannot be built (for
+  example a CA certificate path that does not exist) does, with `status` ok and `store_type`
+  `InMemoryESClient`, as TROUBLESHOOTING section C says. The proposed fix names that case in the row
+  and has the health docs test read it.
+* **NP-DOCS-V6-2 and NP-DOCS-V6-3** (minor, `test_round21_help_center_docs.py`, why I76 reads
+  partly): the second round's broad denials clear real claims in a sentence whose denial is about
+  something other than a source (three sentences the base or round one caught are missed), and the
+  natural denials of the verbs the guard reads ("does not pull", "isn't read", "is not polled yet",
+  "nothing is pulled", "neither is read", "reads no data") are flagged as claims. No scanned page is
+  affected today (99 pages, 0 flagged). The proposed fixes narrow the broad denials to clauses that
+  name or refer back to a not-yet connector, add the natural denials, and add both sets of sentences
+  to the shape test.
+* **NP-DOCS-V6-4** (minor): stale enrichment provider counts of 19 remain in
+  `docs/TROUBLESHOOTING.md` (lines 478 and 498, in the docs track's files), `COMPATIBILITY.md`
+  (line 156) and the Help Center page `docs/intelligence/enrichment.md` (line 22), while the
+  registry holds 38 and the I54 and I77 guard reads only `compatibility.md` and `SECURITY.md`. The
+  proposed fix corrects TROUBLESHOOTING and extends the guard to it; `COMPATIBILITY.md` and the Help
+  Center page need a ruling, being outside that track's files.
+
+**Recorded by the tracks, left as they are**
+
+* **src** (`SRC/AS-BUILT.md`, I72 and its second round): the primary source's Enabled switch turned
+  while a Make primary on another row is in flight is built on the list's reading and refused, never
+  written over, if it lands after (the switch does not wait); `canBePrimary` offers Make primary on
+  a receiver a client outside the Console stored with ingest mode pull, which the server refuses
+  ("Only a pull source can be the primary source."), and narrowing it would mean editing
+  `sources-primary.ts`.
+* **kv** (`FIX/AS-BUILT.md` section 16 and the verifiers): a Demo task still in flight can hold the
+  Demo KV for a moment after Demo Mode is turned off (gone within 3 s in every try); a whole app
+  state is held by the process-wide source read limiter until another app state configures it,
+  outside I73 and bounded to one; an existing thread race can build a few extra stores under
+  contention, on the base and the head alike, with `*_store_for` still synchronous.
+* **docs** (`FIX/AS-BUILT.md` section 17): `COMPATIBILITY.md`'s state backend table and the comment
+  on `Secrets.es_store_enabled` in `config.py` still claim the in-memory fallback when a cluster
+  cannot be reached; the guard is a reading of sentences, not a parser ("OpenSearch saves, but like
+  syslog it cannot be read yet" and "Neither Splunk nor OpenSearch is read" are flagged, and the
+  final verifier found five claims with verbs outside the ruling still missed); `SECURITY.md`'s
+  diagram keeps the third box's border rows, the row below them and the frame's bottom line one
+  character shorter than the rows around them, since aligning them rewrites a row that holds dashes
+  the house rules keep out of new lines; `docs/USAGE.md` section 32 still counts "39 auto-discovered
+  `routes_*.py` feature routers" (the installed wheel discovers 57); the OpenSearch and Wazuh detail
+  views repeat the card's first sentence; and the frozen Compose comment ("Pull sources today:
+  Elasticsearch / OpenSearch / Wazuh") stays until the next updater base protocol, a known
+  limitation under I77.
+
+**Records (I78)**
+
+* REC records I71 to I77 in the CHANGELOG (the visible changes: I72's Make primary and bulk waits,
+  I73's registries letting a dropped KV go, and I77's manifest wording), the known limitations (the
+  frozen Compose comment), ROADMAP section M (I72 to I77 ticked under their rulings, and unticked
+  lines for the items above for a ruling or an owner and the recorded residuals), `INT.md` section
+  20 (this section), AGENTS, HANDOFF and the Journal, with this section's figures (sections 20.9 and
+  20.12), and names pull request 167 into `Testing`. Rules stays the only method that can be chosen
+  until the G1 question is answered.
+* Place the ten Journal entries of section 20.5 in `Journal.md`, in timestamp order. The docs
+  worker's two entries did not reach this step; if REC receives them, they belong between the
+  entries around them by their times.
+* The NP-SRC-P8-V1-1 residual is closed in code and in `SRC/AS-BUILT.md`, so REC carries no syslog
+  port window line into ROADMAP section M, as the first src verifier asked.
+* This step pushes nothing; pull request 167 holds `claude/round21`, and the commits of this step
+  reach it when the orchestrator or the maintainer pushes the branch.
