@@ -6,56 +6,58 @@
 > source of truth for *where we are*, *how to run it*, *what's done*, and *what's next*.
 > Everything in here is verified against the repo as of the date below — not from memory.
 
-- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-26
-- **Round 21 (newest, 2026-12-22 to 26, in pull request 166 into `Testing`):** nine packages on
-  `claude/round21` from `dfbcd6bf` (the 0.2.1 re-date on `Testing`), with `origin/Testing` merged
-  in at `c6293fdc` (the 0.2.1 records re-dated to 2026-12-23, PR #164). It folds into the
-  untagged **0.2.2** Testing candidate on documentation line 0.2. **Where we are:** every package, the
-  integration review's fix tracks, the rulings up to I54 and the records (PLAN 5.11, I45, I55) are
-  on the branch. The branch is in pull request 166 into `Testing`, whose CI passed on the pushed
-  head `090db1f1` on 2026-12-26 (rulings I41 to I45, the December Demo test's fix and the CI
-  timing fixes); the commits after it (the I46 to I54 merges and the I55 records) are not pushed
-  yet, so their CI is pending. The gates on the merged head `1937aec5` (INT.md section 18): backend
-  19,031 passed, 42 skipped and 0 failed, the December Demo numbering test passing since ruling I46
-  pinned its clock; Console 13,049 passed and 1 skipped over 1,084 files, three strict runs with no
-  stderr; entry chunk 310,493 B against its 318,986 B budget, 152 B more than at the close and
-  inside the 160 B ruling I51 allows. **What shipped:**
-  runbook selection with four methods built and a setting (`engine/runbook_select.py`,
-  `runbooks.selection`, **How a runbook is chosen** and **Compare methods** in Settings, **Why this
-  runbook** on each case), of which only **Rules** can be chosen in this release
-  (`RUNBOOK_SELECTION_AVAILABLE_MODES`): Weighted score, Similar description and AI picks missed
-  gate G1 on the second holdout, and Similar description also G10, so they show only in Compare
-  methods and the explanation; trial runbooks listed in Start runbook (RBT); key guides, "Where do
-  I find this?", for source, enrichment and AI keys (KGD, `docs/guides/keys/*.toml`,
-  `scripts/build_key_guides.py`); 16 vendor presets, Browse connectors and category marks with no
-  vendor logos (SRC, `connectors/presets.py`); one loading language, fact grammar and header
-  grammar (UIL, UIG1, UIG2); seven guided tours (TOUR, `webui/src/soc/tours/**`); and the fork
-  review's fixes (FIX). **Open questions for the user:** whether gate G1 should leave out a
-  must-not pick that Rules makes too (SIGNOFF W19; a yes reruns G1 to G11 on both holdouts and
+- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-27
+- **Round 21 (newest, 2026-12-22 to 27; pull request 166 merged into `Testing`, the later commits
+  awaiting a new pull request):** nine packages on `claude/round21` from `dfbcd6bf` (the 0.2.1
+  re-date on `Testing`), with `origin/Testing` merged in at `c6293fdc` (the 0.2.1 records re-dated
+  to 2026-12-23, PR #164) and again at `6d9b9f24`. It folds into the untagged **0.2.2** Testing
+  candidate on documentation line 0.2. **Where we are:** every package, the integration review's fix
+  tracks, the rulings up to I69 and the records (PLAN 5.11, I45, I55, I70) are on the branch. Pull
+  request 166 passed CI on its last head `79852774` (2026-12-26) and was merged into `Testing` on
+  2026-12-27 as the squash commit `e8adb96e`, whose push run passed the `CI passed` aggregate; the
+  remote `claude/round21` branch is gone. The commits since `79852774` (the I56 to I70 sign-off, the
+  four I56 to I69 tracks, their merge with `origin/Testing` and the I70 records) are in no pull
+  request yet, so shipping them needs a new pull request into `Testing`, which is the orchestrator's
+  or the maintainer's to open. The gates on the merged head `48744195` (INT.md section 19): backend
+  19,051 passed, 42 skipped and 0 failed, the same once more in CI order with the session heap
+  freeze of ruling I69; Console 13,058 passed and 1 skipped over 1,090 files, three strict runs with
+  no stderr; entry chunk 310,547 B against its 318,986 B budget, 206 B more than at the close (152 B
+  inside the 160 B ruling I51 allows, and 54 B for the wizard's part of ruling I65, which no ruling
+  has yet set against an allowance). **What shipped:** runbook selection with four methods built and
+  a setting (`engine/runbook_select.py`, `runbooks.selection`, **How a runbook is chosen** and
+  **Compare methods** in Settings, **Why this runbook** on each case), of which only **Rules** can
+  be chosen in this release (`RUNBOOK_SELECTION_AVAILABLE_MODES`): Weighted score, Similar
+  description and AI picks missed gate G1 on the second holdout, and Similar description also G10,
+  so they show only in Compare methods and the explanation; trial runbooks listed in Start runbook
+  (RBT); key guides, "Where do I find this?", for source, enrichment and AI keys (KGD,
+  `docs/guides/keys/*.toml`, `scripts/build_key_guides.py`); 16 vendor presets, Browse connectors
+  and category marks with no vendor logos (SRC, `connectors/presets.py`); one loading language, fact
+  grammar and header grammar (UIL, UIG1, UIG2); seven guided tours (TOUR, `webui/src/soc/tours/**`);
+  and the fork review's fixes (FIX). **Open questions for the user:** whether gate G1 should leave
+  out a must-not pick that Rules makes too (SIGNOFF W19; a yes reruns G1 to G11 on both holdouts and
   could make Weighted score and AI picks choosable, while Similar description stays held back by
   G10), and the four PLAN questions, each built on its recommended default. **Open for a ruling or
-  an owner** (INT.md section 18.10): NP-SRC-V2-1 (a Make primary confirmed while the row's own
-  switch save is in flight is refused and blamed on someone else), the threshold tuner's applied
-  `severity_floor` change keeping the source's revision, `PUT /api/settings` stamping no revision
-  on the sources it writes, the setup wizard's own Add flow not taking `demoted` (practically
-  unreachable), three Escape cases safe only in file order (NP-POLISH-V2-1), an unwaited read in
-  `CaseDetail.requested-tab` (NP-POLISH-V2-2), the pages that still say OpenSearch and the Wazuh
-  indexer are read (the rest of NP-DOCS-V1-2), INSTALL Path D's `v0.2.1` checkout beside its 0.2.2
-  excerpt (NP-DOCS-V2-1), the load-sensitive C21 pin (NP-DOCS-V2-2), README stage 5's risk 70
-  sentence (NP-DOCS-V2-3) and `Settings.demoSelection`'s one second wait; the load envelope stays
-  a test infrastructure item (I53). **How to
-  run what is new:** `DEMO_MODE=seeded ./scripts/run-demo.sh`, then Settings → Integrations →
-  Runbooks for How a runbook is chosen and Compare methods, a case's Response tab for Why this
-  runbook, Sources → Browse connectors (also in Demo Mode) for presets and key guides, and the
-  Help Center's Guided tours page or the palette for the tours; the selection gate runs offline
+  an owner** (INT.md sections 19.10 and 19.11): NP-SRC-P7-V2-1 (Make primary on one row does not
+  wait for a save of the primary source it demotes, so that save can be refused with a notice that
+  blames another change; nothing is written over), NP-BTIMING-V1-2 (the four KV store registries
+  keep every store they are given for the life of the process), whether the wizard's 54 entry bytes
+  count against W1's reserve, the docs final verifier's NP-DOCS-V4-1 to NP-DOCS-V4-3 (`store_type`
+  still called the log-surface client on two pages, the setup status `es_connected` reading true
+  with no Elasticsearch key, and three verbs the read-claim guard misses), and the residuals the
+  tracks recorded (ROADMAP section M); the load envelope stays a test infrastructure item (I53).
+  **How to run what is new:** `DEMO_MODE=seeded ./scripts/run-demo.sh`, then Settings → Integrations
+  → Runbooks for How a runbook is chosen and Compare methods, a case's Response tab for Why this
+  runbook, Sources → Browse connectors (also in Demo Mode) for presets and key guides, and the Help
+  Center's Guided tours page or the palette for the tours; the selection gate runs offline
   (`tests/test_runbook_selection_gate.py`, the `test_round21_selection_*` files and
   `scripts/measure_runbook_selection.py` for the timings), and `python scripts/build_key_guides.py
-  --check` keeps the guides current. **What is next:** the user's answer to the G1 question,
-  rulings on those items, the push of the I46 to I55 commits to pull request 166 once authorised,
-  and CI on them; the What's new update id is `0.2.2.2026-12-r21` (I40). **0.2.1** is on `main` at
-  `1212b34e` and still awaits its maintainer's `v0.2.1` tag (see the next bullet). Read `docs/research/2026-12-round21/README.md`
-  (it indexes the notes, PLAN, SIGNOFF, the wave and INT records and every package folder), the
-  Round 21 bullet in `AGENTS.md` and the `[Unreleased]` changelog.
+  --check` keeps the guides current. **What is next:** the user's answer to the G1 question, rulings
+  on those items, a new pull request into `Testing` for the commits since `79852774` once
+  authorised, and CI on them; the What's new update id is `0.2.2.2026-12-r21` (I40). **0.2.1** is on
+  `main` at `1212b34e` and still awaits its maintainer's `v0.2.1` tag (see the next bullet). Read
+  `docs/research/2026-12-round21/README.md` (it indexes the notes, PLAN, SIGNOFF, the wave and INT
+  records and every package folder), the Round 21 bullet in `AGENTS.md` and the `[Unreleased]`
+  changelog.
 - **0.2.1 release preparation (2026-12-21, re-dated 2026-12-22 and 2026-12-23, after Round 20):** the user
   approved the 0.2.1 release. Round 20 merged into `Testing` as `6a2bd975` (PR #159,
   2026-12-17), whose push run passed every CI lane and the `CI passed` aggregate. The frozen
@@ -690,7 +692,7 @@ can never override.
 cd backend
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt        # greenlet is pinned, so a fresh install is green
-python -m pytest -q                         # latest recorded full run: 19,031 passed, 42 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
+python -m pytest -q                         # latest recorded full run: 19,051 passed, 42 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
 ```
 
 ### WebUI build + tests + lint
@@ -699,7 +701,7 @@ cd webui
 npm ci
 npm run check:types # hard-fail API drift in CI with TLSOC_REQUIRE_TYPEGEN=1
 npm run gates       # tokens, contrast, CVD, and raw-style regression guards
-npm run test:strict # latest recorded full run: 13,049 passed, 1 skipped / 1,084 files with the stamped build in place; CI-parity quiet-output gate
+npm run test:strict # latest recorded full run: 13,058 passed, 1 skipped / 1,090 files with the stamped build in place; CI-parity quiet-output gate
 npm run lint -- --max-warnings=0
 npm run build      # version-matched MkDocs Help Center + tsc --noEmit + Vite
 npm run docs:check # verify the generated docs artifact matches VERSION
