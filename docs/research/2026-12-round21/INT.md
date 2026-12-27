@@ -4758,3 +4758,1349 @@ commit (four chunks changed, still 1,609 chunks with the same five breadcrumb wa
 the other edited files is in the corpus. The verifier's Journal entry and the fixer's are in
 `Journal.md` in timestamp order. Section 18.10's items for a ruling or an owner stand, and Rules
 stays the only method that can be chosen until the G1 question is answered.
+
+## 19. Rulings I56 to I69
+
+SIGNOFF's last table (I56 to I70) sent what section 18.10 left open and the leftovers of the CI
+timing work (`FIX/AS-BUILT.md` section 10) to four tracks: the source revisions (I56, I63, I64 and
+I65), the Console test order and waits (I57 and I58), the backend timing (I66 to I69) and the
+documentation (I59 to I62). I70 is REC's. This step's base was the round branch at `59904823`, the
+sign-off of I56 to I70, where all four tracks started. `git fetch origin claude/round21` found no
+such remote branch: pull request 166 was merged into `Testing` on 2026-12-27 at 03:58 UTC as the
+squash commit `e8adb96e`, and the branch is gone from the remote, so nothing was merged from it.
+`origin/Testing` held that one commit the branch lacked; its tree equals this branch's `79852774`,
+and it was merged last (section 19.4). This section records the tracks, their verifiers, the five
+merges and the regeneration, the gates and lanes on the merged head `48744195`, the entry chunk and
+what is still open for the records. It ran on 2026-12-27 from 07:08 UTC. At about 08:15 UTC an
+interruption stopped the step while the second of three strict Console runs was in progress (Vitest
+was ended by SIGTERM; the first run had passed). The step resumed at 08:16 UTC with no process of
+its own left running: it checked every merge commit, its parents and its trailers, compared each
+merge with what git merges on its own (section 19.4), ran the generator checks, the shorter checks
+and `bundle-first-paint` again on the same head, and ran the three strict runs again from the start
+(section 19.6).
+
+### 19.1 The four tracks
+
+| Track | Rulings | Branch, head | Commits, in order |
+|---|---|---|---|
+| src | I56, I63, I64, I65 | `r21/p7-src`, `aab0dbee` | `efb15439` I63, a tuner severity floor change and its rollback give the source a fresh revision; `617ce820` I64, `PUT /api/settings` owns each stored source's revision; `06dfd82b` I56, NP-SRC-V2-1, the Sources list's Make primary waits for the row's own save; `772a0fd5` I65, the setup wizard's Add a source flow takes `demoted` from its save's answer; `3c3be845` I56, I63 to I65 docs, the refused source save sentences cover the new cases; `7f52918d` SRC notes, I56 and I63 to I65; `97c11186` SRC notes, the I63 cases fail on the base with the old tuner writers; `303fc8ae` I65, NP-SRC-P7-V1-3 and V1-2, the wizard's Add flow reads the list itself again; `6e1ad800` I56, NP-SRC-P7-V1-1, a bulk action builds each row on the viewer's own saves; `0c643549` NP-SRC-P7-V1-1 and V1-2 docs, the bulk sentence, and no wizard path a person cannot take; `aab0dbee` SRC notes, I56 and I65 round two |
+| ctests | I57, I58 | `r21/p7-ctests`, `1bec1fd4` | `6765a165` the four I57 cases wait for what they read; `a462645c` I58, `Settings.demoSelection`'s first read waits for the page to settle, not for a timer; `0f6058ae` sweep, reads wait for the state they read; `4004dadf` sweep, a modified click no longer moves the next case's address; `a6546074` sweep, block placeholders in a file of their own; `0597e4f6` sweep, Escape and presses inside a layer wait until it is on top; `1d0d59f6` sweep, three cases no longer leave state for the next one; `00e83849` sweep, two more presses inside a layer wait until it is on top; `c5d33e67` sweep, the save window case presses Refresh once the first read lands; `04545591` sweep, the whole suite shuffled: the router's hash echo, the count-up case, the Response time read; `c430728c` sweep, a second whole-suite seed: seven more cases that relied on the order; `9863c406` sweep, the chat activity effects start each case with no shell user remembered; `969dc698` sweep, the whole suite under the scheduler model: four reads that did not wait; `9054e771` sweep, the palette's second Ctrl+K and the Approvals Group select; `db3362b5` FIX AS-BUILT section 14, I57 and I58; `32fa0091` NP-CTESTS-V1-1, two more RuleLink Escape cases wait until the lazy sheet is on top; `f262b52e` NP-CTESTS-V1-2, `overview.inventory`'s `openDeeper` waits for the Deeper analytics trigger; `19f6cc2a` NP-CTESTS-V1-3, three reads wait for what they read; `73e563e6` NP-CTESTS-V1-3, sweep round two, the dashboards library limit case waits for the boards; `8d2679a4` NP-CTESTS-V1-1, sweep round two, the drill case that only opens and closes the rule sheet waits for it; `1bec1fd4` FIX AS-BUILT section 14, round two |
+| btiming | I66 to I69 | `r21/p7-btiming`, `25c6fe89` | `3e330b77` I66, the UDP self check looks for its datagram once more after its deadline; `e12378eb` I67, the realtime bus never loses a subscriber's cancellation; `47026ddc` I68, the cases a pause fails at the product's own short limits take `earlier_heap_frozen`; `993be398` I69, the seeded runbook step times are compared as instants, not as text; `91051617` I68, the cases a pause fails at the other product limits under 10 s take the fixture; `ce577bfa` I69, the suite freezes the heap collection leaves, and each file lets go of what it kept; `6a65f2ae` FIX AS-BUILT section 13 with the figures; `00b72cda` NP-BTIMING-V1-1, the refreeze waits until a file's last test lets go; `25c6fe89` FIX AS-BUILT 13.4 and 13.5, the second round |
+| docs | I59 to I62 | `r21/p7-docs`, `44d063ae` | `0658ecb2` I59, NP-DOCS-V1-2, no page says OpenSearch or the Wazuh indexer is read; `610da7c0` I60, NP-DOCS-V2-1, Path D keeps the Console version equal to the backend one; `7734b327` I62, NP-DOCS-V2-3, README stage 5 says what event routing does by default; `326739dc` FIX AS-BUILT section 15, I59 to I62 and the C21 load proof (I61); `624eccab` I59, NP-DOCS-V3-1, V3-2 and V3-5, the read-claim guard reads more shapes and pages; `1de1e712` NP-DOCS-V3-4, the health pages say what `es_connected` and `store_type` report; `7b0d8346` NP-DOCS-V3-6, `INSTALL.md` says what this backend reads without naming 0.2.1; `44d063ae` FIX AS-BUILT section 15, the second round |
+
+* **src.** The threshold tuner's `apply_severity_floor` and its rollback writer `_apply_rollback`
+  give the source a fresh `updated_at` in the same write as the feed's new `severity_floor` (I63),
+  so a list or page save built on the earlier reading is refused as `409 source_changed`; every
+  path that writes a floor (the automatic pass, the apply route, an approved proposal and the
+  compensations) goes through one of the two. `PUT /api/settings` gives a fresh `updated_at` to
+  each stored source whose content it changes and keeps the stored one of each source it leaves
+  unchanged, whatever the body sends (`_source_revisions_in_settings`, I64); the worker's survey
+  found no Console page, script or docs example that sends `sources` on this route. On the Sources
+  list (`pages/Sources.tsx`, I56) the row menu's Make primary is disabled while that row saves, a
+  Make primary confirmed while a save of the row is in flight waits for it, each save is built on
+  the row as the viewer's own earlier saves left it (`latest`, over `ownSaves`, the source each
+  save returned and the sources it demoted), and a bulk action waits for the list's saves in
+  flight before saving each row. The setup wizard passes its setter to its own Add flow, which
+  reads the source list itself when it opens and puts each source in the save's `demoted` into the
+  wizard's list at its new revision (`withDemoted`, I65; defensive, since the real flow makes a
+  new source primary only when the list is empty). `docs/sources/index.md`, `docs/USAGE.md` and
+  `docs/reference/api.md` cover the new cases. The record is `SRC/AS-BUILT.md`, "I56 and I63 to
+  I65" and its round two.
+* **ctests.** No product code changed. The two `round12-message` cases and the `RuleLink.hosts`
+  case wait with `layerReady` before Escape and `CaseDetail.requested-tab`'s trace read waits for
+  what it reads (the four named cases), as do the six cases the first verifier found and the two
+  its second round's wider sweep found; `Settings.demoSelection` renders inside an async act and
+  reads the group at once (I58). A sweep ran every Escape, outside press and state read case it
+  picked alone and in shuffled order under a late layer model and a scheduler model, and the whole
+  suite shuffled over many seeds, and fixed about forty cases in its first round and eight more in
+  its second, across the 49 Console test files it changes or adds: Escape or presses before a lazy
+  layer was on top, reads before their data or effect landed, and order dependences (module state,
+  leaked timers, hash events, mock call counts, a lazy component resolving once a file, a shared
+  poller read, a remembered shell user). Cases moved into four new files (block placeholders, the
+  count-up case, the case hover card once loaded, the widget grid keyboard case). No assertion was
+  loosened, no timeout raised and nothing skipped. The record is `FIX/AS-BUILT.md` section 14.
+* **btiming.** Two product changes: the UDP self check in `engine/receiver_test.py` looks for its
+  own datagram once more after its 1 s deadline (I66), and the subscriber's wait in `realtime.py`
+  is `asyncio.timeout` around `sub.drain()`, so a cancellation that lands with a frame or the
+  timer on one loop pass always ends the subscriber (I67). The tests a pause can fail at a short
+  product limit under 10 s take `earlier_heap_frozen` or a still clock (I68), with no product
+  limit or test bound changed; `993be398` compares the seeded runbook step times as instants.
+  `backend/tests/conftest.py` freezes the heap collection leaves once the run is collected,
+  `earlier_heap_frozen` keeps that freeze and marks the file, and a `pytest_runtest_protocol`
+  wrapper unfreezes, collects and refreezes once a file's last test has let go of its fixture
+  values (I69, NP-BTIMING-V1-1); a module fixture releases what a file kept. The record is
+  `FIX/AS-BUILT.md` section 13.
+* **docs.** No product code changed. Every root guide and documentation page an operator reads for
+  this release says the Elasticsearch connector is read and that OpenSearch and Wazuh indexer
+  sources save but are not read yet (I59, with `docs/INGESTION.md`, `docs/sources/pull.md` and
+  `SECURITY.md` in the second round); the read-claim guard in `test_round21_help_center_docs.py`
+  reads 99 pages with more verbs, list shapes and a paragraph pass. `INSTALL.md` Path D says to
+  keep the excerpt's `TLSOC_VERSION` defaults equal to the `tlsoc-backend` default of the
+  checkout's Compose file (I60) and no longer names 0.2.1 for what this backend reads
+  (NP-DOCS-V3-6). README stage 5 says what event routing does by default and stage 10 that the one
+  chat engine serves Workspace Chat and each case's chat (I62). `docs/RUNBOOK.md` and
+  `docs/TROUBLESHOOTING.md` say what `es_connected` and `store_type` report (NP-DOCS-V3-4). The
+  C21 load proof is recorded with no pin loosened (I61). The record is `FIX/AS-BUILT.md` section
+  15.
+
+### 19.2 The verifiers' verdicts
+
+The workflow record handed to this step holds, for each track, the first and the final verifier's
+verdicts (each item's reasoning, the new problems with their evidence and proposed fix, the tests
+run and the verifier's Journal entry), and then the track summary (each worker's second and first
+rounds: head, commits, what changed per item, tests, what was left undone and the Journal entry).
+The record arrived cut short in two places. The verifier record stops inside the docs track's first
+verdict, in NP-DOCS-V3-4's evidence, after "api/routes.py HealthResponse: es_co": the rest of
+NP-DOCS-V3-4, NP-DOCS-V3-5 and NP-DOCS-V3-6, that verifier's tests and Journal entry, and the docs
+track's whole final verdict did not arrive. The track summary holds the src worker's two rounds in
+full and the ctests worker's second round in full; it stops inside the ctests worker's first round
+Journal entry, in its Next line, after "the title prefix composer before its first", so the btiming
+and docs workers' summaries did not arrive at all. Their commits are read from git (section 19.1);
+the docs track's second round, which names and fixes NP-DOCS-V3-1 to NP-DOCS-V3-6, is in
+`FIX/AS-BUILT.md` section 15, and the btiming worker's rounds in section 13. Everything that arrived
+is copied below in plain prose, the verifiers' scratch locations and the local port numbers of their
+checks left out; the Journal entries that arrived are in section 19.3.
+
+**Source revisions, first verifier** (`r21/p7-src`, base `59904823`, head `97c11186`): I56
+**fixed**, I63 **fixed**, I64 **fixed**, I65 **fixed**; three new minor problems, NP-SRC-P7-V1-1 to
+NP-SRC-P7-V1-3.
+
+* **I56.** `Sources.tsx` disables the row menu's Make primary while `busyId` is that row, and
+  `upsert` keeps each row's save in flight (`inFlight`), which `setPrimary` waits for before
+  building its body. The new Console file passed 10 at the head; with the base `Sources.tsx` put
+  back in place, the two new I56 cases failed (the item had no `aria-disabled`, and two bodies
+  were sent where one was expected), restored afterwards. In the browser, on the verifier's own
+  seeded Demo with Demo Mode off and real Elasticsearch and webhook sources, `POST /api/sources`
+  was held on the Quiet ES switch: the row menu's Make primary read `aria-disabled=true`, and a
+  forced click opened no dialog. After the release it was offered again about 2.2 s later, once
+  the save and the reload had landed; choosing it and confirming at once sent a second save with
+  `expected_updated_at` equal to the revision in the switch save's answer. Both saves answered
+  200, and the only toast was "Quiet ES is now the primary source". The bulk variant works too:
+  with Lake ES's bulk Turn off held, Make primary confirmed on Lake ES sent nothing while the bulk
+  save was held, was then built on the bulk answer's revision with `enabled` false, both saves
+  answered 200, and the toasts were "1 source turned off" and "Lake ES is now the primary source".
+  A related case stays open: NP-SRC-P7-V1-1, Make primary on a row a bulk action has not reached
+  yet.
+* **I63.** `apply_severity_floor` and `_apply_rollback` set `updated_at=iso_now()` in the same
+  `model_copy` that writes the new floor; by grep they are the only writers of a feed's
+  `severity_floor` in `backend/app`, serving the automatic pass, the apply route, approved
+  proposals and the compensations. The new tests pass at the head (4 of 4); with the base tuner in
+  place both I63 cases fail, and with only the rollback stamp reverted the rollback case alone
+  fails, so each half has its own test. The verifier's own scratch test, with no `updated_at`
+  assertions, drove the real `state.threshold_tuner` pass and `POST
+  /api/tuning/src1:feedA/rollback`: on the base code the stale save after the tune answered 200
+  and the floor went back from 3 to 2, and the stale save after the rollback answered 200 and the
+  floor went back from 2 to 3; at the head both answered `409 source_changed`, and the floor
+  stayed 3 and 2. Checked and needing no change: `updated_at` is a bookkeeping key in
+  `changed_values`, so the settings compare-and-swap does not see the fresh stamp as a race, and
+  no tuner code compares whole source dumps.
+* **I64.** `_source_revisions_in_settings` runs after `keep_config_secrets_in_settings`: a stored
+  source unchanged apart from `updated_at` keeps its stored revision, a changed one gets
+  `iso_now()`, and a source the body adds is left alone. The new route tests fail on the base
+  route (the wh1 revision did not change; wh2 took "a-revision-the-client-made-up") and pass at
+  the head. Live API checks against the verifier's Demo backend, with Python `urllib` and a bearer
+  token: a `PUT /api/settings` that renamed wh-1 gave it a new revision and kept every other
+  source's, Elasticsearch sources with `index_patterns` included; a page save built on the earlier
+  wh-1 reading answered `409 source_changed` and kept the settings name; a PUT carrying a made-up
+  revision for the unchanged wh-2 kept the stored one, and a page save of wh-2 on its original
+  reading answered 200; a full GET then PUT settings round trip kept every revision, including a
+  webhook created with `token` and `shared_secret` in its config. The verifier's scratch test on
+  the base code showed the stale wh-1 save answering 200 and writing "Hook one" back. No Console
+  page, script or docs example sends `sources` on this route; the worker's survey left out
+  `automation.ts`'s `api.put('settings')` calls (the autopilot profile and
+  `background_scan_enabled`), but those send no sources either, so its conclusion holds.
+* **I65.** As the ruling asks, the wizard passes `setSources` and its visible list to
+  `WizardSourceFlow`, and when a save's answer carries `demoted` the flow replaces the list with
+  `withDemoted(list, demoted)`. The new test passes at the head; with the base `Wizard.tsx` and
+  `WizardSourceFlow.tsx` it fails, because the row still reads Primary, and in a scratch copy
+  without that badge check the base Edit went out with `expected_updated_at`
+  "...09:00:00.000001+00:00#es-1" and `is_primary` true, and was refused. In the browser with Demo
+  Mode off, with the Add flow's save body made to carry `is_primary` true and the following `GET
+  /api/sources` held, Prod ES lost its Primary badge before the reload, and its Edit (Test
+  connection failed, then Save without a passing test, then Save source) sent
+  `expected_updated_at` equal to the revision in `demoted` and answered 200. `is_primary` had to
+  be forced because the real Add flow has no Primary source switch (none on the connect step or
+  the review step; `AddSourceSteps` never renders `DisplaySection`); the flow marks a new source
+  primary only when the wizard's list is empty, so the path is practically unreachable, as section
+  18.10 said. See NP-SRC-P7-V1-2 and NP-SRC-P7-V1-3.
+* **NP-SRC-P7-V1-1** (minor, `pages/Sources.tsx`). Make primary on a row a running bulk action has
+  not reached yet goes out at once, because nothing is in flight for that row yet. The bulk later
+  saves that row from its snapshot (`targets = selectedSources`, taken at the start), so that save
+  is refused, the warning toast blames someone else for the viewer's own Make primary, and the
+  viewer's bulk change is not applied to the row: the class of NP-SRC-V2-1, while the ruling's
+  literal case, a save already in flight, is fixed. Evidence: in the browser, Prod ES and Lake ES
+  selected and a bulk Turn on with its first save (es-b) held, then Make primary confirmed on Prod
+  ES: the saves were es-b on (200), es-a primary (200), es-a on (`409 source_changed`), with the
+  toasts "Prod ES is now the primary source" and "1 turned on, 1 not. Prod ES changed after the
+  list loaded, so nothing was saved for it."; a scratch Vitest case on the track's harness gave
+  the same at the head. The same code is on the base, so the track did not introduce it, but the
+  AS-BUILT residuals named only the Enabled switch during a bulk save of that row. Proposed fix:
+  have `bulkSetEnabled` build each target's body from the list's current row and wait on
+  `inFlight` for that id, or hold Make primary on rows a running bulk action still has queued,
+  with a Console case (two rows, the first save held, Make primary on the second, both of the
+  viewer's saves accepted).
+* **NP-SRC-P7-V1-2** (minor, `SRC/AS-BUILT.md`). Three records described a wizard path a person
+  cannot take: the real Add flow offers no primary choice (`AddSourceSteps` sets `isPrimary` only
+  from `defaultPrimary`, which the wizard sets as `listed.length === 0`), so a wizard demotion
+  happens only when the step's list is empty, and then the list cannot hold the demoted row. The
+  AS-BUILT residual about the wizard's notice after an Add flow save "that the person marked
+  primary" named a box that does not exist; `USAGE.md` and `sources/index.md` said the step's list
+  holds the replaced source with its new revision, when in the only reachable case it is not in
+  the list; and `Wizard.add-demoted.round21.test.tsx` mocks `AddSourceSteps` to save `isPrimary:
+  true` while a row is listed and pinned "Source saved" for that state. Evidence: grep found
+  `isPrimary`, `is_primary` and `DisplaySection` under the Add flow only in `AddSourceSteps.tsx`
+  (`defaultPrimary` or `existing.is_primary`), `DisplaySection` imported only by
+  `page/ConfigurationTab.tsx`, and the browser showed no Primary source switch on either step.
+  Proposed fix: correct the residual and say the I65 patch is defensive, cut or drop the wizard
+  sentence on the two pages, and keep the test's mock with a comment that the real flow has no
+  primary choice, without pinning the notice.
+* **NP-SRC-P7-V1-3** (minor, `pages/Wizard.tsx`). Passing `sources={listed}` meant the wizard's
+  Add flow no longer read the source list when it opened, so its syslog port check (SRC-D6, the
+  only port check, since the server does not check ports) and draft checks used the wizard's last
+  list read, and a syslog source someone else added since was no longer caught. Evidence:
+  `WizardSourceFlow`'s effect calls `api.listSources()` only when `sources` is undefined; its doc
+  comment still said the flow reads the list itself when the prop is absent. Proposed fix: keep
+  the flow's own list read in the wizard, for example by passing the list used for the demoted
+  patch under a separate prop or a setter the wizard wraps, or refresh the wizard's list when the
+  flow opens.
+* **Tests run.** Backend, with the proxy and AWS variables unset:
+  `test_source_revision_writers.py` 4 passed at the head (the two I63 cases fail with the base
+  tuner, the rollback case alone with only the rollback stamp reverted, the two I64 cases with the
+  base `routes.py`); the verifier's own scratch test (copied in and removed) through the real
+  tuner pass, the rollback route, `POST /api/sources` and `PUT /api/settings` (stale saves
+  answered 200 and wrote the old floor or name back on the base, `409 source_changed` with the
+  newer values kept at the head); 42 files that touch the tuner or `PUT /api/settings` with
+  sources, 1,687 passed; 17 files that read `sources/index.md`, `USAGE.md` or the API reference,
+  540 passed. Ruff fatal set clean; `check_docs` 103 pages; `build_app_knowledge --check` stale
+  only for `sources/index#the-sources-page:3` and `:4`, as expected. Console: `tsc` clean, eslint
+  clean on the 5 changed files; `Sources.source-revisions.round21` and
+  `Wizard.add-demoted.round21` 11 passed at the head (2 I56 cases fail with the base
+  `Sources.tsx`; the I65 case with the base wizard files). The track suites (38 files) at a load
+  average of 11 to 14 gave 436 passed and 3 failed (two `Sources.save-window` timeouts at 5 s and
+  one `TestPanel` `findBy`) and then 438 passed and 1 failed (a save window timeout); both files
+  pass alone three times out of three, the save window test's per-test durations alone are the
+  same at the head and the base, and the same set with the base sources also timed out in that
+  file, so the verifier read it as load sensitivity outside the track. Browser: the I56 switch and
+  bulk cases fixed, the not-yet-reached row reproducing NP-SRC-P7-V1-1, I65 passing only with
+  `is_primary` injected. Entry chunk, stamped by the verifier: 310,493 B with the base sources and
+  310,557 B at the head (+64 B, exactly the allowance), 286 chunks and 4 module preloads both
+  times, `bundle-first-paint` 43 of 43. Spine and dash checks empty, the Claude identity and both
+  trailers on all seven commits, the verifier's Demo stopped.
+
+**What became of them.** The src worker's second round (`303fc8ae`, `6e1ad800`, `0c643549`,
+`aab0dbee`) agreed with all three and fixed each. NP-SRC-P7-V1-1: the list keeps a record of the
+viewer's own saves (`ownSaves`, keyed by the revision each save replaced, with the source it
+returned and each source it demoted at its new revision, no longer primary); `latest(row)` follows
+it and `upsert` builds every save on it; `bulkSetEnabled` waits for the list's saves in flight and
+builds each row with `latest(target)`; a change someone else saved is not in that record and is
+still refused. Four new cases, which fail with `97c11186`'s `Sources.tsx` (4 failed, 10 passed) and
+pass at the head (14 passed); in the browser the verifier's steps gave 200, 200, 200 and "2 sources
+turned off" at the head, and 409 with "1 turned off, 1 not. Quiet ES changed after the list loaded,
+so nothing was saved for it." with `97c11186`'s files. NP-SRC-P7-V1-3: the wizard passes only its
+setter, the flow reads the list when it opens, and the demoted patch is a functional update that
+leaves a list holding none of the demoted sources as the same array;
+`Wizard.flow-list.round21.test.tsx` fails with `97c11186`'s files and passes at the head and on the
+base. NP-SRC-P7-V1-2: the AS-BUILT residual is gone and the I65 bullet says the patch is defensive,
+the wizard sentence is dropped from the two pages, and the test's comment says its mocked steps
+reach a state the real flow cannot and no longer pins the notice. The entry chunk at the head is
+310,547 B, +54 B, 10 B less than `97c11186`.
+
+**Source revisions, final verifier** (base `59904823`, head `aab0dbee`): I56 **fixed**, I63
+**fixed**, I64 **fixed**, I65 **fixed**; one new minor problem, NP-SRC-P7-V2-1.
+
+* **I56.** The verifier reproduced NP-SRC-V2-1 in the browser with the base `Sources.tsx` in
+  place, on its own seeded Demo with Demo Mode off and three Elasticsearch pull sources plus two
+  webhooks: with the Quiet ES switch's POST held, the row menu's Make primary was enabled, the
+  dialog opened, the switch save answered 409 and the toast read "Quiet ES was not turned off.
+  Someone changed this source after the list loaded, so nothing was saved." At the head the same
+  steps go differently: Make primary has `aria-disabled=true` while the switch save is held and a
+  forced click opens no dialog; after the release the item is offered again about 1.2 s later,
+  once the reload lands, and Make primary is then built on the revision the switch returned
+  (`enabled=false`, `is_primary=true`); both saves answered 200 and the only toasts were "Quiet ES
+  turned off" and "Quiet ES is now the primary source". The bulk variant also works at the head:
+  with a bulk Turn off of Quiet ES held and Make primary confirmed on that row, no second request
+  was sent until the held save landed, Make primary was built on its revision, and both answered
+  200. NP-SRC-P7-V1-1 is fixed in the browser: with Lake ES and Quiet ES selected and the bulk's
+  first save held, Make primary on Quiet ES and then the release gave 200, 200, 200, the third
+  save built on the revision from Make primary with `is_primary=true`, and the toast "2 sources
+  turned off"; the demoted variant (Lake ES and Prod ES) sent Prod ES's save with
+  `is_primary=false` on the demoted revision and got 200; with `97c11186`'s `Sources.tsx` both
+  variants answered 409, their notices saying "Quiet ES changed after the list loaded" and "Prod
+  ES changed after the list loaded"; a variant with webhook rows (Hook one, Hook two and Quiet ES)
+  answered 200 for all four saves. Console: `Sources.source-revisions.round21` passes 14 of 14 at
+  the head; with the base `Sources.tsx` the six new cases fail (`aria-disabled` missing, the
+  dialog opens, saves go out at once or on the old revision); with `97c11186`'s file the four V1-1
+  cases fail. The verifier mutated five parts of the fix one at a time (the disabled item,
+  `setPrimary`'s await of the row's save in flight, the bulk's await of the list's saves in
+  flight, the demoted record, and `latest()`), and each mutation fails at least one case. The I50
+  case was rewritten to open its dialog during a bulk save, which is justified: since I56 the
+  dialog cannot be opened while the row's switch is saving.
+* **I63.** `test_source_revision_writers.py` passes 4 of 4 at the head; with the base
+  `threshold_tuner.py` and `routes.py` put back all 4 fail on the revision assertions and the
+  made-up revision survives. A scratch test without the revision assertion, against the real
+  `AppState` and routes: the automatic pass (floor 2 to 3), an approved proposal (`POST
+  /api/proposals/{id}/approve`, through `materialize_approved_tuning`) and `POST
+  /api/tuning/floor_rule/apply`, each followed by a stale source save, answered 409 at the head
+  with the floor kept at 3, and 200 on the base with the floor written back to 2; the rollback
+  route case passes at the head and fails on the base. Both writers stamp `iso_now()` in the same
+  `model_copy` as the new floor, and the compensation path goes through `_apply_rollback`. A live
+  tuner apply could not run on the Demo, which has no analyst-confirmed cases, so these checks ran
+  in process against the real app.
+* **I64.** The verifier repeated the survey of clients that call `PUT /api/settings`: the Settings
+  page leaves `sources` out of its patch (`NON_EDITABLE_KEYS` in `settings-dirty.ts`);
+  `SessionPolicyEditor`, `rules/api.ts`, `Security.tsx` and the two `automation.ts` writes send
+  their own blocks; the wizard only reads settings; no script or docs example sends `sources`. So
+  no Console page can write an older source over a newer one through this route. Live API checks
+  on the Demo with a bearer token: `PUT /api/settings` without `sources` answered 200 and every
+  source kept its revision; a rename of Hook one through settings gave it a fresh revision and the
+  other four kept theirs; a stale page save of Hook one answered `409 source_changed` (the body's
+  detail code `source_changed`, `removed` false) with the settings name kept and the source still
+  enabled; an unchanged Hook two kept its stored revision when the body sent a made-up one and
+  again when the body left `updated_at` out, and a page save built on its original reading then
+  answered 200. In process, a GET then PUT round trip of an Elasticsearch, a webhook (with a token
+  configured) and a syslog source kept every revision, and an unrelated preferences write injected
+  into the settings write's compare-and-swap window left the write succeeding on its first
+  attempt, because `updated_at` is a bookkeeping key there.
+* **I65.** `Wizard.add-demoted.round21` passes at the head; with the base `Wizard.tsx` and
+  `WizardSourceFlow.tsx` it fails, and the `WizardSourceFlow` `withDemoted` case fails with
+  "withDemoted is not a function"; with `97c11186`'s files, `Wizard.flow-list.round21` fails (no
+  alert) and the `withDemoted` identity case fails (`Object.is`). In the browser, in Settings,
+  Re-run setup wizard, Data sources, Add source, Elasticsearch, the real flow offers no primary
+  choice once a source is listed (no Primary switch); to reach the ruling's state the verifier
+  rewrote the save body to `is_primary` true, as the test mocks it, and held the list read that
+  follows the save. At the head the save answered 200 with `demoted` naming es-a, the Prod ES row
+  lost its Primary badge before the reload, and an Edit of Prod ES built on the demoted revision
+  with `is_primary=false` answered 200; with the base wizard files the row still read Primary, the
+  Edit was built on the old revision with `is_primary=true`, answered 409, and the flow showed
+  "Someone changed this source after you opened it." NP-SRC-P7-V1-3 at the head: a syslog source
+  added through the API after the step loaded is caught by the FortiGate preset, which says that
+  Edge firewalls already listens on that TCP port and asks for another, with the Port field
+  `aria-invalid=true`.
+* **NP-SRC-P7-V2-1** (minor, `pages/Sources.tsx`, predates the round). Make primary on one row
+  (`setPrimary`) waits only for that row's own save in flight, not for a save of the source it
+  will demote. If a bulk or switch save of the current primary is in flight and reaches the
+  server's write after the viewer's later Make primary, that save is refused and its notice blames
+  a change that was the viewer's own Make primary; nothing is written over, and I56's wording
+  covers the row's own save. Evidence: on the verifier's Demo with es-a "Prod ES" the primary pull
+  source, a bulk Turn off of Prod ES alone with its POST held in Playwright before it reached the
+  server, then Make primary confirmed on Quiet ES (200, `demoted` naming es-a), then the held save
+  released: it went out on Prod ES's old revision with `is_primary=true` and answered 409, the
+  toast reading "0 turned off, 1 not. Prod ES changed after the list loaded, so nothing was saved
+  for it." The result is the same with the base `Sources.tsx`; it needs the earlier request to be
+  processed after the later one (delayed in transit, or two audit appends finishing out of order
+  before the write lock). Proposed fix: in `setPrimary`, wait for all of the list's saves in
+  flight before building the body (as `bulkSetEnabled` now does), with a Console case (the bulk
+  save of the primary held, Make primary confirmed on another row, both saves accepted with no
+  warning), or record it as a residual beside the Enabled switch during a bulk save in
+  `SRC/AS-BUILT.md`.
+* **Tests run.** Console, at `aab0dbee`: the four new and changed files
+  (`Sources.source-revisions.round21`, `Wizard.add-demoted.round21`, `Wizard.flow-list.round21`,
+  `WizardSourceFlow`) 21 of 21 at the head; 8 failed and 13 passed with the three base Console
+  files, each failure for its intended reason; 6 failed and 15 passed with `97c11186`'s files (the
+  four V1-1 cases, flow-list and the `withDemoted` case); five mutations of `Sources.tsx` each
+  fail 1 to 4 cases; the track suites (39 files) 445 of 445 with no act warnings; `tsc` and eslint
+  on the 7 changed files clean. A stamped Vite build (the same stamp for both builds) read the
+  entry at 310,547 B at the head against 310,493 B with the base's three Console files, +54 B
+  inside the 64 B allowed, with 286 chunks and 4 module preloads both times; `bundle-first-paint`
+  43 of 43. Backend: `test_source_revision_writers.py` 4 passed at the head and all 4 fail with
+  the base tuner and routes; the scratch tests at the head and on the base (automatic pass,
+  approved proposal, apply route, settings round trip with a secret, and the settings
+  compare-and-swap under a racing unrelated write); 128 files that touch the tuner,
+  `/api/settings`, `/api/sources` or `/api/tuning`, or read the Help Center pages, 3,915 passed
+  and 10 skipped in 912 s. Ruff fatal set clean; `check_docs` 103 pages; `build_app_knowledge
+  --check` stale only for `sources/index#the-sources-page:3` (changed) and `:4` (added), as
+  expected. Spine and dash checks over the diff and all 11 commit messages empty; the Claude
+  identity and both trailers on all 11 commits; no retired word, local address, path or model id
+  in the added lines. Browser, at the head and with the base or `97c11186` files: the I56 switch
+  and bulk cases, the V1-1 reach, demoted and webhook variants, the I65 wizard Edit, the V1-3 port
+  check and the NP-SRC-P7-V2-1 probe, with API and curl checks for I64. The verifier's Demo was
+  stopped and the worktree left clean.
+
+NP-SRC-P7-V2-1 is open for a ruling (section 19.10).
+
+**Console test order and waits, first verifier** (`r21/p7-ctests`, base `59904823`, head
+`db3362b5`): I57 **partly**, I58 **fixed**; four new minor problems, NP-CTESTS-V1-1 to
+NP-CTESTS-V1-4.
+
+* **The verifier's models.** Two models built in scratch, without reusing the worker's. L is a
+  Node load hook on the externalised Radix dismissable layer: a layer whose mount effect runs
+  while React's act queue is empty is held 300 ms, and during that time it is not the top layer
+  for Escape, ignores an outside press, and a modal one keeps the page's `pointer-events` none. S
+  is a require hook that replaces React DOM's scheduler with a queue of its own: one task per
+  slice, each slice 2 to 6 ms late, seeded. A setup file fails the file if the model is not in
+  force. The base (`59904823`) and the head (`db3362b5`) ran as separate scratch trees.
+* **I57.** The four named cases are fixed; each ran alone, 5 runs a side. Retries: under L the
+  base passed 0 of 5 and the head 5 of 5, under S the same (at the base focus was not back on
+  Inspect). Quotes: under L the base 0 of 5, the head 5 of 5 (at the base the dialog was still
+  open after Escape). The `RuleLink.hosts` letter and Escape case: under L the base 0 of 5, the
+  head 5 of 5. "Loading the trace": under S the base 0 of 5 ("Unable to find status Loading the
+  trace"), the head 5 of 5. The order fixes hold: each file shuffled with the verifier's seeds 61
+  to 66 and 71 to 76, no model, failed in 1 to 4 of 6 seeds on the bases (`route-link`,
+  `PageHeader`, `primitives`, `nav.behaviour`, `router-same-page`, `effects`,
+  `NavSidebar.nav-count`, `openEvent`, `case-hover`, `LoadingNumeral`, `round13-message`,
+  `dashboard-widget-grid`, `Wizard.round14`, `CaseChat.starters` and `glyph`) and in 0 of 6 on the
+  heads with the new files. The whole suite shuffled at the head: no model with seed 3131, 13,019
+  passed and 0 failed (the one file failure came from the scratch tree, which lacked
+  `mkdocs.yml`); under S with seed 4141, one failure in `loading-turns`, which did not reproduce
+  alone (8 of 8) or in its file shuffled with the same seed, so the verifier took it as load;
+  under L with seed 5353, 13,022 passed and 0 failed. The sweep was not complete: it missed cases
+  of exactly the ruled shape, two of them in files the track edited. Two Escape cases in
+  `RuleLink.test.tsx` fail alone under L 5 of 5 at the head (NP-CTESTS-V1-1); the
+  `overview.inventory` fallback case fails at the head with no model, in 2 of 4 runs of its file
+  shuffled with seed 72 (NP-CTESTS-V1-2); a seeded sample of 450 of 1,852 statically picked
+  read-shape cases, each run alone under S, found 3 more, each failing 4 of 4 at the head
+  (NP-CTESTS-V1-3). Section 14 also overstated one point (NP-CTESTS-V1-4).
+* **I58.** The head renders each case inside an async act, which drains React's act queue, and
+  then reads the radio group at once, so the read no longer depends on a one second timer; the
+  lazy rows are preloaded in `beforeAll` and every read is mocked to resolve in microtasks, so
+  nothing in the chain waits on wall time. Under the verifier's own load harness (14 busy loops in
+  the runs' own session, base and head side by side, two copies a side, three rounds, load 8.7 to
+  13.9), the base failed 6 of 6, each with "Unable to find role radiogroup How a runbook is
+  chosen" at its first wait (case time 1.27 to 1.40 s), and the head passed 6 of 6 (2.6 to 3.0 s,
+  inside the 5 s case limit); with 6 loops (load up to 6.5) both passed. Under S, the case alone
+  passed on the base too at 2 to 6, 15 to 30 and 60 to 120 ms slices; at 150 to 300 ms slices the
+  base failed 3 of 3 and the head passed 3 of 3, the verifier's scheduler needing a longer delay
+  than the worker's to push the first wait past one second. The head shows no act warning (0 bytes
+  of stderr in all three strict runs), and the file's second case is unchanged in meaning.
+* **NP-CTESTS-V1-1** (minor, `components/__tests__/RuleLink.test.tsx`). Two Escape cases of the
+  I52 and I57 shape remained, each pressing Escape on the lazy rule sheet found with
+  `findByRole('dialog')` without waiting with `layerReady`: "opens the sheet, marks itself while
+  open and gives focus back on close" (about line 125) and "keeps the sheet open when a refresh
+  drops the row that opened it, and gives focus to the main region on close" (about line 230),
+  which waits only on a fixed 50 ms act sleep; both were safe only because earlier cases in the
+  file warm the lazy sheet, and the track had fixed the sibling case between them. Evidence: under
+  L each case alone failed 5 of 5 at the head and 5 of 5 at the base ("expected <div role=dialog>
+  to be null" after Escape); without a model and under S each passed alone; the whole file in file
+  order under L passed 17 of 17; the L sweep of the 224 swept files shuffled with seed 4242 failed
+  the refresh case; with the find wrapped in `layerReady` in a scratch copy each passed alone
+  under L 5 of 5; the refresh case failed at an L delay of 300 ms and passed at 120 ms, so only
+  the 50 ms timer and the case's own run time stood between it and the race. Proposed fix: wrap
+  both finds in `layerReady`, as the third case in the file does.
+* **NP-CTESTS-V1-2** (minor, `__tests__/overview.inventory.test.tsx`). The case "falls back to
+  all-time verdicts captioned \"all time\", without the window-only analyst row" read the Deeper
+  analytics button with `getByRole` straight after an unrelated wait (in `openDeeper`, after
+  `await screen.findByTestId('page-hero')`), while the button draws in a later render, so it fails
+  without any model when it runs early in a shuffled file. Evidence: at the head with no model,
+  the file shuffled with seed 72 failed this case in 2 of 4 runs ("Unable to find an accessible
+  element with the role button and name /Deeper analytics/i"), and in 1 of 6 of the verifier's own
+  seeds; alone under S it failed 3 of 3 at the head and at the base, and passed 2 of 2 alone
+  without a model; all 43 cases of the file ran alone under S and only this one failed; with
+  `openDeeper` finding the trigger with `findByRole` in a scratch copy, the case alone under S
+  passed 3 of 3 and the file with seed 72 and no model 4 of 4. Proposed fix: `const trigger =
+  await screen.findByRole('button', { name: /Deeper analytics/i });` in `openDeeper`.
+* **NP-CTESTS-V1-3** (minor, `pages/__tests__/Approvals.round14.test.tsx` and others). The sweep
+  missed more reads of the ruled shape, made at once after waiting for something else. Three were
+  confirmed: `Approvals.round14` "lists proposals as rows of one queue panel, with sentence-case
+  labels and no accent bar" reads the article right after the region wait (the track had fixed the
+  file's sibling case for the same cause); `AuditPage` "labels Demo Mode rows and says which rows
+  are real" reads the grid after the demo note wait; `CaseManager` "J below xl opens the next case
+  and focuses its title, not the hidden queue" reads the queue row through `querySelector` after
+  the embedded detail wait. The sample rate suggested about a dozen more. Evidence: the verifier's
+  static scan picked 1,852 cases where a `getBy` read follows a wait for something else; a seeded
+  random sample of 450 of them (198 files), each alone under S at the head, gave 3 failures, each
+  failing alone under S 4 of 4 at the base and the head and passing alone without a model 2 of 2;
+  with `findBy` in place of the first `getBy` in a scratch copy, the Approvals and AuditPage cases
+  passed alone under S 3 of 3; at that rate the other 1,400 or so cases likely held about ten
+  more. Proposed fix: wait for what each case reads, then run the remaining read-shape cases alone
+  under a scheduler model, as I57 asks, rather than only the 733 the static pass chose.
+* **NP-CTESTS-V1-4** (minor, `FIX/AS-BUILT.md`). Section 14 said "No assertion changed", while
+  several assertions were restated or added, none loosened: the three modified-click cases
+  (`route-link.round14`, `PageHeader`, `primitives.round14`) no longer assert `fireEvent`'s return
+  value but an array a window listener records; `glyph` adds `expect(document.title).toBe('Agentic
+  SOC')`; and several synchronous expects became `waitFor` or `findBy` (`TestPanel`,
+  `release-updates`, `Overview.permissions` and others). The section also said the sweep was
+  complete for every case of the shape, which the three findings above contradict. Proposed fix:
+  say no assertion was loosened, that the modified-click cases assert the same thing through a
+  window listener and that reads that raced now wait, and name NP-CTESTS-V1-1 to V1-3 as cases the
+  sweep did not reach, or fix them and update the run table.
+* **Tests run.** The two models in scratch outside the repository, with base and head as separate
+  scratch trees removed at the end. Named cases alone, 5 runs a side under L and S: every base
+  failure above, and the head 5 of 5 everywhere. I58: alone under S at 2 to 6, 15 to 30 and 60 to
+  120 ms slices, base and head 5 of 5; at 150 to 300 ms slices, base 0 of 3 and head 3 of 3; alone
+  under L and without a model, both 3 of 3; the load harness with 6 loops, both 6 of 6, and with
+  14 loops, base 0 of 6 and head 6 of 6. The verifier's static scans: 86 layer lookups followed by
+  Escape with no `layerReady`, and 1,852 reads after an unrelated wait. Alone at the head: the 86
+  under L, 2 failed (`RuleLink`); the 86 under S, 0 failed; the 43 `overview.inventory` cases
+  under S, 1 failed; the 450-case read sample under S, 3 failed. Shuffled: the 224 swept files
+  under L with seed 4242 failed 1 (`RuleLink`, plus one scratch artefact), under S with seed 5151
+  failed 1 (`overview.inventory`), with no model and seed 6161 failed 0; fifteen order-fix files
+  and the moved-case pairs, 6 seeds each without a model, base failed in 1 to 4 of 6 seeds and the
+  heads in 0 of 6 except `overview.inventory` (1 of 6, NP-CTESTS-V1-2); the whole suite at the
+  head as above. The fixes checked in a scratch copy (`layerReady` on the two `RuleLink` cases 5
+  of 5 each under L; `findBy` on the `overview.inventory`, `AuditPage` and Approvals reads 3 of 3
+  each under S, and `overview.inventory` with seed 72 and no model 4 of 4). `npm run test:strict`
+  three times in a row in the track worktree: exit 0 and 0 bytes of stderr each time, 1,088 files,
+  13,022 passed and 29 skipped each run, in 688, 700 and 690 s. `tsc` clean, eslint clean over the
+  46 changed or added test files, the ruff fatal set clean, the spine diff empty, no dash in the
+  diff or the 15 commit messages, the Claude identity and both trailers on all 15 commits, only
+  Console test files and the FIX AS-BUILT changed, no retired word, local path, port or model
+  identifier in what the diff adds, and no product code, so the entry chunk is untouched; the
+  worktree clean and `webui/dist` absent.
+
+**What became of them.** The ctests worker's second round (`32fa0091`, `f262b52e`, `19f6cc2a`,
+`73e563e6`, `8d2679a4`, `1bec1fd4`) disagreed with nothing. NP-CTESTS-V1-1: both `RuleLink` cases
+wait with `layerReady` before Escape (alone under L, each failed 3 of 3 at the base and passed 5 of
+5 at the head). NP-CTESTS-V1-2: `openDeeper` waits for the trigger (alone under S, 4 of 4 failed at
+the base and 5 of 5 passed at the head; the file with seed 72 and no model, 1 of 4 failed and 4 of 4
+passed). NP-CTESTS-V1-3: the three named reads wait for what they read (alone under S, each 4 of 4
+failed at the base and 5 of 5 passed at the head). A wider static pass with a TypeScript parser over
+all 11,323 cases in 1,088 files picked 3,524 cases in 500 files (3,298 reads after a wait and 641
+Escape or layer presses without `layerReady`), and each ran alone at the head under both models:
+under S one case failed, `dashboards-library` "at 24 dashboards no draft is offered", fixed in
+`73e563e6` (alone under S 5 of 5 failed at the base and 5 of 5 passed at the head); under L one case
+failed, `round14-drill.render` "remembers nothing when a rule sheet is only opened and closed",
+fixed in `8d2679a4` (alone under L 3 of 3 failed at the base and 5 of 5 passed at the head).
+NP-CTESTS-V1-4: section 14 now says no assertion was loosened and names the restated ones, says the
+first static pass of 733 cases was not complete, and has a "Round two" part. The whole suite
+shuffled at `8d2679a4`: with no model and seed 8191, 13,022 of 13,022 passed; under S with seed
+9283, 13,022 of 13,022; under L with seed 1357, 13,016 of 13,017 and one file that did not load, the
+L artefacts section 14 records (`chart-resize.round14` does not load because react is mocked, and
+the `Wizard.round14` discard-draft case fails under L with "Tooltip must be used within
+TooltipProvider", passing alone under L 3 of 3).
+
+**Console test order and waits, final verifier** (base `59904823`, head `1bec1fd4`): I57 **fixed**,
+I58 **fixed**; one new minor problem, NP-CTESTS-V2-1.
+
+* **I57.** Two models of the verifier's own, built outside the repository: L, a Node ESM load hook
+  that rewrites Radix's dismissable layer so that a layer whose first render happens outside
+  React's act scope ignores Escape and outside presses for 300 ms, and a modal one keeps
+  `pointer-events` none; and S, a CommonJS compile hook on React's scheduler, each slice starting
+  2 to 6 ms late on a seeded real timer and running one task. The base (the test files put back in
+  a scratch copy) and the head ran side by side. The named cases, each alone, three runs a side:
+  both `round12-message` cases and the `RuleLink.hosts` Escape case under L, base 3 of 3 failed
+  each and head 3 of 3 passed each; the `CaseDetail.requested-tab` trace read under S, the same;
+  the round two cases the same way (the two `RuleLink` Escape cases and the `round14-drill.render`
+  opened-and-closed case under L; `overview.inventory` all-time fallback, Approvals rows,
+  `AuditPage` Demo rows, `CaseManager` J below xl and `dashboards-library` at 24 dashboards under
+  S), base 3 of 3 failed each and head 3 of 3 passed each. The verifier's own sweep: a
+  TypeScript-parser scan picked 358 cases that press Escape, press outside or act inside a layer
+  they found, each run alone under L, all 358 passing at the head and 15 failing at the base,
+  every one a case this track fixed; 292 cases with a DOM read in the second statement after a
+  wait (a shape the worker's pass, which looks only at the next statement, cannot select) each ran
+  alone under S at the head, all passing; the 49 changed files at the head and their 45 base
+  versions ran shuffled with seeds 5151 and 6262 (no model), 7373 and 8484 (S) and 9595 and 1717
+  (L), the head passing 996 of 996 in all six runs and the base failing 3, 5, 19, 11, 15 and 10
+  cases; the whole suite shuffled at the head under S (seed 3141) and under L (seed 2718), 13,022
+  passed, 29 skipped and 0 failed each time. Assertions are the same or stronger (the
+  modified-click cases test the same contract through a window listener, and `glyph` adds a
+  check); there is no skip, retry, raised bound or sleep; the `router-same-page` `afterEach` adds
+  only a zero-delay tick, the delay jsdom uses for its own `hashchange`; the new waits use real
+  product hooks (`data-loading-row` in `DataTable`, the Loading the editor status, and
+  `loadAnswerBlocks`, which already existed at the base). An early run of the S model was invalid
+  because one anchor matched twice; the verifier made it require a unique match and reran every S
+  result.
+* **I58.** `Settings.demoSelection` renders inside an async act, so the settings read, the
+  Runbooks section and the lazy How a runbook is chosen rows settle before the first read, which
+  is then a synchronous `getByRole` instead of a `findByRole` with a one second timer. Fail before
+  with the verifier's slowed scheduler, each case alone: at 100 to 200 ms per slice the named case
+  ("reads the settings again, and a save of another runbook setting sends no selection") failed 3
+  of 3 on the base at the first wait with "Unable to find role radiogroup How a runbook is
+  chosen", and passed 3 of 3 at the head; at 60 to 120 ms the file's other case, which had the
+  same first wait, failed 2 of 2 on the base and passed 2 of 2 at the head. At 2 to 6 ms and at 15
+  to 30 ms both sides passed 3 of 3; without a model both passed 2 of 2; under six busy loops both
+  passed 2 of 2, so the verifier's load harness did not reproduce the original timeout, while the
+  slowed scheduler shows the mechanism: the base waits on a timer and the head does not, because
+  work inside act never reaches the scheduler.
+* **NP-CTESTS-V2-1** (minor, `FIX/AS-BUILT.md`). Section 14 says the whole runs used "the list of
+  1,085 files the sweep began with, which the three files this section adds were not in", while
+  the section adds four test files. Evidence: `git log --diff-filter=A 59904823..HEAD -- webui`
+  lists four added files (`round13-message.placeholders.test.tsx` in `a6546074`,
+  `LoadingNumeral.countup.test.tsx` in `04545591`, and `dashboard-widget-grid.keyboard.test.tsx`
+  and `case-hover.loaded.test.tsx` in `c430728c`); the base has 1,084 test files and the head
+  1,088, so the 1,085 already held the placeholders file and only the three later files were
+  missing from the list. Proposed fix: say "which the three files added after the placeholders
+  file (case-hover.loaded, dashboard-widget-grid.keyboard and LoadingNumeral.countup) were not
+  in".
+* **Tests run.** At `1bec1fd4` unless marked, with the base `59904823` for comparison. `npm run
+  test:strict` three times in a row: exit 0 and 0 bytes of stderr each, 1,088 files, 13,022 passed
+  and 29 skipped, in 591, 592 and 619 s. `tsc` clean; eslint clean over the 49 changed or added
+  Console test files; the ruff fatal set clean; the spine diff 0 bytes; no dash in the added lines
+  or the 21 commit messages; all 21 commits by Claude with both trailers; every changed file a
+  Console test or `FIX/AS-BUILT.md`, so no entry bytes can have changed; no retired word, local
+  path, port, address or model identifier in the added lines. The model runs as above (twelve
+  named cases alone, I58 at four slice ranges, with no model and under six busy loops, the 358 and
+  292 scan sets, the swept files over six seeds, the whole suite under each model). The worktree
+  was left clean at `1bec1fd4`, `webui/dist` absent, the scratch copy and caches removed and no
+  process left running.
+
+NP-CTESTS-V2-1 is open for the records (section 19.10).
+
+**Backend timing, first verifier** (`r21/p7-btiming`, 7 commits from `59904823`, head `6a65f2ae`):
+I66 **fixed**, I67 **fixed**, I68 **fixed**, I69 **fixed**; two new minor problems, NP-BTIMING-V1-1
+and NP-BTIMING-V1-2.
+
+* **I66.** The verifier's own reproduction against the base product and the head product, on the
+  backend interpreter (Python 3.11.18): a real UDP `SyslogReceiver` plus an R4 run, with the pause
+  injected in two ways the track did not use, (1) the check's clock jumping 1.2 s once the
+  deadline is set and (2) the first `asyncio.sleep` blocking the whole process for 1.2 s. On the
+  base both cases read R4 `fail`, "The listener did not answer a test from this backend.",
+  although the datagram had arrived; at the head both pass, and the unpaused check passes in under
+  0.5 s. The head `test_receiver_checks.py` run against the base product fails its two new pause
+  cases (2 failed, 8 passed) and passes at the head (10 passed). The 1 s limit is unchanged
+  (`deadline = now + 1.0`), and the unanswered case still waits at least 1 s and keeps the same
+  summary. In the diff each look now follows a 50 ms sleep and the deadline test comes after the
+  look, so a pause that spans the deadline always gets one more look before the report. Every
+  receiver test passed in the realtime, SSE and receiver run.
+* **I67.** A standalone reproduction loads each tree's `realtime.py` with stub collaborators. On
+  3.11.18, base: a frame published and the consumer cancelled on one loop pass leaves the
+  subscriber streaming 3.5 s after the cancel (4 chunks after connect, heartbeats included), with
+  or without the 1 s heartbeat timer due on the same pass; head: it ends cancelled, with 0
+  subscribers. On 3.12.3 and 3.13 both trees end promptly. That matches the cause: on 3.11
+  `wait_for` returns `fut.result()` when the inner task is already done and drops the
+  cancellation. `Timeout.__aexit__` is the same code in 3.11.18 and 3.12 (`uncancel()` no higher
+  than the count at entry), the image runs 3.11.15 and `requires-python` is at least 3.11, so
+  `asyncio.timeout` is correct on both. The head SSE test run against the base product gives 2
+  failures, "the subscriber went on after its cancellation" with two heartbeats after the frame,
+  and passes at the head (29 of 29 in the file). Under the verifier's own collection-pause plugin,
+  with `earlier_heap_frozen` removed from
+  `test_publish_many_delivers_one_frame_with_one_id_to_a_subscriber_on_all_topics`, the base hung,
+  hitting the verifier's 150 s and 40 s timeouts after pauses of 0.85 s and 0.84 s at the test's
+  0.5 s and 0.3 s waits; the head passed 4 of 4 runs with pauses of 0.81 to 0.95 s. The committed
+  test keeps the fixture. In a frame-and-timer race without a cancel the frame is still delivered
+  on both Pythons. All 45 realtime, SSE and receiver test files: 1,375 passed, 1 skipped.
+* **I68.** The verifier's own pause plugin holds 6,000,000 lists when the tests start, then pauses
+  on the next loop pass after each product wait under 10 s (`wait_for`, `wait` with a timeout,
+  `timeout`) for as many full collections as outlast the limit plus 0.3 s, and can also pause
+  synchronously at a chosen call for windows that have no wait. In the head tree each base test
+  file was put beside the committed one, so only the signature differed; with the same plugin and
+  pauses the old signature fails and the new passes for 10 functions: the source insights cases
+  part (pauses 2.3 to 2.6 s, then 0.4 to 0.9 s), the TLS self check (2.3 s, then 0.0 s), the
+  held-back count in flight (5.5 s, then 0.2 to 0.3 s), a Knowledge case label (1.03 s at the 0.3
+  s read, then 0.21 s), the 5 s case page cache (5.5 s before the second read, then 0.0 s), and
+  the Demo incident cooldown in `test_demo_api_integration` (5.9 s, then 2.6 s over the test's own
+  heap) and in `test_audit_route_outcomes` (5.5 s, then 2.6 s); the `test_demo_native_sources`
+  case on its still clock passes even under a 5.5 s pause. For the Health sampler, pauses at the
+  probe waits alone did not fail the old test in the verifier's model, because the pause also cut
+  the route probe that would have been the third; with a 10.7 s collection pause before tick 2
+  (past `ROUTE_PROBE_TTL_S`) the old test fails `assert 3 == 2` and the new one passes with that
+  pause at 1.6 s, which confirms the mechanism. As an adversarial check of the classification, 11
+  whole files at the head ran under the plugin (the log event, case event and Logs explorer
+  routes, runtime health, source insights, receivers, held-back counts, case labels and health
+  instrumentation) and all passed under 324 pauses, `test_demo_mode_reads_the_demo_case_store`
+  included. Not sweeping the jobs idle wait is right: at expiry the runner only loops again
+  (`engine/jobs.py`, `_IDLE_SECONDS`). No product limit or test bound changed. The `993be398`
+  runbook time fix is a true text-compare bug: "...:55Z" <= "...:55.008693Z" is false as text and
+  true as instants.
+* **I69.** The whole suite rerun in CI order, twice at once (`python -m pytest -q` from `backend`
+  with the repository's `addopts`), with the verifier's own `gc.callbacks` probe; before is the
+  head with `pytest_collection_finish` freezing nothing and the freeze tests taken out, after is
+  the head as committed. Before: 19,031 passed, 47 skipped, 0 failed, 4,045 s; collections 1,165
+  s, the longest 4.61 s, 684 full collections (1,045 s, median 1.44 s, 174 of 2 s or more), 608 s
+  of collections in fixture setup, peak 1,969 MB. After: 19,036 passed, 47 skipped, 0 failed,
+  3,597 s; collections 703 s, the longest 2.85 s, 3,288 full collections (586 s, median 0.09 s, 5
+  of 2 s or more), 283 s in setup, peak 1,946 MB. Over the slowest third in CI order (the middle
+  one, `test_docs_round12_lane_default.py` to `test_round15_wp4_case_images.py`, 6,408 tests) the
+  wall time fell from 1,600 s to 1,495 s, and the last third from 1,373 s to 1,122 s. Adoption
+  matches the worker's figures: no new failure and a lower longest pause. The five extra skips
+  against the worker's run are in both of the verifier's runs, whose copies came from `git
+  archive` and have no `.git`. `earlier_heap_frozen` still works with the freeze:
+  `test_conftest_heap_freeze.py` passes in the full run, and with the old unconditional unfreeze
+  restored `test_the_session_freeze_outlives_earlier_heap_frozen` fails. The release fixture is
+  confirmed: after `test_chat_golden_set.py` the base keeps 1,075,126 tracked objects and the head
+  493,256, a difference of 581,870 that matches the worker's 596,350 to 14,396. One gap remains:
+  NP-BTIMING-V1-1.
+* **NP-BTIMING-V1-1** (minor, `backend/tests/conftest.py`). The refreeze at a file's end ran too
+  early: in the teardown of `_release_what_the_file_kept`, inside the teardown phase of the file's
+  last item. pytest clears `item.funcargs` only after that whole phase, so the fixture values the
+  file's last test requested (function and module scoped) were still referenced, were frozen
+  again, and once the item let go were frozen garbage that no collection reached until a later
+  file that uses `earlier_heap_frozen` refroze, or the run ended. AS-BUILT 13.4 ("collected once,
+  at the file's end, and is not kept to the end of the run") and the docstrings of
+  `earlier_heap_frozen` and `_release_what_the_file_kept` said otherwise, and no committed test
+  covered this wiring (`test_what_the_freeze_kept_is_collected_when_the_file_ends` calls
+  `_refreeze_session_heap` directly). Evidence: two scratch files, A with a module fixture that
+  builds a two-node cycle and a test that takes it and `earlier_heap_frozen`, B calling
+  `gc.collect()` and asserting the cycle's weakref is dead; with the head conftest B fails ("the
+  cycle file A froze and dropped is still alive"), and `--setup-show` confirms `TEARDOWN M cycle`
+  runs before `TEARDOWN M _release_what_the_file_kept`; with the pending refreeze moved to the
+  next file's setup of the same fixture (before its yield) B passes (3 passed). On real files a
+  probe file after the target, which unfreezes and collects, found 26,592 frozen unreachable
+  objects after `test_source_insights.py` and 26,315 after `test_demo_api_integration.py` at the
+  head, and 0 and 0 with the refreeze moved. Proposed fix: run the pending refreeze where the
+  previous item has let go of its fixtures (at the start of the next file, or in a
+  `pytest_runtest_protocol` hook wrapper after its yield when the next item is in another module
+  or there is none), add a committed two-file test of the wiring, and correct the AS-BUILT 13.4
+  sentence and the two docstrings.
+* **NP-BTIMING-V1-2** (minor, `backend/app/stores/chat_feedback.py` and others, pre-existing
+  product leak outside the track's scope, which the worker had already raised for a ruling). The
+  per KV store registries `_STORES` in `stores/chat_feedback.py`, `chat_starters.py`, `hunts.py`
+  and `source_tests.py` are `WeakKeyDictionary` objects whose values hold their key strongly
+  (`ChatFeedbackStore(kv)` keeps `self._kv`), so no entry is ever released and every KV store
+  passed to `feedback_store_for`, `starters_store_for`, `hunt_store_for` or
+  `source_test_store_for` lives as long as the process: in the product, each Demo stack's KV and
+  everything it holds. The suite's new release fixture only hides this between test files.
+  Evidence: a scratch script at the head, for each of the four modules, created a KV object,
+  called its `*_store_for(kv)`, dropped the only outside reference and called `gc.collect()`; in
+  all four the registry still had 1 entry and the weakref to the dropped KV was still alive.
+  Proposed fix, for a ruling, in product code: let the value refer to its store weakly
+  (`weakref.ref(kv)` or a `weakref.proxy`), or key the registry by id with a `weakref.finalize`
+  that removes the entry, as `engine/source_posture.py` already does, with a test that a dropped
+  KV leaves the registry after `gc.collect()`.
+* **Tests run.** The worktree left clean at `6a65f2ae`; every reproduction ran in scratch copies
+  made with `git archive` (the base and the head), removed afterwards; Python 3.11.18, with 3.12.3
+  and 3.13.18 for the realtime reproduction. I66: the verifier's UDP test (clock jump and blocking
+  first sleep), base 2 failed and 1 passed, head 3 passed; the head `test_receiver_checks.py` on
+  the base product 2 failed and 8 passed, on the head 10 passed. I67: the standalone reproduction,
+  4 cases per tree and Python (3.11 base 2 of 4 hung, bounded at 3.5 s; 3.11 head 4 of 4 ended;
+  3.12 and 3.13 4 of 4 ended on both trees); the head SSE test's new cases on the base product 2
+  failed, the file at the head 29 passed; publish-many without the fixture under the verifier's
+  plugin, base hung (timed out at 150 s and at 40 s), head 4 of 4 passed; the frame-and-timer race
+  with no cancel delivered the frame on both trees on 3.11 and 3.12. I68: the verifier's plugin,
+  old signature against new on 10 functions, 10 old fail (the Health one through a 10 s window
+  pause) and 10 new pass; the adversarial sweep at the head over 11 files under 324 pauses, 222
+  passed and 0 failed. I69: the two concurrent full CI-order runs above. The two-file refreeze
+  wiring checks: head 1 failed and 2 passed, the refreeze moved to the next file's setup 3 passed,
+  the old unconditional unfreeze 2 failed and 6 passed with `test_conftest_heap_freeze.py`; the
+  frozen garbage probe after two real files 26,592 and 26,315 at the head, 0 and 0 with the
+  refreeze moved; the golden-set retained objects, base 1,075,126 and head 493,256. The product
+  registry leak script: all four registries keep a dropped KV. All 14 changed test files at the
+  head, 408 passed; every realtime, SSE and receiver test (45 files at the head), 1,375 passed and
+  1 skipped. Ruff fatal set clean; the dash check over the diff and all 7 commit messages empty;
+  the spine diff 0 lines; the commit identity and both trailers on all 7 commits; no webui file
+  changed, so entry bytes are unaffected; no paths, ports, credentials or retired word in the
+  added lines.
+
+**What became of them.** The btiming worker's second round (`00b72cda`, `25c6fe89`; its summary did
+not arrive, so this is from `FIX/AS-BUILT.md` section 13.5) fixed NP-BTIMING-V1-1: the refreeze runs
+from a `pytest_runtest_protocol` wrapper in `conftest.py`, after the test's protocol, when the next
+test is in another file or there is none, and the cache release stays in the module fixture's
+teardown. A probe file run after a target read 26,592 and 26,315 frozen unreachable objects with the
+`ce577bfa` conftest put back and 0 and 0 with `00b72cda`; the new
+`test_a_file_s_frozen_heap_is_collected_once_its_last_test_lets_go` runs the wiring in a pytest run
+of its own over three files, failing with the `ce577bfa` conftest and passing (the file's 6) with
+`00b72cda`; 13.4 and the docstrings were corrected. NP-BTIMING-V1-2 was confirmed again and left for
+a ruling, since it is product code outside the track: no product caller keeps one of these stores
+past the call that asked for it, so a value that holds its KV weakly or a registry keyed by id with
+a `weakref.finalize` would not leave a caller with a dead store.
+
+**Backend timing, final verifier** (base `59904823`, head `25c6fe89`): I66 **fixed**, I67 **fixed**,
+I68 **fixed**, I69 **fixed**; one new minor problem, NP-BTIMING-V2-1.
+
+* **I66.** The verifier's own script drives the real receiver and the R4 check with no test code,
+  the pause being two full garbage collections over 8 million tracked lists queued on the next
+  loop pass from the close that follows the send. Base: R4 reads `fail` with "The listener did not
+  answer a test from this backend." (pause 1.29 s, check 1.30 s); head, the same pause: `pass`
+  (1.33 s). With no pause both pass in 0.05 s; with nothing listening both fail after 1.01 s, so
+  the 1 s wait is unchanged. The worker's new test against the base product code (the head test
+  file copied into a base tree): both pause cases fail (2 failed; the unanswered case and the TLS
+  case pass); at the head the file passes 10 of 10. In the code the loop now sleeps 0.05 s, looks,
+  then tests the deadline, so the last look always comes after the deadline; the TCP path is
+  untouched.
+* **I67.** The verifier's own script runs the real `EventBus` from a base copy and from a head
+  copy, publishing a frame and cancelling the consumer task on one pass, with a 4 s bound. The
+  base never ended in any of three variants (plain; a 1.5 s collection pause that brings the 1 s
+  heartbeat due on the same pass; the timer expiring first, then the frame and the cancel): after
+  the frame it kept sending heartbeats, and only a second cancel ended it. The head ended at once
+  in all three: cancelled, 0 subscribers, no frame yielded. A pure asyncio replica of the loop
+  shows why: the `wait_for` form hangs on 3.11.18 (CI pins 3.11) but ends on 3.12.3 and 3.13.18,
+  and the `asyncio.timeout` form ends on all three; in the interpreter's 3.11.18 source,
+  `wait_for` returns `fut.result()` when the drain is done and so drops the cancellation, and
+  `Timeout.__aexit__` raises `TimeoutError` only when `uncancel()` is no higher than the count at
+  entry, otherwise the `CancelledError` goes on, so `asyncio.timeout` is right for 3.11 and 3.12.
+  Tests: the new test fails on the base bus, 2 of 2 within its 3 s bound; with the verifier's
+  pause plugin and `earlier_heap_frozen` taken off in a scratch copy, the publish-many case hung
+  on the base bus until the verifier's 100 s bound killed it (pauses of 1.42 s and 0.73 s at its
+  0.5 s and 0.3 s waits) and passed on the head bus (pauses of 1.32 s and 0.61 s); the committed
+  test keeps the fixture. No frame is lost: with a frame and the heartbeat due on one pass and no
+  cancel, base and head both read connected, id 1, id 2, heartbeat. All 71 realtime, SSE, receiver
+  and heap-freeze test files at the head: 1,972 passed in 333 s.
+* **I68.** The verifier's plugin allocates 8 million lists after collection, so the session freeze
+  does not cover them; each product wait under 10 s is preceded by enough full collections to
+  outlast its limit by 0.25 s (over a frozen heap the same count is short), and a call mode pauses
+  after a chosen call, for clock windows that have no wait. Seven of the 22 functions ran twice
+  each, with the base test file in the head tree and then at the head: the TLS self check (2 s
+  connect) fails, then passes (pause 2.40 s, then 0.00 s); the held-back count (5 s request) fails
+  with the reading `None`, then passes (5.68 s, then 0.28 s); the Knowledge case labels (0.3 s)
+  fail with `None == 'CASE-000039'`, then pass; the source page cases part (2 s) fails with
+  `KeyError`, then passes; the case page cache (a 5.19 s pause after the first read) fails, then
+  passes (0.00 s); the Demo cooldown (a 5.5 s pause after the first trigger) fails, then passes on
+  the still clock (the pause stays 5.85 s and it still passes); the Health sampler, with pauses
+  just past each probe wait, passed even with the base signature, while one 10.78 s pause after
+  the first store probe fails it `3 == 2` and it passes at the head (0.48 s), as NP-BTIMING-V2-1
+  says. A head sweep under the plugin over 12 files that reach the named limits (the jobs idle
+  wait skipped) gave 216 passed under 382 pauses, 257 of them past their limit, the longest 9.05
+  s. The diff changes no product limit and no test bound: it only adds fixtures, one still clock
+  and one instant comparison.
+* **I69.** Before and after over the last third of the suite in CI order (245 files, 6,305 tests,
+  the repository's `addopts`), run at the same time from archive copies with the verifier's
+  `gc.callbacks` probe, the session freeze off against the head: 6,298 passed, 7 skipped, 0 failed
+  in both; wall time 1,305.8 s against 1,113.4 s; all collections 349.1 s against 161.0 s; the
+  longest collection 2.00 s against 1.16 s; full collections during tests 298 (294.4 s, median
+  0.95 s) against 1,161 (116.4 s, median 0.07 s); full collections of 1 s or more 136 against 1;
+  setup collections 202.0 s against 86.9 s; peak memory 1,094 MB against 1,033 MB; at the head the
+  refreezes between tests took 17.0 s. This agrees with the worker's direction and supports
+  adoption. The refreeze wiring: `test_conftest_heap_freeze.py` fails with the `ce577bfa` conftest
+  put back (the inner run's second file finds the first file's cycle alive) and passes 6 of 6 at
+  the head; the verifier's probe file, run after `test_poll_future_dated.py`, unfreezes and counts
+  26,249 unreachable objects with the `ce577bfa` conftest and 0 at the head. `earlier_heap_frozen`
+  still works under the session freeze: pauses over the ballast it froze were 0.0 to 0.48 s,
+  against 1.2 to 10.8 s unfrozen. The heap growth trace (top files, the four store registries and
+  `demo_hunts`) and the setup collection cost are recorded in AS-BUILT 13.4; NP-BTIMING-V1-2 stays
+  open for a ruling, as recorded.
+* **NP-BTIMING-V2-1** (minor, `FIX/AS-BUILT.md`). Section 13.3's table row for the Health sampler
+  names the wrong limit: it says the pauses were at "each 1.5 to 2.5 s probe wait" and caused the
+  third probe, while the failing assertion comes from the route probe's 10 s window
+  (`ROUTE_PROBE_TTL_S`), which the pauses only add up to, and that window is not a product default
+  under 10 s. Evidence: when the sampler is not running `collect()` calls `_route_probe`
+  (`runtime_health.py`), which probes again once 10 s have passed since the last probe
+  (`ROUTE_PROBE_TTL_S = 10.0`); the test calls `tick()` four times with the sampler not running
+  and asserts `len(hub.probes) == 2`; under the verifier's plugin with the base signature, six
+  pauses just past each wait's limit (1.3 to 3.3 s at the 2 s, 1.5 s, 2.5 s and 0.5 s waits) left
+  the test passing, while one 10.78 s pause right after the first `probe_store` call failed it
+  with `assert 3 == 2` (the third probe stamped 10.8 s after the first), and the same pause at the
+  head took 0.48 s and passed; the worker's 2.5 times model made pauses of 2.4 to 4.3 s at each
+  wait, which add up past 10 s over the ticks, so the row's observation is true but points the
+  reader at the 1 to 3 s probe limits. Proposed fix, records only: in 13.3, name the cause in that
+  row and in item (a), the pauses adding up to the 10 s route probe window between the first
+  tick's store probe and a later tick's collect; the fixture is still the right change.
+* **Tests run.** The verifier's own pause plugin and collection probe, not the worker's; scratch
+  copies made with `git archive`, removed afterwards; the worktree left clean and nothing
+  committed. I66: the verifier's script, base and head, three modes each (base fails under the
+  pause, head passes, both pass unpaused, both fail unanswered after 1.01 s); the new tests
+  against the base product code 2 failed and 2 passed; `test_receiver_checks.py` at the head 10
+  passed. I67: the bus script, base and head, three variants (the base never ends within 4 s, the
+  head ends at once); the pure asyncio replica on 3.11.18, 3.12.3 and 3.13.18 (`wait_for` hangs on
+  3.11 only, `asyncio.timeout` ends on all three); the new SSE test on the base bus 2 failed;
+  publish-many without its fixture under the plugin, hung on the base bus until the 100 s bound
+  and 1 passed on the head bus; the no-loss frame order the same on base and head. I68: 7 sampled
+  functions, base signature against head, each in its own process, all 7 fail before and pass
+  after (the Health case needing the 10 s pause); the head sweep over 12 files under the plugin,
+  216 passed, 382 pauses, 257 past their limit, the longest 9.05 s. I69: the last third in CI
+  order as above; `test_conftest_heap_freeze.py` with the `ce577bfa` conftest fails and at the
+  head 6 passed; the frozen-garbage probe 26,249 objects with the `ce577bfa` conftest and 0 at the
+  head. Every realtime, SSE and receiver test file plus the heap-freeze file at the head, 71
+  files, 1,972 passed in 333 s; the other 11 test files the track changed, 364 passed. Ruff fatal
+  set clean; the dash check over the diff and over all commit messages empty; the spine diff 0
+  lines; no webui change, so entry bytes are unchanged; no retired word or path in the added
+  lines; all 9 commits carry the required identity and the two new ones both trailers; `git
+  status` clean.
+
+NP-BTIMING-V2-1 is open for the records and NP-BTIMING-V1-2 for a ruling (section 19.10).
+
+**Documentation, first verifier** (`r21/p7-docs`, base `59904823`, head `326739dc`): I59 **partly**,
+I60 **fixed**, I61 **fixed**, I62 **fixed**; new minor problems NP-DOCS-V3-1 onward, of which the
+record holds NP-DOCS-V3-1 to V3-3 in full and V3-4 up to its evidence.
+
+* **I59.** The pages the ruling named are fixed, and every new sentence the verifier checked
+  matches the code: `opensearch.py` and `wazuh.py` set `read_support` `not_yet`, and the source
+  test classifier says "this backend reads Elasticsearch only"; `Config.sources` reads empty as
+  the one implicit Elasticsearch source, so "pre-seed one Elasticsearch pull source" is right; the
+  point in time fallback in `elastic.py` is open to any endpoint that declines a point in time, so
+  the new known limitations and `pull.md` wording holds. That covers `DEPLOY.md` line 64, the
+  `TLSOC_ES_URL` bullet and section 3.5, architecture stage 1, the `ENVIRONMENT.md` line (which
+  has no read verb) and its diagram. Guard fail before: the head's guard run over a scratch `git
+  archive` of `59904823`'s pages scans 97 pages and flags exactly 20 sentences, each one this
+  track rewrote, and the page test fails first on `DEPLOY.md`; at the head it flags 0. The ruling
+  also asked for every other read or poll claim in the docs to be fixed, and one is left:
+  `docs/INGESTION.md` lines 12 to 16 ("We poll a search/query API on a durable cursor ... Built
+  (3): Elasticsearch, OpenSearch, Wazuh") and lines 149 to 150 ("Built, all 3 pull connectors"),
+  which say nothing about these connectors not being read; the page is not one of those the track
+  listed as left alone, and the guard scans it but misses it, because the names and the verb are
+  in neighbouring sentences. The known limitations heading "Sources other than Elasticsearch,
+  OpenSearch and Wazuh match an entity in their newest events" still implies those three are
+  matched in the source itself; it was kept for its anchor, which nothing links to but the
+  generated knowledge corpus. The rest of I59 is done.
+* **I60.** `INSTALL.md` Path D now has one sentence right after the step 6 excerpt, saying to keep
+  the excerpt's two `TLSOC_VERSION` defaults equal to the `tlsoc-backend` default in the
+  checkout's `agentic-kibana/deploy/docker-compose.tlsoc.yml`. The sentence is true: at the head
+  the backend default is 0.2.2 in both the build argument and the image, at the `v0.2.0` tag the
+  same file defaults to 0.2.0, so a checked-out tag names its own version there, and the shell
+  reads a known version mismatch as Testing. The new test
+  `test_path_d_says_to_keep_the_console_version_equal_to_the_backend_one` fails on the base
+  `INSTALL.md` at `assert len(sentences) == 1`, because nothing sat between the closing fence and
+  step 7, and passes at the head; the verifier ran the head's test function against a scratch copy
+  of the base pages.
+* **I61.** The verifier repeated the proof on `326739dc` with two load harnesses of its own, both
+  different from the worker's. A scratch plugin wraps `source_test.c21_latency` to log each
+  status, the slowest call and the `SLOW_CALL_S` in force; another adds the
+  `real_source_test_deadlines` marker at collection, so the copy with real deadlines runs on the
+  same tree with no tracked file touched. (1) GIL pauses, a daemon thread running `gc.collect`
+  over about 7 million tracked objects and pausing 1.9 to 4.0 s at a time: the head with the
+  fixture passed 3 of 3 with C21 pass (slowest calls 1,841, 2,211 and 2,631 ms, `SLOW_CALL_S` 30);
+  with the marker it failed 3 of 3 with C21 warn (slowest 3,391, 3,112 and 3,140 ms, `SLOW_CALL_S`
+  2). (2) Descheduling, `SIGSTOP` on the pytest process for 3, 8 and 14 s after each second of
+  running: the head passed 4 of 4 with C21 pass (slowest 3,401, 3,291, 8,162 and 14,074 ms, the 14
+  s case past the worker's 9.3 s); with the marker at 3 s stops it failed 2 of 2, the `-vv` diff
+  showing only `{'C21': 'warn'} != {'C21': 'pass'}` with the other 17 pinned items identical.
+  Unloaded on the head the slowest call was 497 ms. No pin or code changed; the bound left is the
+  fixture's 30 s (`STEADY_SOURCE_TEST_DEADLINE_S`). C21's pass summary is hard-coded as "within 2
+  seconds", so under the fixture it prints that text beside a 14 s call; this shows only in tests,
+  and the test does not read that summary.
+* **I62.** README stage 5 now matches `events_routing.route_decision` and the config defaults: an
+  alert cluster goes on in any mode (`cluster.is_alert`); a cluster from a feed declared as Events
+  is forwarded on any fired signal among the six `ROUTING_SIGNALS`, and in `volume` mode on an
+  allowlisted rule or at the routing score floor of 70
+  (`Preferences.auto_investigate_risk_floor`); a cluster from an undeclared feed (`role_declared`
+  false) takes the allowlist-or-floor path; an undeclared feed's `index_role` defaults to events
+  (the feed role default `IndexRole.EVENTS`, and `_role_for_index`), so it does not slip through
+  as an alert; `events_share` is 0.6 and is checked against `daily_usd` first, and `monthly_usd`
+  defaults to `None`, so "60% of the daily AI budget" holds by default. Stage 10's new sentence
+  holds under non-negotiable 5. Stages 2, 3, 4, 6, 7, 8, 9 and 11, read against the code, hold.
+  Both new tests fail on the base README (stage 5 at its `startswith` assertion, stage 10 at its
+  phrase assertion) and pass at the head; the stage 5 test reads the floor, the share and the mode
+  from the config and compares the signal set with `ROUTING_SIGNALS`, so it is not hollow.
+* **NP-DOCS-V3-1** (minor, `docs/INGESTION.md`). The engineering reference for the connector
+  framework still presented OpenSearch and Wazuh as built pull connectors that Agentic SOC polls,
+  and said nothing about them not being read; the read-claim guard scans the page but misses the
+  claim. `docs/sources/pull.md` lines 8 to 9 have the same neighbouring-sentence shape ("for
+  operators connecting Elasticsearch, OpenSearch, or a Wazuh indexer. Agentic SOC polls each
+  enabled source"), though its table says "Not readable yet" just below. Separately,
+  `docs/releases/known-limitations.md` line 659 kept the heading "Sources other than
+  Elasticsearch, OpenSearch and Wazuh match an entity in their newest events", which implies the
+  three are matched in the source itself. Evidence: `INGESTION.md` lines 12 to 16 and 149 to 150
+  as above, with no "not read" or `not_yet` text on the page; `_read_claims` returns nothing for
+  both shapes, because `_sentences` puts the names and the verb in different sentences; the
+  heading's anchor appears only in `backend/app/knowledge/app_docs.json`, which the merge
+  regenerates. Proposed fix: one clause in both places of `INGESTION.md` (for example, OpenSearch
+  and the Wazuh indexer are registered and save, but this backend cannot read them yet,
+  `read_support` `not_yet`), the known limitations heading retitled "Sources other than
+  Elasticsearch match an entity in their newest events", and the corpus regenerated at the merge.
+* **NP-DOCS-V3-2** (minor, `backend/tests/test_round21_help_center_docs.py`). The read-claim guard
+  was fitted to the exact old sentences: `_READ_VERB` had no search, query or browse verb and no
+  "pull sources:" list shape, so ordinary new phrasings of the same false claim passed, while the
+  test's docstring said no sentence names a not-yet connector "as read, polled or searched".
+  Evidence: `_read_claims` returned nothing for "Agentic SOC searches OpenSearch and the Wazuh
+  indexer with a read-only key.", "Agentic SOC queries OpenSearch and the Wazuh indexer with a
+  read-only key.", "Supported pull sources: Elasticsearch, OpenSearch and Wazuh.", "The
+  investigator browses Elasticsearch, OpenSearch and Wazuh sources." and the two
+  neighbouring-sentence shapes of NP-DOCS-V3-1 (a scratch probe). Proposed fix: add the verb forms
+  of search, query and browse to `_READ_VERB`, a "pull sources:" list shape to `_LISTED_AS_READ`,
+  and a paragraph-level pass that flags a paragraph naming a not-yet connector, holding a read
+  verb and no not-read phrase; rerun the 97-page scan so it still reads 0 at the head and 20 on
+  the base pages.
+* **NP-DOCS-V3-3** (minor, `FIX/AS-BUILT.md`). The records miscounted the pages I59 rewrote:
+  section 15, the commit message of `0658ecb2` and the worker's Journal entry said 20 sentences on
+  13 pages; the new test's docstring said `DEPLOY`, `ENVIRONMENT`, architecture "and eleven other
+  pages", which makes 14; the true count is 12. Evidence: the head's guard over the `59904823`
+  pages flags 20 sentences on 12 distinct pages (`DEPLOY`, `ENVIRONMENT`, `TROUBLESHOOTING`,
+  `USAGE`, `analyst/chat`, `analyst/logs-search`, `concepts/architecture`,
+  `operations/deployment`, `reference/api`, `releases/known-limitations`, `sources/index` and
+  `sources/pull`); the commit message itself lists those same 12; the worker's own per-item report
+  says "the other ten" and then lists nine. Proposed fix: say 12 pages in AS-BUILT section 15 and
+  in the Journal entry the integrator appends, and "nine other pages" in the test docstring; the
+  commit message is not amended.
+* **NP-DOCS-V3-4** (minor, `docs/TROUBLESHOOTING.md`). This adds to the `RUNBOOK.md`
+  `es_connected` item the worker left for a ruling: `TROUBLESHOOTING.md` lines 33 to 35 repeat the
+  same false description, that with "no ES/OpenSearch/Wazuh pull source wired", "es_connected
+  there reflects only whether that optional pull source is reachable", which predates the track.
+  The record's evidence for it stops at "api/routes.py HealthResponse: es_co"; nothing of this
+  verifier's record arrived after that point.
+
+**What became of them, from `FIX/AS-BUILT.md` section 15** (the docs worker's second round, whose
+summary did not arrive). The worker records that the verifier marked I60, I61 and I62 fixed and I59
+partly fixed and found six new minor problems, NP-DOCS-V3-1 to NP-DOCS-V3-6, all fixed on
+`r21/p7-docs` from `326739dc`, each with a test that fails on the first round's pages, with no
+product code changed. NP-DOCS-V3-1 (`624eccab`): both `INGESTION.md` lists now say this backend
+reads Elasticsearch and that OpenSearch and the Wazuh indexer are registered and save but cannot be
+read yet; `pull.md` says Agentic SOC polls each enabled Elasticsearch source; the 0.2.1 limitation
+heading is now "Sources other than Elasticsearch match an entity in their newest events".
+NP-DOCS-V3-2 (`624eccab`): the guard also reads the verbs searches, queries and browses (never the
+nouns), "works out of the box", a list that opens "pull sources:", the connectors "built" (not
+"built-in"), the sources a limitation is "other than", and the source type ids `opensearch` and
+`wazuh`, and a paragraph pass flags two neighbouring sentences when one names a not-yet connector
+and the pair has a read verb or a list shape, unless the paragraph says it is not read; the scan
+reads 99 pages, flagging 25 sentences on 14 pages on the base, 5 on 4 pages on the first round's
+head (the page test failing first on `SECURITY.md`) and none at the head. NP-DOCS-V3-3: section 15
+and the test docstring say 12 pages and "nine others"; the first round's commit message and Journal
+entry said 13 and are not amended, so the entry in `Journal.md` should say 12. NP-DOCS-V3-4
+(`1de1e712`): `docs/RUNBOOK.md`'s health table and `docs/TROUBLESHOOTING.md`'s note say that on `GET
+/api/health` `es_connected` is the alias of `state_store_connected`, the selected state backend's
+write probe, so `false` is never expected on a healthy stack, that `store_type` names the state
+store, and that `GET /api/setup/status` has a field of the same name that pings the deployment's own
+Elasticsearch connection, never a saved source; a test fails on each first round page on its own.
+NP-DOCS-V3-5 (`624eccab`): `SECURITY.md`'s trust boundary diagram lists Elasticsearch alone under
+the read-only log sources, and the guard reads `SECURITY.md` and `CONTRIBUTING.md`; the comment in
+`deploy/docker-compose.agnostic.yml` ("Pull sources today: Elasticsearch / OpenSearch / Wazuh")
+stays, since that file's bytes are frozen by `deploy/update-base-v1.sha256` until the next updater
+base protocol, a known residual. NP-DOCS-V3-6 (`7b0d8346`): `INSTALL.md` no longer says this backend
+reads Elasticsearch only "in 0.2.1" (four places), its connector step says the OpenSearch and Wazuh
+indexer cards say **Not read by this backend yet** since 0.2.2, and the version guard holds such
+phrases to `VERSION`. The worker's second round checks: the track's 40 test files passed 1,340 with
+7 skipped, `check_docs` 103 pages, the corpus stale only for this track's pages. The docs track's
+final verdict did not arrive, so whether a second verifier confirmed these fixes, and any problem it
+found, is not known to this step.
+
+### 19.3 Journal entries in the record
+
+The record carries ten Journal entries: the src worker's and the src verifiers' for both rounds, the
+btiming verifiers' for both rounds, the ctests verifiers' for both rounds, the ctests worker's
+second round entry in full and its first round entry up to the point where the record stops (section
+19.2). The btiming and docs workers' entries and the docs verifiers' entries did not arrive. They
+are copied here as they arrived, in timestamp order, each heading set as a bold line, for REC to
+place in `Journal.md` (I70).
+
+> **2026-12-26 14:56Z, src track worker (rulings I56, I63, I64, I65), the Sources list's Make primary, the tuner, PUT /api/settings and the wizard's Add flow keep source revisions honest**
+> - Context: SIGNOFF rulings I56 (NP-SRC-V2-1), I63, I64 and I65 on branch r21/p7-src from 59904823, following INT.md section 18.10 and the SRC/AS-BUILT notes for I41 to I51.
+> - Did:
+>   - efb15439 I63: the tuner's severity_floor writer and its rollback give the source a fresh updated_at.
+>   - 617ce820 I64: PUT /api/settings gives a changed stored source a fresh updated_at and keeps an unchanged source's stored one. The client survey found no Console page, script or docs example that sends sources on this route.
+>   - 06dfd82b I56: the row menu's Make primary is held while the row saves, and a Make primary confirmed while a save of the row is in flight waits for it and is built on what it saved. The I50 case now opens its dialog during a bulk save.
+>   - 772a0fd5 I65: the wizard's Add flow puts each source in `demoted` into the step's list at its new revision.
+>   - 3c3be845: the docs pages (sources/index, USAGE, api reference).
+>   - 7f52918d and 97c11186: the SRC AS-BUILT note "I56 and I63 to I65".
+>   - Entry chunk, stamped: 310,493 B to 310,557 B (+64 B, the allowed maximum), with the same 286 chunks and 4 preloads.
+> - Tests:
+>   - Backend: new route file, 4 passed, failing on the base; tuner and settings files, 1,739 passed and 7 skipped; other settings files, 392 passed and 3 skipped; files that post to /api/sources, 857 passed; docs readers, 1,746 passed.
+>   - Ruff clean; check_docs 103 pages.
+>   - Console: tsc and eslint clean. The two new I56 cases and the new I65 case fail on the base and pass at the head. The track suites passed 439 of 439 on the rerun. The first run had one 5 s timeout in Sources.save-window at a load average of about 25; that test passed 3 of 3 alone. It is not on this track's path.
+>   - bundle-first-paint 43 of 43. Spine diff empty. Dash check clean.
+> - Status: done. Knowledge --check is stale for two sources/index chunks, as expected; the merge step regenerates them.
+> - Next:
+>   - Merge step: regenerate the knowledge corpus and Console map, and add the ENTRY-LEDGER row for +64 B.
+>   - The verifier may run the browser check on a seeded Demo: the switch save held while Make primary is attempted, a stale save after a tuning change, and an Edit in the wizard after an Add flow demotion.
+>   - Residuals for a ruling or owner are in SRC/AS-BUILT.md: the wizard's in-flight read, the wizard's primary notice wording, the list switch during a bulk save, and the save-window timeout under load.
+
+> **2026-12-26 15:49Z, src track verifier round 1 (rulings I56, I63, I64, I65), Make primary, tuner, settings and wizard revisions checked**
+> - Context: Adversarial verification of branch r21/p7-src (base 59904823, head 97c11186) against SIGNOFF rulings I56, I63, I64 and I65.
+> - Did:
+>   - Read the whole diff.
+>   - Ran the new backend and Console tests at head. Put each base file back in place, saw every new case fail, then restored them.
+>   - Checked the tuner and settings fixes with a scratch route test on base and head, without updated_at assertions:
+>     - On the base, the stale saves answered 200 and wrote the old floor or name back.
+>     - At head they answered 409.
+>   - Drove the real Sources list and setup wizard on my own seeded Demo, with Demo Mode off and real pull and webhook sources:
+>     - Switch save held: Make primary is disabled. Once offered again, it is built on the switch's revision, and both saves answer 200.
+>     - Bulk save held: Make primary waits for it and is built on its answer.
+>   - Checked PUT /api/settings through the API: a changed source gets a new revision and a stale page save is refused; an unchanged source keeps its revision.
+>   - Measured the entry stamped myself: 310,493 B to 310,557 B (+64 B).
+> - Tests:
+>   - Backend: new file 4 passed; tuner and settings files 1,687 passed; docs readers 540 passed.
+>   - Ruff clean; check_docs 103 pages.
+>   - Console: tsc and eslint clean; new files 11 passed.
+>   - Track suites: 438 of 439 and 436 of 439 under load, from Sources.save-window timeouts that also occur with the base sources, plus one TestPanel wait. Both files pass alone.
+>   - bundle-first-paint 43 of 43. Spine and dash checks empty.
+> - Status: I56, I63, I64 and I65 fixed. Three new minor problems:
+>   - NP-SRC-P7-V1-1: Make primary on a row that a running bulk action has not reached yet leads to the bulk's own save being refused, with a toast that blames someone else.
+>   - NP-SRC-P7-V1-2: the wizard's Add flow has no primary choice, so the I65 path is reachable only with an empty list. The AS-BUILT residual, two docs sentences and the new test describe a state a person cannot reach.
+>   - NP-SRC-P7-V1-3: the wizard's Add flow no longer reads the source list when it opens, so its syslog port check uses the wizard's last list read.
+> - Next:
+>   - Rule on the three minor problems.
+>   - Merge step: regenerate the knowledge corpus for sources/index, and add the ENTRY-LEDGER row for +64 B, which leaves no headroom.
+>   - The Sources.save-window load timeout is the load envelope owner's.
+
+> **2026-12-26 17:04Z, src track worker round two (rulings I56 and I65, NP-SRC-P7-V1-1 to V1-3), bulk Make primary, wizard Add flow list, records**
+> - Context: the round one verifier found I56, I63, I64 and I65 fixed and confirmed three new problems: a bulk action refused a Make primary the viewer saved on a row it had not reached yet; the wizard's Add flow port check used the wizard's last list read; and the records described a wizard primary choice that does not exist.
+> - Did:
+>   - Sources list: each save is built on what the viewer's own saves left (the source returned and the sources demoted, keyed by the revision each replaced). A bulk action waits for the list's saves in flight before saving each row.
+>   - Setup wizard: passes only its setter to the Add flow. The flow reads the source list itself again and patches demoted sources in with a functional update that leaves an unchanged list as it is.
+>   - Records: the wizard sentence is dropped from USAGE and the Sources page. The I65 test comment says the real flow has no primary choice. The SRC AS-BUILT round two note records all of this, with the I64 survey completed by the automation page's two settings writes.
+> - Tests:
+>   - New Console cases fail with the previous files and pass at the head.
+>   - Track Console suites: 39 files, 445 passed. tsc and eslint clean.
+>   - Stamped entry chunk 310,547 B against 310,493 B on the base (+54 B). bundle-first-paint 43 of 43.
+>   - Backend: 131 files, 3,991 passed and 10 skipped. Ruff clean. check_docs 103 pages. Knowledge check stale only for two Sources page chunks (the merge step regenerates them).
+>   - Browser checks on a seeded Demo at the head and with the previous files.
+>   - Spine and dash checks empty.
+> - Status: done.
+> - Next: the verifier for round two; the merge step regenerates the knowledge corpus and adds the entry ledger row.
+
+> **2026-12-26 17:42Z, src track verifier round two (rulings I56, I63, I64, I65), Make primary, tuner and settings revisions, wizard Add flow**
+> - Context: second adversarial verification of track src on r21/p7-src (base 59904823, head aab0dbee), after the round two fixes for NP-SRC-P7-V1-1 to V1-3.
+> - Did:
+>   - Read the whole diff.
+>   - Ran every new Console and backend test at head, with the base files in place, and with 97c11186's files in place. Each new case fails for its intended reason and passes at head.
+>   - Mutated five parts of the Sources list fix. Each mutation fails a case.
+>   - Exercised the tuner's automatic pass, approved proposal and apply route in process, each followed by a stale source save.
+>   - Drove the real Sources list and setup wizard on my own seeded Demo with Demo Mode off, with pull and webhook sources, at head and on the earlier files. Checked the I64 route answers with curl.
+>   - Measured the stamped entry myself.
+>   - Found one minor problem, NP-SRC-P7-V2-1, which predates this round. Make primary on one row does not wait for an in-flight save of the primary source it demotes. When that save reaches the server after the Make primary, it is refused with a notice that blames another change. Nothing is written over.
+> - Tests:
+>   - Console: the four new files pass 21 of 21 at head; 8 fail on the base and 6 on round one. Track suites: 39 files, 445 passed. tsc and eslint clean.
+>   - Entry chunk 310,547 B against 310,493 B, so +54 B. bundle-first-paint 43 of 43.
+>   - Backend: 128 files, 3,915 passed and 10 skipped. Ruff clean. check_docs 103 pages. The knowledge check is stale only for two Sources page chunks, which the merge step regenerates.
+>   - Spine and dash checks empty.
+> - Status: I56, I63, I64 and I65 fixed; one new minor problem for a ruling.
+> - Next: rule on NP-SRC-P7-V2-1: Make primary waits for all of the list's saves in flight, or the case is recorded as a residual. The merge step regenerates the knowledge corpus and adds the entry ledger row (+54 B).
+
+> **2026-12-26 19:43Z, Verifier round 1 for CI timing track (r21/p7-btiming), I66 to I69**
+> - Context: adversarial verification of rulings I66 to I69 on r21/p7-btiming (7 commits from 59904823), with reproductions of my own on base and head.
+> - Did: I wrote a UDP pause reproduction (a clock jump and a blocking first sleep), a standalone realtime reproduction for Python 3.11, 3.12 and 3.13, a collection-pause plugin of my own (a held heap, pauses at product waits and at chosen calls), a full-run collection probe, a two-file check of the refreeze wiring and a check of the KV store registries. I66: the misreport reproduces on base and not at head. I67: on 3.11 base the subscriber keeps streaming after a cancel that lands with a frame, and head ends it; 3.12 and 3.13 are unaffected; publish-many without the fixture hangs on base under pauses and passes at head. I68: 10 swept functions fail with the old signature and pass with the new; 11 files at head pass under 324 pauses. I69: full CI-order runs, no freeze against freeze: 0 failures in both, longest collection 4.61 s to 2.85 s, collection total 1,165 s to 703 s, run time 4,045 s to 3,597 s, setup collections 608 s to 283 s.
+> - Tests: the reproductions above; all 14 changed files 408 passed; 45 realtime, SSE and receiver files 1,375 passed and 1 skipped; both full runs 0 failed; ruff fatal set clean; dash check and spine diff empty.
+> - Status: verdicts I66, I67, I68 and I69 are fixed. Two minor new problems: NP-BTIMING-V1-1 (the refreeze at a file's end runs while the last test's fixtures are still held, leaving frozen garbage, and the records and docstrings say otherwise) and NP-BTIMING-V1-2 (the product's KV store registries never release a store; pre-existing, for a ruling).
+> - Next: round 2 moves the pending refreeze to the next file's start or after the item, adds a committed two-file wiring test, and corrects FIX AS-BUILT 13.4 and the docstrings; a ruling is needed on the product registry leak.
+
+> **2026-12-26 21:56Z, Adversarial verifier for the CI timing track (r21/p7-btiming), round 2**
+> - Context: verify I66 to I69 at 25c6fe89 against base 59904823 with my own pause plugin and collection probe, after the worker's second round (NP-BTIMING-V1-1, the refreeze timing).
+> - Did:
+>   - Reproduced the UDP self check misreport on the base with a collection pause right after the send; head passes.
+>   - Reproduced the realtime cancellation loss on the base in three variants, bounded at 4 s; head ends at once. A replica confirms wait_for drops the cancellation on Python 3.11 only, and asyncio.timeout is correct on 3.11, 3.12 and 3.13.
+>   - Ran publish_many without its fixture under my plugin: hangs on the base bus, passes on the head bus.
+>   - Sampled 7 of the 22 swept functions: each fails on the base signature and passes at head. Swept 12 files at head under pauses: 216 passed.
+>   - Measured the session freeze over the last third of the suite in CI order, off against on: no new failure, longest collection 2.00 s to 1.16 s, collections 349 s to 161 s, wall time 1,306 s to 1,113 s.
+>   - Confirmed the refreeze wiring test fails with the first round's conftest, and my own probe found 26,249 frozen dead objects before and 0 after.
+> - Tests: all 71 realtime, SSE, receiver and heap-freeze files passed (1,972); the other 11 track-changed files passed (364). Ruff fatal set clean; dash and spine checks empty; no webui change; worktree clean.
+> - Status: I66, I67, I68 and I69 fixed. One new minor records problem (NP-BTIMING-V2-1): AS-BUILT 13.3 attributes the Health sampler case to the 1.5 to 2.5 s probe waits, but it fails at the 10 s route probe window (ROUTE_PROBE_TTL_S). NP-BTIMING-V1-2 (the product store registries) is still open for a ruling.
+> - Next: correct the Health sampler row in AS-BUILT 13.3, rule on the store registries, then merge the track.
+
+> **2026-12-27 00:12Z, ctests track (r21/p7-ctests), I57 and I58: Console test order and waits**
+> - Context: Rulings I57 and I58 of the Round 21 sign-off (NP-POLISH-V2-1 and NP-POLISH-V2-2). Make the four named cases wait for what they read and sweep every Console case that presses Escape, presses outside a layer or reads state after an unrelated wait, alone and in shuffled order under a late layer model and a scheduler model. Settings.demoSelection's first wait waits for state, not a timer. Test files only, no product code.
+> - Did: The four named cases wait with layerReady or for the read they check. Settings.demoSelection renders inside an async act. The sweep covered 733 cases alone under each model and the picked files shuffled over nine seeds. The whole suite then ran shuffled over nine seeds: without a model, under the scheduler model, and finally across all 1,088 files. Fixed with fail before and pass after: about forty cases in thirty-odd files. The faults were Escape or presses before a lazy layer was on top, reads before their data or effect landed, and order dependences (module state, leaked timers, hash events, mock call counts, a lazy component resolving once a file, a shared poller read, a remembered shell user). Three cases moved to files of their own. No assertion was loosened, no timeout raised, nothing was skipped. FIX AS-BUILT section 14 records the models, the run table, every fix, the cases left as load or as the model's own, and that the I52 sweep in section 11 ran in file order. 15 commits.
+> - Tests: npm run test:strict three times in a row at the last code commit, each 1,088 files, 13,022 passed, 29 skipped, 0 bytes stderr. tsc clean; eslint 0 problems over the 46 changed test files; ruff fatal set clean; spine diff empty; no en or em dash in the diff or the commit messages.
+> - Status: done. Some cases remain slow only under the scheduler model or load, as listed in section 14. The last shuffled whole run under the scheduler model still found two cases (fixed), so more seeds may find more.
+> - Next: Merge r21/p7-ctests. Decide whether to look at three product edges seen while fixing tests: the title prefix composer before its first [the record stops here]
+
+> **2026-12-27 02:29Z, ctests verifier (round 1), I57 and I58 verified with own models**
+> - Context: Adversarial verification of track r21/p7-ctests, rulings I57 and I58. Reviewed the full diff from the track base, built my own late layer model (a load hook on the dismissable layer) and my own scheduler model (React DOM's scheduler replaced, one late task per slice), and checked base against head.
+> - Did: Reproduced the four named cases alone under both models: each failed at the base and passed at the head, 5 of 5. I58 failed at the base and passed at the head under a 14 loop load harness and under the scheduler model with long slices. The order fixes held over 6 own seeds per file without a model. Ran the whole suite shuffled at the head without a model, under the scheduler model and under the late layer model. Scanned statically for missed shapes and ran the candidates alone. Found missed cases: two RuleLink Escape cases (late layer model, alone), the overview.inventory fallback read (fails without a model with seed 72), and three read cases in AuditPage, Approvals.round14 and CaseManager (scheduler model, alone, from a 450-case sample of 1,852). Showed one-line waits fix each in a scratch copy. Section 14 says no assertion changed, where several were restated but none loosened.
+> - Tests: npm run test:strict three times at the head, each 1,088 files, 13,022 passed, 29 skipped, 0 bytes stderr. tsc clean; eslint clean on 46 files; ruff fatal set clean; spine diff empty; no dashes in the diff or the commit messages; worktree left clean.
+> - Status: I58 fixed. I57 partly: the named cases and the listed order fixes hold, but the sweep missed at least six cases of the ruled shape (NP-CTESTS-V1-1 to V1-3), and the records overstate one point (NP-CTESTS-V1-4).
+> - Next: Fix NP-CTESTS-V1-1 to V1-3 in the same way (layerReady, or a find for the state read). Run the remaining read-shape cases alone under a scheduler model. Correct the section 14 wording. Then merge r21/p7-ctests.
+
+> **2026-12-27 05:18Z, ctests track round two (r21/p7-ctests), I57 missed cases and a full alone sweep**
+> - Context: The first round's verifier marked I57 partly fixed. It found two RuleLink Escape cases and an overview.inventory read the sweep had missed, plus three reads from its sample of read cases (NP-CTESTS-V1-1 to V1-3). It also found section 14's "No assertion changed" untrue (NP-CTESTS-V1-4). I58 was fixed. This round finished work an interrupted attempt had started.
+> - Did: Each of the six missed cases now waits for what it reads, or with layerReady before Escape. A wider static pass picked 3,524 read and Escape shaped cases in 500 files, and every one ran alone under the scheduler model and under the late layer model. That found two more cases, both fixed: dashboards-library at 24 dashboards (a read) and the round14-drill.render case that only opens and closes the rule sheet (an Escape). FIX AS-BUILT section 14 now names the restated assertions (none loosened), says the first pass was incomplete, and has a Round two part with the fail before and pass after evidence. Test files and the AS-BUILT only; no product code changed.
+> - Tests: Every fixed case failed at base and passed at head under its model. Whole suite shuffled: no model seed 8191, 13,022 of 13,022 passed; scheduler model seed 9283, 13,022 of 13,022 passed; late layer model seed 1357, one failing case and one file that did not load, both the model's known artefacts. The seven changed files, shuffled over twelve seeds across the three settings, passed every run. npm run test:strict three times: 1,088 files, 13,022 passed, 29 skipped, 0 bytes stderr each. tsc clean, eslint clean on 49 files, ruff fatal set clean, spine diff empty, no dashes.
+> - Status: done. NP-CTESTS-V1-1 to V1-4 are addressed; I58 is unchanged.
+> - Next: The merge step takes r21/p7-ctests; nothing needs regenerating. A static pass cannot see reads inside helpers in other files, so whole-suite shuffled runs stay the net for those.
+
+> **2026-12-27 07:07Z, ctests verifier round two (r21/p7-ctests), I57 and I58 verdicts with own models**
+> - Context: Adversarial verification of round two of the ctests track (rulings I57 and I58, NP-CTESTS-V1-1 to V1-4) at 1bec1fd4 against base 59904823, with late layer and scheduler models of my own built outside the repository.
+> - Did: Reviewed the full diff: 49 Console test files and FIX AS-BUILT section 14, with no product change, no loosened assertion and no skip, retry, sleep or raised bound. I built L, a Node load hook that holds a Radix layer drawn outside act for 300 ms, and S, a scheduler hook that runs one task per slice with each slice 2 to 6 ms late. Every named and round-two case ran alone, base against head. A scan of my own selected 358 Escape and layer cases (each run alone under L) and 292 cases with a read in the second statement after a wait (each run alone under S). The swept files ran shuffled, base and head, with six seeds of my own; the whole suite ran shuffled under each model. I58 was checked under a slowed scheduler and under busy loops.
+> - Tests: Named cases: base failed 3 of 3 and head passed 3 of 3, for all twelve. I58: base failed 3 of 3 at 100 to 200 ms slices, head passed 3 of 3. Scan sets at head: 358 of 358 and 292 of 292 passed. Swept files shuffled: head 996 of 996 in all six runs, base failed 3 to 19 cases a run. Whole suite shuffled under S and under L: 13,022 passed, 29 skipped, 0 failed each. npm run test:strict three times: 1,088 files, 13,022 passed, 29 skipped, 0 bytes of stderr each. tsc clean, eslint clean on 49 files, ruff fatal set clean, spine diff empty, no dashes.
+> - Status: done. I57 fixed, I58 fixed. One minor records wording problem (NP-CTESTS-V2-1): section 14 says "the three files this section adds" where the section adds four.
+> - Next: The integrator copies the verdicts and fixes the one AS-BUILT sentence when merging r21/p7-ctests. Nothing needs regenerating.
+
+### 19.4 The merges
+
+Each merge used `git merge --no-ff`, in the order the task sets, one merge commit each, with the
+house identity and the two trailer lines as the message's last lines and no conflict comment lines:
+
+| Step | Branch | Head | Merge commit | Conflicts |
+|---|---|---|---|---|
+| 1 | `r21/p7-src` | `aab0dbee` | `8a1379d3` | none |
+| 2 | `r21/p7-btiming` | `25c6fe89` | `31e279f5` | none |
+| 3 | `r21/p7-ctests` | `1bec1fd4` | `0c937689` | `FIX/AS-BUILT.md` |
+| 4 | `r21/p7-docs` | `44d063ae` | `95331ca1` | `FIX/AS-BUILT.md` |
+| 5 | `origin/Testing` | `e8adb96e` | `6d9b9f24` | 26 files, listed below |
+
+On resuming, `git merge-tree` repeated each merge: steps 1 and 2 give exactly the committed trees,
+steps 3 and 4 conflict only in `FIX/AS-BUILT.md`, step 4's three shared pages are the blobs git
+merged on its own, and step 5 lists the same 26 conflicts. In `FIX/AS-BUILT.md` sections 1 to 12 are
+the base's lines unchanged, and sections 13, 14 and 15 are each track's section line for line, with
+one blank line between them.
+
+All four tracks started from `59904823`. Between them they touch four files twice: `FIX/AS-BUILT.md`
+(btiming, ctests and docs) and `docs/USAGE.md`, `docs/reference/api.md` and `docs/sources/index.md`
+(src and docs).
+
+* **`FIX/AS-BUILT.md`.** The btiming track's "## 13. I66 to I69", the ctests track's "## 14. I57
+  and I58" and the docs track's "## 15. I59 to I62" were each appended after section 12, so steps
+  3 and 4 conflicted at the end of the file. Both sides were kept each time, in number order, 13,
+  14 and 15, with a blank line between; neither side removed a line, and no line outside the
+  appended sections changed. Each track numbered its own section, so no number had to change.
+* **`docs/USAGE.md`, `docs/reference/api.md` and `docs/sources/index.md`** merged without a
+  conflict: the src track's hunks (the refused source save sentences, the tuning paragraph and the
+  `409 source_changed` row) and the docs track's hunks (the read claims) are in different places
+  of each file, and the merged files hold both. The docs track's read-claim guard passes over the
+  merged pages (section 19.6).
+* **`origin/Testing`.** Its one commit since `1d5362b2`, `e8adb96e`, is the squash merge of pull
+  request 166, and its tree equals this branch's `79852774`, an ancestor of step 4's head. The 26
+  conflicts are the files this branch changed after `79852774` (the I56 to I70 sign-off and the
+  four tracks above): `backend/app/api/routes.py`, `backend/tests/conftest.py`,
+  `backend/tests/test_poll_future_dated.py`, `backend/tests/test_release_version_guards.py`,
+  `backend/tests/test_round21_help_center_docs.py`, `docs/USAGE.md`, `docs/reference/api.md`,
+  `docs/research/2026-12-round21/FIX/AS-BUILT.md`, `docs/research/2026-12-round21/SIGNOFF.md`,
+  `docs/research/2026-12-round21/SRC/AS-BUILT.md`, `docs/sources/index.md`, and in `webui/src/soc`
+  `__tests__/dashboard-widget-grid.test.tsx`, `components/__tests__/LoadingNumeral.test.tsx`,
+  `pages/Sources.tsx`, `pages/Wizard.tsx`, `pages/__tests__/CaseDetail.requested-tab.test.tsx`,
+  `pages/__tests__/Runbooks.management.test.tsx`,
+  `pages/__tests__/Settings.demoSelection.test.tsx`,
+  `pages/__tests__/Sources.save-window.round21.test.tsx`,
+  `pages/__tests__/Sources.source-revisions.round21.test.tsx`,
+  `pages/__tests__/Wizard.round14.test.tsx`, `runbooks/editor/__tests__/RunbookEditor.test.tsx`,
+  `runbooks/selection/__tests__/SelectionCards.test.tsx`, `sources/add/WizardSourceFlow.tsx`,
+  `sources/add/__tests__/WizardSourceFlow.test.tsx` and
+  `sources/test/__tests__/TestPanel.test.tsx`. For each one the Testing side's blob equals the
+  file at `79852774` and this side's equals the file before the merge, which is that file plus
+  this step's changes, so this side holds both intents and was kept. The merged tree was then
+  compared with the tree before the merge and is identical, so no hunk git merged on its own took
+  Testing's older text where this branch had since changed it. Testing's "own records" are the
+  squash itself; it changed nothing this branch lacks.
+
+### 19.5 Regeneration
+
+| Generator | Result |
+|---|---|
+| `scripts/build_app_knowledge.py`, then `--check` | committed in `48744195`: from the src and docs tracks' pages, thirteen chunks changed (`analyst/chat#investigate-an-ip-user-or-host-in-your-logs:0` and `:3`, `analyst/logs-search#sources-held-in-memory-and-event-logs-that-arrive-by-push:0`, `sources/index#choose-the-physical-path:0`, `sources/index#the-sources-page:3`, `sources/pull#:0`, `sources/pull#agentic-soc-02-boundaries:0`, `operations/deployment#:0`, `concepts/architecture#stage-by-stage:0` to `:2`, and two known limitations chunks), one was added (`sources/index#the-sources-page:4`) and the entity known limitation's chunk moved to its new heading's anchor (`releases/known-limitations#sources-other-than-elasticsearch-match-an-entity-in-their-newest-events:0`); 1,610 chunks, one more than section 18.5's 1,609, with the same five breadcrumb warnings. The commit message says fourteen changed and one added, counting the moved chunk among the changed. No other file of the repository named the old anchor |
+| `npm run gen:console-map` | no change |
+| `npm run check:types` (with the backend interpreter) | no change; no drift (358 paths). No response field was added: the src track's I64 change keeps the shapes of `PUT /api/settings`, and `SourceRevision` was already typed |
+| `scripts/build_release_notes.py`, then `--check` | no change; current, 4 releases, newest update `0.2.2.2026-12-r21` |
+| `scripts/build_key_guides.py --check` | current: 12 ready guides, 2 held, 30 drawings |
+| `scripts/build_hunt_usecases.py --check` | current: 18 use cases |
+
+After the resumption each generator ran again on `48744195`: `npm run gen:console-map` left the tree
+unchanged, `npm run check:types` read no drift (358 paths), and the four `--check` generators read
+current with the same figures.
+
+### 19.6 Gates on the merged head
+
+Every gate below ran on `48744195`, the head after the five merges and the regenerated corpus; this
+note's commit after it changes records only.
+
+| Gate | Result |
+|---|---|
+| Backend, the full suite with the proxy and AWS variables unset (`-o addopts="" -q -p no:cacheprovider -o faulthandler_timeout=900 --durations=40`, in the background, 07:12:45 to 07:52:14 UTC, with the CI order run, the build, the shorter checks and the lanes of section 19.8 beside it) | **19,093 collected: 19,051 passed, 42 skipped, 0 failed, 0 errors**, in 2,365 s; 20 tests more than section 18.6's 19,031 passed, from the tracks' new tests (the src track's four route tests, the btiming track's receiver, realtime and heap freeze tests, the docs track's guards and checks), with the same 42 skips. One warning, the `SecurityWarning` that `test_round4_wave2_poller_manager.py` prints on the earlier heads too; no test reached the 900 s faulthandler bound, and the slowest were a 67 s setup (`test_investigator_logs_corpus.py`) and a 32 s call (`test_chat_golden_set.py`). The run took 470 s less than section 18.6's 2,835 s although it had the CI order run beside it as well; the btiming track's session heap freeze (I69, measured in `FIX/AS-BUILT.md` section 13.4) is the change in between aimed at run time |
+| Backend, the full suite once in CI order (`python -m pytest -q` from `backend`, the repository's `addopts` `-q --strict-markers`, proxy and AWS variables unset), since the btiming track adopted the session heap freeze (I69) | run from a detached scratch worktree of `48744195` (removed afterwards), 07:13:32 to 07:53:49 UTC, at the same time as the run above: **19,051 passed, 42 skipped, 0 failed**, exit 0, in 2,417 s, with the same one warning. With `-q` given twice pytest prints no summary line, so the counts are the progress marks (19,051 passed and 42 skipped, no failure or error mark) |
+| Ruff fatal set (`E9,F63,F7,F82`) over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`, `scripts` | clean with ruff 0.16.9, and with the CI pin 0.12.5 (`--no-cache`), which prints section 9's 12 warnings for the `E704` codes in `noqa` comments |
+| `npm run build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, `48744195127567f44fb9c7492b122a20c5305468`, `2026-12-27T07:13:40Z`) | clean, 3,908 modules, no warnings, 286 chunks; entry chunk 310,547 B (section 19.9) |
+| `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` | 43 of 43 |
+| `npm run test:strict` three times in a row (stamped build in place) | three runs after the resumption (08:17 to 08:49 UTC): each 1,090 files, 13,058 passed, 1 skipped (the built `dist/` lets the first-paint cases run), 0 failed, its 5 contract checks passed, nothing on stderr and no captured console output, exit 0, in 625, 646 and 617 s, at a one-minute load of at most 5.6; six files and nine tests more than section 18.6's 1,084 and 13,049: the src track's nine new cases (six more in `Sources.source-revisions.round21`, one in `WizardSourceFlow`, and the new `Wizard.add-demoted.round21` and `Wizard.flow-list.round21` files with one each), and the ctests track's four new files, which hold cases moved out of `dashboard-widget-grid`, `case-hover`, `round13-message` and `LoadingNumeral`, so their count is unchanged. Before the interruption a first run on the same head (07:55 to 08:05 UTC) passed with the same figures in 602 s and the second was ended by SIGTERM; neither is counted among the three |
+| `npx tsc --noEmit` | clean (inside the build) |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run gates` | all passed: 37 tokens, contrast on 430 axes in both themes, no new arbitrary text size or raw hex, chart ramps separable for 3 dichromacies, 365 login accent composites |
+| `npm run check:types` | no drift (358 paths) |
+| `npm run docs:check` | consistent, app 0.2.2, docs 0.2 |
+| `scripts/check_version.py` | consistent, app 0.2.2, docs 0.2 (with and without `TLSOC_RELEASE_CHANNEL=testing`) |
+| `scripts/check_docs.py` | passed, 103 public pages |
+| `scripts/check_ci_contract.py` | passed, 3 workflows, 3 shipping Dockerfiles |
+| `build_app_knowledge.py --check`, `build_release_notes.py --check`, `build_key_guides.py --check`, `build_hunt_usecases.py --check` | current: 1,610 chunks with the five breadcrumb warnings; 4 releases, newest update `0.2.2.2026-12-r21`; 12 ready guides, 2 held, 30 drawings; 18 use cases |
+| Dash check on every line added since `dfbcd6bf` and since `59904823`, images left out, and on every commit message since `dfbcd6bf` | 0 em or en dashes (606 commits up to `48744195`, `e8adb96e` among them, and this note's commit) |
+| Commit identity since `59904823` | the 55 commits of this step up to `48744195` (the tracks' 49, the five merges and the corpus) authored and committed by Claude with both trailer lines as their last two lines, and this note's commit; `e8adb96e`, the squash merge GitHub made on `Testing` for pull request 166, which step 5 brought in, carries GitHub's committer identity and not the two trailer lines |
+| Spine check against `dfbcd6bf` (`engine/case_manager.py`, `engine/risk.py`, `engine/signatures.py`) | no change |
+
+### 19.7 Failures and readings that are not merge seams
+
+* **No merge seam showed.** Nothing failed that the merges or the regeneration caused: both full
+  backend runs passed (the src track's settings and tuner tests, the btiming track's heap freeze
+  wiring test and the docs track's read-claim guard over the pages the src track also changed
+  among them), the lanes passed, and the Console gates passed. The two `FIX/AS-BUILT.md` conflicts
+  were appended sections only, and the `origin/Testing` merge leaves the tree as it was (section
+  19.4). So this step adds no seam fix commit.
+* **The session heap freeze held in CI order.** The CI order run, with the repository's `addopts`
+  and the btiming track's `pytest_collection_finish` freeze and `pytest_runtest_protocol`
+  refreeze, passed beside the other full run with the same counts and the same single warning, as
+  the btiming verifiers' runs did on the track.
+* **No load reading.** The Sources save window timeout that the src worker and its first verifier
+  saw under a load of 11 to 25 (section 19.2) did not show: the three strict runs ran after the
+  backend runs and lanes had ended, at a one-minute load of at most 5.6. A quiet run proves little
+  for a case that fails only under load, as sections 15.5, 16.3 and 18.7 found.
+
+### 19.8 Lanes
+
+Since `1937aec5`, where section 18.8 last ran the backend lanes, the backend has changed in code
+(the src track's `PUT /api/settings` revisions in `api/routes.py` and the tuner writers in
+`engine/threshold_tuner.py`, the btiming track's UDP self check in `engine/receiver_test.py` and the
+subscriber's wait in `realtime.py`), in data (the regenerated corpus) and in tests (the btiming
+track's session heap freeze in `conftest.py` and its swept tests, the src and docs tracks' tests).
+No workflow, shell script, deploy file, updater file, Dockerfile or requirements file changed. So
+the backend lanes ran again on the merged head `48744195`, the way section 9 records them, between
+07:16 and 07:26 UTC beside the two backend runs: the backend interpreter (Python 3.11.18) with the
+proxy and AWS variables unset, a fresh scratch PostgreSQL 16.15 cluster on a loopback port (run as
+the mapped unprivileged user, as section 9 describes) and Redis 7.0.15 on another with no
+persistence, both stopped afterwards. No lane exposed a defect.
+
+| Lane | What ran | Result |
+|---|---|---|
+| PostgreSQL and Redis acceptance: boot and verify | `STATE_BACKEND=postgres`, `REDIS_URL` set, auth off, Elasticsearch store off | `/api/health/ready` answered exactly the job's document (`ready`, version 0.2.2, `PostgresStateStore`, `state_store` true); the readiness sentinel count is 1 and Redis answers `PING`; the pgvector extension count reads 0, the one assertion that fails, as in section 9 (the backend logged its "IN-MEMORY store" and "RAG uses JSON cosine" warnings, as on `1937aec5`) |
+| PostgreSQL and Redis acceptance: the five modules with `POSTGRES_TEST_DB_URL`, `-rs` and `--junit-xml` | the job's modules | 31 tests: 29 passed, 2 failed, 0 skipped, in 18.5 s (`test_postgres_state_acceptance` 7 of 9, `test_postgres_json_nul` 14, `test_postgres_rollback_compat` 3, `test_postgres_runbook_fallback` 1, `test_postgres_case_json_casts` 4); the two failures are the ones section 9 names, both asserting the extension is installed (`test_pgvector_ranking_matches_the_matrix_and_python_paths`, `test_without_numpy_postgresql_ranks_in_the_database`) |
+| The job's report check | on that report, and on a rerun with the two deselected | fails on the two failures; with them deselected, 29 passed, 0 skipped, and the check passes |
+| Verdict stability gate | `tests/test_verdict_stability_gate.py`, `-rs` | 7 passed, 0 skipped, in 7 s |
+| Rollback lane: unit tests | `python -m unittest scripts.test_rollback_lane -v` from the root | 64 ran, OK, none skipped |
+| Rollback lane: both scenarios | `scripts/rollback_lane.py --database-url ... --work-dir ...` against the cluster | passed in 47 s with 74 ok lines, 37 for each scenario, the same ok lines as section 18.8's run line for line (the pinned v0.2.0 `57eab676` and self-forward scenarios); the lane dropped its scratch databases |
+| Hunt evaluation gate | `HUNT_CANARY_SEEDS=50`, `HUNT_REQUIRE_LOGS_LANE=1`, the four hunt modules and `test_investigator_logs_corpus.py` | 159 passed, 0 skipped (tool gate 28, planner gate 49, canaries 57, scenario contract 9, investigator logs corpus 16), in 3 min 19 s beside the backend runs |
+| Workflow and shell contracts, policy part | `check_ci_contract.py` and its unit tests in a venv holding the pins of `.ci/requirements.txt` (PyYAML 6.0.2, ruff 0.12.5); `bash -n` on every tracked `*.sh` | policy passed for 3 workflows and 3 shipping Dockerfiles, 84 tests OK; 4 scripts, 0 failed |
+| Python static correctness | ruff 0.12.5, the job's pin, `--select E9,F63,F7,F82 --no-cache` over `backend/app`, `backend/tests`, `updater/agentic_soc_updater` and `scripts` | all checks passed, with section 9's 12 warnings for the `E704` code in `noqa` comments |
+| Help Center and docs | with the pinned MkDocs toolchain (MkDocs 1.6.1, Material 9.6.19, mike 2.2.0): `check_docs.py`; `test_build_docs_bundle.py` and `test_docs_theme.py`; `build_app_knowledge.py --check`; `test_build_release_notes.py` and `--check`; `build_hunt_usecases.py --check`; `test_build_key_guides.py` and `--check`; `run_docs_bundle.py` and its `--check-only`, Testing channel | 103 public pages; 17, 5, 24 and 46 tests OK; corpus current, 1,610 chunks, with the five breadcrumb warnings and no other; 4 releases, newest update `0.2.2.2026-12-r21`; 18 use cases; 12 ready guides, 2 held, 30 drawings; the bundle built at `/docs/0.2/` and is consistent (app 0.2.2, docs 0.2) |
+| Backend package integrity | `python -m build --sdist --wheel` (build 1.2.2.post1, isolated) on a `git archive` of `48744195`; the job's content check; `pip install --no-deps --target`; the job's import check | the 0.2.2 wheel and sdist; 494 files with the eight runtime data files and the 12 built-in runbooks and nothing retired; the installed wheel imports as 0.2.2 with 57 feature routers and names `0.2.2.2026-12-r21` as its newest update |
+| Backend startup smoke | `compileall`; a boot on SQLite with Redis unreachable, as in the job | ready (`SQLiteStateStore`) and live answer the job's documents, version 0.2.2 |
+
+Not run again, with section 15.6's readings standing, since no deploy, updater, workflow or shell
+file changed: the deploy and updater contracts, and actionlint with ShellCheck. Not run here, as in
+section 9: Bootstrap portability (it needs macOS Bash 3.2) and the release image builds (they need
+the container registries).
+
+### 19.9 Entry chunk
+
+Stamped as CI builds it, with the full `npm run build`: **310,547 B** on `48744195`, 54 B more than
+section 18.9's 310,493 B, 8,439 B inside the 318,986 B budget and under the 400,000 B ceiling, with
+286 chunks and four module preloads, as on `1937aec5`. All 54 B are the src track's I65 wiring in
+the setup wizard, which is eager: the wizard passes its setter to the step and to its own Add flow,
+with the minifier's renames (`withDemoted` and the demoted patch are in the lazy `WizardSourceFlow`
+chunk, and the I56 code in the lazy Sources chunk). It equals the src track's own figure for its
+head `aab0dbee`, measured by its worker and its final verifier on stamped builds with the base's
+three Console files put back for the comparison (310,493 B), 10 B less than the first round's
+310,557 B, since the wizard no longer passes its list. The src track's task allowed it at most 64 B.
+W1 gives every package other than UIG2 and TOUR 0 B and keeps a reserve of at least 150 B for INT,
+and no ruling of SIGNOFF names an entry allowance for I56 to I65, so the records should say whether
+the 54 B come from that reserve (section 19.10). The ctests, btiming and docs tracks change no
+product Console file, and the regenerated corpus is not in the entry. `bundle-first-paint` reads 43
+of 43 with `REQUIRE_DIST_BUILD=1`. The row is in `ENTRY-LEDGER.md`.
+
+### 19.10 Open for the records
+
+**For a ruling or an owner**
+
+* **NP-SRC-P7-V2-1** (minor, `pages/Sources.tsx`, predates this round): Make primary on one row
+  waits only for that row's own save in flight, not for a save of the primary source it demotes,
+  so when that earlier save reaches the server after the Make primary it is refused with a notice
+  that blames another change; nothing is written over. The proposed fix makes `setPrimary` wait
+  for all of the list's saves in flight, as `bulkSetEnabled` now does, with a Console case; or it
+  is recorded as a residual beside the Enabled switch case below.
+* **NP-BTIMING-V1-2** (minor, product code in `backend/app/stores/`): the four KV store registries
+  (`chat_feedback`, `chat_starters`, `hunts`, `source_tests`) hold every store they are given for
+  the life of the process, the Demo stacks' among them, because each `WeakKeyDictionary` value
+  holds its key. The proposed fix holds the KV weakly, or keys the registry by id with a
+  `weakref.finalize` as `engine/source_posture.py` does, with a test that a dropped KV leaves the
+  registry.
+* **The 54 B in the entry** (section 19.9): the src track's I65 wiring in the eager setup wizard,
+  inside the 64 B the track's task allowed; no ruling of SIGNOFF names that allowance, so the
+  records should say whether it comes from W1's reserve for INT.
+* **Recorded by the src track, left as they are** (`SRC/AS-BUILT.md`): the Sources list's Enabled
+  switch confirmed while a bulk action's save of that row is in flight is built on the list's
+  reading and refused, never written over; `ownSaves` lives only while the list is open; in the
+  wizard, a list read that started before the Add flow's save and lands after it puts a demoted
+  row back at its old revision, so an Edit opened then is refused, never written over, and a save
+  that demoted a listed source while the step hides a removed row would show that row again until
+  the next read (neither reachable through the real Add flow, which offers no primary choice).
+* **Recorded by the docs track, left as they are** (`FIX/AS-BUILT.md` section 15): the comment in
+  `deploy/docker-compose.agnostic.yml` ("Pull sources today: Elasticsearch / OpenSearch / Wazuh")
+  stays until the next updater base protocol, since `deploy/update-base-v1.sha256` freezes that
+  file's bytes; the OpenSearch and Wazuh manifest descriptions in `connectors/opensearch.py` and
+  `connectors/wazuh.py` still describe a read, beside the catalogue's "Not read by this backend
+  yet" (code, outside the docs track); `SECURITY.md`'s diagram says "Enrich: 19 providers" where
+  the registry holds 38 (not a read claim, and no ruling covers it).
+* **The docs track's final verdict did not reach this step** (section 19.2), so whether a second
+  docs verifier confirmed the fixes of NP-DOCS-V3-1 to NP-DOCS-V3-6, and any new problem it found,
+  is for the records step to take from the workflow record that holds it.
+* **Seen by the ctests track, outside its scope** (`FIX/AS-BUILT.md` section 14):
+  `title-prefix.ts` does not wait for a borrowed title when the prefix changes before the composer
+  has written the title (the print export); Case Manager chat forgets a failed chips prefetch on
+  the first, cold draw of the lazy chat, so the chips endpoint is read twice; the `AppShell`
+  Ctrl+K window listener closes over `paletteOpen` and is replaced in an effect, so a press
+  between a close and that effect closes the palette instead of opening it. The track also records
+  the limits of its sweep (a static pass cannot see a read inside a helper in another file; more
+  seeds could still find order faults) and the cases it left as load or as a model's own (the
+  `CaseManager` paging cases, `HuntsPage.states`, `Tuning.render` and others, and the
+  `Wizard.round14` and `chart-resize.round14` artefacts of the late layer model).
+* **Left by the btiming track** (`FIX/AS-BUILT.md` section 13.3):
+  `test_round19_rag_case_labels.py::test_demo_mode_reads_the_demo_case_store` turns the Demo on
+  inside the test, after the freeze, so under three forced collections of its own heap its 0.3 s
+  read is still cut; the jobs idle wait is not swept, since a pause only makes it look again.
+
+**Records (I70)**
+
+* Record I56 to I69 in the CHANGELOG (the changes a user or an API client can see: I56, I63 to
+  I67), known limitations, ROADMAP section M (the CI timing items left open get lines), AGENTS,
+  HANDOFF and the Journal, with this section's figures (sections 19.6 and 19.9) in AGENTS, HANDOFF
+  and the 0.2.2 page's evidence. Rules stays the only method that can be chosen until the G1
+  question is answered.
+* **NP-CTESTS-V2-1**: `FIX/AS-BUILT.md` section 14 says "the three files this section adds" where
+  the section adds four; the ctests final verifier proposed the wording "which the three files
+  added after the placeholders file (case-hover.loaded, dashboard-widget-grid.keyboard and
+  LoadingNumeral.countup) were not in", and asked the integrator to make it, which this step,
+  whose task is the merge, the gates and this section, leaves to the records.
+* **NP-BTIMING-V2-1**: `FIX/AS-BUILT.md` section 13.3's Health sampler row, and its item (a),
+  should name the cause as the pauses adding up to the 10 s route probe window
+  (`ROUTE_PROBE_TTL_S`) between the first tick's store probe and a later tick's collect, not the
+  1.5 to 2.5 s probe waits; records only, the fixture stays.
+* Place the Journal entries of section 19.3 in `Journal.md`. The btiming and docs workers' entries
+  and the docs verifiers' entries did not reach this step; if the records step receives them, the
+  docs worker's first round entry says 13 pages where the true count is 12 (NP-DOCS-V3-3), which
+  `FIX/AS-BUILT.md` section 15 notes and which a published entry is not rewritten for.
+* **Pull request 166 is merged.** `Testing` took the branch at `79852774` as the squash `e8adb96e`
+  (2026-12-27, 03:58 UTC), and `claude/round21` is gone from the remote, so the commits since
+  `79852774` (the I56 to I70 sign-off, the four tracks and this step) are in no pull request; this
+  step pushes nothing. The records that say the branch is in pull request 166 into `Testing`
+  (`docs/HANDOFF.md`, the 0.2.2 page's evidence, `AGENTS.md`) need to say so, and shipping these
+  commits needs a new pull request into `Testing`, which is the orchestrator's or the maintainer's
+  to open.
