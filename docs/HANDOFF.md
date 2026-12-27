@@ -17,7 +17,7 @@
   on 2026-12-27 as the squash commit `e8adb96e`, whose push run passed the `CI passed` aggregate.
   The commits since `79852774` are in pull request 167 into `Testing`, opened on 2026-12-27, whose
   head `e0dcc478` (the I56 to I70 work and the sign-off of I71 to I78) passed the `CI passed`
-  aggregate; the commits after it (the I71 to I77 tracks, their merge and the I78 records) reach it
+  aggregate; the commits after it (the I72 to I77 tracks, their merge and the I78 records) reach it
   when the branch is pushed. The gates on the merged head `40ec7e2e` (INT.md section 20): backend
   19,070 passed, 42 skipped and 0 failed, the same once more in CI order with the session heap
   freeze of ruling I69; Console 13,067 passed and 1 skipped over 1,090 files, three strict runs with

@@ -1954,10 +1954,10 @@ raw hex, chart ramps colour-vision separable, 364 login accent composites); `che
 drift (293 paths); `docs:check`, `check_version`, `check_ci_contract` (3 workflows, 3 shipping
 Dockerfiles), `check_docs` (84 pages) and `build_app_knowledge --check` (877 chunks) pass.
 
-**Round 21 baseline (2026-12-27, the gates on `claude/round21` at `40ec7e2e`, after the merges of
-rulings I71 to I77 (the Sources list's Make primary waiting for a save in flight of the primary
-source it replaces and its bulk actions waiting right before each save, the four KV store
-registries letting a dropped store go, and the health pages, the read-claim guard, the
+**Round 21 baseline (2026-12-27, the gates on `claude/round21` at `40ec7e2e`, after ruling I71 on
+the entry bytes and the merges of I72 to I77 (the Sources list's Make primary waiting for a save in
+flight of the primary source it replaces and its bulk actions waiting right before each save, the
+four KV store registries letting a dropped store go, and the health pages, the read-claim guard, the
 `SECURITY.md` provider count and the OpenSearch and Wazuh manifest descriptions), the reworded
 conftest comment and the regenerated knowledge corpus; `docs/research/2026-12-round21/INT.md`
 section 20):** backend **19,112 pytest** collected: 19,070 passed, 42 skipped, 0 failed and 0
