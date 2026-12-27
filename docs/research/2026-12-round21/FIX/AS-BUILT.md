@@ -3043,3 +3043,18 @@ true sentence that is flagged. A line break in a sentence is written `\n`, a pip
 | 109 | true | flagged (wrong) | passes | Wazuh indexer sources can be saved, but nothing is pulled from them yet. |
 | 110 | true | flagged (wrong) | passes | OpenSearch and the Wazuh indexer are registered, and neither is read by this backend yet. |
 | 111 | true | flagged (wrong) | passes | Only Elasticsearch is read today; an OpenSearch source reads no data. |
+
+**Second round (NP-DOCS-V7-1 to NP-DOCS-V7-3).** The track's verifier found the four rulings fixed
+and filed three minor problems. NP-DOCS-V7-3 (`8feceaff`): the comment on
+`Secrets.es_store_enabled` scoped only its first sentence to the elasticsearch state backend, so it
+read as if a missing key put a PostgreSQL or SQLite deployment's own state in memory. Its in-memory
+and degraded-probe sentences now open "On the elasticsearch state backend" and "On that backend",
+and a last sentence says the sqlite and postgres backends keep their own state in SQL either way and
+the probe reads the SQL store (a comment only). The I81 test reads that scope and shows
+`_state_store_probe` answers `SQLiteStateStore` and `PostgresStateStore` with the in-memory client
+in place; the old comment fails it. NP-DOCS-V7-1 (`490ae94e`): the guard's first limit now says the
+word refers back to the connector and the denial is about something else, and the paragraph after
+the limits names the three shapes ruling I82 let through; the new limits test fails on the old
+record and passes now. NP-DOCS-V7-2 is left for the integrator: section 3.1 of `DEPLOY.md` still
+says "17 providers" and names three keyless providers on by default, against the registry's 38 with
+six, and `DEPLOY.md` is outside this track's named pages, so it was not edited here.
