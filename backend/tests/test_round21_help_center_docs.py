@@ -1386,10 +1386,23 @@ async def test_the_state_store_pages_name_the_cases_that_run_in_memory() -> None
     assert "with `status` `ok` and `store_type` `InMemoryESClient`" in incident, incident
     assert re.search(r"health probe reads `degraded`", es_row), es_row
     assert "When true and an Elasticsearch key is set" in comment, comment
-    for case in ("with no key", "With it off", "when the client cannot be built (a CA certificate "
+    for case in ("with no key", "with it off", "when the client cannot be built (a CA certificate "
                  "path that does not exist, for example)"):
         assert case in comment, comment
     assert "the health probe reads degraded" in comment, comment
+    # NP-DOCS-V7-3: on the sqlite and postgres backends the suite's own state stays in SQL and the
+    # probe reads the SQL store, whatever client the switch builds, so the comment's in-memory and
+    # probe sentences are scoped to the elasticsearch state backend and it says the SQL case.
+    for backend, store in (("sqlite", "SQLiteStateStore"), ("postgres", "PostgresStateStore")):
+        sql = SimpleNamespace(secrets=SimpleNamespace(state_backend=backend), sql_engine=None,
+                              es=_build_es_client(Secrets(es_api_key=None, es_mgmt_api_key=None)))
+        assert isinstance(sql.es, InMemoryESClient)
+        assert await _state_store_probe(sql) == (False, store)
+    for sentence in re.split(r"(?<=\.)\s+(?=[A-Z])", comment):
+        if "in-memory" in sentence or "reads degraded" in sentence:
+            assert re.match(r"On (?:the elasticsearch state backend|that backend)\b", sentence), sentence
+    assert ("On the sqlite and postgres state backends the suite's own state stays in SQL either "
+            "way, and the health probe reads the SQL store") in comment, comment
 
 
 # --------------------------------------------------------------------------- #
