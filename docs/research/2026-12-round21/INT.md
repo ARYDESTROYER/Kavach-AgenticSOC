@@ -7842,3 +7842,53 @@ orchestrator or the maintainer pushes the branch; the records step pushes nothin
 
 Rules stays the only method that can be chosen until the G1 question is answered, and no record
 says otherwise.
+
+### 20.15 The I78 records review
+
+A records verifier read the I78 records on `9623c891` (the ten records commits `a919a130` to
+`9623c891` on top of the merge step's `5f176661`), read only: each I72, I73 and I77 claim against
+the `Sources.tsx`, KV store and manifest diffs; the figures against sections 20.9 to 20.12; pull
+requests 166 and 167 and the `CI passed` result for `e0dcc478` through the GitHub API, read only;
+the ten entries of section 20.5 against `Journal.md` word by word; its own counts of the Journal
+entries (14 new, ascending, no duplicate headings), the corpus chunks (1,610 to 1,611, one added
+and five changed), the enrichment providers (38), the hunt use cases (18), the feature routers (57)
+and the record test files; section 19.10's completeness; style and the generators. It marked I78
+partly done: the records are accurate overall, every item of section 19.10 is settled or carried to
+ROADMAP section M, and no record says a method other than Rules can be chosen. Its checks: the 33
+record and docs test files gave 1,023 passed and 7 skipped; the ruff fatal set is clean;
+`check_version` (with and without the testing channel), `check_docs` (103 pages),
+`build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`),
+`build_app_knowledge --check` (1,611 chunks, five breadcrumb warnings), `build_key_guides --check`
+(12 ready, 2 held, 30 drawings), `build_hunt_usecases --check` (18) and `npm run docs:check` pass;
+the spine diff and the dash check over the diff from `e0dcc478` and the commit messages are empty;
+the added lines hold no retired word, model identifier, local path, address or email address;
+every records commit carries the Claude identity and both trailer lines; and the CHANGELOG rewrap
+commit changes no words. It found three minor accuracy slips (NP-REC-I78-1 to NP-REC-I78-3), each
+fixed in the records; no code changed.
+
+| Id | Record | Fix |
+|---|---|---|
+| NP-REC-I78-1 | `INT.md` section 20.14 | the paragraph "Said as built, not as ruled" said of I72's literal wording (Make primary waiting for every save of the list in flight) that no record says it, while section 19.13 gives that wording as its summary of the ruling, which is SIGNOFF's own ("every save of the list still in flight"); it now says no record says it was built that way, that section 19.13 gives the ruling's own words and that sections 19.10 and 20.13 say how it was built |
+| NP-REC-I78-2 | `ROADMAP.md` section M ("Source saves left after I72"), `INT.md` section 20.13 ("Recorded by the tracks"); found while checking, the same claim in `INT.md` section 20.4 (the src worker's second round, "Left undone") and `SRC/AS-BUILT.md` (NP-SRC-P8-V1-1) | each said the server refuses Make primary on a receiver stored with ingest mode pull, or answers "Only a pull source can be the primary source.", where `upsert_source` keeps `is_primary` only for a pull source that is not a receiver and answers 200 either way, and the sentence is the Console's `PRIMARY_PULL_ONLY` warning, shown when the returned list does not confirm the source as primary (`sources-primary.ts` B46, `Sources.tsx` `setPrimary`); each now says the server does not make it primary, answering 200 with `is_primary` false, and the Console (the list, in the SRC note) warns |
+| NP-REC-I78-3 | `AGENTS.md` Round 21 baseline; found while checking, the same slip in `docs/HANDOFF.md` (the Round 21 status) and `docs/releases/0.2.2.md` (Pending) | the baseline said the gates on `40ec7e2e` ran after the merges of rulings I71 to I77, HANDOFF named the I71 to I77 tracks and the 0.2.2 page the rulings I71 to I77 merges, while I71 is a ruling on the entry bytes with no track and no merge (section 20); the baseline now reads after ruling I71 on the entry bytes and the merges of I72 to I77 (the verifier's wording without the second "rulings", so the change stays inside the paragraph's six lines), HANDOFF names the I72 to I77 tracks and the 0.2.2 page the rulings I72 to I77 merges; the 0.2.2 page's "after rulings I71 to I77" stays, being true |
+
+Each fixed passage is rewrapped at 100 characters to the end of its paragraph or bullet, with no
+other word changed (a word diff of each commit shows only the fix). The fixes are `c5513754`
+(NP-REC-I78-1), `b24cab5c` (NP-REC-I78-2) and `d830fdb3` (NP-REC-I78-3). The 0.2.2 page is in the
+knowledge corpus, so it was regenerated in its own commit (`f54aeef4`): one chunk changed
+(`releases/0.2.2#verification-evidence:2`), still 1,611 chunks with the same five breadcrumb
+warnings; AGENTS, HANDOFF, ROADMAP and the research records are not in the corpus. Checks after the
+fixes: `check_docs` (103 pages), `check_version` (with and without the testing channel),
+`build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`),
+`build_app_knowledge --check` (1,611 chunks), `build_key_guides --check` (12 ready guides, 2 held,
+30 drawings), `build_hunt_usecases --check` (18 use cases), `check_ci_contract` (3 workflows, 3
+shipping Dockerfiles) and `npm run docs:check` (app 0.2.2, docs 0.2) pass; the 33 record and docs
+test files gave 1,023 passed and 7 skipped; the ruff fatal set is clean. The dash check over the
+fixer's diff from `9623c891` and its commit messages prints nothing, and the spine diff against
+`dfbcd6bf` is empty. The verifier's Journal entry and the fixer's are in `Journal.md` in timestamp
+order.
+
+Section 20.13's items for a ruling or an owner stand (NP-SRC-P8-V2-1, NP-DOCS-V6-1 to NP-DOCS-V6-4
+and the residuals the tracks recorded), the commits after `e0dcc478` reach pull request 167 when
+the orchestrator or the maintainer pushes the branch, which this step does not do, and Rules stays
+the only method that can be chosen until the G1 question is answered.
