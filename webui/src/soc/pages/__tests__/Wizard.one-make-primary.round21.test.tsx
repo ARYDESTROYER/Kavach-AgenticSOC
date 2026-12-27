@@ -8,6 +8,7 @@
  * else. NP-SRC-P10-V1-1: the wizard, not the step, holds the flag, so a step left and opened
  * again while the save runs still knows it. NP-SRC-P11-V1-1: closing or finishing the wizard
  * unmounts it and the flag with it, so Close, Apply changes and Launch wait while one saves.
+ * NP-SRC-P12-V1-1: so does the finish error's Try again, which finishes the wizard too.
  *
  * The step against a mock server that keeps the revision check (`expected_updated_at`), as
  * `POST /api/sources` does, demotes the primary as it does, and holds each save until the test
@@ -64,7 +65,7 @@ vi.mock('@/soc/sources/add/WizardSourceFlow', () => ({
   WizardSourceFlow: () => <div data-testid="source-editor-stub" />,
 }));
 
-import { ApiError } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import { TooltipProvider } from '@/ui/tooltip';
 import { AuthProvider } from '../../auth';
 import { DemoProvider } from '../../demo';
@@ -308,5 +309,38 @@ describe('Wizard Data sources step: one Make primary at a time (I89)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /Launch Agentic SOC/ })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: /Launch Agentic SOC/ }));
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+  });
+
+  it("keeps the finish error's Try again waiting while a Make primary saves (NP-SRC-P12-V1-1)", async () => {
+    const server = heldServer();
+    const onComplete = vi.fn();
+    vi.mocked(api.completeSetup).mockClear();
+    vi.mocked(api.completeSetup).mockRejectedValueOnce(new ApiError(503, 'Unavailable'));
+    const { user } = await openDataSources({ onComplete });
+    await screen.findByText('Quiet search');
+
+    // One failed completion leaves the notice, which shows on every step.
+    await user.click(screen.getByRole('button', { name: /Review & launch/ }));
+    await user.click(await screen.findByRole('button', { name: /Launch Agentic SOC/ }));
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(api.completeSetup).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: /Data sources/i }));
+    await screen.findByText('Quiet search');
+    await user.click(makePrimary('Lake search'));
+    await waitFor(() => expect(server.held()).toBe(1));
+    // Before, Try again stayed on and finished the wizard, and its flag, while the save ran.
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(api.completeSetup).toHaveBeenCalledTimes(1);
+    expect(onComplete).not.toHaveBeenCalled();
+
+    await server.release();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lake search is now the primary source'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+    expect(api.completeSetup).toHaveBeenCalledTimes(2);
+    expect(server.refused).toEqual([]);
   });
 });

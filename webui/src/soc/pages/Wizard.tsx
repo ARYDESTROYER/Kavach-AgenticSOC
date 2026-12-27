@@ -427,6 +427,8 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
   }, [onComplete]);
 
   const finish = React.useCallback(() => {
+    // Finishing unmounts the wizard and its Make primary flag (NP-SRC-P12-V1-1).
+    if (primaryBusyId !== null) return;
     void runTransition(async () => {
       setFinishing(true);
       setFinishError(null);
@@ -461,10 +463,11 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
         setFinishing(false);
       }
     });
-  }, [finishOnce, hasKeyDraft, runTransition, saveKeys]);
+  }, [finishOnce, hasKeyDraft, primaryBusyId, runTransition, saveKeys]);
 
   const performNavigation = React.useCallback(
     (navigation: PendingNavigation) => {
+      if (navigation.kind === 'exit' && primaryBusyId !== null) return;
       void runTransition(async () => {
         if (step === 2 && hasKeyDraft) {
           const saved = await saveKeys();
@@ -474,7 +477,7 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
         else setStep(navigation.step);
       });
     },
-    [hasKeyDraft, onExit, runTransition, saveKeys, step],
+    [hasKeyDraft, onExit, primaryBusyId, runTransition, saveKeys, step],
   );
 
   const requestNavigation = React.useCallback(
@@ -499,7 +502,8 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
   ];
   const isLast = step === STEPS.length - 1;
   // Closing or finishing unmounts the wizard and its Make primary flag with it, so Close, Apply
-  // changes and Launch wait while a Make primary saves (NP-SRC-P11-V1-1).
+  // changes, Launch and the finish error's Try again wait while a Make primary saves
+  // (NP-SRC-P11-V1-1, NP-SRC-P12-V1-1).
   const leaveBusy = loading || transitionBusy || primaryBusyId !== null;
   const continueLabel =
     (step === 1 && !enabledSources.length && !demoMode) ||
@@ -687,6 +691,7 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
                       fallback="Setup was not marked complete. Review the connection and try again."
                       className="mt-8"
                       onRetry={finish}
+                      retryDisabled={leaveBusy}
                       retryLabel="Try again"
                     />
                   ) : null}

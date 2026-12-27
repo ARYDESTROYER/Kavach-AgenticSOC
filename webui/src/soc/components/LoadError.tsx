@@ -16,6 +16,8 @@
  *   - `title`   — the alert heading (e.g. "Couldn't load cases").
  *   - `onRetry` — optional; when provided a Retry button is shown that calls it (pair it
  *     with `useAsync().reload`). Omit it for a non-retryable failure.
+ *   - `retryDisabled`: optional; keeps the Retry button shown but disabled while the
+ *     caller is busy (the setup wizard while a Make primary saves).
  *   - `fallback`/`className`/`retryLabel` — presentational overrides.
  */
 import * as React from 'react';
@@ -29,6 +31,7 @@ export interface LoadErrorProps {
   error: unknown;
   title: string;
   onRetry?: () => void;
+  retryDisabled?: boolean;
   fallback?: string;
   retryLabel?: string;
   className?: string;
@@ -38,6 +41,7 @@ export const LoadError: React.FC<LoadErrorProps> = ({
   error,
   title,
   onRetry,
+  retryDisabled,
   fallback,
   retryLabel = 'Retry',
   className,
@@ -48,7 +52,7 @@ export const LoadError: React.FC<LoadErrorProps> = ({
     <AlertDescription className="space-y-2">
       <p className="break-words">{errorMessage(error, fallback)}</p>
       {onRetry ? (
-        <Button size="sm" variant="outline" onClick={onRetry}>
+        <Button size="sm" variant="outline" onClick={onRetry} disabled={retryDisabled}>
           <RefreshCw aria-hidden />
           {retryLabel}
         </Button>

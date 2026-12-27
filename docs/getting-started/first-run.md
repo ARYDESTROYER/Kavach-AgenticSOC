@@ -275,7 +275,8 @@ The stage now lists the saved source (badge 1) with its **Primary** badge, its c
 mode and secrets (`Elasticsearch · Pull · 1 secret configured`), and **Edit** and **Remove**. Another pull source can
 be made primary with **Make primary**. Make primary appears only on a pull source, and one runs
 at a time: while it saves, every row's Make primary is off and that row's **Remove** waits, and
-**Launch Agentic SOC** (or, on a re-run, **Apply changes** and **Close**) waits until it settles. While
+**Launch Agentic SOC** (or, on a re-run, **Apply changes** and **Close**) waits until it settles, as
+does **Try again** when setup could not complete. While
 Demo Mode is on, the list shows the Demo sources marked **Managed by Demo Mode**, with no
 actions. You can still add a real source: it is saved, and it appears in the list once
 Demo Mode is turned off. The footer button reads **Skip for now** until a source is
