@@ -17669,3 +17669,154 @@
 - Tests: the 33 record and docs test files 1,021 passed and 7 skipped (proxy and AWS variables unset); check_docs 103 pages; build_app_knowledge --check current (1,610 chunks); check_version consistent; build_release_notes --check current; ruff fatal set clean; dash check over the diff from a55a733c empty; spine diff against dfbcd6bf empty; no local paths or addresses in the added lines.
 - Status: records current; pushing claude/round21 and opening a new pull request into Testing; rulings I71 to I78 to be worked next. Rules stays the only method that can be chosen until the G1 question is answered.
 - Next: open the pull request, watch CI, run the I71 to I78 tracks with two reviews each, merge with full gates and lanes, records and a records review, then push to the same pull request.
+
+### 2026-12-27 10:14Z, src track (I72), Make primary waits for a save of the primary source in flight
+- Context: Ruling I72 on NP-SRC-P7-V2-1. On the Sources list, a bulk or switch save of the primary source that was still in flight when the viewer confirmed Make primary on another row could reach the server after it. It was then refused with a notice that blamed another change.
+- Did: the list now keeps the saves in flight that leave a source primary. Make primary waits for the row's own save and for every such save, each awaited directly so it is sent before a bulk action saves its next row. It is built on what those saves returned. A save it waited for that fails keeps its own notice, and Make primary is still sent. A wait for every save of the list was tried first; it fails three NP-SRC-P7-V1-1 cases (Make primary would be held behind an unrelated row's save), so unrelated saves are not waited for. Five Console cases added; the Sources page and USAGE sentences updated; SRC AS-BUILT note I72 written. Commits a70f902b, 61b9a8c8, 148a322b.
+- Tests: Sources.source-revisions.round21 19 passed (4 failed with the base file). Track suites 39 files, 450 passed. tsc and eslint clean. Backend docs readers 1,415 passed, 7 skipped. Ruff clean. check_docs 103 pages. Knowledge check stale only for sources/index#the-sources-page:4. Entry 310,547 B at base and head, stamped as CI builds it. bundle-first-paint 43 of 43. Browser probe on a seeded Demo with Demo Mode off: at the head both saves answered 200 with no blaming notice; with the base file the held save answered 409. Spine and dash checks empty.
+- Status: done.
+- Next: the merge step regenerates the knowledge corpus. REC records I72 (CHANGELOG, ROADMAP section M, INT section 20) and the two residuals in the note: the primary's Enabled switch while a Make primary is in flight, and the syslog port check window of a bulk Turn on.
+
+### 2026-12-27 10:20Z, kv track (ruling I73), KV store registries let a dropped KV go
+- Context: Ruling I73 (NP-BTIMING-V1-2). The chat_feedback, chat_starters, hunts and source_tests registries in backend/app/stores mapped a KV weakly to a store that holds it, so no entry ever went and every KV they saw, the Demo's after Demo Mode was turned off or reset, lived until the process ended.
+- Did: Each registry is now a dict keyed by the KV's id. It holds a weak reference to the KV and a weak reference to its store, with a weakref.finalize on the KV that removes the entry it registered and no other. A lookup checks the entry still names this KV, so a new KV on a dead KV's id gets a new store. The KV holds its store in an attribute of its own, so the KV and store are one cycle freed together; this is the nearest safe variant. The ruling's pattern as written, with the store as the registry value, still kept the KV alive (the new test failed for all four), and a store holding its KV weakly would break store._kv is kv and strand requests in flight. The same live KV gets the same store as before, and the conftest fixture is unchanged. New test file test_kv_store_registries.py, four tests per registry. FIX AS-BUILT section 16. Commits ed812511 and fefab988.
+- Tests: New file 16 passed; on the base the dropped-KV test failed for all four registries, and the id tests could not run. 49 test files (the stores' importers and callers, the Demo off and reset files, the Demo isolation files, source key posture, the heap freeze test) 1,499 passed, 7 skipped. Ruff fatal set clean, spine diff empty, dash check clean. In a scratch Demo check, the Demo KV stayed alive on the base (one more registry entry per Demo start) and was collected with I73.
+- Status: done.
+- Next: The merge step takes r21/p8-kv. The conftest comment above the registry list still describes the registries before I73 and was left as instructed; the records track may reword it.
+
+### 2026-12-27 10:26Z, docs track worker (r21/p8-docs), rulings I74 to I77
+- Context: SIGNOFF rulings I74 to I77. These cover the docs final verifier's NP-DOCS-V4-1 to NP-DOCS-V4-3 (INT.md section 19.2) and the leftovers in FIX/AS-BUILT.md section 15. The branch is from e0dcc478 and ships in pull request 167 into Testing.
+- Did: I74: docs/TROUBLESHOOTING.md (A1 and A3 "How to confirm", section C's fallback note), the docs/USAGE.md health note and the RUNBOOK and TROUBLESHOOTING store_type notes now say what _state_store_probe reports. That is PostgresStateStore or SQLiteStateStore on SQL, and on elasticsearch, the default, RealESClient or InMemoryESClient without a key. An unreachable cluster does not fall back. I75: the RUNBOOK row, the TROUBLESHOOTING note and the USAGE example say GET /api/setup/status answers es_connected true from the in-memory stand-in with no key. They point to es_connection_role, es_required_for_state and Test connection; no API field changed. I76: the read-claim guard now catches pull as a verb, fetch in its forms and supported outside backticks, with their denials as not-read. It leaves out the noun pull, "pull in" and "to pull". The verifier's six sentences and four more join the shape test, and the scan flags no sentence on 99 pages. I77: SECURITY.md counts the 38 registered enrichment providers in the diagram and the egress paragraph, held by the I54 registry guard. The OpenSearch and Wazuh manifest descriptions and one OpenSearch help text say registered and not read by this backend yet. A KGD test holds them, the ConnectorPicker fixture was updated, and the words were checked in Browse connectors on a seeded Demo. FIX/AS-BUILT.md section 17 records all of it. Five commits, 556b8580 to b0b75f89.
+- Tests: Backend: test_round21_help_center_docs 29 passed; the docs, version and connector manifest files 349 passed; the 19 files that read a changed page or connector 420 passed. Console: catalogue tests 50 passed, tsc and eslint clean. check_docs passed with 103 pages, the knowledge corpus is current, check_version is consistent, ruff is clean, and the spine and dash checks are empty. Each new test fails with any one old sentence or manifest put back.
+- Status: done.
+- Next: The merge step regenerates nothing new for this track. Open for a ruling: COMPATIBILITY.md and the config.py comment still claim an in-memory fallback when Elasticsearch is unreachable; SECURITY.md's diagram has a pre-existing one-character offset that can only be fixed by rewriting a row that holds em dashes; and USAGE section 32's router count is stale.
+
+### 2026-12-27 10:39Z, src verifier (I72, round 1), Make primary waits for the primary's save
+- Context: adversarial verification of ruling I72 (NP-SRC-P7-V2-1) on r21/p8-src, commits a70f902b, 61b9a8c8 and 148a322b on base e0dcc478.
+- Did: reviewed the full diff. Ran the new Console cases at HEAD and against the base Sources.tsx, once as written and once in an outcome-only scratch copy. Ran the literal wait-for-every-save variant, the Promise.all variant and an unsettled-failure mutation. Drove the real Sources list on my own seeded Demo with Demo Mode off (three pull sources and a webhook source, first save held) at HEAD and with the base file: the bulk, switch, failing, two-row, webhook, double Make primary and changed-elsewhere cases. Measured the stamped entry at base and HEAD. Ran the docs and knowledge checks.
+- Tests: new file 19 of 19 at HEAD; 4 fail with the base file. Track suites 39 files, 450 passed. tsc and eslint clean. Entry 310,547 B at base and HEAD. bundle-first-paint 43 of 43. Backend doc readers 486 passed and knowledge tests 228 passed. Ruff clean. check_docs 103 pages; knowledge check stale only for sources/index#the-sources-page:4. Spine and dash checks empty.
+- Status: I72 fixed. The work is narrower than the ruling's words (a literal wait for every save fails three NP-SRC-P7-V1-1 cases); I confirmed no save outside the waited set can interact with Make primary. One new minor records problem, NP-SRC-P8-V1-1: the AS-BUILT note's syslog port window residual cannot refuse a save, because a syslog source is never primary.
+- Next: the integrator records I72 as built (narrowed, with the reason) and drops or rewords the syslog window residual before REC copies it into ROADMAP section M. The merge step regenerates the knowledge corpus.
+
+### 2026-12-27 10:47Z, docs track verifier round 1 (r21/p8-docs), rulings I74 to I77
+- Context: Adversarial check of the docs track at b0b75f89 against e0dcc478, for SIGNOFF rulings I74 to I77. These cover NP-DOCS-V4-1 to V4-3 and the docs leftovers; the work ships in pull request 167 into Testing.
+- Did: I read _state_store_probe, health, setup_status, _build_es_client and the ES client pings, and checked every new health sentence against them. A seeded Demo backend with no STATE_BACKEND and no key read store_type InMemoryESClient and es_connected true on both endpoints. In a scratch copy I restored each old hunk of TROUBLESHOOTING, USAGE, RUNBOOK, SECURITY and the two manifests on its own; each failed its new test. I swapped the old read-claim regexes into the shape test and it failed at the first verifier sentence. I probed the guard with 46 sentences of my own. I counted the enrichment registry: 38 classes in 36 files, 6 keyless on and 4 off. I checked the OpenSearch and Wazuh cards and detail in Browse connectors on my own seeded Demo. Verdicts: I74, I75, I76 and I77 are fixed. Four minor new problems: NP-DOCS-V5-1, the KGD test insertion moved the docs_url pin into the new test; NP-DOCS-V5-2, a RUNBOOK section 6 row still says an unreachable state store degrades to in-memory; NP-DOCS-V5-3, the guard misses 'to pull', 'and pull', 'you pull' and a supported sentence with a denial elsewhere, and flags 'never fetched'; NP-DOCS-V5-4, one 108-character AS-BUILT line.
+- Tests: Backend: 46 passed on the two changed files, 577 on the docs, version, connector and knowledge files, and 3148 on the 66 files that name a changed page or connector. Console: Vitest 2094 passed in 198 files; tsc and eslint clean. check_docs passed with 103 pages, check_version is consistent, the knowledge corpus is current with 1610 chunks, ruff is clean, and the spine and dash checks are empty.
+- Status: done. The worktree was left clean, my processes are stopped and the scratch copies are removed.
+- Next: Fix NP-DOCS-V5-1 to V5-4 in a second round, or rule them residual. COMPATIBILITY.md and the comment on es_store_enabled in config.py still claim the in-memory fallback, as the worker recorded.
+
+### 2026-12-27 10:57Z, kv verifier round 1 (ruling I73), KV store registries let a dropped KV go
+- Context: Adversarial verification of track kv (r21/p8-kv, head fefab988 on e0dcc478) for ruling I73, NP-BTIMING-V1-2: the chat_feedback, chat_starters, hunts and source_tests registries kept every KV they saw alive.
+- Did: Reviewed the full diff and the FIX AS-BUILT section 16 claims against the code. Ran the new registry tests on base and head copies, and five mutations of the change in scratch copies. Wrote probes against the real stores:
+  - plain KV drops, Elasticsearch and SQLite KVs;
+  - whole AppStates with Demo Mode on and off;
+  - Demo on, off and reset;
+  - forced id reuse;
+  - holder chains.
+  At head every dropped KV, Demo KV and AppState KV goes with the registries empty. On base they stay, held by all four registries. Id reuse gave 0 wrong stores. A real AppState is also held by the global source read limiter until a newer state is set up; that is outside I73 and bounded to one. Verdict: fixed. One minor leftover: the conftest comment above the registry list still describes the registries before I73.
+- Tests: New file 16 passed at head; on base 12 failed and 4 passed. Each mutation was caught (4 failed each). 114 related test files: 4,051 passed, 9 skipped. Ruff fatal set clean, spine diff empty, dash check clean, no Console change.
+- Status: done; I73 fixed.
+- Next: The merge step takes r21/p8-kv and rewords the conftest comment above _KV_STORE_REGISTRIES, leaving the fixture's code as is.
+
+### 2026-12-27 11:02Z, src track round 2 (I72), a bulk action waits right before each save
+- Context: second round of ruling I72 on r21/p8-src. The verifier marked I72 fixed and raised NP-SRC-P8-V1-1: the I72 note called the syslog port check window a residual, and the verifier said it was not one. While checking that, the worker found NP-SRC-P8-W2-1. A bulk action that was waiting for the same primary save as a Make primary resumed after the Make primary had been sent. It then built its row on the old revision, so the viewer's own save was refused with a notice that blamed someone else.
+- Did: in the Sources list, the bulk action's wait now sits right before each save, after a syslog source's port check. It looks again until no save of the list is in flight. This closes W2-1. It also closes the one real form of the port check window: Make primary on that same row, a receiver that a client outside the Console stored with ingest mode pull. For Make primary on another row, the verifier's reading holds and a guard case keeps it. Four Console cases were added, and the test server now keeps the route's receiver rule. The Sources page and USAGE sentences were updated, and the SRC AS-BUILT I72 note gained a second-round section. Commits 3c3b0dea, 550d212e, cb645884.
+- Tests: the source revisions file reads 23 passed. With the round one head it reads 3 failed, with e0dcc478 7 failed, and with a single wait and no second look 2 failed. Track suites: 39 files, 454 passed. tsc and eslint clean. A browser check on own seeded Demo with Demo Mode off reproduced the refusals with the round one file, and every save was accepted at the head. Entry 310,547 B before and after, stamped as CI builds it. bundle-first-paint 43 of 43. Backend docs readers: 643 passed. Ruff clean. check_docs 103 pages; the knowledge check is stale only for one sources page chunk. Spine and dash checks empty.
+- Status: done. W2-1 was found by this worker and awaits a verifier.
+- Next: a verifier checks W2-1 and the moved wait. The merge step regenerates the knowledge corpus. REC records I72 with both items.
+
+### 2026-12-27 11:06Z, docs track second round worker (r21/p8-docs), NP-DOCS-V5-1 to V5-4 under rulings I74, I76 and I77
+- Context: Fix the four minor new problems the docs track verifier found at b0b75f89 (it marked I74 to I77 fixed). The work ships in pull request 167 into Testing.
+- Did:
+  - V5-1: the OpenSearch docs_url pin in test_round21_kgd_manifests.py is back in test_unreadable_connectors_say_so.
+  - V5-2: docs/RUNBOOK.md section 6's State store unreachable row now says the store fails its probe and nothing falls back: GET /api/health reads degraded with state_store_connected false, and GET /api/health/ready answers 503 not_ready. The I74 health docs test reads the row and calls both endpoints on an unreachable Elasticsearch store and on a PostgreSQL store with no engine.
+  - V5-3: the read-claim guard now catches to, and, you and then pull, and pull before its object. It treats never fetched, only Elasticsearch is supported and Elasticsearch is the only as denials, and reads a denial per clause, so a denial about another source no longer clears an OpenSearch or Wazuh claim. The shape test gains 8 claims and 10 true sentences.
+  - V5-4: FIX AS-BUILT section 17 is rewrapped at 100 characters, with second round notes added.
+  - Each fix was shown failing on the first round's text and passing after: the docs_url pin under its test name, the old RUNBOOK row, the old guard wrong on 13 of the 18 sentences against 0 now, and the line width from 1 line over 100 to none. The scan still reads 99 pages with 0 flagged.
+- Tests:
+  - Backend: 349 passed on the docs, version and connector set; 420 on the 19 files that name a changed page or connector; 1499 on the wider 47 files with test_app_knowledge.
+  - Console: catalogue Vitest 50 passed.
+  - check_docs passed with 103 pages, check_version is consistent, the knowledge corpus is current with 1610 chunks, ruff is clean, and the spine and dash checks are empty.
+- Status: done; worktree clean.
+- Next: COMPATIBILITY.md's state backend table and the comment on es_store_enabled in config.py still claim the in-memory fallback. Both are outside this track and need a ruling or a track that owns those files. The guard's per-clause edge ('but like syslog it cannot be read yet' is flagged) is recorded in FIX AS-BUILT section 17.
+
+### 2026-12-27 11:18Z, kv track round 2 (ruling I73), stale conftest comment named for the merge step
+- Context: Second round of track kv (r21/p8-kv) after verifier round 1 marked I73 fixed and raised one minor new problem, NP-KV-V1-1: the comment above _KV_STORE_REGISTRIES in backend/tests/conftest.py still describes the KV store registries as they were before I73.
+- Did: Agreed with the verifier, so no code changed. conftest.py is outside this track's scope and the brief keeps its fixture as it is, so it was not edited. FIX AS-BUILT section 16 now names the stale comment as NP-KV-V1-1 and leaves its rewording, and only that, to the merge step. Commit bd56ef7f.
+- Tests: New registry file 16 passed at head, three runs out of three; on the base the same file read 12 failed and 4 passed. The track's 122 related test files passed 4,348 with 9 skipped and none failed. Ruff fatal set clean, spine diff empty, dash check clean over the diff and commit messages, no Console change.
+- Status: done; I73 fixed; NP-KV-V1-1 left to the merge step.
+- Next: The merge step takes r21/p8-kv and rewords only the comment above _KV_STORE_REGISTRIES in backend/tests/conftest.py, leaving the fixture's code as is.
+
+### 2026-12-27 11:25Z, src verifier round 2 (I72), Make primary and bulk waits confirmed
+- Context: adversarial check of track src round 2 on r21/p8-src (e0dcc478 to cb645884). Ruling I72 covers Make primary waiting for the saves that leave a source primary. Round 2 added the bulk action's moved and repeated wait (NP-SRC-P8-W2-1 and NP-SRC-P8-V1-1).
+- Did: reviewed the diff in full. Reran the round21 source revisions file at HEAD, on e0dcc478, on 148a322b and with three mutations, one per fix. Drove the real Sources list on my own seeded Demo with Demo Mode off, with pull sources and a webhook receiver created through the API and the first save held. That covered the bulk case, the switch case, the two W2-1 forms, both held saves failing and the same-row syslog case, on the base and round-one files and at HEAD, checking requests, revisions, is_primary, toasts and the final list. Measured the entry stamped. Raised NP-SRC-P8-V2-1 (minor): the list's single busy flag lets the switch's finally turn the switch of the row being made primary back on while its Make primary is saving. It predates I72, but in the switch case I72 now opens that window every time.
+- Tests: the round21 file reads 23 passed at HEAD, shuffled and under load. Base 7 failed, round one 3 failed. Mutations fail 2, 1 and 6 cases, so each test isolates its fix. Track suites 454 passed, tsc and eslint clean. Entry 310,547 B before and after, bundle-first-paint 43 of 43. Backend docs readers 486 passed, ruff clean, check_docs 103 pages. The knowledge check is stale only for one sources page chunk, which is expected. Spine and dash checks empty.
+- Status: done. I72 fixed; one new minor problem raised.
+- Next: the integrator records I72 as fixed and decides on NP-SRC-P8-V2-1, a busy flag per row. The merge step regenerates the knowledge corpus.
+
+### 2026-12-27 11:30Z, docs track round 2 verifier (r21/p8-docs at a967031f), rulings I74 to I77
+- Context: Adversarial verification of the docs track's second round (NP-DOCS-V5-1 to V5-4) under rulings I74 to I77, for pull request 167 into Testing.
+- Did:
+  - Read routes.py and state.py and checked every new health and setup status sentence against them.
+  - Reverted each doc and manifest hunk in a scratch copy: every one fails its guard.
+  - Loaded the read-claim guard from base, round 1 and head and ran the ruling's sentences, round 2's 18 and my own.
+  - Counted the enrichment registry myself (38 classes; six keyless providers on by default, four off).
+  - Checked the OpenSearch and Wazuh wording in Browse connectors on my own seeded Demo.
+- Verdicts: I74 fixed, I75 fixed, I76 partly, I77 fixed.
+- New problems, all minor:
+  - V6-1: RUNBOOK's State store unreachable row denies the fallback that a client which cannot be built does take, for example a CA path that does not exist, with health ok.
+  - V6-2: the guard's broad new denials let a denial about something other than a source clear a claim, missing three sentences base or round 1 caught.
+  - V6-3: natural denials of the added verbs are flagged as claims.
+  - V6-4: stale counts of 19 enrichment providers remain in TROUBLESHOOTING (in scope), COMPATIBILITY.md and the Help Center enrichment page.
+- Tests: backend 46, 577 and 3211 passed; Console 50 passed, with tsc and eslint clean; check_docs 103 pages, check_version consistent, ruff clean, spine and dash checks empty.
+- Status: done; worktree clean.
+- Next: fix V6-1 to V6-3 in the track's files. V6-4 needs a ruling for COMPATIBILITY.md and docs/intelligence/enrichment.md, which are outside this track's files.
+
+### 2026-12-27 11:54Z, kv track verifier round 2 (ruling I73), KV store registries let a dropped KV go
+- Context: Adversarial check of track kv (r21/p8-kv, head bd56ef7f, base e0dcc478) after its second round. Under ruling I73 the four KV store registries (chat_feedback, chat_starters, hunts, source_tests) must stop keeping a KV and its app state alive.
+- Did: Reviewed the full diff. Each registry is keyed by id with a weak reference to the KV and to its store; the KV holds its store in an attribute, a finalize removes only its own entry, and a lookup checks the entry is this KV's. With the store held strongly, as the ruling's literal pattern has it, no KV is ever freed, so the variant is needed. Five scratch mutations showed each guard is pinned by the tests. My own probes ran against real stores and app state: a dropped SQLite or ES KV, a whole app state, the seeded Demo turned off and reset three times each, natural id reuse, forced stale entries with detached finalizers, and 8 thread contention, all head against base. No tracked file was edited.
+- Tests: The new file passed 16 at head (three runs, and with the repo addopts); on the base it read 12 failed and 4 passed. Each mutation failed 4. At head every Demo KV was collected within a second and the registries were empty; the base kept 3 of 3, held by the registries. Id reuse at head: 250 to 294 of 300 per registry, never crossed, and the guard held on all 43 forced stale entries that were reused. The 151 test files that use these stores or toggle the Demo passed 5,951 with 10 skipped and none failed. Ruff fatal set clean, spine diff empty, dash check clean, no Console change.
+- Status: done; I73 fixed; no new problems. NP-KV-V1-1, the stale comment above the conftest registry list, stays with the merge step as FIX AS-BUILT section 16 records.
+- Next: The merge step takes r21/p8-kv and rewords only that conftest comment. A whole app state is still held by the process-wide source read limiter until another app state configures it; that holder is outside I73 and limited to one app state.
+
+### 2026-12-27 13:11Z, integrator, rulings I71 to I77 merged, gated and recorded
+- Context: Merge step for SIGNOFF rulings I71 to I77 on claude/round21 (pull request 167 into Testing), from e0dcc478. Neither origin/claude/round21 nor origin/Testing had commits the branch lacked.
+- Did:
+  - Merged r21/p8-src, r21/p8-kv and r21/p8-docs with no-ff. The one conflict, FIX AS-BUILT sections 16 and 17 appended by two tracks, was kept in number order.
+  - Reworded the conftest comment the kv track left to the merge step (NP-KV-V1-1).
+  - Regenerated the knowledge corpus: one chunk changed. The Console map, types, release notes, key guides and hunt use cases were already current.
+  - Wrote INT.md section 20, with the verifier record and the Journal entries that arrived. The record stopped inside the docs worker's second round.
+  - Added the ENTRY-LEDGER row and the I71 note on the 48744195 row.
+- Tests:
+  - Backend full suite: 19,070 passed, 42 skipped, 0 failed. The CI order run gave the same.
+  - Ruff clean.
+  - Console: stamped build clean; entry 310,547 B, 0 B change; bundle-first-paint 43 of 43.
+  - Strict Console run, three times: 13,067 passed, 1 skipped, with no stderr.
+  - Lint and design gates clean; types show no drift.
+  - Docs, version and CI contract checks and the generator checks are current.
+  - Lanes rerun on a fresh scratch PostgreSQL and Redis: PostgreSQL acceptance (only the pgvector assertions fail, as before), verdict stability, the rollback lane and both its scenarios, the Hunt evaluation gate, the CI contract tests, the wheel and the SQLite smoke all pass.
+  - Dash and spine checks empty.
+- Status: done; nothing pushed.
+- Next:
+  - REC records I71 to I77 (I78) and places the ten Journal entries of INT section 20.5.
+  - Rulings are needed for NP-SRC-P8-V2-1 and NP-DOCS-V6-1 to V6-4. The final verifier read I76 as partly done because of V6-2 and V6-3.
+
+### 2026-12-27 13:30Z, records writer (ruling I78), I71 to I77 recorded, the docs worker's entries placed, pull request 167 named
+- Context: Ruling I78 on claude/round21 after the merge step's head 5f176661 (gated head 40ec7e2e): record I71 to I77 in INT.md, the CHANGELOG, known limitations, the 0.2.2 page, ROADMAP section M, AGENTS, HANDOFF, the round README and the Journal, with INT section 20's figures, and name pull request 167 into Testing. Records only, no code change.
+- Did:
+  - INT.md: section 19.10 reads Settled for each item I71 to I77 decided. Section 20.3 checked against my copy of the verifier record and complete. Sections 20.4 and 20.5 gain the docs worker's two rounds from its 10:26Z and 11:06Z entries, which reached only this step. Section 20.13's NP-SRC-P8-V2-1 clause corrected: whichever of the viewer's two saves lands second is refused, the Make primary in the verifier's case. A new section 20.14 records these records.
+  - CHANGELOG: I72 in the source saves bullet (Make primary also waits for a save in flight of the primary source it replaces and for another Make primary still saving; a bulk action waits right before each save and looks again), recorded as built, narrower than the ruling's words; a new bullet for I73 (the Demo's store goes when Demo Mode is turned off or reset); I77 in the connector setup text bullet. The source saves bullet rewrapped in its own commit, no word changed.
+  - Known limitations: a new 0.2.2 entry for the frozen Compose comment that still names OpenSearch and Wazuh as pull sources. No other 0.2.2 entry was made untrue.
+  - 0.2.2 page: the source saves line, the evidence on 40ec7e2e, the 54 B accepted under W1 by I71, and Pending with pull request 167, whose head e0dcc478 passed the CI passed aggregate (read from the GitHub API).
+  - ROADMAP section M: three lines ticked under I72, I73 and I74 to I77, and three new lines for what they left; no syslog port window line.
+  - AGENTS, HANDOFF and the round README: figures, status, open items and index rows.
+  - The thirteen entries of this workflow are placed above in timestamp order, as written; the ten of INT section 20.5 match my copies word for word.
+  - Knowledge corpus regenerated in its own commit: one chunk added and five changed, 1,611 chunks.
+- Tests:
+  - check_docs 103 pages; check_version consistent with and without the testing channel; build_release_notes --check current (4 releases); build_app_knowledge --check current (1,611 chunks); key guides and hunt use cases current.
+  - The backend record and docs tests, 33 files: 1,023 passed and 7 skipped. Ruff fatal set clean.
+  - Dash check over the diff and the commit messages empty. No local path, address or email address in the diff. Spine diff against dfbcd6bf empty. Added and rewrapped prose lines at most 100 characters.
+- Status: done; nothing pushed. Rules stays the only method that can be chosen, and no record says otherwise.
+- Next:
+  - Rulings on NP-SRC-P8-V2-1 and NP-DOCS-V6-1 to V6-4 (COMPATIBILITY.md and the Help Center enrichment page need one for V6-4).
+  - Push claude/round21 to pull request 167, which is the orchestrator's or the maintainer's to do, and CI on the commits after e0dcc478.
