@@ -22,6 +22,9 @@
  * - NP-SRC-P8-W2-1 and NP-SRC-P8-V1-1: a bulk action waits for the list's saves in flight right
  *   before each save, after a syslog source's port check, and for any that start while it waits
  *   (a Make primary that waited for the same save, or one confirmed during the port check).
+ * - I79 (NP-SRC-P8-V2-1): each row action holds the rows it saves and turns back on only its own
+ *   when it settles, so one action's end never re-enables a row another is still saving; Make
+ *   primary also holds the primary source it demotes until its save lands.
  *
  * The whole route under the real router, against a mock server that keeps the revision check as
  * `POST /api/sources` does: a fresh revision for every source a save demotes, `demoted` in the
@@ -1033,5 +1036,192 @@ describe('Make primary while a save of the primary source is in flight (I72)', (
     expect(toast.warning).toHaveBeenCalledWith('0 updated, 1 failed');
     expect(toast.error).not.toHaveBeenCalled();
     expect(server.stored('es-3')).toMatchObject({ is_primary: true, enabled: true });
+  });
+});
+
+describe('one row action’s end and the rows another is still saving (I79)', () => {
+  const switchOf = (name: string) => screen.getByRole('switch', { name: `${name} turned on` });
+
+  /** Opens a row's menu and returns its Make primary item, or null when it is not offered. */
+  async function primaryItem(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(screen.getByRole('button', { name: `Actions for ${name}` }));
+    await screen.findByRole('menuitem', { name: 'Edit configuration' });
+    const item = screen.queryByRole('menuitem', { name: 'Make primary' });
+    const disabled = item?.getAttribute('aria-disabled') === 'true';
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Edit configuration' })).toBeNull());
+    return item ? { disabled } : null;
+  }
+
+  async function landReads(reads: ReturnType<typeof heldReads>, server: ReturnType<typeof revisionServer>) {
+    await waitFor(() => expect(reads.length).toBeGreaterThan(0));
+    await act(async () => {
+      while (reads.length) reads.shift()?.resolve(server.listed());
+    });
+  }
+
+  it('keeps the row being made primary disabled after the primary’s switch save and its reload land, until its Make primary settles', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    const reads = heldReads(server.listed());
+    renderRoute();
+    await listed();
+    // The verifier's case: Prod ES's switch save held, Make primary confirmed on Quiet ES, which
+    // waits for that save, and its own save held too.
+    const releaseSwitch = server.holdNextSave();
+    await act(async () => {
+      fireEvent.click(switchOf('Prod ES'));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: 'Actions for Quiet ES' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Make primary' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Make primary' }));
+    const releasePrimary = server.holdNextSave();
+    // The switch save lands and so does its list reload; Make primary is sent and stays in flight.
+    await act(async () => {
+      releaseSwitch();
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Prod ES turned off'));
+    await waitFor(() => expect(server.bodies).toHaveLength(2));
+    await landReads(reads, server);
+    await waitFor(() => expect(h.listSources.mock.calls.length).toBeGreaterThan(1));
+    // Quiet ES is still being made primary: its switch and its Make primary stay disabled.
+    expect(switchOf('Quiet ES')).toBeDisabled();
+    expect(await primaryItem(user, 'Quiet ES')).toEqual({ disabled: true });
+    fireEvent.click(switchOf('Quiet ES'));
+    expect(server.bodies).toHaveLength(2);
+    // Make primary lands; once its reload lands too, Quiet ES's switch is offered again.
+    await act(async () => {
+      releasePrimary();
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Quiet ES is now the primary source'));
+    await landReads(reads, server);
+    await waitFor(() => expect(switchOf('Quiet ES')).not.toBeDisabled());
+    // Quiet ES is primary now, so it offers no Make primary; Prod ES, which it demoted, does.
+    expect(await primaryItem(user, 'Quiet ES')).toBeNull();
+    expect(await primaryItem(user, 'Prod ES')).toEqual({ disabled: false });
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(server.stored('es-3')).toMatchObject({ is_primary: true });
+    expect(server.stored('es-1')).toMatchObject({ is_primary: false, enabled: false });
+  });
+
+  it('keeps the primary source it demotes disabled while Make primary is saving, and offers it again once the save lands', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    const reads = heldReads(server.listed());
+    renderRoute();
+    await listed();
+    const release = server.holdNextSave();
+    await user.click(screen.getByRole('button', { name: 'Actions for Quiet ES' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Make primary' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Make primary' }));
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    // Prod ES, the primary source Make primary demotes, is held while it saves; the list still
+    // reads it as primary, so its menu offers no Make primary either.
+    expect(switchOf('Prod ES')).toBeDisabled();
+    expect(switchOf('Lake ES')).not.toBeDisabled();
+    expect(await primaryItem(user, 'Prod ES')).toBeNull();
+    fireEvent.click(switchOf('Prod ES'));
+    expect(server.bodies).toHaveLength(1);
+    // The save lands: the list holds Prod ES demoted at its new revision, so Prod ES's switch and
+    // Make primary come back, while Quiet ES stays held until its Make primary's reload lands.
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Quiet ES is now the primary source'));
+    await waitFor(() => expect(reads.length).toBeGreaterThan(0));
+    await waitFor(() => expect(switchOf('Prod ES')).not.toBeDisabled());
+    expect(await primaryItem(user, 'Prod ES')).toEqual({ disabled: false });
+    expect(switchOf('Quiet ES')).toBeDisabled();
+    await landReads(reads, server);
+    await waitFor(() => expect(switchOf('Quiet ES')).not.toBeDisabled());
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(server.stored('es-3')).toMatchObject({ is_primary: true });
+    expect(server.stored('es-1')).toMatchObject({ is_primary: false, enabled: true });
+  });
+
+  it('holds the source a queued Make primary now demotes, the one an earlier Make primary just made primary', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    const reads = heldReads(server.listed());
+    renderRoute();
+    await listed();
+    // Make primary on Lake ES is saving (held) when Make primary on Quiet ES is confirmed; Quiet
+    // ES's waits for it, then demotes Lake ES, not Prod ES, which the list read as primary.
+    const releaseLake = server.holdNextSave();
+    await user.click(screen.getByRole('button', { name: 'Actions for Lake ES' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Make primary' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Make primary' }));
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: 'Actions for Quiet ES' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Make primary' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Make primary' }));
+    expect(server.bodies).toHaveLength(1);
+    const releaseQuiet = server.holdNextSave();
+    await act(async () => {
+      releaseLake();
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lake ES is now the primary source'));
+    await waitFor(() => expect(server.bodies).toHaveLength(2));
+    expect(server.bodies[1]).toMatchObject({ id: 'es-3', is_primary: true });
+    // Lake ES's own Make primary settles (its reload lands); Quiet ES's is still saving and
+    // demotes Lake ES, so Lake ES's switch stays disabled.
+    await landReads(reads, server);
+    await waitFor(() => expect(h.listSources.mock.calls.length).toBeGreaterThan(1));
+    expect(switchOf('Lake ES')).toBeDisabled();
+    fireEvent.click(switchOf('Lake ES'));
+    expect(server.bodies).toHaveLength(2);
+    await act(async () => {
+      releaseQuiet();
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Quiet ES is now the primary source'));
+    await waitFor(() => expect(switchOf('Lake ES')).not.toBeDisabled());
+    await landReads(reads, server);
+    await waitFor(() => expect(switchOf('Quiet ES')).not.toBeDisabled());
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(server.stored('es-3')).toMatchObject({ is_primary: true });
+    expect(server.stored('es-2')).toMatchObject({ is_primary: false, enabled: true });
+  });
+
+  it('turns back on only its own row when one of two row actions on different rows settles', async () => {
+    const user = userEvent.setup();
+    const server = revisionServer();
+    const reads = heldReads(server.listed());
+    renderRoute();
+    await listed();
+    const releaseLake = server.holdNextSave();
+    await act(async () => {
+      fireEvent.click(switchOf('Lake ES'));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(1));
+    const releaseQuiet = server.holdNextSave();
+    await act(async () => {
+      fireEvent.click(switchOf('Quiet ES'));
+    });
+    await waitFor(() => expect(server.bodies).toHaveLength(2));
+    // Both rows are saving, so both stay disabled.
+    expect(switchOf('Lake ES')).toBeDisabled();
+    expect(switchOf('Quiet ES')).toBeDisabled();
+    // Lake ES's save and its reload land first: Lake ES is offered again, Quiet ES is not.
+    await act(async () => {
+      releaseLake();
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lake ES turned off'));
+    await landReads(reads, server);
+    await waitFor(() => expect(switchOf('Lake ES')).not.toBeDisabled());
+    expect(switchOf('Quiet ES')).toBeDisabled();
+    expect(await primaryItem(user, 'Quiet ES')).toEqual({ disabled: true });
+    await act(async () => {
+      releaseQuiet();
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Quiet ES turned off'));
+    await landReads(reads, server);
+    await waitFor(() => expect(switchOf('Quiet ES')).not.toBeDisabled());
+    expect(await primaryItem(user, 'Quiet ES')).toEqual({ disabled: false });
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(server.stored('es-2')).toMatchObject({ enabled: false });
+    expect(server.stored('es-3')).toMatchObject({ enabled: false });
   });
 });

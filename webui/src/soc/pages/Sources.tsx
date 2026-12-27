@@ -345,7 +345,28 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
   const [browsing, setBrowsing] = React.useState(false);
   // Mounted from the first open on, so the sheet closes with its animation and hands focus back.
   const [browseMounted, setBrowseMounted] = React.useState(false);
-  const [busyId, setBusyId] = React.useState<string | null>(null);
+  // Ruling I79: the rows the list's row actions are saving, one entry for each action and row it
+  // holds, so an action that settles turns back on only the rows it held: a row stays disabled
+  // while any action still holds it (NP-SRC-P8-V2-1).
+  const [busy, setBusy] = React.useState<readonly string[]>([]);
+  /** Holds the rows until the returned release is called (a second call does nothing). */
+  const hold = (ids: readonly string[]) => {
+    if (!ids.length) return () => undefined;
+    let held = true;
+    setBusy((prev) => [...prev, ...ids]);
+    return () => {
+      if (!held) return;
+      held = false;
+      setBusy((prev) => {
+        const next = [...prev];
+        for (const id of ids) {
+          const at = next.indexOf(id);
+          if (at >= 0) next.splice(at, 1);
+        }
+        return next;
+      });
+    };
+  };
   // Ruling I56: each row's save in flight, settling on the source the next save is built on.
   const inFlight = React.useRef(new Map<string, Promise<SourceInstance>>());
   // Ruling I72: the saves in flight that leave their source primary (a save of the primary source,
@@ -441,7 +462,14 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
 
   const setPrimary = async (row: SourceInstance) => {
     if (row.demo) return;
-    setBusyId(row.id);
+    // Ruling I79: the row is held until this settles, and the primary source it demotes (the row
+    // the list reads as primary when it is confirmed) until its save settles, so neither row's
+    // switch nor Make primary is sent on the list's reading while it runs. Once the save lands,
+    // the list holds the demoted source at the revision the demotion gave it (I47), so a save of
+    // it from then on is built on that revision and accepted.
+    const release = hold([row.id]);
+    const demotes = sources.find((x) => x.is_primary && x.id !== row.id && !x.demo);
+    const demoted = [hold(demotes ? [demotes.id] : [])];
     // Ruling I56: a save of this row still in flight lands first, and Make primary is built on
     // the source it returned, so neither of the viewer's two saves is refused. Ruling I72: so does
     // every save in flight that leaves a source primary (the primary source's switch or bulk save,
@@ -455,9 +483,13 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       if (!next) break;
       const settled = await next;
       if (next === own) s = settled;
+      // Ruling I79: a save it waited for that left another source primary (another Make
+      // primary still saving when this was confirmed) names the source this one now demotes.
+      else if (settled.is_primary && settled.id !== row.id && !settled.demo) demoted.push(hold([settled.id]));
     }
+    const releaseDemoted = () => demoted.forEach((r) => r());
     try {
-      const saved = await upsert(s, { is_primary: true });
+      const saved = await upsert(s, { is_primary: true }).finally(releaseDemoted);
       if (primaryConfirmed(saved, s.id)) toast.success(`${sourceLabel(s)} is now the primary source`);
       else toast.warning(PRIMARY_PULL_ONLY);
       await load();
@@ -469,14 +501,15 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
         await load();
       } else toast.error('Could not change the primary source');
     } finally {
-      setBusyId(null);
+      releaseDemoted();
+      release();
       setPendingPrimary(null);
     }
   };
 
   const remove = async (s: SourceInstance) => {
     if (s.demo) return;
-    setBusyId(s.id);
+    const release = hold([s.id]);
     try {
       await api.deleteSource(s.id);
       toast.success('Source removed');
@@ -485,7 +518,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     } catch {
       toast.error('Could not remove the source');
     } finally {
-      setBusyId(null);
+      release();
       setPendingDelete(null);
     }
   };
@@ -505,7 +538,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       toast.error(`${sourceLabel(s)} was not turned on. ${conflict.sentence}`);
       return;
     }
-    setBusyId(s.id);
+    const release = hold([s.id]);
     setSources((prev) => prev.map((x) => (x.id === s.id ? { ...x, enabled: next } : x)));
     try {
       await upsert(s, { enabled: next });
@@ -520,7 +553,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
         await load();
       } else toast.error('Could not update the source');
     } finally {
-      setBusyId(null);
+      release();
     }
   };
 
@@ -809,8 +842,8 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
             <DropdownMenuSeparator />
             {!s.is_primary && canBePrimary(s, connectorFor(s)) ? (
               <DropdownMenuItem
-                // Ruling I56: held while the row saves, as its switch is.
-                disabled={busyId === s.id}
+                // Ruling I56: held while the row saves, as its switch is (I79: while any action holds it).
+                disabled={busy.includes(s.id)}
                 onSelect={() => {
                   primaryOpener.remember();
                   setPendingPrimary(s);
@@ -896,7 +929,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       cell: (s) => (
         <Switch
           checked={s.enabled !== false}
-          disabled={!canManage || busyId === s.id || s.demo}
+          disabled={!canManage || busy.includes(s.id) || s.demo}
           onCheckedChange={(next) => void toggleEnabled(s, next)}
           aria-label={s.demo ? `${DEMO_MANAGED_REASON}: ${sourceLabel(s, connectorFor(s))}` : `${sourceLabel(s, connectorFor(s))} turned on`}
         />
