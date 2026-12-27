@@ -235,10 +235,10 @@ joins the cases mapping extension on Elasticsearch.
   answers `422`, never `500`.
 
 - **The source page's saves** (Round 21, integration rulings I19, I20, I30, I31, I34, I41, I47 to
-  I50, I56, I63 to I65, I72; Round 19 behaviour). Straight after a save the page reads the source
-  the save returned, so **Unsaved changes**, the leave guard and the next save read it too, and the
-  Sources list shows the saved source before its reload lands. A Configuration save sends the
-  revision its draft started from, so a change someone else saved meanwhile is refused with the
+  I50, I56, I63 to I65, I72, I79, I80; Round 19 behaviour). Straight after a save the page reads the
+  source the save returned, so **Unsaved changes**, the leave guard and the next save read it too,
+  and the Sources list shows the saved source before its reload lands. A Configuration save sends
+  the revision its draft started from, so a change someone else saved meanwhile is refused with the
   existing alert instead of being overwritten; **Turn on**, **Turn off** and **Make primary** send
   the revision the page reads, carry their change into an edited draft, and a refusal saves nothing,
   says so and reloads. The Sources list's **Enabled** switches, **Make primary** from a row and the
@@ -267,9 +267,18 @@ joins the cases mapping extension on Elasticsearch.
   and is built on what they saved, so neither save is refused; if such a save fails, its own notice
   says so and the row is still made primary. A bulk action waits for the list's saves in flight
   right before it saves each source, and for any that start while it waits, so a **Make primary**
-  confirmed on a row it is about to save is not refused either. An applied threshold tuning change
-  to a feed's severity floor, and its rollback, give the source a new revision, so a list or page
-  save built on the reading from before is refused and no longer writes the old floor back.
+  confirmed on a row it is about to save is not refused either. A row's **Enabled** switch and
+  **Make primary** stay off while any action of that row is saving (its switch, its **Make primary**
+  or its removal), so one row's action finishing no longer turns back on the controls of another row
+  still saving, and a **Make primary** keeps them off on the primary source it replaces (or on the
+  one a **Make primary** it waited for made primary) from the moment it is confirmed until its save
+  lands, so neither is sent on the list's reading from before. **Make primary** is no longer offered
+  on the Sources list, on a source's page or in the setup wizard for a push receiver stored with
+  ingest mode pull whose connector lists its ingest modes (every built-in one does), which the
+  server never makes primary; a plugin receiver whose manifest lists none still is, and choosing it
+  shows the notice that only a pull source can be the primary source. An applied threshold tuning
+  change to a feed's severity floor, and its rollback, give the source a new revision, so a list or
+  page save built on the reading from before is refused and no longer writes the old floor back.
   `PUT /api/settings` gives a new revision to each source whose content it changes and keeps the
   stored one of each source it leaves unchanged, so a later save built on the reading from before a
   settings change is refused too. The setup wizard's Add a source flow also takes the replaced
@@ -307,15 +316,17 @@ joins the cases mapping extension on Elasticsearch.
   source reaches its running receiver without a restart; the Test panel's bar no longer covers a
   focused row, and **Re-run this check** keeps focus.
 
-- **Documentation and messages** (Round 21, integration ruling I54). Freshness (C8) names
+- **Documentation and messages** (Round 21, integration rulings I54, I83). Freshness (C8) names
   **Future-dated events** as a check. Two key guides open on one page name their picture regions
   after their own guides. The Help Center says, for each feed, that the Future-dated events check
   counts the same events as the source page's held-back count, and that on a data stream two feeds
   read the page's total can be higher than the check's; the compatibility page says three pull
-  connectors are registered and only Elasticsearch is read, and counts 38 enrichment providers;
-  the README's first stage says the same of the pull connectors; the upgrade page's promotion
-  steps, the install guide and the README name 0.2.2 where they mean this source, with Path D's
-  Console excerpt matching the Compose file.
+  connectors are registered and only Elasticsearch is read, and counts 38 enrichment providers; the
+  README's first stage says the same of the pull connectors; the upgrade page's promotion steps, the
+  install guide and the README name 0.2.2 where they mean this source, with Path D's Console excerpt
+  matching the Compose file. The Help Center's enrichment page lists the 38 providers the registry
+  holds by name, with the six keyless ones on by default and the four keyless ones off until they
+  are turned on.
 
 ### Removed
 
