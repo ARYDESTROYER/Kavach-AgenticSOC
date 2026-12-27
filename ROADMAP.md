@@ -1134,7 +1134,7 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   complete setup" notice's **Try again** still finishes the wizard while a Make primary saves
   (NP-SRC-P12-V1-1, the same path as NP-DOCS-V11-1). That and the other items of this line stay open
   in the line below.
-- ☐ **Source saves left after I97, for the orchestrator or an owner** (`INT.md` section 22.11):
+- ☑ **Source saves left after I97, for the orchestrator or an owner** (`INT.md` section 22.11):
   after one failed completion, the setup wizard's "Couldn't complete setup" notice keeps its **Try
   again** on while a Make primary saves; it calls the same finish as **Launch Agentic SOC** and
   **Apply changes** and is shown on every step, Data sources included, so the wizard can still be
@@ -1164,7 +1164,51 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   `is_primary` false and the list warns, a residual SIGNOFF I88 records; and, from the line above,
   the Enabled switch turned while a bulk action's save of that row is in flight (built on the list's
   reading and refused if it lands second, as ruled), the record of the viewer's own saves living
-  only while the list is open, and the wizard's list read that lands after the Add flow's save.
+  only while the list is open, and the wizard's list read that lands after the Add flow's save. DONE
+  for NP-SRC-P12-V1-1 and NP-DOCS-V11-1 under SIGNOFF I100: `finish` and an exit navigation return
+  at once while a Make primary saves, so **Launch Agentic SOC**, **Apply changes**, the notice's
+  **Try again**, **Close** and the confirmation an open source editor asks for all wait, and **Try
+  again** stays shown but disabled until the save settles (an optional `retryDisabled` prop on the
+  shared `LoadError`), so a Make primary already saving when the finish is asked for no longer lets
+  the wizard finish during its save; `docs/USAGE.md` and `docs/getting-started/first-run.md` name
+  Try again beside the three buttons (`7117d3da`, with a Console case and a `LoadError` case that
+  fail before; the entry chunk 85 B larger, which I100 accepts under W1; `INT.md` section 22.13).
+  With the code changed, the part of NP-REC-I99-4 folded into this line is settled for the path it
+  named, and the two pages needed no change. Both verifiers read I100 as partly done: a **Make
+  primary** started on the Data sources step while Try again's completion is in flight is not
+  refused, so the wizard can still finish during that save (NP-SRC-P13-V1-1, the same path as
+  NP-DOCS-V12-1). That and the other items of this line stay open in the line below.
+- ☐ **Source saves left after I100, for the orchestrator or an owner** (`INT.md` section 22.13):
+  after one failed completion, the setup wizard's "Couldn't complete setup" notice is shown on the
+  Data sources step too, and while the completion its **Try again** sends is in flight every row's
+  **Make primary** stays on (it is disabled only while another Make primary saves, not while a
+  wizard transition runs) and `finish()` looks for a Make primary in flight only when it starts, so
+  a Make primary clicked then is still saving when the completion lands and the wizard finishes,
+  dropping its Make primary flag; a wizard run again from Settings while that save is in flight
+  offers Make primary on every row and sends a second one with the same revision, and the server
+  refuses whichever lands second with the notice that blames someone else; `docs/USAGE.md` says
+  Close, Apply changes, Launch Agentic SOC and Try again wait "so the wizard stays open while it
+  saves", untrue on that path, and the same path bears on the one at a time of
+  `docs/sources/index.md` and `docs/getting-started/first-run.md` as NP-REC-I99-4 found for the path
+  before it (NP-SRC-P13-V1-1, low, the source verifier's id, and NP-DOCS-V12-1, low, the
+  documentation verifier's, one path found twice; both classed fix under SIGNOFF I93 as a wrong
+  built-in behaviour and an untrue sentence on a public page, and neither is I97's residual; for the
+  orchestrator: keep the Data sources step's Make primary off while a wizard transition runs, by
+  passing `transitionBusy` to the step, disabling each row's Make primary on
+  `busyId !== null || transitionBusy` and returning early in `setPrimary` while the transition lock
+  is held, or have `finish()` wait for a Make primary in flight before it finishes, with a Console
+  case in which the completion fails once, Try again runs with the completion held, Make primary is
+  disabled and sends nothing, and the wizard finishes with no save in flight, and any entry chunk
+  change in its own ENTRY-LEDGER row under W1; with the code fixed, the three pages need no change);
+  a page reload or a session that ends while a Make primary saves drops the Console's state with the
+  wizard, and the server's revision check refuses a second save built on the old reading, so nothing
+  is written over, a residual SIGNOFF I97 records; a plugin receiver whose manifest lists no ingest
+  modes, stored with ingest mode pull, is still offered Make primary, and the server answers 200
+  with `is_primary` false and the list warns, a residual SIGNOFF I88 records; and, from the line
+  above, the Enabled switch turned while a bulk action's save of that row is in flight (built on the
+  list's reading and refused if it lands second, as ruled), the record of the viewer's own saves
+  living only while the list is open, and the wizard's list read that lands after the Add flow's
+  save.
 - ☐ **The setup wizard's Make primary toast over the footer button** (`INT.md` section 22.11;
   NP-SRC-P12-V1-2, nit, a ROADMAP line under SIGNOFF I93, since it blocks nothing, the lower edge of
   the button stays clickable and moving the pointer clears the toast, and the toast sits where it
@@ -1176,14 +1220,20 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   the toast goes in about 2 to 4 s. On the next pass of the wizard: place the setup workspace's
   toasts clear of the footer's primary button (above the footer, or top right), or announce the Make
   primary result in the step.
-- ☐ **The setup wizard's Make primary sentence in `docs/USAGE.md`** (`INT.md` section 22;
+- ☐ **The setup wizard's Make primary sentence in `docs/USAGE.md`** (`INT.md` sections 22 and 22.13;
   NP-SRC-P10-V1-2, nit, a ROADMAP line under SIGNOFF I93, since each part of the sentence is true):
   it says every row's Make primary is off while one saves and then that the Edit buttons are off
   until that Make primary has read the list again, which suggests that Make primary and the saving
-  row's Remove come back when the save lands; one flag, cleared only after the list read, holds all
-  three, so they come back together, and the sentence's added line is longer than the paragraph's
-  wrap. On the next pass of that paragraph: every row's Make primary and Edit, and the saving row's
-  Remove, stay off until that Make primary has read the list again.
+  row's Remove come back when the save lands; one flag, cleared after the list read or when the
+  write fails, holds all three, so they come back together, and the sentence's added line is longer
+  than the paragraph's wrap. The Edit clause also leaves out the failure path: a write that fails
+  for a reason other than a refusal (a network error, a server error, a chunk that cannot load)
+  returns before the list read and clears the flag, so Edit, Make primary and the saving row's
+  Remove come back with no list read (NP-DOCS-V12-2, nit, the I100 documentation verifier's id,
+  folded into this line under SIGNOFF I93, since nothing was saved, the step's error notice says so,
+  Edit coming back then is what a reader expects and this line already plans the clause's
+  rewording). On the next pass of that paragraph: every row's Make primary and Edit, and the saving
+  row's Remove, stay off until that Make primary has read the list again or failed.
 - ☐ **The setup wizard's Data sources notices while the step is not shown** (`INT.md` section 22.9;
   NP-SRC-P11-V1-2, nit, a ROADMAP line under SIGNOFF I93, since it predates I94, needs the save or
   the list read after it to fail while the viewer is on another step, the server's revision check
@@ -1506,7 +1556,11 @@ Quality lanes and open test items:
   the I99 records review (`INT.md` section 22.12) fall under that name only if it is read as every
   records commit after `954feac6`, the shape NP-REC-I96-3 found for "these records", so the line
   stays open for them (found by the I99 records review and folded into this line under SIGNOFF I93,
-  since it is record wording about a record, not about the product or a public page).
+  since it is record wording about a record, not about the product or a public page). Since the I101
+  records (`INT.md` section 22.13), the bullet also names by range the commits from `b74e5d06` to
+  `94d5ef27`, those of the I99 records review (`99776c0d` to `137649f6`) among them, and calls the
+  later ones "the I101 records after `94d5ef27`", so the line stays open, in the same shape, for the
+  commits of any review of those records.
 - ☐ **The Round 3 enrichment row of `docs/ENVIRONMENT.md` section 2.3 and section 2.7's keyed list**
   (`INT.md` section 22.9; NP-DOCS-V10-2, nit, a ROADMAP line under SIGNOFF I93, since each
   provider's default is stated correctly by its own clause, the shape predates I95 and the same
@@ -1561,7 +1615,13 @@ Quality lanes and open test items:
   notice's **Try again** still finishes the wizard during a save (`onRetry={finish}` in
   `webui/src/soc/pages/Wizard.tsx`, with no disabled state). On the next pass of section M: scope
   the clause to the controls it names, for example "so neither Close nor those buttons drop the
-  flag".
+  flag". Since SIGNOFF I100 (`7117d3da`; `INT.md` section 22.13) the parenthetical is out of date,
+  as `finish` returns while a Make primary saves and Try again is disabled then
+  (`retryDisabled={leaveBusy}`), but the clause is still untrue on its own: a Make primary started
+  while Try again's completion is in flight still lets the wizard finish during that save
+  (NP-SRC-P13-V1-1, open in the line for the source saves left after I100), so this line stays open
+  until that is settled or the clause is scoped as above (the I100 documentation verifier's
+  reading).
 - ☐ **The breadcrumb warning count in the checks of `INT.md` section 22.11** (`INT.md` section
   22.12; NP-REC-I99-2, nit, a ROADMAP line under SIGNOFF I93, since it is a self-check figure
   attributed to a verifier's report and says nothing about the product or a public page): its
@@ -1582,6 +1642,10 @@ Quality lanes and open test items:
   guides current."), which Markdown reads as lazy continuations, so the list and the code span
   `python scripts/build_key_guides.py --check` render as before. On the next pass of HANDOFF:
   "(NP-DOCS-V8-1), I95 has" and the six lines indented by two spaces, as the rest of the bullet is.
+  The I101 records (`INT.md` section 22.13) replaced the open item those first two lines belonged
+  to, so the lines starting "is on every step" and "else, and" are gone and the new text is
+  indented; the other four lines and the run-on clause are as they were, so the line stays open for
+  them.
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
