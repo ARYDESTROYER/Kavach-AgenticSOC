@@ -1178,7 +1178,7 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   primary** started on the Data sources step while Try again's completion is in flight is not
   refused, so the wizard can still finish during that save (NP-SRC-P13-V1-1, the same path as
   NP-DOCS-V12-1). That and the other items of this line stay open in the line below.
-- ☐ **Source saves left after I100, for the orchestrator or an owner** (`INT.md` section 22.13):
+- ☑ **Source saves left after I100, for the orchestrator or an owner** (`INT.md` section 22.13):
   after one failed completion, the setup wizard's "Couldn't complete setup" notice is shown on the
   Data sources step too, and while the completion its **Try again** sends is in flight every row's
   **Make primary** stays on (it is disabled only while another Make primary saves, not while a
@@ -1208,7 +1208,65 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   above, the Enabled switch turned while a bulk action's save of that row is in flight (built on the
   list's reading and refused if it lands second, as ruled), the record of the viewer's own saves
   living only while the list is open, and the wizard's list read that lands after the Add flow's
+  save. DONE for NP-SRC-P13-V1-1 and NP-DOCS-V12-1 under SIGNOFF I102: the Data sources step gets
+  the wizard's transition state, so every row's **Make primary** is disabled on
+  `busyId !== null || transitionBusy` and `setPrimary` returns at once while the wizard changes
+  step, completes setup or closes; every way the wizard finishes or closes runs inside a transition,
+  so with I100 a Make primary save and a finish or close no longer overlap in either order through
+  the Console's controls (`8bcd2451`, with a Console case that fails before; the entry chunk 21 B
+  larger, under 64 B, with its own ENTRY-LEDGER row; `INT.md` section 22.15). Both verifiers read
+  I102 as fixed. `docs/USAGE.md` gained a clause that the wizard's **Make primary** waits while the
+  wizard changes step, completes setup or closes, although this line said the three pages need no
+  change; `docs/sources/index.md` and `docs/getting-started/first-run.md` needed none. The guard
+  reads the committed `transitionBusy` prop rather than the transition lock this line suggested, so
+  a click a script sends in the same task as the click that starts a transition still starts a save,
+  which no person can send (NP-SRC-P14-V1-2, in its own line below). The other items of this line
+  stay open in the next line.
+- ☐ **Source saves left after I102, for the orchestrator or an owner** (`INT.md` section 22.15): a
+  page reload or a session that ends while a Make primary saves drops the Console's state with the
+  wizard, and the server's revision check refuses a second save built on the old reading, so nothing
+  is written over, a residual SIGNOFF I97 records; a plugin receiver whose manifest lists no ingest
+  modes, stored with ingest mode pull, is still offered Make primary, and the server answers 200
+  with `is_primary` false and the list warns, a residual SIGNOFF I88 records; and, from the lines
+  above, the Enabled switch turned while a bulk action's save of that row is in flight (built on the
+  list's reading and refused if it lands second, as ruled), the record of the viewer's own saves
+  living only while the list is open, and the wizard's list read that lands after the Add flow's
   save.
+- ☐ **The setup wizard's Try again with an open Add a source draft** (`INT.md` section 22.15;
+  NP-SRC-P14-V1-1, low, the I102 source verifier's id, and NP-DOCS-V13-2, low, the I102
+  documentation verifier's, one path found twice; a ROADMAP line under SIGNOFF I93, since it is not
+  the Make primary path SIGNOFF I94 to I102 address, no public page says Try again asks
+  (`docs/USAGE.md` and `docs/TROUBLESHOOTING.md` B3 name Back, a progress-stage link or Close on a
+  setup re-run, and the first-run page moving to another setup stage or closing a re-run), the draft
+  was never saved, a removal or save in flight still lands and the revision check refuses a stale
+  save, so nothing stored is written over, it needs a failed completion first, and it touches no
+  security): after one failed completion, the "Couldn't complete setup" notice's **Try again** is
+  shown on the Data sources step and stays enabled while the Add a source flow is open (`finish`
+  does not look at `sourceEditorOpen`, and `retryDisabled` is `leaveBusy`, which leaves the editor
+  out), so a click completes setup and closes the wizard with no "Discard this source draft?"
+  confirmation, which Back, a step link and Close ask, and the unsaved draft is dropped; the step's
+  **Edit**, **Remove** and **Add source** also stay on while Try again's completion runs, so a
+  removal or the flow's own save can still be in flight when the wizard closes, and a removal's
+  failure notice goes with it. On the next pass of the wizard: send `finish` through the same
+  discard confirmation while the source editor is open on the Data sources step, or disable Try
+  again then, and disable the step's Edit, Remove and Add source while a transition runs, with a
+  Console case for each (a failed completion, an open Add flow, then Try again either asks or sends
+  nothing).
+- ☐ **The setup wizard's Make primary guard and a click sent in the same task** (`INT.md` section
+  22.15; NP-SRC-P14-V1-2, nit, the I102 source verifier's id, a ROADMAP line under SIGNOFF I93,
+  since no person can reach it: a person cannot send two clicks to different buttons in one task, so
+  it is a limit of the guard, not a wrong built-in behaviour, and it makes no public page or record
+  untrue and touches no security): the guard SIGNOFF I102 added reads the committed `transitionBusy`
+  prop, not the wizard's `transitionLockRef`, which the line for the source saves left after I100
+  suggested, so a **Make primary** click dispatched in the same task as the click that starts a
+  transition still starts a save, and the wizard can close with that save in flight (in the
+  verifier's browser run a script clicked Try again and then Make primary in one task with the
+  completion held: one save was sent, the wizard closed with it still held, and it later answered
+  200); the I100 check of `primaryBusyId` in `finish` has the same window in the other order. A
+  click, Enter or Space sent as separate input sent no save, since React applies the update before
+  the next input event. On the next pass of the wizard: pass the transition lock, or a getter for
+  it, to the Data sources step and check it in `setPrimary`, and have `finish` read a ref that
+  mirrors `primaryBusyId`.
 - ☐ **The setup wizard's Make primary toast over the footer button** (`INT.md` section 22.11;
   NP-SRC-P12-V1-2, nit, a ROADMAP line under SIGNOFF I93, since it blocks nothing, the lower edge of
   the button stays clickable and moving the pointer clears the toast, and the toast sits where it
@@ -1605,7 +1663,7 @@ Quality lanes and open test items:
   lines), and the `INT.md` figure is not reproduced: that pattern gives 580 before section 22.9, at
   `e9eb55aa` and at the head, and `^\s*[-*] ` gives 577. On the next pass: name the method once and
   give `INT.md` the figure it yields, or say only that each file's count was equal before and after.
-- ☐ **The DONE text of the ticked line for the source saves left after I94** (`INT.md` section
+- ☑ **The DONE text of the ticked line for the source saves left after I94** (`INT.md` section
   22.12; NP-REC-I99-1, nit, a ROADMAP line under SIGNOFF I93, since it is record wording, not a
   false record: read whole, the line names the exception two sentences later and points to
   NP-SRC-P12-V1-1, open in the next line, and it is not a public page): its DONE text for
@@ -1630,7 +1688,17 @@ Quality lanes and open test items:
   during a save and names NP-SRC-P13-V1-1, so no reader is misled about the product). On the same
   next pass of section M: say that NP-SRC-P12-V1-1 was settled by I100 and point to the line for the
   source saves left after I100 (NP-SRC-P13-V1-1), put the "still finishes" reason in the past tense
-  or drop it, and keep the scoped clause this line proposes.
+  or drop it, and keep the scoped clause this line proposes. DONE under SIGNOFF I103: with SIGNOFF
+  I102 (`8bcd2451`; `INT.md` section 22.15) the ticked line's clause is true on every path a person
+  can take in the Console: a Make primary started first holds every way the wizard finishes or
+  closes (I100), and a finish or close started first holds every row's Make primary (I102), so
+  neither closing nor finishing the wizard drops the flag; what is left is a page reload or a
+  session that ends, SIGNOFF I97's residual, which is neither closing nor finishing (the I102
+  documentation verifier's reading), and a click a script sends in the same task as the click that
+  starts a transition, which no person can send (NP-SRC-P14-V1-2, in its own line). The clause
+  therefore needs no scoping. NP-REC-I101-1 is settled with it: NP-SRC-P12-V1-1 was settled by I100
+  and NP-SRC-P13-V1-1 by I102, so this line's header ("open in the next line") and its present-tense
+  "still finishes" describe the state before those rulings and are left as written.
 - ☐ **The breadcrumb warning count in the checks of `INT.md` section 22.11** (`INT.md` section
   22.12; NP-REC-I99-2, nit, a ROADMAP line under SIGNOFF I93, since it is a self-check figure
   attributed to a verifier's report and says nothing about the product or a public page): its
@@ -1655,6 +1723,17 @@ Quality lanes and open test items:
   to, so the lines starting "is on every step" and "else, and" are gone and the new text is
   indented; the other four lines and the run-on clause are as they were, so the line stays open for
   them.
+- ☐ **The record and docs set in the orchestrator's Journal entry of 23:15Z on 2026-12-27**
+  (`INT.md` section 22.15; NP-DOCS-V13-1, nit, the I102 documentation verifier's id, a ROADMAP line
+  under SIGNOFF I93, since it is a self-check figure in an append-only record, false about a test
+  run and not about the product or a public page, and it touches no security): the entry
+  (`386ffa87`) gives "The record and docs backend set (38 files) gives 1,212 passed and 7 skipped",
+  but the 38 files that match the set's name pattern collect 952 tests; the 1,212 passed and 7
+  skipped come from those 38 and the four files named beside them (`test_app_knowledge.py`,
+  `test_shipped_content_portable.py`, `test_round21_int_seams.py` and
+  `test_round21_primary_manifest_rule.py`), 42 files and 1,219 tests, as the subsections of `INT.md`
+  section 22 give the set. The Journal is append-only, so the entry stays as written; later records
+  name the set by its files, as `INT.md` section 22.15 does.
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
