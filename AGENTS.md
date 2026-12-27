@@ -1955,16 +1955,16 @@ drift (293 paths); `docs:check`, `check_version`, `check_ci_contract` (3 workflo
 Dockerfiles), `check_docs` (84 pages) and `build_app_knowledge --check` (877 chunks) pass.
 
 **Round 21 baseline (2026-12-27, the gates on `claude/round21` at `028a6dd2`, after the merges of
-rulings I79 to I84 (the Sources list holding the rows each action saves and offering Make primary
-only where the server keeps it, the state store pages naming the cases that run in memory, the
-read-claim guard's narrowed denials and written limits, three pages counting the 38 enrichment
-providers, the usage guide's router count and the `SECURITY.md` diagram) and the regenerated
-knowledge corpus; `docs/research/2026-12-round21/INT.md` section 21):** backend **19,118 pytest**
-collected: 19,076 passed, 42 skipped, 0 failed and 0 errors with the sandbox's proxy and AWS
-variables unset as CI runs, in 2,746 s, with no test reaching the 900 s faulthandler bound, and once
-more in CI order (`python -m pytest -q` with the repository's `addopts` and the session heap freeze
-of ruling I69) with the same counts in 2,776 s. Ruff fatal clean with 0.16.9 and with the CI pin
-0.12.5. webui **13,073 Vitest** specs passed, 1 skipped / 1,090 files, in three `npm run
+rulings I79 to I84 (the Sources list holding the rows each action saves and no longer offering Make
+primary on a receiver whose connector lists its ingest modes, the state store pages naming the cases
+that run in memory, the read-claim guard's narrowed denials and written limits, three pages counting
+the 38 enrichment providers, the usage guide's router count and the `SECURITY.md` diagram) and the
+regenerated knowledge corpus; `docs/research/2026-12-round21/INT.md` section 21):** backend **19,118
+pytest** collected: 19,076 passed, 42 skipped, 0 failed and 0 errors with the sandbox's proxy and
+AWS variables unset as CI runs, in 2,746 s, with no test reaching the 900 s faulthandler bound, and
+once more in CI order (`python -m pytest -q` with the repository's `addopts` and the session heap
+freeze of ruling I69) with the same counts in 2,776 s. Ruff fatal clean with 0.16.9 and with the CI
+pin 0.12.5. webui **13,073 Vitest** specs passed, 1 skipped / 1,090 files, in three `npm run
 test:strict` runs in a row with the stamped build in place, each with exit 0, 0 bytes of stderr and
 no captured console output; full docs+app build clean, stamped as CI builds it (3,908 modules, 286
 chunks, no warnings); entry chunk **310,547 B**, 0 B from `40ec7e2e` (I80's `canBePrimary` change is
@@ -2695,7 +2695,7 @@ a retelling — do not re-derive round detail from here.
   source it replaces, a bulk action waits right before each save, and every list save is built on
   the viewer's own earlier saves), a row's switch and Make primary held while any action of that
   row is saving and on the primary source a Make primary replaces until its save lands, and Make
-  primary offered only where the server keeps it (I79, I80),
+  primary no longer offered on a receiver whose connector lists its ingest modes (I79, I80),
   and a tuning change to a feed's severity floor, its rollback and a settings change give the
   source a new revision (I63, I64), with the wizard's Add flow taking `demoted` too (I65).
   **The interface** (UIL, UIG1, UIG2): one loading language (L1 to L12: a page draws its own
