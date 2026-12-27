@@ -2862,6 +2862,12 @@ ROADMAP line. It is a reading of sentences, not a parser, and on this head it st
   but like syslog it cannot be read yet."), one with no denial word it knows ("Neither Splunk nor
   OpenSearch is read."), and one whose read verb belongs to something else beside a not-yet name
   (the USAGE sentence with "C3 reads"); these fail loudly and never let a claim pass;
+* flags a true sentence whose denial follows an abbreviation, because the full stop of e.g.,
+  i.e. or etc. ends a clause since ruling I82 made a sentence end one ("OpenSearch (e.g. version
+  2) is never read." is flagged; ruling I91, NP-DOCS-V8-1);
+* clears a claim beside a denial about something else in a clause that itself names the
+  connector, as the guard before ruling I82 did too ("OpenSearch is polled, and OpenSearch keys
+  are never read back." passes; ruling I91, NP-DOCS-V8-1);
 * names OpenSearch and the Wazuh indexer only by those words (Wazuh only beside "indexer",
   "pull" or another pull connector) and their backticked ids, so a page that calls them by
   another name is not read.
@@ -3058,3 +3064,12 @@ the limits names the three shapes ruling I82 let through; the new limits test fa
 record and passes now. NP-DOCS-V7-2 is left for the integrator: section 3.1 of `DEPLOY.md` still
 says "17 providers" and names three keyless providers on by default, against the registry's 38 with
 six, and `DEPLOY.md` is outside this track's named pages, so it was not edited here.
+
+**Third round (rulings I90 and I91).** The track's second verifier filed NP-DOCS-V8-1: the list of
+the guard's limits above left out two shapes. Ruling I91 adds them as the two bullets before the
+last, each with its probe, and `_GUARD_LIMITS` holds both (the abbreviation probe as flagged, the
+named-clause probe as passing); the guard does not change, since I82 was its last widening. Ruling
+I90 settles NP-DOCS-V7-2: the enrichment bullet of `DEPLOY.md` section 3.1 now gives the registry's
+38 providers, names the six keyless ones on by default and the four off, keeps its abuse.ch
+sentence and key list (now "among them"), and points to `docs/ENVIRONMENT.md` section 2.7 for every
+key. The registry guard reads it, and the bullet as it was fails the guard.

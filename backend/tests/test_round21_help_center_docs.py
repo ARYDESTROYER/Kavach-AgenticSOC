@@ -1085,6 +1085,10 @@ _GUARD_LIMITS = (
     ("OpenSearch is queried, and neither is read by the router.", "miss"),
     ("OpenSearch is polled, and the Console reads no data from it.", "miss"),
     ("OpenSearch is browsed in Logs, and it isn't read twice.", "miss"),
+    # Ruling I91 (NP-DOCS-V8-1): a clause break at an abbreviation, new since I82, and a denial
+    # about something else in a clause that itself names the connector.
+    ("OpenSearch (e.g. version 2) is never read.", "flags"),
+    ("OpenSearch is polled, and OpenSearch keys are never read back.", "miss"),
 )
 
 
@@ -1666,6 +1670,21 @@ def test_the_compatibility_page_counts_the_built_in_enrichment_providers() -> No
         assert on_list and off_list, text
         assert _names_providers(on_list.group(1), _KEYLESS_ON_NAMES) == [], on_list.group(1)
         assert _names_providers(off_list.group(1), _KEYLESS_OFF_NAMES) == [], off_list.group(1)
+
+    # Ruling I90 (NP-DOCS-V7-2): the enrichment bullet of DEPLOY.md section 3.1 said 17 providers
+    # and named three keyless ones on by default; it gives the registry's count and names the
+    # keyless ones on and off by default, and keeps its pointer to ENVIRONMENT section 2.7.
+    deploy_text = (ROOT / "DEPLOY.md").read_text(encoding="utf-8")
+    start = deploy_text.index("- **More enrichment providers")
+    deploy = _flat(deploy_text[start:deploy_text.index("\n- ", start)])
+    assert stale.findall(deploy) and set(stale.findall(deploy)) == {str(count)}, deploy
+    assert f"{count} registered providers behind an `EnrichmentProvider` SPI" in deploy
+    assert "See `docs/ENVIRONMENT.md` §2.7 for every key" in deploy
+    on_list = re.search(rf"The {six} keyless ones on by default \(([^)]*)\)", deploy)
+    off_list = re.search(rf"the other {four} keyless ones \(([^)]*)\) are off", deploy)
+    assert on_list and off_list, deploy
+    assert _names_providers(on_list.group(1), _KEYLESS_ON_NAMES) == [], on_list.group(1)
+    assert _names_providers(off_list.group(1), _KEYLESS_OFF_NAMES) == [], off_list.group(1)
 
 
 # --------------------------------------------------------------------------- #
