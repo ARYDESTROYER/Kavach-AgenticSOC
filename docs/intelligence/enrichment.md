@@ -19,12 +19,20 @@ never its value).
 
 ## Built-in providers
 
-v0.1 registers 19 provider adapters:
+Agentic SOC registers 38 provider adapters:
 
-`AbuseIPDB`, `BinaryEdge`, `Censys`, `GreyNoise`, `HIBP`, `IPInfo`,
-`MalwareBazaar`, `OTX`, `Project Honeypot`, `Pulsedive`, `RDAP`, `Shodan`,
-`Shodan InternetDB`, `Spur`, `ThreatFox`, `URLhaus`, `URLScan`, `VirusTotal`, and
-`IBM X-Force`.
+`AbuseIPDB`, `APIVoid`, `BinaryEdge`, `Censys`, `CIRCL hashlookup`, `Criminal IP`,
+`CrowdSec`, `crt.sh`, `EmailRep`, `Google Safe Browsing`, `GreyNoise`, `HIBP`,
+`Hybrid Analysis`, `IBM X-Force`, `ipdata`, `IPinfo`, `IPQualityScore`, `Maltiverse`,
+`MalwareBazaar`, `MetaDefender`, `Netlas`, `Onionoo`, `OTX`, `Project Honeypot`,
+`Pulsedive`, `RDAP`, `Robtex`, `SANS ISC DShield`, `SecurityTrails`, `Shodan`,
+`Shodan InternetDB`, `Spamhaus`, `Spur`, `Team Cymru MHR`, `ThreatFox`, `URLhaus`,
+`urlscan.io`, and `VirusTotal`.
+
+Six of them are keyless and on by default: `Shodan InternetDB`, `IPinfo`, `RDAP`,
+`CIRCL hashlookup`, `SANS ISC DShield` and `Onionoo`. Four more are keyless and off until
+you turn them on: `Spamhaus`, `Team Cymru MHR`, `Robtex` and `crt.sh`. Every other
+provider needs its own key.
 
 The provider catalog is authoritative for each adapter's supported indicator types,
 credential fields, and configured state. Key-gated providers run only when both

@@ -475,11 +475,13 @@ later activity).
 **Symptom.** Thin enrichment, weak RAG, or the deterministic standup fallback.
 
 **Likely cause (by design these degrade gracefully).**
-- **Enrichment** (19 registered providers behind the `EnrichmentProvider` SPI;
+- **Enrichment** (38 registered providers behind the `EnrichmentProvider` SPI;
   e.g. AbuseIPDB/VirusTotal are two of the keyed ones): without a given provider's
-  key, that provider's context is unavailable, but the keyless ones (Shodan
-  InternetDB, IPinfo Lite, RDAP) still run, and GeoIP already in the source is still
-  read. The abuse.ch trio (URLhaus, ThreatFox, MalwareBazaar) is on by default but
+  key, that provider's context is unavailable, but the six keyless ones on by default
+  (Shodan InternetDB, IPinfo Lite, RDAP, CIRCL hashlookup, SANS ISC DShield and
+  Onionoo) still run, and GeoIP already in the source is still read. The other four
+  keyless ones (Spamhaus, Team Cymru MHR, Robtex and crt.sh) are off until you turn them
+  on. The abuse.ch trio (URLhaus, ThreatFox, MalwareBazaar) is on by default but
   needs the free abuse.ch Auth-Key (`ABUSECH_AUTH_KEY`): without it the three show
   **Needs key** in **Settings → Integrations → Enrichment** and send nothing.
 - **abuse.ch lookups read `no_answer`** (the `query_status` in the details under the
@@ -495,7 +497,7 @@ later activity).
 
 **Fix.** Add the relevant provider keys you need (e.g. `ABUSEIPDB_API_KEY`,
 `VIRUSTOTAL_API_KEY`, `ABUSECH_AUTH_KEY`, `EMBEDDING_API_KEY` / `OPENAI_API_KEY`; see
-`docs/ENVIRONMENT.md` §2.7 for the full 19-provider list, and the Help Center's
+`docs/ENVIRONMENT.md` §2.7 for the full list of the 38 providers, and the Help Center's
 **Where to find other keys** for where to create each one), or accept
 degraded-but-working behaviour. A key saved in the Console lasts until the backend
 restarts; put it in `.env` as well (the `TLSOC_` name the guide gives). While a key

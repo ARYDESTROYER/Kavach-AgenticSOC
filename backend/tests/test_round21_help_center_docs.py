@@ -1463,6 +1463,34 @@ _KEYLESS_ON_NAMES = {
     "circl_hashlookup": "CIRCL hashlookup", "dshield": "SANS ISC DShield", "onionoo": "Onionoo",
 }
 _KEYLESS_ON_COUNT_WORD = "six"
+#: The keyless providers off by default, as the pages that list them name them (ruling I83).
+_KEYLESS_OFF_NAMES = {"spamhaus": "Spamhaus", "cymru_mhr": "Team Cymru MHR", "robtex": "Robtex", "crt_sh": "crt.sh"}
+#: The name each page that lists the providers gives each registered provider class (ruling I83).
+_PROVIDER_WORDS = {
+    "abuseipdb": "AbuseIPDB", "virustotal": "VirusTotal", "greynoise": "GreyNoise",
+    "shodan_internetdb": "Shodan InternetDB", "shodan": "Shodan", "censys": "Censys",
+    "binaryedge": "BinaryEdge", "ipinfo": "IPinfo", "otx": "OTX", "pulsedive": "Pulsedive",
+    "spur": "Spur", "xforce": "IBM X-Force", "urlhaus": "URLhaus", "threatfox": "ThreatFox",
+    "malwarebazaar": "MalwareBazaar", "rdap": "RDAP", "urlscan": "urlscan.io", "hibp": "HIBP",
+    "projecthoneypot": "Project Honeypot", "circl_hashlookup": "CIRCL hashlookup",
+    "dshield": "SANS ISC DShield", "onionoo": "Onionoo", "spamhaus": "Spamhaus",
+    "cymru_mhr": "Team Cymru MHR", "robtex": "Robtex", "crt_sh": "crt.sh", "crowdsec": "CrowdSec",
+    "google_safebrowsing": "Google Safe Browsing", "ipqualityscore": "IPQualityScore",
+    "ipdata": "ipdata", "apivoid": "APIVoid", "maltiverse": "Maltiverse",
+    "securitytrails": "SecurityTrails", "criminalip": "Criminal IP", "netlas": "Netlas",
+    "hybrid_analysis": "Hybrid Analysis", "metadefender": "MetaDefender", "emailrep": "EmailRep",
+}
+
+
+def _names_providers(text: str, names: dict[str, str]) -> list[str]:
+    """The providers of ``names`` that ``text`` does not name: each as a whole name, "Shodan" never
+    the start of "Shodan InternetDB"."""
+    missing = []
+    for provider, word in names.items():
+        tail = r"(?! InternetDB)" if word == "Shodan" else ""
+        if not re.search(rf"(?<![\w.]){re.escape(word)}(?![\w]){tail}", text):
+            missing.append(provider)
+    return missing
 
 
 def test_the_compatibility_page_counts_the_built_in_enrichment_providers() -> None:
@@ -1472,7 +1500,11 @@ def test_the_compatibility_page_counts_the_built_in_enrichment_providers() -> No
     holds ``SECURITY.md`` to the same count: its trust boundary diagram said "Enrich: 19
     providers" and its egress paragraph "19 registered providers", and the diagram's boxes keep
     their width. The six keyless providers on by default that the paragraph names are the
-    registry's."""
+    registry's. Ruling I83 (NP-DOCS-V6-4) holds three more pages to the registry: the
+    Enrichment bullet of ``docs/TROUBLESHOOTING.md`` and its pointer, the Enrichment row of the
+    root ``COMPATIBILITY.md`` and the Help Center's ``intelligence/enrichment.md``, which said
+    19 providers; the two that list the providers name every one, and all three name the six
+    keyless providers on by default and the four off."""
     from app.enrichment.providers import BUILTIN_PROVIDERS
     from app.enrichment.registry import get_provider_registry
 
@@ -1499,3 +1531,43 @@ def test_the_compatibility_page_counts_the_built_in_enrichment_providers() -> No
     assert f"{_KEYLESS_ON_COUNT_WORD} **keyless** ones (" in egress
     for name in _KEYLESS_ON_NAMES.values():
         assert name in named, name
+
+    # Ruling I83 (NP-DOCS-V6-4): the troubleshooting page, the root compatibility guide and the
+    # Help Center's enrichment page said 19 providers (and three keyless ones); each gives the
+    # registry's count, and the two that list the providers name every one, with the keyless
+    # ones on and off by default.
+    assert set(_PROVIDER_WORDS) == {cls.name for cls in BUILTIN_PROVIDERS}, "a provider no page names"
+    keyless_off = {cls.name for cls in BUILTIN_PROVIDERS if cls.manifest().keyless and not cls.manifest().default_enabled}
+    assert keyless_off == set(_KEYLESS_OFF_NAMES), keyless_off
+    files = {cls.__module__ for cls in BUILTIN_PROVIDERS}
+    stale = re.compile(r"\b(\d+)(?: registered providers|-provider\b| provider adapters| providers\b)")
+    troubleshooting = _flat(_section((DOCS / "TROUBLESHOOTING.md").read_text(encoding="utf-8"),
+                                     "## J. Enrichment / RAG / Standup \"degraded\""))
+    root_compatibility = next(
+        line for line in (ROOT / "COMPATIBILITY.md").read_text(encoding="utf-8").splitlines()
+        if line.startswith("| Enrichment |")
+    )
+    help_center = _flat(_section(_page("intelligence/enrichment.md"), "## Built-in providers"))
+    for text in (troubleshooting, root_compatibility, help_center):
+        assert stale.findall(text) and set(stale.findall(text)) == {str(count)}, text
+    assert f"{count} registered providers behind the `EnrichmentProvider` SPI" in troubleshooting
+    assert f"for the full list of the {count} providers" in troubleshooting
+    assert f"**{count} registered providers** across {len(files)} files" in root_compatibility
+    assert "\u2014" not in root_compatibility and "\u2013" not in root_compatibility, root_compatibility
+    assert f"Agentic SOC registers {count} provider adapters:" in help_center
+    for text in (root_compatibility, help_center):
+        assert _names_providers(text, _PROVIDER_WORDS) == [], text
+    six, four = _KEYLESS_ON_COUNT_WORD, _COUNT_WORDS[len(_KEYLESS_OFF_NAMES)]
+    keyless_lists = (
+        (troubleshooting, rf"the {six} keyless ones on by default \(([^)]*)\)",
+         rf"The other {four} keyless ones \(([^)]*)\) are off"),
+        (root_compatibility, rf"{six} keyless ones default ON \(([^)]*)\)",
+         rf"{four} keyless ones default off \(([^)]*)\)"),
+        (help_center, rf"{six.capitalize()} of them are keyless and on by default: (.*?)\. ",
+         rf"{four.capitalize()} more are keyless and off until you turn them on: (.*?)\. "),
+    )
+    for text, on_pattern, off_pattern in keyless_lists:
+        on_list, off_list = re.search(on_pattern, text), re.search(off_pattern, text)
+        assert on_list and off_list, text
+        assert _names_providers(on_list.group(1), _KEYLESS_ON_NAMES) == [], on_list.group(1)
+        assert _names_providers(off_list.group(1), _KEYLESS_OFF_NAMES) == [], off_list.group(1)
