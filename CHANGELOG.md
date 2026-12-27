@@ -194,12 +194,14 @@ joins the cases mapping extension on Elasticsearch.
   webhook, and the card shows a **Message format** choice; a channel saved before keeps the
   older message card until its format is changed (`payload_format`).
 
-- **Connector setup text** (Round 21, KGD, SRC). Field help is a line under the field with
-  **Learn more** and **Show an example**, never a popover; setup steps are plain numbered steps;
-  the Elasticsearch key request is one request named `agentic-soc-read` that names the source's
-  own index patterns; OpenSearch and Wazuh say on the form and in the catalogue that this
-  backend cannot read them yet; the source page header and its About panel follow the panel
-  grammar, and chart times name their zone once.
+- **Connector setup text** (Round 21, KGD, SRC, integration ruling I77). Field help is a line
+  under the field with **Learn more** and **Show an example**, never a popover; setup steps are
+  plain numbered steps; the Elasticsearch key request is one request named `agentic-soc-read`
+  that names the source's own index patterns; OpenSearch and Wazuh say on the form and in the
+  catalogue that this backend cannot read them yet, and their connector descriptions (in Browse
+  connectors and `GET /api/connectors`) and the OpenSearch index pattern help say so too, where
+  they described a read; the source page header and its About panel follow the panel grammar,
+  and chart times name their zone once.
 
 - **Pushed records without a readable time** (Round 21, SRC) take the time in the message, the
   queue's time or the time they arrive, in that order; syslog **Message format** offers CEF,
@@ -233,7 +235,7 @@ joins the cases mapping extension on Elasticsearch.
   answers `422`, never `500`.
 
 - **The source page's saves** (Round 21, integration rulings I19, I20, I30, I31, I34, I41, I47 to
-  I50, I56, I63 to I65; Round 19 behaviour). Straight after a save the page reads the source the
+  I50, I56, I63 to I65, I72; Round 19 behaviour). Straight after a save the page reads the source the
   save returned, so **Unsaved changes**, the leave guard and the next save read it too, and the
   Sources list shows the saved source before its reload lands. A Configuration save sends the
   revision its draft started from, so a change someone else saved meanwhile is refused with the
@@ -260,7 +262,13 @@ joins the cases mapping extension on Elasticsearch.
   **Make primary** confirmed while the row's save is in flight waits for it and is built on what it
   saved, and every save from the list, a bulk action's among them, is built on the row as the
   viewer's own earlier saves left it, so neither the row's own save nor its Make primary is refused
-  as someone else's change. An applied threshold tuning change to a feed's severity floor, and its
+  as someone else's change. A **Make primary** also waits for a save in flight of the primary
+  source it replaces (that source's switch or a bulk action) and for another **Make primary**
+  still saving, and is built on what they saved, so neither save is refused; if such a save fails,
+  its own notice says so and the row is still made primary. A bulk action waits for the list's
+  saves in flight right before it saves each source, and for any that start while it waits, so a
+  **Make primary** confirmed on a row it is about to save is not refused either. An applied threshold
+  tuning change to a feed's severity floor, and its
   rollback, give the source a new revision, so a list or page save built on the reading from before
   is refused and no longer writes the old floor back. `PUT /api/settings` gives a new revision to
   each source whose content it changes and keeps the stored one of each source it leaves unchanged,
@@ -277,6 +285,12 @@ joins the cases mapping extension on Elasticsearch.
   which the images run, a live update stream (`GET /api/events`) cancelled on the same pass as a
   frame or a heartbeat now ends, where its subscriber could go on sending heartbeats; frames,
   their ids and heartbeats are unchanged.
+
+- **Memory after Demo Mode** (Round 21, integration ruling I73). Turning Demo Mode off or
+  resetting it lets the Demo's key-value store go: the registries behind the chat feedback, chat
+  suggestion, hunt and source test stores no longer keep every key-value store they have served,
+  the Demo's among them, in memory for as long as the backend runs, where each Demo start left one
+  more. A Demo task still running when Demo Mode is turned off can hold the store for a moment.
 
 - **Push normalisation in one pass** (Round 21, integration ruling I2). Each pushed record
   becomes its event in one pass, so a large webhook, HEC or object store payload no longer holds
