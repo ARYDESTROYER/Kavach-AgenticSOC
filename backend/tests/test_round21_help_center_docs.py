@@ -30,6 +30,10 @@ falls behind the code fails here rather than in front of an operator:
   fetch in its forms and supported outside backticks.
 * NP-DOCS-V2-3 (ruling I62): the README's admission gates say what event routing does by
   default, and its Console stage says both chats share one chat engine.
+* NP-DOCS-V4-1 and NP-DOCS-V4-2 (rulings I74 and I75): the troubleshooting, runbook and usage
+  pages say ``store_type`` names the state store wherever they read it, and that
+  ``GET /api/setup/status``'s ``es_connected`` answers true from the in-memory stand-in when no
+  Elasticsearch key is set.
 """
 
 from __future__ import annotations
@@ -1026,6 +1030,163 @@ async def test_the_health_pages_say_what_es_connected_and_store_type_report() ->
         assert f"`{stores['sqlite']}` with `sqlite`" in text, text
         assert "`InMemoryESClient`" in text and "not durable" in text, text
         assert "type(state.es)" not in text and "benign" not in text, text
+
+
+# --------------------------------------------------------------------------- #
+# NP-DOCS-V4-1 (ruling I74): every page says `store_type` names the state store
+# --------------------------------------------------------------------------- #
+#: The phrases of the sentences NP-DOCS-V4-1 found, each calling `store_type` the log-surface
+#: client or saying it never names the state backend.
+_STORE_TYPE_OLD = re.compile(
+    r"log-surface|never (?:reports|names) (?:your )?`?STATE_BACKEND|does not confirm Postgres"
+    r"|ES is unreachable, the backend falls back",
+    re.IGNORECASE,
+)
+
+
+def _how_to_confirm(section: str) -> str:
+    """The folded **How to confirm.** paragraph of a TROUBLESHOOTING section, with the block
+    quote right after it when there is one."""
+    paragraphs = re.split(r"\n\s*\n", section)
+    at = next(i for i, p in enumerate(paragraphs) if p.lstrip().startswith("**How to confirm.**"))
+    text = paragraphs[at]
+    if at + 1 < len(paragraphs) and paragraphs[at + 1].lstrip().startswith(">"):
+        text += "\n" + "\n".join(line.lstrip("> ") for line in paragraphs[at + 1].splitlines())
+    return _flat(text)
+
+
+def _usage_health_note() -> str:
+    """The comment block under ``curl -s localhost:8088/api/health`` in ``docs/USAGE.md`` section
+    32, folded."""
+    lines = USAGE.read_text(encoding="utf-8").splitlines()
+    start = lines.index("curl -s localhost:8088/api/health")
+    note: list[str] = []
+    for line in lines[start + 1:]:
+        if not line.startswith("#"):
+            break
+        note.append(line.lstrip("# "))
+    assert note, "the health example has no note"
+    return _flat(" ".join(note))
+
+
+@pytest.mark.asyncio
+async def test_every_health_page_says_store_type_names_the_state_store() -> None:
+    """``_state_store_probe`` answers ``PostgresStateStore`` or ``SQLiteStateStore`` on the SQL
+    backends and the Elasticsearch client's class otherwise: ``RealESClient`` with a key, or
+    ``InMemoryESClient`` when none is set, the case with no ``STATE_BACKEND`` at all, whose
+    default is ``elasticsearch``. ``docs/TROUBLESHOOTING.md`` (A1 and A3's **How to confirm**,
+    and section C's with its note) and the ``docs/USAGE.md`` health example say so. They said
+    ``store_type`` is the unrelated log-surface client that never names ``STATE_BACKEND`` and
+    does not confirm PostgreSQL, and section C's note said an unreachable cluster falls back to
+    the in-memory store, which only a missing key or a client that cannot be built does."""
+    from app.api.routes import _state_store_probe
+    from app.config import Secrets
+    from app.es.client import RealESClient
+    from app.es.fake import InMemoryESClient
+    from app.state import _build_es_client
+
+    stores = {}
+    for backend in ("postgres", "sqlite"):
+        _ready, stores[backend] = await _state_store_probe(
+            SimpleNamespace(secrets=SimpleNamespace(state_backend=backend), sql_engine=None)
+        )
+    assert Secrets.model_fields["state_backend"].default == "elasticsearch"
+    keyless = _build_es_client(Secrets(es_api_key=None, es_mgmt_api_key=None))
+    assert isinstance(keyless, InMemoryESClient)
+    elastic = SimpleNamespace(state_backend="elasticsearch")
+    assert await _state_store_probe(SimpleNamespace(secrets=elastic, es=keyless)) == (True, "InMemoryESClient")
+    keyed = RealESClient(Secrets(es_url="https://cluster.invalid:9200", es_mgmt_api_key="k"))
+    try:
+        async def unreachable() -> bool:
+            return False
+
+        keyed.ping_state = unreachable  # a cluster that cannot be reached keeps its own client
+        assert await _state_store_probe(SimpleNamespace(secrets=elastic, es=keyed)) == (False, "RealESClient")
+    finally:
+        await keyed.close()
+
+    page = (DOCS / "TROUBLESHOOTING.md").read_text(encoding="utf-8")
+    a1 = _how_to_confirm(_section(page, "### A1. Postgres unreachable / wrong `STATE_DB_URL`"))
+    a3 = _how_to_confirm(_section(page, "### A3. Chose the wrong `STATE_BACKEND`"))
+    es_c = _how_to_confirm(_section(page, "## C. Backend can't reach / own its Elasticsearch state (ES backend only)"))
+    usage = _usage_health_note()
+    for text in (a1, a3, es_c, usage):
+        assert not _STORE_TYPE_OLD.search(text), text
+    assert f'`"store_type":"{stores["postgres"]}"`: `store_type` names the state store' in a1
+    assert "says PostgreSQL passed the write probe" in a1
+    assert "`state_backend` is the `STATE_BACKEND` in force and `store_type` names its store" in a3
+    assert f"`{stores['postgres']}` for `postgres` and `{stores['sqlite']}` for `sqlite`" in a3
+    assert ("With `STATE_BACKEND` not set the backend is `elasticsearch`, and `store_type` reads "
+            "`RealESClient`, or `InMemoryESClient` when no Elasticsearch key is set") in a3
+    assert "`store_type:RealESClient`" in es_c
+    assert "the backend uses an **in-memory** store" in es_c and "reads `InMemoryESClient`" in es_c
+    assert "does not fall back: the backend keeps `RealESClient` and `es_connected` reads `false`" in es_c
+    assert f'"store_type" names the state store: "{stores["postgres"]}" with STATE_BACKEND=postgres' in usage
+    assert f'"{stores["sqlite"]}" with sqlite' in usage
+    assert ('with elasticsearch (the default when STATE_BACKEND is not set) the client class, '
+            '"RealESClient", or "InMemoryESClient" when no Elasticsearch key is set') in usage
+
+
+# --------------------------------------------------------------------------- #
+# NP-DOCS-V4-2 (ruling I75): setup status answers true from the in-memory stand-in
+# --------------------------------------------------------------------------- #
+#: The clause ruling I75 adds wherever a page names `GET /api/setup/status`'s `es_connected`.
+_KEYLESS_CLAUSE = "With no Elasticsearch key it answers `true` from the in-memory stand-in"
+
+
+def _usage_setup_status_note() -> str:
+    """The comment above ``curl -s localhost:8088/api/setup/status`` in ``docs/USAGE.md``
+    section 32, folded."""
+    lines = USAGE.read_text(encoding="utf-8").splitlines()
+    end = lines.index("curl -s localhost:8088/api/setup/status")
+    note: list[str] = []
+    for line in reversed(lines[:end]):
+        if not line.startswith("#"):
+            break
+        note.insert(0, line.lstrip("# "))
+    return _flat(" ".join(note))
+
+
+@pytest.mark.asyncio
+async def test_the_health_pages_say_setup_status_reads_true_without_a_key() -> None:
+    """With no Elasticsearch key the backend builds the in-memory stand-in
+    (``state._build_es_client``), whose ping always answers, so ``GET /api/setup/status``
+    reads ``es_connected`` ``true`` while ``es_connection_role`` and ``es_required_for_state``
+    say what that connection is for. The ``docs/RUNBOOK.md`` row, the
+    ``docs/TROUBLESHOOTING.md`` note and the ``docs/USAGE.md`` example say so and point to those
+    two fields and to Test connection; they said only that the field pings the deployment's own
+    Elasticsearch connection (NP-DOCS-V4-2)."""
+    from app.api.routes import setup_status
+    from app.config import Secrets
+    from app.es.fake import InMemoryESClient
+    from app.state import AppState
+
+    state = AppState.create(
+        secrets=Secrets(state_backend="sqlite", state_db_url="sqlite+aiosqlite:///:memory:",
+                        es_api_key=None, es_mgmt_api_key=None),
+    )
+    await state.startup(start_poller=False)
+    try:
+        assert isinstance(state.es, InMemoryESClient)
+        status = await setup_status(state)
+    finally:
+        await state.shutdown()
+    assert status["es_connected"] is True
+    assert status["es_connection_role"] == "log_source_only"
+    assert status["es_required_for_state"] is False
+
+    runbook = (DOCS / "RUNBOOK.md").read_text(encoding="utf-8").splitlines()
+    connected = next(line for line in runbook if line.startswith("| `es_connected` |"))
+    note = _quoted_note((DOCS / "TROUBLESHOOTING.md").read_text(encoding="utf-8"), "`store_type`")
+    for text in (connected, note):
+        assert _KEYLESS_CLAUSE in text, text
+        assert ("read `es_connection_role` and `es_required_for_state` on the same response for "
+                "what that connection is for") in text, text
+        assert "use **Test connection**" in text and "for a real check of a log source" in text, text
+    usage = _usage_setup_status_note()
+    assert "with no Elasticsearch key it answers true from the in-memory stand-in" in usage, usage
+    assert '"es_connection_role" and "es_required_for_state"' in usage, usage
+    assert "use Test connection for a real check of a log source" in usage, usage
 
 
 # --------------------------------------------------------------------------- #

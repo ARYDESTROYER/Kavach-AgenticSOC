@@ -3305,12 +3305,16 @@ the same paths work under the SPA origin (e.g. `http://localhost:8080/api/...`).
 # Health
 curl -s localhost:8088/api/health
 # -> {"status":"ok","version":"0.2.2","es_connected":true,"store_type":"...","setup_complete":true}
-# NOTE: "store_type" is the log-surface ES CLIENT CLASS ("RealESClient" /
-# "InMemoryESClient") — it never reports your STATE_BACKEND (elasticsearch /
-# postgres / sqlite). "InMemoryESClient" with no pull source wired is expected,
-# not a database outage (see docs/TROUBLESHOOTING.md).
+# NOTE: "store_type" names the state store: "PostgresStateStore" with STATE_BACKEND=postgres,
+# "SQLiteStateStore" with sqlite, and with elasticsearch (the default when STATE_BACKEND is
+# not set) the client class, "RealESClient", or "InMemoryESClient" when no Elasticsearch key
+# is set, so nothing is durable. "es_connected" is an alias of "state_store_connected", the
+# state store's write probe, not a log source (see docs/TROUBLESHOOTING.md).
 
-# Setup status (configured booleans, entity mapping, es_connected)
+# Setup status (configured booleans, entity mapping, es_connected). Its "es_connected" pings
+# the deployment's own Elasticsearch connection; with no Elasticsearch key it answers true
+# from the in-memory stand-in, so read "es_connection_role" and "es_required_for_state" too,
+# and use Test connection for a real check of a log source.
 curl -s localhost:8088/api/setup/status
 ```
 
