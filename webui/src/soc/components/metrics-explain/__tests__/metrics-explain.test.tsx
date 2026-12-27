@@ -12,6 +12,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { DASH } from '@/lib/format';
+import { layerReady } from '@/test/radix-layer';
 import type { MetricExplainResponse } from '@/lib/types-metrics-explain';
 import type { StatBlock } from '@/soc/pages/Metrics.posture.api';
 
@@ -288,7 +289,9 @@ describe('TimingExplain', () => {
     expect(explainMock).toHaveBeenCalledWith('mttr', 24, expect.any(AbortSignal));
     await waitFor(() => expect(within(panel).getByTestId('explain-steps')).toHaveTextContent('9 + 0.5 x (31 - 9)'));
     await user.click(within(panel).getByRole('button', { name: 'Show all 4' }));
-    const sheet = await screen.findByTestId('metric-samples-sheet');
+    // I57: the sheet can first draw outside act, so the click inside it below waits until it is
+    // the top layer.
+    const sheet = await layerReady(await screen.findByTestId('metric-samples-sheet'));
     const rows = within(sheet).getAllByTestId('metric-sample-row');
     expect(rows).toHaveLength(4);
     expect(rows.filter((r) => r.hasAttribute('data-median'))).toHaveLength(2);

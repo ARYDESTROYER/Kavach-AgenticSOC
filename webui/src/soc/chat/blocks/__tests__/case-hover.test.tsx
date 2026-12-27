@@ -3,8 +3,9 @@
  *
  * Wrapping a case link in `CaseHoverCard` remounts the link. The kit therefore holds the
  * swap back while focus is inside the case-bearing block and arms it the moment focus
- * leaves. Kept in its own file: the loaded preview is cached per module, and the first
- * test here must see it unloaded.
+ * leaves. Kept in its own file: the loaded preview is cached per module, and the case here
+ * must see it unloaded. A later block once it is loaded is `case-hover.loaded.test.tsx`
+ * (I57: as the second case here it relied on this one running first).
  */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -41,10 +42,5 @@ describe('case hover preview arming', () => {
     // Focus leaves the block: now the preview arms (the trigger gains Radix state).
     act(() => link.blur());
     await waitFor(() => expect(screen.getByRole('link', { name: TITLE })).toHaveAttribute('data-state', 'closed'));
-  });
-
-  it('arms a later block at once, without any swap, once the preview is loaded', () => {
-    render(<AnswerBlocks blocks={[galleryBlock('open-cases')]} messageId="m2" />);
-    expect(screen.getByRole('link', { name: TITLE })).toHaveAttribute('data-state', 'closed');
   });
 });

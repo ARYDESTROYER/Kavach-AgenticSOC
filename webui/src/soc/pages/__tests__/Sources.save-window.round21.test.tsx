@@ -239,7 +239,9 @@ describe('the Sources route inside the save window (I31)', () => {
     const reads = heldReads();
     renderRoute();
     expect(await screen.findByRole('table', { name: 'Sources' })).toBeInTheDocument();
-    // A Refresh started before the save, still waiting.
+    // A Refresh started before the save, still waiting. I57: the table draws while the first
+    // read is in flight and Refresh is disabled until it lands, so the press waits for that.
+    await waitFor(() => expect(screen.getByRole('button', { name: /Refresh/ })).toBeEnabled());
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Refresh/ }));
     });

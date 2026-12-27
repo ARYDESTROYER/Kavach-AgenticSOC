@@ -6,7 +6,7 @@
  * trial ends.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const { settingsMock, putMock, demo } = vi.hoisted(() => ({
   settingsMock: vi.fn(),
@@ -87,6 +87,20 @@ function tree() {
   );
 }
 
+/**
+ * I58: renders the page and lets it settle inside act: the settings read, the Runbooks section
+ * and the lazy rows of How a runbook is chosen all resolve before act returns, so the first read
+ * of the rows waits for the state it reads rather than for a one second timer, however slow the
+ * page's first render is.
+ */
+async function renderSettled() {
+  let view: ReturnType<typeof render> | undefined;
+  await act(async () => {
+    view = render(tree());
+  });
+  return view as ReturnType<typeof render>;
+}
+
 beforeEach(() => {
   window.location.hash = '#/settings?s=runbooks';
   demo.active = true;
@@ -110,8 +124,8 @@ beforeAll(async () => {
 
 describe('Settings after Demo Mode ends (RBS-A1)', () => {
   it('reads the settings again, and a save of another runbook setting sends no selection', async () => {
-    const { rerender } = render(tree());
-    await screen.findByRole('radiogroup', { name: 'How a runbook is chosen' });
+    const { rerender } = await renderSettled();
+    expect(screen.getByRole('radiogroup', { name: 'How a runbook is chosen' })).toBeInTheDocument();
     expect(settingsMock).toHaveBeenCalledTimes(1);
 
     // Demo Mode ends on this page; the read now answers the stored method.
@@ -131,8 +145,8 @@ describe('Settings after Demo Mode ends (RBS-A1)', () => {
   });
 
   it('a failed status read is not Demo Mode ending', async () => {
-    const { rerender } = render(tree());
-    await screen.findByRole('radiogroup', { name: 'How a runbook is chosen' });
+    const { rerender } = await renderSettled();
+    expect(screen.getByRole('radiogroup', { name: 'How a runbook is chosen' })).toBeInTheDocument();
     demo.active = false;
     demo.confirmed = false;
     rerender(tree());

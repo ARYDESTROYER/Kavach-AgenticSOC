@@ -471,13 +471,15 @@ describe('step inspector', () => {
     await user.click(screen.getByTestId('process-lead'));
     const inspect = screen.getByRole('button', { name: 'Inspect step 1: Searched logs' });
     await user.click(inspect);
-    const sheet = await screen.findByTestId('step-inspector');
+    // I57: the inspector is a lazy chunk that draws outside act when this case runs first; Escape
+    // and a click inside wait until it is the top layer.
+    const sheet = await layerReady(await screen.findByTestId('step-inspector'));
     expect(within(sheet).getByText('No result was stored for this lookup.')).toBeInTheDocument();
     expect(mocks.getStepObservation).not.toHaveBeenCalled();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(inspect).toHaveFocus());
     await user.click(inspect);
-    await user.click(within(await screen.findByTestId('step-inspector')).getByRole('button', { name: 'Retry step' }));
+    await user.click(within(await layerReady(await screen.findByTestId('step-inspector'))).getByRole('button', { name: 'Retry step' }));
     await waitFor(() =>
       expect(engine.send).toHaveBeenCalledWith(
         'Run step 1 (Searched logs) of your answer to “How many critical false positives this week?” again with the same inputs and update the answer.',
@@ -578,7 +580,9 @@ describe('step inspector', () => {
     for (const article of screen.getAllByRole('article')) {
       await user.click(within(article).getByTestId('process-lead'));
       await user.click(within(article).getByRole('button', { name: 'Inspect step 2: Counted cases' }));
-      const sheet = await screen.findByTestId('step-inspector');
+      // I57: the inspector is a lazy chunk that draws outside act when this case runs first; a
+      // click inside it waits until it is the top layer.
+      const sheet = await layerReady(await screen.findByTestId('step-inspector'));
       await user.click(within(sheet).getByRole('button', { name: 'Explain this step' }));
       await waitFor(() => expect(engine.send).toHaveBeenCalledTimes(asked.length + 1));
       asked.push(engine.send.mock.calls[asked.length][0] as string);
@@ -614,7 +618,9 @@ describe('step inspector', () => {
       const article = row.closest('article') as HTMLElement;
       await user.click(within(article).getByTestId('process-lead'));
       await user.click(within(article).getByRole('button', { name: 'Inspect step 2: Counted cases' }));
-      const sheet = await screen.findByTestId('step-inspector');
+      // I57: the inspector is a lazy chunk that draws outside act when this case runs first; a
+      // click inside it waits until it is the top layer.
+      const sheet = await layerReady(await screen.findByTestId('step-inspector'));
       await user.click(within(sheet).getByRole('button', { name: 'Explain this step' }));
       await waitFor(() => expect(engine.send).toHaveBeenCalledTimes(asked.length + 1));
       asked.push(engine.send.mock.calls[asked.length][0] as string);
@@ -937,7 +943,9 @@ describe('add to case', () => {
     const user = userEvent.setup();
     renderMessage({ item: assistantItem() });
     await openAddToCase(user);
-    const dialog = await screen.findByRole('dialog', { name: 'Add this answer to a case' });
+    // I57: Add to case is a lazy chunk that draws outside act when it is still cold; typing in
+    // its search box waits until it is the top layer.
+    const dialog = await layerReady(await screen.findByRole('dialog', { name: 'Add this answer to a case' }));
     const group = await within(dialog).findByRole('radiogroup', { name: 'Matching cases' });
     expect(within(dialog).getByRole('status')).toHaveTextContent('3 cases');
     const radios = within(group).getAllByRole('radio');
@@ -987,7 +995,9 @@ describe('add to case', () => {
     );
     const answer = screen.getByText('Cases rose 20% this week.').closest('article') as HTMLElement;
     await openAddToCase(user, answer);
-    const dialog = await screen.findByRole('dialog', { name: 'Add this answer to a case' });
+    // I57: Add to case and the step inspector are lazy chunks that draw outside act when this case
+    // runs first; Escape and a click inside wait until each is the top layer.
+    const dialog = await layerReady(await screen.findByRole('dialog', { name: 'Add this answer to a case' }));
     const preview = within(dialog).getByTestId('add-to-case-preview');
     expect(preview.textContent).toMatch(/^From Workspace chat · .*\nQuestion: Show me the trend → Cases\n\nCases rose 20% this week\.$/);
     await user.keyboard('{Escape}');
@@ -996,7 +1006,7 @@ describe('add to case', () => {
     // planner find the answer by matching it against the conversation.
     await user.click(within(answer).getByRole('button', { name: /1 lookup/ }));
     await user.click(within(answer).getByRole('button', { name: 'Inspect step 2: Counted cases' }));
-    const sheet = await screen.findByTestId('step-inspector');
+    const sheet = await layerReady(await screen.findByTestId('step-inspector'));
     await user.click(within(sheet).getByRole('button', { name: 'Explain this step' }));
     await waitFor(() => expect(engine.send).toHaveBeenCalledTimes(1));
     expect(engine.send.mock.calls[0][0]).toBe(

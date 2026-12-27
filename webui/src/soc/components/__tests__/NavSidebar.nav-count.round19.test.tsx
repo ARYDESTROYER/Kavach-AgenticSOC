@@ -125,10 +125,16 @@ describe('NavSidebar: the Approvals count', () => {
   });
 
   it('shows nothing before the first read (null)', async () => {
-    h.counts.mockReturnValue(new Promise(() => undefined));
+    // I57: the read answers only once the case has looked. A read that never answered stayed
+    // the poller's one read in flight, which every later case's read then joined.
+    let answer!: (body: { approvals: number }) => void;
+    h.counts.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
     renderNav();
     await settle();
     expect(screen.queryByTestId('nav-count')).toBeNull();
+    await act(async () => {
+      answer({ approvals: 0 });
+    });
   });
 
   it('reads nothing without proposals:read', async () => {

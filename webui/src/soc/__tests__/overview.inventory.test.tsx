@@ -237,6 +237,11 @@ function row(name: 'flow' | 'cases'): HTMLElement {
   return el!;
 }
 
+// I57: a case can hide the noise flow ("leaves a hidden flow out of the stamp"), and the page
+// keeps that choice in localStorage, so every case starts with the flow shown, whichever case
+// ran before it.
+beforeEach(() => localStorage.removeItem('tlsoc.overview.noiseFunnelHidden'));
+
 describe('Overview — Round 12 data inventory (every datum survives the redesign)', () => {
   beforeEach(() => {
     localStorage.removeItem('soc.overview.deeperOpen');
@@ -775,7 +780,8 @@ describe('Overview — Round 12 review: one population per instrument, honest bo
   });
 
   async function openDeeper() {
-    const trigger = screen.getByRole('button', { name: /Deeper analytics/i });
+    // I57: the trigger draws in a render after the hero a case waits for; wait for it.
+    const trigger = await screen.findByRole('button', { name: /Deeper analytics/i });
     await userEvent.click(trigger);
     return screen.findByRole('region', { name: 'Case outcomes' });
   }

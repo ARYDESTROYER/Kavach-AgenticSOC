@@ -1,7 +1,8 @@
 /**
  * Round 13 (SPEC-chat §4.2, §5.1, T7, T10, T17, T20, T28, T36) on one assistant turn:
  *
- *  - quiet block placeholders at the height their cards will take, never a dashed box;
+ *  - (the quiet block placeholders are in round13-message.placeholders.test.tsx, a file of
+ *    their own, so the blocks chunk is still cold whatever order the cases run in);
  *  - ONE row of ghost follow-up chips in the reading column, the back-off to one chip
  *    after five answers whose chips went unused, the reset on any use, restored answers
  *    never counting, and the viewer's switch;
@@ -14,7 +15,7 @@
  *  - the step inspector's one status line, the lookup's name, lines that keep their
  *    shape and the quieter footer buttons.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -38,9 +39,7 @@ import type { ChatResponse } from '@/lib/types';
 import { TooltipProvider } from '@/ui/tooltip';
 import { FOLLOW_UPS_IGNORED_KEY, resetFollowUpBackoffForTests } from '../follow-up-backoff';
 import { CHAT_COL, READING_COL } from '../lane';
-import { Message, type MessageProps } from '../Message';
-import { placeholderBodyHeight } from '../../blocks/placeholder-geometry';
-import { parseBlocks } from '../../blocks/schema';
+import { loadAnswerBlocks, Message, type MessageProps } from '../Message';
 import type { RunLogStep } from '../RunLog';
 import { StepInspector } from '../StepInspector';
 import type { ChatLiveTurn } from '../../useChatEngine';
@@ -103,27 +102,12 @@ afterEach(() => {
   resetFollowUpBackoffForTests();
 });
 
-// First in the file: the blocks chunk has not loaded yet, so the placeholders show.
-describe('block placeholders (T20)', () => {
-  it('reserves each card’s height in quiet, motionless boxes, then gives way to the cards', async () => {
-    renderMessage({ item: assistantItem({ response: withBlocks([KPIS, TABLE, LINE]) }) });
-    const loading = screen.getByTestId('blocks-loading');
-    expect(loading).toHaveAttribute('aria-hidden', 'true');
-    const boxes = Array.from(loading.children) as HTMLElement[];
-    expect(boxes.map((box) => box.dataset.blockWidth)).toEqual(['compact', 'compact', 'wide']);
-    // Round 20 D8 (e): each placeholder is the real panel frame with its block's own
-    // title, and a body box of the height the block will take (placeholder-geometry).
-    for (const [box, block] of boxes.map((box, i) => [box, [KPIS, TABLE, LINE][i]] as const)) {
-      const frame = box.firstElementChild as HTMLElement;
-      expect(frame).toHaveClass('surface-panel', 'rounded-xl');
-      expect(frame.className).not.toMatch(/border-dashed|animate-/);
-      const body = frame.querySelector('[data-placeholder-body]') as HTMLElement;
-      expect(body.style.height).toBe(`${placeholderBodyHeight(parseBlocks([block]).blocks[0], null)}px`);
-    }
-    expect(boxes[1]).toHaveTextContent('Table');
-    // The first import of the lazy blocks kit in this file (about 2 s on a loaded runner).
-    await waitFor(() => expect(screen.queryByTestId('blocks-loading')).toBeNull(), { timeout: 8000 });
-  });
+// I57: the lazy blocks kit is loaded before any case, so a case that waits for its cards never
+// depends on an earlier case in the file having loaded it (the compact chat case below waited a
+// second for a cold kit when the cases ran shuffled). The placeholders, which need a cold kit,
+// are in round13-message.placeholders.test.tsx.
+beforeAll(async () => {
+  await loadAnswerBlocks();
 });
 
 describe('suggested follow-ups (§4.2)', () => {

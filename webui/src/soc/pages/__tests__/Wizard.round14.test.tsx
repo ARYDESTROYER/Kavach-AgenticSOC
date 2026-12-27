@@ -72,12 +72,16 @@ vi.mock('@/lib/api', () => {
 });
 
 // The real editor is a large manifest-driven form with its own tests; here it is a stub
-// so the test pins only how the wizard loads and hosts it.
-vi.mock('@/soc/sources/add/WizardSourceFlow', () => ({
-  WizardSourceFlow: (props: { existing?: { id: string } }) => (
-    <div data-testid="source-editor-stub">{props.existing ? `editing ${props.existing.id}` : 'new source form'}</div>
-  ),
+// so the test pins only how the wizard loads and hosts it. The factory is hoisted so the
+// case whose editor chunk cannot load can put the stub back when it ends (I57).
+const { sourceFlowStub } = vi.hoisted(() => ({
+  sourceFlowStub: () => ({
+    WizardSourceFlow: (props: { existing?: { id: string } }) => (
+      <div data-testid="source-editor-stub">{props.existing ? `editing ${props.existing.id}` : 'new source form'}</div>
+    ),
+  }),
 }));
+vi.mock('@/soc/sources/add/WizardSourceFlow', () => sourceFlowStub());
 
 import { TooltipProvider } from '@/ui/tooltip';
 import { AuthProvider } from '../../auth';
@@ -501,6 +505,8 @@ describe('Wizard source editor chunk that cannot load', () => {
     expect(notice).toHaveTextContent('The Add a source step could not load. Reload the page to try again.');
     expect(within(notice).getByRole('button', { name: 'Reload' })).toBeEnabled();
     await waitFor(() => expect(screen.getByRole('region', { name: 'Add a source' })).toBeInTheDocument());
-    vi.doUnmock('@/soc/sources/add/WizardSourceFlow');
+    // I57: put the file's stub back rather than unmock the editor: unmocked, every case that
+    // runs after this one would load the real editor in place of the stub.
+    vi.doMock('@/soc/sources/add/WizardSourceFlow', () => sourceFlowStub());
   });
 });

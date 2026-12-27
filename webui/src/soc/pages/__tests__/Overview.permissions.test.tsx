@@ -232,7 +232,8 @@ describe('Cyber Defence Center reads follow the viewer’s grants', () => {
     expect(h.metricsTrends).toHaveBeenCalled();
     expect(h.noiseReduction).toHaveBeenCalled();
 
-    expect(screen.getByRole('region', { name: /Response time/ })).toBeInTheDocument();
+    // I57: Response time draws once the posture read lands, after the call the wait above saw.
+    expect(await screen.findByRole('region', { name: /Response time/ })).toBeInTheDocument();
     expect(screen.getByTestId('case-state').className).toContain('3xl:col-span-8');
     expect(screen.getByTestId('latest-cases-cell').className).toContain('xl:col-span-4');
 
@@ -321,7 +322,8 @@ describe('Cyber Defence Center reads follow the viewer’s grants', () => {
     render(<Overview onNavigate={vi.fn()} />);
     expect(await screen.findByTestId('overview-metrics-restricted')).toBeInTheDocument();
     expect(screen.queryByText('No triage activity yet')).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Open cases' })).toBeInTheDocument();
+    // I57: Open cases draws once the second case read lands.
+    expect(await screen.findByRole('region', { name: 'Open cases' })).toBeInTheDocument();
   });
 
   it('still shows the onboarding state for an empty store with metrics:view', async () => {

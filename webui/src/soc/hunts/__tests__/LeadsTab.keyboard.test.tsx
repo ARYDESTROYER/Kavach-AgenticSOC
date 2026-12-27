@@ -240,7 +240,8 @@ describe('suppressions (at the manage floor)', () => {
     const panel = await screen.findByTestId('hunt-suppressions');
     const items = suppressionsSample().items ?? [];
     if (!items.length) {
-      expect(panel).toHaveTextContent('No lead is hidden.');
+      // I57: the panel draws while the suppressions read is in flight; wait for its answer.
+      await waitFor(() => expect(panel).toHaveTextContent('No lead is hidden.'));
       return;
     }
     const remove = await within(panel).findAllByRole('button', { name: 'Remove' });

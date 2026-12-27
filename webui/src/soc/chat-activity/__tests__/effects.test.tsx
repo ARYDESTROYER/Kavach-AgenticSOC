@@ -99,16 +99,12 @@ let me: unknown = null;
 const SIGNED_OUT = { auth_enabled: true, authenticated: false, user: null };
 const signedIn = (username: string) => ({ auth_enabled: true, authenticated: true, user: { username } });
 
-beforeEach(() => {
-  clearChatActivity();
-  FakeChannel.all = [];
+beforeEach(async () => {
   vi.stubGlobal('BroadcastChannel', FakeChannel);
   active = [];
   rows = [];
-  me = null;
   authState.authEnabled = true;
   authState.can = true;
-  streamSpy.mockClear();
   getMock.mockReset();
   getMock.mockImplementation(async (path: string) => {
     if (path === 'chat/turns/active') return active;
@@ -119,6 +115,19 @@ beforeEach(() => {
     }
     throw new Error(`unexpected ${path}`);
   });
+  // I57: the effects remember, across shells, whose turns the store holds (a shell for
+  // another user starts clean), so a case's last shell left its user for the next case: a
+  // case that mounted alice after one that ended with bob, or with auth off, saw a clear it
+  // did not cause. A shell that goes away on a confirmed sign-out forgets that user, so each
+  // case starts with none.
+  me = SIGNED_OUT;
+  render(<ActivityEffects username="" onNavigate={vi.fn()} />).unmount();
+  await settle();
+  clearChatActivity();
+  FakeChannel.all = [];
+  me = null;
+  streamSpy.mockClear();
+  getMock.mockClear();
   // Like the runner: a followed turn is this tab's own, parked run.
   runnerMock.trackRun.mockReset();
   runnerMock.trackRun.mockImplementation((options: Partial<ChatActivity> & { scope: string; turnId: string }) => {

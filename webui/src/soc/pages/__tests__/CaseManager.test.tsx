@@ -1822,9 +1822,13 @@ describe('CaseManager', () => {
     mocks.media.split = false;
     render(<CaseManager initialCaseId={OPEN_CRITICAL.case_id} />);
     await screen.findByTestId('embedded-case-detail');
-    const first = within(
-      document.querySelector(`[data-queue-row][data-case-id="${OPEN_CRITICAL.case_id}"]`) as HTMLElement,
-    ).getAllByRole('button')[0];
+    // I57: the queue rows draw after the embedded detail; wait for the row this case reads.
+    const row = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>(`[data-queue-row][data-case-id="${OPEN_CRITICAL.case_id}"]`);
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    const first = within(row).getAllByRole('button')[0];
     act(() => first.focus());
     // Opening a case from the queue hides the queue below xl.
     const queue = screen.getByRole('complementary', { name: 'Case queue' });

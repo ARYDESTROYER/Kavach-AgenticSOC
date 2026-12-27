@@ -160,6 +160,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // I57: jsdom runs animation frames on one interval, started by the first frame requested
+  // while none waits. A frame a case requests under fake timers (a toggle's second half)
+  // starts that interval on the fake clock, and once the real timers return no later frame in
+  // the file would ever run. Let that frame run on the fake clock first.
+  if (vi.isFakeTimers()) act(() => vi.advanceTimersByTime(17));
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });

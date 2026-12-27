@@ -127,6 +127,18 @@ function renderPage() {
   );
 }
 
+/**
+ * I57: the library table draws its loading rows before the library read lands, so a case that
+ * reads the rows waits until no loading row is left rather than reading the first table drawn.
+ */
+async function loadedTable(): Promise<HTMLElement> {
+  return waitFor(() => {
+    const table = screen.getByRole('table', { name: 'Runbooks' });
+    expect(table.querySelector('[data-loading-row]')).toBeNull();
+    return table;
+  });
+}
+
 // I35: the Trials panel is a lazy chunk. Load it once before the file, so a case's first render
 // never waits on a cold chunk that finishes loading after the case has ended, outside act.
 beforeAll(async () => {
@@ -151,7 +163,7 @@ describe('Runbooks library', () => {
   it('lists every runbook with its state, steps and review date under the page title', async () => {
     renderPage();
     expect(screen.getByRole('heading', { level: 1, name: 'Runbooks' })).toBeInTheDocument();
-    const table = await screen.findByRole('table', { name: 'Runbooks' });
+    const table = await loadedTable();
     expect(within(table).getByText('Brute force and password spray')).toBeInTheDocument();
     expect(within(table).getByText('Published v1')).toBeInTheDocument();
     expect(within(table).getByText('Draft v1')).toBeInTheDocument();
@@ -174,7 +186,7 @@ describe('Runbooks library', () => {
     });
     mocks.listRunbookLibrary.mockResolvedValue({ runbooks: [...LIBRARY, long, fits], migration: null, prompt_budget: 6_000 });
     renderPage();
-    const table = await screen.findByRole('table', { name: 'Runbooks' });
+    const table = await loadedTable();
     const flags = within(table).getAllByText(PEOPLE_ONLY_GUIDANCE_TEXT);
     expect(flags).toHaveLength(1);
     expect(flags[0].closest('tr')).toHaveTextContent('Long one');
@@ -282,7 +294,7 @@ describe('Runbooks library', () => {
 
   it('names each runbook with a real link to its editor (a new tab works), with no separate open button', async () => {
     renderPage();
-    const table = await screen.findByRole('table', { name: 'Runbooks' });
+    const table = await loadedTable();
     const link = within(table).getByRole('link', { name: 'Phishing triage' });
     expect(link).toHaveAttribute('href', '#/runbooks?id=phishing-triage');
     expect(within(table).queryByRole('button', { name: /^Open / })).toBeNull();
@@ -522,7 +534,7 @@ describe('runbooks in trial (Round 17)', () => {
     expect(stateText(ended)).toBe('Published v3');
     mocks.listRunbookLibrary.mockResolvedValue({ runbooks: [...LIBRARY, firstTrial, updateTrial, ended], migration: null });
     renderPage();
-    const table = await screen.findByRole('table', { name: 'Runbooks' });
+    const table = await loadedTable();
     expect(within(table).getByText('In trial v2')).toBeInTheDocument();
     const chips = table.querySelectorAll('[data-trial-chip]');
     expect(chips).toHaveLength(1);
