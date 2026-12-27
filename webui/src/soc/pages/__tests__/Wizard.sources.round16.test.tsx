@@ -9,6 +9,8 @@
  *    Wazuh source whose connector also supports pull gets none), and success is toasted
  *    only when the returned list holds the source as primary; otherwise the wizard warns
  *    "Only a pull source can be the primary source."
+ *  - I80: Make primary is offered only where the server keeps it, so a receiver a client outside
+ *    the Console stored with ingest mode pull (its manifest lists no pull) gets none.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -210,6 +212,17 @@ describe('Wizard Data sources step (Round 16 B43, B46)', () => {
     await screen.findByText('Wazuh push');
     // The Wazuh connector also supports pull, but this source is push: no Make primary.
     expect(within(rowOf('Wazuh push')).queryByRole('button', { name: 'Make primary' })).toBeNull();
+    expect(within(rowOf('Lake search')).getByRole('button', { name: 'Make primary' })).toBeInTheDocument();
+  });
+
+  it('offers no Make primary for a webhook source stored with ingest mode pull (I80)', async () => {
+    const hook = { ...PULL_ES, id: 'wh-1', source_type: 'webhook', display_name: 'Edge hook' };
+    listSourcesMock.mockResolvedValue({ sources: [hook, PULL_ES] });
+    await openDataSources();
+
+    await screen.findByText('Edge hook');
+    // The server answers its Make primary with 200 and never makes it primary.
+    expect(within(rowOf('Edge hook')).queryByRole('button', { name: 'Make primary' })).toBeNull();
     expect(within(rowOf('Lake search')).getByRole('button', { name: 'Make primary' })).toBeInTheDocument();
   });
 

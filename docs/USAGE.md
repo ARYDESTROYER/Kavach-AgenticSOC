@@ -335,7 +335,12 @@ attention), key banners (a key that is
 too powerful, a key lost at restart), "Role not declared" for a source whose feeds
 declare no role, filters and search, bulk **Turn on**, **Turn off** and **Remove**,
 and a row menu: **Open**, **Test now**, **Open in Logs**, **Make primary**, **Edit
-configuration** and **Remove**. On a phone each source is a stacked row.
+configuration** and **Remove**. **Make primary** is offered only for a source stored with ingest
+mode pull whose connector's manifest lists pull or lists no ingest modes. Every built-in connector
+lists its modes and no built-in push receiver lists pull, so a built-in receiver another client
+stored with ingest mode pull is never offered it; a plugin receiver whose manifest lists none is,
+and choosing it leaves it not primary with a notice that only a pull source can be the primary
+source. The setup wizard offers it the same way. On a phone each source is a stacked row.
 
 **Status** and **Last Event** are derived, honestly, from `GET /api/sources/health`
 — the durable poll cursor age for a PULL source, the live-tail buffer depth for a
@@ -391,8 +396,12 @@ name, and toasts stack above the save bar. The Sources list's **Enabled** switch
 **Make primary** (which reads the row as it is when confirmed) and the bulk **Turn on** and
 **Turn off** send the revision of each source as the list read it and are refused the same way:
 nothing is saved for that source, a notice names it and says which, and the list loads again; a
-bulk action counts those refusals apart from its failures and names one. A row's **Make primary**
-is off while that row's switch is saving, and one confirmed while a bulk action is saving the row
+bulk action counts those refusals apart from its failures and names one. A row's **Enabled**
+switch and **Make primary** are off while an action of that row is saving (its switch, its
+**Make primary** or its removal) and, from the moment a **Make primary** on another row is
+confirmed until its save lands, on the primary source that row replaces (or the one a
+**Make primary** it waited for has just made primary); one row's action finishing never turns
+another row's controls back on. A **Make primary** confirmed while a bulk action is saving the row
 waits for that save and is built on the source it returned. One confirmed while a save of the
 primary source it replaces is in flight (that source's switch or a bulk action's save) waits for
 that save too, so neither save is refused; a save it waited for that fails keeps its own notice,
