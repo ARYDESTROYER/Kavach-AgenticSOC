@@ -1101,7 +1101,7 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   partly done: closing or finishing the wizard while a save runs still drops the flag
   (NP-SRC-P11-V1-1), so the three pages' one at a time is still untrue on that path. That and the
   other items of this line stay open in the line below.
-- ☐ **Source saves left after I94, for the orchestrator or an owner** (`INT.md` section 22.9,
+- ☑ **Source saves left after I94, for the orchestrator or an owner** (`INT.md` section 22.9,
   `SRC/AS-BUILT.md` "I94"): the setup wizard holds its Make primary in flight only while it is
   mounted, and its Close (on a wizard re-run from Settings) and its last step's **Apply changes** or
   **Launch** stay on while a Make primary runs, so closing or finishing the wizard during a save and
@@ -1123,7 +1123,51 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   the list warns, a residual SIGNOFF I88 records; and, from the line above, the Enabled switch
   turned while a bulk action's save of that row is in flight (built on the list's reading and
   refused if it lands second, as ruled), the record of the viewer's own saves living only while the
-  list is open, and the wizard's list read that lands after the Add flow's save.
+  list is open, and the wizard's list read that lands after the Add flow's save. DONE for
+  NP-SRC-P11-V1-1 and NP-SRC-V10-1 under SIGNOFF I97: the wizard's Close (on a re-run) and the last
+  step's **Apply changes** or **Launch Agentic SOC** are disabled while a Make primary saves, as the
+  step buttons already wait for a transition, so neither closing nor finishing the wizard drops the
+  flag, a click, Enter or Space on them sends nothing, and once the save settles a wizard run again
+  from Settings shows the new primary and its next Make primary is accepted (`5e6f97e5`, with two
+  Console cases that fail before; the entry chunk 9 B larger, which I97 accepts under W1; `INT.md`
+  section 22.11). Both verifiers read I97 as partly done: after one failed completion, the "Couldn't
+  complete setup" notice's **Try again** still finishes the wizard while a Make primary saves
+  (NP-SRC-P12-V1-1, the same path as NP-DOCS-V11-1). That and the other items of this line stay open
+  in the line below.
+- ☐ **Source saves left after I97, for the orchestrator or an owner** (`INT.md` section 22.11):
+  after one failed completion, the setup wizard's "Couldn't complete setup" notice keeps its **Try
+  again** on while a Make primary saves; it calls the same finish as **Launch Agentic SOC** and
+  **Apply changes** and is shown on every step, Data sources included, so the wizard can still be
+  finished, and its Make primary flag dropped with it, during a save, and a wizard run again from
+  Settings while that save is in flight offers Make primary on every row and sends a second one on
+  the old revision, refused with the notice that blames someone else; `docs/USAGE.md` says Close,
+  Apply changes and Launch Agentic SOC wait "so the wizard stays open while it saves", untrue on
+  that path (NP-SRC-P12-V1-1, low, the source verifier's id, and NP-DOCS-V11-1, minor, the
+  documentation verifier's, one path found twice; both classed fix under SIGNOFF I93 as a wrong
+  built-in behaviour and an untrue sentence on a public page, for the orchestrator: have `finish()`
+  return while a Make primary saves and show the notice's retry disabled while it does, with a
+  Console case in which the completion fails once, a Make primary is held and **Try again** calls
+  neither the completion nor `onComplete` until the save settles, then finishes, and the entry chunk
+  delta, if any, in its own ENTRY-LEDGER row under W1); a page reload or a session that ends while a
+  Make primary saves drops the Console's state with the wizard, and the server's revision check
+  refuses a second save built on the old reading, so nothing is written over, a residual SIGNOFF I97
+  records; a plugin receiver whose manifest lists no ingest modes, stored with ingest mode pull, is
+  still offered Make primary, and the server answers 200 with `is_primary` false and the list warns,
+  a residual SIGNOFF I88 records; and, from the line above, the Enabled switch turned while a bulk
+  action's save of that row is in flight (built on the list's reading and refused if it lands
+  second, as ruled), the record of the viewer's own saves living only while the list is open, and
+  the wizard's list read that lands after the Add flow's save.
+- ☐ **The setup wizard's Make primary toast over the footer button** (`INT.md` section 22.11;
+  NP-SRC-P12-V1-2, nit, a ROADMAP line under SIGNOFF I93, since it blocks nothing, the lower edge of
+  the button stays clickable and moving the pointer clears the toast, and the toast sits where it
+  does for any Make primary, so it predates I97): when a held Make primary settles, its success
+  toast covers the top 24 px of the 40 px footer button the viewer waited on (**Launch Agentic SOC**
+  or **Apply changes**, in a 1440 by 900 window), and while the pointer rests on that button, as it
+  does after a click on it while it was disabled, the toast stays on top (more than 45 s in the
+  verifier's run) and a click on the button's centre lands on the toast; once the pointer moves away
+  the toast goes in about 2 to 4 s. On the next pass of the wizard: place the setup workspace's
+  toasts clear of the footer's primary button (above the footer, or top right), or announce the Make
+  primary result in the step.
 - ☐ **The setup wizard's Make primary sentence in `docs/USAGE.md`** (`INT.md` section 22;
   NP-SRC-P10-V1-2, nit, a ROADMAP line under SIGNOFF I93, since each part of the sentence is true):
   it says every row's Make primary is off while one saves and then that the Edit buttons are off
@@ -1369,7 +1413,7 @@ Quality lanes and open test items:
   SPI", and calls its three keyless providers the ones Round 3 added (`aa4efed5`; `INT.md` section
   22.9), the I95 verifier finding it met and NP-REC-I92-2 settled by the records fixer's reading.
   The other items of this line stay open in the line below.
-- ☐ **Documentation left after I95, for the orchestrator or an owner** (`INT.md` section 22.9,
+- ☑ **Documentation left after I95, for the orchestrator or an owner** (`INT.md` section 22.9,
   `FIX/AS-BUILT.md` section 18): the enrichment bullet of `DEPLOY.md` section 3.1 ends "and the Help
   Center's **Where to find other keys** for where to create each key", but that page guides only two
   of the 13 keys the bullet names (GreyNoise and abuse.ch) and has nothing for Shodan, Censys,
@@ -1385,7 +1429,30 @@ Quality lanes and open test items:
   in the keyless sentence; the OpenSearch and Wazuh detail views repeat the card's first sentence
   (SRC2 X7), which stays under I84; and the comment in `deploy/docker-compose.agnostic.yml` that
   lists OpenSearch and Wazuh among the pull sources waits for the next updater base protocol, as the
-  abuse.ch one does (a known limitation under I77).
+  abuse.ch one does (a known limitation under I77). DONE for NP-DOCS-V10-1 under SIGNOFF I98: the
+  bullet points to the Help Center's **Where to find other keys** for guides to the abuse.ch and
+  GreyNoise keys, the two that page guides, in place of "for where to create each key", says that
+  each provider's sheet in Settings → Integrations → Enrichment lists the steps to get its key (all
+  38 built-in manifests carry `setup_steps`, and the sheet shows them, or the key's guide where one
+  exists) and names the Settings path in full, and the registry guard reads the new sentence and
+  checks that each provider it names has a section on that page (`06b10677`; `INT.md` section
+  22.11), the I98 verifier finding it met. The other items of this line stay open in the line below.
+- ☐ **Documentation left after I98, for an owner** (`INT.md` section 22.11, `FIX/AS-BUILT.md`
+  section 18): the guard stays a reading of sentences, I82 being its last widening in Round 21, so
+  its recorded limits stand as written and a later miss is a line here; a keyless provider dropped
+  from a full provider list still passes the registry guard, since its name stays in the keyless
+  sentence; the OpenSearch and Wazuh detail views repeat the card's first sentence (SRC2 X7), which
+  stays under I84; and the comment in `deploy/docker-compose.agnostic.yml` that lists OpenSearch and
+  Wazuh among the pull sources waits for the next updater base protocol, as the abuse.ch one does (a
+  known limitation under I77).
+- ☐ **The registry guard and the Settings path of the `DEPLOY.md` enrichment bullet**
+  (`backend/tests/test_round21_help_center_docs.py`; `INT.md` section 22.11; NP-DOCS-V11-2, nit, a
+  ROADMAP line under SIGNOFF I93, since it is a limit of a test guard and the page is true today):
+  SIGNOFF I98 has the bullet name the Settings path in full, but the guard I98 extended
+  (`test_the_compatibility_page_counts_the_built_in_enrichment_providers`) does not hold it: the
+  bullet with "Settings → Enrichment" in place of "Settings → Integrations → Enrichment" still
+  passes, and the guard reads the manifests' `setup_steps`, not whether the sheet shows them. On the
+  next pass of the guard: assert "Settings → Integrations → Enrichment" in the flattened bullet.
 - ☐ **The wording of the `DEPLOY.md` enrichment bullet** (`INT.md` section 22; NP-DOCS-V9-1, nit, a
   ROADMAP line under SIGNOFF I93, since each statement still points to a real, forwarded key and the
   right Settings section): `TLSOC_IPINFO_TOKEN` is listed among the keyed providers off by default
@@ -1395,7 +1462,9 @@ Quality lanes and open test items:
   not name `ABUSEIPDB_API_KEY` or `VIRUSTOTAL_API_KEY` (section 2.3 and the bullet before name
   them); and "Settings → Enrichment" is short for Settings → Integrations → Enrichment. On the next
   pass of that page: the token beside IPinfo Lite as an optional rate-limit token, "RDAP (with
-  DNS-over-HTTPS)", "for every key of these providers" and the full Settings path.
+  DNS-over-HTTPS)", "for every key of these providers" and the full Settings path. DONE for the
+  Settings path under SIGNOFF I98, whose bullet names it in full (`06b10677`; `INT.md` section
+  22.11); the token, the dropped DoH and "for every key" stay open.
 - ☐ **Two guard limits in `FIX/AS-BUILT.md` section 18 worded wider than the guard** (`INT.md`
   section 22; NP-DOCS-V9-2, nit, a ROADMAP line under SIGNOFF I93, since it is record wording about
   a test guard and only overstates a limit): the abbreviation limit holds only for a broad denial
@@ -1433,7 +1502,12 @@ Quality lanes and open test items:
   its key list names `TLSOC_IPINFO_TOKEN`, the optional rate-limit token of IPinfo Lite, which is
   keyless and on by default, as section 2.7's "Keyed, optional + default-off" bullet does with
   `IPINFO_TOKEN`. On the next pass of that page: "the others optional + default-off" in the cell,
-  and the token described as IPinfo Lite's optional rate-limit token in both places.
+  and the token described as IPinfo Lite's optional rate-limit token in both places. The same page
+  also gives the short "Settings → Enrichment" in its Round 11 row of section 2.3 and five times in
+  section 2.7, where the full path is Settings → Integrations → Enrichment, as `DEPLOY.md` now gives
+  it under SIGNOFF I98 (`INT.md` section 22.11; NP-DOCS-V11-3, nit, a ROADMAP line under SIGNOFF
+  I93, since Enrichment is the section's real name and is found under Settings, so the short path is
+  wording, not a false statement); write the full path on the same pass.
 - ☐ **The enrichment providers package docstring** (`backend/app/enrichment/providers/__init__.py`;
   NP-CODE-V10-1, nit, a ROADMAP line under SIGNOFF I93, since it is a code comment and no behaviour
   depends on it): it still lists urlhaus, threatfox and malwarebazaar among the quota-safe keyless
