@@ -6212,6 +6212,11 @@ and section 19.3 with the ctests worker's whole Next line, and placed all sevent
 | `Journal.md` | the seventeen entries of this workflow in timestamp order (the ten of section 19.3, the btiming and docs workers' four, the docs verifiers' two and the merge step's), then the records step's own entry, which notes that the docs worker's 15:09Z entry says 13 pages where the count is 12 (NP-DOCS-V3-3); that entry is kept as written |
 | Knowledge corpus | regenerated in its own commit after these records (`98bb2290`): six chunks of the 0.2.2 page changed, still 1,610 chunks with the five breadcrumb warnings |
 
+The ctests worker's 00:12Z entry says three cases moved to files of their own where four did
+(`round13-message.placeholders`, `case-hover.loaded`, `dashboard-widget-grid.keyboard` and
+`LoadingNumeral.countup`; NP-CTESTS-V2-1); it is kept as written. The records review found this
+note missing (NP-REC-I70-3, section 19.12).
+
 Checks on the records: `check_docs` (103 pages), `check_version` (with and without the testing
 channel), `build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`) and
 `build_app_knowledge --check` (1,610 chunks) pass; the backend record and docs tests (the files
@@ -6229,3 +6234,43 @@ is the orchestrator's or the maintainer's to open; the records step pushes nothi
 
 Rules stays the only method that can be chosen until the G1 question is answered, and no record
 says otherwise.
+
+### 19.12 The records review
+
+A records verifier read the I70 records on `85d0f6d3` (the eleven records commits after
+`db4c0b56`, with the track records since `59904823`): each I56 to I69 claim against
+`pages/Sources.tsx`, the tuner and settings revision writers, the UDP self check's order,
+`asyncio.timeout` in `realtime.py` and the backend image; NP-DOCS-V4-1 to NP-DOCS-V4-3 on the head;
+the figures against sections 19.6, 19.8 and 19.9; the merge of pull request 166 and both `CI
+passed` results through the GitHub API, read only; section 19.2 against its own copy of the
+verifier record and the ten entries of section 19.3 against `Journal.md`; style and the
+generators. Every claim it checked holds, I70 is done, NP-CTESTS-V2-1 and NP-BTIMING-V2-1 are
+fixed, and no record says a method other than Rules can be chosen. It found four minor gaps
+(NP-REC-I70-1 to NP-REC-I70-4), each fixed in the records; no code changed.
+
+| Id | Record | Fix |
+|---|---|---|
+| NP-REC-I70-1 | `CHANGELOG.md` `[Unreleased]`, `AGENTS.md` | the source saves bullet said neither of the viewer's saves is refused as someone else's change, and the AGENTS Round 21 bullet that the list's own saves no longer are, while NP-SRC-P7-V2-1 is open: a bulk or switch save of the primary source still in flight when a Make primary on another row demotes it is refused with a notice that blames another change. The CHANGELOG now says neither the row's own save nor its Make primary is refused as someone else's change; the AGENTS bullet names the cases I50 and I56 cover and says that such a save of the primary source can still be refused (NP-SRC-P7-V2-1, open) |
+| NP-REC-I70-2 | `CHANGELOG.md` `[Unreleased]` compatibility list, `docs/releases/0.2.2.md` Sources API bullet | "such a source" read as a source `PUT /api/settings` leaves unchanged, whose earlier revision stays valid (`_source_revisions_in_settings` keeps its stored `updated_at`); the CHANGELOG now names a source one of these writes changed and the 0.2.2 page a source either writer changed |
+| NP-REC-I70-3 | `INT.md` section 19.11, `Journal.md` | the ctests worker's 00:12Z entry says three cases moved to files of their own where four did; section 19.11 and the records fixer's Journal entry now say so, and the entry is kept as written |
+| NP-REC-I70-4 | `FIX/AS-BUILT.md`, `docs/reference/api.md`, `docs/releases/known-limitations.md`, `docs/sources/pull.md` | section 13.3 item (a)'s 144 character line now breaks after "take the fixture;", so the test id starts its own line at 100 characters; the five lines over 100 characters the src and docs tracks left (two in the API reference, two in the known limitations, one on the pull sources page) are rewrapped at 100 through the end of their paragraph or until the next line fits, with no word changed |
+
+The 0.2.2 page, the known limitations and the pull sources page are in the knowledge corpus, so it
+was regenerated in its own commit (`c57475b1`): four chunks changed (the 0.2.2 page's third
+Compatibility and API changes chunk, the two known limitations entries and the pull page's 0.2
+boundaries), still 1,610 chunks with the same five breadcrumb warnings; the API reference is not in
+the corpus, and the CHANGELOG, AGENTS and the research records are not either. Checks after the
+fixes: `check_docs` (103 pages), `check_version` (with and without the testing channel),
+`build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`),
+`build_app_knowledge --check` (1,610 chunks), `build_key_guides --check` (12 ready guides, 2 held,
+30 drawings), `build_hunt_usecases --check` (18 use cases), `check_ci_contract` (3 workflows, 3
+shipping Dockerfiles) and `npm run docs:check` pass; the 33 record and docs test files gave 1,021
+passed and 7 skipped, and `test_docs_hidden_characters` with `test_app_knowledge` gave 240 passed;
+the ruff fatal set is clean. The dash check over the fixer's diff from `85d0f6d3` and its commit
+messages prints nothing, and the spine diff against `dfbcd6bf` is empty. The verifier's Journal
+entry and the fixer's are in `Journal.md` in timestamp order.
+
+Section 19.10's items for a ruling or an owner stand (NP-SRC-P7-V2-1, NP-BTIMING-V1-2, the 54 entry
+bytes and NP-DOCS-V4-1 to NP-DOCS-V4-3), the commits since `79852774` still need a new pull request
+into `Testing`, and Rules stays the only method that can be chosen until the G1 question is
+answered.

@@ -17614,3 +17614,32 @@
 - Next:
   - Rulings on NP-SRC-P7-V2-1, NP-BTIMING-V1-2, the 54 entry bytes and NP-DOCS-V4-1 to V4-3.
   - A new pull request into Testing for the commits since 79852774, which is the orchestrator's or the maintainer's to open.
+
+### 2026-12-27 09:29Z, records verifier (ruling I70), the I56 to I69 records checked against code, tests, figures, GitHub and the verifier record
+- Context: Adversarial verification, read only, of the I70 records on claude/round21 at 85d0f6d3 (11 commits from db4c0b56, track records since 59904823): CHANGELOG, 0.2.2 page, known limitations, ROADMAP section M, AGENTS, HANDOFF, round README, ENTRY-LEDGER, INT sections 18.10 and 19, FIX and SRC AS-BUILT, Journal.
+- Did:
+  - Checked every I56 to I69 claim against the code: Sources.tsx inFlight, latest and ownSaves; the tuner and settings revision writers; the UDP self check order; asyncio.timeout in realtime.py; the 3.11 backend image.
+  - Confirmed NP-DOCS-V4-1 to V4-3 on head.
+  - Checked figures against INT 19.6, 19.8 and 19.9.
+  - Checked the PR 166 merge and both CI passed results through the GitHub API.
+  - Compared INT 19.2 with the verifier record I hold.
+  - Compared the ten INT 19.3 entries with Journal.md by script; identical apart from the marked Next line.
+  - Confirmed every 18.10 item reads Settled.
+  - Found four minor problems: NP-REC-I70-1, the CHANGELOG and AGENTS say the list's own saves are never refused as someone else's change while NP-SRC-P7-V2-1 is open; NP-REC-I70-2, 'such a source' in the CHANGELOG compatibility list and the 0.2.2 Sources API bullet reads as the unchanged source; NP-REC-I70-3, the ctests 00:12Z entry says three cases moved where four did, and the records do not note it; NP-REC-I70-4, a 144 character line in FIX 13.3 that can be broken, and five long lines in api.md, known-limitations.md and pull.md.
+- Tests: check_docs 103 pages; check_version consistent with and without the testing channel; release notes, knowledge (1,610 chunks), key guides and hunt use cases current; docs:check consistent; 33 record and docs test files 1,021 passed and 7 skipped; ruff fatal set clean; dash, path, retired word, model id and spine checks empty; trailers on all 11 commits.
+- Status: I70 done, NP-CTESTS-V2-1 and NP-BTIMING-V2-1 fixed; four minor records problems for a fixer. Rules stays the only method that can be chosen, and no record says otherwise.
+- Next: A records fixer applies NP-REC-I70-1 to NP-REC-I70-4, then the merge step regenerates the knowledge corpus for the 0.2.2, api, known limitations and pull pages. The rulings on NP-SRC-P7-V2-1, NP-BTIMING-V1-2, the 54 entry bytes and NP-DOCS-V4-1 to V4-3 stay open, and so does the new pull request into Testing.
+
+### 2026-12-27 09:39Z, records fixer (ruling I70), the I70 records review's four gaps fixed
+- Context: The records verifier's four minor problems on the I70 records (NP-REC-I70-1 to NP-REC-I70-4), fixed in the records on claude/round21 from 85d0f6d3; no code changed.
+- Did:
+  - NP-REC-I70-1: the CHANGELOG source saves bullet now says neither the row's own save nor its Make primary is refused as someone else's change; the AGENTS Round 21 bullet names the cases I50 and I56 cover and says a save of the primary source that a Make primary on another row demotes can still be refused (NP-SRC-P7-V2-1, open).
+  - NP-REC-I70-2: the CHANGELOG compatibility list names a source one of these writes changed, and the 0.2.2 page's Sources API bullet a source either writer changed, in place of "such a source".
+  - NP-REC-I70-3: the ctests worker's 00:12Z entry says three cases moved to files of their own where four did (round13-message.placeholders, case-hover.loaded, dashboard-widget-grid.keyboard and LoadingNumeral.countup; NP-CTESTS-V2-1); INT section 19.11 now says so, and the entry is kept as written.
+  - NP-REC-I70-4: the FIX AS-BUILT section 13.3 line breaks before the test id (100 characters); the five long lines in the API reference, the known limitations and the pull sources page are rewrapped at 100 with no word changed.
+  - The knowledge corpus regenerated in its own commit: four chunks changed, still 1,610 chunks with the same five breadcrumb warnings. INT section 19.12 records the review and its fixes.
+- Tests: check_docs 103 pages; check_version consistent with and without the testing channel; build_release_notes, build_app_knowledge (1,610 chunks), build_key_guides and build_hunt_usecases --check current; check_ci_contract passed; docs:check consistent; 33 record and docs test files 1,021 passed and 7 skipped; test_docs_hidden_characters with test_app_knowledge 240 passed; ruff fatal set clean; dash check over the diff and commit messages empty; spine diff against dfbcd6bf empty.
+- Status: done; nothing pushed. Rules stays the only method that can be chosen, and no record says otherwise.
+- Next:
+  - Rulings on NP-SRC-P7-V2-1, NP-BTIMING-V1-2, the 54 entry bytes and NP-DOCS-V4-1 to V4-3.
+  - A new pull request into Testing for the commits since 79852774, which is the orchestrator's or the maintainer's to open.
