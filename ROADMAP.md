@@ -1346,6 +1346,13 @@ Quality lanes and open test items:
   checks): it says the last three rows are the shapes the guard of `c4dd6f57` flagged and ruling
   I82's refers-back rule and natural denials let through, but the two I91 rows now follow those
   three; reword it to the three rows before the I91 rows, or move the I91 rows above them.
+- ☐ **The Pending bullet of `docs/releases/0.2.2.md`** (`INT.md` section 22.8; NP-REC-I92-3, a
+  ROADMAP line under SIGNOFF I93, since it is record wording and every commit it names is real): it
+  names the commits after `75c290fe` loosely, as the sign-off of I87 to I93, ruling I89's wizard
+  change, the I90 and I91 records and these records, so the deployment guide's enrichment bullet
+  and its registry guard in `f9adf822`, the corpus regeneration `4cf88afe` and the orchestrator's
+  Journal entry `8f1f994d` have no name of their own; on the next pass of the page, name them as
+  `INT.md` section 22.2 does.
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
