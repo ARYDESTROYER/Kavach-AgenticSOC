@@ -9176,7 +9176,8 @@ round branch, with no track and no merge, and two adversarial verifiers, one for
 (I87 to I89) and one for the documentation side (I90 and I91), checked the head `8f1f994d` read
 only. I93 makes this the last batch of follow-up rulings for Round 21. This section records the
 rulings, the commits, the verifiers' verdicts and checks, the entry chunk, what this batch did not
-run locally, the I92 records and what is left. It ran on 2026-12-27 from 17:22 UTC.
+run locally, the I92 records, what is left and the review of those records (section 22.8). It ran on
+2026-12-27 from 17:22 UTC.
 
 ### 22.1 What I87 to I93 decided
 
@@ -9568,3 +9569,63 @@ commit of this step carries the Claude identity and both trailer lines, and the 
 
 Rules stays the only method that can be chosen until the G1 question is answered, and no record says
 otherwise.
+
+### 22.8 The I92 records review
+
+A records verifier read the I92 records on `9b77cfdd` (the nine records commits `a16b7731` to
+`9b77cfdd` on top of `8f1f994d`), read only: every changed passage; the CHANGELOG and 0.2.2 list
+items before and after, with the 0.2.2 page read in a Help Center bundle it built into scratch (no
+item is folded into another); the quotes of section 22.3 and the two verifier entries in
+`Journal.md` against the verifiers' text (both match exactly); pull request 167, the check runs of
+its three pushed heads and the `v0.2` tags through the GitHub API, read only; the wizard code, the
+new test's three cases, the corpus chunk diffs and the enrichment registry. It rebuilt the Console
+stamped as CI builds it (3,908 modules, entry chunk 310,547 B, first-paint 43 of 43) and ran `npm
+run test:strict` once (1,091 files, 13,076 passed and 1 skipped, nothing on stderr). Its checks: the
+34 record and docs test files gave 1,029 passed and 7 skipped; `check_docs` (103 pages), the
+knowledge check (1,614 chunks), `check_version`, the release notes check and the ruff fatal set
+pass; the dash, trailer, identity and spine checks are clean; on `75c290fe`, 23 of 25 check runs
+succeeded, 2 were skipped and `CI passed` succeeded. It marked I92 partly done: the figures, the
+Journal, the quotes, the ROADMAP lines and every CHANGELOG and 0.2.2 statement hold. It reported
+three new problems, each classed under I93, and this step checked each claim against its source
+before changing anything.
+
+| Id | I93 class | Record | Outcome |
+|---|---|---|---|
+| NP-REC-I92-1 | fix | `docs/research/2026-12-round21/README.md` (the SRC row), and `docs/HANDOFF.md` (the Settled list) | **Fixed.** The claim holds: `Wizard.tsx` keeps `busyId` in the state of `SourcesStep`, which renders only while the Data sources step is shown, so Back and then Data sources mount it again with no Make primary in flight; and no commit after `8f1f994d` changes `Wizard.tsx`, so NP-SRC-P10-V1-1 is not fixed in code. The row said "the setup wizard's Make primary disabled on every row while one runs" with no qualifier; it now reads "while one runs, as long as the viewer stays on the step (I87 to I89; leaving the step and coming back while a save runs is NP-SRC-P10-V1-1)", which stays true if the code is fixed later. HANDOFF's Settled list now reads "I89, in part, turns every row's Make primary off", the paragraph rewrapped to its end in the same 27 lines (`bbcd40ed`) |
+| NP-REC-I92-2 | fix, as claimed | `docs/ENVIRONMENT.md` section 2.3, the Round 3 row | **The claim is wrong, and nothing was changed for it** (below) |
+| NP-REC-I92-3 | roadmap | `docs/releases/0.2.2.md` (Pending) | **Not fixed; a ROADMAP section M line.** The bullet names the commits after `75c290fe` as the sign-off of I87 to I93, ruling I89's wizard change, the I90 and I91 records and these records, so the deployment guide change and its registry guard in `f9adf822`, the corpus regeneration `4cf88afe` and the orchestrator's Journal entry `8f1f994d` have no name of their own. Every commit it names is real and it says truly that the commits after `75c290fe` wait for the push, so it is record wording, not an untrue sentence; the page is unchanged and the line asks the next pass to name them as section 22.2 does (`b80cef89`) |
+
+**NP-REC-I92-2 checked.** Counted again here from `BUILTIN_PROVIDERS`: 38 providers; keyless and on
+by default, Shodan InternetDB, IPinfo Lite, RDAP, CIRCL hashlookup, DShield and Onionoo; keyless and
+off, Spamhaus, Team Cymru MHR, Robtex and crt.sh. The verifier's figures hold, but its reading of
+the cell does not. The table in section 2.3 is laid out by round, and the clause sits in the Round 3
+row, so the three providers it names are the keyless ones Round 3 added, each of them on by default
+today. The next row, Round 11, says "The 7 new keyless providers need no env var at all: CIRCL
+hashlookup / DShield / Onionoo are default-on; Spamhaus / Cymru MHR (need the host's own resolver)
+and Robtex / crt.sh (slow) are default-off toggles", so the two rows name all ten keyless providers,
+six on and four off, as the registry holds, and section 2.7 groups them the same way (Round 3's
+three, then Round 11's three on and four off). The `DEPLOY.md` bullet I90 corrected was a different
+shape: it stood alone as current guidance, named only Round 3's three keyless providers and had no
+Round 11 counterpart. The I83 verifier read this row as history (section 21.3). So the clause is
+true and the cell is not half stale: NP-DOCS-V9-4, the "17-provider enrichment SPI" phrase in the
+same cell, stays open for the orchestrator as section 22.7 says, and its ROADMAP line needs no added
+clause. When that cell is reworded, keeping the keyless clause to Round 3's providers (for example
+"the three keyless ones Round 3 added") keeps it true; a rewording that gives the registry's 38
+beside it would make the three read as the whole list.
+
+**Regeneration and checks.** None of the files this step changed is in the Help Center: `mkdocs.yml`
+leaves `HANDOFF.md`, `ENVIRONMENT.md` and `research/` out with `exclude_docs`, and ROADMAP and the
+Journal sit outside `docs/`, so the corpus was not regenerated and the knowledge check reads
+current. Checks after the fixes, on this step's tree: the 34 record and docs test files gave 1,029
+passed and 7 skipped; `check_docs` (103 pages), `build_app_knowledge --check` (current, 1,614
+chunks, the five breadcrumb warnings), `check_version` (with and without the testing channel; app
+0.2.2, docs 0.2) and `build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`)
+pass; the ruff fatal set is clean. The dash check over the diff from `9b77cfdd` and over this step's
+commit messages prints nothing, a search of the diff for local paths, addresses, email addresses and
+model identifiers finds none, every commit of this step carries the Claude identity and both trailer
+lines, and the spine diff against `dfbcd6bf` is empty. The records verifier's Journal entry (18:30Z)
+is in `Journal.md` as given, followed by this step's own entry.
+
+Section 22.7's items stand: NP-SRC-P10-V1-1 and NP-DOCS-V9-4 for the orchestrator, the ROADMAP
+section M lines (now with one for NP-REC-I92-3), the two open questions and the push, which this
+step does not do. Rules stays the only method that can be chosen until the G1 question is answered.
