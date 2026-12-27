@@ -1493,6 +1493,50 @@ def _names_providers(text: str, names: dict[str, str]) -> list[str]:
     return missing
 
 
+def _security_diagram_misaligned(security: str) -> list[str]:
+    """What is out of line in the trust boundary diagram of ``SECURITY.md``, counted in
+    characters: a row of the TRUST BOUNDARY 3 frame whose width differs from its top row's or
+    that does not open and close on the frame's sides, a box (a ``\u250c`` to ``\u2510`` on one
+    row) whose sides or bottom corners are not in the same columns on every row below it, and a
+    line down from a box (``\u252c``) that leaves its column before its arrow (ruling I84)."""
+    lines = security.splitlines()
+    start = next(i for i, line in enumerate(lines) if "Enrich: " in line)
+    top = max(i for i in range(start) if lines[i] == "```") + 1
+    end = next(i for i in range(start, len(lines)) if lines[i] == "```")
+    diagram = lines[top:end]
+    problems: list[str] = []
+    first = next(i for i, line in enumerate(diagram) if "TRUST BOUNDARY 3" in line)
+    side = diagram[first].index("\u250c")
+    last = next((i for i in range(first + 1, len(diagram)) if diagram[i][side:side + 1] == "\u2514"),
+                len(diagram) - 1)
+    width = len(diagram[first])
+    for row in diagram[first:last + 1]:
+        if (len(row) != width or row[side:side + 1] not in ("\u250c", "\u2502", "\u2514")
+                or row[-1] not in "\u2510\u2502\u2518"):
+            problems.append(f"frame row {len(row)} wide, not {width}: {row}")
+
+    def at(row: int, col: int) -> str:
+        return diagram[row][col] if row < len(diagram) and col < len(diagram[row]) else " "
+
+    for r, row in enumerate(diagram):
+        lefts = [c for c, ch in enumerate(row) if ch == "\u250c"]
+        rights = [c for c, ch in enumerate(row) if ch == "\u2510"]
+        for left, right in zip(lefts, rights, strict=True):
+            below = r + 1
+            while at(below, left) == "\u2502" and at(below, right) == "\u2502":
+                below += 1
+            if (at(below, left), at(below, right)) != ("\u2514", "\u2518"):
+                problems.append(f"box at row {r}, columns {left} to {right}, breaks at row {below}")
+        for c, ch in enumerate(row):
+            if ch == "\u252c":
+                below = r + 1
+                while at(below, c) == "\u2502":
+                    below += 1
+                if at(below, c) != "\u25bc":
+                    problems.append(f"line down from row {r}, column {c}, leaves its column at row {below}")
+    return problems
+
+
 def test_the_compatibility_page_counts_the_built_in_enrichment_providers() -> None:
     """``reference/compatibility.md`` gives the number of built-in enrichment provider classes
     the registry registers (``enrichment/providers.BUILTIN_PROVIDERS``, each registered by
@@ -1524,6 +1568,9 @@ def test_the_compatibility_page_counts_the_built_in_enrichment_providers() -> No
     rows = lines[at - 1:at + 3]
     assert all(line.lstrip().startswith("\u2502") for line in rows), rows
     assert len({len(line) for line in rows}) == 1, rows
+    # Ruling I84: every row of the TRUST BOUNDARY 3 frame, its borders and the boxes inside
+    # included, has one width, and every box of the diagram keeps its sides on every row.
+    assert _security_diagram_misaligned(security) == []
     egress = _flat(security[security.index("**Enrichment egress.**"):].split("\n\n", 1)[0])
     keyless_on = {cls.name for cls in BUILTIN_PROVIDERS if cls.manifest().keyless and cls.manifest().default_enabled}
     assert keyless_on == set(_KEYLESS_ON_NAMES), keyless_on
@@ -1571,3 +1618,21 @@ def test_the_compatibility_page_counts_the_built_in_enrichment_providers() -> No
         assert on_list and off_list, text
         assert _names_providers(on_list.group(1), _KEYLESS_ON_NAMES) == [], on_list.group(1)
         assert _names_providers(off_list.group(1), _KEYLESS_OFF_NAMES) == [], off_list.group(1)
+
+
+# --------------------------------------------------------------------------- #
+# Ruling I84: the usage guide counts the feature routers main.py mounts
+# --------------------------------------------------------------------------- #
+def test_the_usage_guide_counts_the_feature_routers() -> None:
+    """``docs/USAGE.md`` section 32 gives the number of ``routes_*.py`` feature routers that
+    ``main.py::discover_feature_routers()`` mounts beside the base router; it said 39, the count
+    of an earlier round, and its opening held an em dash."""
+    from app.main import discover_feature_routers
+
+    count = len(discover_feature_routers())
+    section = _flat(_section(USAGE.read_text(encoding="utf-8"), "## 32. Using the API directly (`curl`)"))
+    assert re.findall(r"plus (\d+) auto-discovered `routes_\*\.py` feature routers", section) == [str(count)]
+    assert ("Every surface is backed by an HTTP route under `/api`: the base monolith "
+            "(`backend/app/api/routes.py`) plus") in section
+    opening = section.split("Every surface is backed by an HTTP route", 1)[1].split("needed).", 1)[0]
+    assert "\u2014" not in opening and "\u2013" not in opening, opening

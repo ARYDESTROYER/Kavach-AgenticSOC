@@ -3298,8 +3298,8 @@ curl -s -b cookies.txt "localhost:8088/api/audit?source_id=prod-es&limit=50"   #
 
 ## 32. Using the API directly (`curl`)
 
-Every surface is backed by an HTTP route under `/api` — the base monolith
-(`backend/app/api/routes.py`) plus 39 auto-discovered `routes_*.py` feature
+Every surface is backed by an HTTP route under `/api`: the base monolith
+(`backend/app/api/routes.py`) plus 57 auto-discovered `routes_*.py` feature
 routers (`main.py::discover_feature_routers()`; no manual registration needed).
 You can drive them directly for ops/automation. Examples below hit the backend on
 `localhost:8088` (the agnostic stack publishes it); through the web UI's nginx,
