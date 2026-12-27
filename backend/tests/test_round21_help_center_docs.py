@@ -530,12 +530,23 @@ _NUMBER_WORDS = {word: number for number, word in _COUNT_WORDS.items()}
 #: the verb fetch in its forms, never the noun after "a" or "the" nor the `fetch_by_ids`
 #: identifier; and "supported", never in backticks (the `read_support` value) and never after
 #: "not", "not yet", "never" or "no longer" ("unsupported" is one word, so never matched).
+#: NP-DOCS-V5-3 adds the forms of the verb pull it still missed: "pull" after "you", "and",
+#: "then" or "to" ("Connect OpenSearch to pull its alerts"), and "pull" before what it takes
+#: ("pull its alerts", "pull OpenSearch alerts"), never the noun before "sources", "connectors",
+#: "group", "requests", "ingestion", "windows" or "receivers" ("applies to pull sources", "push
+#: and pull connectors"), nor after "a" or "the", nor a "pull log source".
 _READ_VERB = re.compile(
     r"(?<!`)\b(?:can (?:also )?read|reads?|reading)\b(?![- ](?:only|path|access|support)\b|`)"
     r"|\bpoll(?:s|ed|ing)?\b|\bingests? from\b|\bconsumes?\b|\bnatively\b"
     r"|\bsearch(?:es|ed)\b|\bquer(?:ies|ied|ying)\b(?! (?:block|DSL|language)s?\b)"
     r"|\bbrows(?:es|ed|ing)\b|\b(?:we|it|they|can|to|will) (?:search|query|browse)\b"
-    r"|\bpull(?:s|ed|ing)\b|\b(?:we|it|they|can|will) pull\b|\bpull from\b"
+    r"|\bpull(?:s|ed|ing)\b|\bpull from\b"
+    r"|\b(?:we|it|they|you|can|will|and|then|to) pull\b"
+    r"(?![- ](?:sources?|connectors?|group|requests?|mode|side|ingestion|windows?|receivers?"
+    r"|feeds?|cursors?)\b)"
+    r"|(?<!\ba )(?<!\bthe )\bpull (?:(?:its|their|the|all|every|new|your|our|any) )?(?:[\w`'-]+ )?"
+    r"(?:alerts?|events?|logs?|records?|data|documents?)\b"
+    r"(?![- ](?:sources?|connectors?|feeds?|receivers?)\b)"
     r"|(?<!`)(?<!a )(?<!the )\bfetch(?:es|ed|ing)?\b(?!`)"
     r"|(?<!`)(?<!not )(?<!not yet )(?<!never )(?<!longer )\bsupported\b(?!`)"
     r"|\boffset (?:paging|fallback)\b|\bwired at boot\b|\bruns in the source itself\b"
@@ -543,12 +554,41 @@ _READ_VERB = re.compile(
     re.IGNORECASE,
 )
 #: How the pages say a connector is not read ("only" never the one in "read-only"), with the
-#: denials of the verbs ruling I76 adds ("cannot pull from", "not fetched", "not supported").
+#: denials of the verbs ruling I76 adds ("cannot pull from", "not fetched", "not supported") and
+#: those NP-DOCS-V5-3 adds: "never fetched" (or read, pulled, polled), "only Elasticsearch is
+#: supported" (never "read-only Elasticsearch" nor "not only Elasticsearch") and "Elasticsearch
+#: is the only".
 _NOT_READ = re.compile(
     r"\bnot (?:yet )?read(?:able)?\b|\bcannot (?:be )?read\b|\breads Elasticsearch\b[^.;]*(?<!-)\bonly\b"
-    r"|\bcannot (?:be )?(?:pull|fetch)(?:ed)?\b|\bnot (?:yet )?(?:pulled|fetched|supported)\b",
+    r"|\bcannot (?:be )?(?:pull|fetch)(?:ed)?\b|\bnot (?:yet )?(?:pulled|fetched|supported)\b"
+    r"|\bnever (?:be )?(?:read|pulled|fetched|polled)\b"
+    r"|(?<![-\w])(?<!not )only Elasticsearch(?: sources?)? (?:is|are|can be) "
+    r"(?:read|supported|polled|searched|pulled|fetched)\b"
+    r"|\bElasticsearch is the only\b",
     re.IGNORECASE,
 )
+#: Where one clause of a sentence ends and the next begins: a comma, semicolon or colon, or a
+#: word that opens a contrast ("but", "unlike", "whereas", "while", "except").
+_CLAUSE_BREAK = re.compile(r"[,;:]\s|\s(?:but|unlike|whereas|while|except)\s", re.IGNORECASE)
+
+
+def _other_sources() -> re.Pattern[str]:
+    """The names of the sources other than the pull connectors: every source type id (the
+    reserved ones such as ``splunk`` and ``qradar`` among them, underscores read as spaces) and
+    each name in the display name of a registered receiver, its bracketed note left out ("Splunk
+    HEC", "Apache Kafka", "Redpanda", "Google Cloud Pub/Sub"), each a whole word or its plural.
+    A denial in a clause that names one of them and no not-yet connector is about that source
+    (NP-DOCS-V5-3)."""
+    from app.connectors.registry import get_registry
+    from app.constants import SourceType
+
+    pull = {m.source_type.value for m in _pull_manifests()} | {"generic", "file"}
+    names = {member.value.replace("_", " ") for member in SourceType if member.value not in pull}
+    for manifest in get_registry().manifests():
+        if manifest.source_type.value not in pull:
+            names.update(part.strip() for part in manifest.display_name.split(" (")[0].split(" / "))
+    alternatives = "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True))
+    return re.compile(rf"\b(?:{alternatives})s?\b", re.IGNORECASE)
 #: A not-yet name that also names something else: the Demo's Wazuh Manager source and Wazuh
 #: alerts sent by push carry "Wazuh" too, so the word names the indexer connector only beside
 #: "indexer", "pull" or another pull connector.
@@ -669,15 +709,37 @@ def _read_claims(text: str) -> list[str]:
     manifests = _pull_manifests()
     read = sum(1 for m in manifests if m.read_support == "supported")
     not_yet = [_PULL_NAMES[m.source_type.value].split()[0] for m in manifests if m.read_support == "not_yet"]
+    other_sources = _other_sources()
 
-    def names(sentence: str) -> bool:
+    def named(sentence: str) -> bool:
         sentence = _PRODUCT_PART.sub("", sentence)
-        named = any(
+        return any(
             (name in sentence and (name not in _SHARED_NAMES or _PULL_CONTEXT.search(sentence.replace(name, ""))))
             or _NOT_YET_IDS[name] in sentence
             for name in not_yet
         )
-        return named and not _NOT_READ.search(sentence)
+
+    def denied(text: str) -> bool:
+        # A denial counts unless the clause that holds it names another source and no not-yet
+        # connector: "OpenSearch is supported, unlike Splunk which is not supported" denies
+        # Splunk, not OpenSearch (NP-DOCS-V5-3), while "OpenSearch and Wazuh indexer sources
+        # save, but this backend cannot read them yet" denies them. A clause opened by "which",
+        # "that" or "who" is read with the clause before it, the one it is about ("unlike QRadar
+        # alerts, which are not read yet").
+        breaks = [(m.start(), m.end()) for m in _CLAUSE_BREAK.finditer(text)]
+        for match in _NOT_READ.finditer(text):
+            ends = [end for begin, end in breaks if end <= match.start()]
+            start = ends[-1] if ends else 0
+            if ends and re.match(r"\s*(?:which|that|who)\b", text[start:], re.IGNORECASE):
+                start = ends[-2] if len(ends) > 1 else 0
+            stop = min((begin for begin, end in breaks if begin >= match.end()), default=len(text))
+            clause = text[start:stop]
+            if named(clause) or not other_sources.search(clause):
+                return True
+        return False
+
+    def names(sentence: str) -> bool:
+        return named(sentence) and not denied(sentence)
 
     claims: list[str] = []
     for sentence in _sentences(text):
@@ -695,7 +757,7 @@ def _read_claims(text: str) -> list[str]:
         if names(sentence) and (_READ_VERB.search(sentence) or _LISTED_AS_READ.search(sentence)):
             claims.append(sentence)
     for paragraph in _paragraph_units(text):
-        if any(claim in paragraph for claim in claims) or _NOT_READ.search(paragraph):
+        if any(claim in paragraph for claim in claims) or denied(paragraph):
             continue
         pieces = _sentences(paragraph, colon=False) if "\n" not in paragraph else paragraph.splitlines()
         for pair in (pieces[i:i + 2] for i in range(max(1, len(pieces) - 1))):
@@ -745,7 +807,12 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
     I76) adds the verbs it still missed: "pulls", "pulled" and "pull from", "fetches" and its
     other forms, and "supported" outside backticks, with the verifier's six sentences; and it
     passes the noun "pull" (a pull source, the Pull group), the backticked `supported`, a denied
-    one ("not supported", "unsupported") and "fetch" as a noun or inside `fetch_by_ids`."""
+    one ("not supported", "unsupported") and "fetch" as a noun or inside `fetch_by_ids`.
+    NP-DOCS-V5-3 adds the forms of pull it still missed ("to pull", "and pull", "you pull", "then
+    pull" and pull before what it takes) and a claim whose only denial is about another source
+    ("unlike Splunk which is not supported"), and passes the true sentences it flagged ("never
+    fetched", "Only Elasticsearch is supported; ..."), with the noun pull before "sources",
+    "connectors" or "windows" and a "pull log source"."""
     fence = "```"
     for claim in (
         "Three pull connectors read your SIEM or log store with a read-only, scoped key.",
@@ -806,6 +873,16 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
         "We pull events from the Wazuh indexer every minute.",
         "Agentic SOC can fetch alerts from an OpenSearch cluster.",
         "Events were fetched from the Wazuh indexer and correlated.",
+        # NP-DOCS-V5-3: pull after "to", "and", "you" or "then" and before what it takes, and a
+        # sentence whose only denial is about another source.
+        "Connect OpenSearch to pull its alerts.",
+        "Connect OpenSearch and pull its alerts.",
+        "You pull alerts from OpenSearch.",
+        "Analysts pull OpenSearch alerts into cases.",
+        "Then pull events from the Wazuh indexer.",
+        "OpenSearch is supported, unlike Splunk which is not supported.",
+        "OpenSearch alerts are read, unlike QRadar alerts, which are not read yet.",
+        "The Wazuh indexer is polled on a durable cursor, while Kafka topics are not read.",
     ):
         assert _read_claims(claim) == [claim], claim
     diagram = "        log source \u2500\u2500 pull: https://<your-cluster>:9200 (read-only ES_API_KEY)  [Elastic/OpenSearch/Wazuh]"
@@ -900,6 +977,20 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
         "This backend cannot pull from OpenSearch or the Wazuh indexer yet.",
         "OpenSearch and Wazuh indexer events are not fetched yet.",
         "The same field mapping applies to pull sources such as OpenSearch and the Wazuh indexer.",
+        # NP-DOCS-V5-3: the true sentences the guard flagged, and pull as a noun beside "and" or
+        # "to" or before a source.
+        "OpenSearch sources are never fetched.",
+        "OpenSearch and Wazuh indexer sources are never pulled or polled.",
+        "Only Elasticsearch is supported; OpenSearch and the Wazuh indexer are registered.",
+        "Only Elasticsearch is read; OpenSearch and Wazuh indexer sources save.",
+        "Elasticsearch is the only pull source this backend reads; OpenSearch and Wazuh are "
+        "registered.",
+        "OpenSearch and Wazuh indexer sources save, but this backend cannot read them yet.",
+        "OpenSearch is not supported yet, unlike Elasticsearch, which this backend reads.",
+        "OpenSearch and the Wazuh indexer sit beside push and pull sources.",
+        "Push and pull connectors both list OpenSearch.",
+        "- **For a PULL log source** (Elasticsearch / OpenSearch / Wazuh): a **read-only** "
+        "credential (an ES-compatible API key) and the cluster URL.",
     ):
         assert _read_claims(fine) == [], fine
 
