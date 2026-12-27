@@ -8981,8 +8981,11 @@ no track fixed it)
   and comes back while the save is in flight finds the controls on again (NP-SRC-P10-V1-1). That
   path is **settled** by I94, which has the wizard hold the Make primary in flight (section 22.9),
   and the I94 verifier read I94 as **partly** done too: closing or finishing the wizard while a save
-  runs still drops it (NP-SRC-P11-V1-1, open in section 22.9), so NP-SRC-P9-V2-1 is **ruled** by I89
-  and I94 and still partly done.
+  runs still drops it (NP-SRC-P11-V1-1). That path is **settled** by I97, which has the wizard's
+  Close, Apply changes and Launch Agentic SOC wait while a Make primary saves (section 22.11), and
+  both I97 verifiers read I97 as **partly** done too: after one failed completion, the notice's Try
+  again still finishes the wizard during a save (NP-SRC-P12-V1-1, open in section 22.11), so
+  NP-SRC-P9-V2-1 is **ruled** by I89, I94 and I97 and still partly done.
 * **NP-DOCS-V7-2** (minor, `DEPLOY.md` section 3.1, outside the docs track's named pages): the "More
   enrichment providers (Round 3, optional)" bullet still says 17 providers and names three keyless
   providers as on by default, where the registry holds 38, six keyless on and four keyless off. The
@@ -9181,7 +9184,8 @@ only. I93 makes this the last batch of follow-up rulings for Round 21. This sect
 rulings, the commits, the verifiers' verdicts and checks, the entry chunk, what this batch did not
 run locally, the I92 records, what is left and the review of those records (section 22.8). It ran on
 2026-12-27 from 17:22 UTC. Section 22.9 records rulings I94 to I96, on what those checks found, and
-the I96 records, and section 22.10 the review of those records.
+the I96 records, section 22.10 the review of those records, and section 22.11 rulings I97 to I99, on
+what the I94 to I96 checks found, and the I99 records.
 
 ### 22.1 What I87 to I93 decided
 
@@ -9265,30 +9269,31 @@ roadmap).
 > See NP-SRC-P10-V1-1.
 
 * **NP-SRC-P10-V1-1** (low, `webui/src/soc/pages/Wizard.tsx`; classed **fix** under I93; **settled**
-  by I94, section 22.9, which leaves NP-SRC-P11-V1-1 open). The setup wizard keeps its Make primary
-  busy flag (`busyId`) in `SourcesStep`'s own state, the step is rendered only while it is the
-  current step, and Back, Continue and the step list are disabled only while the wizard loads or
-  moves between steps. A viewer who leaves the Data sources step and comes back while a Make primary
-  save is in flight finds every row's Make primary on again and the saving row's Remove no longer
-  `aria-disabled`; a second Make primary on that row sends a second save on the revision the first
-  is replacing, refused with the notice that blames someone else, the NP-SRC-P9-V2-1 symptom by
-  another path. The three public pages changed for I89 say the wizard runs one Make primary at a
-  time, untrue on this path. Evidence: a temporary Vitest probe at `8f1f994d` (removed afterwards)
-  on the new test's held server, Make primary on Lake held, then Back, then Data sources, gave every
-  Make primary enabled and the saving row's Remove without `aria-disabled`, and the second click
-  sent both saves on `es-2`, the second refused with the toast "Lake search was not made the primary
-  source. Someone changed this source after the list loaded, so nothing was saved..."; Playwright on
-  the verifier's own stamped head build (two Elasticsearch pull sources, Demo off, the source save
-  held) read the same, with two saves on the same revision answered 200 and 409; `75c290fe` has the
-  same code, so the path predates the I89 fix. Proposed fix: keep the Make primary in flight in
-  `Wizard`, the parent that stays mounted (lift `busyId` and its setter), or disable Back, Continue
-  and the step list while a Make primary runs, as the wizard's step move already does; a Console
-  case that fails before (hold the save, leave the step, come back, then check that every row's Make
-  primary is disabled, a click sends nothing and the saving row's Remove is `aria-disabled`); report
-  the entry growth (a few bytes) before the merge, as I89 requires. If the code is not changed, the
-  three sentences need "while you stay on the step". The verifier's I93 reason: built-in setup
-  wizard behaviour is wrong (a refusal that blames someone else for the viewer's own second save),
-  and it makes the new sentence on three public pages untrue on this path; it is not plugin only.
+  by I94, section 22.9, which leaves NP-SRC-P11-V1-1 open, itself **settled** by I97, section 22.11,
+  which leaves NP-SRC-P12-V1-1 open). The setup wizard keeps its Make primary busy flag (`busyId`)
+  in `SourcesStep`'s own state, the step is rendered only while it is the current step, and Back,
+  Continue and the step list are disabled only while the wizard loads or moves between steps. A
+  viewer who leaves the Data sources step and comes back while a Make primary save is in flight
+  finds every row's Make primary on again and the saving row's Remove no longer `aria-disabled`; a
+  second Make primary on that row sends a second save on the revision the first is replacing,
+  refused with the notice that blames someone else, the NP-SRC-P9-V2-1 symptom by another path. The
+  three public pages changed for I89 say the wizard runs one Make primary at a time, untrue on this
+  path. Evidence: a temporary Vitest probe at `8f1f994d` (removed afterwards) on the new test's held
+  server, Make primary on Lake held, then Back, then Data sources, gave every Make primary enabled
+  and the saving row's Remove without `aria-disabled`, and the second click sent both saves on
+  `es-2`, the second refused with the toast "Lake search was not made the primary source. Someone
+  changed this source after the list loaded, so nothing was saved..."; Playwright on the verifier's
+  own stamped head build (two Elasticsearch pull sources, Demo off, the source save held) read the
+  same, with two saves on the same revision answered 200 and 409; `75c290fe` has the same code, so
+  the path predates the I89 fix. Proposed fix: keep the Make primary in flight in `Wizard`, the
+  parent that stays mounted (lift `busyId` and its setter), or disable Back, Continue and the step
+  list while a Make primary runs, as the wizard's step move already does; a Console case that fails
+  before (hold the save, leave the step, come back, then check that every row's Make primary is
+  disabled, a click sends nothing and the saving row's Remove is `aria-disabled`); report the entry
+  growth (a few bytes) before the merge, as I89 requires. If the code is not changed, the three
+  sentences need "while you stay on the step". The verifier's I93 reason: built-in setup wizard
+  behaviour is wrong (a refusal that blames someone else for the viewer's own second save), and it
+  makes the new sentence on three public pages untrue on this path; it is not plugin only.
 * **NP-SRC-P10-V1-2** (nit, `docs/USAGE.md`; classed **roadmap** under I93). The I89 sentence says
   every row's Make primary is off while one saves, then that the Edit buttons are off until that
   Make primary has read the list again, which suggests that Make primary and the saving row's Remove
@@ -9554,7 +9559,8 @@ commit of this step carries the Claude identity and both trailer lines, and the 
   time; and NP-DOCS-V9-4, the "17-provider enrichment SPI" in the Round 3 row of
   `docs/ENVIRONMENT.md` section 2.3. Each has an unticked ROADMAP section M line until it is
   decided. **Settled** since: NP-SRC-P10-V1-1 by I94 and NP-DOCS-V9-4 by I95, the first leaving
-  NP-SRC-P11-V1-1 open (section 22.9).
+  NP-SRC-P11-V1-1 open (section 22.9), and that by I97, leaving NP-SRC-P12-V1-1 open (section
+  22.11).
 * **ROADMAP section M lines** (unticked): the source saves left after I87 to I89 (NP-SRC-P10-V1-1,
   the plugin receiver residual under I88, the Enabled switch during a bulk save of its row, the
   record of the viewer's own saves living only while the list is open, and the wizard's list read
@@ -9646,7 +9652,8 @@ the round branch, with no track and no merge, and two adversarial verifiers chec
 `e9eb55aa` read only, one for the source side (I94) and one for the documentation side (I95,
 NP-REC-I92-2 and the public pages I89 to I94 touch). This subsection records the rulings, the
 commits, the verifiers' verdicts, new problems and checks, the entry chunk, what ran here, the I96
-records and what is left. It ran on 2026-12-27 from 18:47 UTC. Section 22.10 records their review.
+records and what is left. It ran on 2026-12-27 from 18:47 UTC. Section 22.10 records their review,
+and section 22.11 rulings I97 to I99, on what these checks found, and the I99 records.
 
 **What I94 to I96 decided.**
 
@@ -9709,11 +9716,12 @@ classed fix) and NP-SRC-P11-V1-2 (nit, classed roadmap).
 > records cannot yet drop the qualifier truthfully, and USAGE, sources/index and first-run are
 > untrue on this path today.
 
-* **NP-SRC-P11-V1-1** (low, `webui/src/soc/pages/Wizard.tsx`; classed **fix** under I93, **open**).
-  The wizard unmounts when it is closed or launched while a Make primary runs, and the flag goes
-  with it: Close on a re-run (`onExit`) and Launch on the first run (`onComplete`) are both enabled
-  during the save (`disabled={loading || transitionBusy}`), and `App.tsx` renders the wizard only
-  while `!setupComplete || forceWizard`. A wizard run again from Settings is a new instance with
+* **NP-SRC-P11-V1-1** (low, `webui/src/soc/pages/Wizard.tsx`; classed **fix** under I93; **settled**
+  by I97, section 22.11, which leaves NP-SRC-P12-V1-1 open). The wizard unmounts when it is closed
+  or launched while a Make primary runs, and the flag goes with it: Close on a re-run (`onExit`) and
+  Launch on the first run (`onComplete`) are both enabled during the save
+  (`disabled={loading || transitionBusy}`), and `App.tsx` renders the wizard only while
+  `!setupComplete || forceWizard`. A wizard run again from Settings is a new instance with
   `primaryBusyId` null, so while the first save is still in flight every row's Make primary and Edit
   are on and the saving row's Remove no longer waits; a second Make primary on that row goes out on
   the revision the first save is replacing, and one of the two is refused with "Someone changed this
@@ -9807,45 +9815,46 @@ NP-CODE-V10-1 and NP-REC-V10-1 (nits, classed roadmap).
 > "17-provider SPI" subject made it look like the whole list, and I95 replaced that subject. After
 > aa4efed5 the cell says "the three keyless ones Round 3 added", so no reading of it can be untrue.
 
-* **NP-DOCS-V10-1** (minor, `DEPLOY.md`; classed **fix** under I93, **open**). The section 3.1
-  enrichment bullet ends "and the Help Center's **Where to find other keys** for where to create
-  each key", but that page holds guides for only two of the 13 keys the bullet names (GreyNoise and
-  abuse.ch) and nothing for Shodan, Censys, BinaryEdge, IPinfo, OTX, Pulsedive, Spur, X-Force,
-  urlscan, HIBP or Project Honeypot. Evidence: `docs/administration/keys.md` has sections only for
-  VirusTotal, AbuseIPDB, abuse.ch, GreyNoise, OpenAI, Anthropic and Teams, with no match for the
-  other eleven providers; `docs/intelligence/enrichment.md` and `docs/ENVIRONMENT.md` section 2.7
-  state the page's scope correctly; the `DEPLOY.md` phrase came from `8aac9145` (KGD part 1) and I90
-  (`f9adf822`) kept it word for word, and NP-DOCS-V9-1 ("for every key", pointing to section 2.7)
-  is a different phrase. This step read the bullet and the page's headings at its head and found the
-  same. Proposed fix: "and the Help Center's **Where to find other keys** for where to create the
-  GreyNoise and abuse.ch keys; each provider's card in Settings → Integrations → Enrichment lists
-  its own setup steps" (all 38 manifests carry `setup_steps`, which the enrichment editor renders),
-  then check that the registry guard of I54, I77 and I83 still reads the bullet. The verifier's I93
-  reason: a public page says something untrue; the phrase overstates what the linked page covers, so
-  it is not an understatement, and an operator who follows it for a Shodan or Censys key finds
-  nothing.
+* **NP-DOCS-V10-1** (minor, `DEPLOY.md`; classed **fix** under I93; **settled** by I98, section
+  22.11). The section 3.1 enrichment bullet ends "and the Help Center's **Where to find other keys**
+  for where to create each key", but that page holds guides for only two of the 13 keys the bullet
+  names (GreyNoise and abuse.ch) and nothing for Shodan, Censys, BinaryEdge, IPinfo, OTX, Pulsedive,
+  Spur, X-Force, urlscan, HIBP or Project Honeypot. Evidence: `docs/administration/keys.md` has
+  sections only for VirusTotal, AbuseIPDB, abuse.ch, GreyNoise, OpenAI, Anthropic and Teams, with no
+  match for the other eleven providers; `docs/intelligence/enrichment.md` and `docs/ENVIRONMENT.md`
+  section 2.7 state the page's scope correctly; the `DEPLOY.md` phrase came from `8aac9145` (KGD
+  part 1) and I90 (`f9adf822`) kept it word for word, and NP-DOCS-V9-1 ("for every key", pointing to
+  section 2.7) is a different phrase. This step read the bullet and the page's headings at its head
+  and found the same. Proposed fix: "and the Help Center's **Where to find other keys** for where to
+  create the GreyNoise and abuse.ch keys; each provider's card in Settings → Integrations →
+  Enrichment lists its own setup steps" (all 38 manifests carry `setup_steps`, which the enrichment
+  editor renders), then check that the registry guard of I54, I77 and I83 still reads the bullet.
+  The verifier's I93 reason: a public page says something untrue; the phrase overstates what the
+  linked page covers, so it is not an understatement, and an operator who follows it for a Shodan or
+  Censys key finds nothing.
 * **NP-SRC-V10-1** (low, `webui/src/soc/pages/Wizard.tsx`; classed **roadmap** under I93 by this
-  verifier). The same path as NP-SRC-P11-V1-1, found independently: I94 holds for a Data sources
-  step left and opened again, but leaving the wizard itself while a Make primary runs (Close on a
-  wizard run from Settings, or the last step's **Apply changes** or **Launch**) drops the flag, and
-  the wizard opened again from Settings offers Make primary on the saving row, whose second save is
-  sent on the revision the first is replacing and refused with the notice that blames someone else.
-  Evidence: a temporary Vitest probe (removed afterwards) on the existing held server, with a host
-  that unmounts the wizard on `onExit` and mounts a new one on Rerun: Lake search's save held,
-  Close, Rerun, Data sources, Lake search's Make primary `disabled=false`, a click sending a second
-  `es-2` body with the same `expected_updated_at`, and after both releases the server refusing it.
-  Proposed fix, if promoted: disable Close and the last step's button while `primaryBusyId` is set,
-  or keep the flag above the wizard, with a Console case (hold the save, Close, Rerun, Data
-  sources); otherwise the three pages say "while the setup wizard stays open". The verifier's I93
-  reason: it needs the viewer to leave the wizard itself and run it again from Settings while one
-  save is in flight, the wizard's counterpart of the record of the viewer's own saves living only
-  while the Sources list is open, already a ROADMAP line under I93; the server's revision check
-  refuses the second save, so nothing is written over, and I94's ruled scope holds; if "one at a
-  time" is read as covering a wizard closed and opened again, it becomes fix-class. **The two
-  verifiers classed one path differently**, the source verifier as fix (NP-SRC-P11-V1-1) and this
-  verifier as roadmap. These records carry it as open for the orchestrator under NP-SRC-P11-V1-1,
-  in one unticked ROADMAP section M line that names both ids, and say nothing that would be untrue
-  under either ruling (below).
+  verifier; **settled** with NP-SRC-P11-V1-1 by I97, section 22.11). The same path as
+  NP-SRC-P11-V1-1, found independently: I94 holds for a Data sources step left and opened again, but
+  leaving the wizard itself while a Make primary runs (Close on a wizard run from Settings, or the
+  last step's **Apply changes** or **Launch**) drops the flag, and the wizard opened again from
+  Settings offers Make primary on the saving row, whose second save is sent on the revision the
+  first is replacing and refused with the notice that blames someone else. Evidence: a temporary
+  Vitest probe (removed afterwards) on the existing held server, with a host that unmounts the
+  wizard on `onExit` and mounts a new one on Rerun: Lake search's save held, Close, Rerun, Data
+  sources, Lake search's Make primary `disabled=false`, a click sending a second `es-2` body with
+  the same `expected_updated_at`, and after both releases the server refusing it. Proposed fix, if
+  promoted: disable Close and the last step's button while `primaryBusyId` is set, or keep the flag
+  above the wizard, with a Console case (hold the save, Close, Rerun, Data sources); otherwise the
+  three pages say "while the setup wizard stays open". The verifier's I93 reason: it needs the
+  viewer to leave the wizard itself and run it again from Settings while one save is in flight, the
+  wizard's counterpart of the record of the viewer's own saves living only while the Sources list is
+  open, already a ROADMAP line under I93; the server's revision check refuses the second save, so
+  nothing is written over, and I94's ruled scope holds; if "one at a time" is read as covering a
+  wizard closed and opened again, it becomes fix-class. **The two verifiers classed one path
+  differently**, the source verifier as fix (NP-SRC-P11-V1-1) and this verifier as roadmap. These
+  records carry it as open for the orchestrator under NP-SRC-P11-V1-1, in one unticked ROADMAP
+  section M line that names both ids, and say nothing that would be untrue under either ruling
+  (below).
 * **NP-DOCS-V10-2** (nit, `docs/ENVIRONMENT.md`; classed **roadmap** under I93). The cell I95
   rewrote keeps "all optional + default-off" right after "17 of the enrichment SPI's providers",
   then calls six of those 17 on by default (the three keyless providers and the abuse.ch trio), and
@@ -10010,7 +10019,9 @@ after a blank line, and the spine diff against `dfbcd6bf` is empty.
   save runs and then run again from Settings, with the three Help Center sentences that say one at a
   time (the documentation verifier's NP-SRC-V10-1 is the same path, classed roadmap); and
   NP-DOCS-V10-1, the `DEPLOY.md` enrichment bullet's pointer to the key guides "for where to create
-  each key". Each has an unticked ROADMAP section M line until it is decided.
+  each key". Each has an unticked ROADMAP section M line until it is decided. **Settled** since:
+  NP-SRC-P11-V1-1, with NP-SRC-V10-1, by I97 and NP-DOCS-V10-1 by I98, the first leaving
+  NP-SRC-P12-V1-1 open (section 22.11).
 * **ROADMAP section M lines** (unticked): the source saves left after I94 (NP-SRC-P11-V1-1 and
   NP-SRC-V10-1, the plugin receiver residual under I88, the Enabled switch during a bulk save of its
   row, the record of the viewer's own saves living only while the list is open, and the wizard's
@@ -10077,8 +10088,360 @@ lines after a blank line, and the spine diff against `dfbcd6bf` is empty. The RO
 lines go from 269 to 271, and this subsection adds no list item to `INT.md`. The records verifier's
 Journal entry (19:54Z) is in `Journal.md` as given, followed by this step's own entry.
 
-**What is left.** Section 22.9's items stand: NP-SRC-P11-V1-1 and NP-DOCS-V10-1 for the
-orchestrator, with the three Help Center sentences on the wizard's Make primary unchanged; the
-ROADMAP section M lines, now with one each for NP-REC-I96-1 and NP-REC-I96-2 and with NP-REC-I96-3
-in the NP-REC-I92-3 line; the two open questions; and the push, which this step does not do. Rules
-stays the only method that can be chosen until the G1 question is answered.
+**What is left.** Section 22.9's items stand: NP-SRC-P11-V1-1 and NP-DOCS-V10-1 for the orchestrator
+(since settled by I97 and I98, section 22.11), with the three Help Center sentences on the wizard's
+Make primary unchanged; the ROADMAP section M lines, now with one each for NP-REC-I96-1 and
+NP-REC-I96-2 and with NP-REC-I96-3 in the NP-REC-I92-3 line; the two open questions; and the push,
+which this step does not do. Rules stays the only method that can be chosen until the G1 question is
+answered.
+
+### 22.11 Rulings I97 to I99
+
+SIGNOFF's last table, "Rulings on what the I94 to I96 checks found (2026-12-27)", rules on the two
+problems ruling I93 sent back to this batch from sections 22.9 and 22.10: NP-SRC-P11-V1-1, with
+NP-SRC-V10-1, the same path (a built-in behaviour that is still wrong, with three public pages that
+overstate it), and NP-DOCS-V10-1 (a public page that says something untrue). The orchestrator built
+I97 and I98 itself on the round branch, with no track and no merge, and two adversarial verifiers
+checked the head `954feac6` read only, one for the source side (I97) and one for the documentation
+side (I98 and the public pages of I97). I99 sends the records here and closes the batch under I93.
+This subsection records the rulings, the commits, the verifiers' verdicts, new problems and checks,
+the entry chunk, what ran here, the I99 records and what is left. It ran on 2026-12-27 from 20:14
+UTC.
+
+**What I97 to I99 decided.**
+
+| Id | Decision |
+|---|---|
+| I97 | NP-SRC-P11-V1-1, with NP-SRC-V10-1, the same path (its verifier classed it roadmap; the source verifier and the records review class it fix, and I93 agrees, since the three pages state the rule without a qualifier): closing or finishing the setup wizard unmounts it and its Make primary flag with it, so the wizard's **Close** (on a re-run) and the last step's **Apply changes** or **Launch Agentic SOC** are disabled while a Make primary saves, as the step buttons already wait for a transition; Back and the step list stay available (I94 covers them). Two Console cases fail before. The 9 B the fix adds to the entry chunk (310,616 B) are accepted under W1 as a correctness fix with their own ENTRY-LEDGER row, as I71 and I94 did. `docs/USAGE.md`, `docs/sources/index.md` and `docs/getting-started/first-run.md` say that Close, Apply changes and Launch wait until it settles. A page reload or a session that ends while the save runs drops the Console's state with the wizard, and the server's revision check refuses a second save built on the old reading, so nothing is written over: a recorded residual, and "one at a time" is about the open wizard. |
+| I98 | NP-DOCS-V10-1: the enrichment bullet of `DEPLOY.md` section 3.1 points to the Help Center's **Where to find other keys** for the two keys it guides (abuse.ch and GreyNoise), in place of "for where to create each key", says each provider's sheet in **Settings → Integrations → Enrichment** lists the steps to get its key (every one of the 38 built-in manifests carries `setup_steps`, and the sheet shows them, or the key's guide where one exists) and names the Settings path in full; the registry guard reads the new sentence and checks that each provider it names has a section on that page. |
+| I99 | REC records I97 and I98 in the CHANGELOG and the 0.2.2 page, where the wizard sentence says Close, Apply changes and Launch wait, ROADMAP section M (NP-SRC-P11-V1-1, NP-SRC-V10-1 and NP-DOCS-V10-1 ticked, the roadmap-class findings keeping their lines), this section, the ENTRY-LEDGER, AGENTS, HANDOFF, the round README and the Journal. I93 still holds and this closes the batch: a finding of the I97 to I99 checks is fixed only under I93's three classes, and a page reload or a session that ends is the residual I97 records. Rules stays the only method that can be chosen until the G1 question is answered. |
+
+**The commits.**
+
+| Commit | What it does |
+|---|---|
+| `dd605cf0` | Journal: the I96 records verifier's entry and the records fixer's entry for the I96 records review (section 22.10) |
+| `3f244ded` | SIGNOFF: rulings I97 to I99 on what the I94 to I96 checks found |
+| `5e6f97e5` | I97 (NP-SRC-P11-V1-1): `leaveBusy` in `webui/src/soc/pages/Wizard.tsx` (`loading || transitionBusy || primaryBusyId !== null`) disables the wizard's Close and the last step's finish button (Apply changes on a re-run, Launch Agentic SOC on the first run); two cases in `Wizard.one-make-primary.round21.test.tsx`, a re-run wizard with the save held whose Close and Apply changes stay disabled and call neither `onExit` nor `onComplete`, and a first-run wizard whose Launch stays disabled until the save settles, then launches; `docs/USAGE.md`, `docs/sources/index.md` and `docs/getting-started/first-run.md` say Close, Apply changes and Launch Agentic SOC wait until it settles |
+| `06b10677` | I98 (NP-DOCS-V10-1): the `DEPLOY.md` section 3.1 enrichment bullet says "Toggle each in Settings → Integrations → Enrichment, where each provider's sheet lists the steps to get its key" and points to **Where to find other keys** "for guides to the abuse.ch and GreyNoise keys"; `test_the_compatibility_page_counts_the_built_in_enrichment_providers` in `test_round21_help_center_docs.py` gains assertions (the old phrase gone, the sheet sentence, `setup_steps` on every built-in manifest, a section on the keys page for each guided provider), with no new test |
+| `cc1657c9` | the knowledge corpus regenerated after the I97 wizard sentences: two chunks changed (the first-run and Sources pages), 1,614 chunks |
+| `954feac6` | Journal: the orchestrator's entry for the I94 to I96 checks, the rulings I97 to I99 and the I97 and I98 builds |
+| `b74e5d06` | the I99 records: the CHANGELOG (below) |
+| `7be0f5bb` | the I99 records: the ENTRY-LEDGER row for I97 |
+| `d90ffbbc` | the I99 records: ROADMAP section M |
+| `87b9d3ad` | the I99 records: the round README |
+| `2cbaef7e` | the I99 records: AGENTS |
+| `ef6e1c30` | the I99 records: HANDOFF |
+| `e6080956` | the I99 records: the 0.2.2 page |
+| `ccd3de89` | the knowledge corpus regenerated after the 0.2.2 page changed |
+
+**The verifiers' verdicts.** Both verifiers' results came to this step whole: each verdict with its
+reasoning, each new problem with its evidence, proposed fix and I93 class, the tests run and the
+Journal entry. The reasoning is quoted below as given; the Journal entries are in `Journal.md`.
+
+**Source side** (ruling I97, at `954feac6`): I97 **partly**; two new problems, NP-SRC-P12-V1-1 (low,
+classed fix) and NP-SRC-P12-V1-2 (nit, classed roadmap).
+
+* **I97, partly.**
+
+> What I97 names holds. At 954feac6,
+> `leaveBusy = loading || transitionBusy || primaryBusyId !== null` disables Close (re-run) and the
+> last step's Apply changes and Launch Agentic SOC while a Make primary saves. The two new cases
+> fail with the I94 Wizard.tsx (dd605cf0) and all six pass at head. I drove the stamped build
+> against my own in-memory backend (seeded, Demo Mode off, two Elasticsearch pull sources) with POST
+> /api/sources held. In scenario L (first run), Launch was disabled and a click, Enter or Space did
+> nothing (no completion call). In scenario C (re-run), Close was disabled on Data sources and on
+> Review, and Apply changes was disabled; hammering each did nothing. In both, after release the
+> buttons came back with one 200 and no 409, and Launch or Close then left the wizard. In scenario
+> C2 the re-run wizard's list showed the new primary after release and its next Make primary was
+> accepted (200). I94's scenario A held: Back and the step list worked while the save was held. The
+> Demo step also kept the wizard open: Synthetic demo switched on during a held save, and Close
+> stayed disabled and came back after release. Scratch Vitest probes showed Close and Apply changes
+> come back after a refused save, a failed save and a failed list read, each settled while on
+> Review, and that Close then calls onExit. primaryBusyId is cleared in setPrimary's finally on
+> every path, and a hung request is bounded by the shipped proxy timeouts. App.tsx unmounts the
+> wizard otherwise only on a 401 or failed /auth/me (the session-end residual), and the
+> chunk-failure Reload buttons are the page-reload residual. Not met on one path: the finish error's
+> Try again (Wizard.tsx:689, `onRetry={finish}`) is rendered on every step and is never disabled.
+> After one failed Launch it finishes the wizard while a Make primary saves. In the browser
+> (scenario T) it completed setup with the save still held. Run again from Settings, the wizard
+> showed every Make primary on, and a second Make primary went out on the old revision: statuses
+> [200, 409], with the notice that blames someone else. That is NP-SRC-P11-V1-1's outcome on a
+> fourth control, and it makes USAGE.md's 'so the wizard stays open while it saves' untrue there.
+> Recorded as NP-SRC-P12-V1-1.
+
+* **NP-SRC-P12-V1-1** (low, `webui/src/soc/pages/Wizard.tsx`; classed **fix** under I93, **open**).
+  The setup wizard's "Couldn't complete setup" notice keeps its **Try again** on while a Make
+  primary saves. It calls the same `finish()` as Launch Agentic SOC and Apply changes (`Wizard.tsx`
+  line 689, `onRetry={finish}`), the notice renders on every step, Data sources included, and
+  `LoadError`'s retry button has no disabled state, so after one failed completion the wizard can
+  still be finished during a save, and unmounted with its Make primary flag; I97 disables only
+  Close, Apply changes and Launch. `docs/USAGE.md` (lines 416 to 417) says the wizard "stays open
+  while it saves", untrue on this path. Evidence: a scratch Vitest probe (a first-run wizard whose
+  completion is rejected once: Launch, then Data sources, then a held Make primary) found Try again
+  enabled, and a click called the completion a second time and `onComplete` once while the save was
+  held; in the browser (scenario T: the stamped build of `954feac6` against the verifier's own
+  in-memory backend, `POST /api/setup/complete` answered 503 once) Try again completed setup and the
+  wizard closed with the save held, and a wizard run again from Settings while that save was in
+  flight had every Make primary enabled and sent a second one on the same row with the same
+  `expected_updated_at`, statuses 200 then 409 and the toast "Verifier search 1 was not made the
+  primary source. Someone changed this source after the list loaded..."; no page reload and no ended
+  session are involved. Proposed fix: have `finish()` return while a Make primary is in flight
+  (reading `primaryBusyId` through a ref, as `transitionLockRef` is read) and show the notice's
+  retry disabled while `leaveBusy`, by a retry-disabled prop on `LoadError` or by not passing
+  `onRetry` while busy, with a Console case (the completion fails once, a Make primary is held, and
+  Try again calls neither the completion nor `onComplete` until the save settles, then finishes); a
+  few entry bytes, with their own ENTRY-LEDGER row under W1. The verifier's I93 reason: a built-in
+  behaviour is wrong, the wizard finishing while a Make primary saves, which I97 rules out, with the
+  same refused second save, and a public page says something untrue on this path; it is not I97's
+  recorded residual, and no ROADMAP line records it.
+* **NP-SRC-P12-V1-2** (nit, `webui/src/soc/pages/Wizard.tsx`; classed **roadmap** under I93). When a
+  held Make primary settles, its success toast covers the top of the footer button I97 makes the
+  viewer wait on (Launch Agentic SOC or Apply changes), and while the pointer rests on that button,
+  as it does after a click on it while disabled, the toast stays on top until the pointer moves
+  away. Evidence: in a 1440 by 900 window the button's box ran from y 844 to 884 and the toast's
+  from y 814.5 to 868, covering the top 24 px of the 40 px button; with the pointer left there the
+  toast had not gone after more than 45 s and a click on the button's centre was intercepted; once
+  the pointer moved, the toast went in about 2.3 to 4.3 s and the click worked. Proposed fix, on the
+  next pass of the wizard: place the setup workspace's toasts clear of the footer's primary button,
+  or announce the Make primary result in the step. The verifier's I93 reason: a cosmetic nit that
+  blocks nothing (the button's lower edge stays clickable and moving the pointer clears the toast),
+  it predates I97, no public page states otherwise and it does not touch security. A ROADMAP section
+  M line.
+
+**Documentation side** (ruling I98 and the public pages of I97, at `954feac6`): I98 **fixed**; three
+new problems, NP-DOCS-V11-1 (minor, classed fix; the same path as NP-SRC-P12-V1-1) and NP-DOCS-V11-2
+and NP-DOCS-V11-3 (nits, classed roadmap).
+
+* **I98, fixed.**
+
+> Every sentence of the DEPLOY.md section 3.1 enrichment bullet holds at 954feac6. 38 classes are in
+> BUILTIN_PROVIDERS. The six keyless providers on by default and the four off match the manifests
+> (keyless, default_enabled). The abuse.ch trio is on by default and shows Needs key. Settings ->
+> Integrations -> Enrichment is the real path (settings-sections-meta.ts: section 'enrichment' in
+> group 'integrations', label 'Integrations'), and each row has its Enable switch. Every one of the
+> 38 manifests has non-empty setup_steps. ProviderSheet in EnrichmentProvidersEditor.tsx shows them
+> as 'How to set up'. For a provider whose key has a guide (VirusTotal, AbuseIPDB, the abuse.ch
+> trio, GreyNoise), it shows the guide's numbered steps under the key field's 'Where do I find
+> this?' instead, also without manage rights; guides.gen.json has 4 steps for greynoise-key and 5
+> for abusech-auth-key. The setup steps of all 13 keyed providers the bullet lists say where to get
+> the key. IPinfo's say the token is optional. docs/administration/keys.md has sections for both
+> abuse.ch and GreyNoise. ENVIRONMENT section 2.7 names all 15 env keys of the bullet. The agnostic
+> Compose file forwards all 15 enrichment keys and the 9 cloud provider keys. The IPinfo token
+> listed under 'Keyed + default-off' and the missing ABUSEIPDB/VIRUSTOTAL in section 2.7 are already
+> the NP-DOCS-V9-1 ROADMAP line. Guard check: I ran
+> test_the_compatibility_page_counts_the_built_in_enrichment_providers with ROOT pointed at copies.
+> It fails on dd605cf0:DEPLOY.md at the new I98 assert ('for where to create each key' not in
+> deploy) and passes on the new bullet. A bullet that names a provider with no section on the keys
+> page (Shodan added) fails, and so does one without the sheet sentence. A bullet that says only
+> 'Settings -> Enrichment' still passes (NP-DOCS-V11-2).
+
+* **NP-DOCS-V11-1** (minor, `webui/src/soc/pages/Wizard.tsx`; classed **fix** under I93, **open**;
+  the same path as NP-SRC-P12-V1-1). After a failed completion, the notice's **Try again** calls
+  `finish()` with no `leaveBusy` guard; the notice is drawn outside the step blocks, so it shows on
+  every step, Data sources included, and Try again completes setup and calls `onComplete`, which
+  unmounts the wizard and its Make primary flag, the path I97 closed for Close, Apply changes and
+  Launch. `docs/USAGE.md` says those three buttons wait "so the wizard stays open while it saves",
+  untrue on this path. Evidence: `Wizard.tsx` lines 683 to 690 render `LoadError` with
+  `onRetry={finish}` whenever `finishError` is set, whatever the step; `finish` (line 429) goes
+  through `runTransition`, which checks only `transitionLockRef`, not `primaryBusyId`;
+  `LoadError.tsx` renders a plain button with no disabled prop; a temporary probe on the I97 harness
+  at `954feac6` (removed) found Try again visible and enabled on Data sources with Lake search's
+  save held, and one click called `onComplete` while the save was held. Proposed fix: pass
+  `onRetry={leaveBusy ? undefined : finish}`, or give `LoadError` a disabled prop and pass
+  `leaveBusy`, with a Console case that fails before, and optionally return early in `finish()`
+  while `primaryBusyId` is set; measure the entry chunk. The verifier's I93 reason: a built-in
+  behaviour is wrong, through a built-in button, on the path I97 set out to close, and a public page
+  is untrue on it; it is neither of I97's residuals.
+* **NP-DOCS-V11-2** (nit, `backend/tests/test_round21_help_center_docs.py`; classed **roadmap**
+  under I93). I98 has the bullet name the Settings path in full, but the registry guard does not
+  hold it: the bullet with "Settings → Enrichment" in place of "Settings → Integrations →
+  Enrichment" still passes, and the guard reads only the manifests' `setup_steps`, not whether the
+  sheet shows them. Evidence: that probe passes
+  `test_the_compatibility_page_counts_the_built_in_enrichment_providers`; the assertions `06b10677`
+  added check the old phrase, the sheet sentence, `setup_steps` on every manifest and the guided
+  names against the keys page's headings only. Proposed fix, optionally, on the next pass of the
+  guard: assert "Settings → Integrations → Enrichment" in the flattened bullet. The verifier's I93
+  reason: a limit of a test guard, with the page true today. A ROADMAP section M line.
+* **NP-DOCS-V11-3** (nit, `docs/ENVIRONMENT.md`; classed **roadmap** under I93). The page still
+  gives the short "Settings → Enrichment" where the full path is Settings → Integrations →
+  Enrichment, which I98 now gives on `DEPLOY.md`. Evidence: lines 247, 370, 371, 390, 403 and 416,
+  and the section is Enrichment in the Integrations group (`settings-sections-meta.ts`); the claim
+  says the Round 11 row of section 2.3 and four times in section 2.7, while the six lines it lists
+  are one in section 2.3 and five in section 2.7, which this step counted again at its head.
+  Proposed fix: write the full path on the next pass of that page, sharing the NP-DOCS-V10-2 line.
+  The verifier's I93 reason: not untrue, since Enrichment is the section's real name and is found
+  under Settings, so a shortened path is wording. Folded into the NP-DOCS-V10-2 line of ROADMAP
+  section M.
+
+**One path found twice.** NP-SRC-P12-V1-1 and NP-DOCS-V11-1 are the same problem, the completion
+notice's Try again, found independently; both verifiers class it fix under I93, as a wrong built-in
+behaviour and an untrue sentence on `docs/USAGE.md`. It is not the residual I97 records (a page
+reload or a session that ends), and no ROADMAP line held it before this step. So I97 is **partly**
+met: what it names holds (Close, Apply changes and Launch Agentic SOC wait, as both verdicts say),
+and the fourth control it does not name stays open for the orchestrator in one unticked ROADMAP
+section M line that names both ids. The documentation verifier read the three I97 sentences as true
+for the three buttons they name.
+
+**The checks the verifiers ran.**
+
+* **Source side**, at `954feac6` in a read-only verifier worktree, nothing committed:
+  `Wizard.one-make-primary.round21.test.tsx` 6 of 6 at the head, and with the I94 `Wizard.tsx`
+  (`dd605cf0`) in place 2 failed (the two NP-SRC-P11-V1-1 cases) and 4 passed, the file then
+  restored; the wizard, Sources, source page and App suites (`src/soc/pages/__tests__/Wizard`,
+  `src/soc/pages/__tests__/Sources`, `src/soc/sources`, `src/soc/__tests__/App`) 53 files, 551
+  passed; `npx tsc --noEmit` exit 0; `npx eslint --max-warnings 0` on `Wizard.tsx` and the test file
+  exit 0; a stamped build (`TLSOC_VERSION` 0.2.2, channel testing, the SHA `954feac6`, a fixed ISO
+  UTC date) with the entry chunk at 310,616 B, and 310,607 B with the I94 `Wizard.tsx` under the
+  same stamp, so +9 B; `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`; scratch Vitest
+  probes outside the tree (Try again after one failed completion with a held Make primary, the
+  defect; Close and Apply changes back after a refused save, a failed save and a failed list read,
+  and Close then calling `onExit`, 3 of 3); Playwright on the stamped build under `vite preview`
+  against its own in-memory backend (auth off, seeded then Demo off, two Elasticsearch pull sources)
+  with `POST /api/sources` held: scenario L (Launch disabled, click, Enter and Space doing nothing,
+  Back and the step list working, then one 200 and Launch), scenario C (Close disabled on Data
+  sources and Review, Apply changes disabled, then one 200 and Close leaving), scenario C2 (the new
+  primary shown after release and the next Make primary answered 200), the Demo step (the wizard
+  open with Close disabled while Synthetic demo was switched on, Close back after release) and
+  scenario T (NP-SRC-P12-V1-1); the dash check on `dd605cf0..954feac6` and the trailers of
+  `5e6f97e5` and `954feac6` clean. It stopped its backend and `vite preview` and removed
+  `webui/dist` and the bytecode caches its backend wrote.
+* **Documentation side**, from `backend/` with the proxy variables unset, read only: the 38 files
+  matching docs, release, whats_new, records, changelog, journal, known_limit, version and enrich,
+  with `test_app_knowledge`, `test_shipped_content_portable`, `test_round21_int_seams` and
+  `test_round21_primary_manifest_rule`, 1,212 passed and 7 skipped; the I98 guard with its root
+  pointed at scratch copies, failing on the `dd605cf0` bullet at the new assertion and passing on
+  the new one, failing when the guided list names Shodan or the sheet sentence is gone, and passing
+  with the short Settings path (NP-DOCS-V11-2); `check_docs` 103 public pages;
+  `build_app_knowledge --check` current, 1,614 chunks, with two breadcrumb warnings on pages this
+  range does not touch; `check_version` consistent (app 0.2.2, docs 0.2); ruff `E9,F63,F7,F82` clean
+  over `backend/app`, `backend/tests`, the updater and `scripts`; the dash check over the diff and
+  the messages of `75c290fe..954feac6` empty; the spine diff against `dfbcd6bf` empty; all 42
+  commits in `75c290fe..954feac6` by Claude with the two trailer lines after a blank line, none a
+  merge; no local paths, ports, addresses, email addresses or model identifiers in the range's diff;
+  the wizard file 6 of 6, one temporary probe of Try again (removed); the three I97 paragraphs
+  rendered with Python-Markdown 3.11.4, each one paragraph with no stray emphasis. Its worktree was
+  left clean at `954feac6`.
+
+**Entry chunk.** Stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `testing`, the full SHA of
+`954feac6`, a UTC date): **310,616 B** on `954feac6`, 9 B more than the 310,607 B of `e9eb55aa`
+(section 22.9), 8,370 B inside the 318,986 B budget and under the 400,000 B ceiling. The
+orchestrator measured it after `5e6f97e5`, the source verifier with a stamped build of `954feac6`
+(and 310,607 B with the I94 `Wizard.tsx` under the same stamp), and this step with its own full
+`npm run build` of `954feac6` (3,908 modules, 286 chunks, four preloads, no warnings): the same
+figure each time, so the verifier's figure is the one recorded. All 9 B are the `leaveBusy`
+condition in the eager setup wizard, which adds the Make primary in flight to what disables Close
+and the last step's finish button; ruling I97 accepts them under W1 as a correctness fix, as I71 and
+I94 did, with no package allowance or reserve spent, and the ENTRY-LEDGER has its row (`7be0f5bb`),
+which records no merge. `bundle-first-paint` reads 43 of 43 with `REQUIRE_DIST_BUILD=1` on this
+step's build. The documentation verifier's proposed fix guessed that the wizard is lazy and its
+change likely 0 B; the wizard is eager, as I94's and I97's rows show, so a fix of NP-SRC-P12-V1-1
+needs its own measurement.
+
+**What ran here and what did not.** This step ran `npm run test:strict` once on `954feac6`, with its
+own stamped build in place, from 20:49 to 21:01 UTC: 1,091 files, **13,079 passed and 1 skipped**, 0
+failed, its 5 contract checks passed, 0 bytes on stderr and no captured console output, exit 0, in
+712 s; the two cases more than section 22.9's 13,077 are I97's, in the same file. The source
+verifier ran the wizard, Sources, source page and App suites (53 files, 551 of 551) and the
+documentation verifier the wizard's one-make-primary file (6 of 6); neither ran the whole Console
+suite, and CI runs it on the pushed head. The full backend suite did not run after `028a6dd2`
+(section 21.8): no commit since changes backend application code (I97 is a Console change, I98 a
+documentation change with new assertions in an existing test, and the corpus regenerations change
+only the data the knowledge tests read), so the count stays 19,076 passed; the 34 record and docs
+test files, `test_round21_help_center_docs.py` among them, pass on this step's head (below), and CI
+runs the full suite on the pushed head. The lanes of section 21.10 did not run again: no backend
+application code and no deploy, updater, workflow, shell, Dockerfile or requirements file changed
+since `028a6dd2`.
+
+**Said as built, not as ruled.** I99 asks the CHANGELOG and the 0.2.2 page to say that Close, Apply
+changes and Launch wait, and ROADMAP section M to tick NP-SRC-P11-V1-1, NP-SRC-V10-1 and
+NP-DOCS-V10-1. The records do all of that: the path the first two name (Close on a re-run, Apply
+changes and Launch) is settled, as both verdicts say, and NP-DOCS-V10-1 is settled by I98, which the
+documentation verifier read as fixed. They do not mark I97, I89 or NP-SRC-P9-V2-1 done, since both
+verifiers read I97 as partly done (NP-SRC-P12-V1-1, open). This step's brief also asked the two
+pages to drop "while the wizard stays open", on the ground that I97 makes it hold by construction;
+the Try again path shows it does not, and a wizard finished that way and run again from Settings
+sends a second Make primary while the first is in flight, so the records keep the qualifier, which
+I97's own "one at a time is about the open wizard" bears out, and add that Close, Apply changes and
+Launch Agentic SOC wait until the save settles; both pages stay true whichever way NP-SRC-P12-V1-1
+is decided. `docs/USAGE.md`'s "so the wizard stays open while it saves" (`5e6f97e5`) is untrue on
+the Try again path; changing it, or the code, is the orchestrator's decision under NP-SRC-P12-V1-1,
+and this step, which commits records only, leaves the Help Center pages as they are.
+`docs/sources/index.md` and `docs/getting-started/first-run.md` say only that the three buttons
+wait, which is true.
+
+**Read from the GitHub API, read only.** Pull request 167 is open and not merged, from
+`claude/round21` into `Testing`, with `75c290fe` as its head. That commit's `CI passed` check run
+completed with success at 17:49 UTC on 2026-12-27; of its 25 check runs, 23 succeeded and 2 were
+skipped (Assemble Stable documentation and Deploy Stable documentation). No `v0.2.1` tag exists yet;
+`v0.2.0` is the newest `v0.2` tag. The commits after `75c290fe` reach the pull request when the
+orchestrator or the maintainer pushes the branch; this step pushes nothing.
+
+**The I99 records.**
+
+| Record | Change |
+|---|---|
+| `CHANGELOG.md` `[Unreleased]` | the source saves bullet names I97 and adds that the wizard's **Close**, **Apply changes** and **Launch Agentic SOC** wait until a Make primary settles, keeping "while the wizard stays open" (above); the documentation bullet names I98, the deployment guide's enrichment bullet pointing to the Help Center's key guides only for the two keys they cover (abuse.ch and GreyNoise) and to each provider's sheet in Settings → Integrations → Enrichment for the steps to get its key; both bullets rewrapped with no other word changed, checked by a word diff, and the file's 842 top-level list items counted before and after (`b74e5d06`) |
+| `docs/releases/0.2.2.md` | the source saves line adds that the wizard's Close, Apply changes and Launch Agentic SOC wait, keeping "while the wizard stays open"; the verification evidence names I97's wizard change (`5e6f97e5`, checked on `954feac6`) as the last fix and gives this step's strict run and the entry chunk at 310,616 B; Pending names the commits after `75c290fe` by range, `ea4618aa` to `954feac6` in seven ranges and the I99 records after it, so none loses its name (NP-REC-I96-3), with CI on `75c290fe` passed; the page's 44 list items counted before and after, and no other line of it changed (`e6080956`) |
+| Knowledge corpus | regenerated in its own commit after the 0.2.2 page changed (`ccd3de89`): one chunk added (`releases/0.2.2#verification-evidence:4`) and four changed (`#also-in-this-release:1` and `#verification-evidence:0`, `:2` and `:3`), so 1,615 chunks, with the same five breadcrumb warnings; the other records are not in the corpus |
+| `ROADMAP.md` section M | the line for the source saves left after I94 is ticked (NP-SRC-P11-V1-1 and NP-SRC-V10-1 under I97, with I97 read as partly done), with a new unticked line for what stays open (NP-SRC-P12-V1-1 with NP-DOCS-V11-1 for the orchestrator, I97's residual of a page reload or a session that ends, the plugin receiver residual under I88 and the three residuals carried from before); the line for the documentation left after I95 is ticked (NP-DOCS-V10-1 under I98), with a new unticked line for the four items carried from before; the NP-DOCS-V9-1 line marks its Settings path done under I98; one unticked line each for NP-SRC-P12-V1-2 and NP-DOCS-V11-2, and NP-DOCS-V11-3 folded into the NP-DOCS-V10-2 line, under I93; the file's 271 checkbox lines become 275 (`d90ffbbc`) |
+| `docs/research/2026-12-round21/ENTRY-LEDGER.md` | the I97 row: 310,616 B, +9 B, 8,370 B to the budget, who measured it and how, what the bytes are, accepted by I97 under W1 as a correctness fix, no merge, first-paint 43 of 43 (`7be0f5bb`) |
+| `INT.md` section 21.12 and section 22 | NP-SRC-P11-V1-1 reads **settled** by I97 in sections 21.12, 22.3, 22.7 and 22.9, with NP-SRC-P12-V1-1 open; NP-SRC-V10-1 reads **settled** with it, and NP-DOCS-V10-1 **settled** by I98, in section 22.9; NP-SRC-P9-V2-1 reads **ruled** by I89, I94 and I97 and still partly done; the opening paragraph of section 22, section 22.9 and section 22.10 point here; and this subsection |
+| `AGENTS.md` | the section 7 and 8 Console count lines (13,079 passed, 1 skipped / 1,091 files, the backend count unchanged at 19,076 passed), the section 10 ruling range (I1 to I99), the Round 21 baseline paragraph (I97's change checked on `954feac6`, this step's strict run, the entry chunk 310,616 B with the I97 clause, rulings I87 to I99 with I89, I94 and I97 still partly done and NP-SRC-P12-V1-1 open) and the Round 21 bullet (rulings I11 to I99, the wizard's Close and finish button waiting under I97 and still partly done, and the deployment guide's pointer to the key guides) (`2cbaef7e`) |
+| `docs/HANDOFF.md` | the Round 21 status (the rulings up to I99 and the records through I99, this step's strict run on `954feac6` and the entry chunk), I97 and I98 in the settled list with I97 in part, NP-SRC-P12-V1-1 open for the orchestrator, what is next and the quick start count (`ef6e1c30`) |
+| `docs/research/2026-12-round21/README.md` | the SIGNOFF row reads I1 to I99, the INT row names I97 and I98 in section 22, and the SRC row says NP-SRC-P11-V1-1 is settled by I97 in this subsection, with the completion notice's Try again open as NP-SRC-P12-V1-1; the FIX row is unchanged, since I98 has no note in `FIX/AS-BUILT.md`, and no row named NP-DOCS-V10-1 (`87b9d3ad`) |
+| `docs/releases/known-limitations.md` | unchanged: no Version 0.2.2 entry names the wizard's Make primary or the enrichment bullet, and the open item is for the orchestrator, not a limitation recorded as accepted |
+| `Journal.md` | the two verifiers' entries (20:24Z, documentation side, then 20:31Z, source side) as given, then this step's own entry, after the orchestrator's 20:14Z entry |
+
+**Checks on the records**, run on this step's tree with the I99 records in place: the 34 record and
+docs test files (those matching docs, release, whats_new, records, changelog, journal, known_limit
+and version, with `test_app_knowledge`, `test_shipped_content_portable`, `test_round21_int_seams`,
+`test_round21_help_center_docs` and `test_round21_primary_manifest_rule`, each file named once,
+since `test_round21_help_center_docs` also matches docs and a path named twice runs twice) gave
+1,029 passed and 7 skipped, as on section 22.9's head, since I98 added assertions to an existing
+test and no test; `check_docs` (103 pages), `build_app_knowledge --check` (current, 1,615 chunks,
+the five breadcrumb warnings), `check_version` (with and without the testing channel; app 0.2.2,
+docs 0.2) and `build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`) pass;
+the ruff fatal set is clean. The dash check over the diff from `954feac6` and over this step's
+commit messages prints nothing. Every prose line the records add or rewrap is at most 100 characters
+where the file keeps that width (the `AGENTS.md` command and Tests lines and the `docs/HANDOFF.md`
+quick start line were longer already, and only their count changed; table rows stay one line). The
+list items of each changed file were counted before and after, as lines with a `-`, `*` or numbered
+marker after any indent and then a space, except the CHANGELOG, counted by its top-level `- ` lines,
+and the ROADMAP, by its checkbox lines: 842 in the CHANGELOG, 44 on the 0.2.2 page, 87 in AGENTS and
+77 in HANDOFF, each unchanged; the ROADMAP's 271 become 275 by its four new lines, and this file's
+596 become 609 by the 13 of this subsection. A word diff of every rewrap shows no word changed but
+the intended ones. A search of the diff for local paths, addresses, email addresses and model
+identifiers finds none, every commit of this step carries the Claude identity and both trailer lines
+after a blank line, and the spine diff against `dfbcd6bf` is empty.
+
+**What is left.**
+
+* **For the orchestrator** (classed fix under I93 by both verifiers, so neither marked I97 done):
+  NP-SRC-P12-V1-1, found by the documentation verifier as NP-DOCS-V11-1, the completion notice's Try
+  again finishing the wizard while a Make primary saves, with `docs/USAGE.md`'s "so the wizard stays
+  open while it saves" untrue on that path. It has an unticked ROADMAP section M line until it is
+  decided.
+* **ROADMAP section M lines** (unticked): the source saves left after I97 (NP-SRC-P12-V1-1 with
+  NP-DOCS-V11-1, I97's residual of a page reload or a session that ends, the plugin receiver
+  residual under I88, the Enabled switch during a bulk save of its row, the record of the viewer's
+  own saves living only while the list is open, and the wizard's list read that lands after the Add
+  flow's save); the documentation left after I98 (the guard as a reading of sentences, the registry
+  guard's soft spot for a keyless provider dropped from a full list, the repeated detail sentence
+  under I84 and the frozen Compose comment under I77); one line each for NP-SRC-P12-V1-2 and
+  NP-DOCS-V11-2, and NP-DOCS-V11-3 in the NP-DOCS-V10-2 line, under I93; the lines of section 22.9's
+  list (NP-SRC-P10-V1-2, NP-SRC-P11-V1-2, NP-DOCS-V9-1, whose Settings path I98 settles,
+  NP-DOCS-V9-2, NP-DOCS-V9-3, NP-DOCS-V10-2, NP-CODE-V10-1, NP-REC-V10-1 and NP-REC-I92-3) and of
+  section 22.10 (NP-REC-I96-1 and NP-REC-I96-2); the holders I85 accepts, a watch item; and the CI
+  timing items left after I66 to I69.
+* **The two open questions.** The G1 question for the user: whether gate G1 should leave out a
+  must-not pick that Rules makes too (SIGNOFF W19); until it is answered, Rules stays the only
+  method that can be chosen. And whether the 0.2.1 records are re-dated again: they name 2026-12-23
+  as the tag date, and no `v0.2.1` tag has been pushed (the tag is the maintainer's step, REL-D25
+  and REL-D26).
+* **The push.** The commits after `75c290fe` reach pull request 167 when the orchestrator or the
+  maintainer pushes the branch, then CI on the new head and, after the merge, the `Testing` push
+  run.
+
+Rules stays the only method that can be chosen until the G1 question is answered, and no record says
+otherwise.
