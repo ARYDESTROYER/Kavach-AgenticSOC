@@ -9184,8 +9184,9 @@ only. I93 makes this the last batch of follow-up rulings for Round 21. This sect
 rulings, the commits, the verifiers' verdicts and checks, the entry chunk, what this batch did not
 run locally, the I92 records, what is left and the review of those records (section 22.8). It ran on
 2026-12-27 from 17:22 UTC. Section 22.9 records rulings I94 to I96, on what those checks found, and
-the I96 records, section 22.10 the review of those records, and section 22.11 rulings I97 to I99, on
-what the I94 to I96 checks found, and the I99 records.
+the I96 records, section 22.10 the review of those records, section 22.11 rulings I97 to I99, on
+what the I94 to I96 checks found, and the I99 records, and section 22.12 the review of those
+records.
 
 ### 22.1 What I87 to I93 decided
 
@@ -10106,7 +10107,7 @@ checked the head `954feac6` read only, one for the source side (I97) and one for
 side (I98 and the public pages of I97). I99 sends the records here and closes the batch under I93.
 This subsection records the rulings, the commits, the verifiers' verdicts, new problems and checks,
 the entry chunk, what ran here, the I99 records and what is left. It ran on 2026-12-27 from 20:14
-UTC.
+UTC. Section 22.12 records their review.
 
 **What I97 to I99 decided.**
 
@@ -10445,3 +10446,73 @@ after a blank line, and the spine diff against `dfbcd6bf` is empty.
 
 Rules stays the only method that can be chosen until the G1 question is answered, and no record says
 otherwise.
+
+### 22.12 The I99 records review
+
+A records verifier read the I99 records on `238bac11` (the ten records commits `b74e5d06` to
+`238bac11` on top of `954feac6`, each with one parent), read only, to show that they state something
+false, fold a list item, quote a verifier unfaithfully, overstate I97 or miss a ROADMAP line: the
+CHANGELOG, the 0.2.2 page, the ENTRY-LEDGER I97 row, ROADMAP section M, section 22.11 and its
+settled marks, AGENTS, HANDOFF, the round README and the three Journal entries, against
+`Wizard.tsx`, the Help Center pages, the test runs and the GitHub API. Every figure it checked
+holds: 310,616 B, +9 B and 8,370 B to the budget; 13,079 passed and 1 skipped over 1,091 files;
+1,029 passed and 7 skipped; 1,615 chunks; 23 of 25 check runs and `CI passed` on `75c290fe`; no
+`v0.2.1` tag. The commit ranges, the list counts, the verifier quotes and the Journal entries are
+exact, the settled marks for NP-SRC-P11-V1-1, NP-SRC-V10-1 and NP-DOCS-V10-1 are in place, and no
+record says another selection method can be chosen or that a page reload or an ended session keeps
+the flag. On the head it built the Console stamped (entry chunk 310,616 B, first-paint 43 of 43) and
+ran `npm run test:strict` once (1,091 files, 13,079 passed and 1 skipped, nothing on stderr, exit
+0); the 34 record and docs test files gave 1,029 passed and 7 skipped; `check_docs` (103 pages), the
+knowledge check (1,615 chunks), `check_version`, the release notes check and ruff pass; the dash,
+spine, identity and trailer checks are clean. Its verdict: the I99 records hold, and I97 stays
+partly done with NP-SRC-P12-V1-1 open for the orchestrator. It found nothing to fix under I93 and
+reported four record nits, all classed roadmap; this step checked each claim against its source
+before changing anything, agrees with each class (none states something false about the product,
+none is on a public page that says something untrue, none touches security, and NP-REC-I99-4 is
+the path of an item already open), and changed no record but ROADMAP section M, this subsection,
+the pointers to it in the opening paragraphs of section 22 and section 22.11, and the Journal.
+
+| Id | I93 class | Record | Outcome |
+|---|---|---|---|
+| NP-REC-I99-1 | roadmap | `ROADMAP.md` section M, the ticked line for the source saves left after I94 | **Not fixed; a ROADMAP section M line.** The claim holds: the line's DONE text for NP-SRC-P11-V1-1 and NP-SRC-V10-1 says Close and the last step's Apply changes or Launch Agentic SOC are disabled while a Make primary saves, "so neither closing nor finishing the wizard drops the flag", which is untrue on its own, since `Wizard.tsx` renders the "Couldn't complete setup" notice with `onRetry={finish}` and no disabled state; two sentences later the same line says both verifiers read I97 as partly done because that notice's Try again still finishes the wizard during a save, and names NP-SRC-P12-V1-1, which the next line holds open as fix class. Read whole, the line misleads no reader about the product, and ROADMAP is not a public page, so it is record wording; the new line asks the next pass of section M to scope the clause to the controls it names (`99776c0d`) |
+| NP-REC-I99-2 | roadmap | section 22.11, the documentation verifier's checks | **Not fixed; a ROADMAP section M line.** The claim holds: run here, `build_app_knowledge --check` reads current at 1,615 chunks and prints five breadcrumb warnings, on `automation/rules.md`, `intelligence/knowledge-memory.md`, `intelligence/mitre-threat-context.md`, `operations/troubleshooting.md` and `releases/known-limitations.md`; none of those pages changed in `954feac6..238bac11`, so `954feac6` printed the same five. Section 22.11 gives the verifier's checks "two breadcrumb warnings" and its own checks "the five breadcrumb warnings"; the verifier's Journal entry (20:24Z) gives only the chunk count, so the "two" came from its report. A self-check figure attributed to a verifier, saying nothing about the product or a public page, so the new line asks the next pass to say the check prints five or to quote the two as the verifier's own count (`99776c0d`) |
+| NP-REC-I99-3 | roadmap | `docs/HANDOFF.md`, the Round 21 status bullet | **Not fixed; a ROADMAP section M line.** The claim holds: `954feac6` read "(NP-DOCS-V8-1) and I95 has" and `238bac11` reads "(NP-DOCS-V8-1) I95 has", and six continuation lines of the bullet start at column 0. Rendered here with Python-Markdown from the Help Center's documentation environment, both versions give 44 list items and 38 paragraphs, and the code span `python scripts/build_key_guides.py --check` is whole in each (the verifier's 46 and 29, from its own rendering, are equal before and after too). `mkdocs.yml` leaves `HANDOFF.md` out with `exclude_docs`, and nothing the bullet says about the product is false, so it is wording and layout; the new line asks the next pass to write "(NP-DOCS-V8-1), I95 has" and indent the six lines by two spaces (`99776c0d`) |
+| NP-REC-I99-4 | roadmap | section 22.11 ("Said as built") and the ROADMAP line for NP-SRC-P12-V1-1 | **Not fixed; folded into the NP-SRC-P12-V1-1 line.** The claim holds: `docs/getting-started/first-run.md` (lines 276 to 278) and `docs/sources/index.md` (lines 127 to 130) say the wizard's Make primary runs one at a time with no "while the wizard stays open", section 22.11 says the two pages "say only that the three buttons wait", and the NP-SRC-P12-V1-1 line named only `docs/USAGE.md`; the source verifier's scenario T (a wizard finished by Try again during a save and run again from Settings, statuses 200 then 409) bears on the two pages' wording as it does on `docs/USAGE.md`'s sentence. It is that open item's path, not a new defect: its proposed code fix makes all three pages true, and SIGNOFF I97 reads one at a time as about the open wizard, so the clause of section 22.11 is wording about the pages. The NP-SRC-P12-V1-1 line now names both pages and asks for the same look at their one at a time if the pages are reworded instead of the code changed (`99776c0d`) |
+
+**Found by this step.** One more problem, classed roadmap under I93: the NP-REC-I92-3 line of
+ROADMAP section M, unticked, still described the 0.2.2 page's Pending bullet as it read before the
+I99 records ("it names the commits after `75c290fe` loosely ..."), while since `e6080956` the
+bullet names every commit from `ea4618aa` to `954feac6` in seven ranges, which this step checked
+against the 42 commits of `75c290fe..954feac6` (contiguous, none left out), and calls the later ones
+"the I99 records after `954feac6`"; section 22.11's records table says so, and the line did not
+take it up. The commits of this review come under that name only if it is read as every records
+commit after `954feac6`, the shape NP-REC-I96-3 found for "these records". It is record wording
+about a record, with nothing false about the product or on a public page and nothing on security,
+so the page is unchanged and the line keeps its place with a sentence that says what `e6080956`
+settled and that the commits of this review keep it open (`99776c0d`).
+
+**Read from the GitHub API, read only.** Pull request 167 is open and not merged, from
+`claude/round21` into `Testing`, with `75c290fe` as its head; of that commit's 25 check runs, 23
+succeeded and 2 were skipped, and `CI passed` succeeded. `v0.2.0` is the only `v0.2` tag, so no
+`v0.2.1` tag exists. This step pushes nothing.
+
+**Regeneration and checks.** None of the files this step changed is in the Help Center:
+`ROADMAP.md` and `Journal.md` sit outside `docs/`, and `mkdocs.yml` leaves `research/` out with
+`exclude_docs`, so the knowledge corpus was not regenerated and the knowledge check reads current.
+Checks on this step's tree: the 34 record and docs test files gave 1,029 passed and 7 skipped;
+`check_docs` (103 pages), `build_app_knowledge --check` (current, 1,615 chunks, the five breadcrumb
+warnings), `check_version` (with and without the testing channel; app 0.2.2, docs 0.2) and
+`build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`) pass; the ruff fatal
+set is clean. The dash check over the diff from `238bac11` and over this step's commit messages
+prints nothing, a search of the diff for local paths, addresses, email addresses and model
+identifiers finds none, every commit of this step carries the Claude identity and both trailer
+lines after a blank line, and the spine diff against `dfbcd6bf` is empty. The ROADMAP's checkbox
+lines (`- ☐` or `- ☑` at the start of a line) go from 275 to 278 by the three new lines, and this
+subsection adds no list item to `INT.md` (609 by the pattern of section 22.11). The records
+verifier's Journal entry (21:30Z) is in `Journal.md` as given, followed by this step's own entry.
+
+**What is left.** Section 22.11's items stand: NP-SRC-P12-V1-1, found as NP-DOCS-V11-1 too, for the
+orchestrator, its line now also naming the two pages of NP-REC-I99-4; the ROADMAP section M lines,
+now with one each for NP-REC-I99-1, NP-REC-I99-2 and NP-REC-I99-3 and with the NP-REC-I92-3 line
+brought up to the page's ranges; the two open questions; and the push, which this step does not do.
+Rules stays the only method that can be chosen until the G1 question is answered.
