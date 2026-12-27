@@ -1930,3 +1930,20 @@ lists no ingest modes falls back to the row's own mode. Neither changes code.
   replaces one comparison. `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`.
 * **Docs.** `docs/USAGE.md`, `docs/sources/index.md` and `docs/getting-started/first-run.md` say
   the wizard runs one Make primary at a time.
+
+### I94, NP-SRC-P10-V1-1 (2026-12-27)
+
+The I89 verifier found that leaving the Data sources step and coming back while a Make primary
+saves lost the flag: `busyId` was the step's own state and the step mounts only while it is shown,
+so on return every row's Make primary was on again, the saving row's Remove no longer waited, and a
+second click sent a save on the revision the first was replacing, refused with the notice that
+blames someone else. `Wizard` now holds the flag (`primaryBusyId`) and passes it and its setter to
+`SourcesStep`; a save that settles after the step was left clears it through the wizard, so the
+step opened again reads it in both directions. A fourth case in
+`Wizard.one-make-primary.round21.test.tsx` holds the save, clicks Back, then Data sources, and checks
+that every row's Make primary is disabled, a click sends nothing, the saving row's Remove waits and
+everything comes back once the save lands; it fails with the I89 wizard and passes now. The wizard,
+Sources and source page suites (40 files) pass 464 of 464, and `npx tsc --noEmit` and eslint
+`--max-warnings 0` are clean. Stamped as CI builds it, the entry chunk reads 310,607 B, 60 B more
+than 310,547 B (the new state in the eager wizard and the two props), accepted by ruling I94 under
+W1; `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`.

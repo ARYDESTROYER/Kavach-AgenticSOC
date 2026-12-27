@@ -5,7 +5,8 @@
  * so Make primary on a second row moved it: the first row's Make primary and Remove came back
  * while its save was in flight, a click on its Make primary sent a second save on the revision
  * the first save was replacing, and that save was refused with the notice that blames someone
- * else.
+ * else. NP-SRC-P10-V1-1: the wizard, not the step, holds the flag, so a step left and opened
+ * again while the save runs still knows it.
  *
  * The step against a mock server that keeps the revision check (`expected_updated_at`), as
  * `POST /api/sources` does, demotes the primary as it does, and holds each save until the test
@@ -233,5 +234,31 @@ describe('Wizard Data sources step: one Make primary at a time (I89)', () => {
     await server.release();
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lake search is now the primary source'));
     await waitFor(() => expect(removeOf('Lake search')).not.toHaveAttribute('aria-disabled'));
+  });
+
+  it('keeps every Make primary disabled on a step left and opened again while the save runs (NP-SRC-P10-V1-1)', async () => {
+    const server = heldServer();
+    const { user } = await openDataSources();
+    await screen.findByText('Quiet search');
+
+    await user.click(makePrimary('Lake search'));
+    await waitFor(() => expect(server.held()).toBe(1));
+    // Leave the step and come back while the save is held. Before, the step held the flag
+    // itself, so the step opened again with every Make primary on and Remove not waiting.
+    await user.click(screen.getByRole('button', { name: /Back/ }));
+    await user.click(await screen.findByRole('button', { name: /Data sources/i }));
+    await screen.findByText('Quiet search');
+    expect(makePrimary('Lake search')).toBeDisabled();
+    expect(makePrimary('Quiet search')).toBeDisabled();
+    expect(removeOf('Lake search')).toHaveAttribute('aria-disabled', 'true');
+    await user.click(makePrimary('Lake search'));
+    expect(server.bodies.map((b) => b.id)).toEqual(['es-2']);
+
+    await server.release();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lake search is now the primary source'));
+    await waitFor(() => expect(makePrimary('Quiet search')).toBeEnabled());
+    expect(removeOf('Lake search')).not.toHaveAttribute('aria-disabled');
+    expect(server.refused).toEqual([]);
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

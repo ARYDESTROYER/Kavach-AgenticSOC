@@ -211,6 +211,9 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
   const [connectors, setConnectors] = React.useState<ConnectorManifest[]>([]);
   const [sources, setSources] = React.useState<SourceInstance[]>([]);
   const [sourceEditorOpen, setSourceEditorOpen] = React.useState(false);
+  // The source whose Make primary is in flight on the Data sources step. It lives here, not in
+  // the step, so a step left and opened again while the save runs still knows (NP-SRC-P10-V1-1).
+  const [primaryBusyId, setPrimaryBusyId] = React.useState<string | null>(null);
   const [pendingNavigation, setPendingNavigation] = React.useState<PendingNavigation | null>(
     null,
   );
@@ -638,6 +641,8 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
                       onChanged={refreshStatus}
                       onEditorStateChange={setSourceEditorOpen}
                       onRetryCatalog={loadWizard}
+                      busyId={primaryBusyId}
+                      setBusyId={setPrimaryBusyId}
                     />
                   ) : null}
                   {step === 2 ? (
@@ -975,6 +980,8 @@ function SourcesStep({
   onChanged,
   onEditorStateChange,
   onRetryCatalog,
+  busyId,
+  setBusyId,
 }: {
   headingRef: React.RefObject<HTMLHeadingElement>;
   connectors: ConnectorManifest[];
@@ -984,14 +991,16 @@ function SourcesStep({
   onChanged: () => Promise<void> | void;
   onEditorStateChange: (open: boolean) => void;
   onRetryCatalog: () => Promise<void> | void;
+  busyId: string | null;
+  setBusyId: (id: string | null) => void;
 }) {
   const [adding, setAdding] = React.useState(false);
   const [editing, setEditing] = React.useState<SourceInstance | null>(null);
   const [error, setError] = React.useState<unknown>(null);
-  // The row whose Make primary is in flight (its Remove waits for it: see the row's Remove).
-  // Ruling I89: one runs at a time, so every row's Make primary is disabled while it runs and
-  // the flag never moves to another row while this one saves.
-  const [busyId, setBusyId] = React.useState<string | null>(null);
+  // `busyId` is the row whose Make primary is in flight (its Remove waits for it: see the row's
+  // Remove). Ruling I89: one runs at a time, so every row's Make primary is disabled while it
+  // runs and the flag never moves to another row while this one saves. The wizard holds it, so
+  // the step opened again while the save runs reads it too (NP-SRC-P10-V1-1).
   const [pendingDelete, setPendingDelete] = React.useState<SourceInstance | null>(null);
   // The remove confirmation is an async confirm (ConfirmDialog `busy`): it stays open while
   // the source is deleted and closes once the delete is done; a failed delete stays in it.
