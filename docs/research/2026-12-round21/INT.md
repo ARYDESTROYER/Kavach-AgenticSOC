@@ -4634,36 +4634,71 @@ the entry. `bundle-first-paint` reads 43 of 43. The row is in `ENTRY-LEDGER.md`.
   switch save is still in flight is built on the optimistic row's old revision, so the second of
   the viewer's two saves is refused and the toast blames someone else; nothing is written over. The
   proposed fix holds the Make primary confirm (and the row menu's Make primary) while `busyId` is
-  the row, as the switch is, or awaits the row's save first.
+  the row, as the switch is, or awaits the row's save first. **Settled** by I56: the row menu's
+  Make primary is disabled while that row saves, and a Make primary confirmed while the row's save
+  is in flight waits for it and is built on the source it returned; the second round builds every
+  list save on the viewer's own earlier saves and makes a bulk action wait for the list's saves in
+  flight (NP-SRC-P7-V1-1). A narrower case, a save of the primary source it demotes still in
+  flight, is NP-SRC-P7-V2-1, open (sections 19.2 and 19.10).
 * **NP-POLISH-V2-1** (minor): three Escape cases of the I52 shape are safe only in file order,
   two in `chat/message/__tests__/round12-message.test.tsx` ("retries a failed lookup ..." and
   "quotes the clarified question ...") and one in `components/__tests__/RuleLink.hosts.test.tsx`
   ("keeps a letter typed in the rule sheet ..."); the proposed fix wraps each find in
-  `layerReady`.
+  `layerReady`. **Settled** by I57: the three cases wait with `layerReady`, and a sweep run with
+  each case alone and with the files shuffled, under a late layer model and a scheduler model,
+  fixed the other cases it found in two rounds (section 19.2, `FIX/AS-BUILT.md` section 14).
 * **NP-POLISH-V2-2** (minor): `pages/__tests__/CaseDetail.requested-tab.test.tsx` line 627 reads
   the "Loading the trace" status synchronously after an unrelated wait, the NP-POLISH-V1-2 class,
-  outside I52's Escape scope.
+  outside I52's Escape scope. **Settled** by I57: the read waits for the status it reads (section
+  19.2).
 * **NP-DOCS-V1-2, the rest** (minor): `DEPLOY.md` line 64 and section 3.5 (lines 311 to 314),
   `docs/concepts/architecture.md` line 56 and `docs/ENVIRONMENT.md` lines 163 to 164 still say
   OpenSearch and the Wazuh indexer are read; the manifest guard reads only the README and the
-  compatibility page, and `ENVIRONMENT.md`'s line has no read verb for it to catch.
+  compatibility page, and `ENVIRONMENT.md`'s line has no read verb for it to catch. **Settled** by
+  I59: those three pages and nine others (20 sentences on 12 pages) and, in the second round,
+  `docs/INGESTION.md`, `docs/sources/pull.md`, `SECURITY.md`'s diagram and a 0.2.1 known
+  limitations heading say the Elasticsearch connector is read and OpenSearch and the Wazuh indexer
+  cannot be read yet, and the read-claim guard reads 99 pages, sentences with no read verb among
+  them (section 19.2); the docs final verifier's three further problems, NP-DOCS-V4-1 to V4-3, are
+  open (section 19.11).
 * **NP-DOCS-V2-1** (minor): `INSTALL.md` Path D checks out `v0.2.1` (line 1142) while its Console
-  excerpt now defaults `TLSOC_VERSION` and the image tag to 0.2.2.
+  excerpt now defaults `TLSOC_VERSION` and the image tag to 0.2.2. **Settled** by I60: one sentence
+  after the step 6 excerpt says to keep its two `TLSOC_VERSION` defaults equal to the
+  `tlsoc-backend` default in the checkout's `docker-compose.tlsoc.yml`, with a guard (section
+  19.2).
 * **NP-DOCS-V2-2** (minor, test): `test_source_test_route.py`
   `test_demo_elastic_pinned_statuses_and_receivers` pins C21 (Latency) to pass, and C21 warns when
   a call takes more than 2 s of real time, so the case can fail under load; it is not in the load
   envelope of `FIX/AS-BUILT.md` section 9, and it is unchanged on the merged head. It passed in this
-  step's full run (section 18.6).
+  step's full run (section 18.6). **Settled** by I61: `6a1f7bc7`'s autouse fixture sets
+  `SLOW_CALL_S` to 30 s for every test not marked `real_source_test_deadlines`, and the docs track
+  and both its verifiers proved under load harnesses of their own that the pin reads C21 pass on
+  the head while a copy with real deadlines warns; no pin was loosened (section 19.2,
+  `FIX/AS-BUILT.md` section 15).
 * **NP-DOCS-V2-3** (minor): README stage 5 still says event clusters go on at risk 70 or more by
-  default, which the Round 19 signal mode superseded for feeds declared as Events.
+  default, which the Round 19 signal mode superseded for feeds declared as Events. **Settled** by
+  I62: stage 5 says what event routing does by default, with a test that reads the floor, the
+  share and the mode from the config and compares the signals with `ROUTING_SIGNALS` (section
+  19.2).
 * **Seen by the src worker, recorded in `SRC/AS-BUILT.md`:** the threshold tuner's applied
   `severity_floor` change keeps the source's `updated_at`, so a stale list or page save writes the
   old floor back (the NP-LIST-V1-1 shape); `PUT /api/settings` stamps no revision on the sources it
   writes (Round 19 behaviour; it clears no `is_primary` itself); and the setup wizard's own Add
-  flow does not take `demoted` (practically unreachable).
+  flow does not take `demoted` (practically unreachable). **Settled** by I63, I64 and I65: the
+  tuner's floor writer and its rollback give the source a fresh `updated_at` in the same write;
+  `PUT /api/settings` gives a fresh `updated_at` to each stored source whose content it changes
+  and keeps the stored one of each source it leaves unchanged; and the wizard's Add flow puts each
+  source in `demoted` into its list at the new revision, a defensive change, since the flow makes a
+  new source primary only when the list is empty (section 19.2).
 * **`Settings.demoSelection`'s first one second wait**, which timed out in 2 of an interrupted
   polish attempt's 4 strict runs under heavy load and is outside the polish track; it passed in
-  every later strict run, this step's included.
+  every later strict run, this step's included. **Settled** by I58: the case renders inside an
+  async act and reads the group at once, with no timer between (section 19.2).
+* **The CI timing leftovers** (`FIX/AS-BUILT.md` section 10, not in this list but ruled with it):
+  **Settled** by I66 to I69: the UDP self check looks once more after its deadline, the realtime
+  bus keeps a subscriber's cancellation on Python 3.11, the cases a pause fails at the product's
+  short default limits take `earlier_heap_frozen` or a still clock, and the suite freezes the heap
+  collection leaves after collection (section 19.2, `FIX/AS-BUILT.md` section 13).
 
 **Records (I55)**
 
@@ -5720,6 +5755,30 @@ phrases to `VERSION`. The worker's second round checks: the track's 40 test file
 final verdict did not arrive, so whether a second verifier confirmed these fixes, and any problem it
 found, is not known to this step.
 
+**Documentation, final verifier, from its Journal entry** (added by the I70 records step, section
+19.11). The records step's task carried that verifier's Journal entry (2026-12-26 16:29Z, now in
+`Journal.md`), though not its verdict record, so only what the entry says is known. It verified
+`r21/p7-docs` at `44d063ae` from `59904823` and reports I59, I60, I61 and I62 **fixed**, with three
+new minor problems: NP-DOCS-V4-1, `docs/TROUBLESHOOTING.md` and `docs/USAGE.md` still say
+`store_type` is the log-surface client, which contradicts the corrected note; NP-DOCS-V4-2, the
+`GET /api/setup/status` sentence leaves out that with no Elasticsearch key its `es_connected`
+always reads true; and NP-DOCS-V4-3, the read-claim guard misses "pulls", "fetches" and
+"supported". Its checks, as the entry gives them: the track's test files 1,341 passed and 7
+skipped, the docs and version files 277 passed; the page scan finds 25 sentences on 14 pages at
+the base, 5 on 4 at the first round's head and none at the head; every new test fails on the old
+pages; C21 passes on the head under a stall model, a one-processor busy loop harness and a
+`SIGSTOP` duty cycle, the copy marked `real_source_test_deadlines` warns under each, and a 30.5 s
+stall still warns on the head; `check_docs` 103 pages, `check_version` consistent, ruff clean, the
+spine and dash checks empty. The records step checked the three problems on `db4c0b56` and each
+holds: `docs/TROUBLESHOOTING.md` line 64 calls `store_type` "the unrelated log-surface ES client"
+in its PostgreSQL section and `docs/USAGE.md` lines 3308 to 3311 say it never reports the state
+backend, while `_state_store_probe` in `api/routes.py` answers `PostgresStateStore` or
+`SQLiteStateStore` on SQL and the Elasticsearch client's class otherwise; `GET /api/setup/status`
+answers `es_connected` from `state.es.ping()`, and the in-memory client the backend builds when no
+Elasticsearch key is set answers `True`; and `_READ_VERB` in
+`backend/tests/test_round21_help_center_docs.py` holds no form of pull, fetch or supported. All
+three are open for a ruling (section 19.11).
+
 ### 19.3 Journal entries in the record
 
 The record carries ten Journal entries: the src worker's and the src verifiers' for both rounds, the
@@ -5837,7 +5896,7 @@ place in `Journal.md` (I70).
 > - Did: The four named cases wait with layerReady or for the read they check. Settings.demoSelection renders inside an async act. The sweep covered 733 cases alone under each model and the picked files shuffled over nine seeds. The whole suite then ran shuffled over nine seeds: without a model, under the scheduler model, and finally across all 1,088 files. Fixed with fail before and pass after: about forty cases in thirty-odd files. The faults were Escape or presses before a lazy layer was on top, reads before their data or effect landed, and order dependences (module state, leaked timers, hash events, mock call counts, a lazy component resolving once a file, a shared poller read, a remembered shell user). Three cases moved to files of their own. No assertion was loosened, no timeout raised, nothing was skipped. FIX AS-BUILT section 14 records the models, the run table, every fix, the cases left as load or as the model's own, and that the I52 sweep in section 11 ran in file order. 15 commits.
 > - Tests: npm run test:strict three times in a row at the last code commit, each 1,088 files, 13,022 passed, 29 skipped, 0 bytes stderr. tsc clean; eslint 0 problems over the 46 changed test files; ruff fatal set clean; spine diff empty; no en or em dash in the diff or the commit messages.
 > - Status: done. Some cases remain slow only under the scheduler model or load, as listed in section 14. The last shuffled whole run under the scheduler model still found two cases (fixed), so more seeds may find more.
-> - Next: Merge r21/p7-ctests. Decide whether to look at three product edges seen while fixing tests: the title prefix composer before its first [the record stops here]
+> - Next: Merge r21/p7-ctests. Decide whether to look at three product edges seen while fixing tests: the title prefix composer before its first write, the double chips read on a cold Case Manager chat draw, and the AppShell Ctrl+K listener closing over paletteOpen. [The record handed to the merge step stopped after "before its first"; the I70 records step completed the line from its own copy, section 19.11.]
 
 > **2026-12-27 02:29Z, ctests verifier (round 1), I57 and I58 verified with own models**
 > - Context: Adversarial verification of track r21/p7-ctests, rulings I57 and I58. Reviewed the full diff from the track base, built my own late layer model (a load hook on the dismissable layer) and my own scheduler model (React DOM's scheduler replaced, one late task per slice), and checked base against head.
@@ -5859,6 +5918,12 @@ place in `Journal.md` (I70).
 > - Tests: Named cases: base failed 3 of 3 and head passed 3 of 3, for all twelve. I58: base failed 3 of 3 at 100 to 200 ms slices, head passed 3 of 3. Scan sets at head: 358 of 358 and 292 of 292 passed. Swept files shuffled: head 996 of 996 in all six runs, base failed 3 to 19 cases a run. Whole suite shuffled under S and under L: 13,022 passed, 29 skipped, 0 failed each. npm run test:strict three times: 1,088 files, 13,022 passed, 29 skipped, 0 bytes of stderr each. tsc clean, eslint clean on 49 files, ruff fatal set clean, spine diff empty, no dashes.
 > - Status: done. I57 fixed, I58 fixed. One minor records wording problem (NP-CTESTS-V2-1): section 14 says "the three files this section adds" where the section adds four.
 > - Next: The integrator copies the verdicts and fixes the one AS-BUILT sentence when merging r21/p7-ctests. Nothing needs regenerating.
+
+The I70 records step's task carried seven entries this record lacked: the btiming worker's two
+(2026-12-26 18:28Z and 20:48Z), the docs worker's two (15:09Z and 15:52Z), the docs verifiers' two
+(15:31Z and 16:29Z, the second of which gives the docs track's final verdict, section 19.2) and the
+merge step's own (2026-12-27 08:51Z). With the ten above they are in `Journal.md`, in timestamp
+order, and not copied here again (section 19.11).
 
 ### 19.4 The merges
 
@@ -6035,16 +6100,19 @@ of 43 with `REQUIRE_DIST_BUILD=1`. The row is in `ENTRY-LEDGER.md`.
   so when that earlier save reaches the server after the Make primary it is refused with a notice
   that blames another change; nothing is written over. The proposed fix makes `setPrimary` wait
   for all of the list's saves in flight, as `bulkSetEnabled` now does, with a Console case; or it
-  is recorded as a residual beside the Enabled switch case below.
+  is recorded as a residual beside the Enabled switch case below. No ruling decides it yet; it is
+  an unticked line in ROADMAP section M (section 19.11).
 * **NP-BTIMING-V1-2** (minor, product code in `backend/app/stores/`): the four KV store registries
   (`chat_feedback`, `chat_starters`, `hunts`, `source_tests`) hold every store they are given for
   the life of the process, the Demo stacks' among them, because each `WeakKeyDictionary` value
   holds its key. The proposed fix holds the KV weakly, or keys the registry by id with a
   `weakref.finalize` as `engine/source_posture.py` does, with a test that a dropped KV leaves the
-  registry.
+  registry. No ruling decides it yet; it is an unticked line in ROADMAP section M (section 19.11).
 * **The 54 B in the entry** (section 19.9): the src track's I65 wiring in the eager setup wizard,
   inside the 64 B the track's task allowed; no ruling of SIGNOFF names that allowance, so the
-  records should say whether it comes from W1's reserve for INT.
+  records should say whether it comes from W1's reserve for INT. The records cannot decide it: no
+  ruling yet says whether the 54 B count against that reserve, so the records give the measured
+  figure and leave the question open for a ruling (section 19.11).
 * **Recorded by the src track, left as they are** (`SRC/AS-BUILT.md`): the Sources list's Enabled
   switch confirmed while a bulk action's save of that row is in flight is built on the list's
   reading and refused, never written over; `ownSaves` lives only while the list is open; in the
@@ -6061,7 +6129,10 @@ of 43 with `REQUIRE_DIST_BUILD=1`. The row is in `ENTRY-LEDGER.md`.
   the registry holds 38 (not a read claim, and no ruling covers it).
 * **The docs track's final verdict did not reach this step** (section 19.2), so whether a second
   docs verifier confirmed the fixes of NP-DOCS-V3-1 to NP-DOCS-V3-6, and any new problem it found,
-  is for the records step to take from the workflow record that holds it.
+  is for the records step to take from the workflow record that holds it. **Arrived with the
+  records step** as that verifier's Journal entry, not its verdict record: I59 to I62 fixed, with
+  three new minor problems, NP-DOCS-V4-1 to NP-DOCS-V4-3, which the records step checked on this
+  head and which are open for a ruling (sections 19.2 and 19.11).
 * **Seen by the ctests track, outside its scope** (`FIX/AS-BUILT.md` section 14):
   `title-prefix.ts` does not wait for a borrowed title when the prefix changes before the composer
   has written the title (the print export); Case Manager chat forgets a failed chips prefetch on
@@ -6083,24 +6154,78 @@ of 43 with `REQUIRE_DIST_BUILD=1`. The row is in `ENTRY-LEDGER.md`.
   I67), known limitations, ROADMAP section M (the CI timing items left open get lines), AGENTS,
   HANDOFF and the Journal, with this section's figures (sections 19.6 and 19.9) in AGENTS, HANDOFF
   and the 0.2.2 page's evidence. Rules stays the only method that can be chosen until the G1
-  question is answered.
+  question is answered. **Done** (I70, section 19.11).
 * **NP-CTESTS-V2-1**: `FIX/AS-BUILT.md` section 14 says "the three files this section adds" where
   the section adds four; the ctests final verifier proposed the wording "which the three files
   added after the placeholders file (case-hover.loaded, dashboard-widget-grid.keyboard and
   LoadingNumeral.countup) were not in", and asked the integrator to make it, which this step,
-  whose task is the merge, the gates and this section, leaves to the records.
+  whose task is the merge, the gates and this section, leaves to the records. **Done** (I70,
+  `e9d517af`).
 * **NP-BTIMING-V2-1**: `FIX/AS-BUILT.md` section 13.3's Health sampler row, and its item (a),
   should name the cause as the pauses adding up to the 10 s route probe window
   (`ROUTE_PROBE_TTL_S`) between the first tick's store probe and a later tick's collect, not the
-  1.5 to 2.5 s probe waits; records only, the fixture stays.
+  1.5 to 2.5 s probe waits; records only, the fixture stays. **Done** (I70, `e9d517af`).
 * Place the Journal entries of section 19.3 in `Journal.md`. The btiming and docs workers' entries
   and the docs verifiers' entries did not reach this step; if the records step receives them, the
   docs worker's first round entry says 13 pages where the true count is 12 (NP-DOCS-V3-3), which
-  `FIX/AS-BUILT.md` section 15 notes and which a published entry is not rewritten for.
+  `FIX/AS-BUILT.md` section 15 notes and which a published entry is not rewritten for. **Done**
+  (I70): the ten entries of section 19.3 and the seven that reached the records step, in timestamp
+  order; the docs worker's 15:09Z entry keeps its "13 pages" as written, and the records step's own
+  entry notes the count is 12 (section 19.11).
 * **Pull request 166 is merged.** `Testing` took the branch at `79852774` as the squash `e8adb96e`
   (2026-12-27, 03:58 UTC), and `claude/round21` is gone from the remote, so the commits since
   `79852774` (the I56 to I70 sign-off, the four tracks and this step) are in no pull request; this
   step pushes nothing. The records that say the branch is in pull request 166 into `Testing`
   (`docs/HANDOFF.md`, the 0.2.2 page's evidence, `AGENTS.md`) need to say so, and shipping these
   commits needs a new pull request into `Testing`, which is the orchestrator's or the maintainer's
-  to open.
+  to open. **Done** for the records (I70): `docs/HANDOFF.md`, `AGENTS.md` and the 0.2.2 page now
+  say pull request 166 was merged and that these commits need a new pull request; opening it stays
+  with the orchestrator or the maintainer.
+
+### 19.11 The I70 records
+
+The records step (ruling I70) ran on 2026-12-27 from 08:52 UTC on `db4c0b56`, with no code change.
+It received the merge step's report and its own copy of the verifier record, which is shorter than
+the merge step's: it holds the src and ctests tracks' first and final verdicts whole and the btiming
+track's first verdict up to I69's reasoning, where it stops after "so some of what the file drops
+stays fr", and nothing of the docs track's. Against that copy it checked section 19.2: every item's
+reasoning, every new problem with its evidence and proposed fix, and the tests run are there, in
+plain prose, as far as the copy reaches; past that point section 19.2 holds more than the copy, and
+the records step had nothing to check it against. Its task also carried seventeen Journal entries,
+the ten of section 19.3 (the ctests worker's first round entry whole) and seven more, among them
+the docs track's final verifier's. From them it completed section 19.2 with that verifier's result
+and section 19.3 with the ctests worker's whole Next line, and placed all seventeen in `Journal.md`.
+
+| Record | Change |
+|---|---|
+| `INT.md` section 18.10 | each item a ruling of I56 to I65 decided reads **Settled** with its ruling and a pointer to section 19: NP-SRC-V2-1 (I56, with NP-SRC-P7-V2-1 named as the narrower case left), NP-POLISH-V2-1 and NP-POLISH-V2-2 (I57), the rest of NP-DOCS-V1-2 (I59), NP-DOCS-V2-1 (I60), NP-DOCS-V2-2 (I61), NP-DOCS-V2-3 (I62), the src worker's tuner, settings and wizard cases (I63, I64, I65) and `Settings.demoSelection` (I58); a new bullet records the CI timing leftovers of `FIX/AS-BUILT.md` section 10 settled by I66 to I69 |
+| `INT.md` sections 19.2, 19.3 and 19.10 | section 19.2 gains the docs track's final verifier from its Journal entry, I59 to I62 fixed and NP-DOCS-V4-1 to NP-DOCS-V4-3 new, each checked on `db4c0b56`; section 19.3 completes the ctests worker's Next line and names the seven entries that reached only the records step; section 19.10's records items read **Done** and its ruling items say they stay open |
+| `FIX/AS-BUILT.md` | NP-CTESTS-V2-1: section 14 names the three files added after the placeholders file and says the section adds four; NP-BTIMING-V2-1: section 13.3's item (a) and Health sampler row name the route probe's 10 s window, `ROUTE_PROBE_TTL_S`, as what the pauses added up past (`e9d517af`, checked against `engine/runtime_health.py` and the four test files `git log --diff-filter=A` lists) |
+| `CHANGELOG.md` `[Unreleased]` | the source saves bullet names I56 and I63 to I65 and says what they changed; a new Fixed bullet records the UDP self check (I66) and the live update stream on Python 3.11 (I67); the compatibility list says that a tuning change, its rollback and a settings change give a changed source a new revision, that `PUT /api/settings` keeps an unchanged source's stored one whatever the request sends, and that a later save carrying the earlier revision answers `409 source_changed`. The `[0.2.2]` placeholder heading and the other release sections are untouched |
+| `docs/releases/known-limitations.md` | no change: no Version 0.2.2 entry was made untrue by I56 to I69 (the source revision limitation went with I55), and no ruling made a new one; the items left for a ruling stay unticked ROADMAP lines, as in sections 17.9 and 18.11 |
+| `docs/releases/0.2.2.md` | the source saves line names Make primary during a row's save and the tuning and settings revisions, a new line names the self check and the live update stream, the Sources API bullet names the tuner and `PUT /api/settings` revisions, and the verification evidence reads `48744195` with this section's figures; Pending says CI passed on pull request 166's last head `79852774` (2026-12-26 14:56 UTC), that the pull request was merged into `Testing` as `e8adb96e`, whose push run passed the `CI passed` aggregate (2026-12-27 04:32 UTC; both read from the GitHub API, read only), and that the commits after `79852774` need a new pull request |
+| `ROADMAP.md` section M | the source revisions left after I47 to I51, the test items left after I52 and the documentation left after I54 are ticked under their rulings; new unticked lines carry the source revisions left after I56 to I65 (NP-SRC-P7-V2-1 and the src track's residuals), three product edges seen while fixing Console tests, what the I57 sweep could not cover, the product leaks the CI timing work found (NP-BTIMING-V1-2, the read limiter holding the last app, the Demo hunt tasks), the CI timing left after I66 to I69 (the Demo case labels read, the jobs idle wait) and the documentation left after I59 to I62 (NP-DOCS-V4-1 to NP-DOCS-V4-3, the manifest descriptions, the `SECURITY.md` provider count and the frozen Compose comment) |
+| `AGENTS.md` | the section 7 and 8 test count lines, the section 10 ruling range (I1 to I69), the Round 21 baseline paragraph (`48744195`, this section's figures, pull request 166 merged and the later commits in no pull request) and the Round 21 bullet (27 December, the second `Testing` merge, I56 and I63 to I65 among the source saves, rulings I11 to I69) |
+| `docs/HANDOFF.md` | the date, the Round 21 status (pull request 166 merged as `e8adb96e`, the commits since `79852774` waiting for a new pull request, the gates on `48744195`), the open items of sections 19.10 and 19.11 and the quick start counts |
+| `docs/research/2026-12-round21/README.md` | the SIGNOFF row reads I1 to I70, the INT row names section 19, the FIX row sections 13 to 15 and the SRC row the rulings I56 and I63 to I65 |
+| `ENTRY-LEDGER.md` | the `48744195` row says whether the 54 B come from W1's reserve is open for a ruling |
+| `Journal.md` | the seventeen entries of this workflow in timestamp order (the ten of section 19.3, the btiming and docs workers' four, the docs verifiers' two and the merge step's), then the records step's own entry, which notes that the docs worker's 15:09Z entry says 13 pages where the count is 12 (NP-DOCS-V3-3); that entry is kept as written |
+| Knowledge corpus | regenerated in its own commit after these records (`98bb2290`): six chunks of the 0.2.2 page changed, still 1,610 chunks with the five breadcrumb warnings |
+
+Checks on the records: `check_docs` (103 pages), `check_version` (with and without the testing
+channel), `build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`) and
+`build_app_knowledge --check` (1,610 chunks) pass; the backend record and docs tests (the files
+matching docs, release, whats_new, records, changelog, journal, known_limit and version, with
+`test_app_knowledge`, `test_shipped_content_portable` and `test_round21_int_seams`, 33 files) gave
+1,021 passed and 7 skipped; the ruff fatal set is clean. The dash check over the records' diff from
+`db4c0b56` and their commit messages and a search of the diff for local paths, addresses and email
+addresses print nothing, and the spine diff against `dfbcd6bf` is empty.
+
+**What the records cannot settle.** No ruling decides NP-SRC-P7-V2-1, NP-BTIMING-V1-2, whether the
+54 entry bytes of I65 come from W1's reserve for INT, or NP-DOCS-V4-1 to NP-DOCS-V4-3, so the
+records give the facts and leave each for a ruling; the residuals the tracks recorded are unticked
+ROADMAP lines. Shipping the commits since `79852774` needs a new pull request into `Testing`, which
+is the orchestrator's or the maintainer's to open; the records step pushes nothing.
+
+Rules stays the only method that can be chosen until the G1 question is answered, and no record
+says otherwise.
