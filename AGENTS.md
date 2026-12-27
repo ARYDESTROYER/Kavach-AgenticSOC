@@ -1521,9 +1521,9 @@ See `docs/ENVIRONMENT.md` for the full detail. Summary:
 ## 7. Build / run / test cheatsheet
 
 ```bash
-# Backend tests (offline; MUST stay green). Latest recorded full run: 19,093 tests (see Journal for the exact current count)
+# Backend tests (offline; MUST stay green). Latest recorded full run: 19,112 tests (see Journal for the exact current count)
 cd backend && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
-python -m pytest -q                         # -> latest recorded full run: 19,051 passed, 42 skipped, 0 failed (INT.md section 19.6) with proxy/AWS vars unset (see Journal)
+python -m pytest -q                         # -> latest recorded full run: 19,070 passed, 42 skipped, 0 failed (INT.md section 20.9) with proxy/AWS vars unset (see Journal)
 
 # Backend run locally (in-memory store, mock LLM if no keys)
 uvicorn app.main:app --port 8088
@@ -1531,7 +1531,7 @@ uvicorn app.main:app --port 8088
 # Web UI + installed Help Center build, tests, and lint (Node 22)
 cd webui && npm install && npm run build   # MkDocs bundle + tsc --noEmit + Vite -> webui/dist/
 npm run docs:check                         # validate app 0.2.2 against bundled docs 0.2
-npm run test:strict                        # -> latest recorded full run: 13,058 passed, 1 skipped / 1,090 files with the stamped build in place; zero stderr/console output
+npm run test:strict                        # -> latest recorded full run: 13,067 passed, 1 skipped / 1,090 files with the stamped build in place; zero stderr/console output
 npm run lint                               # 0 errors, 0 warnings; jsx-a11y at error
 
 # Shipping backend acceptance also runs `python -m pip check` inside the final
@@ -1595,8 +1595,8 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
   `/api` proxy forwards arbitrary JSON). Keep `webui/src/lib/types.ts` in sync with
   `models.py`.
 - **Secrets:** env only; UI shows booleans (`configured ✓`) never values.
-- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 19,051 passed, 42 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
-  `npm run build` clean + `npm run test:strict` (latest recorded full run: 13,058 passed, 1 skipped / 1,090 files with the stamped build in place) +
+- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 19,070 passed, 42 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
+  `npm run build` clean + `npm run test:strict` (latest recorded full run: 13,067 passed, 1 skipped / 1,090 files with the stamped build in place) +
   `npm run lint` (0 errors, jsx-a11y at error) before
   every commit. (Counts rise each round — see `Journal.md` for the exact current totals.)
 - **Git:** active branch `Testing`. Commit focused changes; push when asked. The
@@ -1704,7 +1704,7 @@ documentation line 0.2. Seven research notes and the round plan came first, then
 specifications, each critiqued independently and revised, and the sign-off (SIGNOFF S1 to S20);
 the packages were built in three waves, each part reviewed through two lenses and fixed, then an
 integration review of the wave 3 tree from eight lenses (22 findings, 20 confirmed) and fix tracks
-under rulings I1 to I69, each checked by an adversarial verifier. What shipped: runbook selection
+under rulings I1 to I77, each checked by an adversarial verifier. What shipped: runbook selection
 (RBS), one selector for every place a runbook is chosen, with four methods built (Rules, Weighted
 score, Similar description and AI picks from a shortlist), **How a runbook is chosen** in Settings
 with Compare methods, **Why this runbook** on each case and the selection facts recorded on the
@@ -1954,47 +1954,47 @@ raw hex, chart ramps colour-vision separable, 364 login accent composites); `che
 drift (293 paths); `docs:check`, `check_version`, `check_ci_contract` (3 workflows, 3 shipping
 Dockerfiles), `check_docs` (84 pages) and `build_app_knowledge --check` (877 chunks) pass.
 
-**Round 21 baseline (2026-12-27, the gates on `claude/round21` at `48744195`, after the merges of
-rulings I56 to I69 (the Sources list's Make primary during a row's save and the tuner, settings
-and wizard revisions, the Console test order and waits, the documentation's read claims, Path D
-and README stage 5, and the backend timing: the UDP self check, the realtime cancellation, the
-short limits under a pause and the session heap freeze), the merge of `origin/Testing` (`e8adb96e`,
-the squash of pull request 166) and the regenerated knowledge corpus;
-`docs/research/2026-12-round21/INT.md` section 19):** backend **19,093 pytest** collected: 19,051
-passed, 42 skipped, 0 failed and 0 errors with the sandbox's proxy and AWS variables unset as CI
-runs, in 2,365 s, with no test reaching the 900 s faulthandler bound, and once more in CI order
-(`python -m pytest -q` with the repository's `addopts` and the session heap freeze of ruling I69)
-with the same counts in 2,417 s. Ruff fatal clean with 0.16.9 and with the CI pin 0.12.5. webui
-**13,058 Vitest** specs passed, 1 skipped / 1,090 files, in three `npm run test:strict` runs in a
-row with the stamped build in place, each with exit 0, 0 bytes of stderr and no captured console
-output; full docs+app build clean, stamped as CI builds it (3,908 modules, 286 chunks, no
-warnings); entry chunk **310,547 B**, 8,439 B inside the 318,986 B budget (the
-`PRE_REVAMP_ENTRY_BYTES` baseline 317,962 B plus 1,024 B, which Round 21 did not change) and under
-the 400,000 B ceiling, 206 B more than the closing figure of 310,341 B: 152 B inside the 160 B
-ruling I51 allows the source revision work, with the setup wizard's refusal path in its own lazy
-`sources-refusal` chunk (847 B), and 54 B for the wizard's part of ruling I65, inside the 64 B
-that track's task allowed, which no ruling has yet set against W1's reserve (INT.md sections 19.9
-and 19.10); bundle-first-paint 43 of 43 with `REQUIRE_DIST_BUILD=1`; eslint **0 errors, 0
-warnings**; the design gates (37 tokens, contrast on 430 axes, colour-vision checks for 3
-dichromacies, 365 login accent composites), `check:types` (no drift, 358 paths), `docs:check`
-(app 0.2.2, docs 0.2), `check_version` (with and without the testing channel), `check_docs` (103
-pages), `check_ci_contract` (3 workflows, 3 Dockerfiles) and every `--check` generator (the
-knowledge corpus, 1,610 chunks with the five breadcrumb warnings INT.md section 6 names; the
-release notes, 4 releases, newest update `0.2.2.2026-12-r21`; the key guides, 12 ready, 2 held, 30
-drawings; the hunt use cases, 18) pass; the dash check over the round's diff and commit messages
-reads 0 and the spine diff against `dfbcd6bf` is empty. The lanes ran again on `48744195`, the way
-INT.md section 9 records them, on a scratch PostgreSQL 16.15 and Redis 7.0.15: the PostgreSQL and
-Redis acceptance boot and 29 of its 31 tests (the two pgvector failures need CI's
-`pgvector/pgvector:pg16` image), the verdict stability gate (7), the rollback lane's 64 unit tests
-and both scenarios (the pinned v0.2.0 `57eab676` and self-forward, 74 ok lines), the Hunt
-evaluation gate (159), the CI policy tests (84), the docs lane, the 0.2.2 wheel (494 files, 57
-feature routers) and the SQLite smoke; the deploy and updater contracts and actionlint with
-ShellCheck stand from `c6293fdc`, since no deploy, updater, workflow or shell file changed;
-Bootstrap portability (macOS Bash 3.2) and the image builds did not run here (the registries are
-blocked). Pull request 166 passed CI on its last head `79852774` and was merged into `Testing` as
-`e8adb96e` on 2026-12-27, whose push run passed; the commits after `79852774` are in no pull
-request yet. Open: NP-SRC-P7-V2-1, NP-BTIMING-V1-2, NP-DOCS-V4-1 to NP-DOCS-V4-3, the 54 entry
-bytes and the other items INT.md sections 19.10 and 19.11 list.
+**Round 21 baseline (2026-12-27, the gates on `claude/round21` at `40ec7e2e`, after the merges of
+rulings I71 to I77 (the Sources list's Make primary waiting for a save in flight of the primary
+source it replaces and its bulk actions waiting right before each save, the four KV store
+registries letting a dropped store go, and the health pages, the read-claim guard, the
+`SECURITY.md` provider count and the OpenSearch and Wazuh manifest descriptions), the reworded
+conftest comment and the regenerated knowledge corpus; `docs/research/2026-12-round21/INT.md`
+section 20):** backend **19,112 pytest** collected: 19,070 passed, 42 skipped, 0 failed and 0
+errors with the sandbox's proxy and AWS variables unset as CI runs, in 2,901 s, with no test
+reaching the 900 s faulthandler bound, and once more in CI order (`python -m pytest -q` with the
+repository's `addopts` and the session heap freeze of ruling I69) with the same counts in 2,928 s.
+Ruff fatal clean with 0.16.9 and with the CI pin 0.12.5. webui **13,067 Vitest** specs passed, 1
+skipped / 1,090 files, in three `npm run test:strict` runs in a row with the stamped build in
+place, each with exit 0, 0 bytes of stderr and no captured console output; full docs+app build
+clean, stamped as CI builds it (3,908 modules, 286 chunks, no warnings); entry chunk **310,547 B**,
+0 B from `48744195`, 8,439 B inside the 318,986 B budget (the `PRE_REVAMP_ENTRY_BYTES` baseline
+317,962 B plus 1,024 B, which Round 21 did not change) and under the 400,000 B ceiling, 206 B more
+than the closing figure of 310,341 B: 152 B inside the 160 B ruling I51 allows the source revision
+work, with the setup wizard's refusal path in its own lazy `sources-refusal` chunk (847 B), and
+54 B for the wizard's part of ruling I65, which ruling I71 accepts under W1 as a correctness fix,
+with no package allowance or reserve spent (INT.md sections 20.1 and 20.12); bundle-first-paint 43
+of 43 with `REQUIRE_DIST_BUILD=1`; eslint **0 errors, 0 warnings**; the design gates (37 tokens,
+contrast on 430 axes, colour-vision checks for 3 dichromacies, 365 login accent composites),
+`check:types` (no drift, 358 paths), `docs:check` (app 0.2.2, docs 0.2), `check_version` (with and
+without the testing channel), `check_docs` (103 pages), `check_ci_contract` (3 workflows, 3
+Dockerfiles) and every `--check` generator (the knowledge corpus, 1,610 chunks with the five
+breadcrumb warnings INT.md section 6 names; the release notes, 4 releases, newest update
+`0.2.2.2026-12-r21`; the key guides, 12 ready, 2 held, 30 drawings; the hunt use cases, 18) pass;
+the dash check over the round's diff and commit messages reads 0 and the spine diff against
+`dfbcd6bf` is empty. The lanes ran again on `40ec7e2e`, the way INT.md section 9 records them, on
+a scratch PostgreSQL 16.15 and Redis 7.0.15: the PostgreSQL and Redis acceptance boot and 29 of
+its 31 tests (the two pgvector failures need CI's `pgvector/pgvector:pg16` image), the verdict
+stability gate (7), the rollback lane's 64 unit tests and both scenarios (the pinned v0.2.0
+`57eab676` and self-forward, 74 ok lines), the Hunt evaluation gate (159), the CI policy tests
+(84), the docs lane, the 0.2.2 wheel (494 files, 57 feature routers) and the SQLite smoke; the
+deploy and updater contracts and actionlint with ShellCheck stand from `c6293fdc`, since no
+deploy, updater, workflow or shell file changed; Bootstrap portability (macOS Bash 3.2) and the
+image builds did not run here (the registries are blocked). Pull request 166 passed CI on its last
+head `79852774` and was merged into `Testing` as `e8adb96e` on 2026-12-27, whose push run passed;
+the commits after `79852774` are in pull request 167 into `Testing`, whose head `e0dcc478` passed
+CI on 2026-12-27, and the commits after `e0dcc478` reach it when the branch is pushed. Open:
+NP-SRC-P8-V2-1, NP-DOCS-V6-1 to NP-DOCS-V6-4 and the other items INT.md section 20.13 lists.
 
 **Round 20 baseline (2026-12-17, Round 20 closing gates on `claude/round20` at `4d42bd53`, which
 holds every Round 20 change after the integration review fixes, the release records and the
@@ -2642,7 +2642,8 @@ a retelling — do not re-derive round detail from here.
   `docs/releases/known-limitations.md` under Version 0.2.1.
 - **Round 21** (2026-12-22 to 27, branch `claude/round21` from `dfbcd6bf`, with `origin/Testing`
   merged in at `c6293fdc` and again at `6d9b9f24`, after pull request 166 was merged as
-  `e8adb96e`, folding into the untagged 0.2.2 candidate on documentation line 0.2):
+  `e8adb96e`, and the work since in pull request 167, folding into the untagged 0.2.2 candidate on
+  documentation line 0.2):
   eight asks (better runbook choice with a setting to switch methods, trial runbooks missing from
   Start runbook, research on learning from people's runbook overrides, a standard interface with
   more sources and marks and calmer loading, key guides, a guided tour, a review of a fork's
@@ -2687,10 +2688,11 @@ a retelling — do not re-derive round detail from here.
   the Sources list's switches and bulk actions and the setup wizard's Make primary refused the
   same way (I41), and a save built on the reading from before someone else's Make primary, a save
   for a source someone else removed and the Add flow's Save mappings refused too (I47 to I49),
-  the list's own saves no longer refused as someone else's change in the cases I50 and I56 cover
-  (Make primary waits for the row's save in flight, and every list save is built on the viewer's own
-  earlier saves; a save of the primary source still in flight when a Make primary on another row
-  demotes it can still be refused, NP-SRC-P7-V2-1, open),
+  the list's own saves no longer refused as someone else's change in the cases I50, I56 and I72
+  cover (Make primary waits for the row's save in flight and for a save in flight of the primary
+  source it replaces, a bulk action waits right before each save, and every list save is built on
+  the viewer's own earlier saves; a switch turned while a Make primary is saving can still make one
+  of the two saves refused, NP-SRC-P8-V2-1, open),
   and a tuning change to a feed's severity floor, its rollback and a settings change give the
   source a new revision (I63, I64), with the wizard's Add flow taking `demoted` too (I65).
   **The interface** (UIL, UIG1, UIG2): one loading language (L1 to L12: a page draws its own
@@ -2705,18 +2707,18 @@ a retelling — do not re-derive round detail from here.
   every read, feed rule scopes, quiet updater disconnects, fail-open counts behind the Health note
   `steps_skipped` and a portability guard over shipped content. **Integration** (INT): a review of
   the wave 3 tree through eight lenses (22 findings, 20 confirmed, 2 refuted), four fix tracks,
-  then rulings I11 to I69 in further tracks (the severity held-both reading, the selection
+  then rulings I11 to I77 in further tracks (the severity held-both reading, the selection
   performance and its churn cost, the source page's save window and revisions, the Sources
   list's revisions, flaky tests fixed at their roots, a clock sweep of the backend tests, the
   copied verifier problems, Console cases that waited for the wrong thing or relied on their
   file's order, the documentation's read claims, the UDP self check, the realtime cancellation
-  and a session heap freeze for the backend suite), each checked by an adversarial verifier, with
-  browser rechecks. One feature
-  router (57 in all), one usage surface (`runbook_selection`), one additive cases mapping property
-  (`selection_facts`), no new KV namespace, index, table, CI lane or dependency; `decide()`,
-  `engine/risk.py` and `engine/signatures.py` untouched (#3); every model call through the one
-  gateway (#6). The round's limitations go in `docs/releases/known-limitations.md` under Version
-  0.2.2.
+  and a session heap freeze for the backend suite, the KV store registries letting a dropped store
+  go, and the health pages' state store and setup status sentences), each checked by an
+  adversarial verifier, with browser rechecks. One feature router (57 in all), one usage surface
+  (`runbook_selection`), one additive cases mapping property (`selection_facts`), no new KV
+  namespace, index, table, CI lane or dependency; `decide()`, `engine/risk.py` and
+  `engine/signatures.py` untouched (#3); every model call through the one gateway (#6). The round's
+  limitations go in `docs/releases/known-limitations.md` under Version 0.2.2.
 
 **Auth is DEFAULT OFF** (`Secrets.auth_enabled`) so the no-auth profile and the
 offline test suite keep working unchanged; `TLSOC_AUTH_ENABLED=true` turns on the
