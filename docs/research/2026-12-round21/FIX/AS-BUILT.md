@@ -1690,7 +1690,8 @@ a chosen call: the second or third read inside a cache's 5 s, the second trigger
   `fail`), three cases of `test_poll_future_dated.py` that hold a held-back count in flight (its 5 s
   request cut, so the count was no longer running), nine cases of `test_round19_rag_case_labels.py`
   (the 0.3 s read cut, so no labels), and the three Demo incident cases, whose second trigger was
-  not refused. Two of those take the fixture; `test_demo_native_sources.py::test_manual_incident_is_five_source_zero_network_and_cooldown_aware`
+  not refused. Two of those take the fixture;
+  `test_demo_native_sources.py::test_manual_incident_is_five_source_zero_network_and_cooldown_aware`
   builds its own `DemoSimulator` and gives it a clock that stands still (`monotonic=`), as
   `test_seeded_manual_incident_cooldown_expires_on_monotonic_time` already did.
 - (b) The jobs runner's idle wait.

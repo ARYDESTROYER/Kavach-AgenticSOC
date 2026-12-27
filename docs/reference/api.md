@@ -791,11 +791,11 @@ own mapped field and its `entity_fields` overlay. An Elasticsearch source compil
 natively (OpenSearch and Wazuh indexer sources cannot be read yet), one exact clause per
 field typed by `_field_caps` read on the read-only client and cached for ten minutes (a
 `term` on `ip` and keyword fields, the `.keyword` twin of a text field, a network only on
-`ip` fields, never a non-IP value on an `ip` field, absent fields left out); other sources match it on their newest events. A bad
-entity answers `400` with a plain sentence in `detail` ("give entity_kind (user, host or
-domain)", "entity_kind and entity_role need an entity"). Applied, the `filters` echo adds
-`entity`, `entity_kind` and `entity_role`, and the counting rules above apply. Rows of a
-pull source carry an additive `index`.
+`ip` fields, never a non-IP value on an `ip` field, absent fields left out); other sources match it
+on their newest events. A bad entity answers `400` with a plain sentence in `detail` ("give
+entity_kind (user, host or domain)", "entity_kind and entity_role need an entity"). Applied, the
+`filters` echo adds `entity`, `entity_kind` and `entity_role`, and the counting rules above apply.
+Rows of a pull source carry an additive `index`.
 
 `GET /api/logs/event?source_id=&id=&index=` (`sources:read`) reads one raw event again for
 the analyst's **View event**: by `index` and `id` together on a pull source's read-only
@@ -1260,8 +1260,8 @@ source keep its revision honest as well: a `PUT /api/settings` that changes a st
 it a fresh `updated_at`, and keeps the stored `updated_at` of a source it leaves unchanged (the
 same content apart from `updated_at`) whatever the body sends, and the threshold tuner's applied
 `severity_floor` change to a feed, and its rollback, give the source a fresh `updated_at` in the
-same write. A save built on the reading from before any of them answers `409 source_changed`. A save can also answer `422
-source_key_too_powerful` (the key
+same write. A save built on the reading from before any of them answers `409 source_changed`. A save
+can also answer `422 source_key_too_powerful` (the key
 is `elastic`, `kibana_system`, a superuser or a service account token, or can write, delete
 or manage on a feed pattern or administer the cluster;
 also on `POST /api/sources/{source_id}/secrets`) or `422 source_key_required` (an address

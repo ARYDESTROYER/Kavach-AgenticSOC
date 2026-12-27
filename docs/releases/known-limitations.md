@@ -652,7 +652,8 @@ Elasticsearch lane to CI.
 
 The **Matching events** table of an entity answer lists the newest matching events, at
 most 200, and the answer says so. The counts, **Matched as**, the top values and first and
-last seen cover every matching event in the window on an Elasticsearch source. **Open in Logs** opens the same population on the Logs page, which pages through it.
+last seen cover every matching event in the window on an Elasticsearch source. **Open in Logs**
+opens the same population on the Logs page, which pages through it.
 
 **Required change:** none.
 
@@ -1891,9 +1892,9 @@ receiver restart logs during evaluation.
 
 Elasticsearch uses a PIT with `search_after` and a stable `_shard_doc` tie-breaker; an
 endpoint that declines PIT falls back to offset paging. Each tick is bounded to 64 frontier
-pages and 32 late-overlap pages, with remaining frontier rows continuing on the next tick. The late-event-time overlap is
-five minutes and its exact recent-ID ledger is capped at 100,000 entries; saturation
-disables optional late acceptance rather than risking replay.
+pages and 32 late-overlap pages, with remaining frontier rows continuing on the next tick. The
+late-event-time overlap is five minutes and its exact recent-ID ledger is capped at 100,000 entries;
+saturation disables optional late acceptance rather than risking replay.
 
 The first-class Elasticsearch path uses PIT. The offset fallback is safe for a
 quiescent view but is not claimed exactly-once while an index refreshes. Monitor
