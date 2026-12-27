@@ -32,9 +32,14 @@ runbook_state` with the in-trial sentence for a runbook in trial with no publish
 that carries a revision of a source no longer stored, where it created the source again before;
 a save that makes a source primary gives the source it replaces a new `updated_at` (answered in
 an additive `demoted`), so a later save of that source carrying its earlier revision answers
-`409 source_changed`, where it was accepted before; and abuse.ch lookups send nothing until the
-abuse.ch key is saved. No SQL migration, no new key-value namespace, index or table; one
-additive property, `selection_facts`, joins the cases mapping extension on Elasticsearch.
+`409 source_changed`, where it was accepted before; an applied threshold tuning change to a feed's
+severity floor, and its rollback, give the source a new `updated_at`, and `PUT /api/settings`
+gives a new `updated_at` to each stored source whose content it changes and keeps the stored one
+of each source it leaves unchanged, whatever the request sends, so a later save of such a source
+carrying its earlier revision answers `409 source_changed` too, where it was accepted before; and
+abuse.ch lookups send nothing until the abuse.ch key is saved. No SQL migration, no new
+key-value namespace, index or table; one additive property, `selection_facts`, joins the cases
+mapping extension on Elasticsearch.
 
 ### Added
 
@@ -228,7 +233,7 @@ additive property, `selection_facts`, joins the cases mapping extension on Elast
   answers `422`, never `500`.
 
 - **The source page's saves** (Round 21, integration rulings I19, I20, I30, I31, I34, I41, I47 to
-  I50; Round 19 behaviour). Straight after a save the page reads the source the save returned, so
+  I50, I56, I63 to I65; Round 19 behaviour). Straight after a save the page reads the source the save returned, so
   **Unsaved changes**, the leave guard and the next save read it too, and the Sources list shows
   the saved source before its reload lands. A Configuration save sends the revision its draft
   started from, so a change someone else saved meanwhile is refused with the existing alert
@@ -251,9 +256,28 @@ additive property, `selection_facts`, joins the cases mapping extension on Elast
   into the list, so **Make primary** confirmed after the row's own switch has saved is accepted,
   even from a dialog opened before. The Add a source flow's **Save mappings** sends the revision
   its own save returned, so a change someone else saved meanwhile is refused with the flow's
-  alert, which comes into view and takes focus. The saved toast names the source by its saved
-  name, and toasts and the tour offer no longer cover the save bar. A parse preview by source id
-  whose draft changes the type reads the draft's type.
+  alert, which comes into view and takes focus. On the Sources list, the row menu's **Make
+  primary** is held while that row saves, a **Make primary** confirmed while the row's save is in
+  flight waits for it and is built on what it saved, and every save from the list, a bulk
+  action's among them, is built on the row as the viewer's own earlier saves left it, so neither
+  of the viewer's saves is refused as someone else's change. An applied threshold tuning change to
+  a feed's severity floor, and its rollback, give the source a new revision, so a list or page
+  save built on the reading from before is refused and no longer writes the old floor back.
+  `PUT /api/settings` gives a new revision to each source whose content it changes and keeps the
+  stored one of each source it leaves unchanged, so a later save built on the reading from before
+  a settings change is refused too. The setup wizard's Add a source flow also takes the replaced
+  sources from its save's answer, a safeguard, since it makes a new source primary only when no
+  source is listed. The saved toast names the source by its saved name, and toasts and the tour
+  offer no longer cover the save bar. A parse preview by source id whose draft changes the type
+  reads the draft's type.
+
+- **Receiver self check and live updates** (Round 21, integration rulings I66 and I67). Test
+  connection's self check of a UDP syslog receiver (R4) looks for its own test message once more
+  after its one second wait, so a pause of the backend after the send no longer reports a message
+  that arrived as lost; with nothing listening it still fails after one second. On Python 3.11,
+  which the images run, a live update stream (`GET /api/events`) cancelled on the same pass as a
+  frame or a heartbeat now ends, where its subscriber could go on sending heartbeats; frames,
+  their ids and heartbeats are unchanged.
 
 - **Push normalisation in one pass** (Round 21, integration ruling I2). Each pushed record
   becomes its event in one pass, so a large webhook, HEC or object store payload no longer holds
