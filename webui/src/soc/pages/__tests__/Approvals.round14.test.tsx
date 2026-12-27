@@ -168,8 +168,10 @@ describe('Approvals (Round 14 Overview grammar)', () => {
 
     const queue = await screen.findByRole('region', { name: 'Pending proposals' });
     expect(queue).toHaveClass('surface-panel');
+    // I57: the controls and the rows draw after the panel, once the list read lands; wait for
+    // the row before reading either.
+    const row = await within(queue).findByRole('article', { name: 'Suppression proposal' });
     expect(within(queue).getByRole('group', { name: 'Approval queue controls' })).toBeInTheDocument();
-    const row = within(queue).getByRole('article', { name: 'Suppression proposal' });
     expect(row.closest('li')).not.toBeNull();
     expect(within(row).getByText('Candidate suppression rule').className).not.toMatch(/uppercase|tracking-/);
     expect(within(row).getByText('Why the agent drafted this').className).not.toMatch(/uppercase|tracking-/);
