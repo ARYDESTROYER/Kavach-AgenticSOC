@@ -598,7 +598,7 @@ stored without secrets, samples or values in the `source_tests` namespace and re
 `GET /api/sources/{id}/test`; each request writes one `source.tested` audit row (the Add
 flow's Check pattern requests coalesce to one row per person, source, address and
 configuration every ten minutes). OpenSearch and the Wazuh indexer stop at identity (C3
-reads "The server answered, but this backend reads Elasticsearch only."): the bundled
+says "The server answered, but this backend reads Elasticsearch only."): the bundled
 driver reads Elasticsearch only.
 
 ## 2c. The Logs explorer

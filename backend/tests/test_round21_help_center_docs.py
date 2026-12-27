@@ -27,7 +27,9 @@ falls behind the code fails here rather than in front of an operator:
   pages say only what the pull connector manifests say (OpenSearch and the Wazuh indexer are
   registered and not read yet), and the compatibility page counts the enrichment providers.
   NP-DOCS-V4-3 (ruling I76): the read-claim guard also reads pull and pulled as verbs, the verb
-  fetch in its forms and supported outside backticks.
+  fetch in its forms and supported outside backticks. NP-DOCS-V6-2 and NP-DOCS-V6-3 (ruling I82):
+  a broad denial counts only when its clause names, refers back to or contrasts Elasticsearch
+  with a connector this backend cannot read, and the natural denials of the verbs it reads count.
 * NP-DOCS-V2-3 (ruling I62): the README's admission gates say what event routing does by
   default, and its Console stage says both chats share one chat engine.
 * NP-DOCS-V4-1 and NP-DOCS-V4-2 (rulings I74 and I75): the troubleshooting, runbook and usage
@@ -555,23 +557,44 @@ _READ_VERB = re.compile(
     r"|\bcover every matching\b|\blists? events\b|\bworks? out of the box\b",
     re.IGNORECASE,
 )
-#: How the pages say a connector is not read ("only" never the one in "read-only"), with the
-#: denials of the verbs ruling I76 adds ("cannot pull from", "not fetched", "not supported") and
-#: those NP-DOCS-V5-3 adds: "never fetched" (or read, pulled, polled), "only Elasticsearch is
-#: supported" (never "read-only Elasticsearch" nor "not only Elasticsearch") and "Elasticsearch
-#: is the only".
+#: How the pages say a connector is not read, with the denials of the verbs ruling I76 adds
+#: ("cannot pull from", "not fetched", "not supported") and, from ruling I82 (NP-DOCS-V6-3), the
+#: natural denials of the verbs the guard reads: "does not pull" (or fetch, poll, read), "is not
+#: polled" and "isn't read" (or pulled, fetched, polled). Each counts unless its clause names
+#: another source and no not-yet connector (NP-DOCS-V5-3).
 _NOT_READ = re.compile(
-    r"\bnot (?:yet )?read(?:able)?\b|\bcannot (?:be )?read\b|\breads Elasticsearch\b[^.;]*(?<!-)\bonly\b"
-    r"|\bcannot (?:be )?(?:pull|fetch)(?:ed)?\b|\bnot (?:yet )?(?:pulled|fetched|supported)\b"
-    r"|\bnever (?:be )?(?:read|pulled|fetched|polled)\b"
-    r"|(?<![-\w])(?<!not )only Elasticsearch(?: sources?)? (?:is|are|can be) "
-    r"(?:read|supported|polled|searched|pulled|fetched)\b"
-    r"|\bElasticsearch is the only\b",
+    r"\bnot (?:yet )?read(?:able)?\b|\bcannot (?:be )?read\b"
+    r"|\bcannot (?:be )?(?:pull|fetch)(?:ed)?\b|\bnot (?:yet )?(?:pulled|fetched|polled|supported)\b"
+    r"|\b(?:does|do) not (?:yet )?(?:pull|fetch|poll|read)\b"
+    r"|n't (?:yet )?(?:pull|fetch|poll|read|pulled|fetched|polled|supported)\b",
     re.IGNORECASE,
 )
-#: Where one clause of a sentence ends and the next begins: a comma, semicolon or colon, or a
-#: word that opens a contrast ("but", "unlike", "whereas", "while", "except").
-_CLAUSE_BREAK = re.compile(r"[,;:]\s|\s(?:but|unlike|whereas|while|except)\s", re.IGNORECASE)
+#: The broad denials, which say what is read or that nothing is without naming what they deny
+#: ("only" never the one in "read-only"): "never read" (or pulled, fetched, polled), "only
+#: Elasticsearch is read" (or supported, polled, searched, pulled, fetched; never "read-only
+#: Elasticsearch" nor "not only Elasticsearch"), "Elasticsearch is the only" and "reads
+#: Elasticsearch only" (NP-DOCS-V5-3), and ruling I82's "nothing is pulled" (or no data, no
+#: events; pulled, fetched, read or polled), "neither is read" and "reads no data". Ruling I82
+#: (NP-DOCS-V6-2): one counts only when its clause names a connector this backend cannot read,
+#: refers back to one (``_REFERS_BACK``) or contrasts Elasticsearch with one (``contrasts`` in
+#: ``_read_claims``), so a denial about something else ("its secrets are never read back") no
+#: longer clears a claim beside it.
+_BROAD_NOT_READ = re.compile(
+    r"\bnever (?:be )?(?:read|pulled|fetched|polled)\b"
+    r"|(?<![-\w])(?<!not )only Elasticsearch(?: sources?)? (?:is|are|can be) "
+    r"(?:read|supported|polled|searched|pulled|fetched)\b"
+    r"|\bElasticsearch is the only\b|\breads Elasticsearch\b[^.;]*(?<!-)\bonly\b"
+    r"|\b(?:nothing|no data|no events?) (?:is|are) (?:yet )?(?:pulled|fetched|read|polled)\b"
+    r"|\bneither (?:is|are) (?:yet )?(?:read|pulled|fetched|polled)\b"
+    r"|\breads? no (?:data|events?)\b",
+    re.IGNORECASE,
+)
+#: The words a clause uses to refer back to a connector named before it (ruling I82).
+_REFERS_BACK = re.compile(r"\b(?:it|them|neither|the source)\b", re.IGNORECASE)
+#: Where one clause ends and the next begins: a comma, semicolon or colon, a word that opens a
+#: contrast ("but", "unlike", "whereas", "while", "except"), or, since ruling I82, the end of a
+#: sentence, so a paragraph read whole never makes one clause of two sentences.
+_CLAUSE_BREAK = re.compile(r"[,;:]\s|(?<=[.!?])\s|\s(?:but|unlike|whereas|while|except)\s", re.IGNORECASE)
 
 
 def _other_sources() -> re.Pattern[str]:
@@ -727,16 +750,44 @@ def _read_claims(text: str) -> list[str]:
         # Splunk, not OpenSearch (NP-DOCS-V5-3), while "OpenSearch and Wazuh indexer sources
         # save, but this backend cannot read them yet" denies them. A clause opened by "which",
         # "that" or "who" is read with the clause before it, the one it is about ("unlike QRadar
-        # alerts, which are not read yet").
+        # alerts, which are not read yet"). A broad denial counts only when its clause names a
+        # not-yet connector, refers back to one, or contrasts Elasticsearch with one (ruling I82).
         breaks = [(m.start(), m.end()) for m in _CLAUSE_BREAK.finditer(text)]
-        for match in _NOT_READ.finditer(text):
+        edges = [0, *(end for _begin, end in breaks)]
+        clauses = [
+            (edges[i], begin) for i, (begin, _end) in enumerate(breaks)
+        ] + [(edges[-1], len(text))]
+
+        def clause_of(match: re.Match[str]) -> tuple[int, int]:
             ends = [end for begin, end in breaks if end <= match.start()]
             start = ends[-1] if ends else 0
             if ends and re.match(r"\s*(?:which|that|who)\b", text[start:], re.IGNORECASE):
                 start = ends[-2] if len(ends) > 1 else 0
             stop = min((begin for begin, end in breaks if begin >= match.end()), default=len(text))
+            return start, stop
+
+        def contrasts(start: int, stop: int) -> bool:
+            # "Only Elasticsearch is supported; OpenSearch and the Wazuh indexer are registered":
+            # the clause names Elasticsearch, and no other clause names a not-yet connector beside
+            # a read verb of its own ("OpenSearch is supported, and only Elasticsearch is read by
+            # the router" is a claim).
+            if not re.search(r"\bElasticsearch\b", text[start:stop]):
+                return False
+            return not any(
+                named(text[begin:end]) and _READ_VERB.search(text[begin:end])
+                for begin, end in clauses
+                if end <= start or begin >= stop
+            )
+
+        for match in _NOT_READ.finditer(text):
+            start, stop = clause_of(match)
             clause = text[start:stop]
             if named(clause) or not other_sources.search(clause):
+                return True
+        for match in _BROAD_NOT_READ.finditer(text):
+            start, stop = clause_of(match)
+            clause = text[start:stop]
+            if named(clause) or _REFERS_BACK.search(clause) or contrasts(start, stop):
                 return True
         return False
 
@@ -814,7 +865,12 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
     pull" and pull before what it takes) and a claim whose only denial is about another source
     ("unlike Splunk which is not supported"), and passes the true sentences it flagged ("never
     fetched", "Only Elasticsearch is supported; ..."), with the noun pull before "sources",
-    "connectors" or "windows" and a "pull log source"."""
+    "connectors" or "windows" and a "pull log source". Ruling I82 (NP-DOCS-V6-2 and NP-DOCS-V6-3)
+    adds the three claims a broad denial about something else cleared ("its secrets are never
+    read back", "only Elasticsearch is read by the router", "Elasticsearch is the only source with
+    a template") and passes the eight natural denials of the verbs the guard reads ("does not
+    pull", "isn't read", "is not polled", "nothing is pulled from them", "neither is read",
+    "reads no data" and the like); every earlier sentence keeps its result."""
     fence = "```"
     for claim in (
         "Three pull connectors read your SIEM or log store with a read-only, scoped key.",
@@ -885,6 +941,11 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
         "OpenSearch is supported, unlike Splunk which is not supported.",
         "OpenSearch alerts are read, unlike QRadar alerts, which are not read yet.",
         "The Wazuh indexer is polled on a durable cursor, while Kafka topics are not read.",
+        # Ruling I82 (NP-DOCS-V6-2): a broad denial whose clause neither names nor refers back to
+        # a not-yet connector, nor contrasts Elasticsearch with one, clears no claim beside it.
+        "The Wazuh indexer is polled on a durable cursor, and its secrets are never read back.",
+        "OpenSearch is supported, and only Elasticsearch is read by the router.",
+        "OpenSearch alerts are pulled each minute, and Elasticsearch is the only source with a template.",
     ):
         assert _read_claims(claim) == [claim], claim
     diagram = "        log source \u2500\u2500 pull: https://<your-cluster>:9200 (read-only ES_API_KEY)  [Elastic/OpenSearch/Wazuh]"
@@ -993,6 +1054,15 @@ def test_the_read_claim_guard_flags_the_shapes_the_pages_used() -> None:
         "Push and pull connectors both list OpenSearch.",
         "- **For a PULL log source** (Elasticsearch / OpenSearch / Wazuh): a **read-only** "
         "credential (an ES-compatible API key) and the cluster URL.",
+        # Ruling I82 (NP-DOCS-V6-3): the natural denials of the verbs the guard reads.
+        "This backend does not pull from OpenSearch yet.",
+        "This backend does not fetch events from OpenSearch yet.",
+        "OpenSearch isn't read yet.",
+        "The Wazuh indexer is not polled yet.",
+        "No data is pulled from OpenSearch or the Wazuh indexer yet.",
+        "Wazuh indexer sources can be saved, but nothing is pulled from them yet.",
+        "OpenSearch and the Wazuh indexer are registered, and neither is read by this backend yet.",
+        "Only Elasticsearch is read today; an OpenSearch source reads no data.",
     ):
         assert _read_claims(fine) == [], fine
 
