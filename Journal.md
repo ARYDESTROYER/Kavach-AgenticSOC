@@ -17840,3 +17840,108 @@
 - Next:
   - Rulings on NP-SRC-P8-V2-1 and NP-DOCS-V6-1 to V6-4 (COMPATIBILITY.md and the Help Center enrichment page need one for V6-4).
   - Push claude/round21 to pull request 167, which is the orchestrator's or the maintainer's to do, and CI on the commits after e0dcc478.
+
+### 2026-12-27 14:28Z, docs track worker (I81 to I84), docs leftovers: fallback cases, guard denials, provider and router counts, SECURITY diagram
+- Context: Rulings I81 to I84 on track r21/p9-docs from c4dd6f57, covering the docs final verifier's NP-DOCS-V6-1 to NP-DOCS-V6-4 and the leftovers that FIX AS-BUILT section 17 recorded.
+- Did: I81: the RUNBOOK State store unreachable row, the COMPATIBILITY state backend row and the es_store_enabled comment in config.py (a comment only) say that a store that cannot be reached does not fall back. They also say that a missing key, es_store_enabled off or a client that cannot be built runs in memory, with status ok and store_type InMemoryESClient. A new health docs test holds all three. I82: in the read-claim guard a broad denial counts only when its clause names, refers back to, or contrasts Elasticsearch with a connector this backend cannot read. The natural denials of the guard's verbs now count, and a sentence end ends a clause. The verifier's 3 claims and 8 true sentences joined the shape test, and all 100 earlier sentences keep their results. One true USAGE line, 'C3 reads', now says 'C3 says'. The guard's limits are recorded. I83: TROUBLESHOOTING, COMPATIBILITY and the Help Center enrichment page count the 38 providers in 36 files and name the keyless providers on and off by default. ENVIRONMENT 2.7 already names all 38, so the pointer stays. The registry guard reads all three pages. I84: USAGE section 32 counts 57 feature routers, held by a test, and its opening dash is gone. The SECURITY diagram is redrawn on fixed columns without its em dashes, and the width check reads every frame row and every box. FIX AS-BUILT section 18 records all of this and Table 18.1, the whole shape test before and after.
+- Tests: test_round21_help_center_docs.py 31 passed. The 34-file docs, version, enrichment and page-reading set: 819 passed, 3 skipped. check_docs passed (103 pages), check_version consistent, ruff fatal clean, spine diff empty, no dashes in the diff or the commit messages. Every change fails on its old text and passes now. The knowledge check reports one stale chunk, the enrichment page, which is left for the merge step.
+- Status: done, 5 commits, head 8a43c0ab, not pushed.
+- Next: Merge r21/p9-docs and regenerate the knowledge corpus. The guard's limits in FIX AS-BUILT section 18 are the ROADMAP section M residuals for REC (ruling I86).
+
+### 2026-12-27 14:38Z, src track worker (I79, I80), Sources row holds and Make primary only where the server keeps it
+- Context: rulings I79 (NP-SRC-P8-V2-1, one busyId for every Sources row) and I80 (canBePrimary offered Make primary on a receiver stored with ingest mode pull), on r21/p9-src from c4dd6f57.
+- Did: Sources.tsx holds the rows each action saves, one entry per action and row, and each action releases only its own. Make primary also holds the primary it demotes, as listed when confirmed or as a waited-for Make primary left it, until its save lands (the I47 case needs it released then). A new backend test holds the manifest rule for all 19 registered connectors and the upsert route. canBePrimary requires that a manifest which lists ingest modes lists pull. Two fixtures adapted. The Sources page, USAGE and the SRC AS-BUILT note "I79 and I80" record it.
+- Tests: revisions file 28 passed (5 fail on base); wizard case fails on base; track suites 460 passed in 39 files; backend 490 passed plus knowledge 228; ruff, check_docs, tsc and eslint clean; entry 310,547 B before and after; bundle-first-paint 43/43; browser check on own seeded Demo, base and head.
+- Status: done, five commits, not pushed.
+- Next: the merge step regenerates the knowledge corpus (three sources/index chunks). A ruling is needed on releasing the demoted row at the Make primary's save rather than at the end of the action. The verifier rechecks I79 and I80.
+
+### 2026-12-27 14:43Z, docs track verifier round 1 (I81 to I84), docs leftovers checked against code, guards and pages
+- Context: Adversarial verification of track r21/p9-docs (base c4dd6f57, head 8a43c0ab, 5 commits) for rulings I81 to I84.
+- Did:
+  - I81: built app states myself with a missing CA path, with no key, with es_store_enabled off, and keyed but unreachable. The first three run in memory with health ok; the last stays degraded with ready 503. The RUNBOOK and COMPATIBILITY rows and the config comment say so.
+  - Fail-before for every new assertion: put back each old text one at a time in scratch trees, and each one fails.
+  - I82: extracted the shape test from both trees. The 100 earlier results are unchanged, the 11 new ones go from 0 right to 11, and Table 18.1 matches on all 111 rows. The scan of 99 pages flags nothing.
+  - Ran 50 sentences of my own: base 24 wrong, head 12. Three claims that the base flagged now pass, which the record does not list.
+  - I83: counted the registry myself (38 providers in 36 files, 6 keyless on, 4 keyless off). The three pages match, and ENVIRONMENT 2.7 names all 38.
+  - I84: counted 57 routers. Measured the SECURITY diagram by display width (frame rows all 89, the words kept); the check catches my own misalignments.
+  - New minor problems: NP-DOCS-V7-1 (section 18 limits leave out the three trade-offs and misword bullet 1), NP-DOCS-V7-2 (DEPLOY.md section 3.1 still says 17 providers), NP-DOCS-V7-3 (the config comment's in-memory sentence lacks the elasticsearch backend scope).
+- Tests: help center docs 31 passed (29 at base); docs, version and enrichment set 678 passed; records and health set 218 passed. check_docs passed (103 pages), check_version consistent, ruff clean, spine empty, no dashes, identity and trailers correct. The knowledge corpus is stale only for the enrichment chunk, as expected.
+- Status: done. I81, I82, I83 and I84 are fixed; three minor new problems are filed for the integrator.
+- Next: Merge r21/p9-docs and regenerate the knowledge corpus. Rule on NP-DOCS-V7-1 to V7-3: a record edit, a DEPLOY.md count line and a one-line comment scope.
+
+### 2026-12-27 14:51Z, docs track worker round 2 (I81 to I84), verifier problems NP-DOCS-V7-1 and NP-DOCS-V7-3 fixed, V7-2 reported
+- Context: The track verifier found I81 to I84 fixed and filed three minor problems on track r21/p9-docs, from head 8a43c0ab.
+- Did: NP-DOCS-V7-3: the comment on es_store_enabled in config.py (a comment only) now scopes its in-memory and degraded-probe sentences to the elasticsearch state backend. It also says the sqlite and postgres backends keep their state in SQL and the probe reads the SQL store. The I81 test reads that scope and shows the SQL probe answers the SQL store while the in-memory client is in place. NP-DOCS-V7-1: limit bullet 1 in FIX AS-BUILT section 18 now says the word refers back to the connector but the denial is about something else. A new paragraph names the three shapes the base guard flagged that ruling I82 lets through, each with its probe, for ROADMAP section M. A new test holds all eleven recorded probes both to the guard and to the record. Section 18 gained a second-round note. NP-DOCS-V7-2 (DEPLOY.md section 3.1 still says 17 providers) is outside the track's named pages, so it is reported with a suggested text, not edited.
+- Tests: 34 files with the docs, version, enrichment, records and health tests: 885 passed. test_round21_help_center_docs: 32 passed. Each change fails on its old text and passes now. check_docs passed (103 pages), check_version consistent, ruff fatal clean, spine diff empty, no dashes in the diff or commit messages, identity and trailers correct.
+- Status: done; 3 commits, head 4fa943a7, not pushed.
+- Next: Merge r21/p9-docs and regenerate the knowledge corpus for the enrichment page. Rule on NP-DOCS-V7-2: one DEPLOY.md bullet, and optionally add DEPLOY.md to the I83 registry guard.
+
+### 2026-12-27 14:56Z, src track verifier round 1 (I79, I80), Sources row holds and Make primary on receivers rechecked
+- Context: adversarial verification of r21/p9-src (c4dd6f57 to 51865554, five commits) against rulings I79 (NP-SRC-P8-V2-1) and I80.
+- Did: reviewed the full diff. Reran the four I79 cases and the two I80 cases with the base files restored in place (all fail) and at the head (all pass), plus three variants: demoted row held to the end, no chain hold, set semantics. Mutated two connector manifests to confirm the backend test catches them, read the registry (3 pull, 16 receivers) and the upsert rule. Drove the real Sources list, the wizard and the source page on an own seeded Demo with Demo Mode off, on the base and the head. Measured the stamped entry on both.
+- Tests: revisions file 28 passed (4 or 2 failures on the base files); track suites 460 passed in 39 files; backend 490 passed; tsc, eslint and ruff clean; check_docs 103 pages; entry 310,547 B before and after; bundle-first-paint 43 of 43; knowledge check stale only for three sources/index chunks (expected).
+- Status: I79 fixed (the demoted row is released when its save settles, not at the end of the action, which the existing I47 contract needs; to be confirmed by ruling). I80 fixed. One minor new problem: the public pages say outright that a receiver stored as pull is never offered Make primary, but a plugin receiver whose manifest lists no ingest modes still is.
+- Next: the integrator records the demoted-row release ruling and decides on the docs qualification; the merge step regenerates the knowledge corpus.
+
+### 2026-12-27 15:06Z, src track worker round 2 (I79, I80), the pages name the manifest that lists no ingest modes
+- Context: second round on r21/p9-src after the verifier marked I79 and I80 fixed and confirmed one minor new problem, NP-SRC-P9-V1-1. The USAGE and sources pages said a push receiver stored with ingest mode pull is never offered Make primary, but a plugin receiver whose manifest lists no ingest modes still is.
+- Did: qualified both pages. Make primary is offered for a source stored with ingest mode pull whose connector's manifest lists pull or lists no ingest modes, no built-in receiver is offered it that way, and a plugin receiver whose manifest lists none is, with the pull-only notice when chosen. A third case in the manifest rule test holds the pages to the code, clause by clause. The SRC AS-BUILT note records the second round. canBePrimary and the I79 release point are unchanged and wait for rulings.
+- Tests: new case fails on the pages as they were, on the old wording with the phrase appended, and on either new clause without built-in; passes at the head. Backend 491 passed plus knowledge 228; ruff and check_docs clean; Console track suites 460 passed in 39 files; tsc and eslint clean; entry 310,547 B unchanged; bundle-first-paint 43 of 43; knowledge check stale only for three sources/index chunks (expected).
+- Status: done, two commits, not pushed.
+- Next: the merge step regenerates the knowledge corpus. The integrator rules on the I79 release point and on the fallback for a manifest with no ingest modes.
+
+### 2026-12-27 15:08Z, docs track verifier round 2 (I81 to I84), four rulings fixed, one minor record gap
+- Context: Adversarial check of track r21/p9-docs from c4dd6f57 to head 4fa943a7 (eight commits) against rulings I81 to I84.
+- Did:
+  - I81: read _build_es_client, _state_store_probe and health, and probed a live AppState. No key, the switch off and a missing CA certificate run in memory, read ok and are ready. A keyed cluster that cannot be reached keeps the real client and reads degraded, with ready not_ready. SQLite reads its own store. Every new RUNBOOK, COMPATIBILITY and config comment sentence is true.
+  - I82: loaded the guard from base and head. Every earlier shape sentence keeps its result, base gets the 11 ruling sentences wrong and head none, the limit probes hold, and the page scan is clean. Tried 51 sentences of my own.
+  - I83: counted the registry myself (38 classes in 36 modules, six keyless on, four off). ENVIRONMENT 2.7 lists all 38.
+  - I84: counted 57 feature routers, and measured the SECURITY diagram by display width (every frame row 89, boxes on fixed columns, words unchanged).
+  - Fail before: each guard failed on each old text in scratch copies.
+- Tests: 56 backend files passed 1444 with 7 skipped; test_round21_help_center_docs passed 32. check_docs passed (103 pages) and check_version is consistent. The knowledge check is stale for the enrichment page only, as expected. Ruff fatal is clean, the spine diff is empty, and no dashes are in the diff or the commit messages.
+- Status: I81, I82, I83 and I84 fixed. One minor new problem, NP-DOCS-V8-1: section 18's limits leave out the abbreviation split (new since I82, flags true sentences) and a denial about something else in a clause that names the connector (misses a claim, base and head alike). NP-DOCS-V7-2 (DEPLOY.md section 3.1 still says 17 providers) is still open outside the track.
+- Next: The integrator merges r21/p9-docs, regenerates the knowledge corpus for the enrichment page, rules on NP-DOCS-V7-2, and records NP-DOCS-V8-1 in section 18 or ROADMAP section M under I86.
+
+### 2026-12-27 15:25Z, src track verifier round 2 (I79, I80), the Sources list's held rows and Make primary on a receiver
+- Context: adversarial check of r21/p9-src at 017f7b50 against base c4dd6f57 for rulings I79 and I80, after the worker's second round (NP-SRC-P9-V1-1).
+- Did:
+  - Reviewed the whole diff.
+  - Ran the new tests at head, and against the base files in a scratch copy.
+  - Mutation runs on the hold rules.
+  - Broke manifests in memory to check the registry guard, and ran the page test on the old pages.
+  - Drove the Sources list and the setup wizard in a browser on an own seeded Demo with Demo Mode off and sources created through the API: the busy row case, the demoted primary case and a webhook stored as pull, at base and at head.
+  - Measured the stamped entry at base and at head.
+- Tests:
+  - Console: 6 cases fail on the base files and pass at head; the track suites pass 460 in 39 files; tsc and eslint clean.
+  - Backend: manifest file 3 passed, and its guards fail when broken; ruff and check_docs clean.
+  - Entry 310,547 B at base and at head; bundle-first-paint 43 of 43.
+  - Knowledge check stale only for three sources/index chunks (expected).
+- Status: I79 fixed (the demoted row is released when the save settles, not when the action ends; I47 requires that, and it needs the integrator's confirmation). I80 fixed (the fallback for a manifest with no ingest modes needs a ruling). One new minor problem: NP-SRC-P9-V2-1, the wizard's single busy flag, which predates this track.
+- Next: the integrator rules on the I79 release point, on the fallback for a manifest with no ingest modes, and on NP-SRC-P9-V2-1. The merge step regenerates the knowledge corpus.
+
+### 2026-12-27 16:29Z, integrator (I79 to I85), the src and docs tracks merged, gates and lanes on the merged head, INT section 21
+- Context: Rulings I79 to I85 of SIGNOFF's last table, on claude/round21 from c4dd6f57, pull request 167. I79 and I80 went to the src track (r21/p9-src), I81 to I84 to the docs track (r21/p9-docs), and I85 needed no track. origin/claude/round21 and origin/Testing held nothing this branch lacked.
+- Did: Merged r21/p9-src (592d3089) and r21/p9-docs (a5f3237a) with no conflicts; docs/USAGE.md, the one shared file, merged on its own. Regenerated the knowledge corpus (028a6dd2, 1,612 chunks); the Console map, types, release notes, key guides and hunt use cases needed no change. No seam showed, so there is no fix commit. Wrote INT section 21 with the verifier record in plain prose. The record arrived whole: both verifiers' first and final verdicts, the workers' two rounds and the eight Journal entries. Section 21 also covers I85, the merges, the gates, the lanes, the entry and what is open, and I added the ENTRY-LEDGER row (df6c715b).
+- Tests: Backend full suite 19,118 collected, 19,076 passed, 42 skipped, 0 failed. The CI order run gave the same counts. Ruff fatal clean, including with the CI pin. The stamped build is clean, with the entry at 310,547 B (0 B change). bundle-first-paint 43 of 43. Three strict runs each gave 13,073 passed and 1 skipped in 1,090 files, with nothing on stderr. Lint, gates, check:types, docs:check, check_version, check_docs (103 pages), check_ci_contract and every --check generator passed. Lanes on fresh PostgreSQL and Redis: acceptance 29 of 31 (the two pgvector tests, as before), verdict stability 7, rollback lane 64 unit tests and both scenarios, hunt gate 159, CI contract 84, wheel and SQLite smoke all passed. Dash and spine checks are empty.
+- Status: done; four commits after the two merges' track commits, not pushed.
+- Next: Rulings are needed on the I79 release point, the I80 fallback for a manifest that lists no modes, NP-SRC-P9-V2-1 (the wizard's single busy flag), NP-DOCS-V7-2 (DEPLOY.md provider count) and NP-DOCS-V8-1 (the section 18 limits). REC records I79 to I85 under I86 and places the Journal entries.
+
+### 2026-12-27 16:47Z, records writer (ruling I86), I79 to I85 recorded, the workflow's entries placed, pull request 167 named
+- Context: Ruling I86 of SIGNOFF's last table, on claude/round21 at df6c715b after the merge step for I79 to I85, pull request 167 into Testing. Every claim was checked against the code, the tests, the GitHub API or a recorded figure.
+- Did:
+  - CHANGELOG [Unreleased]: the source saves bullet names I79 and I80 (a row's switch and Make primary stay off while any action of that row is saving, and on the primary source a Make primary replaces until its save lands; Make primary is no longer offered on the Sources list, a source's page or the setup wizard for a receiver stored as pull whose connector lists its ingest modes). The documentation bullet names I83 (the Help Center's enrichment page lists the 38 providers). The [0.2.2] placeholder heading and the other release sections are untouched.
+  - Known limitations unchanged: no Version 0.2.2 entry was made untrue by I79 to I85.
+  - The 0.2.2 page: the source saves line, the evidence on 028a6dd2, and Pending with pull request 167 pushed at e0dcc478 and then c38ef85e, the CI passed aggregate passing on each (read from the GitHub API, read only).
+  - ROADMAP section M: the source saves and documentation lines ticked under I79 to I84, new unticked lines for what they left, and the I73 holders kept as a watch item under I85.
+  - AGENTS (test counts, the baseline on 028a6dd2, the Round 21 bullet), HANDOFF (status, open items, quick start counts) and the round README (SIGNOFF to I86, INT section 21, FIX section 18, SRC I79 and I80).
+  - INT sections 20.13 to 20.15 marked settled under I79 to I85, and section 21.13 records these records. The verifier record in sections 21.3 and 21.4 arrived whole, and the eight entries of section 21.5 match the task's copies word for word.
+  - The nine entries of this workflow are placed above in timestamp order, as written.
+  - Knowledge corpus regenerated in its own commit: one chunk added and four changed, 1,613 chunks.
+- Tests:
+  - check_docs 103 pages; check_version consistent with and without the testing channel; build_release_notes --check current (4 releases); build_app_knowledge --check current (1,613 chunks); key guides, hunt use cases and the CI contract current.
+  - The backend record and docs tests, 33 files: 1,026 passed and 7 skipped. Ruff fatal set clean.
+  - Dash check over the diff and the commit messages empty. No local path, address or email address in the diff. Spine diff against dfbcd6bf empty. Added and rewrapped prose lines at most 100 characters where the file keeps that width.
+- Status: done; nothing pushed. Rules stays the only method that can be chosen, and no record says otherwise.
+- Next:
+  - Rulings on the I79 release point, the I80 fallback for a manifest that lists no ingest modes, NP-SRC-P9-V2-1, NP-DOCS-V7-2 and NP-DOCS-V8-1.
+  - Push claude/round21 to pull request 167, which is the orchestrator's or the maintainer's to do, and CI on the commits after c38ef85e.
