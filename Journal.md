@@ -17385,3 +17385,232 @@
 - Tests: the 30 record and docs files with test_app_knowledge, test_shipped_content_portable and test_round21_int_seams 1,016 passed and 7 skipped; build_app_knowledge --check current at 1,609 chunks; check_docs passed (103 pages); the dash check over the diff and the commit messages since 090db1f1 empty; the spine diff against dfbcd6bf empty; identity and both trailers on every commit since 090db1f1.
 - Status: done; pushed to pull request 166 with this entry. Rules stays the only method that can be chosen, and no record says otherwise.
 - Next: Rulings on INT section 18.10's items and the CI timing leftovers, then a follow-up workflow for them.
+
+### 2026-12-26 14:56Z, src track worker (rulings I56, I63, I64, I65), the Sources list's Make primary, the tuner, PUT /api/settings and the wizard's Add flow keep source revisions honest
+- Context: SIGNOFF rulings I56 (NP-SRC-V2-1), I63, I64 and I65 on branch r21/p7-src from 59904823, following INT.md section 18.10 and the SRC/AS-BUILT notes for I41 to I51.
+- Did:
+  - efb15439 I63: the tuner's severity_floor writer and its rollback give the source a fresh updated_at.
+  - 617ce820 I64: PUT /api/settings gives a changed stored source a fresh updated_at and keeps an unchanged source's stored one. The client survey found no Console page, script or docs example that sends sources on this route.
+  - 06dfd82b I56: the row menu's Make primary is held while the row saves, and a Make primary confirmed while a save of the row is in flight waits for it and is built on what it saved. The I50 case now opens its dialog during a bulk save.
+  - 772a0fd5 I65: the wizard's Add flow puts each source in `demoted` into the step's list at its new revision.
+  - 3c3be845: the docs pages (sources/index, USAGE, api reference).
+  - 7f52918d and 97c11186: the SRC AS-BUILT note "I56 and I63 to I65".
+  - Entry chunk, stamped: 310,493 B to 310,557 B (+64 B, the allowed maximum), with the same 286 chunks and 4 preloads.
+- Tests:
+  - Backend: new route file, 4 passed, failing on the base; tuner and settings files, 1,739 passed and 7 skipped; other settings files, 392 passed and 3 skipped; files that post to /api/sources, 857 passed; docs readers, 1,746 passed.
+  - Ruff clean; check_docs 103 pages.
+  - Console: tsc and eslint clean. The two new I56 cases and the new I65 case fail on the base and pass at the head. The track suites passed 439 of 439 on the rerun. The first run had one 5 s timeout in Sources.save-window at a load average of about 25; that test passed 3 of 3 alone. It is not on this track's path.
+  - bundle-first-paint 43 of 43. Spine diff empty. Dash check clean.
+- Status: done. Knowledge --check is stale for two sources/index chunks, as expected; the merge step regenerates them.
+- Next:
+  - Merge step: regenerate the knowledge corpus and Console map, and add the ENTRY-LEDGER row for +64 B.
+  - The verifier may run the browser check on a seeded Demo: the switch save held while Make primary is attempted, a stale save after a tuning change, and an Edit in the wizard after an Add flow demotion.
+  - Residuals for a ruling or owner are in SRC/AS-BUILT.md: the wizard's in-flight read, the wizard's primary notice wording, the list switch during a bulk save, and the save-window timeout under load.
+
+### 2026-12-26 15:09Z, docs track worker (r21/p7-docs), I59 to I62
+- Context: Rulings I59 to I62 of the Round 21 SIGNOFF, from base 59904823: the remaining OpenSearch and Wazuh read claims (NP-DOCS-V1-2), the Path D version sentence (NP-DOCS-V2-1), a load proof for the C21 pin (NP-DOCS-V2-2) and README stage 5 (NP-DOCS-V2-3).
+- Did: Rewrote 20 sentences on 13 pages that said OpenSearch or the Wazuh indexer are read, polled or searched (DEPLOY, the architecture concept page, ENVIRONMENT, USAGE, TROUBLESHOOTING, the chat and Logs search pages, deployment, the API reference, known limitations, the sources index and pull pages). Widened the manifest guard from 2 pages to 97, with no-verb, diagram and cross-semicolon shapes. Added the Path D sentence to INSTALL with a guard. Rewrote README stage 5 to match route_decision and the config defaults, and fixed stage 10's chat engine sentence, each with a guard. Proved under a scratch one-processor load harness that the pinned Demo case reads C21 pass on the head, because the autouse fixture sets SLOW_CALL_S to 30 s, and that a copy with real deadlines warns. Recorded all of it in FIX AS-BUILT section 15. Commits 0658ecb2, 610da7c0, 7734b327, 326739dc.
+- Tests: Help Center docs guards 26 of 26; release version guards 128 of 128; docs and version files 245 passed; the 31 files that read a changed page 1,259 passed, 7 skipped. check_docs passed (103 pages); ruff clean; spine diff empty; dash check clean. Every new guard fails on the base pages and passes at head. Load proof: head 6 of 6 passed with C21 pass while the slowest call took 2.9 to 9.3 s; the copy with real deadlines failed 2 of 2 with C21 warn. The knowledge corpus is stale for 12 chunks from these pages, as expected before regeneration.
+- Status: done.
+- Next: The merge step regenerates the knowledge corpus. A ruling is wanted on the RUNBOOK es_connected row, which describes neither health field correctly, and on the OpenSearch and Wazuh manifest descriptions, which still describe a read and which the connector catalogue shows.
+
+### 2026-12-26 15:31Z, docs track verifier round 1 (r21/p7-docs), I59 to I62
+- Context: Adversarial verification of the docs track at 326739dc against base 59904823, for rulings I59 to I62: the OpenSearch and Wazuh read claims and their guard, the Path D version sentence, the C21 load proof and README stage 5.
+- Did:
+  - Read the whole diff and checked every new sentence against the connector manifests, the source test classifier, the PIT fallback, route_decision, the routing, budget and feed role defaults, and the health routes.
+  - Ran the head's guards over a scratch copy of the base pages. The read-claim scan flags the 20 old sentences, and the Path D and README guards each fail there and pass at head.
+  - Grepped the docs and root guides for remaining read claims.
+  - Repeated the C21 proof with two harnesses of my own: a garbage collection pause injector and SIGSTOP descheduling of 3 to 14 s.
+- Tests:
+  - Docs and version files: 271 passed. check_docs: 103 pages. Ruff clean, spine diff empty, dash check clean.
+  - The knowledge corpus is stale for 12 chunks, as expected before regeneration.
+  - C21 on the head passed 7 of 7 runs with the slowest call up to 14.1 s. The copy with real deadlines failed 5 of 5 runs, with only C21 reading warn.
+- Status: I60, I61 and I62 fixed. I59 partly: docs/INGESTION.md still lists OpenSearch and Wazuh as built pull connectors that are polled, and one known limitations heading still implies they match natively.
+- Next:
+  - Six minor items for a ruling or a small follow-up: the INGESTION.md residual and the heading; guard verbs (search, query, browse, and pull source lists); the page count (12, not 13); the TROUBLESHOOTING es_connected copy of the RUNBOOK item; SECURITY.md's diagram and the frozen compose comment; and INSTALL's "in 0.2.1" lines.
+  - The merge step regenerates the knowledge corpus.
+
+### 2026-12-26 15:49Z, src track verifier round 1 (rulings I56, I63, I64, I65), Make primary, tuner, settings and wizard revisions checked
+- Context: Adversarial verification of branch r21/p7-src (base 59904823, head 97c11186) against SIGNOFF rulings I56, I63, I64 and I65.
+- Did:
+  - Read the whole diff.
+  - Ran the new backend and Console tests at head. Put each base file back in place, saw every new case fail, then restored them.
+  - Checked the tuner and settings fixes with a scratch route test on base and head, without updated_at assertions:
+    - On the base, the stale saves answered 200 and wrote the old floor or name back.
+    - At head they answered 409.
+  - Drove the real Sources list and setup wizard on my own seeded Demo, with Demo Mode off and real pull and webhook sources:
+    - Switch save held: Make primary is disabled. Once offered again, it is built on the switch's revision, and both saves answer 200.
+    - Bulk save held: Make primary waits for it and is built on its answer.
+  - Checked PUT /api/settings through the API: a changed source gets a new revision and a stale page save is refused; an unchanged source keeps its revision.
+  - Measured the entry stamped myself: 310,493 B to 310,557 B (+64 B).
+- Tests:
+  - Backend: new file 4 passed; tuner and settings files 1,687 passed; docs readers 540 passed.
+  - Ruff clean; check_docs 103 pages.
+  - Console: tsc and eslint clean; new files 11 passed.
+  - Track suites: 438 of 439 and 436 of 439 under load, from Sources.save-window timeouts that also occur with the base sources, plus one TestPanel wait. Both files pass alone.
+  - bundle-first-paint 43 of 43. Spine and dash checks empty.
+- Status: I56, I63, I64 and I65 fixed. Three new minor problems:
+  - NP-SRC-P7-V1-1: Make primary on a row that a running bulk action has not reached yet leads to the bulk's own save being refused, with a toast that blames someone else.
+  - NP-SRC-P7-V1-2: the wizard's Add flow has no primary choice, so the I65 path is reachable only with an empty list. The AS-BUILT residual, two docs sentences and the new test describe a state a person cannot reach.
+  - NP-SRC-P7-V1-3: the wizard's Add flow no longer reads the source list when it opens, so its syslog port check uses the wizard's last list read.
+- Next:
+  - Rule on the three minor problems.
+  - Merge step: regenerate the knowledge corpus for sources/index, and add the ENTRY-LEDGER row for +64 B, which leaves no headroom.
+  - The Sources.save-window load timeout is the load envelope owner's.
+
+### 2026-12-26 15:52Z, docs track worker round 2 (r21/p7-docs), I59 and NP-DOCS-V3-1 to NP-DOCS-V3-6
+- Context: The docs verifier marked I59 partly fixed and found six minor problems: OpenSearch and Wazuh still listed as built or polled on INGESTION and pull.md, a guard fitted to the old sentences, miscounted pages, wrong es_connected descriptions, the SECURITY diagram, and INSTALL sentences naming 0.2.1.
+- Did: INGESTION, the pull sources page, the 0.2.1 limitation heading and the SECURITY diagram now say only Elasticsearch is read. The read-claim guard gained new verbs, list shapes, the source type ids, a neighbouring-sentence pass and the SECURITY and CONTRIBUTING pages (99 pages). The RUNBOOK health rows and the TROUBLESHOOTING note now say what es_connected and store_type report. INSTALL's four version-qualified read sentences carry no version, and the connector step dates its cards to 0.2.2. The version guard holds "this backend reads in X" to VERSION. FIX AS-BUILT section 15 corrects the count to 20 sentences on 12 pages and records the second round, with the frozen compose comment as a residual. Commits 624eccab, 1de1e712, 7b0d8346, 44d063ae.
+- Tests: Track files 1,340 passed, 7 skipped; docs and version files 254 passed; check_docs passed (103 pages); ruff clean; spine diff empty; dash check clean. Every new guard fails on the first round's pages and passes at head. The page scan reads 25 sentences on 14 pages at base, 5 on 4 at the first round's head, and none at head. The knowledge corpus is stale from these pages, as expected before regeneration.
+- Status: done.
+- Next: The merge step regenerates the knowledge corpus. Still open for a ruling: the SECURITY diagram's enrichment count (19, the registry holds 38) and the OpenSearch and Wazuh manifest descriptions. The frozen compose comment waits for the next base protocol.
+
+### 2026-12-26 16:29Z, docs track verifier round 2 (r21/p7-docs at 44d063ae), I59 to I62
+- Context: Second verification of track docs, base 59904823, after the worker's round 2 commits for NP-DOCS-V3-1 to NP-DOCS-V3-6.
+- Did: Read the full diff and the code behind each new sentence: the connector manifests, the source test classifier, the health and setup status routes, the release badge logic, route_decision and the budget events share. Grepped every root guide and docs page for remaining OpenSearch and Wazuh read claims. Ran the head guard over pages extracted at base, round 1 and head. Put old pages back in place one by one and restored them, and swapped older guard functions into the head module, to show each new test fails before. Repeated the C21 proof under a stall model, a one-CPU busy loop harness and a SIGSTOP duty cycle, against a copy marked real_source_test_deadlines.
+- Tests: Track test files 1,341 passed, 7 skipped; docs and version files 277 passed. The scan found 25 sentences on 14 pages at base, 5 on 4 at round 1, and none at head. Every new test fails on the old pages. C21 passes on the head under every harness; the marked copy warns under each one, and a 30.5 s stall still warns on the head. check_docs passed (103 pages), check_version consistent, ruff clean, spine diff empty, dash check clean. The knowledge corpus is stale from this track's pages, as expected before regeneration.
+- Status: done. I59, I60, I61 and I62 fixed. Three new minor problems: NP-DOCS-V4-1, TROUBLESHOOTING and USAGE still say store_type is the log-surface client, contradicting the corrected note; NP-DOCS-V4-2, the setup status sentence omits that with no Elasticsearch key the field always reads true; NP-DOCS-V4-3, the read-claim guard misses pulls, fetches and supported.
+- Next: A ruling on NP-DOCS-V4-1 to NP-DOCS-V4-3. The merge step regenerates the knowledge corpus.
+
+### 2026-12-26 17:04Z, src track worker round two (rulings I56 and I65, NP-SRC-P7-V1-1 to V1-3), bulk Make primary, wizard Add flow list, records
+- Context: the round one verifier found I56, I63, I64 and I65 fixed and confirmed three new problems: a bulk action refused a Make primary the viewer saved on a row it had not reached yet; the wizard's Add flow port check used the wizard's last list read; and the records described a wizard primary choice that does not exist.
+- Did:
+  - Sources list: each save is built on what the viewer's own saves left (the source returned and the sources demoted, keyed by the revision each replaced). A bulk action waits for the list's saves in flight before saving each row.
+  - Setup wizard: passes only its setter to the Add flow. The flow reads the source list itself again and patches demoted sources in with a functional update that leaves an unchanged list as it is.
+  - Records: the wizard sentence is dropped from USAGE and the Sources page. The I65 test comment says the real flow has no primary choice. The SRC AS-BUILT round two note records all of this, with the I64 survey completed by the automation page's two settings writes.
+- Tests:
+  - New Console cases fail with the previous files and pass at the head.
+  - Track Console suites: 39 files, 445 passed. tsc and eslint clean.
+  - Stamped entry chunk 310,547 B against 310,493 B on the base (+54 B). bundle-first-paint 43 of 43.
+  - Backend: 131 files, 3,991 passed and 10 skipped. Ruff clean. check_docs 103 pages. Knowledge check stale only for two Sources page chunks (the merge step regenerates them).
+  - Browser checks on a seeded Demo at the head and with the previous files.
+  - Spine and dash checks empty.
+- Status: done.
+- Next: the verifier for round two; the merge step regenerates the knowledge corpus and adds the entry ledger row.
+
+### 2026-12-26 17:42Z, src track verifier round two (rulings I56, I63, I64, I65), Make primary, tuner and settings revisions, wizard Add flow
+- Context: second adversarial verification of track src on r21/p7-src (base 59904823, head aab0dbee), after the round two fixes for NP-SRC-P7-V1-1 to V1-3.
+- Did:
+  - Read the whole diff.
+  - Ran every new Console and backend test at head, with the base files in place, and with 97c11186's files in place. Each new case fails for its intended reason and passes at head.
+  - Mutated five parts of the Sources list fix. Each mutation fails a case.
+  - Exercised the tuner's automatic pass, approved proposal and apply route in process, each followed by a stale source save.
+  - Drove the real Sources list and setup wizard on my own seeded Demo with Demo Mode off, with pull and webhook sources, at head and on the earlier files. Checked the I64 route answers with curl.
+  - Measured the stamped entry myself.
+  - Found one minor problem, NP-SRC-P7-V2-1, which predates this round. Make primary on one row does not wait for an in-flight save of the primary source it demotes. When that save reaches the server after the Make primary, it is refused with a notice that blames another change. Nothing is written over.
+- Tests:
+  - Console: the four new files pass 21 of 21 at head; 8 fail on the base and 6 on round one. Track suites: 39 files, 445 passed. tsc and eslint clean.
+  - Entry chunk 310,547 B against 310,493 B, so +54 B. bundle-first-paint 43 of 43.
+  - Backend: 128 files, 3,915 passed and 10 skipped. Ruff clean. check_docs 103 pages. The knowledge check is stale only for two Sources page chunks, which the merge step regenerates.
+  - Spine and dash checks empty.
+- Status: I56, I63, I64 and I65 fixed; one new minor problem for a ruling.
+- Next: rule on NP-SRC-P7-V2-1: Make primary waits for all of the list's saves in flight, or the case is recorded as a residual. The merge step regenerates the knowledge corpus and adds the entry ledger row (+54 B).
+
+### 2026-12-26 18:28Z, CI timing track 4 (r21/p7-btiming), I66 to I69
+- Context: SIGNOFF rulings I66 to I69 on the CI timing leftovers: the UDP self check, the realtime wait's cancellation, the product's short default limits under a pause, and a suite-wide heap freeze.
+- Did: I66: the UDP self check in engine/receiver_test.py looks for its datagram once more after its 1 s deadline (3e330b77). I67: the realtime bus waits with asyncio.timeout around the drain, so a cancellation that lands with a frame on the same pass always ends the stream on 3.11 and 3.12; frames, ids and heartbeats are unchanged (e12378eb). I68: I swept the product's waits under 10 s: 51 sites in 1,786 cases. The 22 functions a pause failed now take earlier_heap_frozen first, or a still clock for the Demo cooldown (47026ddc, 91051617). I69: conftest freezes the heap collection leaves after collection. Each file then releases the four KV store registries and the Demo hunt tasks it kept, and refreezes what earlier_heap_frozen froze (ce577bfa). The seeded runbook step times are compared as instants (993be398). The figures are in FIX AS-BUILT section 13 (6a65f2ae).
+- Tests: new cases fail before and pass after: I66 2 failed then 3 passed; I67 2 failed then 2 passed. Realtime and SSE: 1,097 passed in 33 files. Changed files: 408 passed. Full CI-order run on the head with the freeze: 19,041 passed, 42 skipped, 0 failed. Its longest collection fell from 3.52 s to 2.63 s, collections from 1,031 s to 684 s, and the run from 3,899 s to 3,599 s. Ruff fatal set clean. Dash check and spine diff empty.
+- Status: done. One Demo case-label test still fails under the plugin's strictest model (its own heap after the freeze). The jobs idle wait is not swept.
+- Next: a ruling on the product registry leak (the KV store _STORES values hold their keys) and on the read limiter holding the last app. The orchestrator merges r21/p7-btiming and regenerates the generated artefacts.
+
+### 2026-12-26 19:43Z, Verifier round 1 for CI timing track (r21/p7-btiming), I66 to I69
+- Context: adversarial verification of rulings I66 to I69 on r21/p7-btiming (7 commits from 59904823), with reproductions of my own on base and head.
+- Did: I wrote a UDP pause reproduction (a clock jump and a blocking first sleep), a standalone realtime reproduction for Python 3.11, 3.12 and 3.13, a collection-pause plugin of my own (a held heap, pauses at product waits and at chosen calls), a full-run collection probe, a two-file check of the refreeze wiring and a check of the KV store registries. I66: the misreport reproduces on base and not at head. I67: on 3.11 base the subscriber keeps streaming after a cancel that lands with a frame, and head ends it; 3.12 and 3.13 are unaffected; publish-many without the fixture hangs on base under pauses and passes at head. I68: 10 swept functions fail with the old signature and pass with the new; 11 files at head pass under 324 pauses. I69: full CI-order runs, no freeze against freeze: 0 failures in both, longest collection 4.61 s to 2.85 s, collection total 1,165 s to 703 s, run time 4,045 s to 3,597 s, setup collections 608 s to 283 s.
+- Tests: the reproductions above; all 14 changed files 408 passed; 45 realtime, SSE and receiver files 1,375 passed and 1 skipped; both full runs 0 failed; ruff fatal set clean; dash check and spine diff empty.
+- Status: verdicts I66, I67, I68 and I69 are fixed. Two minor new problems: NP-BTIMING-V1-1 (the refreeze at a file's end runs while the last test's fixtures are still held, leaving frozen garbage, and the records and docstrings say otherwise) and NP-BTIMING-V1-2 (the product's KV store registries never release a store; pre-existing, for a ruling).
+- Next: round 2 moves the pending refreeze to the next file's start or after the item, adds a committed two-file wiring test, and corrects FIX AS-BUILT 13.4 and the docstrings; a ruling is needed on the product registry leak.
+
+### 2026-12-26 20:48Z, Second round worker for the CI timing track (r21/p7-btiming), NP-BTIMING-V1-1 and V1-2
+- Context: the first round's verifier marked I66 to I69 as fixed and found two new problems: the refreeze at a file's end ran while the file's last test still held its fixture values (NP-BTIMING-V1-1), and the four product KV store registries keep every store they see (NP-BTIMING-V1-2).
+- Did: moved the refreeze from the teardown of the module fixture that releases a file's caches into a pytest_runtest_protocol wrapper in backend/tests/conftest.py. It runs after the last test of a file, once pytest has cleared that test's fixture values, or after the last test of the run. The cache release stays in teardown. Added a test that runs the wiring in a pytest run of its own over three files. Corrected AS-BUILT 13.4 and added 13.5 with the figures. Confirmed V1-2 again with a scratch script and left it for a ruling, since it is product code outside the track.
+- Tests: new wiring test failed before (inner run 1 failed, reading a True and c False) and passed after (6 passed). The frozen garbage probe read 26,592 and 26,315 objects after two real files before the fix, 0 and 0 after. The track's 60 test files: 2,001 passed. Two full CI-order runs, the previous head and the fix: 19,036 and 19,037 passed, 47 skipped each, none failed; 3,142 s and 3,145 s; longest collection 1.94 s and 1.84 s. Ruff fatal set clean; dash and spine checks empty.
+- Status: done. Commits 00b72cda and 25c6fe89 on r21/p7-btiming; not pushed.
+- Next: a ruling on the store registries (NP-BTIMING-V1-2), product code in backend/app/stores; then merge the track.
+
+### 2026-12-26 21:56Z, Adversarial verifier for the CI timing track (r21/p7-btiming), round 2
+- Context: verify I66 to I69 at 25c6fe89 against base 59904823 with my own pause plugin and collection probe, after the worker's second round (NP-BTIMING-V1-1, the refreeze timing).
+- Did:
+  - Reproduced the UDP self check misreport on the base with a collection pause right after the send; head passes.
+  - Reproduced the realtime cancellation loss on the base in three variants, bounded at 4 s; head ends at once. A replica confirms wait_for drops the cancellation on Python 3.11 only, and asyncio.timeout is correct on 3.11, 3.12 and 3.13.
+  - Ran publish_many without its fixture under my plugin: hangs on the base bus, passes on the head bus.
+  - Sampled 7 of the 22 swept functions: each fails on the base signature and passes at head. Swept 12 files at head under pauses: 216 passed.
+  - Measured the session freeze over the last third of the suite in CI order, off against on: no new failure, longest collection 2.00 s to 1.16 s, collections 349 s to 161 s, wall time 1,306 s to 1,113 s.
+  - Confirmed the refreeze wiring test fails with the first round's conftest, and my own probe found 26,249 frozen dead objects before and 0 after.
+- Tests: all 71 realtime, SSE, receiver and heap-freeze files passed (1,972); the other 11 track-changed files passed (364). Ruff fatal set clean; dash and spine checks empty; no webui change; worktree clean.
+- Status: I66, I67, I68 and I69 fixed. One new minor records problem (NP-BTIMING-V2-1): AS-BUILT 13.3 attributes the Health sampler case to the 1.5 to 2.5 s probe waits, but it fails at the 10 s route probe window (ROUTE_PROBE_TTL_S). NP-BTIMING-V1-2 (the product store registries) is still open for a ruling.
+- Next: correct the Health sampler row in AS-BUILT 13.3, rule on the store registries, then merge the track.
+
+### 2026-12-27 00:12Z, ctests track (r21/p7-ctests), I57 and I58: Console test order and waits
+- Context: Rulings I57 and I58 of the Round 21 sign-off (NP-POLISH-V2-1 and NP-POLISH-V2-2). Make the four named cases wait for what they read and sweep every Console case that presses Escape, presses outside a layer or reads state after an unrelated wait, alone and in shuffled order under a late layer model and a scheduler model. Settings.demoSelection's first wait waits for state, not a timer. Test files only, no product code.
+- Did: The four named cases wait with layerReady or for the read they check. Settings.demoSelection renders inside an async act. The sweep covered 733 cases alone under each model and the picked files shuffled over nine seeds. The whole suite then ran shuffled over nine seeds: without a model, under the scheduler model, and finally across all 1,088 files. Fixed with fail before and pass after: about forty cases in thirty-odd files. The faults were Escape or presses before a lazy layer was on top, reads before their data or effect landed, and order dependences (module state, leaked timers, hash events, mock call counts, a lazy component resolving once a file, a shared poller read, a remembered shell user). Three cases moved to files of their own. No assertion was loosened, no timeout raised, nothing was skipped. FIX AS-BUILT section 14 records the models, the run table, every fix, the cases left as load or as the model's own, and that the I52 sweep in section 11 ran in file order. 15 commits.
+- Tests: npm run test:strict three times in a row at the last code commit, each 1,088 files, 13,022 passed, 29 skipped, 0 bytes stderr. tsc clean; eslint 0 problems over the 46 changed test files; ruff fatal set clean; spine diff empty; no en or em dash in the diff or the commit messages.
+- Status: done. Some cases remain slow only under the scheduler model or load, as listed in section 14. The last shuffled whole run under the scheduler model still found two cases (fixed), so more seeds may find more.
+- Next: Merge r21/p7-ctests. Decide whether to look at three product edges seen while fixing tests: the title prefix composer before its first write, the double chips read on a cold Case Manager chat draw, and the AppShell Ctrl+K listener closing over paletteOpen.
+
+### 2026-12-27 02:29Z, ctests verifier (round 1), I57 and I58 verified with own models
+- Context: Adversarial verification of track r21/p7-ctests, rulings I57 and I58. Reviewed the full diff from the track base, built my own late layer model (a load hook on the dismissable layer) and my own scheduler model (React DOM's scheduler replaced, one late task per slice), and checked base against head.
+- Did: Reproduced the four named cases alone under both models: each failed at the base and passed at the head, 5 of 5. I58 failed at the base and passed at the head under a 14 loop load harness and under the scheduler model with long slices. The order fixes held over 6 own seeds per file without a model. Ran the whole suite shuffled at the head without a model, under the scheduler model and under the late layer model. Scanned statically for missed shapes and ran the candidates alone. Found missed cases: two RuleLink Escape cases (late layer model, alone), the overview.inventory fallback read (fails without a model with seed 72), and three read cases in AuditPage, Approvals.round14 and CaseManager (scheduler model, alone, from a 450-case sample of 1,852). Showed one-line waits fix each in a scratch copy. Section 14 says no assertion changed, where several were restated but none loosened.
+- Tests: npm run test:strict three times at the head, each 1,088 files, 13,022 passed, 29 skipped, 0 bytes stderr. tsc clean; eslint clean on 46 files; ruff fatal set clean; spine diff empty; no dashes in the diff or the commit messages; worktree left clean.
+- Status: I58 fixed. I57 partly: the named cases and the listed order fixes hold, but the sweep missed at least six cases of the ruled shape (NP-CTESTS-V1-1 to V1-3), and the records overstate one point (NP-CTESTS-V1-4).
+- Next: Fix NP-CTESTS-V1-1 to V1-3 in the same way (layerReady, or a find for the state read). Run the remaining read-shape cases alone under a scheduler model. Correct the section 14 wording. Then merge r21/p7-ctests.
+
+### 2026-12-27 05:18Z, ctests track round two (r21/p7-ctests), I57 missed cases and a full alone sweep
+- Context: The first round's verifier marked I57 partly fixed. It found two RuleLink Escape cases and an overview.inventory read the sweep had missed, plus three reads from its sample of read cases (NP-CTESTS-V1-1 to V1-3). It also found section 14's "No assertion changed" untrue (NP-CTESTS-V1-4). I58 was fixed. This round finished work an interrupted attempt had started.
+- Did: Each of the six missed cases now waits for what it reads, or with layerReady before Escape. A wider static pass picked 3,524 read and Escape shaped cases in 500 files, and every one ran alone under the scheduler model and under the late layer model. That found two more cases, both fixed: dashboards-library at 24 dashboards (a read) and the round14-drill.render case that only opens and closes the rule sheet (an Escape). FIX AS-BUILT section 14 now names the restated assertions (none loosened), says the first pass was incomplete, and has a Round two part with the fail before and pass after evidence. Test files and the AS-BUILT only; no product code changed.
+- Tests: Every fixed case failed at base and passed at head under its model. Whole suite shuffled: no model seed 8191, 13,022 of 13,022 passed; scheduler model seed 9283, 13,022 of 13,022 passed; late layer model seed 1357, one failing case and one file that did not load, both the model's known artefacts. The seven changed files, shuffled over twelve seeds across the three settings, passed every run. npm run test:strict three times: 1,088 files, 13,022 passed, 29 skipped, 0 bytes stderr each. tsc clean, eslint clean on 49 files, ruff fatal set clean, spine diff empty, no dashes.
+- Status: done. NP-CTESTS-V1-1 to V1-4 are addressed; I58 is unchanged.
+- Next: The merge step takes r21/p7-ctests; nothing needs regenerating. A static pass cannot see reads inside helpers in other files, so whole-suite shuffled runs stay the net for those.
+
+### 2026-12-27 07:07Z, ctests verifier round two (r21/p7-ctests), I57 and I58 verdicts with own models
+- Context: Adversarial verification of round two of the ctests track (rulings I57 and I58, NP-CTESTS-V1-1 to V1-4) at 1bec1fd4 against base 59904823, with late layer and scheduler models of my own built outside the repository.
+- Did: Reviewed the full diff: 49 Console test files and FIX AS-BUILT section 14, with no product change, no loosened assertion and no skip, retry, sleep or raised bound. I built L, a Node load hook that holds a Radix layer drawn outside act for 300 ms, and S, a scheduler hook that runs one task per slice with each slice 2 to 6 ms late. Every named and round-two case ran alone, base against head. A scan of my own selected 358 Escape and layer cases (each run alone under L) and 292 cases with a read in the second statement after a wait (each run alone under S). The swept files ran shuffled, base and head, with six seeds of my own; the whole suite ran shuffled under each model. I58 was checked under a slowed scheduler and under busy loops.
+- Tests: Named cases: base failed 3 of 3 and head passed 3 of 3, for all twelve. I58: base failed 3 of 3 at 100 to 200 ms slices, head passed 3 of 3. Scan sets at head: 358 of 358 and 292 of 292 passed. Swept files shuffled: head 996 of 996 in all six runs, base failed 3 to 19 cases a run. Whole suite shuffled under S and under L: 13,022 passed, 29 skipped, 0 failed each. npm run test:strict three times: 1,088 files, 13,022 passed, 29 skipped, 0 bytes of stderr each. tsc clean, eslint clean on 49 files, ruff fatal set clean, spine diff empty, no dashes.
+- Status: done. I57 fixed, I58 fixed. One minor records wording problem (NP-CTESTS-V2-1): section 14 says "the three files this section adds" where the section adds four.
+- Next: The integrator copies the verdicts and fixes the one AS-BUILT sentence when merging r21/p7-ctests. Nothing needs regenerating.
+
+### 2026-12-27 08:51Z, integrator (rulings I56 to I69), merge of the src, btiming, ctests and docs tracks with gates, lanes and INT section 19
+- Context: Merge the four I56 to I69 tracks into claude/round21 from 59904823, then origin/Testing. Regenerate, run the full gates and the INT section 9 backend lanes on the merged head, and write INT.md section 19 and the entry ledger row. The remote claude/round21 branch is gone because pull request 166 was squash merged into Testing as e8adb96e.
+- Did:
+  - Merged r21/p7-src, r21/p7-btiming, r21/p7-ctests and r21/p7-docs with no-ff, then origin/Testing, whose tree equals 79852774.
+  - Conflicts: FIX/AS-BUILT.md at the ctests and docs merges, with sections 13, 14 and 15 kept in number order. The Testing merge had 26 conflicts; each kept this branch's side, which holds both intents, and the tree did not change.
+  - Regenerated the knowledge corpus (1,610 chunks). The Console map, generated types, release notes, key guides and hunt use cases needed no change.
+  - No merge seam showed, so there is no fix commit.
+  - An interruption stopped the second strict run. On resuming I rechecked the merges with git merge-tree, reran the checks and ran the three strict runs again from the start.
+  - Wrote INT.md section 19 with the verifiers' record (it arrived cut short in the docs first verdict and in the ctests worker's first round Journal entry, and the section says where) and the ENTRY-LEDGER row.
+- Tests:
+  - Backend full suite: 19,093 collected, 19,051 passed, 42 skipped, 0 failed. Once more in CI order: 19,051 passed, 42 skipped, 0 failed.
+  - Ruff fatal set clean, including with the CI pin.
+  - Stamped build clean. Entry chunk 310,547 B, +54 B, from the src track's wizard wiring. bundle-first-paint 43 of 43.
+  - Strict runs, three in a row: each 1,090 files, 13,058 passed, 1 skipped, no stderr.
+  - lint, gates, check:types, docs:check, check_version, check_docs (103 pages), check_ci_contract and every check generator pass.
+  - Backend lanes on a fresh scratch PostgreSQL and Redis: boot and acceptance passed apart from the two known pgvector assertions; verdict stability 7; rollback lane 64 unit tests and both scenarios; Hunt evaluation gate 159; CI contract 84 tests and bash -n; wheel build and import; SQLite smoke.
+  - Dash and spine checks empty.
+- Status: done; nothing pushed.
+- Next:
+  - I70 records from section 19.
+  - Rulings on NP-SRC-P7-V2-1, NP-BTIMING-V1-2 and the 54 entry bytes.
+  - NP-CTESTS-V2-1 and NP-BTIMING-V2-1 in FIX/AS-BUILT.
+  - The docs track's final verdict, which did not reach this step.
+  - A new pull request into Testing for the commits since 79852774.
+
+### 2026-12-27 09:14Z, records writer (ruling I70), I56 to I69 recorded, the docs track's final verdict placed, pull request 166 recorded as merged
+- Context: Ruling I70 on claude/round21 after the merge step's head db4c0b56: record I56 to I69 in INT.md, the CHANGELOG, known limitations, the 0.2.2 page, ROADMAP section M, AGENTS, HANDOFF, the round README and the Journal, with INT section 19's figures. Records only, no code change.
+- Did:
+  - INT.md: section 18.10 reads Settled for each item I56 to I65 decided, with the CI timing leftovers settled by I66 to I69. Section 19.2 gains the docs track's final verifier from its Journal entry, which reached this step though its verdict record did not: I59 to I62 fixed, with NP-DOCS-V4-1 to V4-3 new. I checked all three on db4c0b56 and each holds. Section 19.3 completes the ctests worker's Next line. Section 19.10 marks its records items done. A new section 19.11 records these records.
+  - FIX AS-BUILT: the section 14 file count (NP-CTESTS-V2-1) and the section 13.3 Health sampler cause, the 10 s route probe window (NP-BTIMING-V2-1).
+  - CHANGELOG: I56 and I63 to I65 in the source saves bullet, a new bullet for I66 and I67, and the compatibility list for the tuner and settings revisions.
+  - 0.2.2 page: the source saves and Sources API lines, and the evidence on 48744195. Pending now says CI passed on pull request 166's last head 79852774, that it was merged into Testing as e8adb96e, whose push run passed (both read from the GitHub API), and that the commits since 79852774 need a new pull request.
+  - ROADMAP section M: three lines ticked, and new lines for what I56 to I69 and the CI timing work left.
+  - AGENTS, HANDOFF and the round README: figures, status and index rows.
+  - Known limitations: no change. No Version 0.2.2 entry was made untrue, and no ruling made a new one.
+  - The ENTRY-LEDGER row says the 54 B question is open for a ruling.
+  - The seventeen entries of this workflow are placed above in timestamp order. The docs worker's 15:09Z entry is kept as written: where it says 20 sentences on 13 pages, the count is 12 pages (NP-DOCS-V3-3, FIX AS-BUILT section 15).
+  - Knowledge corpus regenerated in its own commit: six chunks of the 0.2.2 page, still 1,610 chunks.
+- Tests:
+  - check_docs 103 pages; check_version consistent with and without the testing channel; build_release_notes --check current (4 releases); build_app_knowledge --check current (1,610 chunks).
+  - The backend record and docs tests, 33 files: 1,021 passed and 7 skipped. Ruff fatal set clean.
+  - Dash check over the diff and the commit messages empty. No local path, address or email address in the diff. Spine diff against dfbcd6bf empty.
+- Status: done; nothing pushed. Rules stays the only method that can be chosen, and no record says otherwise.
+- Next:
+  - Rulings on NP-SRC-P7-V2-1, NP-BTIMING-V1-2, the 54 entry bytes and NP-DOCS-V4-1 to V4-3.
+  - A new pull request into Testing for the commits since 79852774, which is the orchestrator's or the maintainer's to open.
