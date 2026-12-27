@@ -235,11 +235,11 @@ joins the cases mapping extension on Elasticsearch.
   answers `422`, never `500`.
 
 - **The source page's saves** (Round 21, integration rulings I19, I20, I30, I31, I34, I41, I47 to
-  I50, I56, I63 to I65, I72, I79, I80, I89, I94; Round 19 behaviour). Straight after a save the page
-  reads the source the save returned, so **Unsaved changes**, the leave guard and the next save read
-  it too, and the Sources list shows the saved source before its reload lands. A Configuration save
-  sends the revision its draft started from, so a change someone else saved meanwhile is refused
-  with the existing alert instead of being overwritten; **Turn on**, **Turn off** and **Make
+  I50, I56, I63 to I65, I72, I79, I80, I89, I94, I97; Round 19 behaviour). Straight after a save the
+  page reads the source the save returned, so **Unsaved changes**, the leave guard and the next save
+  read it too, and the Sources list shows the saved source before its reload lands. A Configuration
+  save sends the revision its draft started from, so a change someone else saved meanwhile is
+  refused with the existing alert instead of being overwritten; **Turn on**, **Turn off** and **Make
   primary** send the revision the page reads, carry their change into an edited draft, and a refusal
   saves nothing, says so and reloads. The Sources list's **Enabled** switches, **Make primary** from
   a row and the bulk **Turn on** and **Turn off**, and the setup wizard's **Make primary**, send the
@@ -275,22 +275,22 @@ joins the cases mapping extension on Elasticsearch.
   it is confirmed until its save lands, so neither is sent on the list's reading from before. The
   setup wizard's Data sources step runs one **Make primary** at a time while the wizard stays open,
   also when the viewer leaves the step and comes back: while one saves, every row's **Make primary**
-  is off, as every row's **Edit** already was, and the saving row's **Remove** keeps waiting until
-  it settles, so a second click no longer sends a save on the revision the first is replacing and no
-  longer gets the notice that blames someone else. **Make primary** is no longer offered on the
-  Sources list, on a source's page or in the setup wizard for a push receiver stored with ingest
-  mode pull whose connector lists its ingest modes (every built-in one does), which the server never
-  makes primary; a plugin receiver whose manifest lists none still is, and choosing it shows the
-  notice that only a pull source can be the primary source. An applied threshold tuning change to a
-  feed's severity floor, and its rollback, give the source a new revision, so a list or page save
-  built on the reading from before is refused and no longer writes the old floor back. `PUT
-  /api/settings` gives a new revision to each source whose content it changes and keeps the stored
-  one of each source it leaves unchanged, so a later save built on the reading from before a
-  settings change is refused too. The setup wizard's Add a source flow also takes the replaced
-  sources from its save's answer, a safeguard, since it makes a new source primary only when no
-  source is listed. The saved toast names the source by its saved name, and toasts and the tour
-  offer no longer cover the save bar. A parse preview by source id whose draft changes the type
-  reads the draft's type.
+  is off, as every row's **Edit** already was, the saving row's **Remove** keeps waiting until it
+  settles, and so do the wizard's **Close**, **Apply changes** and **Launch Agentic SOC**, so a
+  second click no longer sends a save on the revision the first is replacing and no longer gets the
+  notice that blames someone else. **Make primary** is no longer offered on the Sources list, on a
+  source's page or in the setup wizard for a push receiver stored with ingest mode pull whose
+  connector lists its ingest modes (every built-in one does), which the server never makes primary;
+  a plugin receiver whose manifest lists none still is, and choosing it shows the notice that only a
+  pull source can be the primary source. An applied threshold tuning change to a feed's severity
+  floor, and its rollback, give the source a new revision, so a list or page save built on the
+  reading from before is refused and no longer writes the old floor back. `PUT /api/settings` gives
+  a new revision to each source whose content it changes and keeps the stored one of each source it
+  leaves unchanged, so a later save built on the reading from before a settings change is refused
+  too. The setup wizard's Add a source flow also takes the replaced sources from its save's answer,
+  a safeguard, since it makes a new source primary only when no source is listed. The saved toast
+  names the source by its saved name, and toasts and the tour offer no longer cover the save bar. A
+  parse preview by source id whose draft changes the type reads the draft's type.
 
 - **Receiver self check and live updates** (Round 21, integration rulings I66 and I67). Test
   connection's self check of a UDP syslog receiver (R4) looks for its own test message once more
@@ -321,8 +321,8 @@ joins the cases mapping extension on Elasticsearch.
   source reaches its running receiver without a restart; the Test panel's bar no longer covers a
   focused row, and **Re-run this check** keeps focus.
 
-- **Documentation and messages** (Round 21, integration rulings I54, I83, I90, I95). Freshness (C8)
-  names **Future-dated events** as a check. Two key guides open on one page name their picture
+- **Documentation and messages** (Round 21, integration rulings I54, I83, I90, I95, I98). Freshness
+  (C8) names **Future-dated events** as a check. Two key guides open on one page name their picture
   regions after their own guides. The Help Center says, for each feed, that the Future-dated events
   check counts the same events as the source page's held-back count, and that on a data stream two
   feeds read the page's total can be higher than the check's; the compatibility page says three pull
@@ -331,9 +331,11 @@ joins the cases mapping extension on Elasticsearch.
   install guide and the README name 0.2.2 where they mean this source, with Path D's Console excerpt
   matching the Compose file. The Help Center's enrichment page lists the 38 providers the registry
   holds by name, with the six keyless ones on by default and the four keyless ones off until they
-  are turned on, and the deployment guide's enrichment bullet gives the same count and names the
-  same keyless providers; the environment guide's Round 3 enrichment row says that round added 17 of
-  the 38 and names the three keyless ones it added.
+  are turned on, and the deployment guide's enrichment bullet gives the same count, names the same
+  keyless providers, points to the Help Center's key guides only for the two keys they cover
+  (abuse.ch and GreyNoise) and to each provider's sheet in Settings → Integrations → Enrichment for
+  the steps to get its key; the environment guide's Round 3 enrichment row says that round added 17
+  of the 38 and names the three keyless ones it added.
 
 ### Removed
 
