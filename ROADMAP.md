@@ -1008,7 +1008,7 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   source a fresh `updated_at`; `PUT /api/settings` gives a fresh `updated_at` to each source whose
   content it changes and keeps an unchanged source's stored one; and the wizard's Add flow takes
   `demoted`, defensively (`INT.md` section 19, `SRC/AS-BUILT.md` "I56 and I63 to I65").
-- ☐ **Source revisions left after I56 to I65, for a ruling** (`INT.md` section 19.10,
+- ☑ **Source revisions left after I56 to I65, for a ruling** (`INT.md` section 19.10,
   `SRC/AS-BUILT.md`): Make primary on one row waits only for that row's own save, not for a save
   of the primary source it demotes, so when that earlier save reaches the server after the Make
   primary it is refused with a notice that blames another change, with nothing overwritten
@@ -1017,7 +1017,27 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   in flight is refused, never written over; the record of the viewer's own saves lives only while
   the list is open; and in the wizard a list read that started before the Add flow's save and lands
   after it puts a demoted row back at its old revision, so an Edit opened then is refused, never
-  written over (not reachable through the real Add flow).
+  written over (not reachable through the real Add flow). DONE for NP-SRC-P7-V2-1 under SIGNOFF
+  I72: Make primary waits for the row's own save and for every save in flight that leaves a source
+  primary (the primary source's switch or bulk save, or another Make primary), not for an
+  unrelated row's save, which can neither refuse Make primary nor be refused by it, and a bulk
+  action waits right before each save and looks again (NP-SRC-P8-W2-1, NP-SRC-P8-V1-1; `INT.md`
+  section 20, `SRC/AS-BUILT.md` "I72"). The other three items of this line stay open in the line
+  below.
+- ☐ **Source saves left after I72, for a ruling or an owner** (`INT.md` section 20.13,
+  `SRC/AS-BUILT.md` "I72"): the list keeps one busy flag for every row, so a row action's
+  `finally` turns back on the switch and Make primary item of another row still saving; in the I72
+  switch case that window opens every time, and a switch turned in it sends a save on the old
+  revision, so one of the viewer's two saves is refused with the notice that blames someone else
+  (NP-SRC-P8-V2-1, minor, predates I72; a busy flag per row, with a Console case); the primary
+  source's Enabled switch turned while a Make primary on another row is in flight is built on the
+  list's reading and refused, never written over, if it lands after (the switch does not wait);
+  `canBePrimary` offers Make primary on a receiver a client outside the Console stored with ingest
+  mode pull, which the server refuses ("Only a pull source can be the primary source."), and
+  narrowing it means editing `sources-primary.ts`; and, from the line above, the Enabled switch
+  confirmed while a bulk action's save of that row is in flight, the record of the viewer's own
+  saves living only while the list is open, and the wizard's list read that lands after the Add
+  flow's save.
 
 Interface and tours (UIL, UIG1, UIG2, TOUR):
 
@@ -1107,7 +1127,7 @@ Quality lanes and open test items:
   `Tuning.render`, and the late layer model's `Wizard.round14` and `chart-resize.round14`
   artefacts) and the `Sources.save-window` case that timed out under loads of 11 to 25 and passes
   alone sit with the load envelope above.
-- ☐ **Product leaks found by the CI timing work, for a ruling** (`FIX/AS-BUILT.md` sections 13.4
+- ☑ **Product leaks found by the CI timing work, for a ruling** (`FIX/AS-BUILT.md` sections 13.4
   and 13.5, `INT.md` section 19.10): the four KV store registries (`chat_feedback`,
   `chat_starters`, `hunts` and `source_tests`) hold every store they are given for the life of the
   process, each Demo stack's among them, because each value holds its key (NP-BTIMING-V1-2; hold
@@ -1116,7 +1136,17 @@ Quality lanes and open test items:
   and `demo_hunts` keeps the Demo its reports were computed on until another Demo computes its own.
   The suite releases the registries and the Demo hunt tasks at each file's end, so its heap no
   longer grows with them; the heap growth by 7,500 tests and the setup collection cost are traced
-  and measured in section 13.4.
+  and measured in section 13.4. DONE for NP-BTIMING-V1-2 under SIGNOFF I73: each registry is keyed
+  by the KV's id and holds the KV and its store only weakly, the KV holds its store, and a
+  `weakref.finalize` removes only its own entry, so a dropped KV, the Demo's after Demo Mode is
+  turned off or reset among them, is collected, with four tests per registry (`FIX/AS-BUILT.md`
+  section 16, `INT.md` section 20). The other two holders stay open in the line below.
+- ☐ **Holders left after I73** (`FIX/AS-BUILT.md` section 16, `INT.md` section 20.13):
+  `source_read_limiter.LIMITER` holds the last app state that configured it until another one
+  does, one at a time; `demo_hunts` keeps the Demo its reports were computed on until another Demo
+  computes its own; a Demo task still running when Demo Mode is turned off holds the Demo's store
+  for a moment (gone within 3 s in every try); and an existing thread race can build a few extra
+  stores under contention, on the base and the head alike, with `*_store_for` still synchronous.
 - ☐ **CI timing left after I66 to I69** (`FIX/AS-BUILT.md` section 13.3):
   `test_round19_rag_case_labels.py::test_demo_mode_reads_the_demo_case_store` turns the Demo on
   inside the test, after the freeze, so under the pause plugin's strictest model, three forced
@@ -1142,7 +1172,7 @@ Quality lanes and open test items:
   keep the excerpt's `TLSOC_VERSION` defaults equal to the backend's in the checkout's Compose file;
   README stage 5 says what event routing does by default; the health pages say what `es_connected`
   and `store_type` report (NP-DOCS-V3-4; `FIX/AS-BUILT.md` section 15, `INT.md` section 19).
-- ☐ **Documentation left after I59 to I62, for a ruling** (`INT.md` sections 19.2 and 19.10):
+- ☑ **Documentation left after I59 to I62, for a ruling** (`INT.md` sections 19.2 and 19.10):
   `docs/TROUBLESHOOTING.md` (its PostgreSQL section) and `docs/USAGE.md` still say `store_type` is
   the log-surface client, against the corrected note (NP-DOCS-V4-1); the `GET /api/setup/status`
   sentence leaves out that with no Elasticsearch key its `es_connected` always reads true
@@ -1151,7 +1181,30 @@ Quality lanes and open test items:
   read by this backend yet" (code); `SECURITY.md`'s diagram says 19 enrichment providers where the
   registry holds 38; and the comment in `deploy/docker-compose.agnostic.yml` that lists OpenSearch
   and Wazuh among the pull sources waits for the next updater base protocol, which unfreezes that
-  file's bytes.
+  file's bytes. DONE under SIGNOFF I74 to I77: the health pages say `store_type` names the state
+  store and that setup status's `es_connected` reads true from the in-memory stand-in with no key,
+  pointing to `es_connection_role`, `es_required_for_state` and Test connection; the read-claim
+  guard reads pull, fetch and supported as read claims; the OpenSearch and Wazuh descriptions say
+  what their `read_support` says; and `SECURITY.md` counts 38 providers, held by the I54 registry
+  guard (`FIX/AS-BUILT.md` section 17, `INT.md` section 20). The frozen Compose comment is a known
+  limitation under I77 and stays open in the line below.
+- ☐ **Documentation left after I74 to I77, for a ruling or an owner** (`INT.md` section 20.13,
+  `FIX/AS-BUILT.md` section 17): the RUNBOOK's State store unreachable row says nothing falls back,
+  while a client that cannot be built (for example a CA certificate path that does not exist) does
+  run on the in-memory store with `status` ok and `store_type` `InMemoryESClient` (NP-DOCS-V6-1);
+  the read-claim guard's broad denials clear a real claim whose sentence holds a denial about
+  something other than a source, and it flags natural denials of the verbs it reads, so the final
+  verifier read I76 as partly done (NP-DOCS-V6-2 and NP-DOCS-V6-3; no scanned page is affected
+  today, and the guard reads sentences, not a grammar); counts of 19 enrichment providers remain in
+  `docs/TROUBLESHOOTING.md`, `COMPATIBILITY.md` and `docs/intelligence/enrichment.md` while the
+  registry holds 38 (NP-DOCS-V6-4; the last two need a ruling); `COMPATIBILITY.md`'s state backend
+  table and the comment on `Secrets.es_store_enabled` in `config.py` still claim the in-memory
+  fallback when a cluster cannot be reached; `SECURITY.md`'s diagram keeps the third box's border
+  rows, the row below them and the frame's bottom line one character short of the rows around them;
+  `docs/USAGE.md` section 32 counts 39 feature routers where the wheel discovers 57; the OpenSearch
+  and Wazuh detail views repeat the card's first sentence; and the comment in
+  `deploy/docker-compose.agnostic.yml` that lists OpenSearch and Wazuh among the pull sources waits
+  for the next updater base protocol, as the abuse.ch one does.
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
