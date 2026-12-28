@@ -9193,8 +9193,8 @@ run locally, the I92 records, what is left and the review of those records (sect
 the I96 records, section 22.10 the review of those records, section 22.11 rulings I97 to I99, on
 what the I94 to I96 checks found, and the I99 records, section 22.12 the review of those records,
 section 22.13 rulings I100 and I101, on what the I97 to I99 checks found, and the I101 records,
-section 22.14 the review of those records, and section 22.15 rulings I102 and I103, on what the I100
-and I101 checks found, and the I103 records.
+section 22.14 the review of those records, section 22.15 rulings I102 and I103, on what the I100
+and I101 checks found, and the I103 records, and section 22.16 the review of those records.
 
 ### 22.1 What I87 to I93 decided
 
@@ -11011,7 +11011,7 @@ adversarial verifiers checked the head `386ffa87` read only, one for the source 
 for the documentation side (the public pages and records I102 touched). I103 sends the records here.
 This subsection records the rulings, the commits, the verifiers' verdicts, new problems and checks,
 what this settles, the entry chunk, what ran here, the I103 records and what is left. It ran from
-23:13 UTC on 2026-12-27 into 2026-12-28.
+23:13 UTC on 2026-12-27 into 2026-12-28. Section 22.16 records the review of the I103 records.
 
 **What I102 and I103 decided.**
 
@@ -11395,3 +11395,64 @@ and both trailer lines after a blank line, and the spine diff against `dfbcd6bf`
 
 Rules stays the only method that can be chosen until the G1 question is answered, and no record says
 otherwise.
+
+### 22.16 The I103 records review
+
+A records verifier read the I103 records on `a6b5f98a` (the twelve records commits `606b54aa` to
+`a6b5f98a` on top of `386ffa87`, each with one parent), read only, against `Wizard.tsx`, the tests,
+the two I102 verifiers' reports and the GitHub API. It found the CHANGELOG and the 0.2.2 page's
+wizard clause, the evidence and Pending ranges, the ENTRY-LEDGER I102 row, ROADMAP section M,
+section 22.15 and the settled marks in sections 21.12 and 22, AGENTS, HANDOFF and the round README
+in line with the code: I102 passes `transitionBusy` to the Data sources step and guards
+`setPrimary`, `finish` never checks `sourceEditorOpen`, and Try again's `retryDisabled` is
+`leaveBusy`. It found both verifiers' Journal entries verbatim and in order and both blockquotes of
+section 22.15 faithful; NP-SRC-P13-V1-1 and NP-DOCS-V12-1 marked settled only where both verifiers
+confirmed I102; every roadmap problem of the I102 checks with its ROADMAP section M line; and no
+record that says a page reload or an ended session keeps the flag, or that a method other than Rules
+can be chosen. On the head it ran `npm run test:strict` with no build (1,091 files, 13,055 passed
+and 29 skipped), built the Console stamped (3,908 modules, 286 chunks, four preloads, entry chunk
+310,722 B, first-paint 43 of 43) and ran it again with the build in place (13,082 passed and 1
+skipped), both runs with nothing on stderr; the 34 record and docs test files gave 1,029 passed and
+7 skipped; `check_docs` (103 pages), the knowledge check (1,616 chunks), `check_version` and the
+release notes check pass; the ruff fatal set and the dash, spine, identity and trailer checks are
+clean. The list items are equal before and after in the CHANGELOG (842) and on the 0.2.2 page (44,
+also in the Help Center page it built), and the ROADMAP's checkbox lines go from 279 to 283 by its
+four new lines. Its verdict: the I103 records are accurate. It found no new problem, so nothing is
+classed fix or roadmap under I93, and it committed nothing. This step checked what it could against
+the sources before changing anything (the guards at those names in `Wizard.tsx`, the twelve commits
+and their single parents, the order of the Journal entries, the list counts and the GitHub API
+reads below), found them as the verifier reports, and changed no record but this subsection, the
+pointers to it in the opening paragraphs of section 22 and section 22.15, and the Journal; with no
+roadmap problem reported, ROADMAP section M gains no line.
+
+**Found by this step.** Nothing new. The commits of this review come after `386ffa87` and are not
+named on the 0.2.2 page, whose Pending bullet calls the later commits "the I103 records after
+`386ffa87`"; the NP-REC-I92-3 line of ROADMAP section M already stays open, in that shape, for the
+commits of any review of those records (section 22.15), so this is not a new problem and the line is
+unchanged.
+
+**Read from the GitHub API, read only.** Pull request 167 is open and not merged, from
+`claude/round21` into `Testing`, with `75c290fe` as its head; of that commit's 25 check runs, 23
+succeeded and 2 were skipped, and `CI passed` completed with success at 17:49 UTC on 2026-12-27.
+`v0.2.0` is the only `v0.2` tag, so no `v0.2.1` tag exists. This step pushes nothing.
+
+**Regeneration and checks.** None of the files this step changed is in the Help Center: `Journal.md`
+sits outside `docs/`, and `mkdocs.yml` leaves `research/` out with `exclude_docs`, so the knowledge
+corpus was not regenerated and the knowledge check reads current. Checks on this step's tree: the 34
+record and docs test files gave 1,029 passed and 7 skipped; `check_docs` (103 pages),
+`build_app_knowledge --check` (current, 1,616 chunks, the five breadcrumb warnings), `check_version`
+(with and without the testing channel; app 0.2.2, docs 0.2) and `build_release_notes --check` (4
+releases, newest update `0.2.2.2026-12-r21`) pass; the ruff fatal set is clean. The dash check over
+the diff from `a6b5f98a` and over this step's commit message prints nothing, a search of the diff
+for local paths, addresses, email addresses and model identifiers finds none, the commit of this
+step carries the Claude identity and both trailer lines after a blank line, and the spine diff
+against `dfbcd6bf` is empty. The ROADMAP's checkbox lines (`- ☐` or `- ☑` at the start of a
+line) stay 283, and this subsection adds no list item to `INT.md` (632 by the pattern of section
+22.15). The records verifier's Journal entry (00:39Z) is in `Journal.md` as given, followed by this
+step's own entry.
+
+**What is left.** Section 22.15's items stand: nothing classed fix under I93 for the orchestrator;
+the ROADMAP section M lines it lists, unchanged; the two open questions (the G1 question and whether
+the 0.2.1 records are re-dated); and the push of the commits after `75c290fe` to pull request 167,
+which this step does not do. Rules stays the only method that can be chosen until the G1 question is
+answered.
