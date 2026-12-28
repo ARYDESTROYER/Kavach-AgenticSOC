@@ -1713,6 +1713,17 @@ Quality lanes and open test items:
   `docs/releases/known-limitations.md`, none of them changed after `954feac6`, so `954feac6` prints
   the same five), as the same subsection's own checks say. On the next pass of section 22.11: say
   that the check prints five, or quote the two as the verifier's own count.
+- ☐ **The record and docs set in the orchestrator's Journal entry of 23:15Z on 2026-12-27**
+  (`INT.md` section 22.15; NP-DOCS-V13-1, nit, the I102 documentation verifier's id, a ROADMAP line
+  under SIGNOFF I93, since it is a self-check figure in an append-only record, false about a test
+  run and not about the product or a public page, and it touches no security): the entry
+  (`386ffa87`) gives "The record and docs backend set (38 files) gives 1,212 passed and 7 skipped",
+  but the 38 files that match the set's name pattern collect 952 tests; the 1,212 passed and 7
+  skipped come from those 38 and the four files named beside them (`test_app_knowledge.py`,
+  `test_shipped_content_portable.py`, `test_round21_int_seams.py` and
+  `test_round21_primary_manifest_rule.py`), 42 files and 1,219 tests, as the subsections of `INT.md`
+  section 22 give the set. The Journal is append-only, so the entry stays as written; later records
+  name the set by its files, as `INT.md` section 22.15 does.
 - ☐ **The rewrap of the Round 21 status bullet in `docs/HANDOFF.md`** (`INT.md` section 22.12;
   NP-REC-I99-3, nit, a ROADMAP line under SIGNOFF I93, since it is wording and layout in an
   onboarding record the Help Center leaves out with `exclude_docs`, its rendering is unchanged and
@@ -1727,17 +1738,6 @@ Quality lanes and open test items:
   to, so the lines starting "is on every step" and "else, and" are gone and the new text is
   indented; the other four lines and the run-on clause are as they were, so the line stays open for
   them.
-- ☐ **The record and docs set in the orchestrator's Journal entry of 23:15Z on 2026-12-27**
-  (`INT.md` section 22.15; NP-DOCS-V13-1, nit, the I102 documentation verifier's id, a ROADMAP line
-  under SIGNOFF I93, since it is a self-check figure in an append-only record, false about a test
-  run and not about the product or a public page, and it touches no security): the entry
-  (`386ffa87`) gives "The record and docs backend set (38 files) gives 1,212 passed and 7 skipped",
-  but the 38 files that match the set's name pattern collect 952 tests; the 1,212 passed and 7
-  skipped come from those 38 and the four files named beside them (`test_app_knowledge.py`,
-  `test_shipped_content_portable.py`, `test_round21_int_seams.py` and
-  `test_round21_primary_manifest_rule.py`), 42 files and 1,219 tests, as the subsections of `INT.md`
-  section 22 give the set. The Journal is append-only, so the entry stays as written; later records
-  name the set by its files, as `INT.md` section 22.15 does.
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
