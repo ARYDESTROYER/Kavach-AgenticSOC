@@ -1531,7 +1531,7 @@ uvicorn app.main:app --port 8088
 # Web UI + installed Help Center build, tests, and lint (Node 22)
 cd webui && npm install && npm run build   # MkDocs bundle + tsc --noEmit + Vite -> webui/dist/
 npm run docs:check                         # validate app 0.2.2 against bundled docs 0.2
-npm run test:strict                        # -> latest recorded full run: 13,081 passed, 1 skipped / 1,091 files with the stamped build in place; zero stderr/console output
+npm run test:strict                        # -> latest recorded full run: 13,082 passed, 1 skipped / 1,091 files with the stamped build in place; zero stderr/console output
 npm run lint                               # 0 errors, 0 warnings; jsx-a11y at error
 
 # Shipping backend acceptance also runs `python -m pip check` inside the final
@@ -1596,7 +1596,7 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
   `models.py`.
 - **Secrets:** env only; UI shows booleans (`configured ✓`) never values.
 - **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 19,076 passed, 42 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
-  `npm run build` clean + `npm run test:strict` (latest recorded full run: 13,081 passed, 1 skipped / 1,091 files with the stamped build in place) +
+  `npm run build` clean + `npm run test:strict` (latest recorded full run: 13,082 passed, 1 skipped / 1,091 files with the stamped build in place) +
   `npm run lint` (0 errors, jsx-a11y at error) before
   every commit. (Counts rise each round — see `Journal.md` for the exact current totals.)
 - **Git:** active branch `Testing`. Commit focused changes; push when asked. The
@@ -1704,7 +1704,7 @@ documentation line 0.2. Seven research notes and the round plan came first, then
 specifications, each critiqued independently and revised, and the sign-off (SIGNOFF S1 to S20);
 the packages were built in three waves, each part reviewed through two lenses and fixed, then an
 integration review of the wave 3 tree from eight lenses (22 findings, 20 confirmed) and fix tracks
-under rulings I1 to I101, each checked by an adversarial verifier. What shipped: runbook selection
+under rulings I1 to I103, each checked by an adversarial verifier. What shipped: runbook selection
 (RBS), one selector for every place a runbook is chosen, with four methods built (Rules, Weighted
 score, Similar description and AI picks from a shortlist), **How a runbook is chosen** in Settings
 with Compare methods, **Why this runbook** on each case and the selection facts recorded on the
@@ -1961,8 +1961,8 @@ that run in memory, the read-claim guard's narrowed denials and written limits, 
 the 38 enrichment providers, the usage guide's router count and the `SECURITY.md` diagram) and the
 regenerated knowledge corpus; `docs/research/2026-12-round21/INT.md` section 21; ruling I89's setup
 wizard change followed at `1dfbac32`, checked on `8f1f994d`, ruling I94's at `295922bb`, checked on
-`e9eb55aa`, ruling I97's at `5e6f97e5`, checked on `954feac6`, and ruling I100's at `7117d3da`,
-checked on `94d5ef27`, in section 22):** backend
+`e9eb55aa`, ruling I97's at `5e6f97e5`, checked on `954feac6`, ruling I100's at `7117d3da`, checked
+on `94d5ef27`, and ruling I102's at `8bcd2451`, checked on `386ffa87`, in section 22):** backend
 **19,118 pytest** collected: 19,076 passed, 42 skipped, 0 failed and 0 errors with the sandbox's
 proxy and AWS variables unset as CI runs, in 2,746 s, with no test reaching the 900 s faulthandler
 bound, and once more in CI order (`python -m pytest -q` with the repository's `addopts` and the
@@ -1974,7 +1974,9 @@ read 13,076 passed, 1 skipped / 1,091 files, the same way, with the entry chunk 
 `e9eb55aa`, with I94's fourth case, one more run read 13,077 passed, 1 skipped / 1,091 files, the
 same way, and on `954feac6`, with I97's two cases, one more run read 13,079 passed, 1 skipped /
 1,091 files, the same way, and on `94d5ef27`, with I100's two cases (one in the wizard's file, one
-in `LoadError`'s), one more run read 13,081 passed, 1 skipped / 1,091 files, the same way; full
+in `LoadError`'s), one more run read 13,081 passed, 1 skipped / 1,091 files, the same way, and on
+`386ffa87`, with I102's case, one more run read 13,082 passed, 1 skipped / 1,091 files, the same
+way; full
 docs+app build clean, stamped as CI builds it (3,908 modules, 286 chunks, no warnings); entry chunk
 **310,547 B**, 0 B from `40ec7e2e` (I80's `canBePrimary` change is
 in the entry and adds no bytes, so the W1 acceptance of up to 64 B that I80 allows is not drawn on),
@@ -1993,7 +1995,10 @@ accepts the same way, 8,370 B inside the budget (INT.md section 22.11), and on `
 **310,701 B**, 85 B more for I100's wizard change (the guards that keep the wizard's finish and exit
 from running while a Make primary saves, and the `retryDisabled` prop on the shared `LoadError` for
 the finish error's Try again), which ruling I100 reports as over 64 B and accepts the same way,
-8,285 B inside the budget (INT.md section 22.13); bundle-first-paint 43 of 43
+8,285 B inside the budget (INT.md section 22.13), and on `386ffa87` **310,722 B**, 21 B more for
+I102's wizard change (the wizard's transition state passed to its Data sources step, so every row's
+Make primary waits while the wizard changes step, completes setup or closes), under 64 B with its
+own ENTRY-LEDGER row, 8,264 B inside the budget (INT.md section 22.15); bundle-first-paint 43 of 43
 with `REQUIRE_DIST_BUILD=1`; eslint **0 errors, 0 warnings**; the design gates (37 tokens, contrast
 on 430 axes, colour-vision checks for 3 dichromacies, 365 login accent composites), `check:types`
 (no drift, 358 paths), `docs:check` (app 0.2.2, docs 0.2), `check_version` (with and without the
@@ -2014,15 +2019,16 @@ blocked). Pull request 166 passed CI on its last head `79852774` and was merged 
 `e8adb96e` on 2026-12-27, whose push run passed; the commits after `79852774` are in pull request
 167 into `Testing`, pushed at `e0dcc478`, `c38ef85e` and `75c290fe`, each of which passed CI on
 2026-12-27, and the commits after `75c290fe` reach it when the branch is pushed. Rulings I87 to
-I101, the last follow-up batches, keep the I79 release point and the I80 fallback as built, turn
+I103, the last follow-up batches, keep the I79 release point and the I80 fallback as built, turn
 every
 row's Make primary off in the setup wizard while one saves, with the wizard holding the save in
 flight so a Data sources step left and opened again still waits, and its Close, Apply changes,
-Launch Agentic SOC and the finish error's Try again waiting until the save settles (I89, I94, I97
-and I100; still partly done, since a Make primary started while Try again's completion is in flight
-still lets the wizard finish during the save, NP-SRC-P13-V1-1), settle NP-DOCS-V7-2, NP-DOCS-V8-1,
-NP-DOCS-V9-4 and NP-DOCS-V10-1 (I90, I91, I95, I98) and record them (I92, I96, I99, I101). Open:
-NP-SRC-P13-V1-1 for the orchestrator, and the other items INT.md section 22.13 lists.
+Launch Agentic SOC and the finish error's Try again waiting until the save settles, and its Make
+primary waiting while the wizard changes step, completes setup or closes (I89, I94, I97, I100 and
+I102, done, with a page reload or a session that ends as I97's residual), settle NP-DOCS-V7-2,
+NP-DOCS-V8-1, NP-DOCS-V9-4 and NP-DOCS-V10-1 (I90, I91, I95, I98) and record them (I92, I96, I99,
+I101, I103). Open: nothing classed fix for the orchestrator, and the roadmap items INT.md section
+22.15 lists.
 
 **Round 20 baseline (2026-12-17, Round 20 closing gates on `claude/round20` at `4d42bd53`, which
 holds every Round 20 change after the integration review fixes, the release records and the
@@ -2737,7 +2743,7 @@ a retelling — do not re-derive round detail from here.
   every read, feed rule scopes, quiet updater disconnects, fail-open counts behind the Health note
   `steps_skipped` and a portability guard over shipped content. **Integration** (INT): a review of
   the wave 3 tree through eight lenses (22 findings, 20 confirmed, 2 refuted), four fix tracks,
-  then rulings I11 to I101 in further tracks and a last batch the orchestrator built (the severity
+  then rulings I11 to I103 in further tracks and a last batch the orchestrator built (the severity
   held-both reading, the selection performance and its churn cost, the source page's save window and
   revisions, the Sources list's revisions, flaky tests fixed at their roots, a clock sweep of the
   backend tests, the copied verifier problems, Console cases that waited for the wrong thing or
@@ -2746,8 +2752,9 @@ a retelling — do not re-derive round detail from here.
   dropped store go, the health pages' state store and setup status sentences, the Sources list's
   held rows, Make primary on a receiver, the state store pages' in-memory cases, the read-claim
   guard's narrowed denials, the provider and router counts, the setup wizard's Make primary, held by
-  the wizard under I94 and waited for by its Close and finish button under I97 and by the finish
-  error's Try again under I100, still partly done,
+  the wizard under I94, waited for by its Close and finish button under I97 and by the finish
+  error's Try again under I100, and waiting while the wizard changes step, completes setup or
+  closes under I102,
   the deployment and environment guides' provider counts and the deployment guide's pointer to the
   key guides), each checked by an adversarial verifier, with browser rechecks. One feature router
   (57 in all), one usage surface (`runbook_selection`), one additive cases mapping property
