@@ -242,6 +242,7 @@ CHOOSABLE_PAGES = (
     "reference/api.md",
     "USAGE.md",
     "operations/upgrades.md",
+    "operations/troubleshooting.md",
     "releases/known-limitations.md",
     "releases/0.2.2.md",
     "releases/0.2.md",
