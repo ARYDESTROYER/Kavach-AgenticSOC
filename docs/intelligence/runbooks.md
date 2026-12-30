@@ -148,17 +148,18 @@ was made. Only AI picks from a shortlist may call a model.
   only, as a checklist, and never guides the agent.
 - **Similar description** compares the detection's name and techniques with the text of each
   runbook a rule or a technique points to, and **AI picks from a shortlist** lets the AI choose
-  among a few runbooks code ranked, on close calls only.
+  among a few runbooks code ranked, on close calls by default.
 
 You can choose Rules, Weighted score or AI picks from a shortlist. AI picks makes one model call
 on a close call, in the daily AI budget and the cost ledger; when code is confident no model is
-called, and when the AI cannot answer the weighted score decides. Similar description is built
-but cannot be chosen: on test cases written apart from the code it chose better than Rules, but
-not by the margin set before testing. Its card says so, and Compare methods still shows what it
-would choose. Weighted score and AI picks passed every quality check on those test cases once
-the check that allows no misleading runbook left out a misleading pick that Rules makes too on
-the same case; that rule was set after the second set of test cases was read, not before
-testing (see [Known limitations](../releases/known-limitations.md#version-022)).
+called, unless **Ask the AI only on close calls** is off, when the AI is asked whenever two or
+more runbooks are on the shortlist. When the AI cannot answer, the weighted score decides.
+Similar description is built but cannot be chosen: on test cases written apart from the code it
+chose better than Rules, but not by the margin set before testing. Its card says so, and Compare
+methods still shows what it would choose. Weighted score and AI picks passed every quality check
+on those test cases once the check that allows no misleading runbook left out a misleading pick
+that Rules makes too on the same case; that rule was set after the second set of test cases was
+read, not before testing (see [Known limitations](../releases/known-limitations.md#version-022)).
 
 Settings shows the fields of the method chosen on the page: **Least score to guide the agent**
 (Weighted score and AI picks), the similarity fields (Similar description and AI picks), the

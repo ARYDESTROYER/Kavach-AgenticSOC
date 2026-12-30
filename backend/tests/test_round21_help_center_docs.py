@@ -279,6 +279,19 @@ def test_the_runbooks_page_says_settings_shows_no_method_field_under_rules() -> 
         assert f"**{_console_label(constant)}**" in flat
 
 
+def test_the_runbooks_page_says_when_ai_picks_asks_the_model() -> None:
+    """NP-G1-V3-2: with Ask the AI only on close calls off, AI picks asks the model whenever two
+    or more runbooks are on the shortlist, even when code is confident, so the page names that
+    switch where it says no model is called, in the words of its Console help."""
+    flat = _flat(_section(_page(RUNBOOKS), "### Selection methods"))
+    label = _console_label("FIELD_AI_CLOSE_CALLS")
+    assert f"when code is confident no model is called, unless **{label}** is off" in flat
+    off = "whenever two or more runbooks are on the shortlist"
+    assert off in flat
+    assert off in METHOD_WORDS.read_text(encoding="utf-8"), "the Console help no longer says when the AI is asked"
+    assert "on close calls only" not in flat
+
+
 @pytest.mark.parametrize("relative", CHOOSABLE_PAGES)
 def test_each_page_that_offers_the_other_methods_says_when_the_g1_rule_was_set(relative: str) -> None:
     """Ruling I105: a page that says Weighted score and AI picks can be chosen also says the G1
