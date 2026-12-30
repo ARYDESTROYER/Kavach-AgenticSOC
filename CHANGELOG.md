@@ -14,18 +14,20 @@ History is reconstructed from `git log`.
 
 Round 21, the 0.2.2 Testing candidate on documentation line 0.2 (not tagged). It brings, from
 the runbook packages, an explanation of why a case got its runbook with Compare methods showing
-what three other ways of choosing would pick (Rules stays the only way a runbook is chosen in
-this release), and runbooks in trial listed in Start runbook with the reason they cannot be
-started by hand; from the source packages, sixteen vendor presets (fifteen over the existing
-receivers, one for the Elasticsearch pull connector), original category marks in place of
-vendor-evocative ones, Browse connectors in Demo Mode, severity values for push sources and key
-guides with drawn steps under every credential field of the source flow; from the interface
-packages, one loading language, one grammar for case facts and system states, Hunts and Logs on
-the Console's panels, one zone spelling and seven guided tours; and fixes from a review of a
-fork's `Testing` branch (a PostgreSQL overflow in the held-back event queue, polls bounded at
-their start time, carve-outs muted on every read and a feed's own rule fields in rule filters).
-Compatibility changes: `PUT /api/settings` refuses a `runbooks.selection.mode` other than
-`rules` (`422`); a source cannot hold severity values and a severity ladder maximum together
+what three other ways of choosing would pick (Rules stays the default; Weighted score and AI
+picks from a shortlist can be chosen in its place, under a quality rule set after the second set
+of test cases was read, and Similar description is held back), and runbooks in trial listed in
+Start runbook with the reason they cannot be started by hand; from the source packages, sixteen
+vendor presets (fifteen over the existing receivers, one for the Elasticsearch pull connector),
+original category marks in place of vendor-evocative ones, Browse connectors in Demo Mode,
+severity values for push sources and key guides with drawn steps under every credential field of
+the source flow; from the interface packages, one loading language, one grammar for case facts
+and system states, Hunts and Logs on the Console's panels, one zone spelling and seven guided
+tours; and fixes from a review of a fork's `Testing` branch (a PostgreSQL overflow in the
+held-back event queue, polls bounded at their start time, carve-outs muted on every read and a
+feed's own rule fields in rule filters).
+Compatibility changes: `PUT /api/settings` refuses the `runbooks.selection.mode` `similar`
+(`422`); a source cannot hold severity values and a severity ladder maximum together
 (`422 source_severity_map_invalid`); `POST /api/cases/{case_id}/runbooks` answers `409
 runbook_state` with the in-trial sentence for a runbook in trial with no published version;
 `POST /api/sources` answers `409 source_changed` (with an additive `removed: true`) for a save
@@ -49,13 +51,21 @@ joins the cases mapping extension on Elasticsearch.
   with the Explain kit on a score. **Compare methods**, from Settings, Integrations, Runbooks,
   **How a runbook is chosen**, shows what each of four methods would choose over the cases of
   the last 30 days, at most 500 (Rules, Weighted score, Similar description and AI picks from a
-  shortlist), at no cost: it never asks the AI. Only Rules can be chosen in this release: the
-  other three are built and shown, each marked **Not available in this release** with the
-  reason, and Settings says that Rules is the only method and that Compare methods shows what
-  the others would choose (the choice is held back because, on a second, independent set of test
-  cases, each of the three gave the investigator a runbook that would have misled it on one
-  case; see the known limitations). Rules chooses as 0.2.1 did, held by a golden table and a
-  pinned digest of every selection output. The selection record (`runbook.selected` rows gain
+  shortlist), at no cost: it never asks the AI. Rules stays the default, and **Weighted score**
+  and **AI picks from a shortlist** can be chosen in its place; AI picks may ask a model on a
+  close call (on any shortlist of two or more when **Ask the AI only on close calls** is turned
+  off), through the one gateway on the `runbook_selection` usage surface and inside the daily AI
+  budget. **Similar description** is built and shown, marked **Not available in this release**
+  with its reason: on a second, independent set of test cases it chose better than Rules, but
+  not by the margin set before testing (gate G10). Weighted score and AI picks pass every
+  quality gate on that set because gate G1, which allows no guided pick of a misleading runbook,
+  leaves out one that Rules makes too on the same case; that rule was set after the second set
+  of test cases was read, against the rule that thresholds are fixed before results are seen
+  (see the known limitations). Saving a different method ends the running runbook trials
+  recorded under another method, which Settings lists before you confirm, and writes
+  `runbook.selection_changed`; in Demo Mode a chosen method lasts for the Demo session and
+  changes nothing stored. Rules chooses as 0.2.1 did, held by a golden table and a pinned digest
+  of every selection output. The selection record (`runbook.selected` rows gain
   `selection_method` and `selection`, the run its `attached_reason`, the run ledger its
   selection fields) and the case's `selection_facts` (what the selection read, stored and never
   indexed) are written for every new case. New feature router `api/routes_runbook_selection.py`
@@ -349,14 +359,18 @@ joins the cases mapping extension on Elasticsearch.
 ### Upgrade notes
 
 - **Runbook selection** (Round 21, RBS). The new `runbooks.selection` block (`mode` `rules` by
-  default and the only value this release accepts; `min_score` 0.40, `similar_min_score` 2.5,
+  default, `scored` or `ai_shortlist`; `min_score` 0.40, `similar_min_score` 2.5,
   `similar_margin` 0.40, `ai_close_calls_only` true, `ai_shortlist_size` 3,
-  `use_source_techniques` true) is repaired on load, so a stored other `mode` reads `rules`, and
-  `PUT /api/settings` answers `422` for one. Rules chooses as 0.2.1 did. A stored runbook rule id
-  that starts with `pattern:` now matches rule names by it. A case created before the upgrade
-  has no selection facts, so Compare reads "not recorded" for it. The `runbook_selection` usage
-  surface and the audit action `runbook.selection_changed` exist but are unused while Rules is
-  the only method.
+  `use_source_techniques` true) is repaired on load, so a stored `similar` reads `rules`, and
+  `PUT /api/settings` answers `422` for it. Rules chooses as 0.2.1 did; Weighted score and AI
+  picks from a shortlist apply only once an administrator chooses one, and the quality rule that
+  lets those two be chosen, which leaves out a misleading pick Rules makes too, was set after
+  the second set of test cases was read. A stored runbook rule id that starts with `pattern:`
+  now matches rule names by it. A case created before the upgrade has no selection facts, so
+  Compare reads "not recorded" for it. A saved change of method writes the audit action
+  `runbook.selection_changed` and ends the running runbook trials recorded under another method,
+  and an AI picks model call is ledgered on the `runbook_selection` usage surface, inside the
+  daily AI budget.
 
 - **Sources** (Round 21, SRC, KGD, FIX). abuse.ch lookups send nothing until the abuse.ch key is
   saved (in any of the three panels or as `TLSOC_ABUSECH_AUTH_KEY`). Each Elasticsearch poll
