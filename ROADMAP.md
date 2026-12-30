@@ -12,9 +12,10 @@ docs + Journal updated. Commit or publish only after the user or maintainer
 intentionally authorizes that repository mutation.
 
 **Testing candidate (Version `0.2.2`, documentation line 0.2; Round 21):** Why this runbook
-and Compare methods (Rules stays the only way a runbook is chosen; Weighted score, Similar
-description and AI picks from a shortlist are built and shown), rule name patterns, runbooks in
-trial in Start runbook, sixteen vendor presets with Browse connectors and category marks,
+and Compare methods (Rules stays the default; Weighted score and AI picks from a shortlist can be
+chosen under a quality rule set after the second set of test cases was read, and Similar
+description is built and shown but held back), rule name patterns, runbooks in trial in Start
+runbook, sixteen vendor presets with Browse connectors and category marks,
 severity values for push sources, key guides under every credential field of the source flow,
 one loading language, case facts and system states as words, Hunts and Logs on the Console's
 panels, one zone spelling, seven guided tours, and the fixes from a review of a fork's
@@ -923,13 +924,73 @@ Round 19 follow-ups (from the packages' reports and known limitations; see
 
 Runbook selection and runbooks (RBS, RBT, RBOVR):
 
-- ☐ **Before any method other than Rules ships** (SIGNOFF I29, I40): a ruling on the built-in
-  Scanning and reconnaissance runbook naming the generic rule id `suricata` (every method, Rules
-  included, attaches it to a Suricata callback alert), the G1 exemption question (whether the
-  quality bar exempts the exact matches Rules makes too, as G8 does for opaque scenarios), and a
-  further independent holdout; then the method change on the development splits only, frozen and
-  hashed, and `test_gate_holdout2` (or the new holdout) read with no miss. Rules stays the only
-  method until then.
+- ☐ **Runbook selection after the G1 answer** (SIGNOFF I29, I40, W19, I104 and I105;
+  `RBS/AS-BUILT.md` section 45, `INT.md` section 23; this line was **Before any method other than
+  Rules ships**): the G1 question was answered by the user on 2026-12-30 ("Count G1 against Rules")
+  and is done under SIGNOFF I104: G1 leaves out a graded method's guided pick on a must-not runbook
+  when Rules guides the same scenario with the same runbook, G1 to G11 ran again on the tune split
+  and both holdouts, and Weighted score and AI picks from a shortlist joined
+  `RUNBOOK_SELECTION_AVAILABLE_MODES` (`9ec58062` to `d4e2feda`), with Rules first and still the
+  default. That rule was set after the second holdout was read, against RBS-D25's rule that
+  thresholds are fixed before results are seen, and the records that offer the two methods say so.
+  Still open: a ruling on the built-in Scanning and reconnaissance runbook naming the generic rule
+  id `suricata` (every method, Rules included, guides it on a Suricata callback alert, RS-057;
+  dropping it changes what Rules picks, so it was not done in Round 21, W19); a further independent
+  holdout, written as the second was, to check the rule set after the second was read; and Similar
+  description's G10 on the second holdout (93.3% acceptable top 1 against Rules' 56.7% plus 40
+  points), whose method change goes on the development splits only, frozen and hashed, before a
+  holdout is read with no miss.
+- ☐ **The G1 rationale in `gate.py` and its commit message** (`INT.md` section 23; NP-G1-V1-1, nit,
+  a ROADMAP line under SIGNOFF I93, since it is wording in a code comment and a commit message, the
+  built-in behaviour is the rule the user chose and no public page is affected): the module
+  docstring of `backend/app/engine/runbook_selection_eval/gate.py` and `9ec58062` say the exempt
+  pick "is one Rules makes too and the method cannot avoid it", which holds only when the must-not
+  runbook is the scenario's only exact match, as on RS-057; `report()` compares Rules' guided
+  runbook with the method's pick and never reads `exact_match_ids`, so a scenario with another
+  acceptable exact match would be exempt too (on the real corpora RS-057 is the only exempt pick,
+  with the single exact match `scanning-reconnaissance`, so no result changes). On the next pass of
+  that file: "when it is the scenario's only exact match, as on RS-057", or drop "cannot avoid it".
+- ☐ **Two Console comments on the offered methods** (`INT.md` section 23; NP-G1-V1-2, nit, a ROADMAP
+  line under SIGNOFF I93, since they are source comments, not a public page or a record the ruling
+  names, and no built-in behaviour is wrong): the `UNAVAILABLE_REASON` docstring in
+  `webui/src/soc/runbooks/selection/method-words.ts` and the `SELECTION_METHODS_AVAILABLE_FALLBACK`
+  comment in `webui/src/soc/runbooks/selection/config.ts` say Weighted score and AI picks pass every
+  gate without saying that the G1 rule letting them pass was set after the second holdout was read,
+  which `config.py` and the `gate.py` docstring do say. On the next pass: add "(G1 leaves out the
+  pick Rules makes too, a rule set after the second holdout was read)" to both.
+- ☐ **The order guard of `test_gate_holdout2`** (`INT.md` section 23; NP-G1-V1-3, nit, a ROADMAP
+  line under SIGNOFF I93, since it is a limit of a test guard and today's tuple is correct): SIGNOFF
+  I104 says methods join in `METHODS` order "as `test_gate_holdout2` already requires", but that
+  test checks only membership and that Rules is first; with the tuple `("rules", "ai_shortlist",
+  "scored")` it still passes, and only the exact tuple in
+  `test_this_release_offers_weighted_score_and_ai_picks` and the Console method-words case hold the
+  order. On the next pass: assert in `test_gate_holdout2` that `RUNBOOK_SELECTION_AVAILABLE_MODES`
+  equals its methods in `gate.METHODS` order.
+- ☐ **The Settings help line about trials in Demo Mode** (`INT.md` section 23; NP-G1-V2-2, low, a
+  ROADMAP line under SIGNOFF I93, since SIGNOFF I4 set this wording, no built-in behaviour is wrong
+  and no public page or record is untrue): now that another method can be chosen,
+  `SelectionCards.tsx` shows `CONTROL_HELP_TRIALS` ("Saving a different method ends running runbook
+  trials.") beside the Demo notice in Demo Mode, where `apply_demo_selection_mode` holds the method
+  for the Demo session and ends no trial. On the next pass: in Demo Mode drop that sentence or say a
+  Demo save ends no trial, keep the Demo notice and update the I4 Console cases.
+- ☐ **The trials-affected refusal sentence** (`INT.md` section 23; NP-G1-V2-3, nit, a ROADMAP line
+  under SIGNOFF I93, since it is an API error message's wording, true and with no behaviour or
+  security effect): with three methods offered, the `422 runbook_selection_method_unavailable` of
+  `GET /api/runbook-selection/trials-affected` joins the labels with "or" between every name
+  ("Choose a method available in this release: Rules or Weighted score or AI picks from a
+  shortlist."), reachable only by a client asking about `similar`. On the next pass of
+  `backend/app/api/routes_runbook_selection.py`: commas and a final "or", as `_choices()` in
+  `runbook_selection_settings.py` already joins them.
+- ☐ **The hidden-field sentences on the Runbooks page** (`INT.md` section 23; NP-G1-V3-3, nit, a
+  ROADMAP line under SIGNOFF I93, since it is wording that is off only after an unsaved
+  edit-then-switch, the leading clause "as the page holds them, saved or not" already describes
+  Compare correctly and nothing touches security): `docs/intelligence/runbooks.md` says a field the
+  page does not show "keeps its stored value ..., and Compare methods uses it" and, under Compare
+  methods, "(a field the page does not show reads its stored value)", but a field edited under one
+  method and then hidden by choosing another keeps the unsaved edit, which Compare and a later save
+  use (`CompareMethodsSheet` gets `{ ...storedSelectionBlock(prefs), ...sel }`, both from the
+  working values). On the next pass: say the hidden field keeps the value the page holds, or drop
+  the parenthetical.
 - ☐ **Method E** and the **live comparison of methods** on the trial machinery (the reserved
   `@runbook-selection` comparison, L); dense similarity for Similar description; asking the AI
   from the case's Compare view.
