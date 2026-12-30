@@ -11473,10 +11473,11 @@ What's new and its screenshots (`56645b7a` to `530dce22`), a documentation verif
 `530dce22` read only, and a documentation fixer fixed the two problems it classed fix
 (`bcb70515` to `e14bbaf8`). This section records the rulings, the commits, the gates before and
 after, every verdict with its reasoning, the new problems and how each is classed under I93, the
-checks, what this settles, the entry chunk, what ran here, the I105 records and what is left. It
-ran on 2026-12-30 from 17:48 UTC. The rule I104 adds was set after the second holdout was read,
-against RBS-D25's rule that thresholds are fixed before results are seen; every record this section
-names that says Weighted score and AI picks from a shortlist can be chosen says so too. The earlier
+checks, what this settles, the entry chunk, what ran here, the I105 records and what is left, and
+section 23.13 the review of those records. It ran on 2026-12-30 from 17:48 UTC. The rule I104 adds
+was set after the second holdout was read, against RBS-D25's rule that thresholds are fixed before
+results are seen; every record this section names that says Weighted score and AI picks from a
+shortlist can be chosen says so too. The earlier
 sections of this file that say Rules is the only method that can be chosen until the G1 question is
 answered describe the state before I104 and are left as written.
 
@@ -12086,7 +12087,8 @@ names); `build_release_notes --check` (current, 4 releases, newest update `0.2.2
 fatal set clean; the spine diff against `dfbcd6bf` empty; the dash check over `git diff e14bbaf8`
 (images left out) and over the commit messages 0; every records commit by Claude with the two
 trailer lines; and no address, port, path, email or model identifier in the added lines. This step's
-Journal entry records the same checks on the head with this section in place.
+Journal entry records the same checks on the head with this section in place. Section 23.13 records
+the review of these records.
 
 ### 23.12 What is left
 
@@ -12106,6 +12108,222 @@ Journal entry records the same checks on the head with this section in place.
 * **The push.** The commits after `579267c3` reach pull request 167 when the orchestrator or the
   maintainer pushes the branch, then CI on the new head and, after the merge, the `Testing` push
   run.
+
+Rules stays the default; Weighted score and AI picks from a shortlist can be chosen under a G1 rule
+set after the second holdout was read, and Similar description is held back by G10.
+
+### 23.13 The I105 records review
+
+A records verifier read the I105 records on `c260a758` (the eleven records commits `2f8b3a9e` to
+`c260a758` on top of `e14bbaf8`), detached and read only, against SIGNOFF W6, W19, I93, I104 and
+I105, the code, its own gate runs, the verifiers' and fixers' reports and the GitHub API. Its
+verdict: I105-records **fixed**; nothing classed fix under I93 and I105; seven new problems, two low
+and five nits, each classed roadmap. Its reasoning, as given:
+
+> I checked c260a758 detached, read only, against SIGNOFF W6, W19, I93, I104 and I105, the code,
+> the gate runs, the verifiers' own reports and the GitHub API. Nothing I found is fix class under
+> I93 and I105. Every new problem is a record wording, figure or completeness gap. None says
+> something false about the product, none is on a public page as a product claim, and none touches
+> security.
+>
+> (1) Code. config.RUNBOOK_SELECTION_AVAILABLE_MODES is ("rules", "scored", "ai_shortlist"), and its
+> comment and the gate.py docstring say the rule was set after the second holdout was read. A
+> stored similar is repaired to rules with the warning. PUT answers 422 with "it missed its
+> selection quality gate (choose rules, scored or ai_shortlist)". after_settings_saved ends the
+> running trials recorded under another method and writes runbook.selection_changed, and never does
+> so in Demo Mode, where apply_demo_selection_mode only holds the method. BUDGET_EXEMPT_SURFACES is
+> ("chat",), so runbook_selection is inside the daily budget. With ai_close_calls_only off, _ai_plan
+> and _select_ai ask on any shortlist of 2 or more. The CHANGELOG, AGENTS, HANDOFF, ROADMAP,
+> AS-BUILT 45 and INT 23 state all of this correctly. Every test name the records cite exists, and
+> the gate file has 19 tests.
+>
+> (2) Gate tables. I reran them at head, and on an export of 6177a8c8 for the before state. Every
+> split (tune at the holdout's bars, holdout, holdout2), both planners, and G9 adversarial over
+> every split together. The reports match AS-BUILT 45 and INT 23.3 line for line:
+> - Before: holdout2 missed G1 for scored, similar and ai_shortlist, plus G10 for similar, with
+>   both planners. Each method's one guided must-not pick is RS-057. Rules' own two are RS-013 and
+>   RS-057.
+> - After: each graded row carries "(RS-057 also Rules')", and missed is {scored: (), similar:
+>   (G10), ai_shortlist: ()} with both planners. The tune split misses nothing. On the first
+>   holdout, the none planner has AI picks miss G10 at 75.0% against 83.9%. G9 has no failures.
+> - RS-057's only exact match is scanning-reconnaissance. Both pins hold.
+>
+> (3) Leftover wording. No current record or public page says Rules is the only method. The
+> remaining hits are historical INT sections (23's preamble says they are left as written),
+> historical AS-BUILT sections, and unused Console strings with their tests. Every record that says
+> the two methods can be chosen also gives the G1 timing: CHANGELOG intro, bullet and upgrade note;
+> ROADMAP header and section M line; AS-BUILT 45; the round README; AGENTS layout, non-negotiable
+> 10, section 10, the baseline and the round bullets; HANDOFF; INT 23; the eleven CHOOSABLE_PAGES.
+> The exceptions are two agents' verbatim Journal entries (NP-G1-REC-7).
+>
+> (4) Figures.
+> - Backend: 19,133 collected, which I reproduced with collect-only on head.
+> - Entry chunk: 310,722 B, reproduced with a stamped build, 3,908 modules, bundle-first-paint 43
+>   of 43.
+> - Strict suite: 13,087 passed and 1 skipped over 1,091 files, reproduced with the build in
+>   place, nothing on stderr.
+> - 318,986 minus 310,722 is 8,264. The no-build total of 13,089 against 13,088 is the one
+>   placeholder, the same pattern as on 386ffa87.
+> - One figure is wrong: the record-check figure of 45 files and 1,348 passed (NP-G1-REC-3).
+>
+> (5) GitHub, read only. PR 167 is open and not merged, from claude/round21 into Testing, with head
+> 579267c3. The CI run was created at 00:47:56Z. CI passed succeeded at 01:22:54Z on 2026-12-28. Of
+> 25 check runs, 23 succeeded and 2 were skipped (Assemble and Deploy Stable documentation). v0.2.0
+> is the only v0.2 tag. The commit ranges on the 0.2.2 page and in ROADMAP match git log.
+>
+> (6) Quotes. The Console and docs verifiers' reasoning is quoted exactly. The gate verifier's quote
+> drops its last paragraph (NP-G1-REC-4). The NP paraphrases and the fixers' sections match their
+> reports.
+>
+> (7) Roadmap lines. All six NP-G1 roadmap lines exist, unticked, and so does the G1 answer line
+> with suricata, a further holdout and G10. The I104 builder's open question has no line
+> (NP-G1-REC-2).
+>
+> (8) Journal and counts. The seven appended entries are in time order, and each has Context, Did,
+> Tests, Status and Next. The six given entries are verbatim, but the I104 builder's 18:19Z entry is
+> missing (NP-G1-REC-1). With the writer's counting methods, every list-item delta matches: ROADMAP
+> 283 to 289, INT 632 to 660, RBS 326 to 334, Journal headings 1,995 to 2,002, and the others
+> unchanged.
+>
+> (9) Style. No en or em dashes in the diff or the commit messages. No paths, ports, addresses,
+> emails or model ids in the added lines. All 11 commits have the right identity and trailers after
+> a blank line. Ruff fatal is clean and the spine diff is empty.
+
+**The new problems.** Each with the verifier's evidence, its proposed fix and I93 class, and what
+this step found when it reproduced it on the head before changing anything.
+
+* **NP-G1-REC-1** (low, `Journal.md`; classed **roadmap**; a ROADMAP section M line). The I104
+  builder's Journal entry (2026-12-30 18:19Z, "I104 builder, G1 counted against Rules and two more
+  selection methods offered") is not in `Journal.md`, so the I104 build itself is not journaled,
+  which the AGENTS process rule requires; section 23.11's Journal row says "the six entries given".
+  Proposed fix: append the entry verbatim from the builder's report with a line saying it was added
+  late, and correct section 23.11's row to seven given entries; the orchestrator owns the Journal
+  (AGENTS section 9). The verifier's I93 reason: a gap in the completeness of a record that states
+  nothing false about the product, is not on a public page and does not touch security.
+  Reproduced: no `2026-12-30 18:19Z` heading in `Journal.md` (the two `18:19Z` headings there are
+  from July), and `git log 6177a8c8..c260a758 -- Journal.md` names only `c260a758`, whose seven
+  entries run from 18:57Z to 21:15Z. This step has the reviewer's report and not the builder's, so
+  it does not append the entry; the line leaves it to the orchestrator's next Journal pass.
+* **NP-G1-REC-2** (low, `webui/src/soc/runbooks/selection/method-words.ts`; classed **roadmap**; a
+  ROADMAP section M line). The I104 builder's open question for the orchestrator, "the
+  method-change confirm does not mention AI picks' model calls (the card's chips do)", is in no
+  record and had no ROADMAP line. Proposed fix: a ROADMAP line, and on the next pass one sentence in
+  the confirm when the target is AI picks, saying it may make a model call through the one gateway
+  inside the daily AI budget. The verifier's I93 reason: Console wording; the card's chips already
+  say it, and no built-in behaviour is wrong, no public page is untrue and nothing touches security.
+  Reproduced: `CONFIRM_TITLE`, `confirmLead`, `CONFIRM_UNREADABLE` and `CONFIRM_ACTION` speak only
+  of the trials a save ends, `CARD_CHIPS.ai_shortlist` reads "A model call on close calls" and "In
+  the daily AI budget", and ROADMAP, section 23, `RBS/AS-BUILT.md` section 45 and HANDOFF have no
+  mention of the question.
+* **NP-G1-REC-3** (low, `INT.md`; classed **roadmap**; a ROADMAP section M line). Section 23.11 and
+  the Journal entry of 21:15Z give "the 45 record and docs test files", 1,348 passed and 7 skipped,
+  but `test_round21_help_center_docs.py` is one of the 38 files that match the set's names and is
+  named again among the seven beside them, and pytest runs a path given twice twice; the set is 44
+  distinct files, 1,304 passed and 7 skipped. The two records also name different commits (section
+  23.11 `29d4b031`, the Journal `51ffadf9`). Proposed fix: section 23.11 reads 44 files, 1,304
+  passed and 7 skipped on one named commit, and the next Journal entry carries the correction
+  instead of an edit to the old one. The verifier's I93 reason: a wrong figure about a check in a
+  research record, not about the product, not on a public page and not security. Reproduced: the
+  name pattern gives 38 files with `test_round21_help_center_docs.py` among them, the six other
+  files named beside them are not, and that file collects 88 tests given twice and 44 once. The
+  correction is in this subsection's checks and in this step's Journal entry; section 23.11 stays
+  as written until its next pass.
+* **NP-G1-REC-4** (nit, `INT.md`; classed **roadmap**; a ROADMAP section M line). Section 23.4 says
+  the reasoning is "quoted below as given", but the gate and settings verifier's quote drops its
+  last paragraph, "Ruff fatal set is clean. Dash check is empty."; the Console and documentation
+  verifiers' quotes are exact. Proposed fix: add the paragraph to the end of the quote block. The
+  verifier's I93 reason: record wording, and the dropped sentences are stated elsewhere in the same
+  section. Reproduced: the quote ends with the paragraph on the full backend suite, and section
+  23.4's list of checks gives the ruff fatal set and the dash check as clean.
+* **NP-G1-REC-5** (nit, `docs/releases/0.2.2.md`; classed **roadmap**; a ROADMAP section M line).
+  Three records attribute the settings behaviour to `e5cc5c53`, which changes only backend tests;
+  the behaviour came with the tuple in `config.py` in `9ec58062`. The 0.2.2 page's Backend line says
+  the commits after `028a6dd2` change "no backend application code until ruling I104's gate and
+  settings change (`9ec58062` and `e5cc5c53`)", and `RBS/AS-BUILT.md` section 45 and section 23.2
+  describe `e5cc5c53` as holding the settings. Proposed fix: the I104 backend code as `9ec58062`,
+  with its settings cases in `e5cc5c53`, in all three. The verifier's I93 reason: record wording
+  about which commit did what, not a claim about the product, as NP-REC-I92-3 classed the same
+  page's evidence wording. Reproduced: `git show --stat e5cc5c53` lists
+  `test_round21_selection_compare_api.py`, `test_round21_selection_contract.py` and
+  `test_round21_selection_trials.py` only, and in `backend/app` only `config.py` and `gate.py`
+  changed, both in `9ec58062`. The page is a Help Center page, so this step also checked I105's
+  class of a public page that says something untrue: read literally, its sentence holds, since
+  `9ec58062` is the first commit after `028a6dd2` to change backend application code, and only the
+  pairing of the two ids with the one change is loose.
+* **NP-G1-REC-6** (nit, `INT.md`; classed **roadmap**; a ROADMAP section M line). Section 23.10
+  takes no ENTRY-LEDGER row "as I105 asks for a row only when it changes", but I105 names the
+  ENTRY-LEDGER among the records with no such condition, and I104 says only "The entry chunk is
+  measured and reported." Taking no row matches precedent: I89's 0 B wizard change (`1dfbac32`) has
+  no row. Proposed fix: cite the real basis (I104 was not a merge and did not change the chunk, as
+  with I89), or add a 0 B row. The verifier's I93 reason: wording in a research record about a
+  record. Reproduced: I105 reads as the verifier quotes it, the ledger's last row is the I102
+  wizard change at 310,722 B, and section 22.5 gives I89's basis ("the ledger keeps one row for
+  each merge that measured it, and this batch has no merge").
+* **NP-G1-REC-7** (nit, `Journal.md`; classed **roadmap**; a ROADMAP section M line, ticked). The
+  appended entries of 18:57Z (the I104 Console verifier) and 19:13Z (the I104 gate verifier) say
+  Weighted score and AI picks can be chosen, or join the offered methods, and neither says the G1
+  rule was set after the second holdout was read, which I105 asks of each record that says so.
+  Proposed fix: leave the verbatim entries as they are and add the timing in the next Journal entry
+  or in section 23, saying it applies to the entries above. The verifier's I93 reason: record
+  wording in the agents' own history entries; rewriting them would misquote the agents, and nothing
+  about the product is false. Reproduced: neither entry has "after the second", and the 21:15Z
+  entry gives the timing. As proposed, the timing is stated here for those two entries: the G1 rule
+  that lets Weighted score and AI picks from a shortlist through, leaving out a guided must-not pick
+  Rules makes too, was set after the second holdout was read, against RBS-D25's rule that
+  thresholds are fixed before results are seen. This step's Journal entry says the same, so the
+  ROADMAP line is ticked with that DONE text and the two entries stay as written.
+
+**This step's reading of the classes.** I105 adds a fourth fix class to I93's three: a record that
+states something false about the product. None of the seven is in any of the four. NP-G1-REC-1,
+NP-G1-REC-4 and NP-G1-REC-7 are completeness and wording in research records and the append-only
+Journal; NP-G1-REC-3 is false about a test run, not the product; NP-G1-REC-5 is about which commit
+did what, and on the one public page it touches the sentence holds read literally; NP-G1-REC-6 is
+about a record; NP-G1-REC-2 is Console wording whose fact the same card already states, and no
+built-in behaviour is wrong. This step agrees with every class the verifier gave, fixes nothing in
+the product or the public pages, and gives each problem its ROADMAP section M line: NP-G1-REC-2 in
+the runbook selection group after the NP-G1-V3-3 line, the other six among the records lines near
+the end of the section, before the line for the rewrap of HANDOFF's Round 21 status bullet, and
+NP-G1-REC-7's ticked. They sit before that line because its text holds a lone backtick, and the
+records guard `test_no_record_line_opens_a_list_item_inside_a_code_span` counts backticks from one
+list item to the next until a blank line, so an item right after it reads as opened inside a code
+span; the first placement, after that line, failed the guard and was moved.
+
+**Found by this step.** Nothing new. The commits of this review come after `e14bbaf8` and are not
+named on the 0.2.2 page, whose Pending bullet calls the later commits "the I105 records after
+`e14bbaf8`"; the NP-REC-I92-3 line of ROADMAP section M already stays open, in that shape, for the
+commits of any review of those records (section 23.11), so the line is unchanged.
+
+**Read from the GitHub API, read only.** Pull request 167 is open and not merged, from
+`claude/round21` into `Testing`, with `579267c3` as its head; of that commit's 25 check runs, 23
+succeeded and 2 were skipped, and `CI passed` completed with success at 01:22 UTC on 2026-12-28.
+`v0.2.0` is the only `v0.2` tag, so no `v0.2.1` tag exists. This step pushes nothing.
+
+**Regeneration and checks.** None of the files this step changed is in the Help Center: `ROADMAP.md`
+and `Journal.md` sit outside `docs/`, and `mkdocs.yml` leaves `research/` out with `exclude_docs`,
+so the knowledge corpus was not regenerated and the knowledge check reads current. Checks on this
+step's tree: the 44 record and docs test files (the 38 whose names match the docs, release, What's
+new, records, changelog, journal, known limitations, version and enrichment sets, with
+`test_app_knowledge`, `test_shipped_content_portable`, `test_round21_int_seams`,
+`test_round21_primary_manifest_rule`, `test_runbook_selection_gate` and
+`test_round21_selection_contract`, each file given once) gave 1,304 passed and 7 skipped (a
+first run read 1 failed, the code-span guard on the first placement of the six lines, before they
+were moved); `check_docs` (103 pages), `build_app_knowledge --check` (current, 1,622 chunks, the
+five breadcrumb warnings), `check_version` (with and without the testing channel; app 0.2.2, docs
+0.2) and `build_release_notes --check` (4 releases, newest update `0.2.2.2026-12-r21`) pass; the
+ruff fatal set is clean. The dash check over the diff from `c260a758` and over this step's commit
+messages prints nothing, a search of the diff for local paths, addresses, email addresses and model
+identifiers finds none, the commits of this step carry the Claude identity and both trailer lines
+after a blank line, and the spine diff against `dfbcd6bf` is empty. The ROADMAP's checkbox lines
+(`- ☐` or `- ☑` at the start of a line) go from 289 to 296 by the seven new lines, `INT.md` list
+items (the pattern of section 22.15) from 660 to 667, and the Journal's `###` headings from
+2,002 to 2,004. The records verifier's Journal entry (21:43Z) is in `Journal.md` as given, followed
+by this step's own entry.
+
+**What is left.** Section 23.12's items stand: nothing classed fix under I93 for the orchestrator;
+the ROADMAP section M lines it lists, unchanged; the open question of whether the 0.2.1 records are
+re-dated; and the push of the commits after `579267c3` to pull request 167, which this step does
+not do. This review adds six open ROADMAP section M lines, NP-G1-REC-1 to NP-G1-REC-6, among them
+the builder's 18:19Z Journal entry for the orchestrator to append, and NP-G1-REC-7's line, ticked.
 
 Rules stays the default; Weighted score and AI picks from a shortlist can be chosen under a G1 rule
 set after the second holdout was read, and Similar description is held back by G10.
