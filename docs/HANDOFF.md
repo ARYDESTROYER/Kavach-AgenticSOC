@@ -6,26 +6,28 @@
 > source of truth for *where we are*, *how to run it*, *what's done*, and *what's next*.
 > Everything in here is verified against the repo as of the date below — not from memory.
 
-- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-27
-- **Round 21 (newest, 2026-12-22 to 27; pull request 166 merged into `Testing`, the later commits
+- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-30
+- **Round 21 (newest, 2026-12-22 to 30; pull request 166 merged into `Testing`, the later commits
   in pull request 167):** nine packages on `claude/round21` from `dfbcd6bf` (the 0.2.1 re-date on
   `Testing`), with `origin/Testing` merged in at `c6293fdc` (the 0.2.1 records re-dated to
   2026-12-23, PR #164) and again at `6d9b9f24`. It folds into the untagged **0.2.2** Testing
   candidate on documentation line 0.2. **Where we are:** every package, the integration review's fix
-  tracks, the rulings up to I103 (I93 the last follow-up batch, I94 to I96 its rulings on what the
+  tracks, the rulings up to I105 (I93 the last follow-up batch, I94 to I96 its rulings on what the
   I87 to I92 checks found, I97 to I99 those on what the I94 to I96 checks found, I100 and I101 those
-  on what the I97 to I99 checks found, and I102 and I103 those on what the I100 and I101 checks
-  found), the I89 to I91, I94, I95, I97, I98, I100 and I102 changes and the records (PLAN 5.11, I45,
-  I55, I70, I78, I86, I92, I96, I99, I101, I103) are on the branch. Pull
+  on what the I97 to I99 checks found, I102 and I103 those on what the I100 and I101 checks found,
+  and I104 and I105 those on the user's answer to the G1 question), the I89 to I91, I94, I95, I97,
+  I98, I100, I102 and I104 changes and the records (PLAN 5.11, I45, I55, I70, I78, I86, I92, I96,
+  I99, I101, I103, I105) are on the branch. Pull
   request 166 passed CI on its last head `79852774` (2026-12-26) and
   was merged into `Testing` on 2026-12-27 as the squash commit `e8adb96e`, whose push run passed the
   `CI passed` aggregate. The commits since `79852774` are in pull request 167 into `Testing`, opened
   on 2026-12-27 and pushed at `e0dcc478` (the I56 to I70 work and the sign-off of I71 to I78), then
   at `c38ef85e` (the I72 to I77 tracks, their merge and the I78 records) and then at `75c290fe` (the
-  sign-off of I79 to I86, the I79 to I84 tracks, their merge and the I86 records), each of which
-  passed the `CI passed` aggregate; the commits after `75c290fe` (the sign-off of I87 to I103, the
-  I89 to I91, I94, I95, I97, I98, I100 and I102 changes and the I92, I96, I99, I101 and I103
-  records) reach it
+  sign-off of I79 to I86, the I79 to I84 tracks, their merge and the I86 records) and, on
+  2026-12-28, at `579267c3` (the sign-off of I87 to I103, the I89 to I91, I94, I95, I97, I98, I100
+  and I102 changes, and the I92, I96, I99, I101 and I103 records and their reviews), each of which
+  passed the `CI passed` aggregate; the commits after `579267c3` (the sign-off of I104 and I105, the
+  I104 change, the I105 public pages, What's new and records) reach it
   when the branch is pushed. The gates on the merged head `028a6dd2` (INT.md section 21): backend
   19,076
   passed, 42 skipped and 0 failed, the same once more in CI order with the session heap freeze of
@@ -44,21 +46,26 @@
   under W1 the same way (INT.md section 22.13); on `386ffa87`, after I102's wizard change, one
   strict run with the stamped build in place read 13,082 passed and 1 skipped over 1,091 files and
   the entry chunk reads 310,722 B, 21 B more, under 64 B with its own ENTRY-LEDGER row (INT.md
-  section 22.15). **What shipped:** runbook selection with four
+  section 22.15); on `e14bbaf8`, after I104's gate, settings and Console change and the I105 pages,
+  the backend read 19,091 passed, 42 skipped and 0 failed, one strict run with the stamped build in
+  place read 13,087 passed and 1 skipped over 1,091 files, and the entry chunk is unchanged at
+  310,722 B, so it takes no ENTRY-LEDGER row (INT.md section 23.10). **What shipped:** runbook
+  selection with four
   methods built and a setting
   (`engine/runbook_select.py`, `runbooks.selection`, **How a runbook is chosen** and
-  **Compare methods** in Settings, **Why this runbook** on each case), of which only **Rules** can
-  be chosen in this release (`RUNBOOK_SELECTION_AVAILABLE_MODES`): Weighted score, Similar
-  description and AI picks missed gate G1 on the second holdout, and Similar description also G10,
-  so they show only in Compare methods and the explanation; trial runbooks listed in Start runbook
+  **Compare methods** in Settings, **Why this runbook** on each case), of which **Rules** (the
+  default), **Weighted score** and **AI picks from a shortlist** can be chosen
+  (`RUNBOOK_SELECTION_AVAILABLE_MODES`, since I104: G1 leaves out a guided must-not pick Rules
+  makes too, a rule set after the second holdout was read), while Similar description, which
+  missed G10 on the second holdout, shows only in Compare methods and the explanation; trial
+  runbooks listed in Start runbook
   (RBT); key guides, "Where do I find this?", for source, enrichment and AI keys (KGD,
   `docs/guides/keys/*.toml`, `scripts/build_key_guides.py`); 16 vendor presets, Browse connectors
   and category marks with no vendor logos (SRC, `connectors/presets.py`); one loading language, fact
   grammar and header grammar (UIL, UIG1, UIG2); seven guided tours (TOUR, `webui/src/soc/tours/**`);
-  and the fork review's fixes (FIX). **Open questions for the user:** whether gate G1 should leave
-  out a must-not pick that Rules makes too (SIGNOFF W19; a yes reruns G1 to G11 on both holdouts and
-  could make Weighted score and AI picks choosable, while Similar description stays held back by
-  G10), and the four PLAN questions, each built on its recommended default.
+  and the fork review's fixes (FIX). **Open questions for the user:** the four PLAN questions,
+  each built on its recommended default. The G1 question (SIGNOFF W19) was answered on 2026-12-30,
+  "Count G1 against Rules".
   **Settled by rulings I87 to I103** (INT.md section 22; I93 makes it the last follow-up batch of
   Round 21): I87 and I88 keep the I79 release point and the I80 fallback as built (a plugin receiver
   whose manifest lists no ingest modes, stored with ingest mode pull, stays a recorded residual),
@@ -75,8 +82,17 @@
   section 2.3 say Round 3 added 17 of the registry's 38 providers (NP-DOCS-V9-4) and I98 has the
   `DEPLOY.md` enrichment bullet point to the Help Center's key guides only for the abuse.ch and
   GreyNoise keys they cover and to each provider's sheet in Settings → Integrations → Enrichment for
-  the steps to get its key (NP-DOCS-V10-1). **Open for the orchestrator:** nothing classed fix under
-  I93 (both I102 verifiers read I102 as fixed, and their four new problems are roadmap class); the
+  the steps to get its key (NP-DOCS-V10-1). **Settled by rulings I104 and I105** (INT.md section
+  23): I104 has G1 leave out a graded method's guided pick on a must-not runbook that Rules guides
+  on the same scenario with the same runbook, a rule set after the second holdout was read, against
+  RBS-D25's rule that thresholds are fixed before results are seen; G1 to G11 ran again on every
+  split, Weighted score and AI picks passed and joined the methods that can be chosen, and Similar
+  description stays held back by G10 (`RBS/AS-BUILT.md` section 45); I105 records it on the public
+  pages, in What's new with its runbook selection screenshots taken again from the seeded Demo, and
+  in these records (NP-G1-V2-1, NP-G1-V3-1 and NP-G1-V3-2 settled). **Open for the orchestrator:**
+  nothing classed fix under I93 (both I104 verifiers read I104 as fixed, the I105 documentation
+  fixer fixed the two problems its verifier classed fix, and the six roadmap-class problems of the
+  I104 and I105 checks have ROADMAP section M lines); the
   residuals and the I93 roadmap lines are in ROADMAP section M; the holders I73 left are accepted
   for 0.2.2 under I85 and
   kept as a watch item, and the load envelope stays a test infrastructure item (I53).
@@ -88,12 +104,12 @@ Center's Guided tours page or the palette for the tours; the selection gate runs
   `scripts/measure_runbook_selection.py` for the timings), and
   `python scripts/build_key_guides.py
 --check`
-keeps the guides current. **What is next:** the
-  user's answer to the G1 question, whether
+keeps the guides current. **What is next:** whether
   the 0.2.1 records are re-dated again (no `v0.2.1` tag has been pushed), the
-  commits since `75c290fe` pushed to pull request 167 once authorised, and CI on them; the What's
-  new update id is `0.2.2.2026-12-r21` (I40). **0.2.1** is on `main` at `1212b34e` and still awaits
-  its maintainer's `v0.2.1` tag (see the next bullet). Read
+  commits since `579267c3` pushed to pull request 167 once authorised, and CI on them; the built-in
+  `suricata` rule id and a further independent holdout stay on the roadmap (ROADMAP section M);
+  the What's new update id is `0.2.2.2026-12-r21` (I40). **0.2.1** is on `main` at `1212b34e` and
+  still awaits its maintainer's `v0.2.1` tag (see the next bullet). Read
   `docs/research/2026-12-round21/README.md` (it indexes the notes, PLAN, SIGNOFF, the wave and INT
   records and every package folder), the Round 21 bullet in `AGENTS.md` and the `[Unreleased]`
   changelog.
@@ -731,7 +747,7 @@ can never override.
 cd backend
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt        # greenlet is pinned, so a fresh install is green
-python -m pytest -q                         # latest recorded full run: 19,076 passed, 42 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
+python -m pytest -q                         # latest recorded full run: 19,091 passed, 42 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
 ```
 
 ### WebUI build + tests + lint
@@ -740,7 +756,7 @@ cd webui
 npm ci
 npm run check:types # hard-fail API drift in CI with TLSOC_REQUIRE_TYPEGEN=1
 npm run gates       # tokens, contrast, CVD, and raw-style regression guards
-npm run test:strict # latest recorded full run: 13,082 passed, 1 skipped / 1,091 files with the stamped build in place; CI-parity quiet-output gate
+npm run test:strict # latest recorded full run: 13,087 passed, 1 skipped / 1,091 files with the stamped build in place; CI-parity quiet-output gate
 npm run lint -- --max-warnings=0
 npm run build      # version-matched MkDocs Help Center + tsc --noEmit + Vite
 npm run docs:check # verify the generated docs artifact matches VERSION
