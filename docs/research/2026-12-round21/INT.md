@@ -12072,7 +12072,7 @@ the maintainer pushes the branch; this step pushes nothing.
 | `docs/HANDOFF.md` | `29d4b031`: the date, the rulings to I105, the push at `579267c3`, What shipped, the G1 question answered, "Settled by rulings I104 and I105", Open for the orchestrator, What is next, the `e14bbaf8` gates and the quick start counts. Items 77 before and after. |
 | `INT.md` | this section 23 and the pointer to it at the start of section 22. List items 632 before, 660 after. |
 | ENTRY-LEDGER | no row: the entry chunk did not change (section 23.10). |
-| `Journal.md` | in the commit after this one: the six entries given, in time order (18:57Z the I104 Console verifier, 19:13Z the I104 gate verifier, 19:18Z the I104 fixer, 19:43Z the documentation writer, 19:55Z the documentation verifier, 20:01Z the documentation fixer), then this step's. `###` headings 1,995 before, 2,002 after. |
+| `Journal.md` | in the commit after this one: the six entries given, in time order (18:57Z the I104 Console verifier, 19:13Z the I104 gate verifier, 19:18Z the I104 fixer, 19:43Z the documentation writer, 19:55Z the documentation verifier, 20:01Z the documentation fixer), then this step's. `###` headings 1,995 before, 2,002 after. The I104 builder's 18:19Z entry, the seventh given, was not carried here; the orchestrator appended it later, verbatim and marked as added late (NP-G1-REC-1, section 23.13). |
 | Public pages, known limitations, What's new | the I105 documentation writer's and fixer's (sections 23.6 and 23.8); this step did not change them. |
 
 **Checks on the records.** On `29d4b031`, with this section's pointer line in place: the 45 record

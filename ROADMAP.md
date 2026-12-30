@@ -1800,7 +1800,7 @@ Quality lanes and open test items:
   `test_round21_primary_manifest_rule.py`), 42 files and 1,219 tests, as the subsections of `INT.md`
   section 22 give the set. The Journal is append-only, so the entry stays as written; later records
   name the set by its files, as `INT.md` section 22.15 does.
-- ☐ **The I104 builder's Journal entry** (`INT.md` section 23.13; NP-G1-REC-1, low, a ROADMAP line
+- ☑ **The I104 builder's Journal entry** (`INT.md` section 23.13; NP-G1-REC-1, low, a ROADMAP line
   under SIGNOFF I93 and I105, since it is a gap in the completeness of a record: it states nothing
   false about the product, is not on a public page and does not touch security): the builder's
   entry of 18:19Z on 2026-12-30 ("I104 builder, G1 counted against Rules and two more selection
@@ -1810,7 +1810,9 @@ Quality lanes and open test items:
   the entry, and the orchestrator owns the Journal (AGENTS section 9). On the orchestrator's next
   Journal pass: append the entry verbatim from that report, after the entries already there since
   the Journal is append-only, with a line saying it was added late, and correct section 23.11's
-  Journal row to seven given entries.
+  Journal row to seven given entries. DONE: the orchestrator appended the builder's entry verbatim,
+  with a line saying it was added late, after the records review's entries, and section 23.11's
+  Journal row now says so.
 - ☐ **The record and docs set in `INT.md` section 23.11 and the Journal entry of 21:15Z on
   2026-12-30** (`INT.md` section 23.13; NP-G1-REC-3, low, a ROADMAP line under SIGNOFF I93 and
   I105, since it is a wrong figure about a check in a research record and an append-only entry, not
