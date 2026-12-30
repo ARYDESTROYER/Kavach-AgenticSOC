@@ -173,23 +173,29 @@ These entries describe what the 0.2.2 Testing candidate changes, listed in the `
 section of the changelog until the release is cut. The 0.2.1 entries below still hold unless an
 entry here says otherwise.
 
-### Rules is the only way a runbook is chosen
+### Similar description cannot be chosen, and a misleading pick Rules makes remains
 
-Weighted score, Similar description and AI picks from a shortlist are built and shown in
-Settings and in Compare methods, but none of them can be chosen in this release. On a second set
-of 103 test cases, written by an agent that saw only the test brief and none of the code, each
-of them gave the investigator a runbook that would have misled it on one case, where the quality
-bar allows none, and Similar description also fell short of the improvement over Rules it must
-show. A stored choice of any of them reads Rules, a settings change that names one is refused,
-and Compare methods still shows what each would choose, at no cost. The case all three missed is
-a Suricata alert for a command and control callback: the built-in Scanning and reconnaissance
-runbook names the rule `suricata`, so Rules attaches it to that alert as well. A live comparison
-of the methods on your own cases, run beside the normal investigation as a runbook trial is, is
-not built.
+Rules stays the default, and Weighted score and AI picks from a shortlist can be chosen. Similar
+description is built and shown in Settings and in Compare methods but cannot be chosen in this
+release. On a second set of 103 test cases, written by an agent that saw only the test brief and
+none of the code, it chose better than Rules but not by the margin set before testing: on the
+cases that rename a vendor's rule or that a built-in runbook fits, its first choice was
+acceptable on 93.3 percent, against Rules' 56.7 percent and a bar of Rules plus 40 points. A
+stored choice of it reads Rules, a settings change that names it is refused, and Compare methods
+still shows what it would choose, at no cost.
 
-**Required change:** none for operators. Before any other method ships, the roadmap asks for a
-ruling on that built-in rule id and on whether the quality bar should exempt the exact matches
-Rules makes too, and for a further independent set of test cases.
+On one of those cases, a Suricata alert for a command and control callback, every method guides
+the investigator with a runbook that would mislead it: the built-in Scanning and reconnaissance
+runbook names the rule `suricata`, so Rules attaches it to that alert as an exact match, and
+every other method guides with an exact match where one exists. The quality bar allows no
+guided pick of a misleading runbook, but it leaves out one that Rules makes too on the same
+case, and that is what lets Weighted score and AI picks be chosen. That rule was set after the
+second set of test cases was read, against the rule that thresholds are fixed before results are
+seen. A live comparison of the methods on your own cases, run beside the normal investigation as
+a runbook trial is, is not built.
+
+**Required change:** none for operators. Dropping `suricata` from the built-in runbook changes
+what Rules picks, so it is on the roadmap, with a further independent set of test cases.
 
 ### Compare methods reads older cases as not recorded
 
@@ -222,8 +228,9 @@ readings remain.
   one idle hour (109 to 177 ms) and lower in another (106 to 121 ms, where this release read
   above it in six of nine rounds).
 
-Rules is the only method a person can choose, so the readings a person meets are Settings
-Compare and a match preview under another method.
+A person meets these readings in Settings Compare, in a match preview under another method, and
+in a case's selection under Weighted score or AI picks from a shortlist; AI picks' model call on
+a close call is not in them.
 
 **Required change:** none; freezing the objects made at start-up, so that the collector skips
 them, is on the roadmap.
