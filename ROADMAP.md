@@ -1671,8 +1671,8 @@ Quality lanes and open test items:
   this line). On the next pass of the page, name them all as `INT.md` sections 22.2, 22.9 and 22.10
   do. Since the I99 records (`e6080956`; `INT.md` section 22.11), the bullet names the commits after
   `75c290fe` by range up to `954feac6`, as this line asks, and calls the later ones "the I99 records
-  after `954feac6`", so the description above is of the bullet before `e6080956`; the commits of
-  the I99 records review (`INT.md` section 22.12) fall under that name only if it is read as every
+  after `954feac6`", so the description above is of the bullet before `e6080956`; the commits of the
+  I99 records review (`INT.md` section 22.12) fall under that name only if it is read as every
   records commit after `954feac6`, the shape NP-REC-I96-3 found for "these records", so the line
   stays open for them (found by the I99 records review and folded into this line under SIGNOFF I93,
   since it is record wording about a record, not about the product or a public page). Since the I101
@@ -1683,6 +1683,11 @@ Quality lanes and open test items:
   bullet also names by range the commits from `d2807975` to `386ffa87`, those of the I101 records
   review (`4310cd20` to `595cc73f`) among them, and calls the later ones "the I103 records after
   `386ffa87`", so the line stays open, in the same shape, for the commits of any review of those
+  records. Since the I105 records (`INT.md` section 23), the bullet says the branch was pushed at
+  `579267c3` on 2026-12-28 with the commits after `75c290fe`, the I103 records (`606b54aa` to
+  `a6b5f98a`) and their review (`579267c3`) among them, and that its aggregate passed, names by
+  range the commits from `6177a8c8` to `e14bbaf8`, and calls the later ones "the I105 records after
+  `e14bbaf8`", so the line stays open, in the same shape, for the commits of any review of those
   records.
 - ☐ **The Round 3 enrichment row of `docs/ENVIRONMENT.md` section 2.3 and section 2.7's keyed list**
   (`INT.md` section 22.9; NP-DOCS-V10-2, nit, a ROADMAP line under SIGNOFF I93, since each
