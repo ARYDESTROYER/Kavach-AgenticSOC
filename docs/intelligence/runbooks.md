@@ -137,9 +137,8 @@ The selection method, set at the top of the Runbooks on cases group in Settings 
 runbook is chosen**), chooses among the Published versions, and each case says why its choice
 was made. Only AI picks from a shortlist may call a model.
 
-- **Rules** (the default) is the matching
-  above: Applies when conditions decide, a rule first, then a technique, then the other
-  conditions.
+- **Rules** (the default) is the matching above: Applies when conditions decide, a rule first,
+  then a technique, then the other conditions.
 - **Weighted score** chooses among the ones whose Applies when conditions match the case when
   any do. Otherwise it scores each one whose other conditions hold on the case's rule, ATT&CK
   techniques (more for the same technique than for its parent, less when the source or the
