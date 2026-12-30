@@ -36,7 +36,7 @@ from tests.test_round21_start_runbook_trials import (  # noqa: F401 (fixtures)
 )
 
 #: These tests change the method in force and watch what follows, so Weighted score may be chosen
-#: for their run: SIGNOFF W6 holds every method but Rules back in this release.
+#: for their run whatever the release offers (since SIGNOFF I104 it offers Weighted score).
 pytestmark = pytest.mark.usefixtures("scored_available")
 
 

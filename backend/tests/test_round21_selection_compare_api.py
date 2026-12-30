@@ -126,7 +126,8 @@ def test_case_route_grants_and_picks(box, rbac_box) -> None:
     assert picks["rules"]["runbook_id"] == "brute-force-password-spray"
     assert picks["scored"]["runbook_id"] == "brute-force-password-spray"
     assert picks["scored"]["posture"] == "guides_agent" and picks["scored"]["record"]["method"] == "scored"
-    # Each method's flag is the release's (SIGNOFF W6: Rules alone); Compare still shows its pick.
+    # Each method's flag is the release's (SIGNOFF W6 and I104: Rules, Weighted score and AI
+    # picks); Compare still shows Similar description's pick.
     assert {m: p["available"] for m, p in picks.items()} == {
         m: m in RUNBOOK_SELECTION_AVAILABLE_MODES for m in picks}
     assert all(p["needs_ai"] is False for m, p in picks.items() if m != "ai_shortlist")
