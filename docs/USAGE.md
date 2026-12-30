@@ -1639,12 +1639,18 @@ needs `runbooks:read`.
 **How a runbook is chosen (0.2.2).** `runbooks.selection.mode` names the selection method
 (`engine/runbook_select.py`). Four are built: `rules` (the matching above, the default),
 `scored` (Weighted score), `similar` (Similar description) and `ai_shortlist` (AI picks from a
-shortlist). Rules is the only method that can be chosen in this release
-(`RUNBOOK_SELECTION_AVAILABLE_MODES`): a write naming another answers `422`, and a stored
-value is repaired to `rules` on load, because on test cases written apart from the code each
-of the other three gave the investigator a runbook that would have misled it. Settings →
-Integrations → Runbooks shows all four under **How a runbook is chosen**, the other three
-marked "Not available in this release". **Compare methods** (`POST
+shortlist). Rules, Weighted score and AI picks can be chosen
+(`RUNBOOK_SELECTION_AVAILABLE_MODES`); AI picks makes one model call on a close call, through
+the one gateway and inside the daily AI budget. Similar description is held back: a write
+naming it answers `422`, and a stored `similar` is repaired to `rules` on load, because on test
+cases written apart from the code it chose better than Rules but not by the margin set before
+testing (gate G10). Weighted score and AI picks pass every gate there because gate G1, which
+allows no guided pick of a misleading runbook, leaves out one that Rules makes too on the same
+case; that rule was set after the second set of test cases was read. Settings → Integrations →
+Runbooks shows all four under **How a runbook is chosen**, Similar description marked "Not
+available in this release". Saving a different method ends the running runbook trials recorded
+under another method, each audited first, then one `runbook.selection_changed` row; in Demo
+Mode the method is held in the Demo session and changes nothing stored. **Compare methods** (`POST
 /api/runbook-selection/compare`, `runbooks:read` and `cases:read`) shows what each method
 would choose on the last 500 cases of 30 days, before their verdict, at no cost; a case's
 **Why this runbook** names the method that chose its runbook, and its **Details** read what

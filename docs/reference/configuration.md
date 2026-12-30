@@ -385,7 +385,7 @@ that chooses among the Published runbooks.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `mode` | `rules` | `rules`, the only method available in this release. `scored` (Weighted score), `similar` and `ai_shortlist` are built but not available: a stored value reads `rules`, and a write naming one answers `422` |
+| `mode` | `rules` | `rules`, `scored` (Weighted score) or `ai_shortlist` (AI picks from a shortlist, which may make a model call on a close call). `similar` (Similar description) is built but not available in this release: a stored value reads `rules`, and a write naming it answers `422` |
 | `min_score` | 0.40 | Weighted score's bar to guide the agent, 0.20 to 0.90. A runbook below it but at least half of it is attached for people only |
 | `similar_min_score` | 2.5 | Similar description's least similarity, 1 to 10 |
 | `similar_margin` | 0.40 | Similar description's lead over the next runbook, 0.05 to 0.70 |
@@ -393,13 +393,14 @@ that chooses among the Published runbooks.
 | `ai_shortlist_size` | 3 | The runbooks AI picks chooses among, 2 to 5 |
 | `use_source_techniques` | `true` | Read technique ids from the detection's own fields; they count for less than techniques declared in Detection & Rules |
 
-While `rules` is the only method available, as in this release, no write changes `mode`, so
-none ends a trial, and Settings shows none of the other keys' fields: it shows a key's field only
-under a method that uses it. A write still checks and stores them, and Compare methods reads
-them. Once a method other than the one in use can be chosen, saving a different `mode` ends the
-running runbook trials after the save, audited first, and tells each trial's starter, and while
-Demo Mode is on such a change of method is held in the Demo session, changes nothing stored and
-ends no trial. The other keys end no trial.
+`scored` and `ai_shortlist` are available because the corpus check that allows no misleading
+runbook (gate G1) leaves out a misleading pick that Rules makes too on the same test case; that
+rule was set after the second set of test cases was read. Settings shows a key's field only
+under a method that uses it, so under `rules` it shows none of the other keys' fields. A write
+still checks and stores them, and Compare methods reads them. Saving a different `mode` ends the
+running runbook trials recorded under another method after the save, audited first, and tells
+each trial's starter, and while Demo Mode is on a change of method is held in the Demo session,
+changes nothing stored and ends no trial. The other keys end no trial.
 
 **Runbook trials** (`runbooks.trial`, Round 17; **Settings → Integrations → Runbooks →
 Trials**). A [trial](../intelligence/runbooks.md#trials) runs a version in review in a

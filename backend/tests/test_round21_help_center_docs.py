@@ -8,11 +8,14 @@ falls behind the code fails here rather than in front of an operator:
   are valid patterns that match what the page says, its startup log sentence says what
   ``engine/runbook_select.scan_legacy_pattern_ids`` counts, and ``reference/api.md`` names the
   validation warnings ``engine/runbook_catalog.py`` returns.
-* CON-4, EXP-3, REC-2 (ruling I4): while ``config.RUNBOOK_SELECTION_AVAILABLE_MODES`` holds
-  Rules alone, ``intelligence/runbooks.md`` and ``reference/configuration.md`` say the
-  trial-ending save, the Demo session sentence and the method fields apply only once another
-  method can be chosen, and name the fields by the labels the Console gives them and the
-  methods ``fieldsFor`` shows each under.
+* CON-4, EXP-3, REC-2 (ruling I4, reworded under rulings I104 and I105): now that
+  ``config.RUNBOOK_SELECTION_AVAILABLE_MODES`` holds Rules, Weighted score and AI picks,
+  ``intelligence/runbooks.md`` and ``reference/configuration.md`` state the trial-ending save and
+  the Demo session sentence without the "once another method can be chosen" qualifier, say that
+  Settings shows no method field under Rules, and name the fields by the labels the Console gives
+  them and the methods ``fieldsFor`` shows each under; and every public page that says Weighted
+  score and AI picks can be chosen also says the G1 rule that let them through was set after the
+  second set of test cases was read (ruling I105).
 * SEC-1, REC-5: ``getting-started/tours.md`` and ``USAGE.md`` say what a tour saves (the
   finished tours, audited; the offer's showings and its switch, saved without an audit row, as
   ``api/routes_prefs._AUDITED_MISC_KEYS`` and the Console's tour host decide) and that a page a
@@ -192,9 +195,10 @@ def test_the_validate_row_names_the_warnings() -> None:
 # --------------------------------------------------------------------------- #
 CONFIGURATION = "reference/configuration.md"
 METHOD_WORDS = ROOT / "webui" / "src" / "soc" / "runbooks" / "selection" / "method-words.ts"
-#: The qualifier that opens every sentence about changing the method (ruling I4).
+#: The qualifier ruling I4 put before every sentence about changing the method while Rules was
+#: the only method; with three methods to choose from (ruling I104) no page keeps it.
 ONCE_ANOTHER = "Once a method other than the one in use can be chosen"
-#: Phrases that describe a change of method, which no save can make with Rules alone.
+#: Phrases that describe a change of method, which a save can make now (ruling I104).
 METHOD_CHANGE_PHRASES = (
     "ends the running trials",
     "ends the running runbook trials",
@@ -214,38 +218,79 @@ def _console_label(constant: str) -> str:
     return match.group(1)
 
 
-def _qualified(paragraphs: list[str]) -> None:
+def _unqualified(paragraphs: list[str]) -> None:
+    """Every sentence about a change of method states it plainly: a save can change the method
+    now, so none keeps ruling I4's qualifier and none says Rules is the only method."""
     hits = 0
     for paragraph in paragraphs:
-        for phrase in METHOD_CHANGE_PHRASES:
-            at = paragraph.find(phrase)
-            if at < 0:
-                continue
-            hits += 1
-            start = paragraph.find(ONCE_ANOTHER)
-            assert 0 <= start < at, f"'{phrase}' is not qualified by '{ONCE_ANOTHER}': {paragraph[:200]}"
+        assert ONCE_ANOTHER not in paragraph, paragraph[:200]
+        assert "Rules is the only method" not in paragraph, paragraph[:200]
+        hits += sum(1 for phrase in METHOD_CHANGE_PHRASES if phrase in paragraph)
     assert hits, "no sentence about a change of method was found"
 
 
-def test_this_release_offers_rules_alone() -> None:
-    """The pages below are written for one available method. When a second method ships,
-    reword them (and the RBS AS-BUILT section 39 list) and change these cases with them."""
-    assert RUNBOOK_SELECTION_AVAILABLE_MODES == ("rules",)
+#: How the pages name each method a person can choose (``RUNBOOK_SELECTION_AVAILABLE_MODES``).
+METHOD_PAGE_NAMES = {"rules": "Rules", "scored": "Weighted score", "ai_shortlist": "AI picks from a shortlist"}
+#: The sentence ending every public page that says Weighted score and AI picks can be chosen
+#: carries (ruling I105): the G1 rule that let them through came after the holdout was read.
+G1_RULE_TIMING = "after the second set of test cases was read"
+#: The public pages that say which methods can be chosen (ruling I105).
+CHOOSABLE_PAGES = (
+    "intelligence/runbooks.md",
+    "administration/settings.md",
+    "reference/configuration.md",
+    "reference/api.md",
+    "USAGE.md",
+    "operations/upgrades.md",
+    "releases/known-limitations.md",
+    "releases/0.2.2.md",
+    "releases/0.2.md",
+    "releases/notes/0.2.2.json",
+)
 
 
-def test_the_runbooks_page_qualifies_every_change_of_method() -> None:
+def test_this_release_offers_rules_weighted_score_and_ai_picks() -> None:
+    """The pages below are written for Rules, Weighted score and AI picks from a shortlist, with
+    Similar description held back (rulings I104 and I105). When the list changes, reword them
+    and change these cases with them."""
+    assert RUNBOOK_SELECTION_AVAILABLE_MODES == ("rules", "scored", "ai_shortlist")
+
+
+def test_the_runbooks_page_states_every_change_of_method() -> None:
     section = _section(_page(RUNBOOKS), "### Selection methods")
-    _qualified(_paragraphs(section))
+    _unqualified(_paragraphs(section))
     flat = _flat(section)
     assert "with the values on the page before you save them" not in flat
-    assert "While Rules is the only method, as in this release, no save changes the method" in flat
+    assert "Saving a different method ends the running trials recorded under another method" in flat
+    assert "In Demo Mode the method you choose lasts for the Demo session and changes nothing stored" in flat
+    names = [METHOD_PAGE_NAMES[m] for m in RUNBOOK_SELECTION_AVAILABLE_MODES]
+    assert f"You can choose {names[0]}, {names[1]} or {names[2]}." in flat
+    assert "Similar description is built but cannot be chosen" in flat
+    assert "not by the margin set before testing" in flat
+    assert G1_RULE_TIMING in flat
 
 
-def test_the_runbooks_page_says_settings_shows_no_method_field_with_rules_alone() -> None:
+def test_the_runbooks_page_says_settings_shows_no_method_field_under_rules() -> None:
     flat = _flat(_section(_page(RUNBOOKS), "### Selection methods"))
-    assert "while Rules is the only method it shows none of them" in flat
+    assert "so under Rules it shows none of them" in flat
+    assert "while Rules is the only method" not in flat
     for constant in ("FIELD_MIN_SCORE", "FIELD_SOURCE_TECHNIQUES"):
         assert f"**{_console_label(constant)}**" in flat
+
+
+@pytest.mark.parametrize("relative", CHOOSABLE_PAGES)
+def test_each_page_that_offers_the_other_methods_says_when_the_g1_rule_was_set(relative: str) -> None:
+    """Ruling I105: a page that says Weighted score and AI picks can be chosen also says the G1
+    rule that let them through was set after the second set of test cases was read, and none
+    still says Rules is the only method or that the other three are held back for a misleading
+    pick."""
+    flat = _flat(_page(relative))
+    assert "Weighted score" in flat and "AI picks" in flat, relative
+    assert G1_RULE_TIMING in flat, relative
+    for stale in ("only method you can choose", "Rules is the only way a runbook is chosen",
+                  "the only method available in this release", "would have misled it",
+                  "While Rules is the only method"):
+        assert stale not in flat, f"{relative}: {stale}"
 
 
 SELECTION_CONFIG = ROOT / "webui" / "src" / "soc" / "runbooks" / "selection" / "config.ts"
@@ -289,15 +334,21 @@ def test_the_runbooks_page_names_the_methods_each_field_shows_under() -> None:
         assert match.group(1) == methods, f"{phrase}: the page says ({match.group(1)}), Settings shows it under {methods}"
 
 
-def test_the_configuration_page_qualifies_every_change_of_method() -> None:
+def test_the_configuration_page_states_every_change_of_method() -> None:
     page = _page(CONFIGURATION)
     start = page.index("**How a runbook is chosen** (`runbooks.selection`")
     end = page.index("**Runbook trials** (`runbooks.trial`")
     paragraphs = _paragraphs(page[start:end])
-    _qualified(paragraphs)
+    _unqualified(paragraphs)
     flat = " ".join(paragraphs)
-    assert "no write changes `mode`, so none ends a trial" in flat
-    assert "it shows a key's field only under a method that uses it" in flat
+    assert "no write changes `mode`, so none ends a trial" not in flat
+    assert "Settings shows a key's field only under a method that uses it" in flat
+    assert "Saving a different `mode` ends the running runbook trials recorded under another method" in flat
+    assert G1_RULE_TIMING in flat
+    row = next(line for line in page.splitlines() if line.startswith("| `mode` |"))
+    for mode in RUNBOOK_SELECTION_AVAILABLE_MODES:
+        assert f"`{mode}`" in row.split("is built but not available")[0], mode
+    assert "`similar` (Similar description) is built but not available in this release" in row
 
 
 # --------------------------------------------------------------------------- #

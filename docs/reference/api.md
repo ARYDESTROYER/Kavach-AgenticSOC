@@ -326,9 +326,11 @@ calls are on the `runbook_trial` usage surface.
 
 ### How a runbook is chosen
 
-Round 21 adds the `runbooks.selection.mode` setting with four built methods; Rules is the only
-one that can be chosen in this release. The case selection read and Compare show what the others
-would choose.
+Round 21 adds the `runbooks.selection.mode` setting with four built methods; Rules (the
+default), Weighted score and AI picks from a shortlist can be chosen, and Similar description is
+not available in this release. The corpus check that let Weighted score and AI picks through
+leaves out a misleading pick Rules makes too, a rule set after the second set of test cases was
+read. The case selection read and Compare show what every method would choose.
 These reads change nothing and call no model.
 
 | Operation | Contract |

@@ -134,10 +134,10 @@ the fallback or none; the entry is kept as written and matches again once this r
 ### Selection methods
 
 The selection method, set at the top of the Runbooks on cases group in Settings (**How a
-runbook is chosen**), chooses among the Published versions. None calls a model in this
-release, and each case says why its choice was made.
+runbook is chosen**), chooses among the Published versions, and each case says why its choice
+was made. Only AI picks from a shortlist may call a model.
 
-- **Rules** (the default, and the only method you can choose in this release) is the matching
+- **Rules** (the default) is the matching
   above: Applies when conditions decide, a rule first, then a technique, then the other
   conditions.
 - **Weighted score** chooses among the ones whose Applies when conditions match the case when
@@ -151,18 +151,22 @@ release, and each case says why its choice was made.
   runbook a rule or a technique points to, and **AI picks from a shortlist** lets the AI choose
   among a few runbooks code ranked, on close calls only.
 
-Weighted score, Similar description and AI picks from a shortlist are built but not available in
-this release. On test cases written apart from the code, each one gave the investigator a
-runbook that would have misled it, and Similar description also fell short of the improvement
-over Rules it must show. Their cards say so and cannot be chosen, and Compare methods still shows
-what they would choose.
+You can choose Rules, Weighted score or AI picks from a shortlist. AI picks makes one model call
+on a close call, in the daily AI budget and the cost ledger; when code is confident no model is
+called, and when the AI cannot answer the weighted score decides. Similar description is built
+but cannot be chosen: on test cases written apart from the code it chose better than Rules, but
+not by the margin set before testing. Its card says so, and Compare methods still shows what it
+would choose. Weighted score and AI picks passed every quality check on those test cases once
+the check that allows no misleading runbook left out a misleading pick that Rules makes too on
+the same case; that rule was set after the second set of test cases was read, not before
+testing (see [Known limitations](../releases/known-limitations.md#version-022)).
 
-Settings shows the fields of the method chosen on the page, so while Rules is the only
-method it shows none of them. **Least score to guide the agent** (Weighted score and AI
-picks), the similarity fields (Similar description and AI picks), the shortlist fields (AI
-picks) and **Use techniques the source reports** (every method but Rules) appear once a
-method that uses them can be chosen. Meanwhile their stored values (`runbooks.selection` in
-[Configuration](../reference/configuration.md)) are kept, and Compare methods uses them.
+Settings shows the fields of the method chosen on the page: **Least score to guide the agent**
+(Weighted score and AI picks), the similarity fields (Similar description and AI picks), the
+shortlist fields (AI picks) and **Use techniques the source reports** (every method but Rules),
+so under Rules it shows none of them. A field the page does not show keeps its stored value
+(`runbooks.selection` in [Configuration](../reference/configuration.md)), and Compare methods
+uses it.
 
 **Use techniques the source reports** lets Weighted score read technique ids from the
 detection's own fields, such as `threat.technique.id` or `rule.mitre.id`; they count for less
@@ -171,17 +175,15 @@ techniques in the header also count, not only those in Applies when.
 
 **Compare methods** shows what each method would choose on your last 500 cases of 30 days, as
 they stood before their verdict, with the method settings as the page holds them, saved or not
-(while Rules is the only method, the page has none to change, so these are the stored ones).
+(a field the page does not show reads its stored value).
 It changes nothing and calls no model.
 
 A change of method applies to new investigations and new attachments; runs already on a case keep
-the reason they were attached. While Rules is the only method, as in this release, no save
-changes the method: Settings says that Rules is the only method in this release and that
-Compare methods shows what the others would choose. Once a method other than the one in use
-can be chosen, saving a different method ends the running trials, because a trial compares
-choices made one way: the page lists them before you confirm, each keeps its reading so far,
-and the person who started it is told; and in Demo Mode the method you choose then lasts for
-the Demo session and changes nothing stored.
+the reason they were attached. Saving a different method ends the running trials recorded under
+another method, because a trial compares choices made one way: the page lists them before you
+confirm, each keeps its reading so far, and the person who started it is told. In Demo Mode the
+method you choose lasts for the Demo session and changes nothing stored, so no trial ends; new
+Demo cases follow it, and the seeded Demo history keeps the runbooks Rules chose.
 
 For a runbook attached automatically, **Why this runbook**, on the Response tab, names the
 method that chose it ("Chosen by Rules."), whether it was attached as a confident choice or for
@@ -484,11 +486,10 @@ Draft, then In review, then In trial, then Published; Move back to trial takes a
   scope cannot read the trial, so the dialog says so and always asks for the reason. Sending the version back or retiring the runbook ends the
   trial too, and retiring a runbook in trial needs `runbooks:publish`.
 - A trial records the [selection method](#selection-methods) in force when it starts, and the
-  Trial view and the Start trial dialog name it when it is not Rules. Once a method other than
-  the one in use can be chosen, saving a different method ends the running trials recorded
-  under another method, each keeping its reading so far, and the person who started each one
-  gets an Inbox notice when they can open the trial, as for the notices below. While Rules is
-  the only method, as in this release, no save does.
+  Trial view and the Start trial dialog name it when it is not Rules. Saving a different
+  method ends the running trials recorded under another method, each keeping its reading so
+  far, and the person who started each one gets an Inbox notice when they can open the trial,
+  as for the notices below. In Demo Mode a change of method ends no trial.
 - When the normal investigation closed a case and the trial would not have, a person may be
   asked to review it in the [auto-close review](../automation/auto-close-review.md) queue,
   without being told why.

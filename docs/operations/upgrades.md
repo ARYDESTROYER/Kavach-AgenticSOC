@@ -552,9 +552,12 @@ Read these before upgrading:
   Card to a Workflows webhook (`payload_format` `adaptive_card`). See
   [Microsoft Teams](../administration/notifications.md#microsoft-teams).
 - **How a runbook is chosen.** The new `runbooks.selection` block chooses among the Published
-  runbooks. Rules, the default, is the only method in this release, and it chooses as 0.2.1
-  did; `PUT /api/settings` naming another `mode` answers `422`. A rule in Applies when that
-  starts with `pattern:` is now a
+  runbooks. Rules, the default, chooses as 0.2.1 did, so nothing changes until an administrator
+  chooses Weighted score or AI picks from a shortlist (which makes a model call on a close call,
+  in the daily AI budget). The quality rule that let those two through, which leaves out a
+  misleading pick Rules makes too, was set after the second set of test cases was read. Similar
+  description is held back: `PUT /api/settings` naming `similar` answers `422`. A rule in
+  Applies when that starts with `pattern:` is now a
   [rule name pattern](../intelligence/runbooks.md#rule-name-patterns): a stored runbook whose
   rule id starts with `pattern:` now matches rule names by it, and the backend logs each such
   Published version at startup. A case created before the upgrade has no selection facts.
@@ -583,9 +586,11 @@ From 0.2.1's code, not from the lane, a rollback to 0.2.1 also:
 - runs URLhaus, ThreatFox and MalwareBazaar as keyless again: without a key abuse.ch does not
   answer them, and with `TLSOC_ABUSECH_AUTH_KEY` set they send it as before;
 - stops applying a push source's records list, severity values and the time chain, so a push
-  source with a severity ladder maximum reads its events as Critical again; and
+  source with a severity ladder maximum reads its events as Critical again;
 - no longer bounds a poll at its start, so a sender whose clock runs ahead can move a feed's
-  read position into the future again.
+  read position into the future again; and
+- chooses every runbook by its Applies when conditions, as Rules does, whatever method
+  `runbooks.selection.mode` names.
 
 ### Changes made for 0.2.1
 
