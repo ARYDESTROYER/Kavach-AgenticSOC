@@ -1618,15 +1618,18 @@ RUNBOOK_TRIAL_BOUNDS: dict[str, tuple[float, float, bool]] = dict(RunbookTrialCo
 #: Round 21 (R21-RBS): the ways a runbook can be chosen for a case, in the order the Console
 #: lists them. ``rules`` is today's matcher and the default (round decision D1).
 RUNBOOK_SELECTION_MODES: tuple[str, ...] = ("rules", "scored", "similar", "ai_shortlist")
-#: The methods a person may choose (Round 21, SIGNOFF S5 and W6). A method other than Rules is
-#: here if and only if it passes every corpus gate (``engine/runbook_selection_eval``) on the
-#: second holdout, written by an agent that never saw the code, and on the tune split; a method
-#: outside it is built but held back: a stored mode outside this set reads ``rules`` (repaired
-#: with a warning) and a settings write that asks for it answers 422. On the second holdout
-#: Weighted score, Similar description and AI picks from a shortlist each guided the
-#: investigator with a must-not runbook on one scenario (G1), and Similar description also
-#: missed its improvement bar (G10), so only Rules is offered (``gate.GATES_MISSED_HOLDOUT2``).
-RUNBOOK_SELECTION_AVAILABLE_MODES: tuple[str, ...] = ("rules",)
+#: The methods a person may choose (Round 21, SIGNOFF S5, W6 and I104), in
+#: ``RUNBOOK_SELECTION_MODES`` order with Rules first and still the default. A method other than
+#: Rules is here if and only if it passes every corpus gate (``engine/runbook_selection_eval``)
+#: on the second holdout, written by an agent that never saw the code, and on the tune split; a
+#: method outside it is built but held back: a stored mode outside this set reads ``rules``
+#: (repaired with a warning) and a settings write that asks for it answers 422. Weighted score
+#: and AI picks from a shortlist pass every gate there since SIGNOFF I104 (answering W19): G1
+#: leaves out a guided must-not pick Rules makes too, the one on RS-057, a rule set after the
+#: second holdout was read, against RBS-D25's rule that thresholds are fixed before results are
+#: seen. Similar description is held back: it misses its improvement bar there (G10, 93.3%
+#: acceptable top 1 against Rules' 56.7% plus 40 points; ``gate.GATES_MISSED_HOLDOUT2``).
+RUNBOOK_SELECTION_AVAILABLE_MODES: tuple[str, ...] = ("rules", "scored", "ai_shortlist")
 RunbookSelectionMode = Literal["rules", "scored", "similar", "ai_shortlist"]
 
 

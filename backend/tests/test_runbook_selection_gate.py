@@ -376,7 +376,7 @@ def test_gate_tune() -> None:
             picks, ms = gate.run_method(method, tune)
         except NotImplementedError:
             continue
-        print(gate.print_table([gate.report(method, "tune", tune, picks, ms)]))
+        print(gate.print_table([gate.report(method, "tune", tune, picks, ms, rules_picks=rules)]))
         failures += gate.gate_failures(method, "tune", tune, picks, rules)
         failures += gate.determinism_failures(method, tune)
         failures += gate.superset_failures(method, tune, rules, _picks_at(method, tune))
@@ -408,7 +408,7 @@ def test_gate_holdout() -> None:
         except NotImplementedError:
             continue
         picks_by_method[method] = picks
-        reports.append(gate.report(method, "holdout", holdout, picks, ms))
+        reports.append(gate.report(method, "holdout", holdout, picks, ms, rules_picks=rules))
         failures += gate.gate_failures(method, "holdout", holdout, picks, rules)
         failures += gate.determinism_failures(method, holdout)
         failures += gate.superset_failures(method, holdout, rules, _picks_at(method, holdout))
@@ -435,7 +435,7 @@ def test_gate_holdout2() -> None:
     reports = [gate.report("rules", "holdout2", holdout2, rules, ms)]
     for method in gate.GRADED_METHODS:
         picks, ms = gate.run_method(method, holdout2)
-        reports.append(gate.report(method, "holdout2", holdout2, picks, ms))
+        reports.append(gate.report(method, "holdout2", holdout2, picks, ms, rules_picks=rules))
     print("\n" + gate.print_table(reports))
     scripted, failures = gate.gates_missed_on("holdout2", holdout2, planner="scripted")
     none, none_failures = gate.gates_missed_on("holdout2", holdout2, planner="none")
@@ -462,6 +462,74 @@ def test_gate_holdout2() -> None:
             decided |= set(tune_missed["none"][method])
         assert (method in RUNBOOK_SELECTION_AVAILABLE_MODES) == (not decided), (method, decided)
     assert RUNBOOK_SELECTION_AVAILABLE_MODES[0] == "rules"
+
+
+def test_g1_leaves_out_the_must_not_pick_rules_makes_too() -> None:
+    """SIGNOFF I104 (the answer to W19): on the second holdout every graded method guides RS-057
+    (rule ``suricata``, a command and control callback) with Scanning and reconnaissance, its one
+    exact match and on its must-not list, as Rules does (RBS-D3, held by G11). G1 leaves that
+    pick out and the report names it; counted the old way, every guided pick on the must-not
+    list, it is over G1's bar of 0."""
+    holdout2 = corpus.load_holdout2()
+    if not holdout2:
+        pytest.skip("holdout2.json is the second holdout of SIGNOFF W6")
+    rules, _ms = gate.run_method("rules", holdout2)
+    rules_057 = next(p for p in rules if p.scenario_id == "RS-057")
+    assert rules_057.guided and rules_057.runbook_id == "scanning-reconnaissance"
+    for method in gate.GRADED_METHODS:
+        picks, _ms = gate.run_method(method, holdout2)
+        failures = gate.gate_failures(method, "holdout2", holdout2, picks, rules)
+        assert not [f for f in failures if f.startswith("G1 ")], (method, failures)
+        rep = gate.report(method, "holdout2", holdout2, picks, rules_picks=rules)
+        # The old counting: every guided pick on the must-not list, over the bar of 0.
+        assert rep.must_not_guided == 1 > gate.G1_MAX_GUIDED_MUST_NOT, method
+        assert rep.must_not_shared_with_rules == ("RS-057",), method
+        assert rep.must_not_counted == 0, method
+        assert "(RS-057 also Rules')" in rep.line(), method
+        # Without Rules' pick beside it the same pick counts, and G1 fails as before.
+        alone = gate.gate_failures(method, "holdout2", holdout2, picks, ())
+        assert [f for f in alone if f.startswith("G1 ")] == [
+            f"G1 {method} holdout2: 1 guided picks are on the must-not list"], method
+
+
+def test_g1_still_counts_a_must_not_pick_rules_does_not_make() -> None:
+    """SIGNOFF I104: only a guided pick Rules makes too, the same runbook guided on the same
+    scenario, is left out. On four synthetic scenarios a method guides Scanning and reconnaissance,
+    on each one's must-not list; Rules guides the same runbook on the first, guides another runbook
+    on the second, attaches the same runbook for people only on the third and does not guide the
+    fourth. G1 counts the last three against its bar of 0 and names the first as left out; a
+    report without Rules' picks counts all four."""
+    must_not = "scanning-reconnaissance"
+    ids = ("RS-T91", "RS-T92", "RS-T93", "RS-T94")
+    scenarios = tuple(
+        corpus.SelectionScenario(id=sid, split="holdout2", kind="builtin_positive",
+                                 rule_values=("suricata",),
+                                 acceptable=frozenset({"suspicious-outbound"}),
+                                 must_not=frozenset({must_not}))
+        for sid in ids)
+    picks = tuple(gate.Pick(sid, must_not, "guides_agent", 1) for sid in ids)
+    rules = (
+        gate.Pick("RS-T91", must_not, "guides_agent", 1),
+        gate.Pick("RS-T92", "suspicious-outbound", "guides_agent", 1),
+        gate.Pick("RS-T93", must_not, "people_only", 0),
+        gate.Pick("RS-T94", corpus.FALLBACK_ID, "fallback", 0),
+    )
+    for method in gate.GRADED_METHODS:
+        failures = gate.gate_failures(method, "synthetic", scenarios, picks, rules,
+                                      holdout_gates=False)
+        assert [f for f in failures if f.startswith("G1 ")] == [
+            f"G1 {method} synthetic: 3 guided picks are on the must-not list, "
+            "1 left out (RS-T91 also Rules')"], method
+        rep = gate.report(method, "synthetic", scenarios, picks, rules_picks=rules)
+        assert (rep.must_not_guided, rep.must_not_counted) == (4, 3)
+        assert rep.must_not_shared_with_rules == ("RS-T91",)
+        # A pick on a must-not runbook that Rules does not guide on any scenario counts in full.
+        alone = gate.gate_failures(method, "synthetic", scenarios, picks, (), holdout_gates=False)
+        assert [f for f in alone if f.startswith("G1 ")] == [
+            f"G1 {method} synthetic: 4 guided picks are on the must-not list"], method
+        bare = gate.report(method, "synthetic", scenarios, picks)
+        assert (bare.must_not_guided, bare.must_not_counted, bare.must_not_shared_with_rules) == (4, 4, ())
+        assert "also Rules'" not in bare.line()
 
 
 #: The SHA-256 of the weights and constants table of SELECTION_WEIGHTS_VERSION 1 (RBS-D19),
