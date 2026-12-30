@@ -19,9 +19,9 @@
           "title": "See why a case got its runbook",
           "summary": "A case's Response tab says how its runbook was chosen, and Compare methods shows what three other ways of choosing would pick on your recent cases, at no cost.",
           "details": [
-            "**Rules**, the Applies when conditions, is the only way a runbook is chosen in this release, and it chooses as before. Settings, Integrations, Runbooks says so under **How a runbook is chosen**.",
+            "**Rules**, the Applies when conditions, stays the default and chooses as before. Under **How a runbook is chosen** you can choose **Weighted score** or **AI picks from a shortlist** instead; AI picks makes a model call on a close call, in the daily AI budget.",
             "**Compare methods** shows what Weighted score, Similar description and AI picks from a shortlist would choose over the cases of the last 30 days, at most 500. It never asks the AI and changes nothing.",
-            "Those three cannot be chosen yet: in testing before release, each gave the investigator a runbook that would have misled it on one case, so they are held back.",
+            "**Similar description** cannot be chosen yet: in testing it chose better than Rules, but not by the margin set before testing. The check that let the other two through leaves out a misleading pick Rules makes too, a rule set after the second set of test cases was read.",
             "In Applies when, a rule that starts with `pattern:` matches rule names, with `*` for any text and `?` for one character."
           ],
           "featured": true,
@@ -30,7 +30,7 @@
           "screenshot": {
             "light": "runbook-selection-light.webp",
             "dark": "runbook-selection-dark.webp",
-            "alt": "Compare methods in the seeded Demo over the last 30 days, 77 cases: Rules, in use, guides the agent on none of them and gives Generic incident or none on all 77, while Weighted score, Similar description and AI picks from a shortlist, each marked Not available in this release, would guide the agent on 19, 18 and 19 cases, with no model calls.",
+            "alt": "Compare methods in the seeded Demo over the last 30 days, 77 cases: Rules, in use, guides the agent on none of them and gives Generic incident or none on all 77, while Weighted score and AI picks from a shortlist would guide the agent on 19 cases each, and Similar description, marked Not available in this release, on 18. No close call would ask the AI, so no model call is made.",
             "caption": "Compare methods on the Demo's cases, which compares on the built-in runbooks as they ship."
           }
         },
