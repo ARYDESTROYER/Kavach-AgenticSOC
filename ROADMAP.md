@@ -991,6 +991,16 @@ Runbook selection and runbooks (RBS, RBT, RBOVR):
   use (`CompareMethodsSheet` gets `{ ...storedSelectionBlock(prefs), ...sel }`, both from the
   working values). On the next pass: say the hidden field keeps the value the page holds, or drop
   the parenthetical.
+- ☐ **The method-change confirm and AI picks' model call** (`INT.md` section 23.13;
+  NP-G1-REC-2, low, the I104 builder's open question for the orchestrator, a ROADMAP line under
+  SIGNOFF I93 and I105, since it is Console wording, the card's chips already say it, no built-in
+  behaviour is wrong, no public page is untrue and nothing touches security): the confirm a change
+  of method asks for (`CONFIRM_TITLE`, `confirmLead`, `CONFIRM_UNREADABLE` and `CONFIRM_ACTION` in
+  `webui/src/soc/runbooks/selection/method-words.ts`) speaks only of the running trials a save
+  ends, and only the AI picks card's chips (`CARD_CHIPS.ai_shortlist`, "A model call on close
+  calls" and "In the daily AI budget") say that the method may call a model. On the next pass of
+  that file: give the confirm one sentence when the target is AI picks from a shortlist, saying it
+  may make a model call through the one gateway inside the daily AI budget, with a Console case.
 - ☐ **Method E** and the **live comparison of methods** on the trial machinery (the reserved
   `@runbook-selection` comparison, L); dense similarity for Similar description; asking the AI
   from the case's Compare view.
@@ -1790,6 +1800,68 @@ Quality lanes and open test items:
   `test_round21_primary_manifest_rule.py`), 42 files and 1,219 tests, as the subsections of `INT.md`
   section 22 give the set. The Journal is append-only, so the entry stays as written; later records
   name the set by its files, as `INT.md` section 22.15 does.
+- ☐ **The I104 builder's Journal entry** (`INT.md` section 23.13; NP-G1-REC-1, low, a ROADMAP line
+  under SIGNOFF I93 and I105, since it is a gap in the completeness of a record: it states nothing
+  false about the product, is not on a public page and does not touch security): the builder's
+  entry of 18:19Z on 2026-12-30 ("I104 builder, G1 counted against Rules and two more selection
+  methods offered") is not in `Journal.md`, so the I104 build itself is not journaled, which the
+  AGENTS process rule requires. `c260a758` appended the seven entries from 18:57Z to 21:15Z, and
+  `INT.md` section 23.11's Journal row names "the six entries given". The builder's report carries
+  the entry, and the orchestrator owns the Journal (AGENTS section 9). On the orchestrator's next
+  Journal pass: append the entry verbatim from that report, after the entries already there since
+  the Journal is append-only, with a line saying it was added late, and correct section 23.11's
+  Journal row to seven given entries.
+- ☐ **The record and docs set in `INT.md` section 23.11 and the Journal entry of 21:15Z on
+  2026-12-30** (`INT.md` section 23.13; NP-G1-REC-3, low, a ROADMAP line under SIGNOFF I93 and
+  I105, since it is a wrong figure about a check in a research record and an append-only entry, not
+  about the product, not on a public page and not security): both give "the 45 record and docs test
+  files" with 1,348 passed and 7 skipped, but `test_round21_help_center_docs.py` is one of the 38
+  files whose names match the set and is named again among the seven beside them, and pytest runs a
+  path given twice twice (that file collects 88 tests given twice and 44 once). The set is 44
+  distinct files, 1,304 passed and 7 skipped on `c260a758` (1,304 plus that file's 44 is 1,348).
+  The two also name different commits for where the checks ran: section 23.11 names `29d4b031` and
+  the Journal `51ffadf9`. The Journal entry stays as written; the Journal entry of the I105 records
+  review and section 23.13 carry the correction. On the next pass of section 23.11: 44 files, 1,304
+  passed and 7 skipped, on one named commit.
+- ☐ **The gate verifier's quote in `INT.md` section 23.4** (`INT.md` section 23.13; NP-G1-REC-4,
+  nit, a ROADMAP line under SIGNOFF I93 and I105, since it is record wording and the dropped
+  sentences are stated in the same section's list of checks): section 23.4 says the reasoning "is
+  quoted below as given", but the quote of the gate and settings verifier's reasoning stops before
+  its last paragraph, "Ruff fatal set is clean. Dash check is empty." The Console and documentation
+  verifiers' quotes are exact. On the next pass of section 23.4: add that paragraph to the end of
+  the quote block.
+- ☐ **The commit named for I104's settings behaviour** (`INT.md` section 23.13; NP-G1-REC-5, nit, a
+  ROADMAP line under SIGNOFF I93 and I105, since it is record wording about which commit did what,
+  not a claim about the product, as NP-REC-I92-3 classed the evidence wording of the same page):
+  `e5cc5c53` changes only backend tests (`test_round21_selection_compare_api.py`,
+  `test_round21_selection_contract.py` and `test_round21_selection_trials.py`); the settings
+  behaviour came with the tuple in `config.py` in `9ec58062`, and in `backend/app` only `config.py`
+  and `gate.py` changed, both there. The Backend line of `docs/releases/0.2.2.md` says the commits
+  after `028a6dd2` change "no backend application code until ruling I104's gate and settings change
+  (`9ec58062` and `e5cc5c53`)", which read literally holds, since `9ec58062` is the first of them to
+  change it; `RBS/AS-BUILT.md` section 45 and `INT.md` section 23.2 describe `e5cc5c53` as holding
+  the settings (a stored `scored` reads as stored and `PUT` takes the two). On the next pass of
+  those three: the I104 backend code as `9ec58062`, with its settings cases in `e5cc5c53`.
+- ☐ **The ENTRY-LEDGER basis in `INT.md` section 23.10** (`INT.md` section 23.13; NP-G1-REC-6, nit,
+  a ROADMAP line under SIGNOFF I93 and I105, since it is wording in a research record about a
+  record): the entry chunk paragraph takes no ledger row "as I105 asks for a row only when it
+  changes", but I105 names the ENTRY-LEDGER among the records with no such condition, and I104 says
+  only "The entry chunk is measured and reported." Taking no row matches precedent: the 0 B wizard
+  change of I89 (`1dfbac32`) has no row (`INT.md` section 22.5). On the next pass of section 23.10:
+  cite that basis (I104 was not a merge and did not change the chunk, as with I89), or add a 0 B
+  row.
+- ☑ **The G1 timing in two I104 verifier Journal entries** (`INT.md` section 23.13; NP-G1-REC-7,
+  nit, a ROADMAP line under SIGNOFF I93 and I105, since it is record wording in the agents' own
+  history entries, which a rewrite would misquote, and nothing about the product is false): the
+  entries of 18:57Z on 2026-12-30 (the I104 Console verifier, "Weighted score and AI picks can be
+  chosen, and Similar description is held back") and 19:13Z (the I104 gate verifier, "Weighted
+  score and AI picks from a shortlist join the offered methods") say the other methods can be
+  chosen, and neither says the G1 rule was set after the second holdout was read, which I105 asks
+  of each record that says so. The entries are verbatim copies of the agents' own and the Journal is
+  append-only, so they stay as written. DONE under SIGNOFF I105 as the records verifier proposed:
+  the Journal entry of the I105 records review and `INT.md` section 23.13 say that the G1 rule
+  letting Weighted score and AI picks through was set after the second holdout was read, against
+  RBS-D25, and that this applies to those two entries; the 21:15Z records entry already gives it.
 - ☐ **The rewrap of the Round 21 status bullet in `docs/HANDOFF.md`** (`INT.md` section 22.12;
   NP-REC-I99-3, nit, a ROADMAP line under SIGNOFF I93, since it is wording and layout in an
   onboarding record the Help Center leaves out with `exclude_docs`, its rendering is unchanged and
