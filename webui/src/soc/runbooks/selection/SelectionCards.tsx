@@ -5,9 +5,10 @@
  * * One Radix radio group, one tab stop, the arrows move; each card's description and chips
  *   reach a screen reader through `aria-describedby`; the chosen card has a 2px edge and the
  *   radio dot, never colour alone; every card is at least 44px tall.
- * * A method this release holds back (it missed its quality gate, SIGNOFF S5) says why and
- *   cannot be chosen. The server names the methods a person may choose
- *   (`available_methods`); when it cannot be asked, the release's own list applies.
+ * * A method this release holds back (it missed its quality gate, SIGNOFF S5; since I104 that
+ *   is Similar description alone) says why, in its own words, and cannot be chosen. The server
+ *   names the methods a person may choose (`available_methods`); when it cannot be asked, the
+ *   release's own list applies.
  * * Choosing a different method than the one saved asks first when running runbook trials
  *   would end (SPEC 8.2): the confirm lists them, and is shown too when they cannot be read.
  *   Confirm changes the page's unsaved settings; the page's Save writes them, and the server
@@ -15,8 +16,8 @@
  * * Demo Mode (SIGNOFF W2): the cards stay live. A method chosen in the Demo is held in the
  *   Demo session and changes nothing stored; the Demo notice says so, and no trial ends.
  * * The trial-ending sentence and the Demo notice show only while a method other than the
- *   current one can be chosen (SIGNOFF I4). With Rules alone (W19) one line says so instead,
- *   and the radio group's description reads that line.
+ *   current one can be chosen (SIGNOFF I4). Beside a server that offers Rules alone one line
+ *   says so instead, and the radio group's description reads that line.
  *
  * Nothing here decides a case (#3): a runbook never closes or escalates one.
  */
@@ -46,8 +47,8 @@ import {
   SELECTION_METHODS,
   SHARED_LINE,
   UNAVAILABLE_LABEL,
-  UNAVAILABLE_REASON,
   cardDescription,
+  unavailableReason,
 } from './method-words';
 
 /** The methods a person may choose in this release, as the server names them (null: unknown). */
@@ -172,7 +173,7 @@ export function SelectionCards({
   };
 
   // A save can end trials, and the Demo can hold a choice, only while another method can be
-  // chosen (SIGNOFF I4); with Rules alone the one line says so (W19).
+  // chosen (SIGNOFF I4); with Rules alone the one line says so.
   const choosable = available.some((method) => method !== value);
   const describedBy = [helpId, choosable ? (demo ? demoId : null) : onlyId, error ? errorId : null].filter(Boolean).join(' ');
 
@@ -272,7 +273,7 @@ export function SelectionCards({
                 </span>
                 {usable ? null : (
                   <span id={reasonId} className="block text-sm text-foreground" data-unavailable-reason="">
-                    <span className="font-medium">{UNAVAILABLE_LABEL}.</span> {UNAVAILABLE_REASON}
+                    <span className="font-medium">{UNAVAILABLE_LABEL}.</span> {unavailableReason(method)}
                   </span>
                 )}
               </span>

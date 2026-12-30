@@ -28,12 +28,12 @@ vi.mock('@/lib/api', async (importOriginal) => {
   };
 });
 
-// A server that offers Weighted score beside Rules, so the Demo has a second method to hold. This
-// release offers Rules alone (SIGNOFF W6); the hold path stays covered for when one passes.
+// The methods this release offers (SIGNOFF I104: Rules, Weighted score and AI picks), so the Demo
+// has another method to hold.
 vi.mock('@/lib/api-runbooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api-runbooks')>()),
   getRunbookSelectionTrialsAffected: vi.fn().mockResolvedValue({
-    total: 0, trials: [], hidden: 0, demo: true, available_methods: ['rules', 'scored'],
+    total: 0, trials: [], hidden: 0, demo: true, available_methods: ['rules', 'scored', 'ai_shortlist'],
   }),
   listRunbookLibrary: vi.fn().mockResolvedValue({ runbooks: [], over_guidance_budget: null }),
 }));

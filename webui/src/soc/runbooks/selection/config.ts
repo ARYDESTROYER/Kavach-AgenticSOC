@@ -15,10 +15,12 @@ import type { RunbookSelectionMethod } from '@/lib/types-runbooks';
 const SELECTION_MODES: readonly RunbookSelectionMethod[] = ['rules', 'scored', 'similar', 'ai_shortlist'];
 
 /**
- * What a person may choose in this release when the server cannot say (SIGNOFF S5 and W6):
- * Rules alone, as `config.RUNBOOK_SELECTION_AVAILABLE_MODES` holds it.
+ * What a person may choose in this release when the server cannot say (SIGNOFF S5, W6 and
+ * I104): Rules, Weighted score and AI picks from a shortlist, in that order, as
+ * `config.RUNBOOK_SELECTION_AVAILABLE_MODES` holds them (`method-words.test.ts` reads the
+ * backend's list). Similar description is held back.
  */
-export const SELECTION_METHODS_AVAILABLE_FALLBACK: readonly RunbookSelectionMethod[] = ['rules'];
+export const SELECTION_METHODS_AVAILABLE_FALLBACK: readonly RunbookSelectionMethod[] = ['rules', 'scored', 'ai_shortlist'];
 
 /** The Runbooks on cases group caption by the stored method (SPEC 9.1). */
 export const GROUP_CAPTION: Readonly<Record<RunbookSelectionMethod, string>> = Object.freeze({
