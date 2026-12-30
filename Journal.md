@@ -18218,3 +18218,92 @@
 - Tests: the 34 record and docs test files gave 1,029 passed and 7 skipped; check_docs (103 pages), build_app_knowledge --check (current, 1,616 chunks, the five breadcrumb warnings), check_version with and without the testing channel (app 0.2.2, docs 0.2) and build_release_notes --check (4 releases, newest update `0.2.2.2026-12-r21`) pass; the ruff fatal set is clean; the dash check, the search for local paths, addresses, email addresses and model identifiers, the identity and trailer checks are clean and the spine diff against `dfbcd6bf` is empty.
 - Status: done. The I103 records are accurate; nothing classed fix is open, and this step changed records only.
 - Next: push `claude/round21` to pull request 167 once authorised and watch CI; the G1 question and re-dating 0.2.1 wait for the user. Rules stays the only method that can be chosen until the G1 question is answered.
+
+### 2026-12-30 18:57Z, I104 Console verifier (G1 v2), the Console side of I104 checked at d4e2feda
+- Context: SIGNOFF I104 (the user's answer 'Count G1 against Rules'), Console side. Checked that every place that offered or explained only Rules now reads true: Weighted score and AI picks can be chosen, and Similar description is held back with its own margin reason.
+- Did: read-only review of the Console diff from 6177a8c8 and a grep of the Console source for Rules-only or 'misled' copy: none in source. Browser check on my own stamped build and in-memory backend, with the seeded Demo and with the Demo off, light and dark: Similar description cannot be chosen by click or arrow keys; Weighted score, AI picks and Rules save and read back after reload; a Demo choice leaves the stored method at Rules; the confirm appears with running trials and with an unreadable list; Compare methods and Other methods label only Similar description; the editor's Preview with note shows for Similar description only; axe 0 on the selection section, the Compare sheet, the details sheet and the confirm.
+- Tests: stamped entry 310,722 B (budget 318,986 B), bundle-first-paint 43 of 43; test:strict 1,091 files, 13,088 passed, 0 skipped, exit 0; tsc and full lint clean; ruff fatal clean; spine diff empty; dash check 0; backend selection tests 170 passed, 1 failing by design (test_this_release_offers_rules_alone, I105's).
+- Status: done. Verdict I104-console fixed. NP-G1-V2-1 (fix, I105 scope): What's new 0.2.2, the knowledge corpus and the Help Center pages still carry the Rules-only and 'misled' copy. NP-G1-V2-2 (roadmap): in Demo Mode the help line says a save ends trials, beside the Demo notice. NP-G1-V2-3 (roadmap): the trials-affected 422 joins three names with 'or'.
+- Next: I105 rewrites the notes and pages, retakes the selection screenshots from the seeded Demo, regenerates the release notes and the knowledge corpus, and changes the Help Center docs cases with the pages.
+
+### 2026-12-30 19:13Z, verifier (I104 gate side), G1 exemption and offered methods checked at d4e2feda
+- Context: Adversarial check of SIGNOFF I104, gate side. G1 now leaves out a guided must-not pick that Rules makes too, and Weighted score and AI picks from a shortlist join the offered methods. Builder commits 9ec58062, e5cc5c53 and d4e2feda, against base 6177a8c8.
+- Did:
+  - Diff review: only gate.py and config.py changed in backend/app. No threshold, weight, evidence rule, holdout, pin or method code changed. Both holdouts hash to their pins and the spine is untouched.
+  - Probed the exemption with 13 synthetic cases: Rules guides another runbook, people only, fallback, none, missing, another scenario, case and space id collisions, a second must-not runbook, a must-not fallback. Each still fails G1. Only a pick Rules guides on the same scenario with the same runbook is left out.
+  - Reran G1 to G11 on tune, the first holdout and the second holdout, with the scripted and none planners, and G9 adversarial over every split, at head and on the old gate.py. The only change is that RS-057's G1 line goes away. The constants and the builder's tables match.
+  - The new gate tests fail on the old gate.py and pass at head. Scratch edits of the offered-methods list show test_gate_holdout2 catches membership changes and Rules first; the order of the other methods is held by the contract test and the Console method-words case.
+  - Server checks with the shipped list: load repair, the settings write and its 422, available flags on the case and compare routes, trials-affected. An AI picks investigation makes one router gateway call inside the budget preflight and writes one runbook_selection ledger row; Weighted score makes no model call.
+  - Stamped entry is 310,722 B (budget 318,986 B), and bundle-first-paint passes 43 of 43.
+- Tests:
+  - Full backend suite: 19,076 passed, 42 skipped, 3 failed. Two are sandbox AWS environment cases, which pass with the AWS variables unset. The third, test_this_release_offers_rules_alone, fails by design and is I105's.
+  - Ruff fatal set clean, spine diff empty, dash check empty.
+- Status: done. Verdict I104-gates: fixed. New problems, all nits classed roadmap under I93:
+  - NP-G1-V1-1: the 'cannot avoid it' rationale holds only when the must-not runbook is the scenario's only exact match.
+  - NP-G1-V1-2: two Console comments lack the after-the-second-holdout qualifier.
+  - NP-G1-V1-3: test_gate_holdout2 does not hold the order of the offered methods itself.
+- Next: I105's docs writer rewords the Rules-only pages, the What's new 0.2.2 notes, the knowledge corpus and test_round21_help_center_docs.py. Until then that test fails on this commit.
+
+### 2026-12-30 19:18Z, I104 fixer, G1 verifier findings reproduced and classed, nothing to fix in the I104 scope
+- Context: SIGNOFF I104 fixer step. One problem classed fix under I93 (NP-G1-V2-1) and five classed roadmap (NP-G1-V1-1, NP-G1-V1-2, NP-G1-V1-3, NP-G1-V2-2, NP-G1-V2-3). Rulings read: W6, W19, I93, I104 and I105.
+- Did: Reproduced NP-G1-V2-1 at d4e2feda. The What's new 0.2.2 source notes (docs/releases/notes/0.2.2.json) and their generated Console copy, the chat knowledge corpus (19 Rules-only matches) and nine Help Center pages still say Rules is the only method and that the other three would have misled the investigator. test_this_release_offers_rules_alone fails by design. Both generators report current, so the fix belongs in the source records, then a regeneration. That is I105's work (REC), so nothing was changed here and no ROADMAP line is needed for it. No runtime Console or backend copy outside the docs and the generated corpora disagrees with I104. Confirmed the five roadmap-class findings as described: code comments and a commit message (V1-1, V1-2), a test guard limit (V1-3), the Demo help line that ruling I4 set (V2-2), and the trials-affected 422 wording (V2-3).
+- Tests: the selection, gate, Help Center, knowledge and release notes backend suites ran 1,041 passed and 1 failed (the by-design docs case). Ruff fatal set clean; spine and dash checks empty; build_release_notes and build_app_knowledge checks current. No Console code changed, so no tsc, eslint, strict run or entry measure.
+- Status: done; no commits, head d4e2feda.
+- Next: I105 rewrites docs/releases/notes/0.2.2.json and the listed Help Center pages, so that Weighted score and AI picks can be chosen and Similar description is held back for its G10 margin, and so that each record says the G1 rule was set after the second holdout was read. It also retakes the runbook selection screenshots from the seeded Demo, regenerates the release notes and the knowledge corpus, and changes test_this_release_offers_rules_alone together with the pages. The five roadmap-class findings get ROADMAP section M lines.
+
+### 2026-12-30 19:43Z, Docs and screenshots writer (SIGNOFF I105), public pages and What's new for G1 against Rules
+- Context: SIGNOFF I105, recording I104 on the public pages: G1 leaves out a guided must-not pick Rules makes too, and Weighted score and AI picks from a shortlist can be chosen while Similar description stays held back (G10). Research records were out of scope.
+- Did:
+  - Rewrote the Rules-only and "misled" sentences in the runbooks, Settings, configuration, API reference, USAGE and upgrades pages, the known limitations, the 0.2.2 page and the 0.2 page. Each page that says the other methods can be chosen also says the G1 rule was set after the second set of test cases was read.
+  - Kept the RS-057 suricata facts and the roadmap item in the known limitation.
+  - Added a 0.2.1 rollback item for the stored method and a troubleshooting entry for a saved method that reads Rules.
+  - Rewrote the What's new 0.2.2 runbook selection highlight and alt text, keeping the update id. Took the Compare methods screenshots again from the seeded Demo; only Similar description is now marked unavailable.
+  - Regenerated the release notes and the knowledge corpus (1,621 chunks). The console map is unchanged.
+  - Reworded the I4 docs cases in test_round21_help_center_docs.py and added a G1-timing guard over 10 pages.
+- Tests:
+  - Record and docs backend tests: 1,222 passed, 7 skipped.
+  - check_docs (103 pages), check_version, build_release_notes --check and build_app_knowledge --check pass.
+  - Ruff fatal clean, spine empty, dash check clean.
+  - Entry 310,722 B, unchanged; bundle-first-paint passes.
+  - npm run test:strict: 13,060 passed, 29 skipped.
+- Status: done; 6 commits, nothing pushed.
+- Next: the records writer covers CHANGELOG, ROADMAP section M, RBS AS-BUILT (including the section 39 list), INT.md section 23, the ENTRY-LEDGER, AGENTS, HANDOFF (lines 50 to 60 still say only Rules can be chosen), the round README and the Journal.
+
+### 2026-12-30 19:55Z, Adversarial verifier (SIGNOFF I105 docs), public pages, What's new and screenshots for G1 against Rules
+- Context: verified the I105 docs writer's 6 commits on d4e2feda (head 530dce22), worked read-only, against I104 and I105 and the code: config RUNBOOK_SELECTION_AVAILABLE_MODES, gate.py, runbook_selection_settings.py, runbook_select.py, routes_runbook_selection.py and the Console method words and Settings rows.
+- Did:
+  - Confirmed against code which methods can be chosen and that Rules is the default.
+  - Confirmed the Similar description 422 and the repair to rules on load.
+  - Re-ran the holdout2 gates: G10 for Similar description at 93.3% against 56.7% plus 40; RS-057 is Rules' exact pick and every method's only guided must-not pick.
+  - Confirmed AI picks is in the daily AI budget, and the trial ending, audit and Demo hold.
+  - Grepped the public tree, the generated notes and the knowledge corpus: no Rules-only sentence is left.
+  - Opened both screenshots (new state, no address, port, path or model id, alt text matches).
+  - Built the Help Center into scratch and checked the What's new page and its images.
+- Findings:
+  - NP-G1-V3-1 (low, fix): the troubleshooting page offers Weighted score and AI picks without saying when the G1 rule was set, and the guard's page list leaves that page out.
+  - NP-G1-V3-2 (low, fix): runbooks.md says no model is called when code is confident, which is untrue with 'Ask the AI only on close calls' off.
+  - NP-G1-V3-3 (nit, roadmap): the hidden-field wording overstates after an unsaved edit-then-switch.
+  - HANDOFF lines 50 to 60 still say only Rules can be chosen. That is the records writer's, and HANDOFF is not a Help Center page.
+- Tests:
+  - Backend record, docs and selection tests: 1,302 passed, 7 skipped.
+  - The new guard fails on the old pages.
+  - check_docs (103 pages), check_version, release notes --check and knowledge --check pass.
+  - Ruff fatal clean, spine empty, dash check clean.
+  - Console What's new and selection suites: 176 passed.
+  - Stamped entry 310,722 B, unchanged; bundle-first-paint 43 passed.
+- Status: verdict partly; nothing committed, tree clean, no process left running.
+- Next: the docs writer adds the G1 timing clause to the troubleshooting entry and that page to CHOOSABLE_PAGES, qualifies the close-call sentence in runbooks.md, and regenerates the knowledge corpus. NP-G1-V3-3 gets a ROADMAP section M line.
+
+### 2026-12-30 20:01Z, I105 docs fixer, G1 timing on troubleshooting and the AI picks switch on the runbooks page
+- Context: SIGNOFF I105 under I93. The docs verifier left two fix-class findings, NP-G1-V3-1 and NP-G1-V3-2, and one roadmap-class finding, NP-G1-V3-3.
+- Did: The troubleshooting entry "A saved runbook selection method reads Rules" now says the quality check that lets Weighted score and AI picks through leaves out a misleading pick Rules makes too, a rule set after the second set of test cases was read. operations/troubleshooting.md joins CHOOSABLE_PAGES. In the runbooks page's Selection methods, "when code is confident no model is called" now names the "Ask the AI only on close calls" switch: with it off, the AI is asked whenever two or more runbooks are on the shortlist. The AI picks bullet says "on close calls by default". A new guard holds that sentence to the Console help. The knowledge corpus was regenerated (1,621 chunks); the release notes are current with no change. NP-G1-V3-3 was reproduced in runbooks-selection.tsx (Compare reads the working values, so a hidden field keeps an unsaved edit) and left for a ROADMAP section M line.
+- Tests: Both guards fail on the old pages and pass on the new ones. The round21 help center docs file passed 44. The docs and records sets passed 400, then 909 with 7 skipped. build_app_knowledge --check, build_release_notes --check, check_docs (103 pages), check_version, docs:bundle and docs:check all pass. Console vitest passed 20 of 20. Ruff fatal is clean, the spine diff is empty and the dash check is clean.
+- Status: done. Three commits on the round worktree, not pushed.
+- Next: REC adds the NP-G1-V3-3 line to ROADMAP section M and records these two fixes in INT section 23.
+
+### 2026-12-30 21:15Z, records writer (SIGNOFF I105), the I105 records for G1 counted against Rules
+- Context: SIGNOFF I105 asks for the records of I104 (G1 leaves out a graded method's guided must-not pick that Rules also guides on the same scenario with the same runbook; Weighted score and AI picks from a shortlist join RUNBOOK_SELECTION_AVAILABLE_MODES; Similar description stays held back by G10; the rule was set after the second holdout was read, against RBS-D25), after the I104 verifiers and fixer and the I105 documentation writer, verifier and fixer.
+- Did: checked the facts against the code and git before writing (the config tuple, the gate constants, the 422 sentence, the Console fallback and reasons, the new test names, the two documentation fixes, CHOOSABLE_PAGES with its 11 pages) and read pull request 167 and its CI from the GitHub API, read only (head 579267c3, CI passed on 2026-12-28, 23 of 25 check runs succeeded and 2 were skipped; no v0.2.1 tag). Commits after e14bbaf8: 2f8b3a9e CHANGELOG; 4acab691 and 41398ab5 ROADMAP section M (the G1 line answered and done under I104, with the suricata id, a further holdout and Similar description's G10 still open; six new lines, NP-G1-V1-1, V1-2, V1-3, V2-2, V2-3 and V3-3; the Pending line); b11afb75 RBS AS-BUILT section 45; e227d8c9 the round README; a1a473f0 the 0.2.2 page; 2e7bac6e the knowledge corpus (1,621 to 1,622 chunks); 9e5b3daf AGENTS; 29d4b031 HANDOFF; 51ffadf9 INT section 23 with its pointer in section 22; and this commit, with the six entries given, in time order, before this one. No ENTRY-LEDGER row: the entry chunk stayed at 310,722 B. Every record that says Weighted score and AI picks can be chosen also says the G1 rule was set after the second holdout was read.
+- Tests: on e14bbaf8 in a scratch worktree, since removed, with the proxy and AWS variables unset: the full backend suite collected 19,133, with 19,091 passed, 42 skipped and 0 failed in 2,591 s; a stamped build with the entry chunk at 310,722 B and bundle-first-paint 43 of 43; npm run test:strict 13,087 passed and 1 skipped over 1,091 files, nothing on stderr. On 51ffadf9: the 45 record and docs test files 1,348 passed and 7 skipped; check_docs (103 pages), the knowledge check (1,622 chunks), the release notes check, check_version with and without the testing channel, the ruff fatal set, the spine diff (empty) and the dash, identity and trailer checks pass. List items before and after: CHANGELOG 842 and 842, the 0.2.2 page 44 and 44, AGENTS 87 and 87, HANDOFF 77 and 77, the round README 8 and 8, INT 632 and 660, RBS AS-BUILT 326 and 334, ROADMAP checkbox lines 283 and 289, the known limitations 108 (not changed here), Journal headings 1,995 and 2,002.
+- Status: done. Records only; nothing pushed.
+- Next: push claude/round21 to pull request 167 once authorised and watch CI. Still open: the suricata id on the built-in Scanning and reconnaissance runbook, a further independent holdout to check the rule set after the second was read, Similar description's G10, the six NP-G1 roadmap lines, and whether the 0.2.1 records are re-dated.
