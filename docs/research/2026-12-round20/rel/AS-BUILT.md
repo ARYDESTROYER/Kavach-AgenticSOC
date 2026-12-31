@@ -730,8 +730,11 @@ and the browser check of a Stable-stamped build of `1212b34e` with `RECEIPT_STAG
 loads, 0 unexplained errors, 44 of 44 checks, What's new reading "Released 23 Dec 2026") and was
 verified independently. No tag was pushed on 2026-12-23 either, so `1212b34e` is superseded and is
 never tagged. On 2026-12-31 the maintainer chose 2027-01-01 (UTC) as the tag day, and a third
-change through `Testing` (branch `claude/release-0.2.1-redate3` from `e8adb96e`) re-dates the
-records to it.
+change through `Testing` (branch `claude/release-0.2.1-redate3`) re-dates the records to it. The
+branch was first made from `e8adb96e`; pull request 167, the Round 21 follow-ups, then merged into
+`Testing` as `dfedfa75` on 2026-12-31, so the branch was rebuilt on `dfedfa75` by cherry-picking
+its two commits, regenerating the What's new outputs and the knowledge corpus there and resolving
+one `docs/HANDOFF.md` conflict (Round 21's "What is next" sentence) by hand.
 
 - **The route to `main`.** By then `Testing` held Round 21, the 0.2.2 work (merged as `e8adb96e`,
   PR #166), so a tree-replacement promotion would have put 0.2.2 on `main`. The maintainer chose,
@@ -740,16 +743,27 @@ records to it.
   accepted on 2026-12-23 apart from its dates. `main`'s tree then no longer equals `Testing`'s.
   That is a one-off exception, made because `Testing` holds the 0.2.2 work, to the promotion
   procedure of `docs/releases/channels.md` (promote the accepted `Testing` tree, with no content
-  change) and to REL-D13 (a promotion is a tree replacement), which SPEC sections 5.6 and 5.9
-  follow.
+  change), to REL-D13 (a promotion is a tree replacement), which SPEC sections 5.6 and 5.9
+  follow, and to SPEC section 5.8's "a promotion with content drift". The re-date itself still
+  goes through `Testing` first.
 - **Re-dated.** The `[0.2.1]` heading, the notes `date` and the Round 20 update's date read
   2027-01-01; the three earlier updates keep their dates and no id changed, so the newest update
   keeps the id `0.2.1.2026-12-r20`. The release page names 2027-01-01, says the three earlier dates
-  passed without a tag and that the last re-date goes to `main` in the date-only pull request, and
-  its evidence now reads as recorded before "the re-dates above". `AGENTS.md`,
-  `docs/HANDOFF.md` and `ROADMAP.md` name the new date, the three superseded promotions, the route
-  and the check of the new `main` commit (What's new reading "Released 1 Jan 2027"). The generated
-  What's new outputs and the knowledge corpus were regenerated, not edited.
+  passed without a tag and that the maintainer chose to send the last re-date to `main` in the
+  date-only pull request, a one-off exception to the promotion rule; its tag checklist's
+  promotion step names that exception, and its evidence now reads as recorded before "the
+  re-dates above". `AGENTS.md`, `docs/HANDOFF.md` and `ROADMAP.md` name the new date, the three
+  superseded promotions, the route and the check of the new `main` commit (What's new reading
+  "Released 1 Jan 2027"), and say that the re-date's pull request into `Testing` starts from
+  `dfedfa75`. The generated What's new outputs and the knowledge corpus were regenerated, not
+  edited.
+- **Pull request 167 in the records.** Sentences that still had pull request 167 open or its last
+  commits waiting for a push now say the branch was pushed at `e4bf6ba8` on 2026-12-30, whose
+  aggregate passed, and that the maintainer merged it into `Testing` as `dfedfa75` on 2026-12-31:
+  in `AGENTS.md` (the Round 21 baseline and summary), `docs/HANDOFF.md` (the Round 21 bullet and
+  its date line), `docs/releases/0.2.2.md` (the Pending bullet, which keeps `dfedfa75`'s `Testing`
+  push run as pending) and the ROADMAP section M line on that bullet's wording. The Round 21
+  research records keep their wording of their time.
 - **The `[0.2.2]` placeholder.** Its heading keeps 2026-12-25, so its date is now earlier than
   0.2.1's, the inversion that Round 21's REC-V9 had removed. No gate compares the dates of
   CHANGELOG headings or their order; the 0.2.2 frozen preparation sets that heading's date.

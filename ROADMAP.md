@@ -57,7 +57,8 @@ on `main`. The maintainer chose, on 2026-12-31, to re-date the records on `Testi
 open a pull request into `main` from `1212b34e` that carries only the re-date, so 0.2.1 ships as
 accepted on 2026-12-23 apart from its dates; `main`'s tree then no longer equals `Testing`'s, a
 one-off exception, made because `Testing` holds the 0.2.2 work, to the promotion rule of
-`docs/releases/channels.md`. Still to come: the re-date's pull request into `Testing` and its push
+`docs/releases/channels.md`. Still to come: the re-date's pull request into `Testing` (from
+`dfedfa75`, where pull request 167 merged the Round 21 follow-ups on 2026-12-31) and its push
 run, the date-only pull request into `main` and its `main` push run, the browser check of a
 Stable-stamped build of the new `main` commit (What's new reading "Released 1 Jan 2027"), the
 maintainer's annotated `v0.2.1` tag (M4) on 2027-01-01 UTC and the release and Documentation
