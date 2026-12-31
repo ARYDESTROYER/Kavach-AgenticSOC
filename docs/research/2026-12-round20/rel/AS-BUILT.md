@@ -721,3 +721,53 @@ the repository with the first promotion's.
   (What's new reading "Released 23 Dec 2026"). The generated What's new outputs and the knowledge
   corpus were regenerated, not edited.
 - **The browser walk.** `acceptance/release-walk.mjs` now expects "23 Dec 2026" by default.
+
+## Part 2b, third re-date (2027-01-01)
+
+The 2026-12-23 re-date merged into `Testing` as `1d5362b2` (PR #164) and was promoted to `main` as
+`1212b34e` (PR #165) on 2026-12-23 with the same tree; the `main` CI and Documentation runs passed,
+and the browser check of a Stable-stamped build of `1212b34e` with `RECEIPT_STAGE=main` passed (632
+loads, 0 unexplained errors, 44 of 44 checks, What's new reading "Released 23 Dec 2026") and was
+verified independently. No tag was pushed on 2026-12-23 either, so `1212b34e` is superseded and is
+never tagged. On 2026-12-31 the maintainer chose 2027-01-01 (UTC) as the tag day, and a third
+change through `Testing` (branch `claude/release-0.2.1-redate3`, built on `dfedfa75`, `Testing`'s
+head on 2026-12-31) re-dates the records to it; a pull request into `main` from `1212b34e` (branch
+`claude/promote-0.2.1-2027-01-01`) then carries the same re-date.
+
+- **The route to `main`.** By then `Testing` held Round 21, the 0.2.2 work (merged as `e8adb96e`,
+  PR #166), so a tree-replacement promotion would have put 0.2.2 on `main`. The maintainer chose,
+  on 2026-12-31, to re-date the records on `Testing` first, as REL-D25 asks, and then to open a
+  pull request into `main` from `1212b34e` that carries only the re-date, so 0.2.1 ships as
+  accepted on 2026-12-23 apart from its dates. `main`'s tree then no longer equals `Testing`'s.
+  That is a one-off exception, made because `Testing` holds the 0.2.2 work, to the promotion
+  procedure of `docs/releases/channels.md` (promote the accepted `Testing` tree, with no content
+  change), to REL-D13 (a promotion is a tree replacement), which SPEC sections 5.6 and 5.9
+  follow, and to SPEC section 5.8's "a promotion with content drift". The re-date itself still
+  goes through `Testing` first.
+- **Re-dated.** The `[0.2.1]` heading, the notes `date` and the Round 20 update's date read
+  2027-01-01; the three earlier updates keep their dates and no id changed, so the newest update
+  keeps the id `0.2.1.2026-12-r20`. The release page names 2027-01-01, says the three earlier dates
+  passed without a tag and that the maintainer chose to send the last re-date to `main` in the
+  date-only pull request, a one-off exception to the promotion rule; its tag checklist's
+  promotion step names that exception, and its evidence now reads as recorded before "the
+  re-dates above". `AGENTS.md`, `docs/HANDOFF.md` and `ROADMAP.md` name the new date, the three
+  superseded promotions, the route and the check of the new `main` commit (What's new reading
+  "Released 1 Jan 2027"), and say that the re-date's pull request into `Testing` starts from
+  `dfedfa75`. The generated What's new outputs and the knowledge corpus were regenerated, not
+  edited.
+- **On `main`.** The pull request from `1212b34e` makes the same changes in meaning to the files
+  `main` holds: the `[0.2.1]` heading, the notes, the release page and the browser walk as on
+  `Testing`, the status blocks of `AGENTS.md`, `docs/HANDOFF.md` and `ROADMAP.md` in `main`'s own
+  wording of 2026-12-23, this section and the Journal entries. It carries no Round 21 or 0.2.2
+  record: `Testing`'s sentences on pull request 167 and on the `[0.2.2]` placeholder heading
+  concern text `main` does not hold. Its What's new outputs and knowledge corpus were regenerated
+  on `main`'s tree with its own generators, never copied from `Testing`.
+- **A test that reads the run date.** On `main`,
+  `backend/tests/test_round13_polish_fixb.py::test_demo_numbers_keep_each_cases_own_date` seeds
+  the Demo on the day it runs and wants its 365 days of history to cross a January 1, which they
+  do not when it runs on 31 December: it fails on 2026-12-31 UTC on `1212b34e` as on this pull
+  request, and with the seed clock pinned it passes at 00:30, 12:00 and 23:30 UTC on 2027-01-01.
+  Round 21 pinned that test's clock on `Testing`; the pull request into `main` carries no test
+  change, so whether a backend run on 2026-12-31 UTC is repeated on 2027-01-01 UTC or the test
+  change is carried over is the maintainer's choice.
+- **The browser walk.** `acceptance/release-walk.mjs` now expects "1 Jan 2027" by default.
