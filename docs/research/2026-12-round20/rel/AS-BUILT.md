@@ -761,9 +761,10 @@ one `docs/HANDOFF.md` conflict (Round 21's "What is next" sentence) by hand.
   commits waiting for a push now say the branch was pushed at `e4bf6ba8` on 2026-12-30, whose
   aggregate passed, and that the maintainer merged it into `Testing` as `dfedfa75` on 2026-12-31:
   in `AGENTS.md` (the Round 21 baseline and summary), `docs/HANDOFF.md` (the Round 21 bullet and
-  its date line), `docs/releases/0.2.2.md` (the Pending bullet, which keeps `dfedfa75`'s `Testing`
-  push run as pending) and the ROADMAP section M line on that bullet's wording. The Round 21
-  research records keep their wording of their time.
+  its date line), `docs/releases/0.2.2.md` (the Pending bullet, which first kept `dfedfa75`'s
+  `Testing` push run as pending and, since the gate review, says it passed the aggregate on
+  2026-12-31) and the ROADMAP section M line on that bullet's wording. The Round 21 research
+  records keep their wording of their time.
 - **The `[0.2.2]` placeholder.** Its heading keeps 2026-12-25, so its date is now earlier than
   0.2.1's, the inversion that Round 21's REC-V9 had removed. No gate compares the dates of
   CHANGELOG headings or their order; the 0.2.2 frozen preparation sets that heading's date.
