@@ -769,4 +769,22 @@ one `docs/HANDOFF.md` conflict (Round 21's "What is next" sentence) by hand.
   0.2.1's, the inversion that Round 21's REC-V9 had removed; since the gate review it reads
   2027-01-01, no longer before 0.2.1's. No gate compares the dates of CHANGELOG headings or their
   order; the 0.2.2 frozen preparation sets that heading's date.
+- **On `main`.** The pull request from `1212b34e` makes the same changes in meaning to the files
+  `main` holds: the `[0.2.1]` heading, the notes, the release page and the browser walk as on
+  `Testing`, the status blocks of `AGENTS.md`, `docs/HANDOFF.md` and `ROADMAP.md` in `main`'s own
+  wording of 2026-12-23, this section and the Journal entries. It carries no Round 21 or 0.2.2
+  record: `Testing`'s sentences on pull request 167 and on the `[0.2.2]` placeholder heading
+  concern text `main` does not hold. Its What's new outputs and knowledge corpus were regenerated
+  on `main`'s tree with its own generators, never copied from `Testing`.
+- **A test that reads the run date.** On `main`,
+  `backend/tests/test_round13_polish_fixb.py::test_demo_numbers_keep_each_cases_own_date` seeds
+  the Demo on the day it runs and wants its 365 days of history to cross a January 1, which they
+  do not when it runs in the last days of December (from about the 26th): with the seed clock
+  pinned it passes at 23:00 UTC on 2026-12-25, fails at 00:30 UTC on 2026-12-26 and at every time
+  measured from then to 23:59 UTC on 2026-12-31, on `1212b34e` as on the pull request into
+  `main`, and passes from 00:01 UTC on 2027-01-01. Round 21 pinned that test's clock on `Testing`
+  (`e8adb96e`); carrying that change would make the pull request into `main` more than a re-date,
+  so it carries none, and the pull request is opened on 2027-01-01 UTC, so that its first backend
+  run falls on a date the test passes, as do the `main` push run and the tag's runs that day. A
+  run before then fails that test, and a failed required lane is not re-run to get green.
 - **The browser walk.** `acceptance/release-walk.mjs` now expects "1 Jan 2027" by default.
