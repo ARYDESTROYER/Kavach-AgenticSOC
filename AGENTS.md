@@ -2047,10 +2047,11 @@ feature routers) and the SQLite smoke; the deploy and updater contracts and acti
 ShellCheck stand from `c6293fdc`, since no deploy, updater, workflow or shell file changed;
 Bootstrap portability (macOS Bash 3.2) and the image builds did not run here (the registries are
 blocked). Pull request 166 passed CI on its last head `79852774` and was merged into `Testing` as
-`e8adb96e` on 2026-12-27, whose push run passed; the commits after `79852774` are in pull request
-167 into `Testing`, pushed at `e0dcc478`, `c38ef85e` and `75c290fe` on 2026-12-27 and at `579267c3`
-on 2026-12-28, each of which passed CI, and the commits after `579267c3` reach it when the branch is
-pushed. Rulings I87 to
+`e8adb96e` on 2026-12-27, whose push run passed; the commits after `79852774` went into pull
+request 167 into `Testing`, pushed at `e0dcc478`, `c38ef85e` and `75c290fe` on 2026-12-27, at
+`579267c3` on 2026-12-28 and, with the commits after `579267c3`, at `e4bf6ba8` on 2026-12-30, each
+of which passed CI, and the maintainer merged it into `Testing` as `dfedfa75` on 2026-12-31. Rulings
+I87 to
 I103, the last follow-up batches, keep the I79 release point and the I80 fallback as built, turn
 every
 row's Make primary off in the setup wizard while one saves, with the wizard holding the save in
@@ -2711,7 +2712,8 @@ a retelling — do not re-derive round detail from here.
   `docs/releases/known-limitations.md` under Version 0.2.1.
 - **Round 21** (2026-12-22 to 27, branch `claude/round21` from `dfbcd6bf`, with `origin/Testing`
   merged in at `c6293fdc` and again at `6d9b9f24`, after pull request 166 was merged as
-  `e8adb96e`, and the work since in pull request 167, folding into the untagged 0.2.2 candidate on
+  `e8adb96e`, and the work since in pull request 167, merged as `dfedfa75` on 2026-12-31, folding
+  into the untagged 0.2.2 candidate on
   documentation line 0.2):
   eight asks (better runbook choice with a setting to switch methods, trial runbooks missing from
   Start runbook, research on learning from people's runbook overrides, a standard interface with

@@ -1707,7 +1707,11 @@ Quality lanes and open test items:
   `a6b5f98a`) and their review (`579267c3`) among them, and that its aggregate passed, names by
   range the commits from `6177a8c8` to `e14bbaf8`, and calls the later ones "the I105 records after
   `e14bbaf8`", so the line stays open, in the same shape, for the commits of any review of those
-  records.
+  records. Since the 0.2.1 re-date of 2026-12-31, after pull request 167 merged into `Testing` as
+  `dfedfa75`, the bullet also says the branch was pushed again at `e4bf6ba8` on 2026-12-30 and that
+  the pull request merged; it still calls the commits after `e14bbaf8` "the I105 records after
+  `e14bbaf8`", the I105 records review (`22c937a3` and `8c66ffce`) among them, so the line stays
+  open in the same shape.
 - ☐ **The Round 3 enrichment row of `docs/ENVIRONMENT.md` section 2.3 and section 2.7's keyed list**
   (`INT.md` section 22.9; NP-DOCS-V10-2, nit, a ROADMAP line under SIGNOFF I93, since each
   provider's default is stated correctly by its own clause, the shape predates I95 and the same

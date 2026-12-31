@@ -6,10 +6,10 @@
 > source of truth for *where we are*, *how to run it*, *what's done*, and *what's next*.
 > Everything in here is verified against the repo as of the date below — not from memory.
 
-- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-30
-- **Round 21 (newest, 2026-12-22 to 30; pull request 166 merged into `Testing`, the later commits
-  in pull request 167):** nine packages on `claude/round21` from `dfbcd6bf` (the 0.2.1 re-date on
-  `Testing`), with `origin/Testing` merged in at `c6293fdc` (the 0.2.1 records re-dated to
+- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-31
+- **Round 21 (newest, 2026-12-22 to 30; pull requests 166 and 167 merged into `Testing`, the
+  second as `dfedfa75` on 2026-12-31):** nine packages on `claude/round21` from `dfbcd6bf` (the
+  0.2.1 re-date on `Testing`), with `origin/Testing` merged in at `c6293fdc` (the 0.2.1 records re-dated to
   2026-12-23, PR #164) and again at `6d9b9f24`. It folds into the untagged **0.2.2** Testing
   candidate on documentation line 0.2. **Where we are:** every package, the integration review's fix
   tracks, the rulings up to I105 (I93 the last follow-up batch, I94 to I96 its rulings on what the
@@ -20,15 +20,16 @@
   I99, I101, I103, I105) are on the branch. Pull
   request 166 passed CI on its last head `79852774` (2026-12-26) and
   was merged into `Testing` on 2026-12-27 as the squash commit `e8adb96e`, whose push run passed the
-  `CI passed` aggregate. The commits since `79852774` are in pull request 167 into `Testing`, opened
-  on 2026-12-27 and pushed at `e0dcc478` (the I56 to I70 work and the sign-off of I71 to I78), then
+  `CI passed` aggregate. The commits since `79852774` went into pull request 167 into `Testing`,
+  opened on 2026-12-27 and pushed at `e0dcc478` (the I56 to I70 work and the sign-off of I71 to I78), then
   at `c38ef85e` (the I72 to I77 tracks, their merge and the I78 records) and then at `75c290fe` (the
   sign-off of I79 to I86, the I79 to I84 tracks, their merge and the I86 records) and, on
   2026-12-28, at `579267c3` (the sign-off of I87 to I103, the I89 to I91, I94, I95, I97, I98, I100
-  and I102 changes, and the I92, I96, I99, I101 and I103 records and their reviews), each of which
-  passed the `CI passed` aggregate; the commits after `579267c3` (the sign-off of I104 and I105, the
-  I104 change, the I105 public pages, What's new and records) reach it
-  when the branch is pushed. The gates on the merged head `028a6dd2` (INT.md section 21): backend
+  and I102 changes, and the I92, I96, I99, I101 and I103 records and their reviews) and, on
+  2026-12-30, at `e4bf6ba8`, with the commits after `579267c3` (the sign-off of I104 and I105, the
+  I104 change, the I105 public pages, What's new and records), each of which passed the `CI passed`
+  aggregate. The maintainer merged pull request 167 into `Testing` on 2026-12-31 as the squash
+  commit `dfedfa75`. The gates on the merged head `028a6dd2` (INT.md section 21): backend
   19,076
   passed, 42 skipped and 0 failed, the same once more in CI order with the session heap freeze of
   ruling I69; Console 13,073 passed and 1 skipped over 1,090 files, three strict runs with no
@@ -104,9 +105,8 @@ Center's Guided tours page or the palette for the tours; the selection gate runs
   `scripts/measure_runbook_selection.py` for the timings), and
   `python scripts/build_key_guides.py
 --check`
-keeps the guides current. **What is next:** the 0.2.1 re-date and its date-only promotion to
-  `main` (see the next bullet); pull request 167 merged into `Testing` as `dfedfa75` on
-  2026-12-31; the built-in
+keeps the guides current. **What is next:** the 0.2.1 re-date through `Testing` and its
+  date-only pull request into `main` (see the next bullet); the built-in
   `suricata` rule id and a further independent holdout stay on the roadmap (ROADMAP section M);
   the What's new update id is `0.2.2.2026-12-r21` (I40). **0.2.1** is on `main` at `1212b34e`,
   which is never tagged; its records are re-dated to 2027-01-01, the day its maintainer's
