@@ -765,7 +765,8 @@ one `docs/HANDOFF.md` conflict (Round 21's "What is next" sentence) by hand.
   `Testing` push run as pending and, since the gate review, says it passed the aggregate on
   2026-12-31) and the ROADMAP section M line on that bullet's wording. The Round 21 research
   records keep their wording of their time.
-- **The `[0.2.2]` placeholder.** Its heading keeps 2026-12-25, so its date is now earlier than
-  0.2.1's, the inversion that Round 21's REC-V9 had removed. No gate compares the dates of
-  CHANGELOG headings or their order; the 0.2.2 frozen preparation sets that heading's date.
+- **The `[0.2.2]` placeholder.** Its heading first kept 2026-12-25, which put its date before
+  0.2.1's, the inversion that Round 21's REC-V9 had removed; since the gate review it reads
+  2027-01-01, no longer before 0.2.1's. No gate compares the dates of CHANGELOG headings or their
+  order; the 0.2.2 frozen preparation sets that heading's date.
 - **The browser walk.** `acceptance/release-walk.mjs` now expects "1 Jan 2027" by default.
