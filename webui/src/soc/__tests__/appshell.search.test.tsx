@@ -264,7 +264,9 @@ describe('AppShell top-nav search (W0.10)', () => {
     fireEvent.click(opener);
     const sheet = await screen.findByRole('dialog', { name: 'Console controls' });
     expect(within(sheet).getByRole('button', { name: /notifications, none unread/i })).toBeVisible();
-    expect(within(sheet).getByRole('button', { name: /switch to light mode/i })).toBeVisible();
+    // I57: the dark theme comes from the preferences read, which can land after the sheet draws
+    // (it does when this case runs alone); the read waits for the theme it names.
+    expect(await within(sheet).findByRole('button', { name: /switch to light mode/i })).toBeVisible();
     expect(within(sheet).getByRole('status', { name: /platform health/i })).toBeVisible();
 
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));

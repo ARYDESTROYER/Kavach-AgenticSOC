@@ -211,6 +211,9 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
   const [connectors, setConnectors] = React.useState<ConnectorManifest[]>([]);
   const [sources, setSources] = React.useState<SourceInstance[]>([]);
   const [sourceEditorOpen, setSourceEditorOpen] = React.useState(false);
+  // The source whose Make primary is in flight on the Data sources step. It lives here, not in
+  // the step, so a step left and opened again while the save runs still knows (NP-SRC-P10-V1-1).
+  const [primaryBusyId, setPrimaryBusyId] = React.useState<string | null>(null);
   const [pendingNavigation, setPendingNavigation] = React.useState<PendingNavigation | null>(
     null,
   );
@@ -424,6 +427,8 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
   }, [onComplete]);
 
   const finish = React.useCallback(() => {
+    // Finishing unmounts the wizard and its Make primary flag (NP-SRC-P12-V1-1).
+    if (primaryBusyId !== null) return;
     void runTransition(async () => {
       setFinishing(true);
       setFinishError(null);
@@ -458,10 +463,11 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
         setFinishing(false);
       }
     });
-  }, [finishOnce, hasKeyDraft, runTransition, saveKeys]);
+  }, [finishOnce, hasKeyDraft, primaryBusyId, runTransition, saveKeys]);
 
   const performNavigation = React.useCallback(
     (navigation: PendingNavigation) => {
+      if (navigation.kind === 'exit' && primaryBusyId !== null) return;
       void runTransition(async () => {
         if (step === 2 && hasKeyDraft) {
           const saved = await saveKeys();
@@ -471,7 +477,7 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
         else setStep(navigation.step);
       });
     },
-    [hasKeyDraft, onExit, runTransition, saveKeys, step],
+    [hasKeyDraft, onExit, primaryBusyId, runTransition, saveKeys, step],
   );
 
   const requestNavigation = React.useCallback(
@@ -495,6 +501,10 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
     step === 3 ? 'current' : 'available',
   ];
   const isLast = step === STEPS.length - 1;
+  // Closing or finishing unmounts the wizard and its Make primary flag with it, so Close, Apply
+  // changes, Launch and the finish error's Try again wait while a Make primary saves
+  // (NP-SRC-P11-V1-1, NP-SRC-P12-V1-1).
+  const leaveBusy = loading || transitionBusy || primaryBusyId !== null;
   const continueLabel =
     (step === 1 && !enabledSources.length && !demoMode) ||
     (step === 2 && !hasProvider && !hasKeyDraft)
@@ -536,7 +546,7 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
                 variant="ghost"
                 size="sm"
                 onClick={(event) => requestNavigation({ kind: 'exit' }, event.currentTarget)}
-                disabled={loading || transitionBusy}
+                disabled={leaveBusy}
               >
                 <X className="h-4 w-4" aria-hidden /> Close
               </Button>
@@ -633,10 +643,14 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
                       headingRef={headingRef}
                       connectors={connectors}
                       sources={sources}
+                      setSources={setSources}
                       demoMode={demoMode}
                       onChanged={refreshStatus}
                       onEditorStateChange={setSourceEditorOpen}
                       onRetryCatalog={loadWizard}
+                      busyId={primaryBusyId}
+                      setBusyId={setPrimaryBusyId}
+                      transitionBusy={transitionBusy}
                     />
                   ) : null}
                   {step === 2 ? (
@@ -678,6 +692,7 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
                       fallback="Setup was not marked complete. Review the connection and try again."
                       className="mt-8"
                       onRetry={finish}
+                      retryDisabled={leaveBusy}
                       retryLabel="Try again"
                     />
                   ) : null}
@@ -698,7 +713,7 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
                 <ArrowLeft className="h-4 w-4" aria-hidden /> Back
               </Button>
               {isLast ? (
-                <Button size="lg" onClick={finish} disabled={loading || transitionBusy}>
+                <Button size="lg" onClick={finish} disabled={leaveBusy}>
                   {finishing ? (
                     <LoadingGlyph size="xs" />
                   ) : (
@@ -969,24 +984,34 @@ function SourcesStep({
   headingRef,
   connectors,
   sources,
+  setSources,
   demoMode,
   onChanged,
   onEditorStateChange,
   onRetryCatalog,
+  busyId,
+  setBusyId,
+  transitionBusy,
 }: {
   headingRef: React.RefObject<HTMLHeadingElement>;
   connectors: ConnectorManifest[];
   sources: SourceInstance[];
+  setSources: React.Dispatch<React.SetStateAction<SourceInstance[]>>;
   demoMode: boolean;
   onChanged: () => Promise<void> | void;
   onEditorStateChange: (open: boolean) => void;
   onRetryCatalog: () => Promise<void> | void;
+  busyId: string | null;
+  setBusyId: (id: string | null) => void;
+  transitionBusy: boolean;
 }) {
   const [adding, setAdding] = React.useState(false);
   const [editing, setEditing] = React.useState<SourceInstance | null>(null);
   const [error, setError] = React.useState<unknown>(null);
-  // Make primary in flight on this row (its Remove waits for it: see the row's Remove).
-  const [busyId, setBusyId] = React.useState<string | null>(null);
+  // `busyId` is the row whose Make primary is in flight (its Remove waits for it: see the row's
+  // Remove). Ruling I89: one runs at a time, so every row's Make primary is disabled while it
+  // runs and the flag never moves to another row while this one saves. The wizard holds it, so
+  // the step opened again while the save runs reads it too (NP-SRC-P10-V1-1).
   const [pendingDelete, setPendingDelete] = React.useState<SourceInstance | null>(null);
   // The remove confirmation is an async confirm (ConfirmDialog `busy`): it stays open while
   // the source is deleted and closes once the delete is done; a failed delete stays in it.
@@ -1061,8 +1086,10 @@ function SourcesStep({
   };
 
   const setPrimary = async (source: SourceInstance) => {
-    // A Demo overlay row is read-only (B43); its row offers no Make primary.
-    if (source.demo) return;
+    // A Demo overlay row is read-only (B43); its row offers no Make primary. None starts while the
+    // wizard changes step, completes setup or closes: finishing would unmount it mid-save
+    // (NP-SRC-P13-V1-1).
+    if (source.demo || transitionBusy) return;
     setBusyId(source.id);
     setError(null);
     try {
@@ -1236,7 +1263,8 @@ function SourcesStep({
                 );
                 const secretCount = source.configured_secrets?.length || 0;
                 // Only a pull source can be primary, read from the source's own mode, not
-                // from what its connector could do (B46).
+                // from what its connector could do (B46), and never a receiver: a manifest
+                // that lists its ingest modes must list pull (I80).
                 const offerPrimary = !source.is_primary && canBePrimary(source, manifest);
                 return (
                   <div
@@ -1273,7 +1301,7 @@ function SourcesStep({
                             variant="ghost"
                             size="sm"
                             onClick={() => void setPrimary(source)}
-                            disabled={busyId === source.id}
+                            disabled={busyId !== null || transitionBusy}
                           >
                             {busyId === source.id ? (
                               <LoadingGlyph size="xs" />
@@ -1353,9 +1381,12 @@ function SourcesStep({
           <React.Suspense
             fallback={<LoadingState label="Loading the Add a source step" layout="panel" startedAt={flowOpenedAt.current} />}
           >
+            {/* Ruling I65: the flow puts the sources its save demoted in the wizard's list; it
+                reads the list itself for its checks (NP-SRC-P7-V1-3). */}
             <SourceFlow
               startedAt={flowOpenedAt.current}
               connectors={connectors}
+              setSources={setSources}
               existing={editing || undefined}
               defaultPrimary={listed.length === 0}
               onSaved={(notice) => {

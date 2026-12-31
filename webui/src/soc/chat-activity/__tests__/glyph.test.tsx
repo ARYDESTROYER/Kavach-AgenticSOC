@@ -252,7 +252,12 @@ describe('document title', () => {
   it('waits while someone else holds the title (the print export), then takes it back', () => {
     vi.useFakeTimers();
     setBaseDocumentTitle('Agentic SOC');
+    // I57: the composer waits only for a title it has written itself. Run before the other
+    // cases here it had written none yet (an empty prefix over an empty one writes nothing),
+    // so it writes the title once now.
+    setDocumentTitlePrefix('✓');
     setDocumentTitlePrefix('');
+    expect(document.title).toBe('Agentic SOC');
     const previous = document.title;
     document.title = 'report-2026-10-10';
     setDocumentTitlePrefix('●');

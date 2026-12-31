@@ -1421,3 +1421,529 @@ The verifier found I47 to I51 fixed and one new minor problem, which `3ea088a5` 
   Webhook source that someone else renamed: on `2b459602` the alert measured 105 px above the step's
   scroll view with focus on the page; with the fix it measured 16 px inside the view's top edge with
   focus on the alert, after the first and the second refusal. No entry bytes (the flow is lazy).
+
+## I56 and I63 to I65 (2026-12-26)
+
+The sign-off's rulings on what the I46 to I54 tracks left open for this package (`SIGNOFF.md`,
+I56, I63, I64 and I65) were built on `r21/p7-src` from `59904823`: `efb15439` (I63), `617ce820`
+(I64), `06dfd82b` (I56), `772a0fd5` (I65), `3c3be845` (the pages) and this note.
+
+* **I56, Make primary waits for the row's own save** (NP-SRC-V2-1; `pages/Sources.tsx`). The row
+  menu's **Make primary** is disabled while `busyId` is that row, as the row's switch is, so it is
+  not offered while the switch saves and its list reloads. The list keeps each row's save in
+  flight (`inFlight`, set by `upsert` and cleared when that save settles), settling on what the
+  next save should be built on: the source the save returned, or the source as the list read it
+  when nothing was saved. Make primary confirmed while a save of the row is in flight (a bulk
+  action's, the one way left to confirm it then) waits for that save and is built on what it
+  settled on. Neither of the viewer's two saves is refused and no notice blames someone else.
+  Tests (`pages/__tests__/Sources.source-revisions.round21.test.tsx`): the verifier's steps
+  (the switch's save held, the row menu opened, Make primary chosen) find the item disabled and
+  no dialog; once the switch and its reload land, Make primary is built on the switch's revision
+  and accepted. A Make primary confirmed while the row's bulk Turn off is held sends nothing until
+  that save lands, then is built on its revision and turned off; both saves are accepted. On the
+  base both cases fail (2 failed, 8 passed): the item is enabled, and the second save is sent at
+  once on the old revision. A scratch copy of the verifier's steps on the base reproduced the
+  report: the dialog opened, both saves were sent, and the toast read "Quiet ES was not turned off.
+  Someone changed this source after the list loaded, so nothing was saved. The list is reloading;
+  check it and try again."; at the head no dialog opened, one save was sent and no error was
+  shown. The I50 case opened its dialog while the row's switch saved, which I56 no longer allows,
+  so it now opens it during the row's bulk save and is confirmed after that save lands with the
+  reload held; its assertions are the same (built on the revision the viewer's own save stored).
+  The Sources route is lazy: no entry bytes.
+* **I63, the tuner's severity floor change** (`engine/threshold_tuner.py`). `apply_severity_floor`
+  and the rollback writer `_apply_rollback` give the source a fresh `updated_at` in the same write
+  as the feed's new `severity_floor`, so a Sources list or source page save built on the reading
+  from before is refused as `409 source_changed`. Every path that writes a floor goes through one
+  of the two: the automatic pass (`_commit_pending_auto_changes`), the apply route, an approved
+  proposal (`materialize_approved_tuning`) and the compensations. Route tests
+  (`tests/test_source_revision_writers.py`): the source read, a tuning pass as the scheduler runs
+  it raises the floor from 2 to 3, then a save with the earlier revision answers 409 and the floor
+  stays 3; after a rollback through `POST /api/tuning/{rule}/rollback`, a save built on the tuned
+  reading answers 409 and the floor stays 2. On the base the two stale saves answered 200 and
+  wrote the floor back (2 after the apply, 3 after the rollback).
+* **I64, `PUT /api/settings`** (`api/routes.py`, `_source_revisions_in_settings`). Clients that
+  send `sources` on this route, found first: no Console page does. The Settings page's save sends
+  only changed top-level keys and never `sources` (`NON_EDITABLE_KEYS` in
+  `pages/settings-dirty.ts`); the other callers of `api.putSettings` send their own blocks
+  (`session_policy` from the session policy editor, `rule_catalog`, `threshold_automation` and
+  `baseline` from the rules editor, `sso` from Security), and `pages/automation.ts` writes the
+  autopilot profile with its caps and budget, and `background_scan_enabled`, through `api.put`
+  (added in round two, below); the setup wizard does not call it; the
+  rollback lane script sends `runbooks`, `events_routing` and `notifications` only; no page in
+  `docs/` shows a body with `sources`. So no Console page can write an older source over a newer
+  one through it. The route now gives a fresh `updated_at` to each stored source whose content the
+  write changes, and keeps the stored `updated_at` of each stored source it leaves unchanged
+  (equal content apart from `updated_at`, compared after the stored secret fields are put back)
+  whatever the body sends; a source the body adds keeps the revision it was validated with. A
+  body that leaves out a source's `created_at` resets it (Round 19 behaviour), which counts as a
+  change. Route tests: a source renamed through the settings write gets a new revision and a page
+  save built on the reading from before answers 409 with the settings name kept; an unchanged
+  source keeps its revision when the body sends a made-up one and when it leaves it out, and a page
+  save built on it is accepted. On the base the stale page save answered 200 and wrote "Hook one"
+  back, and the unchanged source took the body's revision (a page save built on it then answered
+  409).
+* **I65, the wizard's own Add a source flow** (`pages/Wizard.tsx`,
+  `sources/add/WizardSourceFlow.tsx`). The step passes the wizard's setter (`setSources`) to the
+  flow; when the flow's save answers `demoted`, the flow puts each demoted source in the wizard's
+  list no longer primary and at its new revision (`withDemoted`, a functional update), as the
+  Sources list does under I47. The patch is defensive: the real Add flow offers no primary choice
+  and makes a new source primary only when the wizard lists no sources (`defaultPrimary`), so a
+  source the server demotes is not in the wizard's list. A list that holds none of the demoted
+  sources is left as it is (the same array), so a row the step hides as removed stays hidden. The
+  flow reads the source list itself when it opens, for its port and draft checks (the first build
+  passed the wizard's list instead; corrected in round two, NP-SRC-P7-V1-3 below). Test
+  (`pages/__tests__/Wizard.add-demoted.round21.test.tsx`, the real step and flow, the steps reduced
+  to their save with the real `draftFrom` and `saveDraft`): the mocked Add flow saves a new source
+  marked primary while Prod search is listed (a state a person cannot reach, which the test's
+  comment says), the server demotes Prod search, and with the list read after the save held an
+  Edit of Prod search is built on its new revision and accepted. On the base the row still read
+  Primary, and with that check taken out the Edit was built on the old revision with `is_primary`
+  true and refused.
+* **Entry bytes.** Built with `vite build`, stamped as CI builds it (`TLSOC_VERSION=0.2.2`,
+  `TLSOC_RELEASE_CHANNEL=testing`, a 40-character `TLSOC_BUILD_SHA`, an ISO `TLSOC_BUILD_DATE`):
+  310,493 B on `59904823` and **310,557 B** at `97c11186`, +64 B, inside the 64 B allowed, with
+  286 chunks and the same four preloads. All of it is the wizard's wiring (the setter passed to
+  the step and its destructuring, and the two props passed to the flow, about 49 B, with the
+  minifier's renames); `withDemoted` and the patch are in the flow's chunk and the I56 code in the
+  Sources chunk. Round two's figure is in its note below. `bundle-first-paint` 43 of 43 with
+  `REQUIRE_DIST_BUILD=1`. The ledger row is the merge step's.
+* **Pages.** `sources/index.md`, `docs/USAGE.md` and `docs/reference/api.md` say that a tuning
+  change to a feed's severity floor and its rollback change the source, that the list's Make
+  primary waits for the row's own save; USAGE and the API reference say what `PUT /api/settings`
+  does with a changed and an unchanged source, and the API reference's tuning paragraph and its `409
+  source_changed` row name the new writers. The knowledge corpus is stale for two chunks of
+  `sources/index` until the merge step regenerates it (ruling I9).
+* **Seen on the way, left as they are.** A list read in the wizard that started before the Add
+  flow's save and lands after it puts the demoted row back at its old revision; an Edit opened
+  then is refused, never written over (the I47 list keeps a saved row across such a read; the
+  wizard has no such store and none of its reads is normally in flight then). The Sources list's
+  **Enabled** switch is not held while a bulk action's save of that row is in flight (I56 covers
+  Make primary; the switch's save there is built on the list's reading and is refused, never
+  written over). In one run of the track's Console suites at a load average of about 25 (other
+  work on the shared machine), `Sources.save-window.round21.test.tsx` "reads the saved source
+  after the page is opened again before the reload lands" timed out at its 5 s default; it passes
+  alone three times out of three in about 1.3 s, the next run of the same suites (load average 18
+  to 26) passed 439 of 439, and its path (the source page's Configuration save) is not touched by
+  this track; the load envelope of `FIX/AS-BUILT.md` section 9 covers such cases.
+* **Tests.** Backend, proxy and AWS variables unset: `test_source_revision_writers.py` 4 passed (on
+  the base: the two I63 cases fail with the old tuner writers, the two I64 cases with the old
+  settings route); the 45 files that touch the tuner or save sources through the settings route, 1,739
+  passed and 7 skipped; 16 more files that call `/api/settings`, 392 passed and 3 skipped; the 39
+  files that post to `/api/sources`, 857 passed; the 32 files that read the Help Center pages, 1,746
+  passed. Ruff `E9,F63,F7,F82` over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`
+  and `scripts`: clean. `check_docs` 103 pages. `build_app_knowledge --check` reports the two
+  `sources/index` chunks this note names (expected; the merge step regenerates). Console: `npx tsc
+  --noEmit` clean; eslint on the five changed files clean; `Sources.source-revisions.round21` 10
+  passed (8 passed and 2 failed on the base); `Wizard.add-demoted.round21` 1 passed (failed on the
+  base); the track's suites (`Sources*`, `Wizard*` and `src/soc/sources/**`, 38 files) 439 passed.
+  Spine diff against `dfbcd6bf` empty. No browser check was run on a seeded Demo: the cases run
+  the real list, page, wizard step and flow against mock servers that keep the route's revision
+  check, and the route tests cover the server.
+
+## I56 and I65, round two: NP-SRC-P7-V1-1 to V1-3 (2026-12-26)
+
+The verifier of the note above found I56, I63, I64 and I65 fixed and confirmed three new problems
+with evidence; this round fixes them on `r21/p7-src` from `97c11186`: `303fc8ae` (V1-3 and the
+test half of V1-2), `6e1ad800` (V1-1), `0c643549` (the pages) and this note.
+
+* **NP-SRC-P7-V1-1, a bulk action and Make primary on a row it has not reached yet**
+  (`pages/Sources.tsx`). The bulk action took its rows when it started, so a Make primary the
+  viewer saved on a row it had not reached was followed by the bulk's save of that row on the old
+  revision: refused, with a notice that blamed someone else, and the row not turned off. The same
+  held for a primary source that Make primary demoted, which the bulk then saved on its old
+  revision with `is_primary` true. Each save the list makes is now built on the row as the
+  viewer's own earlier saves left it (`latest`): the list keeps, by the revision each save
+  replaced, the source the save returned and, for each source it demoted, that source no longer
+  primary at its new revision (`ownSaves`, in memory while the list is open). A bulk action also
+  waits for the list's saves in flight before it saves each row, so a Make primary still saving
+  lands first. A change someone else saved is not in that record and is still refused. Tests
+  (`pages/__tests__/Sources.source-revisions.round21.test.tsx`, four cases): the verifier's steps
+  (two rows, the bulk's first save held, Make primary on the second saved, the bulk released);
+  the bulk reaching the primary source that a Make primary confirmed during the bulk demoted; the
+  same with Make primary confirmed while the bulk's save of that row was held; and a Make primary
+  still saving when the bulk reaches its row. Each ends with both of the viewer's saves accepted,
+  "2 sources turned off" and no warning. With `97c11186`'s `Sources.tsx` all four fail (the bulk
+  sent the old revision, twice with `is_primary` true for a demoted source, or saved the row
+  before the Make primary landed); at the head the file reads 14 passed.
+* **NP-SRC-P7-V1-3, the wizard's Add flow reads the list itself again** (`pages/Wizard.tsx`,
+  `sources/add/WizardSourceFlow.tsx`). The first build passed the wizard's list to the flow, so
+  its syslog port check (SRC-D6, the only port check: the server does not check ports) used the
+  wizard's last read and missed a source someone added since. The wizard now passes only its
+  setter; the flow reads the list when it opens, as on the base, and puts each demoted source in
+  the wizard's list through a functional update. `withDemoted` returns the same list when it holds
+  none of the demoted sources, so the step's rows hidden as removed (kept only while its list is
+  the one they were removed from) stay hidden. Tests: `Wizard.flow-list.round21.test.tsx` (the
+  real step, flow and steps: the wizard reads no sources, the list read when the flow opens holds
+  Edge firewalls on TCP 5515, and the FortiGate preset is refused under its Port field) fails with
+  `97c11186`'s files and passes on the base and at the head; a `withDemoted` case in
+  `WizardSourceFlow.test.tsx` (the same list when none is demoted) fails with `97c11186`'s
+  version; `Wizard.add-demoted.round21.test.tsx` still fails on the base and passes at the head.
+* **NP-SRC-P7-V1-2, records of a wizard path a person cannot take.** The Add flow offers no
+  primary choice (`AddSourceSteps` sets it only from `defaultPrimary`, which the wizard sets for an
+  empty list, or from the source being edited). The residual about the notice for "the box the
+  person ticked" is removed, the I65 bullet above says the patch is defensive, and the wizard
+  sentence in `docs/USAGE.md` and `docs/sources/index.md` is dropped. The I65 test's comment says
+  its mocked steps reach a state the real flow cannot, and it no longer pins the notice for that
+  state.
+* **The I64 survey, completed.** The verifier noted that the survey of `PUT /api/settings`
+  clients left out `pages/automation.ts`, which writes the autopilot profile (with its caps and
+  budget) and `background_scan_enabled` through `api.put`. Neither body holds `sources`, so the
+  survey's finding stands; the I64 bullet above now names it.
+* **Pages.** USAGE and the Sources page say that a bulk action builds each source on what the
+  viewer's own saves left, so a Make primary confirmed on a row it has not reached yet is not
+  refused, nor are the bulk's later saves of that row or of the primary source it replaced. The
+  knowledge corpus is stale for `sources/index#the-sources-page:3` (changed) and `:4` (added)
+  until the merge step regenerates it (ruling I9).
+* **Browser check** (own seeded Demo, Demo Mode off, three Elasticsearch sources and a syslog
+  source created through the API, Playwright with the first `POST /api/sources` held). Two rows
+  selected, bulk Turn off, Make primary on the second confirmed and saved, then the held save
+  released: at the head the saves were the first row off (200), the second made primary (200) and
+  the second off built on the Make primary's revision with `is_primary` true (200), with "2
+  sources turned off" and "Quiet ES is now the primary source"; with `97c11186`'s `Sources.tsx`
+  the third save was refused (409) and the notice read "1 turned off, 1 not. Quiet ES changed
+  after the list loaded, so nothing was saved for it." With the primary source selected in place
+  of the second row, the head built its save on the demoted revision with `is_primary` false
+  (200); `97c11186` sent `is_primary` true on the old revision (409, "Prod ES changed after the
+  list loaded"). In the wizard (Re-run setup wizard, Data sources), a syslog source on TCP 5515
+  added through the API after the step loaded, then Add source and the FortiGate preset: the head
+  showed "Edge firewalls already listens on TCP port 5515. Choose another port." with the Port
+  field invalid; `97c11186`'s files showed no alert.
+* **Entry bytes.** Stamped as CI builds it, the same stamp for both builds: 310,493 B with the
+  base's `Sources.tsx`, `Wizard.tsx` and `WizardSourceFlow.tsx` in place and **310,547 B** at the
+  head, +54 B (10 B less than `97c11186`, since the wizard no longer passes its list), 286 chunks
+  and four preloads both times. `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`.
+* **Left as they are.** The list's **Enabled** switch confirmed while a bulk action's save of that
+  row is in flight is still built on the list's reading and refused, never written over; one made
+  after that save landed is now built on it. `ownSaves` lives while the list is open: a bulk
+  action left running when the person opens a source's page keeps its own record. In the wizard, a
+  save that demoted a source the step lists while it also hides a removed row would show that row
+  again until the next read; the Add flow cannot reach that state (see V1-2).
+* **Tests.** Console: `npx tsc --noEmit` clean; eslint on the seven changed files clean; the
+  track's suites (`Sources*`, `Wizard*` and `src/soc/sources/**`, 39 files) 445 passed. Backend,
+  proxy and AWS variables unset (no backend change this round; the pages changed): the 131
+  distinct files that touch the tuner, call `/api/settings`, post to `/api/sources` or read the
+  Help Center pages, `test_source_revision_writers.py` among them, 3,991 passed and 10 skipped.
+  The new Console cases fail as described with `97c11186`'s files and pass at the head; the
+  browser check above was run at the head and with `97c11186`'s three Console files in place, the
+  same Demo for both. Ruff `E9,F63,F7,F82` clean;
+  `check_docs` 103 pages; `build_app_knowledge --check` stale only for the two chunks above. Spine
+  diff against `dfbcd6bf` empty.
+
+## I72 (2026-12-27)
+
+The sign-off's ruling on NP-SRC-P7-V2-1 (`SIGNOFF.md`, I72) was built on `r21/p8-src` from
+`e0dcc478`: `a70f902b` (the list and its tests), `61b9a8c8` (the pages) and this note.
+
+* **Make primary waits for a save of the primary source** (`pages/Sources.tsx`). The list keeps a
+  second record beside `inFlight`: `primaryInFlight`, the saves in flight whose body leaves their
+  source primary (a save of the primary source, or another Make primary). `upsert` adds a save to
+  it when its body has `is_primary` true and removes it when the save settles. `setPrimary` now
+  waits, before it builds its body, for the row's own save in flight (I56) and for every save in
+  that record, until none is left, and is built on what they returned: the source the row's own
+  save returned, then `latest()` over the viewer's own saves, so a demoted source's record chains
+  from the revision the primary's save stored. A save of the primary source still in flight when
+  the viewer confirms Make primary on another row therefore lands first, and neither save is
+  refused. Each save is awaited itself, so Make primary is sent as the last one lands, before a
+  bulk action saves its next row; the bulk then waits for the Make primary (NP-SRC-P7-V1-1) and
+  builds that row on its revision. A save it waited for that fails settles on the source as the
+  list read it: Make primary is still sent on the row's last known source, and the failed save
+  keeps its own notice ("Could not update the source" for the switch, "0 updated, 1 failed" for a
+  bulk action).
+* **Which saves it waits for.** The ruling says every save of the list in flight. A wait for every
+  save was tried first and three existing cases fail with it (`Sources.source-revisions.round21`,
+  the NP-SRC-P7-V1-1 cases "builds the bulk save of a row on the Make primary the viewer saved
+  before the bulk reached it", "builds the bulk save of a row the viewer's Make primary demoted on
+  the demoted revision" and "waits for a Make primary still saving before the bulk saves that
+  row"): a Make primary confirmed on a row a bulk action has not reached yet would be held behind
+  the bulk's save of an unrelated row, which changes the list's behaviour the ruling keeps
+  ("Nothing else on the list changes"). A save of a row that is neither the row nor primary
+  cannot refuse Make primary or be refused by it, since the server's demotion changes primary
+  sources only, so the wait covers every save that can: the row's own, the current primary's
+  switch or bulk save, which the ruling names, and another Make primary still saving, whose
+  source this one demotes. With `Promise.all` in place of a direct wait, two cases fail (the
+  NP-SRC-P7-V1-1 case "builds the bulk save of the next row on the revision a Make primary
+  confirmed during the bulk gave it" and the new "sends Make primary once the primary source's
+  save lands, before the bulk saves the row next"): `Promise.all` settles a step after the bulk
+  continues, so the bulk's next save and Make primary go out together and one is refused.
+* **Tests** (`pages/__tests__/Sources.source-revisions.round21.test.tsx`, five cases; the mock
+  server's `holdNextSave` can now fail the save it holds). The verifier's steps (a bulk Turn off of
+  Prod ES, the primary source, held, then Make primary confirmed on Quiet ES); the same with Prod
+  ES's switch held; a bulk Turn off of Prod ES and Quiet ES with Make primary confirmed on Quiet ES
+  while Prod ES's save is held; the primary's held switch save failing; and the row's own held bulk
+  save failing. Each ends with both of the viewer's saves accepted and no warning, or with the
+  failed save's own notice and the row made primary. With `e0dcc478`'s `Sources.tsx` the first
+  four fail (Make primary is sent at once: two saves while the first is held); a scratch copy
+  without that assertion showed the outcome the verifier saw, "0 turned off, 1 not. Prod ES changed
+  after the list loaded, so nothing was saved for it." with Prod ES still on, and for the switch
+  "Prod ES was not turned off. Someone changed this source after the list loaded, so nothing was
+  saved. The list is reloading; check it and try again." The fifth passes on the base too (I56
+  settles a failed save on the list's reading); it guards that path. At the head the file reads 19
+  passed.
+* **Browser check** (own seeded Demo, Demo Mode off, three Elasticsearch pull sources created
+  through the API with Prod ES primary, Playwright holding the first `POST /api/sources`). At the
+  head: a bulk Turn off of Prod ES held, Make primary confirmed on Quiet ES, and no second save
+  sent in the next two seconds; after the release both saves answered 200, the toasts were "1
+  source turned off" and "Quiet ES is now the primary source", and the list read Quiet ES primary
+  and Prod ES off and not primary. The switch variant went the same way ("Prod ES turned off").
+  With Prod ES and Quiet ES selected, the bulk's second save was built on the Make primary's
+  revision (three saves, all 200, "2 sources turned off"); with Lake ES and Quiet ES selected, Make
+  primary was not held behind Lake ES's save (two saves while it was held, all 200), as before.
+  With `e0dcc478`'s `Sources.tsx` the bulk and switch variants sent both saves while the first was
+  held, the held one answered 409, and the notices were the two sentences above, with Prod ES left
+  on.
+* **Entry bytes.** The Sources route is lazy. Stamped as CI builds it (`TLSOC_VERSION=0.2.2`,
+  `TLSOC_RELEASE_CHANNEL=testing`, a 40-character `TLSOC_BUILD_SHA`, an ISO `TLSOC_BUILD_DATE`, the
+  same stamp both times): **310,547 B** on `e0dcc478` and at the head, 286 chunks and four
+  preloads both times; the Sources chunk grows from 32,054 B to 32,215 B. `bundle-first-paint` 43
+  of 43 with `REQUIRE_DIST_BUILD=1`.
+* **Pages.** `sources/index.md` and `docs/USAGE.md` say that a Make primary confirmed while a save
+  of the primary source it replaces is in flight waits for that save too, so neither is refused,
+  and that a save it waited for that fails keeps its notice while the row is still made primary.
+  The knowledge corpus is stale for `sources/index#the-sources-page:4` until the merge step
+  regenerates it (ruling I9).
+* **Left as they are.** The Enabled switch of the primary source turned while a Make primary on
+  another row is in flight is built on the list's reading and is refused if it reaches the server
+  after that Make primary, never written over (a bulk action waits for the Make primary; the
+  switch does not, as with the switch during a bulk save above). The bulk Turn on's syslog port
+  check window this bullet first named is closed in the second round below (NP-SRC-P8-V1-1).
+* **Tests run.** Console: `npx tsc --noEmit` clean; eslint on the two changed files clean;
+  `Sources.source-revisions.round21` 19 passed (4 failed and 15 passed with `e0dcc478`'s
+  `Sources.tsx`); the track's suites (`Sources*`, `Wizard*` and `src/soc/sources/**`, 39 files) 450
+  passed with no act warnings. Backend, proxy and AWS variables unset (no backend change; the pages
+  changed): the 40 files that read the docs, 1,415 passed and 7 skipped. `check_docs` 103 pages;
+  `build_app_knowledge --check` stale only for the chunk above. Spine diff against `dfbcd6bf`
+  empty.
+
+### I72, second round (2026-12-27)
+
+The verifier's round on `r21/p8-src` marked I72 fixed and raised NP-SRC-P8-V1-1 (the syslog port
+check window above is no residual); the second worker found NP-SRC-P8-W2-1 while checking it.
+Both are in `bulkSetEnabled` (`pages/Sources.tsx`), whose wait before each row now sits right
+before the save and looks again until no save of the list is in flight.
+
+* **NP-SRC-P8-W2-1: a bulk action resumed after a Make primary that waited for the same save.**
+  I72 made Make primary wait for a save of the primary source. A bulk action at its wait for the
+  same save (the primary's Enabled switch save in flight when it reached a row) resumed one step
+  after the Make primary was sent, because `Promise.all` settles a step after a direct wait, and
+  it built the row on the revision from before: with Prod ES's switch save held, a bulk Turn off
+  of Quiet ES and Make primary on Quiet ES both waited; on release Make primary went out and the
+  bulk's save of Quiet ES followed on Quiet ES's old revision and was refused ("0 turned off, 1
+  not. Quiet ES changed after the list loaded, so nothing was saved for it."). With the bulk on
+  Prod ES instead, its save went out with `is_primary` true on the switch's revision and was
+  refused the same way. The wait now looks at the list's saves in flight again after each wait
+  and waits for any that started meanwhile, so the Make primary lands first and the row is built
+  on what it stored.
+* **NP-SRC-P8-V1-1: the syslog port check window.** The verifier is right that a Make primary on
+  another row in that window refuses neither save: a syslog source is never primary (the route
+  stores `is_primary` only for a pull source that is not a receiver), so Make primary changes
+  neither that row's revision nor the bulk's body for it, and the bulk's next row waits for it. One
+  form was real: the same row. `canBePrimary` reads the row's own ingest mode, and the route
+  accepts any ingest mode on a save, so a receiver a client outside the Console stored with ingest
+  mode pull is offered Make primary (the route answers 200 with `is_primary` false, and the list
+  warns that only a pull source can be the primary source). A Make primary on that row confirmed
+  during the port check and still saving when the check ended was refused, because the bulk's save
+  of the row went out on the revision from before ("Edge syslog was not made the primary source.
+  Someone changed this source after the list loaded, so nothing was saved."). The bulk's wait now
+  comes after the port check, so nothing can start between the wait and the save, and the residual
+  is gone rather than reworded.
+* **Tests** (`pages/__tests__/Sources.source-revisions.round21.test.tsx`, four cases; the file's
+  test server now keeps the route's receiver rule, and a syslog port check can be held through
+  the draft module's `enableConflict`). The two W2-1 cases (the bulk on the row made primary, and
+  on the source it demotes, with the primary's switch save held) and the same-row case fail with
+  the round-one head's `Sources.tsx` (3 failed, 20 passed) and with `e0dcc478`'s (7 failed, 16
+  passed, with the four I72 cases); with one `Promise.all` after the port check and no second look
+  the two W2-1 cases fail (2 failed, 21 passed). The fourth case, Make primary on another row
+  during the port check, passes on all three and guards the verifier's reading. At the head the
+  file reads 23 passed.
+* **Browser check** (own seeded Demo, Demo Mode off, Prod ES, Lake ES and Quiet ES pulling and an
+  Edge syslog receiver, created through the API; Playwright holding the first save, or the draft
+  chunk's first load and the Make primary save). With the round-one head file: the switch case
+  answered 200, 200 and 409 with the notice above, and the demoted variant sent Prod ES with
+  `is_primary` true and got 409; the same-row case answered 409 for Make primary with its notice.
+  At the head all of them answered 200 with no warning beyond "Only a pull source can be the
+  primary source." for the receiver, and the round-one cases (the bulk, the switch, two rows, and
+  Lake ES with Quiet ES, where Make primary is still not held behind Lake ES's save) read as
+  before. With Make primary confirmed on Lake ES during the port check, every save answered 200
+  with both files, as the verifier read it.
+* **Entry bytes.** The Sources route is lazy. Stamped as CI builds it (`TLSOC_VERSION=0.2.2`,
+  `TLSOC_RELEASE_CHANNEL=testing`, a 40-character `TLSOC_BUILD_SHA`, an ISO `TLSOC_BUILD_DATE`, the
+  same stamp both times): **310,547 B** with the round-one head's `Sources.tsx` and at the head,
+  286 chunks and four preloads both times; the Sources chunk grows from 32,215 B to 32,286 B.
+  `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`.
+* **Pages.** `sources/index.md` and `docs/USAGE.md` say a bulk action waits for the saves in
+  flight right before each save, and for any that start while it waits, so a Make primary on a
+  row it is about to save is not refused either. The knowledge corpus stays stale for
+  `sources/index#the-sources-page:4` until the merge step regenerates it (ruling I9).
+* **Tests run.** Console: `npx tsc --noEmit` clean; eslint on the two changed files clean;
+  `Sources.source-revisions.round21` 23 passed; the track's suites (`Sources*`, `Wizard*` and
+  `src/soc/sources/**`, 39 files) 454 passed with no act warnings. Backend, proxy and AWS
+  variables unset (no backend change; the pages changed): the 14 files that read `USAGE.md` or
+  the sources pages, 643 passed. `check_docs` 103 pages; `build_app_knowledge --check` stale only
+  for the chunk above. Ruff `E9,F63,F7,F82` clean. Spine diff against `dfbcd6bf` empty.
+
+## I79 and I80 (2026-12-27)
+
+The sign-off's rulings on NP-SRC-P8-V2-1 and on `canBePrimary` (`SIGNOFF.md`, I79 and I80) were
+built on `r21/p9-src` from `c4dd6f57`: `64b35f2c` (the backend manifest test), `c442dbe8` (I79),
+`7fdccdb9` (I80), `9721fb03` (the pages) and this note.
+
+* **I79, the rows each action is saving** (`pages/Sources.tsx`). `busyId` is gone. The list keeps
+  `busy`, the row ids its row actions hold, one entry for each action and row; `hold(ids)` adds
+  them and returns a release that removes one entry for each, once, so an action that settles
+  turns back on only what it held and a row stays off while any action still holds it. The
+  Enabled switch, Make primary and Remove hold their row until they settle (after their list
+  reload, as `busyId` was cleared); the switch's `disabled` and the row menu's Make primary read
+  the list. Make primary also holds the primary source it demotes: the row the list reads as
+  primary when it is confirmed (when that is another row and not a Demo row) and, beyond the
+  ruling's words, any source a save it waited for left primary (a Make primary on another row
+  still saving when this one was confirmed, whose source this one then demotes). The bulk action
+  does not read the list of held rows and is unchanged.
+* **When the demoted source is let go.** The ruling holds it until the Make primary settles. It is
+  let go when the Make primary's save settles instead, before that action's list reload: held to
+  the end, the I47 case "accepts the list's next save of the demoted source before the reload
+  lands" fails (it turns the demoted source off in that window, which I47 built to be accepted).
+  Once the save has landed the list holds the demoted source at the revision the demotion gave it
+  (`patchSource` with `demoted`, I47), so its switch is no longer sent on the list's earlier
+  reading; a save that failed changed nothing on the server. The row being made primary stays
+  held to the end, as before.
+* **Tests** (`pages/__tests__/Sources.source-revisions.round21.test.tsx`, four cases). The
+  verifier's case (Prod ES's switch save held, Make primary confirmed on Quiet ES with its own save
+  held, the switch save and its reload landed: Quiet ES's switch and Make primary stay off until
+  its Make primary settles, a click on the switch sends nothing); the demoted Prod ES off while
+  the Make primary that demotes it is saving and back once its save lands; two switch saves on
+  Lake ES and Quiet ES, where the first to settle turns back on only its own row; and two Make
+  primaries, Lake ES then Quiet ES, where Lake ES stays off while Quiet ES's demotes it. With
+  `c4dd6f57`'s `Sources.tsx` all four fail (the third first at Lake ES's switch, which starting
+  Quiet ES's switch turned back on; a scratch copy without that assertion fails at Quiet ES's
+  switch once Lake ES's settles). Without the waited-for primary hold only the fourth fails; with
+  the demoted source held to the end, the I47 case fails with the two demoted cases.
+* **I80** (`pages/sources-primary.ts`). `canBePrimary(source, manifest)` reads the manifest's
+  `ingest_modes` (an empty list by default) and offers Make primary when the row is not a Demo row,
+  its mode (its own, else the manifest's first) is pull, and the manifest lists no ingest modes or
+  lists pull. A manifest that lists none says nothing either way, so the row's own mode decides, as
+  before: the route's default mode for such a connector is pull and whether it keeps `is_primary`
+  then depends on whether it is a receiver, which the Console cannot see, and refusing it would
+  hide Make primary from a plugin pull connector that declares no modes. The source page header
+  and its Configuration tab read the same function. Wizard comment only; no wizard code changed.
+* **The manifest rule** (`backend/tests/test_round21_primary_manifest_rule.py`). Every connector
+  the default registry holds (19: 3 pull, 16 receivers) lists its ingest modes, and lists pull
+  exactly when it is not a receiver; and the route, given ingest mode pull and a request to be
+  primary, keeps `is_primary` exactly when the manifest lists pull. No connector breaks it. A
+  webhook manifest that also lists pull, and a Wazuh manifest that lists only `push_http`, each
+  fail both tests (tried in place and restored).
+* **Console tests for I80.** On the list, a webhook source stored with ingest mode pull offers no
+  Make primary and Lake ES does; in the wizard (`Wizard.sources.round16.test.tsx`), the same.
+  Both fail with `c4dd6f57`'s `canBePrimary`. Two fixtures that relied on a receiver stored as pull
+  being offered Make primary now read a connector that can: the same-row syslog case
+  (NP-SRC-P8-V1-1) reads a syslog manifest that lists no ingest modes, the one way left for the
+  list to offer it on a receiver row, and the wizard's "does not offer a row's Remove while that
+  row's Make primary is running" uses an Elasticsearch pull source; both pass on the base and the
+  head.
+* **Browser check** (own seeded Demo, Demo Mode off, Prod ES primary, Lake ES and Quiet ES pulling
+  and an Edge hook webhook stored with ingest mode pull, created through the API; Playwright
+  holding saves). At the head: Edge hook's menu offers no Make primary and Lake ES's does; in the
+  verifier's case, after the switch save and its reload landed, Quiet ES's switch and Make primary
+  were off, a click on the switch sent nothing, both saves answered 200, the toasts were "Prod ES
+  turned off" and "Quiet ES is now the primary source", and the list read Quiet ES primary and Prod
+  ES off. With `c4dd6f57`'s two files: Edge hook offered Make primary; in that window Quiet ES's
+  switch and Make primary were on, and the click sent a third save on the list's revision, refused
+  409 with "Quiet ES was not turned off. Someone changed this source after the list loaded...".
+* **Entry bytes.** Stamped as CI builds it (`TLSOC_VERSION=0.2.2`, `TLSOC_RELEASE_CHANNEL=testing`,
+  a 40-character `TLSOC_BUILD_SHA`, an ISO `TLSOC_BUILD_DATE`, the same stamp each time):
+  **310,547 B** on `c4dd6f57` and at the head, 286 chunks and four preloads; I80 adds no entry
+  bytes, so it needs no ENTRY-LEDGER row (a first form with optional chaining measured 310,589 B,
+  +42 B, and was replaced by the destructured parameter). The Sources chunk grows from 32,286 B to
+  32,668 B. `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`.
+* **Pages.** `sources/index.md` and `docs/USAGE.md` say a row's switch and Make primary are off
+  while an action of that row saves and, until a Make primary on another row has saved, on the
+  primary source it replaces, and that Make primary is offered only for a source stored with
+  ingest mode pull whose connector's manifest lists pull or lists no ingest modes (the second
+  round's wording, below). The knowledge corpus is stale for `sources/index#the-sources-page:4`
+  and `sources/index#source-lifecycle:0` and `:1` until the merge step regenerates it (ruling I9).
+* **Left as they are.** A plugin receiver whose manifest lists no ingest modes, stored with ingest
+  mode pull, is still offered Make primary (the route answers 200 with `is_primary` false and the
+  list warns "Only a pull source can be the primary source."); the pages say so since the second
+  round. A row's switch turned while a bulk
+  action is saving that row is still built on the list's reading and refused if it lands second
+  (the I56 note; the bulk action does not hold rows, as ruled).
+* **Tests run.** Console: `npx tsc --noEmit` clean; eslint `--max-warnings 0` on the six changed
+  files clean; `Sources.source-revisions.round21` 28 passed (5 failed and 23 passed with
+  `c4dd6f57`'s two files); `Wizard.sources.round16` 8 passed (1 failed with the base
+  `canBePrimary`); the track's suites (`Sources*`, `Wizard*` and `src/soc/sources/**`, 39 files)
+  460 passed with no act warnings or stderr. Backend, proxy and AWS variables unset: the new file
+  2 passed; it and the 12 files that read `sources/index.md` or `USAGE.md`, 490 passed;
+  `test_app_knowledge*` 228 passed. Ruff `E9,F63,F7,F82` clean. `check_docs` 103 pages;
+  `build_app_knowledge --check` stale only for the three chunks above. Spine diff against
+  `dfbcd6bf` empty.
+* **Second round, NP-SRC-P9-V1-1** (the verifier's one new problem, minor). The pages said outright
+  that a push receiver stored with ingest mode pull is never (`USAGE.md`) or not
+  (`sources/index.md`) offered Make primary, but `canBePrimary` still offers it when the
+  receiver's manifest lists no ingest modes (`ConnectorManifest.ingest_modes` defaults to an empty
+  list), which only a plugin can do. Both pages now say Make primary is offered for a source stored
+  with ingest mode pull whose connector's manifest lists pull or lists no ingest modes, that every
+  built-in connector lists its modes and no built-in receiver lists pull, so a built-in receiver
+  stored that way is never offered it, and that a plugin receiver whose manifest lists none is,
+  where choosing it leaves it not primary with the pull-only notice. `canBePrimary` is unchanged:
+  the verifier read the fallback as the reasoned choice the brief asked for, and treating a known
+  manifest that lists no modes as not pull would need a ruling. A manifest the Console does not
+  have reads as one that lists none. A third case in
+  `backend/tests/test_round21_primary_manifest_rule.py` holds the pages to the code: a manifest
+  built without ingest modes lists none, each page's paragraph about a receiver stored as pull
+  names the manifest that lists no ingest modes, and each clause there that says such a receiver
+  is never or not offered it names a built-in receiver. With the two pages as `51865554` left them
+  it fails at `USAGE.md`'s paragraph; with "lists no ingest modes" added to those pages it still
+  fails at the clause "never for a push receiver another client stored with ingest mode pull";
+  with either new clause's "built-in" taken out it fails at that clause; at the head 3 of 3 pass.
+* **Second round, tests run.** Backend, proxy and AWS variables unset: the manifest file 3 passed;
+  it and the 12 files that read the two pages, 491 passed; `test_app_knowledge*` 228 passed. Ruff
+  `E9,F63,F7,F82` clean; `check_docs` 103 pages; `build_app_knowledge --check` stale only for the
+  same three chunks. Console (no Console file changed): `npx tsc --noEmit` clean; eslint
+  `--max-warnings 0` on the six Console files of the track clean; the track's suites 39 files, 460
+  passed; the entry stamped as CI builds it 310,547 B, as at `51865554`; `bundle-first-paint` 43 of
+  43 with `REQUIRE_DIST_BUILD=1`. Spine diff against `dfbcd6bf` empty.
+
+## I87 to I89 (2026-12-27)
+
+Rulings I87 and I88 confirm two readings of the I79 and I80 work as built: Make primary lets go
+of the primary it demotes when its save settles, which the I47 case needs, and a manifest that
+lists no ingest modes falls back to the row's own mode. Neither changes code.
+
+* **I89, NP-SRC-P9-V2-1 (`webui/src/soc/pages/Wizard.tsx`).** The setup wizard's Data sources
+  step kept one `busyId`, set by Make primary on the row that saved, and each row's Make primary
+  was disabled only while `busyId` was that row. Make primary on a second row moved the flag: the
+  first row's Make primary came back while its save was in flight, a click there sent a second
+  save on the revision the first save was replacing, and that save was refused with the notice
+  that blames someone else; the first row's Remove guard was lifted too. Each row's Make primary
+  is now disabled while any Make primary runs (`busyId !== null`), as every row's Edit already was,
+  so the flag never moves while a row saves and that row's Remove keeps waiting until it settles.
+  Another row's Remove stays available, as the Round 14 case "does not offer a row's Remove while
+  that row's Make primary is running" pins. The loading glyph stays on the row that saves.
+* **Tests.** `Wizard.one-make-primary.round21.test.tsx`, three cases on a server that holds each
+  save, keeps the revision check and demotes the primary: every row's Make primary is disabled
+  while one runs and a click on the other row sends nothing, then the other row's Make primary is
+  built on the list read after it and accepted; the first row's Make primary stays disabled after
+  the second row's was tried, so its save is sent once; and the first row's Remove keeps waiting
+  after the second row's Make primary was tried. All three fail with the wizard as `ea4618aa`
+  left it and pass now. The wizard, Sources and source page suites (40 files) pass 463 of 463;
+  `npx tsc --noEmit` and eslint `--max-warnings 0` are clean.
+* **Entry.** Stamped as CI builds it, the entry chunk reads 310,547 B, as before: the change
+  replaces one comparison. `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`.
+* **Docs.** `docs/USAGE.md`, `docs/sources/index.md` and `docs/getting-started/first-run.md` say
+  the wizard runs one Make primary at a time.
+
+### I94, NP-SRC-P10-V1-1 (2026-12-27)
+
+The I89 verifier found that leaving the Data sources step and coming back while a Make primary
+saves lost the flag: `busyId` was the step's own state and the step mounts only while it is shown,
+so on return every row's Make primary was on again, the saving row's Remove no longer waited, and a
+second click sent a save on the revision the first was replacing, refused with the notice that
+blames someone else. `Wizard` now holds the flag (`primaryBusyId`) and passes it and its setter to
+`SourcesStep`; a save that settles after the step was left clears it through the wizard, so the
+step opened again reads it in both directions. A fourth case in
+`Wizard.one-make-primary.round21.test.tsx` holds the save, clicks Back, then Data sources, and checks
+that every row's Make primary is disabled, a click sends nothing, the saving row's Remove waits and
+everything comes back once the save lands; it fails with the I89 wizard and passes now. The wizard,
+Sources and source page suites (40 files) pass 464 of 464, and `npx tsc --noEmit` and eslint
+`--max-warnings 0` are clean. Stamped as CI builds it, the entry chunk reads 310,607 B, 60 B more
+than 310,547 B (the new state in the eager wizard and the two props), accepted by ruling I94 under
+W1; `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`.

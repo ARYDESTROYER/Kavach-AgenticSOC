@@ -180,12 +180,17 @@ async def _self_check(t: ReceiverTarget, bound: str) -> bool:
             transport.sendto(receiver_status.nonce().encode("utf-8"))
         finally:
             transport.close()
+        # The receiver reads on this event loop, so each look comes after a wait that lets it
+        # run, and the deadline is tested after the look (I66): a pause of the whole process
+        # longer than the wait (a full garbage collection, a loaded host) right after the send
+        # ends the wait with the datagram read, and one more look still finds it.
         deadline = time.monotonic() + 1.0
-        while time.monotonic() < deadline:
+        while True:
+            await asyncio.sleep(0.05)
             if receiver_status.check_seen_since(t.source_id or "", since):
                 return True
-            await asyncio.sleep(0.05)
-        return False
+            if time.monotonic() >= deadline:
+                return False
     except Exception:  # noqa: BLE001
         return False
 

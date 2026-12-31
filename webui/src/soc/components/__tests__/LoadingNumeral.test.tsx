@@ -44,17 +44,9 @@ describe('LoadingNumeral', () => {
     expect(slot).toBeEmptyDOMElement();
   });
 
-  it('a tile that loads and then gets countTo shows the number without counting', async () => {
-    const { rerender } = render(<KpiTile label="Open" loading />);
-    rerender(<KpiTile label="Open" value="42" countTo={42} />);
-    // The count-up node renders the final value on its first render (no roll from 0).
-    expect(screen.getByTestId('count-up')).toHaveTextContent('42');
-    const tile = screen.getByTestId('kpi-open');
-    expect(tile).not.toHaveAttribute('data-kpi-loading');
-    // The numeral lands with the quiet fade, once.
-    expect(tile.querySelector('[data-kpi-numeral]')).toHaveClass('loading-land');
-    await act(async () => {});
-  });
+  // I57: "a tile that loads and then gets countTo shows the number without counting" is in
+  // LoadingNumeral.countup.test.tsx: it reads the count-up the lazy tile draws while it is
+  // still cold, and a case here that draws a count first leaves it loaded.
 
   it('a tile that never loaded does not land', async () => {
     render(<KpiTile label="Open" value="42" countTo={42} />);

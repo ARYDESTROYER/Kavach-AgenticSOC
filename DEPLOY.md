@@ -61,8 +61,9 @@ because it already carries the final SemVer.
 
 > **The SIEM is NOT baked into the stack.** You connect your log source(s) from
 > the **first-run wizard** ("add a source") AFTER the stack is up — not in a
-> compose file. One deployment can read from Elasticsearch, OpenSearch, Wazuh, a
-> webhook, syslog, Kafka, and more.
+> compose file. One deployment can read from Elasticsearch, a webhook, syslog, Kafka, and
+> more. OpenSearch and Wazuh indexer sources can be saved, but this backend cannot read
+> them yet (see [`COMPATIBILITY.md`](COMPATIBILITY.md)).
 
 > **New here?** Start with **[`docs/HANDOFF.md`](docs/HANDOFF.md)** — the
 > onboarding map (repo layout, the green baseline, how to run it) — then return
@@ -142,10 +143,9 @@ For Mode A you must fill in:
 
 Optional for Mode A:
 
-- `TLSOC_ES_URL` + `TLSOC_ES_API_KEY` — pre-seed an Elasticsearch / OpenSearch /
-  Wazuh **pull** log source so it's wired at boot (you can instead add it in the
-  wizard). `TLSOC_ES_CA_CERT` + `TLSOC_ES_VERIFY_CERTS` if that cluster uses a
-  private CA.
+- `TLSOC_ES_URL` + `TLSOC_ES_API_KEY`: pre-seed one Elasticsearch **pull** log source so
+  it's wired at boot (you can instead add it in the wizard). `TLSOC_ES_CA_CERT` +
+  `TLSOC_ES_VERIFY_CERTS` if that cluster uses a private CA.
 - `TLSOC_ABUSEIPDB_API_KEY`, `TLSOC_VIRUSTOTAL_API_KEY` — enrichment (degrades
   gracefully if absent).
 - **Cloud LLM providers (Round 3, optional, default-off):** `TLSOC_AZURE_OPENAI_API_KEY`
@@ -167,19 +167,23 @@ Optional for Mode A:
   (b) push it at runtime through the "Add local model" dialog; or (c) omit it
   entirely and let the gateway fall back to `OPENAI_API_KEY`. See
   `docs/ENVIRONMENT.md` §2.6.
-- **More enrichment providers (Round 3, optional):** 17 providers behind an
-  `EnrichmentProvider` SPI. Keyless ones (Shodan InternetDB, IPinfo Lite, RDAP/DoH)
-  are **default-on, no key**. The abuse.ch trio (URLhaus/MalwareBazaar/ThreatFox) is
+- **More enrichment providers (optional):** 38 registered providers behind an
+  `EnrichmentProvider` SPI. The six keyless ones on by default (Shodan InternetDB,
+  IPinfo Lite, RDAP, CIRCL hashlookup, SANS ISC DShield and Onionoo) need **no key**;
+  the other four keyless ones (Spamhaus, Team Cymru MHR, Robtex and crt.sh) are off
+  until you turn them on. The abuse.ch trio (URLhaus/MalwareBazaar/ThreatFox) is
   default-on and runs once `TLSOC_ABUSECH_AUTH_KEY` holds its free Auth-Key (abuse.ch
   has required one since 30 June 2025); until then it shows **Needs key**. Keyed +
-  default-off: `TLSOC_GREYNOISE_API_KEY`, `TLSOC_SHODAN_API_KEY`, `TLSOC_CENSYS_API_ID`/
-  `_SECRET`, `TLSOC_BINARYEDGE_API_KEY`, `TLSOC_IPINFO_TOKEN`, `TLSOC_OTX_API_KEY`,
-  `TLSOC_PULSEDIVE_API_KEY`, `TLSOC_SPUR_API_KEY`, `TLSOC_XFORCE_API_KEY`/`_PASSWORD`,
-  `TLSOC_URLSCAN_API_KEY`, `TLSOC_HIBP_API_KEY`, `TLSOC_HONEYPOT_ACCESS_KEY`.
-  Toggle each in Settings → Enrichment. See `docs/ENVIRONMENT.md` §2.7, and the Help
-  Center's **Where to find other keys** for where to create each key. (The agnostic
-  Compose file already forwards every key named here and the cloud provider keys
-  above; set only the `TLSOC_*` value in `.env`.)
+  default-off, among them: `TLSOC_GREYNOISE_API_KEY`, `TLSOC_SHODAN_API_KEY`,
+  `TLSOC_CENSYS_API_ID`/`_SECRET`, `TLSOC_BINARYEDGE_API_KEY`, `TLSOC_IPINFO_TOKEN`,
+  `TLSOC_OTX_API_KEY`, `TLSOC_PULSEDIVE_API_KEY`, `TLSOC_SPUR_API_KEY`,
+  `TLSOC_XFORCE_API_KEY`/`_PASSWORD`, `TLSOC_URLSCAN_API_KEY`, `TLSOC_HIBP_API_KEY`,
+  `TLSOC_HONEYPOT_ACCESS_KEY`. Toggle each in Settings → Integrations → Enrichment, where
+  each provider's sheet lists the steps to get its key. See `docs/ENVIRONMENT.md` §2.7 for
+  every key, and the Help Center's **Where to find other keys** for guides to the abuse.ch
+  and GreyNoise keys. (The agnostic Compose file already forwards every
+  key named here and the cloud provider keys above; set only the `TLSOC_*` value in
+  `.env`.)
 - `TLSOC_EMBEDDING_API_KEY` — embeddings for RAG (falls back to the OpenAI key,
   then to local hashing embeddings).
 - `TLSOC_PG_USER` / `TLSOC_PG_DB` (default `tlsoc` / `tlsoc`), `TLSOC_REDIS_URL`,
@@ -309,12 +313,14 @@ You can also pre-seed one pull source at boot via `TLSOC_ES_URL` +
 `TLSOC_ES_API_KEY` (mapped to `ES_URL` / `ES_API_KEY`).
 
 > **Honesty about scope.** Today's **pull** connectors are **Elasticsearch,
-> OpenSearch, and Wazuh** (Wazuh via its indexer). `PollerManager` fans out across
-> every enabled pull-source/feed pair with an independent durable cursor and
-> in-flight signature lock, so one deployment can poll multiple configured pull
-> clusters. Native PULL for Splunk / Microsoft Sentinel / QRadar / Chronicle /
-> EDR-XDR vendors remains outside 0.2; those vendors can push to the suite today
-> through the generic receivers below.
+> OpenSearch, and Wazuh** (Wazuh via its indexer), and this backend reads Elasticsearch
+> only: an OpenSearch or Wazuh indexer source saves, but it cannot be read yet. It shows
+> **Error** and its Test connection stops at Identity (see
+> [`COMPATIBILITY.md`](COMPATIBILITY.md)). `PollerManager` fans out across every enabled
+> pull-source/feed pair with an independent durable cursor and in-flight signature lock, so
+> one deployment can poll several Elasticsearch clusters. Native PULL for Splunk / Microsoft
+> Sentinel / QRadar / Chronicle / EDR-XDR vendors remains outside 0.2; those vendors can push
+> to the suite today through the generic receivers below.
 
 ### 3.6 Connecting a PUSH source (webhook / HEC / syslog / queues / object stores)
 

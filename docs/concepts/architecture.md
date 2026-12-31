@@ -53,10 +53,12 @@ audit record, and a result the Console shows. See
 
 ### Stage by stage
 
-1. **Connectors.** Agentic SOC reads security sources through 3 pull connectors
-   (Elasticsearch, OpenSearch, and the Wazuh indexer) with a read-only, scoped key, and
-   receives them through 16 push, queue, and object-store receivers, from webhook,
-   Splunk HEC, and syslog to Kafka, cloud queues, and object stores.
+1. **Connectors.** Agentic SOC registers 3 pull connectors (Elasticsearch, OpenSearch, and
+   the Wazuh indexer). It reads Elasticsearch with a read-only, scoped key; OpenSearch and
+   Wazuh indexer sources can be saved but are not read yet (see
+   [Compatibility](../reference/compatibility.md)). It receives security sources through 16
+   push, queue, and object-store receivers, from webhook, Splunk HEC, and syslog to Kafka,
+   cloud queues, and object stores.
 2. **Normalise to OCSF.** Every record becomes a canonical OCSF 1.4 event that keeps its
    source provenance. The `unmapped` and `raw_data` fields are kept, but they are always
    treated as untrusted and fenced.

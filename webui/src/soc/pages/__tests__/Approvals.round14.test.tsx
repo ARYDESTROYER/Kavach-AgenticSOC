@@ -168,8 +168,10 @@ describe('Approvals (Round 14 Overview grammar)', () => {
 
     const queue = await screen.findByRole('region', { name: 'Pending proposals' });
     expect(queue).toHaveClass('surface-panel');
+    // I57: the controls and the rows draw after the panel, once the list read lands; wait for
+    // the row before reading either.
+    const row = await within(queue).findByRole('article', { name: 'Suppression proposal' });
     expect(within(queue).getByRole('group', { name: 'Approval queue controls' })).toBeInTheDocument();
-    const row = within(queue).getByRole('article', { name: 'Suppression proposal' });
     expect(row.closest('li')).not.toBeNull();
     expect(within(row).getByText('Candidate suppression rule').className).not.toMatch(/uppercase|tracking-/);
     expect(within(row).getByText('Why the agent drafted this').className).not.toMatch(/uppercase|tracking-/);
@@ -324,8 +326,9 @@ describe('Approvals (Round 14 Overview grammar)', () => {
     listProposalsMock.mockResolvedValue({ proposals: [SUPPRESSION, ackProposal('prop-f', 'demo-hitl-f')] });
     renderPage();
     await screen.findByRole('region', { name: 'Pending proposals' });
-    // Round 19 (UIX 5.11): grouping is a Select labelled Group.
-    await userEvent.click(screen.getByRole('combobox', { name: 'Group' }));
+    // Round 19 (UIX 5.11): grouping is a Select labelled Group. I57: it draws with the rows,
+    // after the panel; wait for it.
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Group' }));
     await userEvent.click(screen.getByRole('option', { name: 'By source or rule' }));
     const queue = screen.getByRole('region', { name: 'Pending proposals' });
     expect(within(queue).getByRole('heading', { level: 3, name: 'source.ip == 10.0.0.9' })).toBeInTheDocument();

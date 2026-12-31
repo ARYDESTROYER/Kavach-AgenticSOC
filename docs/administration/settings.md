@@ -137,10 +137,10 @@ list shows only the Demo sources until Demo Mode is turned off.
 ### Sections new or moved in this release
 
 - **Integrations → Runbooks** holds every runbook setting: whether runbooks are on, a
-  link to the runbook library, **How a runbook is chosen** (the selection method, where Rules
-  is the only method you can choose in this release, and **Compare methods**, which shows
-  what each method would choose on your recent cases at no cost; see
-  [Selection methods](../intelligence/runbooks.md#selection-methods)), the **Trials** group
+  link to the runbook library, **How a runbook is chosen** (the selection method, where you
+  can choose Rules, the default, Weighted score or AI picks from a shortlist, and
+  **Compare methods**, which shows what each method would choose on your recent cases at no
+  cost; see [Selection methods](../intelligence/runbooks.md#selection-methods)), the **Trials** group
   (`runbooks.trial`), attaching the matching runbook to a case and the
   **Generic incident** fallback (a checklist for people, never given to the agent as
   guidance), guiding the agent with the runbook that specifically matches a case, using
@@ -149,7 +149,11 @@ list shows only the Demo sources until Demo Mode is turned off.
   publishing rules (the publisher must differ from the author, step approvals, and the
   review interval for new runbooks, from 30 to 730 days). Only Published runbook text is
   trusted, and a runbook never closes or escalates a case, although guidance can change
-  the verdict the agent returns. **Knowledge & threat context → Retrieval** shows
+  the verdict the agent returns. AI picks from a shortlist makes a model call on a close
+  call, in the daily AI budget. Similar description is marked **Not available in this
+  release**. The quality check that let Weighted score and AI picks through leaves out a
+  misleading pick that Rules makes too; that rule was set after the second set of test cases
+  was read. **Knowledge & threat context → Retrieval** shows
   whether Published runbooks are in retrieval and links here. See [Runbooks](../intelligence/runbooks.md).
 - **Organization → Health** comes first in its group. It is a live reading of the
   deployment: a Healthy, Degraded or Unhealthy verdict with its reasons and since when, a

@@ -29,10 +29,10 @@ from app.config import (
 
 def make_selection_methods_available(monkeypatch: pytest.MonkeyPatch, *methods: str) -> None:
     """Make built selection methods choosable for one test's run, beside Rules. SIGNOFF W6 holds
-    every method but Rules back in this release (it missed a gate on the second holdout); the
-    load repair, the settings check, the selection routes and the selector all read
-    ``config.RUNBOOK_SELECTION_AVAILABLE_MODES`` when asked, so a test of how a method behaves
-    once a person has chosen it sets it here, never in the shipped tuple."""
+    back a method that misses a gate on the second holdout (since SIGNOFF I104 that is Similar
+    description alone); the load repair, the settings check, the selection routes and the
+    selector all read ``config.RUNBOOK_SELECTION_AVAILABLE_MODES`` when asked, so a test of how
+    a method behaves once a person has chosen it sets it here, never in the shipped tuple."""
     monkeypatch.setattr(config_module, "RUNBOOK_SELECTION_AVAILABLE_MODES", ("rules", *methods))
 
 
@@ -241,6 +241,70 @@ def test_mode_change_in_demo_is_held_in_the_demo(client) -> None:
     r = client.put("/api/settings", json={"runbooks": {"selection": {"mode": "scored"}}})
     assert r.status_code == 200, r.text
     assert state.prefs.runbooks.selection.mode == "scored"
+
+
+def test_this_release_offers_weighted_score_and_ai_picks(client, caplog: pytest.LogCaptureFixture) -> None:
+    """SIGNOFF I104: once G1 counts against a method only the must-not picks Rules does not make
+    too, Weighted score and AI picks pass every gate on the second holdout and the tune split, so
+    the shipped release offers them beside Rules, which stays the default; Similar description
+    misses G10 and is held back. A stored ``scored`` or ``ai_shortlist`` reads as stored and runs
+    as itself; a stored ``similar`` reads Rules, with the warning; a settings write takes the
+    first two and refuses Similar description, naming the methods it may choose."""
+    from app.engine.runbook_select import SelectionContext, context_from_prefs
+
+    assert RUNBOOK_SELECTION_AVAILABLE_MODES == ("rules", "scored", "ai_shortlist")
+    assert Preferences().runbooks.selection.mode == "rules"
+    state = client.app.state.tlsoc
+    for mode in ("scored", "ai_shortlist"):
+        caplog.clear()
+        with caplog.at_level(logging.WARNING):
+            stored = Preferences.model_validate({"runbooks": {"selection": {"mode": mode}}})
+        assert stored.runbooks.selection.mode == mode
+        assert "not available in this release" not in caplog.text
+        assert context_from_prefs(stored).effective_method == mode
+        r = client.put("/api/settings", json={"runbooks": {"selection": {"mode": mode}}})
+        assert r.status_code == 200, r.text
+        assert r.json()["prefs"]["runbooks"]["selection"]["mode"] == mode
+        assert state.prefs.runbooks.selection.mode == mode
+        assert client.get("/api/settings").json()["prefs"]["runbooks"]["selection"]["mode"] == mode
+    caplog.clear()
+    with caplog.at_level(logging.WARNING):
+        stored = Preferences.model_validate({"runbooks": {"selection": {"mode": "similar"}}})
+    assert stored.runbooks.selection.mode == "rules"
+    assert ("Preferences.runbooks.selection.mode='similar' is not available in this release; "
+            "repaired to 'rules'") in caplog.text
+    # An in-memory copy that names Similar description still runs Rules.
+    held = stored.runbooks.selection.model_copy(update={"mode": "similar"})
+    assert SelectionContext(config=held).effective_method == "rules"
+    r = client.put("/api/settings", json={"runbooks": {"selection": {"mode": "similar"}}})
+    assert r.status_code == 422, r.text
+    assert r.json()["detail"] == (
+        "Invalid settings: runbooks.selection.mode similar is not available in this release: it "
+        "missed its selection quality gate (choose rules, scored or ai_shortlist)")
+    assert state.prefs.runbooks.selection.mode == "ai_shortlist"
+
+
+def test_mode_change_in_demo_holds_each_offered_method(client) -> None:
+    """SIGNOFF S6 with the methods this release offers (SIGNOFF I104): in the seeded Demo a
+    person can switch to Weighted score or AI picks and the Demo run holds it while the stored
+    method stays Rules; Similar description is refused there as everywhere."""
+    state = client.app.state.tlsoc
+    client.portal.call(lambda: state.enable_demo(mode="seeded", seed=1337, history_days=0))
+    try:
+        for mode in ("scored", "ai_shortlist"):
+            r = client.put("/api/settings", json={"runbooks": {"selection": {"mode": mode}}})
+            assert r.status_code == 200, r.text
+            assert r.json()["prefs"]["runbooks"]["selection"]["mode"] == mode
+            assert state.demo_selection_mode == mode
+            assert state.execution_prefs.runbooks.selection.mode == mode
+            assert state.prefs.runbooks.selection.mode == "rules"
+        r = client.put("/api/settings", json={"runbooks": {"selection": {"mode": "similar"}}})
+        assert r.status_code == 422, r.text
+        assert state.demo_selection_mode == "ai_shortlist"
+    finally:
+        client.portal.call(state.disable_demo)
+    assert state.demo_selection_mode is None
+    assert state.prefs.runbooks.selection.mode == "rules"
 
 
 # --------------------------------------------------------------------------- #

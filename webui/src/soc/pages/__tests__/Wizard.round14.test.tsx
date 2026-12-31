@@ -72,12 +72,16 @@ vi.mock('@/lib/api', () => {
 });
 
 // The real editor is a large manifest-driven form with its own tests; here it is a stub
-// so the test pins only how the wizard loads and hosts it.
-vi.mock('@/soc/sources/add/WizardSourceFlow', () => ({
-  WizardSourceFlow: (props: { existing?: { id: string } }) => (
-    <div data-testid="source-editor-stub">{props.existing ? `editing ${props.existing.id}` : 'new source form'}</div>
-  ),
+// so the test pins only how the wizard loads and hosts it. The factory is hoisted so the
+// case whose editor chunk cannot load can put the stub back when it ends (I57).
+const { sourceFlowStub } = vi.hoisted(() => ({
+  sourceFlowStub: () => ({
+    WizardSourceFlow: (props: { existing?: { id: string } }) => (
+      <div data-testid="source-editor-stub">{props.existing ? `editing ${props.existing.id}` : 'new source form'}</div>
+    ),
+  }),
 }));
+vi.mock('@/soc/sources/add/WizardSourceFlow', () => sourceFlowStub());
 
 import { TooltipProvider } from '@/ui/tooltip';
 import { AuthProvider } from '../../auth';
@@ -359,7 +363,11 @@ describe('Wizard confirmations hand focus back (SPEC §3.3)', () => {
   });
 
   it("does not offer a row's Remove while that row's Make primary is running", async () => {
-    const PULL = { ...SOURCE, id: 'src-3', display_name: 'Lake pull', ingest_mode: 'pull', is_primary: false };
+    // A pull connector's source: since I80 a webhook source stored as pull is offered no Make primary.
+    const PULL = { ...SOURCE, id: 'src-3', source_type: 'elasticsearch', display_name: 'Lake pull', ingest_mode: 'pull', is_primary: false };
+    listConnectorsMock.mockResolvedValue({
+      connectors: [CONNECTOR, { source_type: 'elasticsearch', display_name: 'Elasticsearch', category: 'siem', ingest_modes: ['pull'], fields: [] }],
+    });
     listSourcesMock.mockResolvedValue({ sources: [PULL, SECOND] });
     const { user } = await openDataSources();
     let primaryDone!: () => void;
@@ -501,6 +509,8 @@ describe('Wizard source editor chunk that cannot load', () => {
     expect(notice).toHaveTextContent('The Add a source step could not load. Reload the page to try again.');
     expect(within(notice).getByRole('button', { name: 'Reload' })).toBeEnabled();
     await waitFor(() => expect(screen.getByRole('region', { name: 'Add a source' })).toBeInTheDocument());
-    vi.doUnmock('@/soc/sources/add/WizardSourceFlow');
+    // I57: put the file's stub back rather than unmock the editor: unmocked, every case that
+    // runs after this one would load the real editor in place of the stub.
+    vi.doMock('@/soc/sources/add/WizardSourceFlow', () => sourceFlowStub());
   });
 });

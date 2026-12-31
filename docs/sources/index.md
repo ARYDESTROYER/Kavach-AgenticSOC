@@ -13,7 +13,7 @@ file input with its own identity, transport, feeds, mappings, and secret presenc
 
 | Path | Who initiates delivery | Built-in examples |
 | --- | --- | --- |
-| Pull | Agentic SOC polls a read/search API | Elasticsearch, OpenSearch, Wazuh indexer |
+| Pull | Agentic SOC polls a read/search API | Elasticsearch (OpenSearch and the Wazuh indexer can be saved but are not read yet) |
 | HTTP push | The source posts to Agentic SOC | Generic webhook, Splunk HEC-compatible receiver |
 | Socket | The source connects to a listener | RFC 3164/5424 syslog over UDP or TCP |
 | Queue or stream | Agentic SOC consumes a broker | Kafka, SQS, Kinesis, Event Hubs, Pub/Sub, RabbitMQ, NATS, MQTT, Redis Streams |
@@ -99,7 +99,9 @@ A save is checked against the version of the source your changes started from. I
 else changed the source since then, the save is refused (`409 source_changed`) and nothing is
 overwritten. Making a source primary changes the one it replaces, so a save built on a reading
 from before someone else's **Make primary** is refused too and never makes the old source
-primary again. A save for a source someone else removed is refused the same way and never
+primary again. A threshold tuning change to a feed's severity floor, and its rollback, change the
+source the same way, so a save built on a reading from before it is refused and never writes the
+old floor back. A save for a source someone else removed is refused the same way and never
 creates it again. The tab says "Someone changed this source after you opened it." (or "Someone
 removed this source after you opened it.") and keeps your changes until you choose **Reload**,
 which shows their changes and drops yours, or, for a removed source, shows that it is gone.
@@ -111,7 +113,21 @@ it. On the Sources list, a row's **Enabled** switch, **Make primary** in its row
 bulk **Turn on** and **Turn off** are refused the same way when the source was changed or removed
 elsewhere after the list loaded: nothing is saved for that source, a notice names it and says
 which, and the list reloads with their change. A bulk action counts those sources apart from any
-that failed and names one of them. The setup wizard's **Make primary** is refused the same way.
+that failed and names one of them. A row's **Enabled** switch and **Make primary** are off while an
+action of that row is saving (its switch, its **Make primary** or its removal) and, from the moment
+a **Make primary** on another row is confirmed until its save lands, on the primary source that row
+replaces (or the one a **Make primary** it waited for has just made primary); one row's action
+finishing never turns another row's controls back on. A **Make primary** confirmed while a bulk
+action is saving the row waits for that save and is built on what it saved. One confirmed while the
+primary source it replaces is saving (its switch or a bulk action) waits for that save too, so
+neither save is refused; if that save fails, its own notice says so and the row is still made
+primary. A bulk action waits for your saves in flight right before it saves each source, and for any
+that start while it waits, and builds each source on what they left, so when you confirm
+**Make primary** on a row it has not reached yet or is about to save, neither that save nor the bulk
+action's later saves of that row or of the primary source it replaced are refused. The setup
+wizard's **Make primary** is refused the same way, and it runs one at a time: while one saves,
+every row's **Make primary** is off, and the wizard's **Close**, **Apply changes** and **Launch
+Agentic SOC** wait until it settles.
 In the Add a source flow, **Save mappings** is built on the flow's own save, so a change someone
 else saved to the new source in between is refused with the flow's conflict notice.
 
@@ -120,7 +136,12 @@ else saved to the new source in between is refused with the flow's conflict noti
 Authorised operators create, update, enable, disable, and delete sources. A new enabled
 primary source unsets the previous primary. Only a pull/search connector can be primary;
 push receivers still participate fully in ingestion and cases. The Console offers Make
-primary only for a pull source, and says it worked only when the server confirms it.
+primary only for a source stored with ingest mode pull whose connector's manifest lists pull or
+lists no ingest modes, and says it worked only when the server confirms it. Every built-in
+connector lists its modes and no built-in push receiver lists pull, so a built-in receiver another
+client stored with ingest mode pull is not offered it; a plugin receiver whose manifest lists none
+is, and choosing it leaves it not primary with a notice that only a pull source can be the primary
+source.
 While Demo Mode is on, the Demo sources are read-only: a change to one is refused with
 `409 source_demo_readonly`, and their **Configuration** is a read-only summary. A test of a
 real source, through the source page or the older one-shot connection test, is refused

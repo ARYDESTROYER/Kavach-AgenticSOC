@@ -622,9 +622,10 @@ describe('CaseDetail: the next case while a read for the one it replaces is stil
     await loaded();
     await waitFor(() => expect(readsOf('c-tab-1', 'timeline')).toBe(1));
     // Round 21 (UIL L5): the count slot is empty while the trace loads; the trace body below
-    // holds the ring.
-    expect(screen.getByTestId('investigation-trace-counts')).toHaveTextContent('');
-    expect(screen.getByRole('status', { name: 'Loading the trace' })).toBeInTheDocument();
+    // holds the ring. I57: the loading state draws after the read starts, so each read waits
+    // for what it reads rather than for the read count.
+    expect(await screen.findByRole('status', { name: 'Loading the trace' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('investigation-trace-counts')).toHaveTextContent(''));
 
     rerender(<Host caseId="c-tab-2" tab="investigation" />);
     await nextCaseShown();

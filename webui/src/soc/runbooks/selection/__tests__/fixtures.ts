@@ -11,6 +11,8 @@ import type {
   RunbookSelectionTrialsAffected,
 } from '@/lib/types-runbooks';
 
+import { SELECTION_METHODS_AVAILABLE_FALLBACK } from '../config';
+
 export function record(partial: Partial<RunbookSelectionRecord> = {}): RunbookSelectionRecord {
   return {
     method: 'rules',
@@ -91,11 +93,11 @@ export const PEOPLE_ONLY = record({
 });
 
 /**
- * A release where Weighted score may be chosen beside Rules: the case and comparison fixtures
- * below model one, with Weighted score in force, so the tests of what a person sees once a
- * second method is chosen keep a consistent picture. This release offers Rules alone (SIGNOFF
- * W6, `config.ts`'s `SELECTION_METHODS_AVAILABLE_FALLBACK`), which `affected()` returns by
- * default.
+ * A server where Weighted score may be chosen beside Rules and the other two are held back: the
+ * case and comparison fixtures below model one, with Weighted score in force, so the tests of
+ * what a person sees beside a method that cannot be chosen keep a consistent picture. This
+ * release offers Rules, Weighted score and AI picks (SIGNOFF I104, `config.ts`'s
+ * `SELECTION_METHODS_AVAILABLE_FALLBACK`), which `affected()` returns by default.
  */
 export const OFFERED_WITH_WEIGHTED_SCORE: readonly RunbookSelectionMethod[] = ['rules', 'scored'];
 
@@ -169,7 +171,7 @@ export function affected(partial: Partial<RunbookSelectionTrialsAffected> = {}):
     trials: [],
     hidden: 0,
     demo: false,
-    available_methods: ['rules'],
+    available_methods: [...SELECTION_METHODS_AVAILABLE_FALLBACK],
     ...partial,
   } as RunbookSelectionTrialsAffected;
 }

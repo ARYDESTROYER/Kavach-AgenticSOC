@@ -173,23 +173,29 @@ These entries describe what the 0.2.2 Testing candidate changes, listed in the `
 section of the changelog until the release is cut. The 0.2.1 entries below still hold unless an
 entry here says otherwise.
 
-### Rules is the only way a runbook is chosen
+### Similar description cannot be chosen, and a misleading pick Rules makes remains
 
-Weighted score, Similar description and AI picks from a shortlist are built and shown in
-Settings and in Compare methods, but none of them can be chosen in this release. On a second set
-of 103 test cases, written by an agent that saw only the test brief and none of the code, each
-of them gave the investigator a runbook that would have misled it on one case, where the quality
-bar allows none, and Similar description also fell short of the improvement over Rules it must
-show. A stored choice of any of them reads Rules, a settings change that names one is refused,
-and Compare methods still shows what each would choose, at no cost. The case all three missed is
-a Suricata alert for a command and control callback: the built-in Scanning and reconnaissance
-runbook names the rule `suricata`, so Rules attaches it to that alert as well. A live comparison
-of the methods on your own cases, run beside the normal investigation as a runbook trial is, is
-not built.
+Rules stays the default, and Weighted score and AI picks from a shortlist can be chosen. Similar
+description is built and shown in Settings and in Compare methods but cannot be chosen in this
+release. On a second set of 103 test cases, written by an agent that saw only the test brief and
+none of the code, it chose better than Rules but not by the margin set before testing: on the
+cases that rename a vendor's rule or that a built-in runbook fits, its first choice was
+acceptable on 93.3 percent, against Rules' 56.7 percent and a bar of Rules plus 40 points. A
+stored choice of it reads Rules, a settings change that names it is refused, and Compare methods
+still shows what it would choose, at no cost.
 
-**Required change:** none for operators. Before any other method ships, the roadmap asks for a
-ruling on that built-in rule id and on whether the quality bar should exempt the exact matches
-Rules makes too, and for a further independent set of test cases.
+On one of those cases, a Suricata alert for a command and control callback, every method guides
+the investigator with a runbook that would mislead it: the built-in Scanning and reconnaissance
+runbook names the rule `suricata`, so Rules attaches it to that alert as an exact match, and
+every other method guides with an exact match where one exists. The quality bar allows no
+guided pick of a misleading runbook, but it leaves out one that Rules makes too on the same
+case, and that is what lets Weighted score and AI picks be chosen. That rule was set after the
+second set of test cases was read, against the rule that thresholds are fixed before results are
+seen. A live comparison of the methods on your own cases, run beside the normal investigation as
+a runbook trial is, is not built.
+
+**Required change:** none for operators. Dropping `suricata` from the built-in runbook changes
+what Rules picks, so it is on the roadmap, with a further independent set of test cases.
 
 ### Compare methods reads older cases as not recorded
 
@@ -222,8 +228,9 @@ readings remain.
   one idle hour (109 to 177 ms) and lower in another (106 to 121 ms, where this release read
   above it in six of nine rounds).
 
-Rules is the only method a person can choose, so the readings a person meets are Settings
-Compare and a match preview under another method.
+A person meets these readings in Settings Compare, in a match preview under another method, and
+in a case's selection under Weighted score or AI picks from a shortlist; AI picks' model call on
+a close call is not in them.
 
 **Required change:** none; freezing the objects made at start-up, so that the collector skips
 them, is on the roadmap.
@@ -341,6 +348,17 @@ compatibility names.
 
 **Required change:** none; save the abuse.ch key in `.env` (`TLSOC_ABUSECH_AUTH_KEY`) to keep it
 across restarts.
+
+### The frozen Compose file still names OpenSearch and Wazuh as pull sources
+
+A comment near the top of `deploy/docker-compose.agnostic.yml` still says "Pull sources today:
+Elasticsearch / OpenSearch / Wazuh", while this backend reads Elasticsearch only (see [OpenSearch
+and the Wazuh indexer cannot be read yet](#opensearch-and-the-wazuh-indexer-cannot-be-read-yet)).
+Updater protocol 1 freezes that file's bytes (`deploy/update-base-v1.sha256`), so the comment
+stays until the next updater base protocol, as does the file's comment on the abuse.ch lookups.
+
+**Required change:** none; the connector catalogue, the connection form and `GET /api/connectors`
+say which connectors this backend reads.
 
 ### Starting a runbook in trial
 
@@ -652,18 +670,20 @@ Elasticsearch lane to CI.
 
 The **Matching events** table of an entity answer lists the newest matching events, at
 most 200, and the answer says so. The counts, **Matched as**, the top values and first and
-last seen cover every matching event in the window on Elasticsearch, OpenSearch and Wazuh.
-**Open in Logs** opens the same population on the Logs page, which pages through it.
+last seen cover every matching event in the window on an Elasticsearch source. **Open in Logs**
+opens the same population on the Logs page, which pages through it.
 
 **Required change:** none.
 
-### Sources other than Elasticsearch, OpenSearch and Wazuh match an entity in their newest events
+### Sources other than Elasticsearch match an entity in their newest events
 
 Push receivers, the Demo's simulated sources and other connectors have no native entity
 query: chat reads their newest events and keeps the ones that hold the value, so their
 counts read "at least", they give no first seen, and they have no Query block. A network
 (CIDR) on a source that maps its address fields as `keyword` or `text` is "not searched"
-with the reason, never an exact zero.
+with the reason, never an exact zero. OpenSearch and Wazuh indexer sources are not read at all
+yet (see [OpenSearch and the Wazuh indexer cannot be read
+yet](#opensearch-and-the-wazuh-indexer-cannot-be-read-yet)).
 
 **Required change:** none.
 
@@ -1888,12 +1908,11 @@ receiver restart logs during evaluation.
 
 ### Pull replay and late-arrival handling are bounded
 
-Elasticsearch uses a PIT with `search_after` and a stable `_shard_doc` tie-breaker;
-OpenSearch/Wazuh-compatible endpoints can fall back to offset paging when PIT is not
-available. Each tick is bounded to 64 frontier pages and 32 late-overlap pages, with
-remaining frontier rows continuing on the next tick. The late-event-time overlap is
-five minutes and its exact recent-ID ledger is capped at 100,000 entries; saturation
-disables optional late acceptance rather than risking replay.
+Elasticsearch uses a PIT with `search_after` and a stable `_shard_doc` tie-breaker; an
+endpoint that declines PIT falls back to offset paging. Each tick is bounded to 64 frontier
+pages and 32 late-overlap pages, with remaining frontier rows continuing on the next tick. The
+late-event-time overlap is five minutes and its exact recent-ID ledger is capped at 100,000 entries;
+saturation disables optional late acceptance rather than risking replay.
 
 The first-class Elasticsearch path uses PIT. The offset fallback is safe for a
 quiescent view but is not claimed exactly-once while an index refreshes. Monitor

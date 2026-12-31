@@ -14,27 +14,34 @@ History is reconstructed from `git log`.
 
 Round 21, the 0.2.2 Testing candidate on documentation line 0.2 (not tagged). It brings, from
 the runbook packages, an explanation of why a case got its runbook with Compare methods showing
-what three other ways of choosing would pick (Rules stays the only way a runbook is chosen in
-this release), and runbooks in trial listed in Start runbook with the reason they cannot be
-started by hand; from the source packages, sixteen vendor presets (fifteen over the existing
-receivers, one for the Elasticsearch pull connector), original category marks in place of
-vendor-evocative ones, Browse connectors in Demo Mode, severity values for push sources and key
-guides with drawn steps under every credential field of the source flow; from the interface
-packages, one loading language, one grammar for case facts and system states, Hunts and Logs on
-the Console's panels, one zone spelling and seven guided tours; and fixes from a review of a
-fork's `Testing` branch (a PostgreSQL overflow in the held-back event queue, polls bounded at
-their start time, carve-outs muted on every read and a feed's own rule fields in rule filters).
-Compatibility changes: `PUT /api/settings` refuses a `runbooks.selection.mode` other than
-`rules` (`422`); a source cannot hold severity values and a severity ladder maximum together
+what three other ways of choosing would pick (Rules stays the default; Weighted score and AI
+picks from a shortlist can be chosen in its place, under a quality rule set after the second set
+of test cases was read, and Similar description is held back), and runbooks in trial listed in
+Start runbook with the reason they cannot be started by hand; from the source packages, sixteen
+vendor presets (fifteen over the existing receivers, one for the Elasticsearch pull connector),
+original category marks in place of vendor-evocative ones, Browse connectors in Demo Mode,
+severity values for push sources and key guides with drawn steps under every credential field of
+the source flow; from the interface packages, one loading language, one grammar for case facts
+and system states, Hunts and Logs on the Console's panels, one zone spelling and seven guided
+tours; and fixes from a review of a fork's `Testing` branch (a PostgreSQL overflow in the
+held-back event queue, polls bounded at their start time, carve-outs muted on every read and a
+feed's own rule fields in rule filters).
+Compatibility changes: `PUT /api/settings` refuses the `runbooks.selection.mode` `similar`
+(`422`); a source cannot hold severity values and a severity ladder maximum together
 (`422 source_severity_map_invalid`); `POST /api/cases/{case_id}/runbooks` answers `409
 runbook_state` with the in-trial sentence for a runbook in trial with no published version;
 `POST /api/sources` answers `409 source_changed` (with an additive `removed: true`) for a save
 that carries a revision of a source no longer stored, where it created the source again before;
 a save that makes a source primary gives the source it replaces a new `updated_at` (answered in
 an additive `demoted`), so a later save of that source carrying its earlier revision answers
-`409 source_changed`, where it was accepted before; and abuse.ch lookups send nothing until the
-abuse.ch key is saved. No SQL migration, no new key-value namespace, index or table; one
-additive property, `selection_facts`, joins the cases mapping extension on Elasticsearch.
+`409 source_changed`, where it was accepted before; an applied threshold tuning change to a feed's
+severity floor, and its rollback, give the source a new `updated_at`, and `PUT /api/settings`
+gives a new `updated_at` to each stored source whose content it changes and keeps the stored one
+of each source it leaves unchanged, whatever the request sends, so a later save of a source one of
+these writes changed, carrying its earlier revision, answers `409 source_changed` too, where it was
+accepted before; and abuse.ch lookups send nothing until the abuse.ch key is saved. No SQL
+migration, no new key-value namespace, index or table; one additive property, `selection_facts`,
+joins the cases mapping extension on Elasticsearch.
 
 ### Added
 
@@ -44,13 +51,21 @@ additive property, `selection_facts`, joins the cases mapping extension on Elast
   with the Explain kit on a score. **Compare methods**, from Settings, Integrations, Runbooks,
   **How a runbook is chosen**, shows what each of four methods would choose over the cases of
   the last 30 days, at most 500 (Rules, Weighted score, Similar description and AI picks from a
-  shortlist), at no cost: it never asks the AI. Only Rules can be chosen in this release: the
-  other three are built and shown, each marked **Not available in this release** with the
-  reason, and Settings says that Rules is the only method and that Compare methods shows what
-  the others would choose (the choice is held back because, on a second, independent set of test
-  cases, each of the three gave the investigator a runbook that would have misled it on one
-  case; see the known limitations). Rules chooses as 0.2.1 did, held by a golden table and a
-  pinned digest of every selection output. The selection record (`runbook.selected` rows gain
+  shortlist), at no cost: it never asks the AI. Rules stays the default, and **Weighted score**
+  and **AI picks from a shortlist** can be chosen in its place; AI picks may ask a model on a
+  close call (on any shortlist of two or more when **Ask the AI only on close calls** is turned
+  off), through the one gateway on the `runbook_selection` usage surface and inside the daily AI
+  budget. **Similar description** is built and shown, marked **Not available in this release**
+  with its reason: on a second, independent set of test cases it chose better than Rules, but
+  not by the margin set before testing (gate G10). Weighted score and AI picks pass every
+  quality gate on that set because gate G1, which allows no guided pick of a misleading runbook,
+  leaves out one that Rules makes too on the same case; that rule was set after the second set
+  of test cases was read, against the rule that thresholds are fixed before results are seen
+  (see the known limitations). Saving a different method ends the running runbook trials
+  recorded under another method, which Settings lists before you confirm, and writes
+  `runbook.selection_changed`; in Demo Mode a chosen method lasts for the Demo session and
+  changes nothing stored. Rules chooses as 0.2.1 did, held by a golden table and a pinned digest
+  of every selection output. The selection record (`runbook.selected` rows gain
   `selection_method` and `selection`, the run its `attached_reason`, the run ledger its
   selection fields) and the case's `selection_facts` (what the selection read, stored and never
   indexed) are written for every new case. New feature router `api/routes_runbook_selection.py`
@@ -189,12 +204,14 @@ additive property, `selection_facts`, joins the cases mapping extension on Elast
   webhook, and the card shows a **Message format** choice; a channel saved before keeps the
   older message card until its format is changed (`payload_format`).
 
-- **Connector setup text** (Round 21, KGD, SRC). Field help is a line under the field with
-  **Learn more** and **Show an example**, never a popover; setup steps are plain numbered steps;
-  the Elasticsearch key request is one request named `agentic-soc-read` that names the source's
-  own index patterns; OpenSearch and Wazuh say on the form and in the catalogue that this
-  backend cannot read them yet; the source page header and its About panel follow the panel
-  grammar, and chart times name their zone once.
+- **Connector setup text** (Round 21, KGD, SRC, integration ruling I77). Field help is a line
+  under the field with **Learn more** and **Show an example**, never a popover; setup steps are
+  plain numbered steps; the Elasticsearch key request is one request named `agentic-soc-read`
+  that names the source's own index patterns; OpenSearch and Wazuh say on the form and in the
+  catalogue that this backend cannot read them yet, and their connector descriptions (in Browse
+  connectors and `GET /api/connectors`) and the OpenSearch index pattern help say so too, where
+  they described a read; the source page header and its About panel follow the panel grammar,
+  and chart times name their zone once.
 
 - **Pushed records without a readable time** (Round 21, SRC) take the time in the message, the
   queue's time or the time they arrive, in that order; syslog **Message format** offers CEF,
@@ -228,32 +245,78 @@ additive property, `selection_facts`, joins the cases mapping extension on Elast
   answers `422`, never `500`.
 
 - **The source page's saves** (Round 21, integration rulings I19, I20, I30, I31, I34, I41, I47 to
-  I50; Round 19 behaviour). Straight after a save the page reads the source the save returned, so
-  **Unsaved changes**, the leave guard and the next save read it too, and the Sources list shows
-  the saved source before its reload lands. A Configuration save sends the revision its draft
-  started from, so a change someone else saved meanwhile is refused with the existing alert
-  instead of being overwritten; **Turn on**, **Turn off** and **Make primary** send the revision
-  the page reads, carry their change into an edited draft, and a refusal saves nothing, says so
-  and reloads. The Sources list's **Enabled** switches, **Make primary** from a row and the bulk
-  **Turn on** and **Turn off**, and the setup wizard's **Make primary**, send the revision of each
-  source as the list read it and are refused the same way: nothing is saved for that source, a
-  toast names it ("Someone changed this source after the list loaded, so nothing was saved") and
-  the list reloads, and a bulk action counts those refusals apart from its failures and names one.
-  **Make primary** gives the source it replaces a new revision, so a list or page save built on
-  the reading from before someone else's Make primary is refused too, and no longer makes the old
-  source primary again; the save's answer lists the sources it replaced with their new revisions
-  (an additive `demoted`), so the Sources list takes them at once from its own saves, the source
-  page's and its Add a source flow's, the setup wizard holds **Edit** until its own list read
-  lands, and the viewer's own next save of the replaced source is accepted. A save that sends a
-  revision for a source someone else removed is refused (`409 source_changed` with an additive
-  `removed: true`) and never creates it again, and every refusal notice says the source was
-  removed; a save without a revision still creates a source. The list puts each of its own saves
-  into the list, so **Make primary** confirmed after the row's own switch has saved is accepted,
-  even from a dialog opened before. The Add a source flow's **Save mappings** sends the revision
-  its own save returned, so a change someone else saved meanwhile is refused with the flow's
-  alert, which comes into view and takes focus. The saved toast names the source by its saved
-  name, and toasts and the tour offer no longer cover the save bar. A parse preview by source id
-  whose draft changes the type reads the draft's type.
+  I50, I56, I63 to I65, I72, I79, I80, I89, I94, I97, I100, I102; Round 19 behaviour). Straight
+  after a save the page reads the source the save returned, so **Unsaved changes**, the leave guard
+  and the next save read it too, and the Sources list shows the saved source before its reload
+  lands. A Configuration save sends the revision its draft started from, so a change someone else
+  saved meanwhile is refused with the existing alert instead of being overwritten; **Turn on**,
+  **Turn off** and **Make primary** send the revision the page reads, carry their change into an
+  edited draft, and a refusal saves nothing, says so and reloads. The Sources list's **Enabled**
+  switches, **Make primary** from a row and the bulk **Turn on** and **Turn off**, and the setup
+  wizard's **Make primary**, send the revision of each source as the list read it and are refused
+  the same way: nothing is saved for that source, a toast names it ("Someone changed this source
+  after the list loaded, so nothing was saved") and the list reloads, and a bulk action counts those
+  refusals apart from its failures and names one. **Make primary** gives the source it replaces a
+  new revision, so a list or page save built on the reading from before someone else's Make primary
+  is refused too, and no longer makes the old source primary again; the save's answer lists the
+  sources it replaced with their new revisions (an additive `demoted`), so the Sources list takes
+  them at once from its own saves, the source page's and its Add a source flow's, the setup wizard
+  holds **Edit** until its own list read lands, and the viewer's own next save of the replaced
+  source is accepted. A save that sends a revision for a source someone else removed is refused
+  (`409 source_changed` with an additive `removed: true`) and never creates it again, and every
+  refusal notice says the source was removed; a save without a revision still creates a source. The
+  list puts each of its own saves into the list, so **Make primary** confirmed after the row's own
+  switch has saved is accepted, even from a dialog opened before. The Add a source flow's **Save
+  mappings** sends the revision its own save returned, so a change someone else saved meanwhile is
+  refused with the flow's alert, which comes into view and takes focus. On the Sources list, the row
+  menu's **Make primary** is held while that row saves, a **Make primary** confirmed while the row's
+  save is in flight waits for it and is built on what it saved, and every save from the list, a bulk
+  action's among them, is built on the row as the viewer's own earlier saves left it, so neither the
+  row's own save nor its Make primary is refused as someone else's change. A **Make primary** also
+  waits for a save in flight of the primary source it replaces (that source's switch or a bulk
+  action) and for another **Make primary** still saving, and is built on what they saved, so neither
+  save is refused; if such a save fails, its own notice says so and the row is still made primary. A
+  bulk action waits for the list's saves in flight right before it saves each source, and for any
+  that start while it waits, so a **Make primary** confirmed on a row it is about to save is not
+  refused either. A row's **Enabled** switch and **Make primary** stay off while any action of that
+  row is saving (its switch, its **Make primary** or its removal), so one row's action finishing no
+  longer turns back on the controls of another row still saving, and a **Make primary** keeps them
+  off on the primary source it replaces (or on the one a **Make primary** it waited for made
+  primary) from the moment it is confirmed until its save lands, so neither is sent on the list's
+  reading from before. The setup wizard's Data sources step runs one **Make primary** at a time
+  while the wizard stays open, also when the viewer leaves the step and comes back: while one saves,
+  every row's **Make primary** is off, as every row's **Edit** already was, the saving row's
+  **Remove** keeps waiting until it settles, and so do the wizard's **Close**, **Apply changes**,
+  **Launch Agentic SOC** and the **Try again** of a setup that could not complete, so a second click
+  no longer sends a save on the revision the first is replacing and no longer gets the notice that
+  blames someone else. The wizard's **Make primary** in turn waits while the wizard changes step,
+  completes setup or closes. **Make primary** is no longer offered on the Sources list, on a
+  source's page or in the setup wizard for a push receiver stored with ingest mode pull whose
+  connector lists its ingest modes (every built-in one does), which the server never makes primary;
+  a plugin receiver whose manifest lists none still is, and choosing it shows the notice that only a
+  pull source can be the primary source. An applied threshold tuning change to a feed's severity
+  floor, and its rollback, give the source a new revision, so a list or page save built on the
+  reading from before is refused and no longer writes the old floor back. `PUT /api/settings` gives
+  a new revision to each source whose content it changes and keeps the stored one of each source it
+  leaves unchanged, so a later save built on the reading from before a settings change is refused
+  too. The setup wizard's Add a source flow also takes the replaced sources from its save's answer,
+  a safeguard, since it makes a new source primary only when no source is listed. The saved toast
+  names the source by its saved name, and toasts and the tour offer no longer cover the save bar. A
+  parse preview by source id whose draft changes the type reads the draft's type.
+
+- **Receiver self check and live updates** (Round 21, integration rulings I66 and I67). Test
+  connection's self check of a UDP syslog receiver (R4) looks for its own test message once more
+  after its one second wait, so a pause of the backend after the send no longer reports a message
+  that arrived as lost; with nothing listening it still fails after one second. On Python 3.11,
+  which the images run, a live update stream (`GET /api/events`) cancelled on the same pass as a
+  frame or a heartbeat now ends, where its subscriber could go on sending heartbeats; frames,
+  their ids and heartbeats are unchanged.
+
+- **Memory after Demo Mode** (Round 21, integration ruling I73). Turning Demo Mode off or
+  resetting it lets the Demo's key-value store go: the registries behind the chat feedback, chat
+  suggestion, hunt and source test stores no longer keep every key-value store they have served,
+  the Demo's among them, in memory for as long as the backend runs, where each Demo start left one
+  more. A Demo task still running when Demo Mode is turned off can hold the store for a moment.
 
 - **Push normalisation in one pass** (Round 21, integration ruling I2). Each pushed record
   becomes its event in one pass, so a large webhook, HEC or object store payload no longer holds
@@ -270,15 +333,21 @@ additive property, `selection_facts`, joins the cases mapping extension on Elast
   source reaches its running receiver without a restart; the Test panel's bar no longer covers a
   focused row, and **Re-run this check** keeps focus.
 
-- **Documentation and messages** (Round 21, integration ruling I54). Freshness (C8) names
-  **Future-dated events** as a check. Two key guides open on one page name their picture regions
-  after their own guides. The Help Center says, for each feed, that the Future-dated events check
-  counts the same events as the source page's held-back count, and that on a data stream two feeds
-  read the page's total can be higher than the check's; the compatibility page says three pull
-  connectors are registered and only Elasticsearch is read, and counts 38 enrichment providers;
-  the README's first stage says the same of the pull connectors; the upgrade page's promotion
-  steps, the install guide and the README name 0.2.2 where they mean this source, with Path D's
-  Console excerpt matching the Compose file.
+- **Documentation and messages** (Round 21, integration rulings I54, I83, I90, I95, I98). Freshness
+  (C8) names **Future-dated events** as a check. Two key guides open on one page name their picture
+  regions after their own guides. The Help Center says, for each feed, that the Future-dated events
+  check counts the same events as the source page's held-back count, and that on a data stream two
+  feeds read the page's total can be higher than the check's; the compatibility page says three pull
+  connectors are registered and only Elasticsearch is read, and counts 38 enrichment providers; the
+  README's first stage says the same of the pull connectors; the upgrade page's promotion steps, the
+  install guide and the README name 0.2.2 where they mean this source, with Path D's Console excerpt
+  matching the Compose file. The Help Center's enrichment page lists the 38 providers the registry
+  holds by name, with the six keyless ones on by default and the four keyless ones off until they
+  are turned on, and the deployment guide's enrichment bullet gives the same count, names the same
+  keyless providers, points to the Help Center's key guides only for the two keys they cover
+  (abuse.ch and GreyNoise) and to each provider's sheet in Settings → Integrations → Enrichment for
+  the steps to get its key; the environment guide's Round 3 enrichment row says that round added 17
+  of the 38 and names the three keyless ones it added.
 
 ### Removed
 
@@ -290,14 +359,18 @@ additive property, `selection_facts`, joins the cases mapping extension on Elast
 ### Upgrade notes
 
 - **Runbook selection** (Round 21, RBS). The new `runbooks.selection` block (`mode` `rules` by
-  default and the only value this release accepts; `min_score` 0.40, `similar_min_score` 2.5,
+  default, `scored` or `ai_shortlist`; `min_score` 0.40, `similar_min_score` 2.5,
   `similar_margin` 0.40, `ai_close_calls_only` true, `ai_shortlist_size` 3,
-  `use_source_techniques` true) is repaired on load, so a stored other `mode` reads `rules`, and
-  `PUT /api/settings` answers `422` for one. Rules chooses as 0.2.1 did. A stored runbook rule id
-  that starts with `pattern:` now matches rule names by it. A case created before the upgrade
-  has no selection facts, so Compare reads "not recorded" for it. The `runbook_selection` usage
-  surface and the audit action `runbook.selection_changed` exist but are unused while Rules is
-  the only method.
+  `use_source_techniques` true) is repaired on load, so a stored `similar` reads `rules`, and
+  `PUT /api/settings` answers `422` for it. Rules chooses as 0.2.1 did; Weighted score and AI
+  picks from a shortlist apply only once an administrator chooses one, and the quality rule that
+  lets those two be chosen, which leaves out a misleading pick Rules makes too, was set after
+  the second set of test cases was read. A stored runbook rule id that starts with `pattern:`
+  now matches rule names by it. A case created before the upgrade has no selection facts, so
+  Compare reads "not recorded" for it. A saved change of method writes the audit action
+  `runbook.selection_changed` and ends the running runbook trials recorded under another method,
+  and an AI picks model call is ledgered on the `runbook_selection` usage surface, inside the
+  daily AI budget.
 
 - **Sources** (Round 21, SRC, KGD, FIX). abuse.ch lookups send nothing until the abuse.ch key is
   saved (in any of the three panels or as `TLSOC_ABUSECH_AUTH_KEY`). Each Elasticsearch poll

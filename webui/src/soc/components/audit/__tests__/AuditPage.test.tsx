@@ -490,7 +490,9 @@ describe('Audit log: states', () => {
     expect(await screen.findByTestId('audit-demo-note')).toHaveTextContent(
       'Demo mode: Agent activity is demo data; sign-ins and settings changes are real.',
     );
-    expect(within(screen.getByRole('grid', { name: 'Audit events' })).getByText('Demo')).toBeInTheDocument();
+    // I57: the note draws before the rows; wait for the grid's Demo row, not for the note.
+    const grid = await screen.findByRole('grid', { name: 'Audit events' });
+    expect(await within(grid).findByText('Demo')).toBeInTheDocument();
   });
 
   it('reads once when Demo Mode is first confirmed, and again when it really changes', async () => {

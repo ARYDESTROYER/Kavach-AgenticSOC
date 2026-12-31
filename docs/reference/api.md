@@ -326,9 +326,11 @@ calls are on the `runbook_trial` usage surface.
 
 ### How a runbook is chosen
 
-Round 21 adds the `runbooks.selection.mode` setting with four built methods; Rules is the only
-one that can be chosen in this release. The case selection read and Compare show what the others
-would choose.
+Round 21 adds the `runbooks.selection.mode` setting with four built methods; Rules (the
+default), Weighted score and AI picks from a shortlist can be chosen, and Similar description is
+not available in this release. The corpus check that let Weighted score and AI picks through
+leaves out a misleading pick Rules makes too, a rule set after the second set of test cases was
+read. The case selection read and Compare show what every method would choose.
 These reads change nothing and call no model.
 
 | Operation | Contract |
@@ -471,7 +473,9 @@ eligible bounded changes to a HITL proposal under that safe default. Explicit au
 application additionally requires the configuration opt-in, sufficient independent
 analyst evidence, and a clean shadow replay. Suppression is never auto-applied.
 `GET`/`PUT /api/tuning/config` use `automation:read/manage`; rollback uses
-`automation:manage`.
+`automation:manage`. Since 0.2.2 an applied `severity_floor` change, and its rollback, give the
+source a fresh `updated_at`, so a source save built on the reading from before it answers `409
+source_changed`.
 
 `GET /api/proposals` requires `proposals:read`; approve/reject requires
 `proposals:approve`. Approval recomputes/materializes the tuning change rather than
@@ -785,15 +789,15 @@ network, a hash or a URL, required otherwise) and `entity_role` (`any`, the defa
 `source` or `destination`; for `ip`, `user` and `domain` only). It matches every event
 that holds the value in any role field of its kind: for an IP `source.ip`,
 `destination.ip`, `client.ip`, `server.ip`, `host.ip` and `related.ip`, plus the source's
-own mapped field and its `entity_fields` overlay. Elasticsearch, OpenSearch and Wazuh
-compile it natively, one exact clause per field typed by `_field_caps` read on the
-read-only client and cached for ten minutes (a `term` on `ip` and keyword fields, the
-`.keyword` twin of a text field, a network only on `ip` fields, never a non-IP value on an
-`ip` field, absent fields left out); other sources match it on their newest events. A bad
-entity answers `400` with a plain sentence in `detail` ("give entity_kind (user, host or
-domain)", "entity_kind and entity_role need an entity"). Applied, the `filters` echo adds
-`entity`, `entity_kind` and `entity_role`, and the counting rules above apply. Rows of a
-pull source carry an additive `index`.
+own mapped field and its `entity_fields` overlay. An Elasticsearch source compiles it
+natively (OpenSearch and Wazuh indexer sources cannot be read yet), one exact clause per
+field typed by `_field_caps` read on the read-only client and cached for ten minutes (a
+`term` on `ip` and keyword fields, the `.keyword` twin of a text field, a network only on
+`ip` fields, never a non-IP value on an `ip` field, absent fields left out); other sources match it
+on their newest events. A bad entity answers `400` with a plain sentence in `detail` ("give
+entity_kind (user, host or domain)", "entity_kind and entity_role need an entity"). Applied, the
+`filters` echo adds `entity`, `entity_kind` and `entity_role`, and the counting rules above apply.
+Rows of a pull source carry an additive `index`.
 
 `GET /api/logs/event?source_id=&id=&index=` (`sources:read`) reads one raw event again for
 the analyst's **View event**: by `index` and `id` together on a pull source's read-only
@@ -1253,8 +1257,13 @@ a new revision. A save can answer `409 source_changed` when the source no longer
 place); its detail carries the stored `updated_at` and, since 0.2.2, `removed`, which is `true`
 (with `updated_at` null) when someone removed the source, so that such a save never creates it
 again. A save without `expected_updated_at` is not checked against a revision: it creates the
-source when none has its id and updates it otherwise. A save can also answer `422
-source_key_too_powerful` (the key
+source when none has its id and updates it otherwise. Since 0.2.2 the other writers of a stored
+source keep its revision honest as well: a `PUT /api/settings` that changes a stored source gives
+it a fresh `updated_at`, and keeps the stored `updated_at` of a source it leaves unchanged (the
+same content apart from `updated_at`) whatever the body sends, and the threshold tuner's applied
+`severity_floor` change to a feed, and its rollback, give the source a fresh `updated_at` in the
+same write. A save built on the reading from before any of them answers `409 source_changed`. A save
+can also answer `422 source_key_too_powerful` (the key
 is `elastic`, `kibana_system`, a superuser or a service account token, or can write, delete
 or manage on a feed pattern or administer the cluster;
 also on `POST /api/sources/{source_id}/secrets`) or `422 source_key_required` (an address
@@ -1379,7 +1388,7 @@ store `503`, never a zero.
 | `409 open_case_exists` | A reinvestigation or case investigation of a closed case whose events another open case holds |
 | `409 source_demo_readonly` | A write to a Demo source while Demo Mode is on |
 | `401 session_invalid` | Every call to the deprecated `POST /api/auth/refresh` |
-| `409 source_changed` | A source save whose `expected_updated_at` the source no longer has: someone else saved it since, made another source primary in its place, or removed it (`removed: true`, since 0.2.2) |
+| `409 source_changed` | A source save whose `expected_updated_at` the source no longer has: someone else saved it since (through `POST /api/sources`, a `PUT /api/settings` that changed it, or a tuning change to one of its feeds' `severity_floor` or its rollback, since 0.2.2), made another source primary in its place, or removed it (`removed: true`, since 0.2.2) |
 | `409 source_demo_active` | A real source's test, or the legacy connection test, while Demo Mode is on |
 | `422 source_key_too_powerful` | A new or changed connection whose key has more access than Agentic SOC allows |
 | `422 source_key_required` | A saved source's address change without the key for the new address, also through a type change or `PUT /api/settings` |

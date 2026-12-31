@@ -28,6 +28,7 @@ vi.mock('../../chat-api', async (importOriginal) => {
   return { ...actual, getStepObservation: mocks.getStepObservation, listChatFeedback: mocks.listChatFeedback };
 });
 
+import { layerReady } from '@/test/radix-layer';
 import { TooltipProvider } from '@/ui/tooltip';
 import { Message } from '../../message/Message';
 import { resetAnswerFeedbackForTests } from '../../message/feedback';
@@ -185,7 +186,9 @@ describe('InspectorHost (A22)', () => {
     await openRunLogs(user);
     const inspect = screen.getByRole('button', { name: 'Inspect step 2: Counted cases' });
     await user.click(inspect);
-    await screen.findByTestId('step-inspector');
+    // I57: without a host beside it the inspector is a modal sheet, a lazy component that draws
+    // outside act when this case runs first; Escape waits until it is the top layer.
+    await layerReady(await screen.findByTestId('step-inspector'));
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('step-inspector')).toBeNull());
     await waitFor(() => expect(inspect).toHaveFocus());

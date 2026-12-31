@@ -16,8 +16,9 @@ shipped UI (`webui/src/soc/`) and the backend API contract (`backend/app/api/`).
 > back here for the feature-by-feature how-to.
 
 The suite is **vendor-agnostic**: it ingests from any number of configured
-**sources** (pull connectors — Elasticsearch / OpenSearch / Wazuh — or push
-receivers — webhook / HEC / syslog / Kafka / SQS / …), normalises every event to
+**sources** (an Elasticsearch pull connector, or push receivers such as webhook / HEC /
+syslog / Kafka / SQS / …; OpenSearch and Wazuh indexer sources can be saved but are not read
+yet), normalises every event to
 **OCSF** (`backend/app/ocsf/`), and runs the same correlate → risk →
 two-tier-LLM → deterministic-case-manager pipeline regardless of where the alert
 came from.
@@ -334,7 +335,12 @@ attention), key banners (a key that is
 too powerful, a key lost at restart), "Role not declared" for a source whose feeds
 declare no role, filters and search, bulk **Turn on**, **Turn off** and **Remove**,
 and a row menu: **Open**, **Test now**, **Open in Logs**, **Make primary**, **Edit
-configuration** and **Remove**. On a phone each source is a stacked row.
+configuration** and **Remove**. **Make primary** is offered only for a source stored with ingest
+mode pull whose connector's manifest lists pull or lists no ingest modes. Every built-in connector
+lists its modes and no built-in push receiver lists pull, so a built-in receiver another client
+stored with ingest mode pull is never offered it; a plugin receiver whose manifest lists none is,
+and choosing it leaves it not primary with a notice that only a pull source can be the primary
+source. The setup wizard offers it the same way. On a phone each source is a stacked row.
 
 **Status** and **Last Event** are derived, honestly, from `GET /api/sources/health`
 — the durable poll cursor age for a PULL source, the live-tail buffer depth for a
@@ -372,7 +378,12 @@ the edits until **Reload**, which shows the other change and drops them. A save 
 source primary gives the source it replaces a new revision, so a save built on a reading from
 before someone else's **Make primary** is refused too and never makes the old source primary
 again; the save's answer lists the sources it replaced, with their new revisions, as `demoted`.
-A save that sends a revision for a source someone else removed is refused the same way, with
+A threshold tuning change to a feed's `severity_floor` (applied automatically or on approval) and
+its rollback give the source a new revision too, and so does a `PUT /api/settings` that changes a
+stored source; a settings write that leaves a source unchanged keeps its revision, whatever the
+body sends. A save built on a reading from before any of them is refused the same way and never
+writes the older values back. A save that sends a revision for a source someone else removed is
+refused the same way, with
 `removed: true`, and never creates the source again; a save without a revision still creates
 one. The header's **Turn on**, **Turn off** and **Make primary** send the revision of the
 source the page reads and are refused the same way (nothing saved, a notice that says whether
@@ -385,11 +396,28 @@ name, and toasts stack above the save bar. The Sources list's **Enabled** switch
 **Make primary** (which reads the row as it is when confirmed) and the bulk **Turn on** and
 **Turn off** send the revision of each source as the list read it and are refused the same way:
 nothing is saved for that source, a notice names it and says which, and the list loads again; a
-bulk action counts those refusals apart from its failures and names one. The setup wizard's
-**Make primary** is refused the same way, and its **Edit** buttons are off while its own Make
-primary reads the list again. The Add a source flow's **Save mappings** sends the revision the
-flow's own save returned, so a change someone else saved in between is refused with the flow's
-conflict notice.
+bulk action counts those refusals apart from its failures and names one. A row's **Enabled**
+switch and **Make primary** are off while an action of that row is saving (its switch, its
+**Make primary** or its removal) and, from the moment a **Make primary** on another row is
+confirmed until its save lands, on the primary source that row replaces (or the one a
+**Make primary** it waited for has just made primary); one row's action finishing never turns
+another row's controls back on. A **Make primary** confirmed while a bulk action is saving the row
+waits for that save and is built on the source it returned. One confirmed while a save of the
+primary source it replaces is in flight (that source's switch or a bulk action's save) waits for
+that save too, so neither save is refused; a save it waited for that fails keeps its own notice,
+and the Make primary is still sent. A bulk action waits for the list's own saves in flight right
+before it saves each row (after a syslog source's port check), and for any that start while it
+waits, such as a **Make primary** that waited for the same save, and builds each one on what the
+viewer's own saves left, so when the viewer confirms **Make primary** on a row the action has not
+reached yet or is about to save, neither that save nor the action's later saves of that row or of
+the primary source it replaced are refused. The setup wizard's **Make primary** is refused the
+same way, and it runs one at a time: while one saves, every row's **Make primary** is off, so the
+saving row's **Remove** keeps waiting until it settles, and the **Edit** buttons are off until
+that Make primary has read the list again. The wizard's **Close**, **Apply changes**, **Launch
+Agentic SOC** and the **Try again** of a setup that could not complete wait until it settles too,
+so the wizard stays open while it saves, and its **Make primary** in turn waits while the wizard
+changes step, completes setup or closes. The Add a source flow's **Save mappings** sends the revision the flow's own save returned, so a
+change someone else saved in between is refused with the flow's conflict notice.
 
 | Action | Endpoint |
 |---|---|
@@ -485,7 +513,8 @@ The per-source route `GET /api/sources/{id}/logs?limit=&query=&from=&to=`
 (auth-protected) has no Console caller now and stays for scripts. How it produces rows
 depends on the source's runtime mode:
 
-- **Pull sources** (Elasticsearch / OpenSearch / Wazuh) run a **bounded
+- **Pull sources** (an Elasticsearch source; OpenSearch and Wazuh indexer sources cannot be
+  read yet) run a **bounded
   (hard-capped at 200), read-only, field-mapping-aware scoped search** against the
   source's own `data_view_pattern` / field mapping / TLS (via the per-source ES
   client, `state.es_client_for_source()`) — so what you see is exactly what the
@@ -582,7 +611,7 @@ stored without secrets, samples or values in the `source_tests` namespace and re
 `GET /api/sources/{id}/test`; each request writes one `source.tested` audit row (the Add
 flow's Check pattern requests coalesce to one row per person, source, address and
 configuration every ten minutes). OpenSearch and the Wazuh indexer stop at identity (C3
-reads "The server answered, but this backend reads Elasticsearch only."): the bundled
+says "The server answered, but this backend reads Elasticsearch only."): the bundled
 driver reads Elasticsearch only.
 
 ## 2c. The Logs explorer
@@ -999,8 +1028,9 @@ model call goes through the single gateway and cost ledger (#6).
   runs one `investigate_entity` lookup: every event that holds the value in any role field
   of its kind (`source.ip`, `destination.ip`, `client.ip`, `server.ip`, `host.ip`,
   `related.ip` and each source's mapped fields for an IP; the user, host, domain, hash and
-  URL fields for the other kinds), matched natively on Elasticsearch, OpenSearch and
-  Wazuh with clauses typed by `_field_caps` on the read-only client (#1). The answer gives
+  URL fields for the other kinds), matched natively on an Elasticsearch source with clauses
+  typed by `_field_caps` on the read-only client (#1); OpenSearch and Wazuh indexer sources
+  cannot be read yet. The answer gives
   the exact total, first and last seen, **Matched as** (overlapping role counts), what it
   touched (destination and source addresses, ports, hosts, users, domains, URL paths,
   processes, outcomes), a role timeline, the newest records (at most 200; the row's
@@ -1609,12 +1639,18 @@ needs `runbooks:read`.
 **How a runbook is chosen (0.2.2).** `runbooks.selection.mode` names the selection method
 (`engine/runbook_select.py`). Four are built: `rules` (the matching above, the default),
 `scored` (Weighted score), `similar` (Similar description) and `ai_shortlist` (AI picks from a
-shortlist). Rules is the only method that can be chosen in this release
-(`RUNBOOK_SELECTION_AVAILABLE_MODES`): a write naming another answers `422`, and a stored
-value is repaired to `rules` on load, because on test cases written apart from the code each
-of the other three gave the investigator a runbook that would have misled it. Settings →
-Integrations → Runbooks shows all four under **How a runbook is chosen**, the other three
-marked "Not available in this release". **Compare methods** (`POST
+shortlist). Rules, Weighted score and AI picks can be chosen
+(`RUNBOOK_SELECTION_AVAILABLE_MODES`); AI picks makes one model call on a close call, through
+the one gateway and inside the daily AI budget. Similar description is held back: a write
+naming it answers `422`, and a stored `similar` is repaired to `rules` on load, because on test
+cases written apart from the code it chose better than Rules but not by the margin set before
+testing (gate G10). Weighted score and AI picks pass every gate there because gate G1, which
+allows no guided pick of a misleading runbook, leaves out one that Rules makes too on the same
+case; that rule was set after the second set of test cases was read. Settings → Integrations →
+Runbooks shows all four under **How a runbook is chosen**, Similar description marked "Not
+available in this release". Saving a different method ends the running runbook trials recorded
+under another method, each audited first, then one `runbook.selection_changed` row; in Demo
+Mode the method is held in the Demo session and changes nothing stored. **Compare methods** (`POST
 /api/runbook-selection/compare`, `runbooks:read` and `cases:read`) shows what each method
 would choose on the last 500 cases of 30 days, before their verdict, at no cost; a case's
 **Why this runbook** names the method that chose its runbook, and its **Details** read what
@@ -3281,8 +3317,8 @@ curl -s -b cookies.txt "localhost:8088/api/audit?source_id=prod-es&limit=50"   #
 
 ## 32. Using the API directly (`curl`)
 
-Every surface is backed by an HTTP route under `/api` — the base monolith
-(`backend/app/api/routes.py`) plus 39 auto-discovered `routes_*.py` feature
+Every surface is backed by an HTTP route under `/api`: the base monolith
+(`backend/app/api/routes.py`) plus 57 auto-discovered `routes_*.py` feature
 routers (`main.py::discover_feature_routers()`; no manual registration needed).
 You can drive them directly for ops/automation. Examples below hit the backend on
 `localhost:8088` (the agnostic stack publishes it); through the web UI's nginx,
@@ -3292,12 +3328,16 @@ the same paths work under the SPA origin (e.g. `http://localhost:8080/api/...`).
 # Health
 curl -s localhost:8088/api/health
 # -> {"status":"ok","version":"0.2.2","es_connected":true,"store_type":"...","setup_complete":true}
-# NOTE: "store_type" is the log-surface ES CLIENT CLASS ("RealESClient" /
-# "InMemoryESClient") — it never reports your STATE_BACKEND (elasticsearch /
-# postgres / sqlite). "InMemoryESClient" with no pull source wired is expected,
-# not a database outage (see docs/TROUBLESHOOTING.md).
+# NOTE: "store_type" names the state store: "PostgresStateStore" with STATE_BACKEND=postgres,
+# "SQLiteStateStore" with sqlite, and with elasticsearch (the default when STATE_BACKEND is
+# not set) the client class, "RealESClient", or "InMemoryESClient" when no Elasticsearch key
+# is set, so nothing is durable. "es_connected" is an alias of "state_store_connected", the
+# state store's write probe, not a log source (see docs/TROUBLESHOOTING.md).
 
-# Setup status (configured booleans, entity mapping, es_connected)
+# Setup status (configured booleans, entity mapping, es_connected). Its "es_connected" pings
+# the deployment's own Elasticsearch connection; with no Elasticsearch key it answers true
+# from the in-memory stand-in, so read "es_connection_role" and "es_required_for_state" too,
+# and use Test connection for a real check of a log source.
 curl -s localhost:8088/api/setup/status
 ```
 

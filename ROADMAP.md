@@ -12,9 +12,10 @@ docs + Journal updated. Commit or publish only after the user or maintainer
 intentionally authorizes that repository mutation.
 
 **Testing candidate (Version `0.2.2`, documentation line 0.2; Round 21):** Why this runbook
-and Compare methods (Rules stays the only way a runbook is chosen; Weighted score, Similar
-description and AI picks from a shortlist are built and shown), rule name patterns, runbooks in
-trial in Start runbook, sixteen vendor presets with Browse connectors and category marks,
+and Compare methods (Rules stays the default; Weighted score and AI picks from a shortlist can be
+chosen under a quality rule set after the second set of test cases was read, and Similar
+description is built and shown but held back), rule name patterns, runbooks in trial in Start
+runbook, sixteen vendor presets with Browse connectors and category marks,
 severity values for push sources, key guides under every credential field of the source flow,
 one loading language, case facts and system states as words, Hunts and Logs on the Console's
 panels, one zone spelling, seven guided tours, and the fixes from a review of a fork's
@@ -923,13 +924,83 @@ Round 19 follow-ups (from the packages' reports and known limitations; see
 
 Runbook selection and runbooks (RBS, RBT, RBOVR):
 
-- ☐ **Before any method other than Rules ships** (SIGNOFF I29, I40): a ruling on the built-in
-  Scanning and reconnaissance runbook naming the generic rule id `suricata` (every method, Rules
-  included, attaches it to a Suricata callback alert), the G1 exemption question (whether the
-  quality bar exempts the exact matches Rules makes too, as G8 does for opaque scenarios), and a
-  further independent holdout; then the method change on the development splits only, frozen and
-  hashed, and `test_gate_holdout2` (or the new holdout) read with no miss. Rules stays the only
-  method until then.
+- ☐ **Runbook selection after the G1 answer** (SIGNOFF I29, I40, W19, I104 and I105;
+  `RBS/AS-BUILT.md` section 45, `INT.md` section 23; this line was **Before any method other than
+  Rules ships**): the G1 question was answered by the user on 2026-12-30 ("Count G1 against Rules")
+  and is done under SIGNOFF I104: G1 leaves out a graded method's guided pick on a must-not runbook
+  when Rules guides the same scenario with the same runbook, G1 to G11 ran again on the tune split
+  and both holdouts, and Weighted score and AI picks from a shortlist joined
+  `RUNBOOK_SELECTION_AVAILABLE_MODES` (`9ec58062` to `d4e2feda`), with Rules first and still the
+  default. That rule was set after the second holdout was read, against RBS-D25's rule that
+  thresholds are fixed before results are seen, and the records that offer the two methods say so.
+  Still open: a ruling on the built-in Scanning and reconnaissance runbook naming the generic rule
+  id `suricata` (every method, Rules included, guides it on a Suricata callback alert, RS-057;
+  dropping it changes what Rules picks, so it was not done in Round 21, W19); a further independent
+  holdout, written as the second was, to check the rule set after the second was read; and Similar
+  description's G10 on the second holdout (93.3% acceptable top 1 against Rules' 56.7% plus 40
+  points), whose method change goes on the development splits only, frozen and hashed, before a
+  holdout is read with no miss.
+- ☐ **The G1 rationale in `gate.py` and its commit message** (`INT.md` section 23; NP-G1-V1-1, nit,
+  a ROADMAP line under SIGNOFF I93, since it is wording in a code comment and a commit message, the
+  built-in behaviour is the rule the user chose and no public page is affected): the module
+  docstring of `backend/app/engine/runbook_selection_eval/gate.py` and `9ec58062` say the exempt
+  pick "is one Rules makes too and the method cannot avoid it", which holds only when the must-not
+  runbook is the scenario's only exact match, as on RS-057; `report()` compares Rules' guided
+  runbook with the method's pick and never reads `exact_match_ids`, so a scenario with another
+  acceptable exact match would be exempt too (on the real corpora RS-057 is the only exempt pick,
+  with the single exact match `scanning-reconnaissance`, so no result changes). On the next pass of
+  that file: "when it is the scenario's only exact match, as on RS-057", or drop "cannot avoid it".
+- ☐ **Two Console comments on the offered methods** (`INT.md` section 23; NP-G1-V1-2, nit, a ROADMAP
+  line under SIGNOFF I93, since they are source comments, not a public page or a record the ruling
+  names, and no built-in behaviour is wrong): the `UNAVAILABLE_REASON` docstring in
+  `webui/src/soc/runbooks/selection/method-words.ts` and the `SELECTION_METHODS_AVAILABLE_FALLBACK`
+  comment in `webui/src/soc/runbooks/selection/config.ts` say Weighted score and AI picks pass every
+  gate without saying that the G1 rule letting them pass was set after the second holdout was read,
+  which `config.py` and the `gate.py` docstring do say. On the next pass: add "(G1 leaves out the
+  pick Rules makes too, a rule set after the second holdout was read)" to both.
+- ☐ **The order guard of `test_gate_holdout2`** (`INT.md` section 23; NP-G1-V1-3, nit, a ROADMAP
+  line under SIGNOFF I93, since it is a limit of a test guard and today's tuple is correct): SIGNOFF
+  I104 says methods join in `METHODS` order "as `test_gate_holdout2` already requires", but that
+  test checks only membership and that Rules is first; with the tuple `("rules", "ai_shortlist",
+  "scored")` it still passes, and only the exact tuple in
+  `test_this_release_offers_weighted_score_and_ai_picks` and the Console method-words case hold the
+  order. On the next pass: assert in `test_gate_holdout2` that `RUNBOOK_SELECTION_AVAILABLE_MODES`
+  equals its methods in `gate.METHODS` order.
+- ☐ **The Settings help line about trials in Demo Mode** (`INT.md` section 23; NP-G1-V2-2, low, a
+  ROADMAP line under SIGNOFF I93, since SIGNOFF I4 set this wording, no built-in behaviour is wrong
+  and no public page or record is untrue): now that another method can be chosen,
+  `SelectionCards.tsx` shows `CONTROL_HELP_TRIALS` ("Saving a different method ends running runbook
+  trials.") beside the Demo notice in Demo Mode, where `apply_demo_selection_mode` holds the method
+  for the Demo session and ends no trial. On the next pass: in Demo Mode drop that sentence or say a
+  Demo save ends no trial, keep the Demo notice and update the I4 Console cases.
+- ☐ **The trials-affected refusal sentence** (`INT.md` section 23; NP-G1-V2-3, nit, a ROADMAP line
+  under SIGNOFF I93, since it is an API error message's wording, true and with no behaviour or
+  security effect): with three methods offered, the `422 runbook_selection_method_unavailable` of
+  `GET /api/runbook-selection/trials-affected` joins the labels with "or" between every name
+  ("Choose a method available in this release: Rules or Weighted score or AI picks from a
+  shortlist."), reachable only by a client asking about `similar`. On the next pass of
+  `backend/app/api/routes_runbook_selection.py`: commas and a final "or", as `_choices()` in
+  `runbook_selection_settings.py` already joins them.
+- ☐ **The hidden-field sentences on the Runbooks page** (`INT.md` section 23; NP-G1-V3-3, nit, a
+  ROADMAP line under SIGNOFF I93, since it is wording that is off only after an unsaved
+  edit-then-switch, the leading clause "as the page holds them, saved or not" already describes
+  Compare correctly and nothing touches security): `docs/intelligence/runbooks.md` says a field the
+  page does not show "keeps its stored value ..., and Compare methods uses it" and, under Compare
+  methods, "(a field the page does not show reads its stored value)", but a field edited under one
+  method and then hidden by choosing another keeps the unsaved edit, which Compare and a later save
+  use (`CompareMethodsSheet` gets `{ ...storedSelectionBlock(prefs), ...sel }`, both from the
+  working values). On the next pass: say the hidden field keeps the value the page holds, or drop
+  the parenthetical.
+- ☐ **The method-change confirm and AI picks' model call** (`INT.md` section 23.13;
+  NP-G1-REC-2, low, the I104 builder's open question for the orchestrator, a ROADMAP line under
+  SIGNOFF I93 and I105, since it is Console wording, the card's chips already say it, no built-in
+  behaviour is wrong, no public page is untrue and nothing touches security): the confirm a change
+  of method asks for (`CONFIRM_TITLE`, `confirmLead`, `CONFIRM_UNREADABLE` and `CONFIRM_ACTION` in
+  `webui/src/soc/runbooks/selection/method-words.ts`) speaks only of the running trials a save
+  ends, and only the AI picks card's chips (`CARD_CHIPS.ai_shortlist`, "A model call on close
+  calls" and "In the daily AI budget") say that the method may call a model. On the next pass of
+  that file: give the confirm one sentence when the target is AI picks from a shortlist, saying it
+  may make a model call through the one gateway inside the daily AI budget, with a Console case.
 - ☐ **Method E** and the **live comparison of methods** on the trial machinery (the reserved
   `@runbook-selection` comparison, L); dense similarity for Similar description; asking the AI
   from the case's Compare view.
@@ -994,16 +1065,316 @@ Sources, presets and ingestion (SRC, KGD, FIX):
   (NP-SRC-V1-1); the list patches its own saves and Make primary reads the row by id; the refusal
   path is a lazy chunk and the entry reads 310,493 B, inside I51's 160 B (`INT.md` section 18).
   The known limitation "A revision does not cover a source demoted or deleted elsewhere" is gone.
-- ☐ **Source revisions left after I47 to I51, for a ruling** (`INT.md` section 18.10,
-  `SRC/AS-BUILT.md` "I47 to I51"): a Make primary confirmed while that row's own switch save is
-  still in flight is built on the old revision, so the second of the viewer's two saves is refused
-  and the toast blames someone else, with nothing overwritten (NP-SRC-V2-1, minor; hold the confirm
-  while the row is busy, as the switch is); an applied threshold tuning change writes a feed's
-  `severity_floor` and keeps the source's revision, so a stale list or page save writes the old
-  floor back (a fresh `updated_at` in that write would close it); `PUT /api/settings` stamps no
-  revision on the sources it writes (Round 19 behaviour); and the setup wizard's own Add a source
-  flow does not take `demoted` (practically unreachable, since it makes a source primary only when
-  the list is empty).
+- ☑ **Source revisions left after I47 to I51** (`INT.md` section 18.10, `SRC/AS-BUILT.md` "I47
+  to I51"): a Make primary confirmed while that row's own switch save is still in flight is built
+  on the old revision, so the second of the viewer's two saves is refused and the toast blames
+  someone else, with nothing overwritten (NP-SRC-V2-1, minor); an applied threshold tuning change
+  writes a feed's `severity_floor` and keeps the source's revision, so a stale list or page save
+  writes the old floor back; `PUT /api/settings` stamps no revision on the sources it writes (Round
+  19 behaviour); and the setup wizard's own Add a source flow does not take `demoted` (practically
+  unreachable, since it makes a source primary only when the list is empty). DONE under SIGNOFF
+  I56 and I63 to I65: the row menu's Make primary is held while the row saves and a confirmation
+  waits for the row's save in flight, every list save, a bulk action's among them, is built on the
+  viewer's own earlier saves (NP-SRC-P7-V1-1); the tuner's floor writer and its rollback give the
+  source a fresh `updated_at`; `PUT /api/settings` gives a fresh `updated_at` to each source whose
+  content it changes and keeps an unchanged source's stored one; and the wizard's Add flow takes
+  `demoted`, defensively (`INT.md` section 19, `SRC/AS-BUILT.md` "I56 and I63 to I65").
+- ☑ **Source revisions left after I56 to I65, for a ruling** (`INT.md` section 19.10,
+  `SRC/AS-BUILT.md`): Make primary on one row waits only for that row's own save, not for a save
+  of the primary source it demotes, so when that earlier save reaches the server after the Make
+  primary it is refused with a notice that blames another change, with nothing overwritten
+  (NP-SRC-P7-V2-1, minor, predates the round; wait for all of the list's saves in flight, as a bulk
+  action now does); the list's Enabled switch confirmed while a bulk action's save of that row is
+  in flight is refused, never written over; the record of the viewer's own saves lives only while
+  the list is open; and in the wizard a list read that started before the Add flow's save and lands
+  after it puts a demoted row back at its old revision, so an Edit opened then is refused, never
+  written over (not reachable through the real Add flow). DONE for NP-SRC-P7-V2-1 under SIGNOFF
+  I72: Make primary waits for the row's own save and for every save in flight that leaves a source
+  primary (the primary source's switch or bulk save, or another Make primary), not for an
+  unrelated row's save, which can neither refuse Make primary nor be refused by it, and a bulk
+  action waits right before each save and looks again (NP-SRC-P8-W2-1, NP-SRC-P8-V1-1; `INT.md`
+  section 20, `SRC/AS-BUILT.md` "I72"). The other three items of this line stay open in the line
+  below.
+- ☑ **Source saves left after I72, for a ruling or an owner** (`INT.md` section 20.13,
+  `SRC/AS-BUILT.md` "I72"): the list keeps one busy flag for every row, so a row action's `finally`
+  turns back on the switch and Make primary item of another row still saving; in the I72 switch case
+  that window opens every time, and a switch turned in it sends a save on the old revision, so one
+  of the viewer's two saves is refused with the notice that blames someone else (NP-SRC-P8-V2-1,
+  minor, predates I72; a busy flag per row, with a Console case); the primary source's Enabled
+  switch turned while a Make primary on another row is in flight is built on the list's reading and
+  refused, never written over, if it lands after (the switch does not wait); `canBePrimary` offers
+  Make primary on a receiver a client outside the Console stored with ingest mode pull, which the
+  server does not make primary (it answers 200 with `is_primary` false, and the Console warns "Only
+  a pull source can be the primary source."), and narrowing it means editing `sources-primary.ts`;
+  and, from the line above, the Enabled switch confirmed while a bulk action's save of that row is
+  in flight, the record of the viewer's own saves living only while the list is open, and the
+  wizard's list read that lands after the Add flow's save. DONE for NP-SRC-P8-V2-1 and the primary
+  source's switch under SIGNOFF I79: the list holds the rows each action saves, one entry for each
+  action and row, and an action releases only its own, so one row's action finishing no longer turns
+  back on another row's switch or Make primary; a Make primary also holds the primary source it
+  replaces (and one a Make primary it waited for left primary) from its confirmation until its own
+  save settles (once it lands, the list holds the revision the demotion gave that source). DONE for
+  `canBePrimary` under SIGNOFF I80: Make primary is offered only where the connector's manifest,
+  when it lists ingest modes, lists pull, held for all 19 registered connectors by
+  `test_round21_primary_manifest_rule.py` (`INT.md` section 21, `SRC/AS-BUILT.md` "I79 and I80").
+  The other items of this line stay open in the line below.
+- ☑ **Source saves left after I79 and I80, for a ruling or an owner** (`INT.md` section 21.12,
+  `SRC/AS-BUILT.md` "I79 and I80"): the demoted primary is released when the Make primary's save
+  settles, not when the whole action ends, since holding it to the end fails the existing I47 case
+  (for a ruling); a manifest that lists no ingest modes falls back to the row's own mode, so a
+  plugin receiver whose manifest lists none, stored with ingest mode pull, is still offered Make
+  primary, and the server answers 200 with `is_primary` false and the list warns (whether a known
+  manifest with no modes should read as not pull is for a ruling); the setup wizard's Data sources
+  step keeps one `busyId`, so starting Make primary on a second row turns the first row's Make
+  primary and its Remove guard back on while its save is in flight, and a second click there is sent
+  on a stale revision and refused with the notice that blames someone else (NP-SRC-P9-V2-1, minor,
+  predates I79; the list's per-row hold in the wizard, or every row's Make primary and Remove off
+  while any Make primary runs, with a Console case); and, from the line above, the Enabled switch
+  turned while a bulk action's save of that row is in flight (built on the list's reading and
+  refused if it lands second, since the bulk action holds no rows, as ruled), the record of the
+  viewer's own saves living only while the list is open, and the wizard's list read that lands after
+  the Add flow's save. DONE for the I79 release point under SIGNOFF I87, which keeps it as built (by
+  the release the list holds the demoted revision the save returned, so a save of that row is
+  accepted); for the I80 fallback under SIGNOFF I88, which keeps it, since refusing would hide Make
+  primary from a plugin pull connector that declares no modes, so the plugin receiver whose manifest
+  lists none stays a recorded residual; and, in part, for NP-SRC-P9-V2-1 under SIGNOFF I89: while
+  one Make primary saves on the setup wizard's Data sources step, every row's Make primary is
+  disabled, as every row's Edit already was, so the busy flag never moves to another row and the
+  saving row's Remove keeps waiting, while another row's Remove stays available as the Round 14 case
+  pins (`1dfbac32`, with three Console cases that fail before; `INT.md` section 22,
+  `SRC/AS-BUILT.md` "I87 to I89"). The verifier read I89 as partly done: a viewer who leaves the
+  step and comes back while the save is in flight finds the controls on again (NP-SRC-P10-V1-1).
+  That and the other items of this line stay open in the line below.
+- ☑ **Source saves left after I87 to I89, for the orchestrator or an owner** (`INT.md` section 22,
+  `SRC/AS-BUILT.md` "I87 to I89"): the setup wizard keeps its Make primary busy flag in the Data
+  sources step's own state, the step unmounts when the viewer leaves it, and Back, Continue and the
+  step list stay on while a Make primary runs, so a viewer who leaves the step and comes back while
+  a save is in flight finds every row's Make primary on again and the saving row's Remove no longer
+  waiting, and a second Make primary on that row is sent on the revision the first save is replacing
+  and refused with the notice that blames someone else; `docs/USAGE.md`, `docs/sources/index.md` and
+  `docs/getting-started/first-run.md` say the wizard runs one Make primary at a time, which is
+  untrue on that path (NP-SRC-P10-V1-1, low, in `75c290fe` too; classed fix under SIGNOFF I93 as a
+  wrong built-in behaviour and an untrue sentence on three public pages, for the orchestrator to
+  decide: keep the Make primary in flight in `Wizard`, which stays mounted, or hold the step
+  navigation while one runs, with a Console case that leaves the step and comes back, or else say
+  "while you stay on the step" on the three pages); a plugin receiver whose manifest lists no ingest
+  modes, stored with ingest mode pull, is still offered Make primary, and the server answers 200
+  with `is_primary` false and the list warns, a residual SIGNOFF I88 records; and, from the line
+  above, the Enabled switch turned while a bulk action's save of that row is in flight (built on the
+  list's reading and refused if it lands second, as ruled), the record of the viewer's own saves
+  living only while the list is open, and the wizard's list read that lands after the Add flow's
+  save. DONE for NP-SRC-P10-V1-1 under SIGNOFF I94: the wizard, not its Data sources step, holds the
+  Make primary in flight and passes it to the step, so a step left and opened again while a save
+  runs still has every row's Make primary disabled and the saving row's Remove waiting, a click
+  there sends nothing and the save that was refused with the notice that blames someone else is not
+  sent (`295922bb`, with a fourth Console case that fails before; the entry chunk 60 B larger, which
+  I94 accepts under W1; `INT.md` section 22.9, `SRC/AS-BUILT.md` "I94"). The verifier read I94 as
+  partly done: closing or finishing the wizard while a save runs still drops the flag
+  (NP-SRC-P11-V1-1), so the three pages' one at a time is still untrue on that path. That and the
+  other items of this line stay open in the line below.
+- ☑ **Source saves left after I94, for the orchestrator or an owner** (`INT.md` section 22.9,
+  `SRC/AS-BUILT.md` "I94"): the setup wizard holds its Make primary in flight only while it is
+  mounted, and its Close (on a wizard re-run from Settings) and its last step's **Apply changes** or
+  **Launch** stay on while a Make primary runs, so closing or finishing the wizard during a save and
+  running it again from Settings shows every row's Make primary and Edit on and the saving row's
+  Remove not waiting; a second Make primary on that row is sent on the revision the first save is
+  replacing and one of the two is refused with the notice that blames someone else, and even with no
+  click the first save's list read refreshes the closed wizard, so the wizard run again keeps the
+  list from before the save and its next Make primary is refused the same way; `docs/USAGE.md`,
+  `docs/sources/index.md` and `docs/getting-started/first-run.md` say the wizard runs one Make
+  primary at a time without a qualifier, untrue on that path (NP-SRC-P11-V1-1, low, the source
+  verifier's id, classed fix under SIGNOFF I93 as a wrong built-in behaviour and an overstatement on
+  three public pages; the documentation verifier found the same path as NP-SRC-V10-1 and classed it
+  roadmap, as the wizard's counterpart of the Sources list's own-saves record below; for the
+  orchestrator to decide: hold Close and **Apply changes** or **Launch** while a Make primary runs,
+  with a Console case that closes and reruns the wizard during a save, or keep the flag above the
+  wizard, or else say "while the wizard stays open" on the three pages, as the CHANGELOG and the
+  0.2.2 page now do); a plugin receiver whose manifest lists no ingest modes, stored with ingest
+  mode pull, is still offered Make primary, and the server answers 200 with `is_primary` false and
+  the list warns, a residual SIGNOFF I88 records; and, from the line above, the Enabled switch
+  turned while a bulk action's save of that row is in flight (built on the list's reading and
+  refused if it lands second, as ruled), the record of the viewer's own saves living only while the
+  list is open, and the wizard's list read that lands after the Add flow's save. DONE for
+  NP-SRC-P11-V1-1 and NP-SRC-V10-1 under SIGNOFF I97: the wizard's Close (on a re-run) and the last
+  step's **Apply changes** or **Launch Agentic SOC** are disabled while a Make primary saves, as the
+  step buttons already wait for a transition, so neither closing nor finishing the wizard drops the
+  flag, a click, Enter or Space on them sends nothing, and once the save settles a wizard run again
+  from Settings shows the new primary and its next Make primary is accepted (`5e6f97e5`, with two
+  Console cases that fail before; the entry chunk 9 B larger, which I97 accepts under W1; `INT.md`
+  section 22.11). Both verifiers read I97 as partly done: after one failed completion, the "Couldn't
+  complete setup" notice's **Try again** still finishes the wizard while a Make primary saves
+  (NP-SRC-P12-V1-1, the same path as NP-DOCS-V11-1). That and the other items of this line stay open
+  in the line below.
+- ☑ **Source saves left after I97, for the orchestrator or an owner** (`INT.md` section 22.11):
+  after one failed completion, the setup wizard's "Couldn't complete setup" notice keeps its **Try
+  again** on while a Make primary saves; it calls the same finish as **Launch Agentic SOC** and
+  **Apply changes** and is shown on every step, Data sources included, so the wizard can still be
+  finished, and its Make primary flag dropped with it, during a save, and a wizard run again from
+  Settings while that save is in flight offers Make primary on every row and sends a second one on
+  the old revision, refused with the notice that blames someone else; `docs/USAGE.md` says Close,
+  Apply changes and Launch Agentic SOC wait "so the wizard stays open while it saves", untrue on
+  that path (NP-SRC-P12-V1-1, low, the source verifier's id, and NP-DOCS-V11-1, minor, the
+  documentation verifier's, one path found twice; both classed fix under SIGNOFF I93 as a wrong
+  built-in behaviour and an untrue sentence on a public page, for the orchestrator: have `finish()`
+  return while a Make primary saves and show the notice's retry disabled while it does, with a
+  Console case in which the completion fails once, a Make primary is held and **Try again** calls
+  neither the completion nor `onComplete` until the save settles, then finishes, and the entry chunk
+  delta, if any, in its own ENTRY-LEDGER row under W1); the same path bears on
+  `docs/sources/index.md` and `docs/getting-started/first-run.md`, which say the wizard's Make
+  primary runs one at a time with no "while the wizard stays open", since a wizard finished there
+  and run again from Settings sends a second Make primary while the first is in flight, and `INT.md`
+  section 22.11 says those two pages "say only that the three buttons wait" (NP-REC-I99-4, nit, the
+  I99 records verifier's id, a ROADMAP line under SIGNOFF I93, since it is NP-SRC-P12-V1-1's path,
+  not a new defect, its proposed code fix makes all three pages true and SIGNOFF I97 reads one at a
+  time as about the open wizard; `INT.md` section 22.12; if the pages are reworded instead of the
+  code changed, the two pages' one at a time needs the same look as `docs/USAGE.md`); a page reload
+  or a session that ends while a Make primary saves drops the Console's state with the wizard, and
+  the server's revision check refuses a second save built on the old reading, so nothing is written
+  over, a residual SIGNOFF I97 records; a plugin receiver whose manifest lists no ingest modes,
+  stored with ingest mode pull, is still offered Make primary, and the server answers 200 with
+  `is_primary` false and the list warns, a residual SIGNOFF I88 records; and, from the line above,
+  the Enabled switch turned while a bulk action's save of that row is in flight (built on the list's
+  reading and refused if it lands second, as ruled), the record of the viewer's own saves living
+  only while the list is open, and the wizard's list read that lands after the Add flow's save. DONE
+  for NP-SRC-P12-V1-1 and NP-DOCS-V11-1 under SIGNOFF I100: `finish` and an exit navigation return
+  at once while a Make primary saves, so **Launch Agentic SOC**, **Apply changes**, the notice's
+  **Try again**, **Close** and the confirmation an open source editor asks for all wait, and **Try
+  again** stays shown but disabled until the save settles (an optional `retryDisabled` prop on the
+  shared `LoadError`), so a Make primary already saving when the finish is asked for no longer lets
+  the wizard finish during its save; `docs/USAGE.md` and `docs/getting-started/first-run.md` name
+  Try again beside the three buttons (`7117d3da`, with a Console case and a `LoadError` case that
+  fail before; the entry chunk 85 B larger, which I100 accepts under W1; `INT.md` section 22.13).
+  With the code changed, the part of NP-REC-I99-4 folded into this line is settled for the path it
+  named, and the two pages needed no change. Both verifiers read I100 as partly done: a **Make
+  primary** started on the Data sources step while Try again's completion is in flight is not
+  refused, so the wizard can still finish during that save (NP-SRC-P13-V1-1, the same path as
+  NP-DOCS-V12-1). That and the other items of this line stay open in the line below.
+- ☑ **Source saves left after I100, for the orchestrator or an owner** (`INT.md` section 22.13):
+  after one failed completion, the setup wizard's "Couldn't complete setup" notice is shown on the
+  Data sources step too, and while the completion its **Try again** sends is in flight every row's
+  **Make primary** stays on (it is disabled only while another Make primary saves, not while a
+  wizard transition runs) and `finish()` looks for a Make primary in flight only when it starts, so
+  a Make primary clicked then is still saving when the completion lands and the wizard finishes,
+  dropping its Make primary flag; a wizard run again from Settings while that save is in flight
+  offers Make primary on every row and sends a second one with the same revision, and the server
+  refuses whichever lands second with the notice that blames someone else; `docs/USAGE.md` says
+  Close, Apply changes, Launch Agentic SOC and Try again wait "so the wizard stays open while it
+  saves", untrue on that path, and the same path bears on the one at a time of
+  `docs/sources/index.md` and `docs/getting-started/first-run.md` as NP-REC-I99-4 found for the path
+  before it (NP-SRC-P13-V1-1, low, the source verifier's id, and NP-DOCS-V12-1, low, the
+  documentation verifier's, one path found twice; both classed fix under SIGNOFF I93 as a wrong
+  built-in behaviour and an untrue sentence on a public page, and neither is I97's residual; for the
+  orchestrator: keep the Data sources step's Make primary off while a wizard transition runs, by
+  passing `transitionBusy` to the step, disabling each row's Make primary on
+  `busyId !== null || transitionBusy` and returning early in `setPrimary` while the transition lock
+  is held, or have `finish()` wait for a Make primary in flight before it finishes, with a Console
+  case in which the completion fails once, Try again runs with the completion held, Make primary is
+  disabled and sends nothing, and the wizard finishes with no save in flight, and any entry chunk
+  change in its own ENTRY-LEDGER row under W1; with the code fixed, the three pages need no change);
+  a page reload or a session that ends while a Make primary saves drops the Console's state with the
+  wizard, and the server's revision check refuses a second save built on the old reading, so nothing
+  is written over, a residual SIGNOFF I97 records; a plugin receiver whose manifest lists no ingest
+  modes, stored with ingest mode pull, is still offered Make primary, and the server answers 200
+  with `is_primary` false and the list warns, a residual SIGNOFF I88 records; and, from the line
+  above, the Enabled switch turned while a bulk action's save of that row is in flight (built on the
+  list's reading and refused if it lands second, as ruled), the record of the viewer's own saves
+  living only while the list is open, and the wizard's list read that lands after the Add flow's
+  save. DONE for NP-SRC-P13-V1-1 and NP-DOCS-V12-1 under SIGNOFF I102: the Data sources step gets
+  the wizard's transition state, so every row's **Make primary** is disabled on
+  `busyId !== null || transitionBusy` and `setPrimary` returns at once while the wizard changes
+  step, completes setup or closes; every way the wizard finishes or closes runs inside a transition,
+  so with I100 a Make primary save and a finish or close no longer overlap in either order through
+  the Console's controls (`8bcd2451`, with a Console case that fails before; the entry chunk 21 B
+  larger, under 64 B, with its own ENTRY-LEDGER row; `INT.md` section 22.15). Both verifiers read
+  I102 as fixed. `docs/USAGE.md` gained a clause that the wizard's **Make primary** waits while the
+  wizard changes step, completes setup or closes, although this line said the three pages need no
+  change; `docs/sources/index.md` and `docs/getting-started/first-run.md` needed none. The guard
+  reads the committed `transitionBusy` prop rather than the transition lock this line suggested, so
+  a click a script sends in the same task as the click that starts a transition still starts a save,
+  which no person can send (NP-SRC-P14-V1-2, in its own line below). The other items of this line
+  stay open in the next line.
+- ☐ **Source saves left after I102, for the orchestrator or an owner** (`INT.md` section 22.15): a
+  page reload or a session that ends while a Make primary saves drops the Console's state with the
+  wizard, and the server's revision check refuses a second save built on the old reading, so nothing
+  is written over, a residual SIGNOFF I97 records; a plugin receiver whose manifest lists no ingest
+  modes, stored with ingest mode pull, is still offered Make primary, and the server answers 200
+  with `is_primary` false and the list warns, a residual SIGNOFF I88 records; and, from the lines
+  above, the Enabled switch turned while a bulk action's save of that row is in flight (built on the
+  list's reading and refused if it lands second, as ruled), the record of the viewer's own saves
+  living only while the list is open, and the wizard's list read that lands after the Add flow's
+  save.
+- ☐ **The setup wizard's Try again with an open Add a source draft** (`INT.md` section 22.15;
+  NP-SRC-P14-V1-1, low, the I102 source verifier's id, and NP-DOCS-V13-2, low, the I102
+  documentation verifier's, one path found twice; a ROADMAP line under SIGNOFF I93, since it is not
+  the Make primary path SIGNOFF I94 to I102 address, no public page says Try again asks
+  (`docs/USAGE.md` and `docs/TROUBLESHOOTING.md` B3 name Back, a progress-stage link or Close on a
+  setup re-run, and the first-run page moving to another setup stage or closing a re-run), the draft
+  was never saved, a removal or save in flight still lands and the revision check refuses a stale
+  save, so nothing stored is written over, it needs a failed completion first, and it touches no
+  security): after one failed completion, the "Couldn't complete setup" notice's **Try again** is
+  shown on the Data sources step and stays enabled while the Add a source flow is open (`finish`
+  does not look at `sourceEditorOpen`, and `retryDisabled` is `leaveBusy`, which leaves the editor
+  out), so a click completes setup and closes the wizard with no "Discard this source draft?"
+  confirmation, which Back, a step link and Close ask, and the unsaved draft is dropped; the step's
+  **Edit**, **Remove** and **Add source** also stay on while Try again's completion runs, so a
+  removal or the flow's own save can still be in flight when the wizard closes, and a removal's
+  failure notice goes with it. On the next pass of the wizard: send `finish` through the same
+  discard confirmation while the source editor is open on the Data sources step, or disable Try
+  again then, and disable the step's Edit, Remove and Add source while a transition runs, with a
+  Console case for each (a failed completion, an open Add flow, then Try again either asks or sends
+  nothing).
+- ☐ **The setup wizard's Make primary guard and a click sent in the same task** (`INT.md` section
+  22.15; NP-SRC-P14-V1-2, nit, the I102 source verifier's id, a ROADMAP line under SIGNOFF I93,
+  since no person can reach it: a person cannot send two clicks to different buttons in one task, so
+  it is a limit of the guard, not a wrong built-in behaviour, and it makes no public page or record
+  untrue and touches no security): the guard SIGNOFF I102 added reads the committed `transitionBusy`
+  prop, not the wizard's `transitionLockRef`, which the line for the source saves left after I100
+  suggested, so a **Make primary** click dispatched in the same task as the click that starts a
+  transition still starts a save, and the wizard can close with that save in flight (in the
+  verifier's browser run a script clicked Try again and then Make primary in one task with the
+  completion held: one save was sent, the wizard closed with it still held, and it later answered
+  200); the I100 check of `primaryBusyId` in `finish` has the same window in the other order. A
+  click, Enter or Space sent as separate input sent no save, since React applies the update before
+  the next input event. On the next pass of the wizard: pass the transition lock, or a getter for
+  it, to the Data sources step and check it in `setPrimary`, and have `finish` read a ref that
+  mirrors `primaryBusyId`.
+- ☐ **The setup wizard's Make primary toast over the footer button** (`INT.md` section 22.11;
+  NP-SRC-P12-V1-2, nit, a ROADMAP line under SIGNOFF I93, since it blocks nothing, the lower edge of
+  the button stays clickable and moving the pointer clears the toast, and the toast sits where it
+  does for any Make primary, so it predates I97): when a held Make primary settles, its success
+  toast covers the top 24 px of the 40 px footer button the viewer waited on (**Launch Agentic SOC**
+  or **Apply changes**, in a 1440 by 900 window), and while the pointer rests on that button, as it
+  does after a click on it while it was disabled, the toast stays on top (more than 45 s in the
+  verifier's run) and a click on the button's centre lands on the toast; once the pointer moves away
+  the toast goes in about 2 to 4 s. On the next pass of the wizard: place the setup workspace's
+  toasts clear of the footer's primary button (above the footer, or top right), or announce the Make
+  primary result in the step.
+- ☐ **The setup wizard's Make primary sentence in `docs/USAGE.md`** (`INT.md` sections 22 and 22.13;
+  NP-SRC-P10-V1-2, nit, a ROADMAP line under SIGNOFF I93, since each part of the sentence is true):
+  it says every row's Make primary is off while one saves and then that the Edit buttons are off
+  until that Make primary has read the list again, which suggests that Make primary and the saving
+  row's Remove come back when the save lands; one flag, cleared after the list read or when the
+  write fails, holds all three, so they come back together, and the sentence's added line is longer
+  than the paragraph's wrap. The Edit clause also leaves out the failure path: a write that fails
+  for a reason other than a refusal (a network error, a server error, a chunk that cannot load)
+  returns before the list read and clears the flag, so Edit, Make primary and the saving row's
+  Remove come back with no list read (NP-DOCS-V12-2, nit, the I100 documentation verifier's id,
+  folded into this line under SIGNOFF I93, since nothing was saved, the step's error notice says so,
+  Edit coming back then is what a reader expects and this line already plans the clause's
+  rewording). On the next pass of that paragraph: every row's Make primary and Edit, and the saving
+  row's Remove, stay off until that Make primary has read the list again or failed.
+- ☐ **The setup wizard's Data sources notices while the step is not shown** (`INT.md` section 22.9;
+  NP-SRC-P11-V1-2, nit, a ROADMAP line under SIGNOFF I93, since it predates I94, needs the save or
+  the list read after it to fail while the viewer is on another step, the server's revision check
+  stops the stale save so nothing is overwritten, and no public page describes these notices): the
+  step keeps its "The list didn't refresh" and "Couldn't update data sources" notices in its own
+  state, which goes when the step is left, so a failure that lands while the viewer is on another
+  step loses its notice; after a failed list read the step opened again shows the list from before
+  the save, with the source the toast called primary unmarked and its Make primary on, and its next
+  Make primary is refused with the notice that blames someone else. On the next pass of the wizard:
+  apply the list the save returns, as the Sources list keeps the revision its own save returned, and
+  keep the two notices in the wizard beside the Make primary in flight, or read the list again when
+  the step mounts.
 
 Interface and tours (UIL, UIG1, UIG2, TOUR):
 
@@ -1019,6 +1390,12 @@ Interface and tours (UIL, UIG1, UIG2, TOUR):
   viewer's zone; page-scoped actions in the command palette; the board view's menu in the `menu`
   slot; the Cases table's 8 px of sideways scroll at 1440 px with the navigation docked and bulk
   actions.
+- ☐ **Three product edges seen while fixing Console tests** (`FIX/AS-BUILT.md` section 14,
+  outside the I57 track): a title prefix change that comes before the title composer has written
+  the title does not wait for a borrowed title; Case Manager chat forgets a failed chips read at
+  once, so on the lazy chat's first, cold draw the chips endpoint is read twice; and the shell's
+  Ctrl+K window listener knows whether the palette is open only once an effect replaces it, so a
+  press between a close and that effect closes the palette instead of opening it.
 - ☐ **Accessibility readings that predate Round 21** (SIGNOFF I14, I27): the Explain hover line
   sits outside the page's landmarks (axe's best-practice `region` rule), and an open save-failure
   alert's `AlertTitle` is an `h5` (`heading-order`); give the hover card's content a landmark or
@@ -1068,15 +1445,53 @@ Quality lanes and open test items:
   drill-down's cases of about 0.6 s still fail; no CI runner or strict run has come near it. No
   suite-wide change to Testing Library's query error, which would drop the page print from every
   failed query.
-- ☐ **Open test items left after I52, for a ruling** (`INT.md` section 18.10): three Escape cases
-  of the I52 shape pass only in file order, two in `round12-message` ("retries a failed lookup"
-  and "quotes the clarified question") and one in `RuleLink.hosts` ("keeps a letter typed in the
-  rule sheet"; NP-POLISH-V2-1, wrap each find in `layerReady`); `CaseDetail.requested-tab` line
-  627 reads the "Loading the trace" status without waiting (NP-POLISH-V2-2); the Demo source test
-  pins C21 (Latency) to pass, which warns when a call takes more than 2 s of real time, so it can
-  fail under load (NP-DOCS-V2-2, `test_source_test_route.py`); and `Settings.demoSelection`'s
-  first one second wait timed out in 2 of 4 strict runs of an interrupted polish attempt under
-  heavy load and has passed in every strict run since.
+- ☑ **Open test items left after I52** (`INT.md` section 18.10): three Escape cases of the I52
+  shape passed only in file order, two in `round12-message` and one in `RuleLink.hosts`
+  (NP-POLISH-V2-1); `CaseDetail.requested-tab` read the "Loading the trace" status without waiting
+  (NP-POLISH-V2-2); the Demo source test pins C21 (Latency) to pass (NP-DOCS-V2-2); and
+  `Settings.demoSelection`'s first one second wait timed out under heavy load. DONE under SIGNOFF
+  I57, I58 and I61: the named cases wait with `layerReady` or for what they read, and a sweep run
+  with each case alone and with the files shuffled, under a late layer model and a scheduler model,
+  fixed about forty cases in its first round and eight in its second (`FIX/AS-BUILT.md` section
+  14); `Settings.demoSelection` renders inside an async act and reads at once; and the C21 pin
+  holds under load because the autouse fixture of `6a1f7bc7` sets the slow call bound to 30 s,
+  proved under load harnesses with no pin loosened (`FIX/AS-BUILT.md` section 15, `INT.md`
+  section 19).
+- ☐ **What the I57 sweep could not cover** (`FIX/AS-BUILT.md` section 14): a state read inside a
+  helper in another file, or a wait the static pass does not recognise, is covered only by the
+  whole suite's shuffled runs under the two models, and more seeds may still find order faults;
+  the cases left as load or as a model's own (`CaseManager` paging, `HuntsPage.states`,
+  `Tuning.render`, and the late layer model's `Wizard.round14` and `chart-resize.round14`
+  artefacts) and the `Sources.save-window` case that timed out under loads of 11 to 25 and passes
+  alone sit with the load envelope above.
+- ☑ **Product leaks found by the CI timing work, for a ruling** (`FIX/AS-BUILT.md` sections 13.4
+  and 13.5, `INT.md` section 19.10): the four KV store registries (`chat_feedback`,
+  `chat_starters`, `hunts` and `source_tests`) hold every store they are given for the life of the
+  process, each Demo stack's among them, because each value holds its key (NP-BTIMING-V1-2; hold
+  the KV weakly, or key the registry by id with a `weakref.finalize`, with a test that a dropped KV
+  leaves it); `source_read_limiter.LIMITER` holds the last app that configured it, one at a time;
+  and `demo_hunts` keeps the Demo its reports were computed on until another Demo computes its own.
+  The suite releases the registries and the Demo hunt tasks at each file's end, so its heap no
+  longer grows with them; the heap growth by 7,500 tests and the setup collection cost are traced
+  and measured in section 13.4. DONE for NP-BTIMING-V1-2 under SIGNOFF I73: each registry is keyed
+  by the KV's id and holds the KV and its store only weakly, the KV holds its store, and a
+  `weakref.finalize` removes only its own entry, so a dropped KV, the Demo's after Demo Mode is
+  turned off or reset among them, is collected, with four tests per registry (`FIX/AS-BUILT.md`
+  section 16, `INT.md` section 20). The other two holders stay open in the line below.
+- ☐ **Holders left after I73** (`FIX/AS-BUILT.md` section 16, `INT.md` section 20.13):
+  `source_read_limiter.LIMITER` holds the last app state that configured it until another one does,
+  one at a time; `demo_hunts` keeps the Demo its reports were computed on until another Demo
+  computes its own; a Demo task still running when Demo Mode is turned off holds the Demo's store
+  for a moment (gone within 3 s in every try); and an existing thread race can build a few extra
+  stores under contention, on the base and the head alike, with `*_store_for` still synchronous.
+  Accepted for 0.2.2 under SIGNOFF I85 as recorded, since each holds at most one state or lasts a
+  moment and the race builds a second store for one KV only under threads; the line stays as a watch
+  item (`INT.md` section 21.1).
+- ☐ **CI timing left after I66 to I69** (`FIX/AS-BUILT.md` section 13.3):
+  `test_round19_rag_case_labels.py::test_demo_mode_reads_the_demo_case_store` turns the Demo on
+  inside the test, after the freeze, so under the pause plugin's strictest model, three forced
+  collections of its own heap, its 0.3 s read is still cut; the jobs runner's 0.5 s idle wait is
+  not swept, since a pause there only makes it look again.
 - ☑ **Copied verifier problems** (`INT.md` sections 3 and 17.9), each a sentence in the
   documentation or a check's message: `docs/sources/pull.md` said the check's total matches the
   source page's held-back count, which differs on a data stream two feeds read (V-INGEST-4); C8's
@@ -1087,13 +1502,382 @@ Quality lanes and open test items:
   pin; the README's first stage and the compatibility page's enrichment count were corrected on the
   way (NP-DOCS-V1-2 in part, NP-DOCS-V1-3; `INT.md` sections 3 and 18). V-CON-2 is the key guide
   regions line above.
-- ☐ **Documentation left after I54, for a ruling** (`INT.md` section 18.10): `DEPLOY.md` (line 64
-  and section 3.5), `docs/concepts/architecture.md` (stage 1) and `docs/ENVIRONMENT.md` (the pull
-  sources line) still say OpenSearch and the Wazuh indexer are read (the rest of NP-DOCS-V1-2; the
-  manifest guard reads only the README and the compatibility page); `INSTALL.md` Path D checks out
-  `v0.2.1` while its Console excerpt defaults `TLSOC_VERSION` to 0.2.2 (NP-DOCS-V2-1); and README
-  stage 5 says event clusters go on at risk 70 or more by default, which the Round 19 signal mode
-  superseded for feeds declared as Events (NP-DOCS-V2-3).
+- ☑ **Documentation left after I54** (`INT.md` section 18.10): `DEPLOY.md`, the architecture
+  concept page and `docs/ENVIRONMENT.md` still said OpenSearch and the Wazuh indexer are read (the
+  rest of NP-DOCS-V1-2); `INSTALL.md` Path D checked out `v0.2.1` beside a 0.2.2 excerpt
+  (NP-DOCS-V2-1); and README stage 5 gave the risk 70 gate as the default (NP-DOCS-V2-3). DONE
+  under SIGNOFF I59, I60 and I62: 20 sentences on 12 pages and, in the second round,
+  `docs/INGESTION.md`, `docs/sources/pull.md`, `SECURITY.md`'s diagram and a 0.2.1 limitation
+  heading say only Elasticsearch is read, with a read-claim guard over 99 pages; Path D says to
+  keep the excerpt's `TLSOC_VERSION` defaults equal to the backend's in the checkout's Compose file;
+  README stage 5 says what event routing does by default; the health pages say what `es_connected`
+  and `store_type` report (NP-DOCS-V3-4; `FIX/AS-BUILT.md` section 15, `INT.md` section 19).
+- ☑ **Documentation left after I59 to I62, for a ruling** (`INT.md` sections 19.2 and 19.10):
+  `docs/TROUBLESHOOTING.md` (its PostgreSQL section) and `docs/USAGE.md` still say `store_type` is
+  the log-surface client, against the corrected note (NP-DOCS-V4-1); the `GET /api/setup/status`
+  sentence leaves out that with no Elasticsearch key its `es_connected` always reads true
+  (NP-DOCS-V4-2); the read-claim guard misses "pulls", "fetches" and "supported" (NP-DOCS-V4-3);
+  the OpenSearch and Wazuh manifest descriptions still describe a read beside the catalogue's "Not
+  read by this backend yet" (code); `SECURITY.md`'s diagram says 19 enrichment providers where the
+  registry holds 38; and the comment in `deploy/docker-compose.agnostic.yml` that lists OpenSearch
+  and Wazuh among the pull sources waits for the next updater base protocol, which unfreezes that
+  file's bytes. DONE under SIGNOFF I74 to I77: the health pages say `store_type` names the state
+  store and that setup status's `es_connected` reads true from the in-memory stand-in with no key,
+  pointing to `es_connection_role`, `es_required_for_state` and Test connection; the read-claim
+  guard reads pull, fetch and supported as read claims; the OpenSearch and Wazuh descriptions say
+  what their `read_support` says; and `SECURITY.md` counts 38 providers, held by the I54 registry
+  guard (`FIX/AS-BUILT.md` section 17, `INT.md` section 20). The frozen Compose comment is a known
+  limitation under I77 and stays open in the line below.
+- ☑ **Documentation left after I74 to I77, for a ruling or an owner** (`INT.md` section 20.13,
+  `FIX/AS-BUILT.md` section 17): the RUNBOOK's State store unreachable row says nothing falls back,
+  while a client that cannot be built (for example a CA certificate path that does not exist) does
+  run on the in-memory store with `status` ok and `store_type` `InMemoryESClient` (NP-DOCS-V6-1);
+  the read-claim guard's broad denials clear a real claim whose sentence holds a denial about
+  something other than a source, and it flags natural denials of the verbs it reads, so the final
+  verifier read I76 as partly done (NP-DOCS-V6-2 and NP-DOCS-V6-3; no scanned page is affected
+  today, and the guard reads sentences, not a grammar); counts of 19 enrichment providers remain in
+  `docs/TROUBLESHOOTING.md`, `COMPATIBILITY.md` and `docs/intelligence/enrichment.md` while the
+  registry holds 38 (NP-DOCS-V6-4; the last two need a ruling); `COMPATIBILITY.md`'s state backend
+  table and the comment on `Secrets.es_store_enabled` in `config.py` still claim the in-memory
+  fallback when a cluster cannot be reached; `SECURITY.md`'s diagram keeps the third box's border
+  rows, the row below them and the frame's bottom line one character short of the rows around them;
+  `docs/USAGE.md` section 32 counts 39 feature routers where the wheel discovers 57; the OpenSearch
+  and Wazuh detail views repeat the card's first sentence; and the comment in
+  `deploy/docker-compose.agnostic.yml` that lists OpenSearch and Wazuh among the pull sources waits
+  for the next updater base protocol, as the abuse.ch one does. DONE under SIGNOFF I81 to I84: the
+  RUNBOOK's State store unreachable row, the `COMPATIBILITY.md` elasticsearch row and the comment on
+  `Secrets.es_store_enabled` say a store that cannot be reached fails its probe and does not fall
+  back, while a missing key, the switch off or a client that cannot be built runs on the in-memory
+  store, the comment scoped to the elasticsearch state backend (I81); the read-claim guard counts a
+  broad denial only when its clause names, refers back to or contrasts Elasticsearch with a
+  connector this backend cannot read, reads the natural denials of its verbs as denials and ends a
+  clause at a sentence end, with its limits written in `FIX/AS-BUILT.md` section 18 and held by a
+  test (I82); `docs/TROUBLESHOOTING.md`, the `COMPATIBILITY.md` Enrichment row and
+  `docs/intelligence/enrichment.md` count the 38 registered providers and name the keyless ones on
+  and off by default, held by the registry guard (I83); and `docs/USAGE.md` section 32 counts 57
+  feature routers, held by a test that counts them, and the `SECURITY.md` diagram is redrawn on
+  fixed columns without the two em dashes in its UNTRUSTED DATA row, held by the diagram width check
+  (I84) (`FIX/AS-BUILT.md` section 18, `INT.md` section 21). The repeated detail sentence and the
+  frozen Compose comment stay, as I84 rules, and are in the line below.
+- ☑ **Documentation left after I81 to I84, for a ruling or an owner** (`INT.md` section 21.12,
+  `FIX/AS-BUILT.md` section 18): the "More enrichment providers (Round 3, optional)" bullet of
+  `DEPLOY.md` section 3.1 still says 17 providers and names three keyless providers as on by
+  default, where the registry holds 38, six keyless on and four keyless off (NP-DOCS-V7-2, minor,
+  outside the docs track's named pages; the bullet could give the 38 and the ten keyless ones and
+  point to `docs/ENVIRONMENT.md` section 2.7, and the I83 registry guard could read `DEPLOY.md`
+  too); the guard's limits in section 18 leave out two shapes, the clause break at an abbreviation
+  (e.g., i.e., etc.), new since I82, which flags a true sentence, and a denial about something else
+  in a clause that names the connector, which misses a claim on the base and the head alike, with no
+  scanned page holding either today (NP-DOCS-V8-1, minor; both shapes into section 18 and
+  `_GUARD_LIMITS`); the guard stays a reading of sentences, I82 being its last widening in Round 21,
+  so its recorded limits, the three shapes I82 let through among them, stand as written and a later
+  miss is a line here; a keyless provider dropped from a full provider list still passes the
+  registry guard, since its name stays in the keyless sentence; the OpenSearch and Wazuh detail
+  views repeat the card's first sentence (SRC2 X7), which stays under I84; and the comment in
+  `deploy/docker-compose.agnostic.yml` that lists OpenSearch and Wazuh among the pull sources waits
+  for the next updater base protocol, as the abuse.ch one does (a known limitation under I77). DONE
+  for NP-DOCS-V7-2 under SIGNOFF I90: the bullet counts the 38 registered providers, names the six
+  keyless ones on by default and the four off, keeps its abuse.ch sentence and its key list and
+  points to `docs/ENVIRONMENT.md` section 2.7 for every key, and the registry guard reads
+  `DEPLOY.md`; and for NP-DOCS-V8-1 under SIGNOFF I91: section 18 lists the abbreviation clause
+  break and the named-clause denial as limits, each with its probe, held by `_GUARD_LIMITS`, and the
+  guard does not change (`f9adf822`; `FIX/AS-BUILT.md` section 18, `INT.md` section 22). The other
+  items of this line stay open in the line below.
+- ☑ **Documentation left after I90 and I91, for the orchestrator or an owner** (`INT.md` section 22,
+  `FIX/AS-BUILT.md` section 18): the Round 3 row of the table in `docs/ENVIRONMENT.md` section 2.3
+  says "the 17-provider enrichment SPI", where the registry held 19 at Round 3 and holds 38 now, the
+  claim SIGNOFF I90 corrected in `DEPLOY.md`, and no registry guard reads that page (NP-DOCS-V9-4,
+  minor, classed fix under SIGNOFF I93 as an untrue sentence on a public page, for the orchestrator
+  to decide; the cell could say what Round 3 added, as `.env.example` does); the guard stays a
+  reading of sentences, I82 being its last widening in Round 21, so its recorded limits stand as
+  written and a later miss is a line here; a keyless provider dropped from a full provider list
+  still passes the registry guard, since its name stays in the keyless sentence; the OpenSearch and
+  Wazuh detail views repeat the card's first sentence (SRC2 X7), which stays under I84; and the
+  comment in `deploy/docker-compose.agnostic.yml` that lists OpenSearch and Wazuh among the pull
+  sources waits for the next updater base protocol, as the abuse.ch one does (a known limitation
+  under I77). DONE for NP-DOCS-V9-4 under SIGNOFF I95: the cell says Round 3 added 17 of the
+  enrichment SPI's providers and that the registry holds 38, in place of "the 17-provider enrichment
+  SPI", and calls its three keyless providers the ones Round 3 added (`aa4efed5`; `INT.md` section
+  22.9), the I95 verifier finding it met and NP-REC-I92-2 settled by the records fixer's reading.
+  The other items of this line stay open in the line below.
+- ☑ **Documentation left after I95, for the orchestrator or an owner** (`INT.md` section 22.9,
+  `FIX/AS-BUILT.md` section 18): the enrichment bullet of `DEPLOY.md` section 3.1 ends "and the Help
+  Center's **Where to find other keys** for where to create each key", but that page guides only two
+  of the 13 keys the bullet names (GreyNoise and abuse.ch) and has nothing for Shodan, Censys,
+  BinaryEdge, IPinfo, OTX, Pulsedive, Spur, X-Force, urlscan, HIBP or Project Honeypot, while
+  `docs/intelligence/enrichment.md` and `docs/ENVIRONMENT.md` section 2.7 state its scope correctly
+  (NP-DOCS-V10-1, minor, from `8aac9145` and kept word for word by I90; classed fix under SIGNOFF
+  I93 as an overstatement on a public page, for the orchestrator to decide: name the GreyNoise and
+  abuse.ch keys there and point to each provider's card in Settings → Integrations → Enrichment,
+  whose setup steps all 38 manifests carry, then check that the registry guard of I54, I77 and I83
+  still reads the bullet); the guard stays a reading of sentences, I82 being its last widening in
+  Round 21, so its recorded limits stand as written and a later miss is a line here; a keyless
+  provider dropped from a full provider list still passes the registry guard, since its name stays
+  in the keyless sentence; the OpenSearch and Wazuh detail views repeat the card's first sentence
+  (SRC2 X7), which stays under I84; and the comment in `deploy/docker-compose.agnostic.yml` that
+  lists OpenSearch and Wazuh among the pull sources waits for the next updater base protocol, as the
+  abuse.ch one does (a known limitation under I77). DONE for NP-DOCS-V10-1 under SIGNOFF I98: the
+  bullet points to the Help Center's **Where to find other keys** for guides to the abuse.ch and
+  GreyNoise keys, the two that page guides, in place of "for where to create each key", says that
+  each provider's sheet in Settings → Integrations → Enrichment lists the steps to get its key (all
+  38 built-in manifests carry `setup_steps`, and the sheet shows them, or the key's guide where one
+  exists) and names the Settings path in full, and the registry guard reads the new sentence and
+  checks that each provider it names has a section on that page (`06b10677`; `INT.md` section
+  22.11), the I98 verifier finding it met. The other items of this line stay open in the line below.
+- ☐ **Documentation left after I98, for an owner** (`INT.md` section 22.11, `FIX/AS-BUILT.md`
+  section 18): the guard stays a reading of sentences, I82 being its last widening in Round 21, so
+  its recorded limits stand as written and a later miss is a line here; a keyless provider dropped
+  from a full provider list still passes the registry guard, since its name stays in the keyless
+  sentence; the OpenSearch and Wazuh detail views repeat the card's first sentence (SRC2 X7), which
+  stays under I84; and the comment in `deploy/docker-compose.agnostic.yml` that lists OpenSearch and
+  Wazuh among the pull sources waits for the next updater base protocol, as the abuse.ch one does (a
+  known limitation under I77).
+- ☐ **The registry guard and the Settings path of the `DEPLOY.md` enrichment bullet**
+  (`backend/tests/test_round21_help_center_docs.py`; `INT.md` section 22.11; NP-DOCS-V11-2, nit, a
+  ROADMAP line under SIGNOFF I93, since it is a limit of a test guard and the page is true today):
+  SIGNOFF I98 has the bullet name the Settings path in full, but the guard I98 extended
+  (`test_the_compatibility_page_counts_the_built_in_enrichment_providers`) does not hold it: the
+  bullet with "Settings → Enrichment" in place of "Settings → Integrations → Enrichment" still
+  passes, and the guard reads the manifests' `setup_steps`, not whether the sheet shows them. On the
+  next pass of the guard: assert "Settings → Integrations → Enrichment" in the flattened bullet.
+- ☐ **The wording of the `DEPLOY.md` enrichment bullet** (`INT.md` section 22; NP-DOCS-V9-1, nit, a
+  ROADMAP line under SIGNOFF I93, since each statement still points to a real, forwarded key and the
+  right Settings section): `TLSOC_IPINFO_TOKEN` is listed among the keyed providers off by default
+  while the same bullet names IPinfo Lite among the keyless ones on by default (the token is
+  optional and raises the rate limit); the rewrap dropped "DoH" from "RDAP/DoH", though the provider
+  still does DNS-over-HTTPS; "for every key" points to `docs/ENVIRONMENT.md` section 2.7, which does
+  not name `ABUSEIPDB_API_KEY` or `VIRUSTOTAL_API_KEY` (section 2.3 and the bullet before name
+  them); and "Settings → Enrichment" is short for Settings → Integrations → Enrichment. On the next
+  pass of that page: the token beside IPinfo Lite as an optional rate-limit token, "RDAP (with
+  DNS-over-HTTPS)", "for every key of these providers" and the full Settings path. DONE for the
+  Settings path under SIGNOFF I98, whose bullet names it in full (`06b10677`; `INT.md` section
+  22.11); the token, the dropped DoH and "for every key" stay open.
+- ☐ **Two guard limits in `FIX/AS-BUILT.md` section 18 worded wider than the guard** (`INT.md`
+  section 22; NP-DOCS-V9-2, nit, a ROADMAP line under SIGNOFF I93, since it is record wording about
+  a test guard and only overstates a limit): the abbreviation limit holds only for a broad denial
+  (never read or polled, nothing is pulled, neither is read, reads no data, only Elasticsearch), and
+  a narrow denial after an abbreviation still clears ("OpenSearch (e.g. version 2) is not read."
+  passes); the named-clause limit holds only when the claim and the denial share one sentence piece,
+  joined by a comma or a contrast word, and across a semicolon or a full stop the claim is flagged.
+  Qualify both bullets, for example "whose broad denial follows an abbreviation" and "beside, in the
+  same sentence, a denial about something else".
+- ☐ **The comment above `_GUARD_LIMITS`** (`backend/tests/test_round21_help_center_docs.py`;
+  NP-DOCS-V9-3, nit, a ROADMAP line under SIGNOFF I93, since a test comment changes nothing the test
+  checks): it says the last three rows are the shapes the guard of `c4dd6f57` flagged and ruling
+  I82's refers-back rule and natural denials let through, but the two I91 rows now follow those
+  three; reword it to the three rows before the I91 rows, or move the I91 rows above them.
+- ☐ **The Pending bullet of `docs/releases/0.2.2.md`** (`INT.md` sections 22.8 and 22.10;
+  NP-REC-I92-3 and NP-REC-I96-3, nits, a ROADMAP line under SIGNOFF I93, since it is record wording,
+  every commit it names is real and "up to `e9eb55aa`" bounds the range): it names the commits after
+  `75c290fe` loosely, as the sign-off of I87 to I96, the setup wizard changes of rulings I89 and
+  I94, the I90, I91 and I95 records, up to `e9eb55aa`, and these records (the I96 records carried
+  the list on to the later commits), so the deployment guide's enrichment bullet and its registry
+  guard in `f9adf822`, the corpus regenerations (`4cf88afe` among them) and the Journal entries
+  (`8f1f994d` and `e9eb55aa` among them) have no name of their own. Since the I96 records, "these
+  records" means the I96 records, so the I92 records (`a16b7731` to `9b77cfdd`) lost the name they
+  had, and the I93 records fixer's commits (`bbcd40ed`, `b80cef89`, `13381d64` and `4ba7db02`),
+  which the old wording named only if its "these records" is read as every records commit waiting
+  for the push, and the commits of the I96 records review have none (NP-REC-I96-3, which folds into
+  this line). On the next pass of the page, name them all as `INT.md` sections 22.2, 22.9 and 22.10
+  do. Since the I99 records (`e6080956`; `INT.md` section 22.11), the bullet names the commits after
+  `75c290fe` by range up to `954feac6`, as this line asks, and calls the later ones "the I99 records
+  after `954feac6`", so the description above is of the bullet before `e6080956`; the commits of the
+  I99 records review (`INT.md` section 22.12) fall under that name only if it is read as every
+  records commit after `954feac6`, the shape NP-REC-I96-3 found for "these records", so the line
+  stays open for them (found by the I99 records review and folded into this line under SIGNOFF I93,
+  since it is record wording about a record, not about the product or a public page). Since the I101
+  records (`INT.md` section 22.13), the bullet also names by range the commits from `b74e5d06` to
+  `94d5ef27`, those of the I99 records review (`99776c0d` to `137649f6`) among them, and calls the
+  later ones "the I101 records after `94d5ef27`", so the line stays open, in the same shape, for the
+  commits of any review of those records. Since the I103 records (`INT.md` section 22.15), the
+  bullet also names by range the commits from `d2807975` to `386ffa87`, those of the I101 records
+  review (`4310cd20` to `595cc73f`) among them, and calls the later ones "the I103 records after
+  `386ffa87`", so the line stays open, in the same shape, for the commits of any review of those
+  records. Since the I105 records (`INT.md` section 23), the bullet says the branch was pushed at
+  `579267c3` on 2026-12-28 with the commits after `75c290fe`, the I103 records (`606b54aa` to
+  `a6b5f98a`) and their review (`579267c3`) among them, and that its aggregate passed, names by
+  range the commits from `6177a8c8` to `e14bbaf8`, and calls the later ones "the I105 records after
+  `e14bbaf8`", so the line stays open, in the same shape, for the commits of any review of those
+  records.
+- ☐ **The Round 3 enrichment row of `docs/ENVIRONMENT.md` section 2.3 and section 2.7's keyed list**
+  (`INT.md` section 22.9; NP-DOCS-V10-2, nit, a ROADMAP line under SIGNOFF I93, since each
+  provider's default is stated correctly by its own clause, the shape predates I95 and the same
+  `TLSOC_IPINFO_TOKEN` listing on `DEPLOY.md` is already the NP-DOCS-V9-1 line): the cell I95
+  rewrote keeps "all optional + default-off" right after "17 of the enrichment SPI's providers",
+  then calls six of those 17 on by default (the three keyless providers and the abuse.ch trio), and
+  its key list names `TLSOC_IPINFO_TOKEN`, the optional rate-limit token of IPinfo Lite, which is
+  keyless and on by default, as section 2.7's "Keyed, optional + default-off" bullet does with
+  `IPINFO_TOKEN`. On the next pass of that page: "the others optional + default-off" in the cell,
+  and the token described as IPinfo Lite's optional rate-limit token in both places. The same page
+  also gives the short "Settings → Enrichment" in its Round 11 row of section 2.3 and five times in
+  section 2.7, where the full path is Settings → Integrations → Enrichment, as `DEPLOY.md` now gives
+  it under SIGNOFF I98 (`INT.md` section 22.11; NP-DOCS-V11-3, nit, a ROADMAP line under SIGNOFF
+  I93, since Enrichment is the section's real name and is found under Settings, so the short path is
+  wording, not a false statement); write the full path on the same pass.
+- ☐ **The enrichment providers package docstring** (`backend/app/enrichment/providers/__init__.py`;
+  NP-CODE-V10-1, nit, a ROADMAP line under SIGNOFF I93, since it is a code comment and no behaviour
+  depends on it): it still lists urlhaus, threatfox and malwarebazaar among the quota-safe keyless
+  providers on by default, where since Round 21 their manifests are keyed (`keyless=False`, on by
+  default, run once `Secrets.abusech_auth_key` is set), as the `EnrichmentConfig` comment in
+  `config.py` already says. Move the abuse.ch trio out of the keyless list.
+- ☐ **The Round 3 enrichment list in `AGENTS.md` section 4** (NP-REC-V10-1, nit, a ROADMAP line
+  under SIGNOFF I93, since its figures, 17 added in Round 3 and 38 registered, are true and the list
+  reads right if abuse.ch counts as one entry): "+17 in Round 3:" is followed by 19 classes, among
+  them AbuseIPDB and VirusTotal, the two Wave 1 providers Round 3 refactored behind the SPI rather
+  than added. On the next pass: "19 after Round 3 (AbuseIPDB and VirusTotal refactored, +17 new:
+  greynoise · ...)".
+- ☐ **The ENTRY-LEDGER clause in `INT.md` section 22.9** (NP-REC-I96-1, nit, a ROADMAP line under
+  SIGNOFF I93, since it is a statement about the round's ledger, a record, and no built-in
+  behaviour, public page or security matter is involved): the entry chunk paragraph calls the I94
+  row (`9a6cad8e`) "the one row of this round's ledger that records no merge", but the INT browser
+  fix row (measured on `a20b149a` and `3d125c18`), the INT console track row (on `ae8a8aef`) and the
+  UIG2 follow-ups row (on `2164c040`) were measured on commits that are not merges, and the wave 1
+  package rows FIX to UIL name no merge. On the next pass of section 22.9: "records no merge, as
+  the INT browser fix row does", or drop the clause.
+- ☐ **The list item counts in the checks on the records of `INT.md` section 22.9** (NP-REC-I96-2,
+  nit, a ROADMAP line under SIGNOFF I93, since it is a self-check figure in a research record and
+  the property it supports, that no item was folded, holds): the counts (842 in the CHANGELOG, 44 on
+  the 0.2.2 page, 87 in AGENTS, 77 in HANDOFF, 578 in `INT.md` before the subsection and the
+  ROADMAP's 263 to 269) mix methods without naming them (the CHANGELOG's top-level `- ` lines, the
+  pattern `^\s*([-*]|[0-9]+\.) ` for the 0.2.2 page, AGENTS and HANDOFF, the ROADMAP's checkbox
+  lines), and the `INT.md` figure is not reproduced: that pattern gives 580 before section 22.9, at
+  `e9eb55aa` and at the head, and `^\s*[-*] ` gives 577. On the next pass: name the method once and
+  give `INT.md` the figure it yields, or say only that each file's count was equal before and after.
+- ☑ **The DONE text of the ticked line for the source saves left after I94** (`INT.md` section
+  22.12; NP-REC-I99-1, nit, a ROADMAP line under SIGNOFF I93, since it is record wording, not a
+  false record: read whole, the line names the exception two sentences later and points to
+  NP-SRC-P12-V1-1, open in the next line, and it is not a public page): its DONE text for
+  NP-SRC-P11-V1-1 and NP-SRC-V10-1 says that Close and the last step's **Apply changes** or
+  **Launch Agentic SOC** are disabled while a Make primary saves, "so neither closing nor finishing
+  the wizard drops the flag", which on its own is untrue, since after one failed completion the
+  notice's **Try again** still finishes the wizard during a save (`onRetry={finish}` in
+  `webui/src/soc/pages/Wizard.tsx`, with no disabled state). On the next pass of section M: scope
+  the clause to the controls it names, for example "so neither Close nor those buttons drop the
+  flag". Since SIGNOFF I100 (`7117d3da`; `INT.md` section 22.13) the parenthetical is out of date,
+  as `finish` returns while a Make primary saves and Try again is disabled then
+  (`retryDisabled={leaveBusy}`), but the clause is still untrue on its own: a Make primary started
+  while Try again's completion is in flight still lets the wizard finish during that save
+  (NP-SRC-P13-V1-1, open in the line for the source saves left after I100), so this line stays open
+  until that is settled or the clause is scoped as above (the I100 documentation verifier's
+  reading). The I101 records review (`INT.md` section 22.14) found that this line's own header is
+  out of date too: it says the line points to NP-SRC-P12-V1-1, "open in the next line", but the I101
+  records ticked that line, so NP-SRC-P12-V1-1 is settled by I100, and the body still gives, in the
+  present tense, that Try again "still finishes the wizard during a save" (NP-REC-I101-1, nit,
+  folded into this line under SIGNOFF I93, since it is record wording about which ROADMAP line holds
+  an id, ROADMAP is not a public page, and read whole the sentence above says Try again is disabled
+  during a save and names NP-SRC-P13-V1-1, so no reader is misled about the product). On the same
+  next pass of section M: say that NP-SRC-P12-V1-1 was settled by I100 and point to the line for the
+  source saves left after I100 (NP-SRC-P13-V1-1), put the "still finishes" reason in the past tense
+  or drop it, and keep the scoped clause this line proposes. DONE under SIGNOFF I103: with SIGNOFF
+  I102 (`8bcd2451`; `INT.md` section 22.15) the ticked line's clause is true on every path a person
+  can take in the Console: a Make primary started first holds every way the wizard finishes or
+  closes (I100), and a finish or close started first holds every row's Make primary (I102), so
+  neither closing nor finishing the wizard drops the flag; what is left is a page reload or a
+  session that ends, SIGNOFF I97's residual, which is neither closing nor finishing (the I102
+  documentation verifier's reading), and a click a script sends in the same task as the click that
+  starts a transition, which no person can send (NP-SRC-P14-V1-2, in its own line). The clause
+  therefore needs no scoping. NP-REC-I101-1 is settled with it: NP-SRC-P12-V1-1 was settled by I100
+  and NP-SRC-P13-V1-1 by I102, so this line's header ("open in the next line") and its present-tense
+  "still finishes" describe the state before those rulings and are left as written.
+- ☐ **The breadcrumb warning count in the checks of `INT.md` section 22.11** (`INT.md` section
+  22.12; NP-REC-I99-2, nit, a ROADMAP line under SIGNOFF I93, since it is a self-check figure
+  attributed to a verifier's report and says nothing about the product or a public page): its
+  account of the documentation verifier's checks gives `build_app_knowledge --check` "two
+  breadcrumb warnings on pages this range does not touch", where the check prints five (on
+  `docs/automation/rules.md`, `docs/intelligence/knowledge-memory.md`,
+  `docs/intelligence/mitre-threat-context.md`, `docs/operations/troubleshooting.md` and
+  `docs/releases/known-limitations.md`, none of them changed after `954feac6`, so `954feac6` prints
+  the same five), as the same subsection's own checks say. On the next pass of section 22.11: say
+  that the check prints five, or quote the two as the verifier's own count.
+- ☐ **The record and docs set in the orchestrator's Journal entry of 23:15Z on 2026-12-27**
+  (`INT.md` section 22.15; NP-DOCS-V13-1, nit, the I102 documentation verifier's id, a ROADMAP line
+  under SIGNOFF I93, since it is a self-check figure in an append-only record, false about a test
+  run and not about the product or a public page, and it touches no security): the entry
+  (`386ffa87`) gives "The record and docs backend set (38 files) gives 1,212 passed and 7 skipped",
+  but the 38 files that match the set's name pattern collect 952 tests; the 1,212 passed and 7
+  skipped come from those 38 and the four files named beside them (`test_app_knowledge.py`,
+  `test_shipped_content_portable.py`, `test_round21_int_seams.py` and
+  `test_round21_primary_manifest_rule.py`), 42 files and 1,219 tests, as the subsections of `INT.md`
+  section 22 give the set. The Journal is append-only, so the entry stays as written; later records
+  name the set by its files, as `INT.md` section 22.15 does.
+- ☑ **The I104 builder's Journal entry** (`INT.md` section 23.13; NP-G1-REC-1, low, a ROADMAP line
+  under SIGNOFF I93 and I105, since it is a gap in the completeness of a record: it states nothing
+  false about the product, is not on a public page and does not touch security): the builder's
+  entry of 18:19Z on 2026-12-30 ("I104 builder, G1 counted against Rules and two more selection
+  methods offered") is not in `Journal.md`, so the I104 build itself is not journaled, which the
+  AGENTS process rule requires. `c260a758` appended the seven entries from 18:57Z to 21:15Z, and
+  `INT.md` section 23.11's Journal row names "the six entries given". The builder's report carries
+  the entry, and the orchestrator owns the Journal (AGENTS section 9). On the orchestrator's next
+  Journal pass: append the entry verbatim from that report, after the entries already there since
+  the Journal is append-only, with a line saying it was added late, and correct section 23.11's
+  Journal row to seven given entries. DONE: the orchestrator appended the builder's entry verbatim,
+  with a line saying it was added late, after the records review's entries, and section 23.11's
+  Journal row now says so.
+- ☐ **The record and docs set in `INT.md` section 23.11 and the Journal entry of 21:15Z on
+  2026-12-30** (`INT.md` section 23.13; NP-G1-REC-3, low, a ROADMAP line under SIGNOFF I93 and
+  I105, since it is a wrong figure about a check in a research record and an append-only entry, not
+  about the product, not on a public page and not security): both give "the 45 record and docs test
+  files" with 1,348 passed and 7 skipped, but `test_round21_help_center_docs.py` is one of the 38
+  files whose names match the set and is named again among the seven beside them, and pytest runs a
+  path given twice twice (that file collects 88 tests given twice and 44 once). The set is 44
+  distinct files, 1,304 passed and 7 skipped on `c260a758` (1,304 plus that file's 44 is 1,348).
+  The two also name different commits for where the checks ran: section 23.11 names `29d4b031` and
+  the Journal `51ffadf9`. The Journal entry stays as written; the Journal entry of the I105 records
+  review and section 23.13 carry the correction. On the next pass of section 23.11: 44 files, 1,304
+  passed and 7 skipped, on one named commit.
+- ☐ **The gate verifier's quote in `INT.md` section 23.4** (`INT.md` section 23.13; NP-G1-REC-4,
+  nit, a ROADMAP line under SIGNOFF I93 and I105, since it is record wording and the dropped
+  sentences are stated in the same section's list of checks): section 23.4 says the reasoning "is
+  quoted below as given", but the quote of the gate and settings verifier's reasoning stops before
+  its last paragraph, "Ruff fatal set is clean. Dash check is empty." The Console and documentation
+  verifiers' quotes are exact. On the next pass of section 23.4: add that paragraph to the end of
+  the quote block.
+- ☐ **The commit named for I104's settings behaviour** (`INT.md` section 23.13; NP-G1-REC-5, nit, a
+  ROADMAP line under SIGNOFF I93 and I105, since it is record wording about which commit did what,
+  not a claim about the product, as NP-REC-I92-3 classed the evidence wording of the same page):
+  `e5cc5c53` changes only backend tests (`test_round21_selection_compare_api.py`,
+  `test_round21_selection_contract.py` and `test_round21_selection_trials.py`); the settings
+  behaviour came with the tuple in `config.py` in `9ec58062`, and in `backend/app` only `config.py`
+  and `gate.py` changed, both there. The Backend line of `docs/releases/0.2.2.md` says the commits
+  after `028a6dd2` change "no backend application code until ruling I104's gate and settings change
+  (`9ec58062` and `e5cc5c53`)", which read literally holds, since `9ec58062` is the first of them to
+  change it; `RBS/AS-BUILT.md` section 45 and `INT.md` section 23.2 describe `e5cc5c53` as holding
+  the settings (a stored `scored` reads as stored and `PUT` takes the two). On the next pass of
+  those three: the I104 backend code as `9ec58062`, with its settings cases in `e5cc5c53`.
+- ☐ **The ENTRY-LEDGER basis in `INT.md` section 23.10** (`INT.md` section 23.13; NP-G1-REC-6, nit,
+  a ROADMAP line under SIGNOFF I93 and I105, since it is wording in a research record about a
+  record): the entry chunk paragraph takes no ledger row "as I105 asks for a row only when it
+  changes", but I105 names the ENTRY-LEDGER among the records with no such condition, and I104 says
+  only "The entry chunk is measured and reported." Taking no row matches precedent: the 0 B wizard
+  change of I89 (`1dfbac32`) has no row (`INT.md` section 22.5). On the next pass of section 23.10:
+  cite that basis (I104 was not a merge and did not change the chunk, as with I89), or add a 0 B
+  row.
+- ☑ **The G1 timing in two I104 verifier Journal entries** (`INT.md` section 23.13; NP-G1-REC-7,
+  nit, a ROADMAP line under SIGNOFF I93 and I105, since it is record wording in the agents' own
+  history entries, which a rewrite would misquote, and nothing about the product is false): the
+  entries of 18:57Z on 2026-12-30 (the I104 Console verifier, "Weighted score and AI picks can be
+  chosen, and Similar description is held back") and 19:13Z (the I104 gate verifier, "Weighted
+  score and AI picks from a shortlist join the offered methods") say the other methods can be
+  chosen, and neither says the G1 rule was set after the second holdout was read, which I105 asks
+  of each record that says so. The entries are verbatim copies of the agents' own and the Journal is
+  append-only, so they stay as written. DONE under SIGNOFF I105 as the records verifier proposed:
+  the Journal entry of the I105 records review and `INT.md` section 23.13 say that the G1 rule
+  letting Weighted score and AI picks through was set after the second holdout was read, against
+  RBS-D25, and that this applies to those two entries; the 21:15Z records entry already gives it.
+- ☐ **The rewrap of the Round 21 status bullet in `docs/HANDOFF.md`** (`INT.md` section 22.12;
+  NP-REC-I99-3, nit, a ROADMAP line under SIGNOFF I93, since it is wording and layout in an
+  onboarding record the Help Center leaves out with `exclude_docs`, its rendering is unchanged and
+  nothing it says about the product is false): the rewrap dropped the "and" before I95, so the
+  clause reads "(NP-DOCS-V8-1) I95 has the Round 3 row ..." with no comma or conjunction, and left
+  six continuation lines of the list item at column 0 (those starting "is on every step", "else,
+  and", "**How to run what is new:**", "Center's Guided tours page", "--check`" and "keeps the
+  guides current."), which Markdown reads as lazy continuations, so the list and the code span
+  `python scripts/build_key_guides.py --check` render as before. On the next pass of HANDOFF:
+  "(NP-DOCS-V8-1), I95 has" and the six lines indented by two spaces, as the rest of the bullet is.
+  The I101 records (`INT.md` section 22.13) replaced the open item those first two lines belonged
+  to, so the lines starting "is on every step" and "else, and" are gone and the new text is
+  indented; the other four lines and the run-on clause are as they were, so the line stays open for
+  them.
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps

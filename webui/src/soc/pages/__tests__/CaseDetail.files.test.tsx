@@ -319,7 +319,12 @@ describe('the close dialog', () => {
   it('takes a paste inside the dialog once, even with the Collaboration tab open behind it', async () => {
     await openCollaboration();
     await screen.findByText('Shot 1');
-    fireEvent.click(screen.getByTestId('case-primary-action'));
+    // I57: the dialog's screenshots are a lazy chunk, and their paste listener is attached in
+    // an effect after they draw; opened outside act, a paste could come before it. Open the
+    // dialog inside act, which draws them and runs their effects before it returns.
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('case-primary-action'));
+    });
     const dialog = await screen.findByTestId('confirm-action-dialog');
     await within(dialog).findByTestId('close-screenshots');
     const note = within(dialog).getAllByRole('textbox').at(-1)!;

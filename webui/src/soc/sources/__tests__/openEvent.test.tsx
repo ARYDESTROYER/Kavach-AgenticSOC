@@ -4,7 +4,7 @@
  */
 import * as React from 'react';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ sheet: vi.fn() }));
 vi.mock('@/soc/components/logs/EventSheet', () => {
@@ -16,6 +16,11 @@ vi.mock('@/soc/components/logs/EventSheet', () => {
 });
 
 import { SourceEventSheet } from '../page/openEvent';
+
+// I57: each case counts the sheet's renders from none, whichever case ran before it.
+beforeEach(() => {
+  h.sheet.mockClear();
+});
 
 describe('SourceEventSheet', () => {
   it('renders nothing while no event is open', () => {

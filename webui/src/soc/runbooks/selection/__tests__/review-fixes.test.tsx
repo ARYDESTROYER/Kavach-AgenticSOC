@@ -252,15 +252,18 @@ describe('Why this runbook', () => {
 
 describe('the editor preview', () => {
   it('marks a method this release holds back (RBS-X6)', () => {
-    // SIGNOFF W6: Rules alone may be chosen in this release; every other method shows the note.
+    // SIGNOFF I104: Rules, Weighted score and AI picks may be chosen in this release; Similar
+    // description, held back, shows the note.
     const { rerender, container } = render(<PreviewMethodChoice method="rules" onMethodChange={vi.fn()} />);
     expect(container.querySelector('[data-preview-unavailable]')).toBeNull();
-    for (const method of ['scored', 'similar', 'ai_shortlist'] as const) {
+    for (const method of ['scored', 'ai_shortlist'] as const) {
       rerender(<PreviewMethodChoice method={method} onMethodChange={vi.fn()} />);
-      expect(container.querySelector('[data-preview-unavailable]')).toHaveTextContent(
-        'Not available in this release. This shows what it would choose.',
-      );
+      expect(container.querySelector('[data-preview-unavailable]')).toBeNull();
     }
+    rerender(<PreviewMethodChoice method="similar" onMethodChange={vi.fn()} />);
+    expect(container.querySelector('[data-preview-unavailable]')).toHaveTextContent(
+      'Not available in this release. This shows what it would choose.',
+    );
   });
 });
 

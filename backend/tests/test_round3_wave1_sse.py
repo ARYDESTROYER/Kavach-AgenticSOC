@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 
 import pytest
 
@@ -337,6 +338,39 @@ async def test_heartbeat_emitted_on_idle(earlier_heap_frozen):
 # --------------------------------------------------------------------------- #
 # Cleanup on disconnect.
 # --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("timer_due", [False, True])
+async def test_a_subscriber_cancelled_as_a_frame_lands_ends_at_once(timer_due: bool):
+    """I67: a cancellation on the same loop pass as a frame (and the heartbeat timer) ends it.
+
+    On Python 3.11 ``asyncio.wait_for`` around the drain returned the frame and dropped the
+    cancellation, so a subscriber whose client had gone went on through its heartbeats. The
+    wait below is bounded, so the old behaviour fails here instead of hanging the suite."""
+    bus = EventBus(heartbeat_seconds=1)
+    frames: list[bytes] = []
+
+    async def consume() -> None:
+        async for chunk in bus.subscribe(["t"], user="x"):
+            frames.append(chunk)
+
+    task = asyncio.create_task(consume())
+    try:
+        for _ in range(20):  # connected, then waiting on its drain
+            await asyncio.sleep(0)
+        assert frames == [b": connected\n\n"] and bus.subscriber_count == 1
+        bus.publish("t", "case.changed", {"case_id": "c1"})
+        task.cancel()
+        if timer_due:
+            time.sleep(1.05)  # the 1 s heartbeat timer is due on the same pass as both
+        done, _ = await asyncio.wait({task}, timeout=3)
+        assert task in done, f"the subscriber went on after its cancellation: {frames[1:]}"
+        assert task.cancelled()
+        assert bus.subscriber_count == 0
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.wait({task}, timeout=3)
+
+
 async def test_subscriber_unregistered_on_close():
     bus = EventBus(heartbeat_seconds=60)
     gen = bus.subscribe(["t"], user="x").__aiter__()

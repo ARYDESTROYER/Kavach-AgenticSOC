@@ -25,6 +25,16 @@
  * notice says it was removed. Ruling I50: each save the list makes puts the source it returned in
  * the list before the reload, as a source page's saves do (I31), with the new revisions of any
  * source it demoted from primary (I47), and Make primary reads the row as it is when confirmed.
+ * Ruling I56: a row's Make primary waits for that row's own save in flight. The row menu's Make
+ * primary is held while the row saves, as its switch is, and a confirmation made while a save of
+ * the row is in flight (a bulk action's) waits for it and is built on the source it returned.
+ * NP-SRC-P7-V1-1: each save the list makes is built on the row as the viewer's own earlier saves
+ * left it (the source a save returned, and the revision a save gave a source it demoted), and a
+ * bulk action waits for the list's saves in flight before it saves each row, so a Make primary
+ * the viewer saved on a row the bulk action had not reached is not refused as someone's change.
+ * Ruling I72: Make primary also waits for a save of the primary source in flight. NP-SRC-P8-W2-1
+ * and NP-SRC-P8-V1-1: a bulk action's wait sits right before each save, after a syslog source's
+ * port check, and looks again for saves that started while it waited.
  */
 import * as React from 'react';
 import { ArrowUpRight, Blocks, Check, Database, KeyRound, Link2, MoreHorizontal, Pencil, Play, Plug, Plus, Star, Trash2, X } from 'lucide-react';
@@ -335,7 +345,42 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
   const [browsing, setBrowsing] = React.useState(false);
   // Mounted from the first open on, so the sheet closes with its animation and hands focus back.
   const [browseMounted, setBrowseMounted] = React.useState(false);
-  const [busyId, setBusyId] = React.useState<string | null>(null);
+  // Ruling I79: the rows the list's row actions are saving, one entry for each action and row it
+  // holds, so an action that settles turns back on only the rows it held: a row stays disabled
+  // while any action still holds it (NP-SRC-P8-V2-1).
+  const [busy, setBusy] = React.useState<readonly string[]>([]);
+  /** Holds the rows until the returned release is called (a second call does nothing). */
+  const hold = (ids: readonly string[]) => {
+    if (!ids.length) return () => undefined;
+    let held = true;
+    setBusy((prev) => [...prev, ...ids]);
+    return () => {
+      if (!held) return;
+      held = false;
+      setBusy((prev) => {
+        const next = [...prev];
+        for (const id of ids) {
+          const at = next.indexOf(id);
+          if (at >= 0) next.splice(at, 1);
+        }
+        return next;
+      });
+    };
+  };
+  // Ruling I56: each row's save in flight, settling on the source the next save is built on.
+  const inFlight = React.useRef(new Map<string, Promise<SourceInstance>>());
+  // Ruling I72: the saves in flight that leave their source primary (a save of the primary source,
+  // or a Make primary), which a Make primary on another row waits for, as it demotes that source.
+  const primaryInFlight = React.useRef(new Set<Promise<SourceInstance>>());
+  // NP-SRC-P7-V1-1: what the viewer's own saves left, by the revision each one replaced.
+  const ownSaves = React.useRef(new Map<string, SourceInstance>());
+  const revisionKey = (s: SourceInstance) => `${s.id} ${s.updated_at}`;
+  /** The row as the viewer's own saves left it: a row read before them is built on what they stored. */
+  const latest = (row: SourceInstance): SourceInstance => {
+    let s = row;
+    for (let next = ownSaves.current.get(revisionKey(s)); next && next.updated_at !== s.updated_at; next = ownSaves.current.get(revisionKey(s))) s = next;
+    return s;
+  };
   const [pendingDelete, setPendingDelete] = React.useState<SourceInstance | null>(null);
   const [pendingPrimary, setPendingPrimary] = React.useState<SourceInstance | null>(null);
   const [pendingBulkRemove, setPendingBulkRemove] = React.useState(false);
@@ -365,7 +410,8 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
 
   const open = (s: SourceInstance, tab?: string) => navigate('sources', { sourceId: s.id, ...(tab ? { tab } : {}) });
 
-  const upsert = async (s: SourceInstance, patch: { enabled?: boolean; is_primary?: boolean }) => {
+  const upsert = async (row: SourceInstance, patch: { enabled?: boolean; is_primary?: boolean }) => {
+    const s = latest(row);
     const body: SourceSaveRequest = {
       id: s.id,
       source_type: s.source_type,
@@ -379,13 +425,32 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       // `source_changed`) instead of written over.
       ...(s.updated_at ? { expected_updated_at: s.updated_at } : {}),
     };
-    const saved = await api.upsertSource(body);
-    // Ruling I50 (as I31 on the source page): the list holds the source this save returned, and
-    // the sources it demoted (I47), before its reload lands, so the next save of either is built
-    // on the revision this one stored instead of being refused as someone else's change.
-    const updated = saved.sources?.find((x) => x.id === s.id);
-    if (updated) patchSource(updated, saved.demoted);
-    return saved;
+    const request = api.upsertSource(body);
+    // Ruling I56: what this save leaves to build on, the source it stored or, when nothing was
+    // saved, the source as the list read it.
+    const settled = request.then((saved) => saved.sources?.find((x) => x.id === s.id) ?? s, () => s);
+    inFlight.current.set(s.id, settled);
+    if (body.is_primary) primaryInFlight.current.add(settled);
+    try {
+      const saved = await request;
+      // Ruling I50 (as I31 on the source page): the list holds the source this save returned, and
+      // the sources it demoted (I47), before its reload lands, so the next save of either is built
+      // on the revision this one stored instead of being refused as someone else's change.
+      const updated = saved.sources?.find((x) => x.id === s.id);
+      if (updated) {
+        if (s.updated_at) ownSaves.current.set(revisionKey(s), updated);
+        for (const d of saved.demoted ?? []) {
+          const listedRow = d.id === s.id ? undefined : sources.find((x) => x.id === d.id);
+          const was = listedRow && latest(listedRow);
+          if (was?.updated_at) ownSaves.current.set(revisionKey(was), { ...was, is_primary: false, updated_at: d.updated_at });
+        }
+        patchSource(updated, saved.demoted);
+      }
+      return saved;
+    } finally {
+      if (inFlight.current.get(s.id) === settled) inFlight.current.delete(s.id);
+      primaryInFlight.current.delete(settled);
+    }
   };
 
   /** The sentence for a save refused as `source_changed` (changed or removed), else `null`. */
@@ -395,11 +460,36 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     return m && kind ? m.listRefusalSentence(refused, kind) : null;
   };
 
-  const setPrimary = async (s: SourceInstance) => {
-    if (s.demo) return;
-    setBusyId(s.id);
+  const setPrimary = async (row: SourceInstance) => {
+    if (row.demo) return;
+    // Ruling I79: the row is held until this settles, and the primary source it demotes (the row
+    // the list reads as primary when it is confirmed) until its save settles, so neither row's
+    // switch nor Make primary is sent on the list's reading while it runs. Once the save lands,
+    // the list holds the demoted source at the revision the demotion gave it (I47), so a save of
+    // it from then on is built on that revision and accepted.
+    const release = hold([row.id]);
+    const demotes = sources.find((x) => x.is_primary && x.id !== row.id && !x.demo);
+    const demoted = [hold(demotes ? [demotes.id] : [])];
+    // Ruling I56: a save of this row still in flight lands first, and Make primary is built on
+    // the source it returned, so neither of the viewer's two saves is refused. Ruling I72: so does
+    // every save in flight that leaves a source primary (the primary source's switch or bulk save,
+    // or another Make primary), which this one demotes. Each is awaited itself, so Make primary is
+    // sent as the last one lands, before a bulk action saves its next row (which then waits for
+    // it). A save that fails settles too, on the source as the list read it, and keeps its notice.
+    let s = row;
+    for (;;) {
+      const own = inFlight.current.get(row.id);
+      const next = own ?? primaryInFlight.current.values().next().value;
+      if (!next) break;
+      const settled = await next;
+      if (next === own) s = settled;
+      // Ruling I79: a save it waited for that left another source primary (another Make
+      // primary still saving when this was confirmed) names the source this one now demotes.
+      else if (settled.is_primary && settled.id !== row.id && !settled.demo) demoted.push(hold([settled.id]));
+    }
+    const releaseDemoted = () => demoted.forEach((r) => r());
     try {
-      const saved = await upsert(s, { is_primary: true });
+      const saved = await upsert(s, { is_primary: true }).finally(releaseDemoted);
       if (primaryConfirmed(saved, s.id)) toast.success(`${sourceLabel(s)} is now the primary source`);
       else toast.warning(PRIMARY_PULL_ONLY);
       await load();
@@ -411,14 +501,15 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
         await load();
       } else toast.error('Could not change the primary source');
     } finally {
-      setBusyId(null);
+      releaseDemoted();
+      release();
       setPendingPrimary(null);
     }
   };
 
   const remove = async (s: SourceInstance) => {
     if (s.demo) return;
-    setBusyId(s.id);
+    const release = hold([s.id]);
     try {
       await api.deleteSource(s.id);
       toast.success('Source removed');
@@ -427,7 +518,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     } catch {
       toast.error('Could not remove the source');
     } finally {
-      setBusyId(null);
+      release();
       setPendingDelete(null);
     }
   };
@@ -447,7 +538,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       toast.error(`${sourceLabel(s)} was not turned on. ${conflict.sentence}`);
       return;
     }
-    setBusyId(s.id);
+    const release = hold([s.id]);
     setSources((prev) => prev.map((x) => (x.id === s.id ? { ...x, enabled: next } : x)));
     try {
       await upsert(s, { enabled: next });
@@ -462,7 +553,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
         await load();
       } else toast.error('Could not update the source');
     } finally {
-      setBusyId(null);
+      release();
     }
   };
 
@@ -595,12 +686,22 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     // counted apart from the port conflicts and the failures; ruling I48: and those removed.
     const changed: SourceInstance[] = [];
     const gone: SourceInstance[] = [];
-    for (const s of targets) {
-      const conflict = next ? await portConflict(s, pool) : null;
+    for (const target of targets) {
+      const conflict = next ? await portConflict(latest(target), pool) : null;
       if (conflict) {
-        refused.push(`${sourceLabel(s)} was not turned on. ${conflict.sentence}`);
+        refused.push(`${sourceLabel(latest(target))} was not turned on. ${conflict.sentence}`);
         continue;
       }
+      // NP-SRC-P7-V1-1: the list's saves in flight land first (a Make primary of a row this
+      // action has not reached), and the row is built on what the viewer's own saves left.
+      // NP-SRC-P8-W2-1: a save that starts while it waits is waited for too (a Make primary that
+      // waited for the same save, ruling I72, is sent as that save lands, before this resumes).
+      // NP-SRC-P8-V1-1: the wait comes after the syslog port check, so a Make primary confirmed
+      // during that check is waited for as well; nothing starts between the wait and the save.
+      for (let waiting = [...inFlight.current.values()]; waiting.length; waiting = [...inFlight.current.values()]) {
+        await Promise.all(waiting);
+      }
+      const s = latest(target);
       try {
         await upsert(s, { enabled: next });
         ok += 1;
@@ -741,6 +842,8 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
             <DropdownMenuSeparator />
             {!s.is_primary && canBePrimary(s, connectorFor(s)) ? (
               <DropdownMenuItem
+                // Ruling I56: held while the row saves, as its switch is (I79: while any action holds it).
+                disabled={busy.includes(s.id)}
                 onSelect={() => {
                   primaryOpener.remember();
                   setPendingPrimary(s);
@@ -826,7 +929,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       cell: (s) => (
         <Switch
           checked={s.enabled !== false}
-          disabled={!canManage || busyId === s.id || s.demo}
+          disabled={!canManage || busy.includes(s.id) || s.demo}
           onCheckedChange={(next) => void toggleEnabled(s, next)}
           aria-label={s.demo ? `${DEMO_MANAGED_REASON}: ${sourceLabel(s, connectorFor(s))}` : `${sourceLabel(s, connectorFor(s))} turned on`}
         />

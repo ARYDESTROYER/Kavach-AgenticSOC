@@ -4,7 +4,8 @@
  *   1. renders the title + the coerced error message (via errorMessage/ApiError);
  *   2. shows a Retry button that calls onRetry when provided;
  *   3. omits Retry when no onRetry is given;
- *   4. renders the message as plain text (#9).
+ *   4. renders the message as plain text (#9);
+ *   5. keeps Retry shown but disabled while `retryDisabled` holds (NP-SRC-P12-V1-1).
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -30,6 +31,18 @@ describe('LoadError', () => {
   it('omits the Retry button when no onRetry is provided', () => {
     render(<LoadError title="Failed" error="boom" />);
     expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+  });
+
+  it('keeps the Retry button shown but disabled while retryDisabled holds', async () => {
+    const onRetry = vi.fn();
+    const { rerender } = render(<LoadError title="Failed" error="boom" onRetry={onRetry} retryDisabled />);
+    const retry = screen.getByRole('button', { name: /retry/i });
+    expect(retry).toBeDisabled();
+    await userEvent.click(retry);
+    expect(onRetry).not.toHaveBeenCalled();
+    rerender(<LoadError title="Failed" error="boom" onRetry={onRetry} retryDisabled={false} />);
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it('renders the message as plain text (no HTML injection)', () => {

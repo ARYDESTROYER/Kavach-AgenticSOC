@@ -206,12 +206,14 @@ describe('Ask AI in the Cases list', () => {
     const row = screen.getByText('Beta').closest('tr')!;
     // The case chip is there (so the lazy chip module has loaded)...
     expect(await within(row).findByRole('button', { name: 'Ask AI about case TLSOC-002' })).toBeInTheDocument();
+    // I57: the Entity column shows once the preferences read lands (every column shown); wait
+    // for it before reading it.
+    const value = await within(screen.getByText('Alpha').closest('tr')!).findByText('203.0.113.77');
     // ...and the entity it cannot name has none.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(within(row).queryByRole('button', { name: /^Ask AI about cmd/ })).toBeNull();
-    const value = within(screen.getByText('Alpha').closest('tr')!).getByText('203.0.113.77');
     expect(value.className).toContain('truncate');
     expect(value).toHaveAttribute('title', '203.0.113.77');
   });

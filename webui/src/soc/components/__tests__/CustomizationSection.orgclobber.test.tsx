@@ -10,7 +10,7 @@
  */
 import * as React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 const FULL_ORG = {
   terminology: { case: 'incident' },
@@ -126,6 +126,13 @@ describe('CustomizationSection — org defaults save (Round-6 clobber fix)', () 
       'aria-checked',
       'true',
     );
+    // I57: the preferences read starts once GET /api/auth/me has answered and applies the
+    // account's colour mode when it lands, so a choice made before it is replaced by it. The
+    // first choice waits for that read to land.
+    await waitFor(() => expect(mocks.effective).toHaveBeenCalled());
+    await act(async () => {
+      await mocks.effective.mock.results[0].value;
+    });
 
     fireEvent.click(within(group).getByRole('radio', { name: 'Light' }));
     await waitFor(() =>

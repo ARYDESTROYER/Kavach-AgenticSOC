@@ -71,11 +71,12 @@ export const CONTROL_HELP =
 export const CONTROL_HELP_TRIALS = 'Saving a different method ends running runbook trials.';
 
 /**
- * In place of CONTROL_HELP_TRIALS and the Demo notice while Rules is the only method that can
- * be chosen (SIGNOFF W19 and I4): no choice, no save that ends a trial, nothing to hold in the
- * Demo. Reword it, with UNAVAILABLE_REASON, when a method ships (RBS AS-BUILT section 39).
+ * In place of CONTROL_HELP_TRIALS and the Demo notice while the server names Rules as the only
+ * method that can be chosen (SIGNOFF I4): no choice, no save that ends a trial, nothing to hold
+ * in the Demo. This release offers Weighted score and AI picks beside Rules (SIGNOFF I104), so
+ * the line shows only beside a server that holds every other method back.
  */
-export const ONLY_METHOD_LINE = 'Rules is the only method in this release, and Compare methods shows what the others would choose.';
+export const ONLY_METHOD_LINE = 'Rules is the only method that can be chosen, and Compare methods shows what the others would choose.';
 
 /** RBS-D24, word for word: Settings, the Why popover footer and the Help Center. */
 export const GUIDANCE_SENTENCE =
@@ -109,13 +110,27 @@ export const CARD_CHIPS: Readonly<Record<RunbookSelectionMethod, readonly string
 });
 
 /**
- * Why a method cannot be chosen in this release (SIGNOFF S5 and W6): on the second holdout,
- * test cases written apart from the code, each method other than Rules guided the investigator
- * with a runbook that would have misled it (gate G1), so it is built but held back.
+ * Why a method cannot be chosen in this release, one reason per method (SIGNOFF S5, W6 and
+ * I104). Similar description is held back: on the second holdout, test cases written apart from
+ * the code, it chose an acceptable runbook more often than Rules but by less than the margin
+ * gate G10 fixed before testing. Weighted score and AI picks pass every gate there and can be
+ * chosen; their reasons say what holds a method back, for a server that lists either as
+ * unavailable. Rules is always available and has none.
  */
 export const UNAVAILABLE_LABEL = 'Not available in this release';
-export const UNAVAILABLE_REASON =
-  'In testing before release it gave the investigator a runbook that would have misled it, so it is held back. Compare methods still shows what it would choose.';
+export const UNAVAILABLE_REASON: Readonly<Record<Exclude<RunbookSelectionMethod, 'rules'>, string>> = Object.freeze({
+  scored:
+    'In testing before release it did not pass every quality check, so it is held back. Compare methods still shows what it would choose.',
+  similar:
+    'In testing before release it chose better than Rules, but not by the margin set before testing, so it is held back. Compare methods still shows what it would choose.',
+  ai_shortlist:
+    'In testing before release it did not pass every quality check, so it is held back. Compare methods still shows what it would choose.',
+});
+
+/** Why `method` cannot be chosen in this release; null for Rules, which always can. */
+export function unavailableReason(method: RunbookSelectionMethod): string | null {
+  return method === 'rules' ? null : UNAVAILABLE_REASON[method];
+}
 
 /**
  * The methods a person may choose in this release, for the editor's preview note. The same list
@@ -123,7 +138,7 @@ export const UNAVAILABLE_REASON =
  * editor chunk reads it here so `config.ts` stays in the Settings chunk alone and the entry's
  * preload map is unchanged.
  */
-export const METHODS_OFFERED: readonly RunbookSelectionMethod[] = ['rules'];
+export const METHODS_OFFERED: readonly RunbookSelectionMethod[] = ['rules', 'scored', 'ai_shortlist'];
 
 /** Under the editor's Preview with when the method cannot be chosen in this release (D-31). */
 export const PREVIEW_UNAVAILABLE_NOTE = `${UNAVAILABLE_LABEL}. This shows what it would choose.`;

@@ -321,6 +321,21 @@ finds fewer events than Kibana or Discover show for it.
 To confirm, open the answer's **Query DSL** for the source, run it in Kibana Dev Tools
 against the same data view and time range, and compare the hit count.
 
+## A saved runbook selection method reads Rules
+
+**How a runbook is chosen** shows Rules although another method was chosen, or saving a method
+is refused.
+
+- **Similar description is held back in this release.** A settings write naming `similar`
+  answers `422` ("not available in this release: it missed its selection quality gate"), and a
+  stored `similar` reads `rules`, which the backend logs at load ("repaired to 'rules'"). Choose
+  Rules, Weighted score or AI picks from a shortlist: the quality check that lets Weighted score
+  and AI picks through leaves out a misleading pick Rules makes too, a rule set after the second
+  set of test cases was read. Compare methods still shows what Similar description would choose.
+  See [Selection methods](../intelligence/runbooks.md#selection-methods).
+- **Demo Mode.** A method chosen while Demo Mode is on lasts for the Demo session and changes
+  nothing stored, so once Demo Mode is turned off Settings shows the stored method again.
+
 ## Escalation package
 
 Provide sanitized build info, deployment shape, state backend, failing endpoint/status,

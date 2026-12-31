@@ -52,6 +52,7 @@ vi.mock('@/soc/pages/AgentEffectiveness', () => ({
 }));
 
 import type { Case, DiagnosticsHealth } from '@/lib/types';
+import { layerReady } from '@/test/radix-layer';
 import { TooltipProvider } from '@/ui/tooltip';
 import { caseOutcome } from '@/soc/components/outcome';
 import { FactsRail } from '@/soc/pages/casedetail/FactsRail';
@@ -136,7 +137,9 @@ describe('Case Manager facts rail', () => {
       );
       const link = screen.getByRole('button', { name: 'Open rule ssh_bruteforce' });
       await user.click(link);
-      const dialog = await expectSheet('ssh_bruteforce', 'CASE-2026-0042');
+      // I57: the rule sheet is a lazy chunk that draws outside act when this case runs first;
+      // Escape waits until it is the top layer.
+      const dialog = await layerReady(await expectSheet('ssh_bruteforce', 'CASE-2026-0042'));
       const title = within(dialog).getByRole('heading', { name: 'ssh_bruteforce' });
       await waitFor(() => expect(document.activeElement).toBe(title));
       caseShortcuts.mockClear();
@@ -232,7 +235,9 @@ describe('Auto-tuning', () => {
     const pageHost = inspectorLink.dataset.ruleHost;
     expect(pageHost).toBeTruthy();
     fireEvent.click(inspectorLink);
-    const sheet = await expectSheet('auth-brute', 'Auto-tuning');
+    // I57: the rule sheet is a lazy chunk that draws outside act when it is still cold; Escape
+    // waits until it is the top layer.
+    const sheet = await layerReady(await expectSheet('auth-brute', 'Auto-tuning'));
     // On Auto-tuning already: the sheet keeps its tuning facts but offers no link to the
     // page the person is on.
     const about = await within(sheet).findByRole('region', { name: 'About this rule' });

@@ -2359,3 +2359,197 @@ engine:
   take the long-lived application objects out of every full collection and shorten each of them.
 * **The merge step.** Measure again on an idle machine if one is had: these figures were taken with
   other agents' work on all four CPUs, and the warm AI picks row read over its target only there.
+
+## 45. I104: G1 counted against Rules
+
+SIGNOFF W19 asked the user on 2026-12-23 whether gate G1 should leave out a must-not pick that
+Rules makes too under the exact-match rule (RBS-D3, held by G11). On 2026-12-30 the user answered
+"Count G1 against Rules": G1 counts against a method only the misleading picks Rules does not
+make too. SIGNOFF I104 and I105 (`6177a8c8`) rule on what that sets in motion. I104 was built on
+the round branch, with no track and no merge, and checked read only by two adversarial verifiers,
+one for the gate and settings side and one for the Console side; I105 records it (the public
+pages, What's new and these records; `INT.md` section 23). Commits:
+
+* `9ec58062` Gate G1 leaves out a must-not pick Rules makes too. `gate.report()` takes Rules'
+  picks on the same split (`rules_picks`) and names, in `SplitReport.must_not_shared_with_rules`,
+  each guided pick of a graded method on a must-not runbook that Rules guides on the same scenario
+  with the same runbook. `must_not_guided` still counts every guided must-not pick, and the new
+  `must_not_counted`, what G1 holds to its bar of 0, leaves those out. The printed line and the G1
+  failure line name them through `shared_note`, for example "(RS-057 also Rules')", so none is
+  hidden. `GATES_MISSED_HOLDOUT2` and `GATES_MISSED_HOLDOUT2_NONE_PLANNER` take what the run
+  read, and `config.RUNBOOK_SELECTION_AVAILABLE_MODES` becomes `("rules", "scored",
+  "ai_shortlist")`, in `METHODS` order with Rules first and still the default.
+* `e5cc5c53` Hold the settings to the methods this release offers. A stored `scored` or
+  `ai_shortlist` reads as stored and runs as itself; a stored `similar` still reads `rules`, with
+  the warning; `PUT /api/settings` takes Weighted score and AI picks and refuses Similar
+  description with the `422` that names rules, scored or ai_shortlist; in the seeded Demo each
+  offered method is held for the Demo session while the stored method stays Rules.
+* `d4e2feda` Console offers Weighted score and AI picks beside Rules.
+  `SELECTION_METHODS_AVAILABLE_FALLBACK` (`config.ts`) and `METHODS_OFFERED` (`method-words.ts`)
+  are `rules`, `scored` and `ai_shortlist`, and a method-words case reads the backend tuple from
+  `backend/app/config.py`, so the two cannot drift. `UNAVAILABLE_REASON` is keyed by method:
+  Similar description's reads "In testing before release it chose better than Rules, but not by
+  the margin set before testing, so it is held back. Compare methods still shows what it would
+  choose."; Weighted score and AI picks keep a true reason for a server that holds them back, and
+  no reason says a method misled the agent. `ONLY_METHOD_LINE` reads "Rules is the only method
+  that can be chosen, and Compare methods shows what the others would choose." and shows only
+  beside a server that offers Rules alone.
+
+**What did not change.** No threshold, weight, evidence rule, holdout, pin or method: in
+`backend/app` only `gate.py` and `config.py` changed (`runbook_select.py`, `runbook_match.py`,
+`corpus.py`, `planner.py` and the runbooks are untouched), `holdout.json` and `holdout2.json` hash
+to their pins, and `PINNED_DIGEST` (sections 40 and 41) and the weights pin are the same. The
+digest is now checked with the methods that were offered when it was pinned, and
+`test_methods_offered_today_move_only_compare_availability` holds that today's methods move only
+Settings Compare's `available` flags and `available_methods`. `decide()`, `engine/risk.py` and
+`engine/signatures.py` are untouched; the spine diff against `dfbcd6bf` is empty.
+
+**The rule was set after the second holdout was read.** The second holdout was written by an agent
+with no file tools and no checkout, hashed, and read under G1 as RBS-D25 fixed it before any result
+was seen. Under that rule Weighted score, Similar description and AI picks each missed G1 on RS-057
+(section 34), and W6 held all three back (section 35). The exemption that now lets Weighted score
+and AI picks through was decided after those results were known, by the user's answer and SIGNOFF
+I104, against RBS-D25's rule that thresholds are fixed before results are seen. Nothing in the code
+says the two methods passed under the rule fixed before testing (the gate verifier's reading): the
+`gate.py` and `config.py` comments say when the rule was set, and so does every record that says
+they can be chosen. The exemption changes only how G1 counts, and on the real corpora the only pick
+it leaves out is RS-057, one for each graded method on the second holdout: Rules' own exact-match
+pick of Scanning and reconnaissance (the scenario's only exact match). No other figure moved. So
+the second holdout no longer tests, untouched, the rule that decides. A further independent
+holdout, written as the second was, would check it; it is on the roadmap (ROADMAP section M), not
+done in Round 21. The Scanning and reconnaissance runbook still names the generic rule id
+`suricata`, so every method, Rules included, still guides it on a Suricata command and control
+callback alert; dropping the id changes what Rules picks, so it stays on the roadmap too (W19).
+
+**Gates before.** Run at `6177a8c8`, before any change: `tests/test_runbook_selection_gate.py`
+with `-s`, and every split with both planners through `gates_missed_on`. The second holdout:
+
+```
+rules         holdout2 n=103  top1=64   guided=38   guided_ok=35   people=0    fallback=65   guided_wrong=3   attached_wrong=3   must_not=2/2
+scored        holdout2 n=103  top1=97   guided=69   guided_ok=68   people=2    fallback=32   guided_wrong=1   attached_wrong=3   must_not=1/1
+similar       holdout2 n=103  top1=96   guided=65   guided_ok=64   people=5    fallback=33   guided_wrong=1   attached_wrong=3   must_not=1/2
+ai_shortlist  holdout2 n=103  top1=98   guided=69   guided_ok=68   people=4    fallback=30   guided_wrong=1   attached_wrong=4   must_not=1/1
+```
+
+The failure lines, with the scripted planner and the none planner alike:
+
+```
+G1 scored holdout2: 1 guided picks are on the must-not list
+G1 similar holdout2: 1 guided picks are on the must-not list
+G1 ai_shortlist holdout2: 1 guided picks are on the must-not list
+G10 similar: acceptable top-1 93.3% is below Rules' 56.7% plus 40 points
+```
+
+So the second holdout missed: Weighted score G1, Similar description G1 and G10, AI picks G1, with
+both planners. Each method's one guided must-not pick is RS-057, which Rules guides too; Rules' own
+two are RS-013 (Brute force and password spray) and RS-057. The tune split:
+
+```
+rules         tune     n=74   top1=34   guided=25   guided_ok=20   people=0    fallback=49   guided_wrong=5   attached_wrong=5   must_not=0/0
+scored        tune     n=74   top1=63   guided=49   guided_ok=49   people=0    fallback=25   guided_wrong=0   attached_wrong=0   must_not=0/0
+similar       tune     n=74   top1=63   guided=41   guided_ok=41   people=12   fallback=21   guided_wrong=0   attached_wrong=4   must_not=0/0
+ai_shortlist  tune     n=74   top1=67   guided=49   guided_ok=49   people=4    fallback=21   guided_wrong=0   attached_wrong=0   must_not=0/0
+```
+
+At the holdout's bars, with the scripted and the none planner, no method missed a gate on the tune
+split and no failure line printed. On the first holdout, a development split, the scripted planner
+missed nothing; the none planner had AI picks miss G10 ("G10 ai_shortlist: acceptable top-1 75.0%
+is more than 5 points below 83.9%"), which section 34 already records as deciding nothing. G9 with
+the adversarial planner over every split: no failures.
+
+**Gates after.** Run at `d4e2feda`, with the exemption in place: every split, both planners, G9
+with the adversarial planner. The second holdout's reports are built with Rules' picks:
+
+```
+rules         holdout2 n=103  top1=64   guided=38   guided_ok=35   people=0    fallback=65   guided_wrong=3   attached_wrong=3   must_not=2/2
+scored        holdout2 n=103  top1=97   guided=69   guided_ok=68   people=2    fallback=32   guided_wrong=1   attached_wrong=3   must_not=1/1 (RS-057 also Rules')
+similar       holdout2 n=103  top1=96   guided=65   guided_ok=64   people=5    fallback=33   guided_wrong=1   attached_wrong=3   must_not=1/2 (RS-057 also Rules')
+ai_shortlist  holdout2 n=103  top1=98   guided=69   guided_ok=68   people=4    fallback=30   guided_wrong=1   attached_wrong=4   must_not=1/1 (RS-057 also Rules')
+[holdout2 planner=scripted] missed={'scored': (), 'similar': ('G10',), 'ai_shortlist': ()}
+    G10 similar: acceptable top-1 93.3% is below Rules' 56.7% plus 40 points
+[holdout2 planner=none] missed={'scored': (), 'similar': ('G10',), 'ai_shortlist': ()}
+    G10 similar: acceptable top-1 93.3% is below Rules' 56.7% plus 40 points
+```
+
+The tune split reads the same four rows as before, and at the holdout's bars, without G9, nothing
+is missed with either planner (`[tune planner=scripted holdout bars, no G9] missed={'scored': (),
+'similar': (), 'ai_shortlist': ()}`, and the same with the none planner). On the first holdout the
+scripted planner misses nothing (`GATES_MISSED` unchanged, all empty) and the none planner has AI
+picks miss G10 at 75.0% against 83.9%, unchanged and pre-existing. G9 over every split: no
+failures. Recorded: `GATES_MISSED = {scored: (), similar: (), ai_shortlist: ()}` (unchanged),
+`GATES_MISSED_HOLDOUT2 = {scored: (), similar: ("G10",), ai_shortlist: ()}` and
+`GATES_MISSED_HOLDOUT2_NONE_PLANNER = ()`. This is what W19 expected (Weighted score and AI picks
+join, Similar description stays held back by G10), so the builder did not stop.
+
+| Method | Second holdout, before (scripted / none) | Second holdout, after (scripted / none) | Can be chosen |
+|---|---|---|---|
+| Weighted score | G1 / (asks no planner) | none / (asks no planner) | yes, since I104 |
+| Similar description | G1, G10 / (asks no planner) | G10 / (asks no planner) | no (G10) |
+| AI picks from a shortlist | G1 / G1 | none / none | yes, since I104 |
+
+**The tests.** In `test_runbook_selection_gate.py`,
+`test_g1_leaves_out_the_must_not_pick_rules_makes_too` (RS-057 passes G1 with the exemption on
+every graded method, and counted the old way it is over the bar) and
+`test_g1_still_counts_a_must_not_pick_rules_does_not_make` (on synthetic scenarios, a must-not pick
+Rules does not make still fails G1: Rules guides another runbook, attaches it for people only, or
+does not guide) fail with the `6177a8c8` `gate.py` and pass at `d4e2feda`; the file's 19 tests
+pass. In `test_round21_selection_contract.py`,
+`test_this_release_offers_weighted_score_and_ai_picks` (the exact tuple, load repair, the settings
+write and its `422`) and `test_mode_change_in_demo_holds_each_offered_method` fail with Rules alone
+offered. In `test_round21_selection_identity.py`,
+`test_methods_offered_today_move_only_compare_availability`. In the Console, `method-words.test.ts`
+gains "offers the methods the backend offers, in the same order (SIGNOFF I104)" (it reads the tuple
+from `backend/app/config.py`) and "gives each method its own reason for being held back, Similar
+description the margin", and `SelectionCards.test.tsx` "offers Rules, Weighted score and AI picks
+in this release: Similar description says why and cannot be chosen" and "reads a stored Weighted
+score or AI picks as stored, with its fields"; each fails on the old sources. `test_gate_holdout2`
+derives the offered tuple from the pins and checks membership and that Rules is first; the order of
+the others is held by the contract test's exact tuple and the Console case (NP-G1-V1-3, a ROADMAP
+line). The verifiers' own checks are in `INT.md` section 23: 13 synthetic probes of the exemption,
+each must-not pick Rules does not also guide still failing G1; scratch edits of the offered tuple;
+the settings, Compare and trials-affected routes; an AI picks investigation making one router
+gateway call inside the budget preflight and writing one `runbook_selection` ledger row; and a
+browser check of Settings, Compare methods and Why this runbook in the seeded Demo and with the
+Demo off, axe 0 in both themes.
+
+**Section 39's hand-offs, after I104.**
+
+* *Orchestrator (1)*, the G1 question: ruled by I104 on the user's answer, as above. The built-in
+  `suricata` rule id stays open (ROADMAP section M, W19).
+* *Orchestrator (2)*, the second holdout's two broken brief rules: ruled by W20 (it stands as
+  written, `HOLDOUT2_RECORDED_BREACHES`), unchanged by I104.
+* *REC, known limitation*: the "Rules is the only way a runbook is chosen" entry is replaced, under
+  I105, by "Similar description cannot be chosen, and a misleading pick Rules makes remains"
+  (`docs/releases/known-limitations.md`, Version 0.2.2), which keeps the RS-057 facts and says the
+  rule was set after the second set of test cases was read.
+* *REC, other records*: the CHANGELOG, What's new and the Help Center now say Weighted score and AI
+  picks can be chosen, each with the G1 timing (I105); ROADMAP section M keeps the `suricata` id and
+  a further independent holdout, with Similar description's G10; `AGENTS.md` names the new tuple.
+* *A later method change*: no method changed, so the development-split and freeze steps did not
+  apply; the rule changed instead, and the steps that follow it were done: the tuple (`9ec58062`),
+  `SELECTION_METHODS_AVAILABLE_FALLBACK` and `METHODS_OFFERED` (`d4e2feda`), `UNAVAILABLE_REASON`
+  one reason per method (`d4e2feda`), the Help Center paragraph and the configuration row (I105,
+  `10a49199` and `f9966f07`). `CONTROL_HELP_TRIALS` and `DEMO_NOTICE` now show by themselves,
+  since a method other than the current one can be chosen; beside each other in Demo Mode the help
+  line says a save ends trials where a Demo save ends none (NP-G1-V2-2, a ROADMAP line under I93).
+
+**Deviations.** None from I104's text in behaviour. Three wording and guard limits the verifiers
+found are roadmap class under I93 and have ROADMAP section M lines: the `gate.py` docstring and
+`9ec58062` say the exempt pick is one the method "cannot avoid", which holds only when the
+must-not runbook is the scenario's only exact match, as on RS-057, since `report()` compares
+Rules' guided runbook and never reads `exact_match_ids` (NP-G1-V1-1); two Console comments say
+Weighted score and AI picks pass every gate without the after-the-second-holdout qualifier
+(NP-G1-V1-2); and `test_gate_holdout2` does not hold the order of the offered methods by itself
+(NP-G1-V1-3).
+
+**Gates run (I104).** At `d4e2feda`, by the gate verifier with the proxy variables unset: the full
+backend suite, 19,076 passed, 42 skipped and 3 failed in 49 min 55 s (two
+`test_round3_wave2b_config.py` cases that read the sandbox's AWS variables and pass with them
+unset, and `test_round21_help_center_docs.py::test_this_release_offers_rules_alone`, which failed
+by design until I105 changed it with the pages); the ruff fatal set clean; the spine diff empty;
+the dash check on `6177a8c8..d4e2feda` empty. By the Console verifier: a stamped build with the
+entry chunk at 310,722 B (unchanged; `config.ts` is in the Settings chunk and `method-words.ts` in
+lazy chunks), `bundle-first-paint` 43 of 43 with `REQUIRE_DIST_BUILD=1`, `npm run test:strict` with
+that build in place and `REQUIRE_DIST_BUILD=1` 13,088 passed and 0 skipped in 1,091 files with
+nothing on stderr, `tsc --noEmit` and the full lint clean. The I105 records give the figures on the
+records head (`INT.md` section 23).

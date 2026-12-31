@@ -126,12 +126,27 @@ describe('shared link primitives and the route-leave guard', () => {
 
   it('leaves a modified click (new tab, new window) to the browser', () => {
     mount(true);
-    for (const name of ['AbuseIPDB', 'Open in Logs']) {
-      const link = screen.getByRole('link', { name });
-      for (const modifier of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) {
-        expect(fireEvent.click(link, modifier)).toBe(true);
+    // I57: a browser opens a new tab or window for these clicks and leaves this page where it
+    // is. jsdom has no other tab: it follows the link in this page on a task of its own, after
+    // the case has ended, so the next case found the hash moved. A listener behind the router's
+    // records whether the router let each click through, then cancels jsdom's own follow.
+    const letThrough: boolean[] = [];
+    const browser = (event: MouseEvent) => {
+      letThrough.push(!event.defaultPrevented);
+      event.preventDefault();
+    };
+    window.addEventListener('click', browser);
+    try {
+      for (const name of ['AbuseIPDB', 'Open in Logs']) {
+        const link = screen.getByRole('link', { name });
+        for (const modifier of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) {
+          fireEvent.click(link, modifier);
+        }
       }
+    } finally {
+      window.removeEventListener('click', browser);
     }
+    expect(letThrough).toEqual(Array(8).fill(true));
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });

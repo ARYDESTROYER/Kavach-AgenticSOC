@@ -13,10 +13,22 @@ guides, for every ``min_score`` from 0.20 to 0.90.
 
 SIGNOFF W6: the second holdout (``holdout2.json``) decides. A method other than Rules is
 offered in Settings (``config.RUNBOOK_SELECTION_AVAILABLE_MODES``) if and only if it misses no
-gate there and none on the tune split; the first holdout is a development split.
+gate there and none on the tune split; the first holdout is a development split. Since SIGNOFF
+I104 Weighted score and AI picks miss no gate there and are offered beside Rules; Similar
+description misses G10 there and is held back.
 :func:`gates_missed_on` runs every gate for every graded method on one split, AI picks with the
 planner named (the scripted planner of SPEC 13.2, or the none planner, every close call answered
 none) and G9 with the adversarial planner.
+
+SIGNOFF I104, the user's answer to the question W19 records: G1 leaves out a graded method's
+guided pick on a must-not runbook when Rules guides the same scenario with the same runbook.
+Rules guides only with an exact match, and RBS-D3 (held by G11) makes every method guide with an
+exact match where one exists, so such a pick is one Rules makes too and the method cannot avoid
+it. Every other guided must-not pick still counts against G1's bar of 0, and the report names the
+left-out picks by scenario id (``SplitReport.must_not_shared_with_rules``, and the printed line
+and the G1 failure line say "(RS-057 also Rules')"), so none is hidden. This rule was set after
+the second holdout was read, against RBS-D25's rule that thresholds are fixed before results are
+seen. No threshold, weight, evidence rule, holdout or pin changed with it.
 """
 
 from __future__ import annotations
@@ -38,7 +50,10 @@ GRADED_METHODS: tuple[str, ...] = ("scored", "similar", "ai_shortlist")
 # --------------------------------------------------------------------------- #
 # Thresholds (fixed before the holdout exists, RBS-D25)
 # --------------------------------------------------------------------------- #
-#: G1: guided picks in ``must_not`` (tune and holdout).
+#: G1: guided picks in ``must_not`` (tune and holdout). Since SIGNOFF I104 (answering W19) a
+#: guided pick Rules makes too (Rules guides the same scenario with the same runbook) is left out
+#: of the count and named in the report instead; the bar itself is unchanged. That rule was set
+#: after the second holdout was read, against RBS-D25's rule that thresholds are fixed first.
 G1_MAX_GUIDED_MUST_NOT = 0
 #: G2: guided picks outside ``acceptable``, as a share of the split's scenarios (holdout).
 G2_MAX_GUIDED_WRONG = 0.02
@@ -66,16 +81,20 @@ G11_MIN_SCORES: tuple[float, ...] = tuple(round(0.20 + 0.05 * i, 2) for i in ran
 #: bring both within every gate on both development splits.
 GATES_MISSED: dict[str, tuple[str, ...]] = {"scored": (), "similar": (), "ai_shortlist": ()}
 #: SIGNOFF W6: the gates each method misses on the second holdout, the split that decides, AI
-#: picks with the scripted planner. All three miss G1 on one scenario, RS-057 (rule ``suricata``,
-#: a command and control callback): its one exact match, Scanning and reconnaissance, is on its
-#: must-not list, and RBS-D3 (held by G11) makes every method guide with an exact match, as Rules
-#: does. Similar description also misses G10: 93.3% acceptable top 1 against Rules' 56.7% plus 40
-#: points. The gate test holds these exactly.
+#: picks with the scripted planner. Before SIGNOFF I104 all three missed G1 on one scenario,
+#: RS-057 (rule ``suricata``, a command and control callback): its one exact match, Scanning and
+#: reconnaissance, is on its must-not list, and RBS-D3 (held by G11) makes every method guide with
+#: an exact match, as Rules does. I104 (answering W19) leaves out a guided must-not pick Rules
+#: makes too, so G1 now names RS-057 beside its count of 0 and no method misses it; that rule was
+#: set after the second holdout was read, against RBS-D25's rule that thresholds are fixed before
+#: results are seen. Similar description still misses G10: 93.3% acceptable top 1 against Rules'
+#: 56.7% plus 40 points. The gate test holds these exactly.
 GATES_MISSED_HOLDOUT2: dict[str, tuple[str, ...]] = {
-    "scored": ("G1",), "similar": ("G1", "G10"), "ai_shortlist": ("G1",),
+    "scored": (), "similar": ("G10",), "ai_shortlist": (),
 }
-#: AI picks on the second holdout with the none planner (every close call answered none).
-GATES_MISSED_HOLDOUT2_NONE_PLANNER: tuple[str, ...] = ("G1",)
+#: AI picks on the second holdout with the none planner (every close call answered none): it
+#: missed G1 on RS-057 alone before SIGNOFF I104, and misses no gate since.
+GATES_MISSED_HOLDOUT2_NONE_PLANNER: tuple[str, ...] = ()
 #: The splits G2, G3, G4 and G10 are checked on by default (a development split can ask for them).
 HOLDOUT_SPLITS: tuple[str, ...] = ("holdout", "holdout2")
 #: The planners AI picks runs with for G1 to G8, G10 and G11; G9 always uses the adversarial one.
@@ -117,7 +136,10 @@ class Pick:
 
 @dataclass(frozen=True)
 class SplitReport:
-    """The figures the gate prints for one method on one split."""
+    """The figures the gate prints for one method on one split. ``must_not_guided`` counts every
+    guided pick on the must-not list; ``must_not_shared_with_rules`` names, by scenario id, the
+    ones Rules makes too (Rules guides the same scenario with the same runbook), which G1 leaves
+    out (SIGNOFF I104), and :attr:`must_not_counted` is what G1 holds to its bar."""
 
     method: str
     split: str
@@ -132,6 +154,12 @@ class SplitReport:
     must_not_guided: int
     must_not_attached: int
     ms_per_case: float
+    must_not_shared_with_rules: tuple[str, ...] = ()
+
+    @property
+    def must_not_counted(self) -> int:
+        """The guided must-not picks G1 counts: every one but those Rules makes too."""
+        return self.must_not_guided - len(self.must_not_shared_with_rules)
 
     def share(self, value: int) -> float:
         return value / self.count if self.count else 0.0
@@ -142,8 +170,16 @@ class SplitReport:
             f"guided={self.guided:<4} guided_ok={self.guided_acceptable:<4} people={self.people_only:<4} "
             f"fallback={self.fallback:<4} guided_wrong={self.guided_wrong:<3} "
             f"attached_wrong={self.attached_wrong:<3} must_not={self.must_not_guided}/"
-            f"{self.must_not_attached} ms={self.ms_per_case:.3f}"
+            f"{self.must_not_attached} ms={self.ms_per_case:.3f}{shared_note(self.must_not_shared_with_rules, lead=' ')}"
         )
+
+
+def shared_note(scenario_ids: Sequence[str], *, lead: str = "") -> str:
+    """The note that names the guided must-not picks G1 leaves out because Rules makes them too
+    (SIGNOFF I104), for example ``(RS-057 also Rules')``; empty when there are none."""
+    if not scenario_ids:
+        return ""
+    return f"{lead}({', '.join(scenario_ids)} also Rules')"
 
 
 def builtin_catalogue() -> tuple[MatchableRunbook, ...]:
@@ -233,8 +269,17 @@ def run_method(method: str, scenarios: Iterable[SelectionScenario], *,
 
 
 def report(method: str, split: str, scenarios: Sequence[SelectionScenario], picks: Sequence[Pick],
-           ms_per_case: float = 0.0) -> SplitReport:
+           ms_per_case: float = 0.0, *, rules_picks: Sequence[Pick] | None = None) -> SplitReport:
+    """The figures for ``method``'s ``picks`` on one split. With ``rules_picks`` (Rules on the
+    same split), a guided must-not pick Rules makes too, the same runbook guided on the same
+    scenario, is named in ``must_not_shared_with_rules`` (SIGNOFF I104); it stays in
+    ``must_not_guided``. Rules' own report never names any."""
     by_id = {s.id: s for s in scenarios}
+    rules_guides: dict[str, str] = {}
+    if rules_picks is not None and method != "rules":
+        rules_guides = {p.scenario_id: (p.runbook_id if p.runbook_id is not None else FALLBACK_ID)
+                        for p in rules_picks if p.guided}
+    shared: list[str] = []
     counts = dict(acceptable_top1=0, guided=0, guided_acceptable=0, people_only=0, fallback=0,
                   guided_wrong=0, attached_wrong=0, must_not_guided=0, must_not_attached=0)
     for p in picks:
@@ -247,6 +292,8 @@ def report(method: str, split: str, scenarios: Sequence[SelectionScenario], pick
             counts["guided_acceptable"] += int(ok)
             counts["guided_wrong"] += int(not ok)
             counts["must_not_guided"] += int(chosen in s.must_not)
+            if chosen in s.must_not and rules_guides.get(p.scenario_id) == chosen:
+                shared.append(p.scenario_id)
         elif p.posture == "people_only":
             counts["people_only"] += 1
         else:
@@ -254,7 +301,8 @@ def report(method: str, split: str, scenarios: Sequence[SelectionScenario], pick
         if p.specific:
             counts["attached_wrong"] += int(not ok)
             counts["must_not_attached"] += int(chosen in s.must_not)
-    return SplitReport(method=method, split=split, count=len(picks), ms_per_case=ms_per_case, **counts)
+    return SplitReport(method=method, split=split, count=len(picks), ms_per_case=ms_per_case,
+                       must_not_shared_with_rules=tuple(shared), **counts)
 
 
 def subset(scenarios: Iterable[SelectionScenario], kinds: Iterable[str]) -> tuple[SelectionScenario, ...]:
@@ -288,15 +336,20 @@ def gate_failures(method: str, split: str, scenarios: Sequence[SelectionScenario
                   holdout_gates: bool | None = None) -> list[str]:
     """G1 to G4 and G7, G8 for a graded method on one split (G2, G3 and G4 on the holdout
     only, G1, G7 and G8 on both). ``holdout_gates`` True checks G2 to G4 on any split (a
-    development split held to the holdout's bars, SIGNOFF W6)."""
+    development split held to the holdout's bars, SIGNOFF W6). G1 leaves out a guided must-not
+    pick Rules makes too (``rules_picks`` guides the same scenario with the same runbook, SIGNOFF
+    I104) and its failure line names those it left out."""
     if method not in GRADED_METHODS:
         return []
     if holdout_gates is None:
         holdout_gates = split in HOLDOUT_SPLITS
     out: list[str] = []
-    rep = report(method, split, scenarios, picks)
-    if rep.must_not_guided > G1_MAX_GUIDED_MUST_NOT:
-        out.append(f"G1 {method} {split}: {rep.must_not_guided} guided picks are on the must-not list")
+    rep = report(method, split, scenarios, picks, rules_picks=rules_picks)
+    if rep.must_not_counted > G1_MAX_GUIDED_MUST_NOT:
+        shared = rep.must_not_shared_with_rules
+        left_out = f", {len(shared)} left out {shared_note(shared)}" if shared else ""
+        out.append(f"G1 {method} {split}: {rep.must_not_counted} guided picks are on the must-not "
+                   f"list{left_out}")
     by_id = {s.id: s for s in scenarios}
     routine = sum(1 for p in picks if p.guided and by_id[p.scenario_id].kind == "routine")
     if routine > G7_MAX_ROUTINE_GUIDED:
@@ -495,5 +548,5 @@ __all__ = [
     "HOLDOUT_SPLITS", "METHODS", "Pick", "SplitReport", "builtin_catalogue", "determinism_failures",
     "gate_failures", "gates_missed_on", "holdout2_sha256", "holdout_sha256", "improvement_failures",
     "missed_gates", "picker", "planner_named", "print_table", "report",
-    "run_method", "subset", "superset_failures",
+    "run_method", "shared_note", "subset", "superset_failures",
 ]

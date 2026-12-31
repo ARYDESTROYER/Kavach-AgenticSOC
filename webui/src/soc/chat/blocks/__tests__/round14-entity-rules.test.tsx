@@ -31,6 +31,7 @@ vi.mock('@/soc/auth', () => {
 });
 
 import type { ChatConversation, Report, ReportItem } from '@/lib/types';
+import { layerReady } from '@/test/radix-layer';
 import { TooltipProvider } from '@/ui/tooltip';
 import { answerOrigin, clearAnswerOrigin } from '@/soc/answer-origin';
 import { getRuleSheetRequest, resetRuleSheetStoreForTests } from '@/soc/components/rule-sheet-store';
@@ -254,7 +255,9 @@ describe('Back to answer from a case card rule', () => {
     const user = userEvent.setup();
     show(parsed(caseCard()), { answerLocation: { conversationId: 'c-2', messageId: 'm1' } });
     await user.click(within(rulesValue()).getByRole('button', { name: 'Open rule web_scan' }));
-    const logs = await screen.findByTestId('rule-open-logs');
+    // I57: the rule sheet is a lazy component that draws outside act when this case runs first;
+    // the click inside it waits until it is the top layer.
+    const logs = await layerReady(await screen.findByTestId('rule-open-logs'));
     expect(answerOrigin()).toBeNull();
     await user.click(logs);
     expect(answerOrigin()).toEqual({ hash: '#/chat?conversationId=c-2&messageId=m1', label: 'Back to answer' });

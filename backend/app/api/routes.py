@@ -1354,6 +1354,26 @@ def _refuse_stale_source_revision(expected: str | None, stored: Any) -> None:
         })
 
 
+def _source_revisions_in_settings(current: Preferences, validated: Preferences) -> Preferences:
+    """Ruling I64: ``PUT /api/settings`` gives a fresh ``updated_at`` to each stored source
+    whose content it changes, so a list or page save built on the reading from before is
+    refused as ``source_changed``, and keeps the stored ``updated_at`` of each stored source it
+    leaves unchanged (equal content apart from ``updated_at``), whatever the body says, so such
+    a save is still accepted. A source the body adds keeps the revision it was validated with."""
+    stored = {s.id: s for s in current.sources}
+    sources = []
+    for source in validated.sources:
+        before = stored.get(source.id)
+        if before is not None:
+            same = (before.model_dump(mode="json", exclude={"updated_at"})
+                    == source.model_dump(mode="json", exclude={"updated_at"}))
+            revision = before.updated_at if same else iso_now()
+            if source.updated_at != revision:
+                source = source.model_copy(update={"updated_at": revision})
+        sources.append(source)
+    return validated.model_copy(update={"sources": sources})
+
+
 def _check_source_config_extras(st: SourceType, stored: Any, config: dict[str, Any]) -> dict[str, Any]:
     """Round 21 (SRC SPEC 4.8): ``preset_id`` only at create and of the source's type,
     ``records_path`` and ``severity_value_map`` checked; the shared rule lives beside the
@@ -2843,7 +2863,9 @@ async def put_settings(
         # Round 21 (SRC SPEC 4.8): the preset id, records list field and severity values.
         validated = check_source_config_extras_in_settings(current, validated)
         # SEC-6: settings never carry a source key, and keep a secret field stored before.
-        return keep_config_secrets_in_settings(current, validated)
+        validated = keep_config_secrets_in_settings(current, validated)
+        # Ruling I64: the server owns each stored source's revision.
+        return _source_revisions_in_settings(current, validated)
 
     # The legacy one-line summary keeps naming the top-level keys the body sent (never
     # their values, #10); the structured ``changes`` carry what actually changed.

@@ -361,7 +361,9 @@ def test_demo_overlay_never_queries_persists_or_discloses_tenant_data(
         assert client.get(f"/api/sources/{source_id}/logs").status_code == 404
 
 
-def test_manual_demo_incident_is_cooldown_aware_audited_and_isolated(client) -> None:
+def test_manual_demo_incident_is_cooldown_aware_audited_and_isolated(
+    earlier_heap_frozen, client,
+) -> None:
     assert client.post("/api/demo/incident").status_code == 409
     status = _enable_seeded(client)
     assert status["ticking"] is False

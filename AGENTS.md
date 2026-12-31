@@ -224,11 +224,14 @@ backend/app/
                      `similar_margin`, `ai_close_calls_only`, `ai_shortlist_size`,
                      `use_source_techniques`; repaired on load, 422 on an out-of-range
                      write through `api/runbook_selection_settings.py`;
-                     `RUNBOOK_SELECTION_AVAILABLE_MODES = ("rules",)`: the three other
-                     methods missed gates on the second holdout
-                     (`engine/runbook_selection_eval/gate.GATES_MISSED_HOLDOUT2`), so a
-                     stored mode outside the set reads `rules` on load and a write asking
-                     for one answers 422) + `Secrets.abusech_auth_key` (Round 21: the
+                     `RUNBOOK_SELECTION_AVAILABLE_MODES = ("rules", "scored",
+                     "ai_shortlist")` since SIGNOFF I104: G1 leaves out a guided must-not
+                     pick Rules makes too, a rule set after the second holdout was read, so
+                     Weighted score and AI picks pass every gate there and Similar
+                     description misses G10
+                     (`engine/runbook_selection_eval/gate.GATES_MISSED_HOLDOUT2`); a stored
+                     `similar` reads `rules` on load and a write asking for it answers
+                     422) + `Secrets.abusech_auth_key` (Round 21: the
                      URLhaus, ThreatFox and MalwareBazaar providers are queried only once
                      it is set) + the Teams channel's `payload_format` (Round 21:
                      `adaptive_card` for a Workflows webhook, else the older MessageCard)
@@ -653,8 +656,11 @@ backend/app/
                      id starting with `pattern:` is a rule name pattern) ·
                      runbook_selection_eval/ (the offline corpus: the tune split in
                      `corpus.py`, `holdout.json` and `holdout2.json`, each written by an
-                     agent that saw no code and pinned by hash; `gate.py` with G1 to G11,
-                     `GATES_MISSED` and `GATES_MISSED_HOLDOUT2`; `planner.py` with the
+                     agent that saw no code and pinned by hash; `gate.py` with G1 to G11
+                     [since SIGNOFF I104 G1 leaves out a guided must-not pick Rules makes
+                     too, `SplitReport.must_not_shared_with_rules`, a rule set after the
+                     second holdout was read], `GATES_MISSED` and `GATES_MISSED_HOLDOUT2`;
+                     `planner.py` with the
                      scripted, none and adversarial planners; no model call, no log read) ·
                      demo_runbook_selection (the selection facts of the seeded Demo cases)
                      · runbook_trial_running (RBT: the one read-only reader of running
@@ -1407,9 +1413,11 @@ LICENSE       Apache-2.0 (Round 16), with byte-identical copies in backend/ and 
     `investigator_logs.mode` at `v1`, the original access, until an operator chooses `v2`,
     which reads every log source; neither touches `decide()` or the routing gate. Round 21's
     runbook selection keeps `runbooks.selection.mode` at `rules`, today's Applies when
-    matcher, and in this release no other method can be chosen
-    (`RUNBOOK_SELECTION_AVAILABLE_MODES`); a runbook guides people and the investigator
-    and never touches `decide()`.
+    matcher, by default; an operator may choose Weighted score or AI picks from a shortlist
+    instead (`RUNBOOK_SELECTION_AVAILABLE_MODES`, since SIGNOFF I104 under a G1 rule set
+    after the second holdout was read; AI picks asks a model only through the one gateway,
+    inside the daily AI budget), and Similar description is held back; a runbook guides
+    people and the investigator and never touches `decide()`.
 11. Spine first & tested (Gate 1); breadth degrades gracefully (Gate 2).
 12. Read-only consumer; upstream untouched; cold-deployable.
 
@@ -1521,9 +1529,9 @@ See `docs/ENVIRONMENT.md` for the full detail. Summary:
 ## 7. Build / run / test cheatsheet
 
 ```bash
-# Backend tests (offline; MUST stay green). Latest recorded full run: 19,073 tests (see Journal for the exact current count)
+# Backend tests (offline; MUST stay green). Latest recorded full run: 19,133 tests (see Journal for the exact current count)
 cd backend && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
-python -m pytest -q                         # -> latest recorded full run: 19,031 passed, 42 skipped, 0 failed (INT.md section 18.6) with proxy/AWS vars unset (see Journal)
+python -m pytest -q                         # -> latest recorded full run: 19,091 passed, 42 skipped, 0 failed (INT.md section 23.10) with proxy/AWS vars unset (see Journal)
 
 # Backend run locally (in-memory store, mock LLM if no keys)
 uvicorn app.main:app --port 8088
@@ -1531,7 +1539,7 @@ uvicorn app.main:app --port 8088
 # Web UI + installed Help Center build, tests, and lint (Node 22)
 cd webui && npm install && npm run build   # MkDocs bundle + tsc --noEmit + Vite -> webui/dist/
 npm run docs:check                         # validate app 0.2.2 against bundled docs 0.2
-npm run test:strict                        # -> latest recorded full run: 13,049 passed, 1 skipped / 1,084 files with the stamped build in place; zero stderr/console output
+npm run test:strict                        # -> latest recorded full run: 13,087 passed, 1 skipped / 1,091 files with the stamped build in place; zero stderr/console output
 npm run lint                               # 0 errors, 0 warnings; jsx-a11y at error
 
 # Shipping backend acceptance also runs `python -m pip check` inside the final
@@ -1595,8 +1603,8 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
   `/api` proxy forwards arbitrary JSON). Keep `webui/src/lib/types.ts` in sync with
   `models.py`.
 - **Secrets:** env only; UI shows booleans (`configured ✓`) never values.
-- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 19,031 passed, 42 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
-  `npm run build` clean + `npm run test:strict` (latest recorded full run: 13,049 passed, 1 skipped / 1,084 files with the stamped build in place) +
+- **Tests:** add/keep offline tests; `pytest -q` green (latest recorded full run: 19,091 passed, 42 skipped; 0 failed with the sandbox's proxy and AWS variables unset) +
+  `npm run build` clean + `npm run test:strict` (latest recorded full run: 13,087 passed, 1 skipped / 1,091 files with the stamped build in place) +
   `npm run lint` (0 errors, jsx-a11y at error) before
   every commit. (Counts rise each round — see `Journal.md` for the exact current totals.)
 - **Git:** active branch `Testing`. Commit focused changes; push when asked. The
@@ -1704,13 +1712,14 @@ documentation line 0.2. Seven research notes and the round plan came first, then
 specifications, each critiqued independently and revised, and the sign-off (SIGNOFF S1 to S20);
 the packages were built in three waves, each part reviewed through two lenses and fixed, then an
 integration review of the wave 3 tree from eight lenses (22 findings, 20 confirmed) and fix tracks
-under rulings I1 to I54, each checked by an adversarial verifier. What shipped: runbook selection
+under rulings I1 to I105, each checked by an adversarial verifier. What shipped: runbook selection
 (RBS), one selector for every place a runbook is chosen, with four methods built (Rules, Weighted
 score, Similar description and AI picks from a shortlist), **How a runbook is chosen** in Settings
 with Compare methods, **Why this runbook** on each case and the selection facts recorded on the
-case; only Rules can be chosen in this release, because the other three missed gate G1 on the
-second holdout and Similar description also missed G10 (W6, W19), so Weighted score, Similar
-description and AI picks show only in Compare methods and in the explanation; trial runbooks in
+case; Rules stays the default, and since the user's answer to the G1 question on 2026-12-30
+(I104) Weighted score and AI picks can be chosen too, under a G1 rule set after the second holdout
+was read that leaves out a misleading pick Rules makes too, while Similar description, which
+missed G10 there, shows only in Compare methods and in the explanation; trial runbooks in
 Start runbook (RBT), listed under In trial (not published yet) with the reason for people who
 manage or publish runbooks; key guides, "Where do I find this?" (KGD), 12 ready and 2 held, from
 schematic drawings, this Console's screenshots and official links, with the abuse.ch providers
@@ -1954,40 +1963,94 @@ raw hex, chart ramps colour-vision separable, 364 login accent composites); `che
 drift (293 paths); `docs:check`, `check_version`, `check_ci_contract` (3 workflows, 3 shipping
 Dockerfiles), `check_docs` (84 pages) and `build_app_knowledge --check` (877 chunks) pass.
 
-**Round 21 baseline (2026-12-26, the gates on `claude/round21` at `1937aec5`, after the merges of
-rulings I46 to I54 (the clock sweep, the source revisions for demoted and removed sources, the
-Escape races and key guide regions, and the copied verifier problems) and the regenerated knowledge
-corpus; `docs/research/2026-12-round21/INT.md` section 18):** backend **19,073 pytest** collected:
-19,031 passed, 42 skipped, 0 failed and 0 errors with the sandbox's proxy and AWS variables unset
-as CI runs, in 2,835 s, with no test reaching the 900 s faulthandler bound; the Round 13 Demo
-numbering test that failed in the last six days of December passes since ruling I46 pinned its
-clock. Ruff fatal clean with 0.16.9 and with the CI pin 0.12.5. webui **13,049 Vitest** specs
-passed, 1 skipped / 1,084 files, in three `npm run test:strict` runs in a row with the stamped
-build in place, each with exit 0, 0 bytes of stderr and no captured console output; full docs+app
-build clean, stamped as CI builds it (3,908 modules, 286 chunks, no warnings); entry chunk
-**310,493 B**, 8,493 B inside the 318,986 B budget (the `PRE_REVAMP_ENTRY_BYTES` baseline 317,962
-B plus 1,024 B, which Round 21 did not change) and under the 400,000 B ceiling, 152 B more than
-the closing figure of 310,341 B and inside the 160 B ruling I51 allows the source revision work,
-with the setup wizard's refusal path in its own lazy `sources-refusal` chunk (847 B);
-bundle-first-paint 43 of 43 with `REQUIRE_DIST_BUILD=1`; eslint **0 errors, 0 warnings**; the
-design gates (37 tokens, contrast on 430 axes, colour-vision checks for 3 dichromacies, 365 login
-accent composites), `check:types` (no drift, 358 paths), `docs:check` (app 0.2.2, docs 0.2),
-`check_version` (with and without the testing channel), `check_docs` (103 pages),
-`check_ci_contract` (3 workflows, 3 Dockerfiles) and every `--check` generator (the knowledge
-corpus, 1,609 chunks with the five breadcrumb warnings INT.md section 6 names; the release notes, 4
-releases, newest update `0.2.2.2026-12-r21`; the key guides, 12 ready, 2 held, 30 drawings; the
-hunt use cases, 18) pass; the dash check over the round's diff and commit messages reads 0 and the
-spine diff against `dfbcd6bf` is empty. The lanes ran again on `1937aec5`, the way INT.md section 9
-records them, on a scratch PostgreSQL 16.15 and Redis 7.0.15: the PostgreSQL and Redis acceptance
-boot and 29 of its 31 tests (the two pgvector failures need CI's `pgvector/pgvector:pg16` image),
-the verdict stability gate (7), the rollback lane's 64 unit tests and both scenarios (the pinned
-v0.2.0 `57eab676` and self-forward, 74 ok lines), the Hunt evaluation gate (159), the CI policy
-tests (84), the docs lane, the 0.2.2 wheel (494 files, 57 feature routers) and the SQLite smoke;
-the deploy and updater contracts and actionlint with ShellCheck stand from `c6293fdc`, since no
-deploy, updater, workflow or shell file changed; Bootstrap portability (macOS Bash 3.2) and the
-image builds did not run here (the registries are blocked). CI on pull request 166 passed on the
-pushed head `090db1f1`. Open: NP-SRC-V2-1, NP-POLISH-V2-1, NP-POLISH-V2-2, the rest of
-NP-DOCS-V1-2, NP-DOCS-V2-1 to NP-DOCS-V2-3 and the other items INT.md section 18.10 lists.
+**Round 21 baseline (2026-12-27, the gates on `claude/round21` at `028a6dd2`, after the merges of
+rulings I79 to I84 (the Sources list holding the rows each action saves and no longer offering Make
+primary on a receiver whose connector lists its ingest modes, the state store pages naming the cases
+that run in memory, the read-claim guard's narrowed denials and written limits, three pages counting
+the 38 enrichment providers, the usage guide's router count and the `SECURITY.md` diagram) and the
+regenerated knowledge corpus; `docs/research/2026-12-round21/INT.md` section 21; ruling I89's setup
+wizard change followed at `1dfbac32`, checked on `8f1f994d`, ruling I94's at `295922bb`, checked on
+`e9eb55aa`, ruling I97's at `5e6f97e5`, checked on `954feac6`, ruling I100's at `7117d3da`, checked
+on `94d5ef27`, and ruling I102's at `8bcd2451`, checked on `386ffa87`, in section 22; ruling I104's
+selection gate, settings and Console change at `9ec58062` to `d4e2feda`, checked on `d4e2feda` and
+again on `e14bbaf8`, in section 23):** backend
+**19,118 pytest** collected: 19,076 passed, 42 skipped, 0 failed and 0 errors with the sandbox's
+proxy and AWS variables unset as CI runs, in 2,746 s, with no test reaching the 900 s faulthandler
+bound, and once more in CI order (`python -m pytest -q` with the repository's `addopts` and the
+session heap freeze of ruling I69) with the same counts in 2,776 s; on `e14bbaf8`, after I104's gate
+and settings change and the I105 pages, **19,133** collected: 19,091 passed, 42 skipped, 0 failed,
+the same way, in 2,591 s (the I104 gate verifier's run on `d4e2feda`, with the AWS variables set,
+read 19,076 passed, 42 skipped and 3 failed: two sandbox cases that pass with them unset and the
+Help Center case I105 then changed). Ruff fatal clean with 0.16.9 and
+with the CI pin 0.12.5. webui **13,073 Vitest** specs passed, 1 skipped / 1,090 files, in three
+`npm run test:strict` runs in a row with the stamped build in place, each with exit 0, 0 bytes of
+stderr and no captured console output, and on `8f1f994d`, with I89's three new cases, one more run
+read 13,076 passed, 1 skipped / 1,091 files, the same way, with the entry chunk unchanged, and on
+`e9eb55aa`, with I94's fourth case, one more run read 13,077 passed, 1 skipped / 1,091 files, the
+same way, and on `954feac6`, with I97's two cases, one more run read 13,079 passed, 1 skipped /
+1,091 files, the same way, and on `94d5ef27`, with I100's two cases (one in the wizard's file, one
+in `LoadError`'s), one more run read 13,081 passed, 1 skipped / 1,091 files, the same way, and on
+`386ffa87`, with I102's case, one more run read 13,082 passed, 1 skipped / 1,091 files, the same
+way, and on `e14bbaf8`, with I104's Console cases, one more run read 13,087 passed, 1 skipped /
+1,091 files, the same way; full
+docs+app build clean, stamped as CI builds it (3,908 modules, 286 chunks, no warnings); entry chunk
+**310,547 B**, 0 B from `40ec7e2e` (I80's `canBePrimary` change is
+in the entry and adds no bytes, so the W1 acceptance of up to 64 B that I80 allows is not drawn on),
+8,439 B inside the 318,986 B budget (the `PRE_REVAMP_ENTRY_BYTES` baseline 317,962 B plus 1,024 B,
+which Round 21 did not change) and under the 400,000 B ceiling, 206 B more than the closing figure
+of 310,341 B: 152 B inside the 160 B ruling I51 allows the source revision work, with the setup
+wizard's refusal path in its own lazy `sources-refusal` chunk (847 B), and 54 B for the wizard's
+part of ruling I65, which ruling I71 accepts under W1 as a correctness fix, with no package
+allowance or reserve spent (INT.md sections 20.1, 20.12 and 21.11), and on `e9eb55aa` **310,607 B**,
+60 B more for I94's wizard change (the Make primary in flight held in the eager setup wizard and
+passed to its Data sources step), which ruling I94 accepts under W1 as a correctness fix with its
+own ENTRY-LEDGER row, 8,379 B inside the budget (INT.md section 22.9), and on `954feac6`
+**310,616 B**, 9 B more for I97's wizard change (the Make primary in flight added to what disables
+the wizard's Close and its last step's Apply changes or Launch Agentic SOC), which ruling I97
+accepts the same way, 8,370 B inside the budget (INT.md section 22.11), and on `94d5ef27`
+**310,701 B**, 85 B more for I100's wizard change (the guards that keep the wizard's finish and exit
+from running while a Make primary saves, and the `retryDisabled` prop on the shared `LoadError` for
+the finish error's Try again), which ruling I100 reports as over 64 B and accepts the same way,
+8,285 B inside the budget (INT.md section 22.13), and on `386ffa87` **310,722 B**, 21 B more for
+I102's wizard change (the wizard's transition state passed to its Data sources step, so every row's
+Make primary waits while the wizard changes step, completes setup or closes), under 64 B with its
+own ENTRY-LEDGER row, 8,264 B inside the budget (INT.md section 22.15), and on `d4e2feda` and
+`e14bbaf8` the same 310,722 B, since I104's Console change is in lazy chunks (INT.md section 23.10);
+bundle-first-paint 43 of 43
+with `REQUIRE_DIST_BUILD=1`; eslint **0 errors, 0 warnings**; the design gates (37 tokens, contrast
+on 430 axes, colour-vision checks for 3 dichromacies, 365 login accent composites), `check:types`
+(no drift, 358 paths), `docs:check` (app 0.2.2, docs 0.2), `check_version` (with and without the
+testing channel), `check_docs` (103 pages), `check_ci_contract` (3 workflows, 3 Dockerfiles) and
+every `--check` generator (the knowledge corpus, 1,612 chunks with the five breadcrumb warnings
+INT.md section 6 names; the release notes, 4 releases, newest update `0.2.2.2026-12-r21`; the key
+guides, 12 ready, 2 held, 30 drawings; the hunt use cases, 18) pass; the dash check over the round's
+diff and commit messages reads 0 and the spine diff against `dfbcd6bf` is empty. The lanes ran again
+on `028a6dd2`, the way INT.md section 9 records them, on a scratch PostgreSQL 16.15 and Redis
+7.0.15: the PostgreSQL and Redis acceptance boot and 29 of its 31 tests (the two pgvector failures
+need CI's `pgvector/pgvector:pg16` image), the verdict stability gate (7), the rollback lane's 64
+unit tests and both scenarios (the pinned v0.2.0 `57eab676` and self-forward, 74 ok lines), the Hunt
+evaluation gate (159), the CI policy tests (84), the docs lane, the 0.2.2 wheel (494 files, 57
+feature routers) and the SQLite smoke; the deploy and updater contracts and actionlint with
+ShellCheck stand from `c6293fdc`, since no deploy, updater, workflow or shell file changed;
+Bootstrap portability (macOS Bash 3.2) and the image builds did not run here (the registries are
+blocked). Pull request 166 passed CI on its last head `79852774` and was merged into `Testing` as
+`e8adb96e` on 2026-12-27, whose push run passed; the commits after `79852774` are in pull request
+167 into `Testing`, pushed at `e0dcc478`, `c38ef85e` and `75c290fe` on 2026-12-27 and at `579267c3`
+on 2026-12-28, each of which passed CI, and the commits after `579267c3` reach it when the branch is
+pushed. Rulings I87 to
+I103, the last follow-up batches, keep the I79 release point and the I80 fallback as built, turn
+every
+row's Make primary off in the setup wizard while one saves, with the wizard holding the save in
+flight so a Data sources step left and opened again still waits, and its Close, Apply changes,
+Launch Agentic SOC and the finish error's Try again waiting until the save settles, and its Make
+primary waiting while the wizard changes step, completes setup or closes (I89, I94, I97, I100 and
+I102, done, with a page reload or a session that ends as I97's residual), settle NP-DOCS-V7-2,
+NP-DOCS-V8-1, NP-DOCS-V9-4 and NP-DOCS-V10-1 (I90, I91, I95, I98) and record them (I92, I96, I99,
+I101, I103). Rulings I104 and I105 answer the G1 question: G1 leaves out a guided must-not pick
+Rules makes too, a rule set after the second holdout was read, so Weighted score and AI picks from a
+shortlist can be chosen and Similar description stays held back by G10 (INT.md section 23). Open:
+nothing classed fix for the orchestrator, and the roadmap items INT.md sections 22.15 and 23.12
+list.
 
 **Round 20 baseline (2026-12-17, Round 20 closing gates on `claude/round20` at `4d42bd53`, which
 holds every Round 20 change after the integration review fixes, the release records and the
@@ -2633,8 +2696,10 @@ a retelling — do not re-derive round detail from here.
   `engine/case_manager.py` untouched (#3); every model call through the one gateway (#6); no new
   index, table or dependency (#12). The round's limitations are in
   `docs/releases/known-limitations.md` under Version 0.2.1.
-- **Round 21** (2026-12-22 to 26, branch `claude/round21` from `dfbcd6bf`, with `origin/Testing`
-  merged in at `c6293fdc`, folding into the untagged 0.2.2 candidate on documentation line 0.2):
+- **Round 21** (2026-12-22 to 27, branch `claude/round21` from `dfbcd6bf`, with `origin/Testing`
+  merged in at `c6293fdc` and again at `6d9b9f24`, after pull request 166 was merged as
+  `e8adb96e`, and the work since in pull request 167, folding into the untagged 0.2.2 candidate on
+  documentation line 0.2):
   eight asks (better runbook choice with a setting to switch methods, trial runbooks missing from
   Start runbook, research on learning from people's runbook overrides, a standard interface with
   more sources and marks and calmer loading, key guides, a guided tour, a review of a fork's
@@ -2653,9 +2718,12 @@ a retelling — do not re-derive round detail from here.
   `Case.selection_facts`, and Applies when takes `pattern:` rule name patterns with editor
   warnings. An offline corpus with two holdouts written by agents that saw no code and gates G1 to
   G11 (`engine/runbook_selection_eval/`) decides what can be chosen: on the second holdout every
-  method other than Rules guided with a must-not runbook on one scenario (G1) and Similar
-  description also missed G10, so `RUNBOOK_SELECTION_AVAILABLE_MODES` holds Rules alone (W6, W19,
-  I40) until the user answers whether G1 should leave out a must-not pick that Rules makes too.
+  method other than Rules guided with a must-not runbook on one scenario (G1), the exact-match pick
+  Rules makes there too, and Similar description also missed G10; on 2026-12-30 the user answered
+  the G1 question ("Count G1 against Rules"), so since SIGNOFF I104 G1 leaves out a guided
+  must-not pick Rules makes too, a rule set after the second holdout was read, and
+  `RUNBOOK_SELECTION_AVAILABLE_MODES` holds Rules, Weighted score and AI picks (W6, W19, I40,
+  I104).
   The selection code meets every SPEC 11 target on an idle machine with every output
   byte-identical to the signed-off code (a pinned digest over 13,246 records, I13); under definition
   churn it reads from about the same to about 13 percent higher at p95 than before its caches, and
@@ -2679,7 +2747,15 @@ a retelling — do not re-derive round detail from here.
   the Sources list's switches and bulk actions and the setup wizard's Make primary refused the
   same way (I41), and a save built on the reading from before someone else's Make primary, a save
   for a source someone else removed and the Add flow's Save mappings refused too (I47 to I49),
-  and the list's own saves no longer refused as someone else's change (I50).
+  the list's own saves no longer refused as someone else's change in the cases I50, I56 and I72
+  cover (Make primary waits for the row's save in flight and for a save in flight of the primary
+  source it replaces, a bulk action waits right before each save, and every list save is built on
+  the viewer's own earlier saves), a row's switch and Make primary held while any action of that
+  row is saving and on the primary source a Make primary replaces until its save lands, and Make
+  primary no longer offered on a receiver whose connector lists its ingest modes (I79, I80),
+  the setup wizard's Make primary off on every row while one saves, as long as the viewer stays on
+  the step (I89), and a tuning change to a feed's severity floor, its rollback and a settings change
+  give the source a new revision (I63, I64), with the wizard's Add flow taking `demoted` too (I65).
   **The interface** (UIL, UIG1, UIG2): one loading language (L1 to L12: a page draws its own
   outline, with one ring where its data is coming), one fact grammar (states as glyph and words,
   numbers as figures, the queue rail only for unanswered Critical and High cases, one vocabulary
@@ -2692,11 +2768,23 @@ a retelling — do not re-derive round detail from here.
   every read, feed rule scopes, quiet updater disconnects, fail-open counts behind the Health note
   `steps_skipped` and a portability guard over shipped content. **Integration** (INT): a review of
   the wave 3 tree through eight lenses (22 findings, 20 confirmed, 2 refuted), four fix tracks,
-  then rulings I11 to I54 in further tracks (the severity held-both reading, the selection
-  performance and its churn cost, the source page's save window and revisions, the Sources
-  list's revisions, flaky tests fixed at their roots, a clock sweep of the backend tests and the
-  copied verifier problems), each checked by an adversarial verifier, with browser rechecks. One feature
-  router (57 in all), one usage surface (`runbook_selection`), one additive cases mapping property
+  then rulings I11 to I105 in further tracks and a last batch the orchestrator built (the severity
+  held-both reading, the selection performance and its churn cost, the source page's save window and
+  revisions, the Sources list's revisions, flaky tests fixed at their roots, a clock sweep of the
+  backend tests, the copied verifier problems, Console cases that waited for the wrong thing or
+  relied on their file's order, the documentation's read claims, the UDP self check, the realtime
+  cancellation and a session heap freeze for the backend suite, the KV store registries letting a
+  dropped store go, the health pages' state store and setup status sentences, the Sources list's
+  held rows, Make primary on a receiver, the state store pages' in-memory cases, the read-claim
+  guard's narrowed denials, the provider and router counts, the setup wizard's Make primary, held by
+  the wizard under I94, waited for by its Close and finish button under I97 and by the finish
+  error's Try again under I100, and waiting while the wizard changes step, completes setup or
+  closes under I102,
+  the deployment and environment guides' provider counts and the deployment guide's pointer to the
+  key guides, and G1 counted against Rules on the user's answer under I104, a rule set after the
+  second holdout was read, with Weighted score and AI picks joining the methods that can be chosen),
+  each checked by an adversarial verifier, with browser rechecks. One feature router
+  (57 in all), one usage surface (`runbook_selection`), one additive cases mapping property
   (`selection_facts`), no new KV namespace, index, table, CI lane or dependency; `decide()`,
   `engine/risk.py` and `engine/signatures.py` untouched (#3); every model call through the one
   gateway (#6). The round's limitations go in `docs/releases/known-limitations.md` under Version

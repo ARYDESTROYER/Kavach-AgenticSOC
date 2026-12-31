@@ -44,27 +44,27 @@ The suite spans these tiers. Each arrow crosses a trust boundary; the suite
 superuser/admin credential at runtime.
 
 ```
-┌──────────────┐   TLS reverse proxy   ┌──────────────┐                ┌──────────────────┐
-│  Analyst     │   (nginx serves the   │  Standalone  │   relative     │  tlsoc-backend   │
-│  browser     │ ──SPA + proxies /api─▶│  web UI      │ ──/api/* call─▶ │  (FastAPI +      │
-│(React/Tailwind)                      │  (nginx)     │   server-side   │   LangGraph)     │
-└──────────────┘                       └──────────────┘                 └───────┬──────────┘
-        ▲  booleans only,                                                       │
-        │  never secret values            TRUST BOUNDARY 2                      │
-   TRUST BOUNDARY 1                        (proxy: no secret in browser)        │
-   (untrusted client)                                                          ▼
-        ┌──────────────────────────── TRUST BOUNDARY 3 ───────────────────────────────┐
-        │  per-source read-only creds      state-backend creds      egress (HTTPS)      │
-        │           │                            │                        │             │
-        ▼           ▼                            ▼                        ▼             │
-  ┌──────────────────────────┐   ┌────────────────────────┐   ┌──────────────────────┐ │
-  │ LOG SOURCES (READ-ONLY)  │   │ OWN STATE              │   │ LLM (7 providers)     │ │
-  │  pull: ES/OpenSearch/    │   │  ES tlsoc-agent-* OR   │   │ Enrich: 19 providers  │ │
-  │   Wazuh; push: webhook/  │   │  Postgres+pgvector OR  │   │  (AbuseIPDB, VT, ...) │ │
-  │   HEC/syslog/queues/…    │   │  SQLite                │   │ Cache:  Redis         │ │
-  │  — UNTRUSTED DATA        │   │  — suite bookkeeping   │   └──────────────────────┘ │
-  └──────────────────────────┘   └────────────────────────┘                            │
-        └──────────────────────────────────────────────────────────────────────────────┘
+┌────────────────┐   TLS reverse proxy   ┌──────────────┐                ┌──────────────────┐
+│  Analyst       │   (nginx serves the   │  Standalone  │   relative     │  tlsoc-backend   │
+│  browser       │ ──SPA + proxies /api─▶│  web UI      │ ──/api/* call─▶│  (FastAPI +      │
+│(React/Tailwind)│                       │  (nginx)     │   server-side  │   LangGraph)     │
+└────────────────┘                       └──────────────┘                └───────┬──────────┘
+        ▲  booleans only,                                                        │
+        │  never secret values             TRUST BOUNDARY 2                      │
+   TRUST BOUNDARY 1                        (proxy: no secret in browser)         │
+   (untrusted client)                                                            ▼
+┌────────────────────────────────── TRUST BOUNDARY 3 ───────────────────────────────────┐
+│          per-source read-only creds      state-backend creds      egress (HTTPS)      │
+│                   │                            │                        │             │
+│                   ▼                            ▼                        ▼             │
+│ ┌──────────────────────────┐   ┌────────────────────────┐   ┌───────────────────────┐ │
+│ │ LOG SOURCES (READ-ONLY)  │   │ OWN STATE              │   │ LLM (7 providers)     │ │
+│ │  pull: Elasticsearch;    │   │  ES tlsoc-agent-* OR   │   │ Enrich: 38 providers  │ │
+│ │   push: webhook/HEC/     │   │  Postgres+pgvector OR  │   │  (AbuseIPDB, VT, ...) │ │
+│ │   syslog/queues/…        │   │  SQLite                │   │ Cache:  Redis         │ │
+│ │  UNTRUSTED DATA          │   │  suite bookkeeping     │   └───────────────────────┘ │
+│ └──────────────────────────┘   └────────────────────────┘                             │
+└───────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 | # | Boundary | Posture |
@@ -337,17 +337,18 @@ fenced (`prompts.render_cluster`). The standup writer gets a **pre-aggregated**
 JSON summary only — aggregate-then-summarise, never raw logs to a model
 (non-negotiable #7).
 
-**Enrichment egress.** When enabled, the suite sends **IPs/indicators** to one or
-more of **19 registered providers** across 17 files (`enrichment/providers/`,
-dispatched via `enrichment/dispatch.py` and the `tools/enrich.py` tool):
-AbuseIPDB, VirusTotal, GreyNoise, Shodan, Shodan InternetDB, Censys, BinaryEdge,
-IPinfo, OTX, Pulsedive, Spur, XForce, URLScan, HIBP, ProjectHoneypot, RDAP,
-URLhaus, ThreatFox, and MalwareBazaar. Every call is Redis-cached to protect
-free-tier limits and reduce egress (non-negotiable #8). Each provider is
-independently toggleable; several **keyless** ones (Shodan InternetDB, IPinfo,
-RDAP) default ON, the rest are opt-in per-key. The abuse.ch trio (URLhaus,
-ThreatFox, MalwareBazaar) defaults ON and runs once its free abuse.ch Auth-Key is
-set; until then it sends nothing. GeoIP already
+**Enrichment egress.** When enabled, the suite sends **IPs/indicators** to one
+or more of **38 registered providers** (`enrichment/providers/`, dispatched via
+`enrichment/dispatch.py` and the `tools/enrich.py` tool), among them AbuseIPDB,
+VirusTotal, GreyNoise, Shodan, Shodan InternetDB, Censys, BinaryEdge, IPinfo,
+OTX, Pulsedive, Spur, XForce, URLScan, HIBP, ProjectHoneypot, RDAP, URLhaus,
+ThreatFox, and MalwareBazaar. Every call is Redis-cached to protect free-tier
+limits and reduce egress (non-negotiable #8). Each provider is independently
+toggleable; six **keyless** ones (Shodan InternetDB, IPinfo, RDAP, CIRCL
+hashlookup, SANS ISC DShield and Onionoo) default ON, the other four keyless
+ones are off by default, and every other provider needs its own key. The
+abuse.ch trio (URLhaus, ThreatFox, MalwareBazaar) defaults ON and runs once its
+free abuse.ch Auth-Key is set; until then it sends nothing. GeoIP already
 present in the event is read as-is (no egress).
 
 **Running fully local.** The single LLM gateway is the abstraction seam: a

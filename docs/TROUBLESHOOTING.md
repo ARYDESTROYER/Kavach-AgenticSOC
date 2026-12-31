@@ -26,15 +26,20 @@ docker logs tlsoc-backend --tail=100
 docker logs tlsoc-webui --tail=50
 ```
 
-> **`store_type` is not the state backend — read it carefully.** It is always
-> `type(state.es).__name__` (`RealESClient` or `InMemoryESClient`), the class of
-> the **log-surface ES client**, built from whether an ES key is configured. It
-> **never** names `STATE_BACKEND` (`elasticsearch`/`postgres`/`sqlite`) or any SQL
-> store. With `STATE_BACKEND=postgres`/`sqlite` and **no ES/OpenSearch/Wazuh pull
-> source wired**, `store_type:InMemoryESClient` is **expected and benign** — not a
-> Postgres/SQLite outage; `es_connected` there reflects only whether that optional
-> pull source is reachable. Push-only deployments may have no ES at all. `store_type`
-> only signals a durability problem when `STATE_BACKEND=elasticsearch` (see §C).
+> **Reading `store_type` and `es_connected`.** Both describe the suite's own state store,
+> not a log source. `store_type` is `PostgresStateStore` with `STATE_BACKEND=postgres`,
+> `SQLiteStateStore` with `sqlite`, and with `elasticsearch` (the default when
+> `STATE_BACKEND` is not set) the Elasticsearch client's class: `RealESClient`, or
+> `InMemoryESClient` when no Elasticsearch key was configured or the client could not be
+> built, so data is not durable (see §C). `es_connected` is a compatibility alias for
+> `state_store_connected`: whether the selected state backend passed its write probe, so
+> `false` is never expected on a healthy stack, with or without a log source.
+> `GET /api/setup/status` has a field of the same name that pings the deployment's own
+> Elasticsearch connection, never a saved source. With no Elasticsearch key it answers
+> `true` from the in-memory stand-in, whose ping always succeeds, so it proves nothing on
+> its own: read `es_connection_role` and `es_required_for_state` on the same response for
+> what that connection is for, and use **Test connection** (§D) for a real check of a log
+> source.
 
 ---
 
@@ -59,9 +64,10 @@ host/port/db, the password is wrong, or Postgres isn't up yet.
 
 **How to confirm.** `docker exec tlsoc-postgres pg_isready` → `accepting
 connections`; backend logs `Built async SQL engine` + `SQL state schema ensured` +
-`OWN-state backend: SQL (postgres)`; `GET /api/health` returns
-`{"status":"ok",...}` (note: `store_type` there is the unrelated log-surface ES
-client — see the callout above; it does not confirm Postgres).
+`OWN-state backend: SQL (postgres)`; `GET /api/health` returns `"status":"ok"` with
+`"store_type":"PostgresStateStore"`: `store_type` names the state store, and `status` `ok`
+(with `state_store_connected` `true`) says PostgreSQL passed the write probe (see the note
+above).
 
 ### A2. pgvector extension missing
 
@@ -105,10 +111,12 @@ never guesses production credentials — it raises
 single-node demo but the file must be on a persistent volume to survive restarts.
 
 **How to confirm.** Backend logs show the state backend you intended (`OWN-state
-backend: SQL (postgres|sqlite)`, or the ES-backend bootstrap in §C) — **not**
-`GET /api/health`'s `store_type`, which never names `STATE_BACKEND` (see the
-callout at the top of this file); the data you expect is listed by
-`GET /api/cases`.
+backend: SQL (postgres|sqlite)`, or the ES-backend bootstrap in §C), and so does
+`GET /api/health`: `state_backend` is the `STATE_BACKEND` in force and `store_type` names
+its store, `PostgresStateStore` for `postgres` and `SQLiteStateStore` for `sqlite`. With
+`STATE_BACKEND` not set the backend is `elasticsearch`, and `store_type` reads
+`RealESClient`, or `InMemoryESClient` when no Elasticsearch key is set (see the note at the
+top of this file). The data you expect is listed by `GET /api/cases`.
 
 ---
 
@@ -215,8 +223,11 @@ flow and completes the requested navigation.
 **How to confirm.** `GET /api/health` → `es_connected:true`,
 `store_type:RealESClient`; `_cat/indices/tlsoc-agent-*` lists the five indices.
 
-> If `es_store_enabled` is on but ES is unreachable, the backend falls back to an
-> **in-memory** store so the spine still runs — data is not durable until fixed.
+> With no Elasticsearch key (or `es_store_enabled` off, or a client the backend cannot
+> build), the backend uses an **in-memory** store so the spine still runs: `store_type`
+> reads `InMemoryESClient`, `es_connected` reads `true`, and data is not durable until
+> fixed. A configured cluster that cannot be reached does not fall back: the backend keeps
+> `RealESClient` and `es_connected` reads `false`.
 
 ---
 
@@ -282,7 +293,9 @@ turned-off source is still read.
 **Likely cause and fix.**
 - **"This source cannot list its events."**: the connector does not advertise the `browse`
   capability, so the tab does not read it and offers nothing to try again, and no **Open in
-  Logs**. Push receivers and the Elasticsearch, OpenSearch and Wazuh connectors list events.
+  Logs**. Push receivers and the Elasticsearch connector list events. The OpenSearch and Wazuh
+  indexer connectors advertise `browse` too, but this backend cannot read them yet, so their
+  tab lists no events either.
 - **"Demo mode is on, and the Demo view reads only the Demo sources, so this source's
   events are not listed here."**: a real source read while Demo mode is on. Turn Demo mode
   off to see its events.
@@ -462,11 +475,13 @@ later activity).
 **Symptom.** Thin enrichment, weak RAG, or the deterministic standup fallback.
 
 **Likely cause (by design these degrade gracefully).**
-- **Enrichment** (19 registered providers behind the `EnrichmentProvider` SPI;
+- **Enrichment** (38 registered providers behind the `EnrichmentProvider` SPI;
   e.g. AbuseIPDB/VirusTotal are two of the keyed ones): without a given provider's
-  key, that provider's context is unavailable, but the keyless ones (Shodan
-  InternetDB, IPinfo Lite, RDAP) still run, and GeoIP already in the source is still
-  read. The abuse.ch trio (URLhaus, ThreatFox, MalwareBazaar) is on by default but
+  key, that provider's context is unavailable, but the six keyless ones on by default
+  (Shodan InternetDB, IPinfo Lite, RDAP, CIRCL hashlookup, SANS ISC DShield and
+  Onionoo) still run, and GeoIP already in the source is still read. The other four
+  keyless ones (Spamhaus, Team Cymru MHR, Robtex and crt.sh) are off until you turn them
+  on. The abuse.ch trio (URLhaus, ThreatFox, MalwareBazaar) is on by default but
   needs the free abuse.ch Auth-Key (`ABUSECH_AUTH_KEY`): without it the three show
   **Needs key** in **Settings → Integrations → Enrichment** and send nothing.
 - **abuse.ch lookups read `no_answer`** (the `query_status` in the details under the
@@ -482,7 +497,7 @@ later activity).
 
 **Fix.** Add the relevant provider keys you need (e.g. `ABUSEIPDB_API_KEY`,
 `VIRUSTOTAL_API_KEY`, `ABUSECH_AUTH_KEY`, `EMBEDDING_API_KEY` / `OPENAI_API_KEY`; see
-`docs/ENVIRONMENT.md` §2.7 for the full 19-provider list, and the Help Center's
+`docs/ENVIRONMENT.md` §2.7 for the full list of the 38 providers, and the Help Center's
 **Where to find other keys** for where to create each one), or accept
 degraded-but-working behaviour. A key saved in the Console lasts until the backend
 restarts; put it in `.env` as well (the `TLSOC_` name the guide gives). While a key

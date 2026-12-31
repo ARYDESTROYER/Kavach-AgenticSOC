@@ -34,6 +34,7 @@ vi.mock('@/soc/auth', () => {
   return { useAuth: auth, useOptionalAuth: auth };
 });
 
+import { layerReady } from '@/test/radix-layer';
 import { TooltipProvider } from '@/ui/tooltip';
 import { answerOrigin, clearAnswerOrigin } from '@/soc/answer-origin';
 import { getRuleSheetRequest, resetRuleSheetStoreForTests } from '@/soc/components/rule-sheet-store';
@@ -216,7 +217,9 @@ describe('the way back to the answer a drill left', () => {
     const user = userEvent.setup();
     show(rulesTable(), { answerLocation: { conversationId: 'c-2', messageId: 'm1' } });
     await user.click(screen.getByRole('button', { name: 'Open rule web_scan' }));
-    await screen.findByTestId('rule-open-logs');
+    // I57: the lazy rule sheet draws outside act when this case runs first; Escape waits until
+    // it is the top layer.
+    await layerReady(await screen.findByTestId('rule-open-logs'));
     expect(answerOrigin()).toBeNull();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(getRuleSheetRequest()).toBeNull());
@@ -367,6 +370,9 @@ describe('the severity breakdown', () => {
     expect(within(panel).getByRole('link', { name: 'Open High events in Logs' })).toBeInTheDocument();
     await user.click(within(list).getByRole('button', { name: 'Open rule Web scanner user agent detected' }));
     expect(getRuleSheetRequest()).toMatchObject({ rule: 'Web scanner user agent detected', origin: 'your answer' });
+    // I57: the rule sheet is a lazy component that draws outside act when this case runs first;
+    // Escape waits until it is the top layer.
+    await layerReady(await screen.findByRole('dialog'));
     await user.keyboard('{Escape}');
     await waitFor(() => expect(getRuleSheetRequest()).toBeNull());
     toggle.focus();

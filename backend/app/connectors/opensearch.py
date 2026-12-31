@@ -43,10 +43,11 @@ class OpenSearchConnector(ElasticConnector):
             source_type=cls.source_type,
             display_name="OpenSearch",
             category="siem",
+            # Ruling I77: the description says what ``read_support`` says.
             description=(
-                "Poll a read-only OpenSearch index pattern on a durable cursor "
-                "and run ad-hoc structured searches. The OpenSearch search API is "
-                "compatible with the Elasticsearch 7.10 query DSL this suite emits."
+                "The OpenSearch connector is registered and a source can be saved, but "
+                "this backend cannot read OpenSearch yet. Until it can, the source reads "
+                "no data; this backend reads Elasticsearch only."
             ),
             ingest_modes=[IngestMode.PULL],
             query_language="lucene",
@@ -120,7 +121,8 @@ class OpenSearchConnector(ElasticConnector):
                     required=True,
                     default="all-logs-*",
                     placeholder="all-logs-*",
-                    help="The OpenSearch index pattern the agent reads (read-only).",
+                    help=("The OpenSearch index pattern this source names. This backend "
+                          "cannot read OpenSearch yet."),
                     group="Field mapping",
                 ),
                 AuthField(
@@ -128,7 +130,7 @@ class OpenSearchConnector(ElasticConnector):
                     label="Timestamp field",
                     type="string",
                     default="@timestamp",
-                    help="Event time field. Drives the durable cursor and sorting.",
+                    help="Event time field, for the durable cursor and sorting.",
                     group="Field mapping",
                 ),
                 AuthField(

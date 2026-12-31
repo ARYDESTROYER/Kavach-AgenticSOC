@@ -3,6 +3,8 @@
  * key, the RBS-D24 guidance sentence word for word, and no sentence that says choosing a
  * runbook leaves the verdict alone. No dash, no retired word, sentence case.
  */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import * as caseLine from '../case-line';
@@ -31,7 +33,7 @@ function everySentence(): string[] {
 }
 
 describe('method words', () => {
-  it('names the four methods, Rules first, and holds three back in this release', () => {
+  it('names the four methods, Rules first, and holds Similar description back in this release', () => {
     expect(words.SELECTION_METHODS).toEqual(['rules', 'scored', 'similar', 'ai_shortlist']);
     expect(words.SELECTION_METHODS.map((m) => words.METHOD_LABEL[m])).toEqual([
       'Rules',
@@ -39,11 +41,41 @@ describe('method words', () => {
       'Similar description',
       'AI picks from a shortlist',
     ]);
-    expect(config.SELECTION_METHODS_AVAILABLE_FALLBACK).toEqual(['rules']);
+    expect(config.SELECTION_METHODS_AVAILABLE_FALLBACK).toEqual(['rules', 'scored', 'ai_shortlist']);
     // The editor's copy of the list (review RBS-X6) stays the same as the Settings one.
     expect(words.METHODS_OFFERED).toEqual(config.SELECTION_METHODS_AVAILABLE_FALLBACK);
     expect(words.asMethod('nonsense')).toBe('rules');
     expect(words.methodLabel('scored')).toBe('Weighted score');
+  });
+
+  // SIGNOFF I104: the Console's own list is the backend's, read from its source, so a release
+  // that changes one without the other fails here.
+  it('offers the methods the backend offers, in the same order (SIGNOFF I104)', () => {
+    const source = readFileSync(path.resolve(process.cwd(), '..', 'backend', 'app', 'config.py'), 'utf8');
+    const match = source.match(/^RUNBOOK_SELECTION_AVAILABLE_MODES: tuple\[str, \.\.\.\] = \(([^)]*)\)$/m);
+    expect(match, 'RUNBOOK_SELECTION_AVAILABLE_MODES in backend/app/config.py').not.toBeNull();
+    const backend = [...(match as RegExpMatchArray)[1].matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+    expect(backend).toEqual(['rules', 'scored', 'ai_shortlist']);
+    expect(config.SELECTION_METHODS_AVAILABLE_FALLBACK).toEqual(backend);
+    expect(words.METHODS_OFFERED).toEqual(backend);
+  });
+
+  // SIGNOFF I104: one reason per method a server may hold back, each true of that method.
+  it('gives each method its own reason for being held back, Similar description the margin', () => {
+    expect(words.UNAVAILABLE_LABEL).toBe('Not available in this release');
+    expect(words.unavailableReason('similar')).toBe(
+      'In testing before release it chose better than Rules, but not by the margin set before testing, so it is held back. Compare methods still shows what it would choose.',
+    );
+    for (const method of ['scored', 'ai_shortlist'] as const) {
+      expect(words.unavailableReason(method)).toBe(
+        'In testing before release it did not pass every quality check, so it is held back. Compare methods still shows what it would choose.',
+      );
+    }
+    expect(words.unavailableReason('rules')).toBeNull();
+    expect(Object.keys(words.UNAVAILABLE_REASON).sort()).toEqual(['ai_shortlist', 'scored', 'similar']);
+    // No reason says a method misled the investigator: since I104 G1 leaves out the pick Rules
+    // makes too, and Similar description is held back by its margin alone.
+    for (const reason of Object.values(words.UNAVAILABLE_REASON)) expect(reason).not.toMatch(/misled/);
   });
 
   it('pins the guidance sentence word for word (RBS-D24)', () => {
@@ -64,10 +96,10 @@ describe('method words', () => {
       'Applies to new investigations and new attachments. Runs already on a case keep the reason they were attached.',
     );
     // SIGNOFF I4: the trial-ending sentence follows only while another method can be chosen;
-    // with Rules alone (W19) the one line replaces it and the Demo notice.
+    // beside a server that offers Rules alone the one line replaces it and the Demo notice.
     expect(words.CONTROL_HELP_TRIALS).toBe('Saving a different method ends running runbook trials.');
     expect(words.ONLY_METHOD_LINE).toBe(
-      'Rules is the only method in this release, and Compare methods shows what the others would choose.',
+      'Rules is the only method that can be chosen, and Compare methods shows what the others would choose.',
     );
     expect(words.SHARED_LINE).toBe(
       'Every method chooses among Published runbooks only. A choice that is not confident is attached for people only and never guides the agent.',
