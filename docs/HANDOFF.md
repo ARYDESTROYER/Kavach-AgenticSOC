@@ -6,10 +6,10 @@
 > source of truth for *where we are*, *how to run it*, *what's done*, and *what's next*.
 > Everything in here is verified against the repo as of the date below — not from memory.
 
-- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-30
-- **Round 21 (newest, 2026-12-22 to 30; pull request 166 merged into `Testing`, the later commits
-  in pull request 167):** nine packages on `claude/round21` from `dfbcd6bf` (the 0.2.1 re-date on
-  `Testing`), with `origin/Testing` merged in at `c6293fdc` (the 0.2.1 records re-dated to
+- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-31
+- **Round 21 (newest, 2026-12-22 to 30; pull requests 166 and 167 merged into `Testing`, the
+  second as `dfedfa75` on 2026-12-31):** nine packages on `claude/round21` from `dfbcd6bf` (the
+  0.2.1 re-date on `Testing`), with `origin/Testing` merged in at `c6293fdc` (the 0.2.1 records re-dated to
   2026-12-23, PR #164) and again at `6d9b9f24`. It folds into the untagged **0.2.2** Testing
   candidate on documentation line 0.2. **Where we are:** every package, the integration review's fix
   tracks, the rulings up to I105 (I93 the last follow-up batch, I94 to I96 its rulings on what the
@@ -20,15 +20,16 @@
   I99, I101, I103, I105) are on the branch. Pull
   request 166 passed CI on its last head `79852774` (2026-12-26) and
   was merged into `Testing` on 2026-12-27 as the squash commit `e8adb96e`, whose push run passed the
-  `CI passed` aggregate. The commits since `79852774` are in pull request 167 into `Testing`, opened
-  on 2026-12-27 and pushed at `e0dcc478` (the I56 to I70 work and the sign-off of I71 to I78), then
+  `CI passed` aggregate. The commits since `79852774` went into pull request 167 into `Testing`,
+  opened on 2026-12-27 and pushed at `e0dcc478` (the I56 to I70 work and the sign-off of I71 to I78), then
   at `c38ef85e` (the I72 to I77 tracks, their merge and the I78 records) and then at `75c290fe` (the
   sign-off of I79 to I86, the I79 to I84 tracks, their merge and the I86 records) and, on
   2026-12-28, at `579267c3` (the sign-off of I87 to I103, the I89 to I91, I94, I95, I97, I98, I100
-  and I102 changes, and the I92, I96, I99, I101 and I103 records and their reviews), each of which
-  passed the `CI passed` aggregate; the commits after `579267c3` (the sign-off of I104 and I105, the
-  I104 change, the I105 public pages, What's new and records) reach it
-  when the branch is pushed. The gates on the merged head `028a6dd2` (INT.md section 21): backend
+  and I102 changes, and the I92, I96, I99, I101 and I103 records and their reviews) and, on
+  2026-12-30, at `e4bf6ba8`, with the commits after `579267c3` (the sign-off of I104 and I105, the
+  I104 change, the I105 public pages, What's new and records), each of which passed the `CI passed`
+  aggregate. The maintainer merged pull request 167 into `Testing` on 2026-12-31 as the squash
+  commit `dfedfa75`. The gates on the merged head `028a6dd2` (INT.md section 21): backend
   19,076
   passed, 42 skipped and 0 failed, the same once more in CI order with the session heap freeze of
   ruling I69; Console 13,073 passed and 1 skipped over 1,090 files, three strict runs with no
@@ -104,41 +105,56 @@ Center's Guided tours page or the palette for the tours; the selection gate runs
   `scripts/measure_runbook_selection.py` for the timings), and
   `python scripts/build_key_guides.py
 --check`
-keeps the guides current. **What is next:** whether
-  the 0.2.1 records are re-dated again (no `v0.2.1` tag has been pushed), the
-  commits since `579267c3` pushed to pull request 167 once authorised, and CI on them; the built-in
+keeps the guides current. **What is next:** the 0.2.1 re-date through `Testing` and its
+  date-only pull request into `main` (see the next bullet); the built-in
   `suricata` rule id and a further independent holdout stay on the roadmap (ROADMAP section M);
-  the What's new update id is `0.2.2.2026-12-r21` (I40). **0.2.1** is on `main` at `1212b34e` and
-  still awaits its maintainer's `v0.2.1` tag (see the next bullet). Read
+  the What's new update id is `0.2.2.2026-12-r21` (I40). **0.2.1** is on `main` at `1212b34e`,
+  which is never tagged; its records are re-dated to 2027-01-01, the day its maintainer's
+  `v0.2.1` tag is due (see the next bullet). Read
   `docs/research/2026-12-round21/README.md` (it indexes the notes, PLAN, SIGNOFF, the wave and INT
   records and every package folder), the Round 21 bullet in `AGENTS.md` and the `[Unreleased]`
   changelog.
-- **0.2.1 release preparation (2026-12-21, re-dated 2026-12-22 and 2026-12-23, after Round 20):** the user
+- **0.2.1 release preparation (2026-12-21, re-dated 2026-12-22, 2026-12-23 and 2027-01-01, after Round 20):** the user
   approved the 0.2.1 release. Round 20 merged into `Testing` as `6a2bd975` (PR #159,
   2026-12-17), whose push run passed every CI lane and the `CI passed` aggregate. The frozen
   release preparation, on branch `claude/release-0.2.1-prep` from that commit (REL SPEC section
   5.5, `docs/research/2026-12-round20/rel/SPEC.md`), moves the `[Unreleased]` notes under `##
-  [0.2.1] - 2026-12-23` and opens an empty `[Unreleased]`, marks the What's new notes released
-  on the **intended tag date 2026-12-23** (re-dated from 2026-12-21, then 2026-12-22, when the tag slipped,
+  [0.2.1] - 2027-01-01` and opens an empty `[Unreleased]`, marks the What's new notes released
+  on the **intended tag date 2027-01-01** (re-dated from 2026-12-21, then 2026-12-22 and 2026-12-23, when the tag slipped,
   REL-D25; the Round 20 update `0.2.1.2026-12-r20` takes that date; the three earlier updates
   keep 2026-12-03, 2026-12-09 and 2026-12-14), finalises [Agentic SOC 0.2.1](releases/0.2.1.md)
   with the evidence that exists and the pending list, and flips every release-status statement
   to 0.2.1 as the current release. If the tag slips past the intended date, a change through
   `Testing` re-dates the heading, the notes, the Round 20 update and the release page first
-  (REL-D25). That happened twice: after the browser matrix on a Stable-stamped build of the
+  (REL-D25). That happened three times: after the browser matrix on a Stable-stamped build of the
   prepared head, the preparation merged into `Testing` as `92ff4810` (PR #160) and was promoted
   to `main` as `1575c0d2` (PR #161) on 2026-12-21, but the tag was not pushed that day, so the
   records were re-dated to 2026-12-22 (`1575c0d2` is never tagged); the re-dated records merged as
   `dfbcd6bf` (PR #162) and were promoted as `4ef76639` (PR #163), whose `main` run and browser
   check passed, but no tag was pushed on 2026-12-22 either, so the records were re-dated to
   2026-12-23 (`4ef76639` is never tagged). That re-date merged into `Testing` as `1d5362b2` (PR
-  #164) and was promoted to `main` as `1212b34e` (PR #165) on 2026-12-23, whose tree equals
+  #164) and was promoted to `main` as `1212b34e` (PR #165) on 2026-12-23, whose tree equalled
   `Testing`'s; the `main` CI and Documentation runs passed, and the browser check of a
   Stable-stamped build of the new `main` commit `1212b34e` (`RECEIPT_STAGE=main`, What's new
-  reading "Released 23 Dec 2026") passed. The maintainer's annotated `v0.2.1` tag (M4) was due
-  on 2026-12-23 UTC; no `v0.2.1` tag exists yet, and the tag is the maintainer's step. The
-  tag itself, the runs and the published digests are
-  recorded after they happen (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the
+  reading "Released 23 Dec 2026") passed. No tag was pushed on 2026-12-23 either (`1212b34e` is
+  never tagged), and on 2026-12-31 the maintainer chose 2027-01-01 (UTC) as the tag day. By then
+  `Testing` held the 0.2.2 work (Round 21, merged as `e8adb96e`, PR #166), so a tree-replacement
+  promotion would have put 0.2.2 on `main`. The maintainer chose, on 2026-12-31, to re-date the
+  records on `Testing` first (REL-D25) and then open a pull request into `main` from `1212b34e`
+  that carries only the re-date, so 0.2.1 ships as accepted on 2026-12-23 apart from its dates;
+  `main`'s tree then no longer equals `Testing`'s, a one-off exception, made because `Testing`
+  holds the 0.2.2 work, to the promotion rule of
+  [Release channels](releases/channels.md#promotion-procedure). Next, in order: the re-date's
+  pull request into `Testing` (from `dfedfa75`, where pull request 167 merged the Round 21
+  follow-ups on 2026-12-31) and its push run, the date-only pull request into `main`, opened on
+  2027-01-01 UTC since a `main` backend test that reads the run date fails in the last days of
+  December, and its `main` push run, the browser check of a Stable-stamped build of the new
+  `main` commit (`RECEIPT_STAGE=main`, What's new reading "Released 1 Jan 2027"; REL SPEC
+  sections 5.6 step 6 and 5.9), the maintainer's annotated `v0.2.1` tag (M4) on 2027-01-01 UTC,
+  and the release and Documentation workflows. A tag not pushed on that UTC day means another
+  re-date through `Testing` first, and how it reaches `main` while `Testing` holds the 0.2.2
+  work is the maintainer's decision again. The tag itself, the runs and the published digests
+  are recorded after they happen (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the
   Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0) is still open for 0.2.0
   and 0.2.1, so v0.1.1 remains the last Stable release verified as installable.
 - **Round 20 (2026-12):** five packages on `claude/round20` (from `92ace0fe`, Round
@@ -396,7 +412,7 @@ keeps the guides current. **What is next:** whether
   co-author**, on `Testing` (`c5516e5`→`abd0385`).
   The current release is **`0.2.1`** (documentation line 0.2), the first patch of the 0.2
   line on top of 0.2.0, into which the never-tagged 0.1.13 candidate folded; its frozen
-  release preparation names the intended tag date 2026-12-23 (re-dated from 2026-12-21, then 2026-12-22, when
+  release preparation names the intended tag date 2027-01-01 (re-dated from 2026-12-21, then 2026-12-22 and 2026-12-23, when
   the tag slipped). It is a Stable
   release only when the exact accepted `main` commit has the immutable `v0.2.1` tag and
   matching artifacts, and installable only after its canonical acceptance (M5). `Testing` is the permanent integration and acceptance branch;

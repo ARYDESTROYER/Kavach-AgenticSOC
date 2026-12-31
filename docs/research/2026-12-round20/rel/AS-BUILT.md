@@ -721,3 +721,70 @@ the repository with the first promotion's.
   (What's new reading "Released 23 Dec 2026"). The generated What's new outputs and the knowledge
   corpus were regenerated, not edited.
 - **The browser walk.** `acceptance/release-walk.mjs` now expects "23 Dec 2026" by default.
+
+## Part 2b, third re-date (2027-01-01)
+
+The 2026-12-23 re-date merged into `Testing` as `1d5362b2` (PR #164) and was promoted to `main` as
+`1212b34e` (PR #165) on 2026-12-23 with the same tree; the `main` CI and Documentation runs passed,
+and the browser check of a Stable-stamped build of `1212b34e` with `RECEIPT_STAGE=main` passed (632
+loads, 0 unexplained errors, 44 of 44 checks, What's new reading "Released 23 Dec 2026") and was
+verified independently. No tag was pushed on 2026-12-23 either, so `1212b34e` is superseded and is
+never tagged. On 2026-12-31 the maintainer chose 2027-01-01 (UTC) as the tag day, and a third
+change through `Testing` (branch `claude/release-0.2.1-redate3`) re-dates the records to it. The
+branch was first made from `e8adb96e`; pull request 167, the Round 21 follow-ups, then merged into
+`Testing` as `dfedfa75` on 2026-12-31, so the branch was rebuilt on `dfedfa75` by cherry-picking
+its two commits, regenerating the What's new outputs and the knowledge corpus there and resolving
+one `docs/HANDOFF.md` conflict (Round 21's "What is next" sentence) by hand.
+
+- **The route to `main`.** By then `Testing` held Round 21, the 0.2.2 work (merged as `e8adb96e`,
+  PR #166), so a tree-replacement promotion would have put 0.2.2 on `main`. The maintainer chose,
+  on 2026-12-31, to re-date the records on `Testing` first, as REL-D25 asks, and then to open a
+  pull request into `main` from `1212b34e` that carries only the re-date, so 0.2.1 ships as
+  accepted on 2026-12-23 apart from its dates. `main`'s tree then no longer equals `Testing`'s.
+  That is a one-off exception, made because `Testing` holds the 0.2.2 work, to the promotion
+  procedure of `docs/releases/channels.md` (promote the accepted `Testing` tree, with no content
+  change), to REL-D13 (a promotion is a tree replacement), which SPEC sections 5.6 and 5.9
+  follow, and to SPEC section 5.8's "a promotion with content drift". The re-date itself still
+  goes through `Testing` first.
+- **Re-dated.** The `[0.2.1]` heading, the notes `date` and the Round 20 update's date read
+  2027-01-01; the three earlier updates keep their dates and no id changed, so the newest update
+  keeps the id `0.2.1.2026-12-r20`. The release page names 2027-01-01, says the three earlier dates
+  passed without a tag and that the maintainer chose to send the last re-date to `main` in the
+  date-only pull request, a one-off exception to the promotion rule; its tag checklist's
+  promotion step names that exception, and its evidence now reads as recorded before "the
+  re-dates above". `AGENTS.md`, `docs/HANDOFF.md` and `ROADMAP.md` name the new date, the three
+  superseded promotions, the route and the check of the new `main` commit (What's new reading
+  "Released 1 Jan 2027"), and say that the re-date's pull request into `Testing` starts from
+  `dfedfa75`. The generated What's new outputs and the knowledge corpus were regenerated, not
+  edited.
+- **Pull request 167 in the records.** Sentences that still had pull request 167 open or its last
+  commits waiting for a push now say the branch was pushed at `e4bf6ba8` on 2026-12-30, whose
+  aggregate passed, and that the maintainer merged it into `Testing` as `dfedfa75` on 2026-12-31:
+  in `AGENTS.md` (the Round 21 baseline and summary), `docs/HANDOFF.md` (the Round 21 bullet and
+  its date line), `docs/releases/0.2.2.md` (the Pending bullet, which first kept `dfedfa75`'s
+  `Testing` push run as pending and, since the gate review, says it passed the aggregate on
+  2026-12-31) and the ROADMAP section M line on that bullet's wording. The Round 21 research
+  records keep their wording of their time.
+- **The `[0.2.2]` placeholder.** Its heading first kept 2026-12-25, which put its date before
+  0.2.1's, the inversion that Round 21's REC-V9 had removed; since the gate review it reads
+  2027-01-01, no longer before 0.2.1's. No gate compares the dates of CHANGELOG headings or their
+  order; the 0.2.2 frozen preparation sets that heading's date.
+- **On `main`.** The pull request from `1212b34e` makes the same changes in meaning to the files
+  `main` holds: the `[0.2.1]` heading, the notes, the release page and the browser walk as on
+  `Testing`, the status blocks of `AGENTS.md`, `docs/HANDOFF.md` and `ROADMAP.md` in `main`'s own
+  wording of 2026-12-23, this section and the Journal entries. It carries no Round 21 or 0.2.2
+  record: `Testing`'s sentences on pull request 167 and on the `[0.2.2]` placeholder heading
+  concern text `main` does not hold. Its What's new outputs and knowledge corpus were regenerated
+  on `main`'s tree with its own generators, never copied from `Testing`.
+- **A test that reads the run date.** On `main`,
+  `backend/tests/test_round13_polish_fixb.py::test_demo_numbers_keep_each_cases_own_date` seeds
+  the Demo on the day it runs and wants its 365 days of history to cross a January 1, which they
+  do not when it runs in the last days of December (from about the 26th): with the seed clock
+  pinned it passes at 23:00 UTC on 2026-12-25, fails at 00:30 UTC on 2026-12-26 and at every time
+  measured from then to 23:59 UTC on 2026-12-31, on `1212b34e` as on the pull request into
+  `main`, and passes from 00:01 UTC on 2027-01-01. Round 21 pinned that test's clock on `Testing`
+  (`e8adb96e`); carrying that change would make the pull request into `main` more than a re-date,
+  so it carries none, and the pull request is opened on 2027-01-01 UTC, so that its first backend
+  run falls on a date the test passes, as do the `main` push run and the tag's runs that day. A
+  run before then fails that test, and a failed required lane is not re-run to get green.
+- **The browser walk.** `acceptance/release-walk.mjs` now expects "1 Jan 2027" by default.

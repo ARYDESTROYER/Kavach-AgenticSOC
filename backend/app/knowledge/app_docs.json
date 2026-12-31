@@ -12150,46 +12150,46 @@
    "page": "releases/whats-new.md",
    "anchor": "agentic-soc-021",
    "heading": "Agentic SOC 0.2.1",
-   "text": "Released 23 December 2026. A rebuilt chat page, event logs, a daily review and a Health page. Event logs beside alerts and a Logs explorer, investigations that can read your log sources, an opt-in daily event review, a rebuilt chat page and a Health page in Settings.\n\nRead the Agentic SOC 0.2.1 release record.\n\nWhat changed in this version, newest first.",
+   "text": "Released 1 January 2027. A rebuilt chat page, event logs, a daily review and a Health page. Event logs beside alerts and a Logs explorer, investigations that can read your log sources, an opt-in daily event review, a rebuilt chat page and a Health page in Settings.\n\nRead the Agentic SOC 0.2.1 release record.\n\nWhat changed in this version, newest first.",
    "console": []
   },
   {
-   "id": "releases/whats-new#23-december-2026:0",
+   "id": "releases/whats-new#1-january-2027:0",
    "page": "releases/whats-new.md",
-   "anchor": "23-december-2026",
-   "heading": "23 December 2026",
+   "anchor": "1-january-2027",
+   "heading": "1 January 2027",
    "text": "A rebuilt chat page, the investigator's reads, a daily review and a Health page.\n\n- **A calmer, sharper chat** (Improved, Chat). Chat has a new look: one centred column, a start screen that puts the message box first, answers that open with what the assistant did, and charts on the dashboards' panels. Read more.\n    - Everything you could do before is where you expect it.\n    - Answers open with one line saying what the assistant did and a larger first sentence; charts and tables sit on soft panels like your dashboards, and log tables tell alerts from event logs.\n    - A new chat puts the message box in the middle of the page, with the suggestions under it. When you send the first question, the box moves to the foot of the page.\n    - **Comfortable** width now keeps charts and tables at the column's width; before, it allowed about 1,000 px.\n\nAn answer on the rebuilt chat page.",
    "console": []
   },
   {
-   "id": "releases/whats-new#23-december-2026:1",
+   "id": "releases/whats-new#1-january-2027:1",
    "page": "releases/whats-new.md",
-   "anchor": "23-december-2026",
-   "heading": "23 December 2026",
+   "anchor": "1-january-2027",
+   "heading": "1 January 2027",
    "text": "- **See everything the investigator read** (New, Cases). The AI investigation tab lists each log read the investigator made, with the source, the query it ran, the window and the events it returned. Read more.\n    - Each row is one read on one source: what it did and the entity it searched, the kinds and the window it asked for, and the result with its counts by kind. A read the AI cited is marked **Cited**.\n    - **Query** shows the query a read ran, **View events** opens its events, and **Open in Logs** opens its source and window, or the source's alerts for a read filtered to alerts. A read of event logs offers its query instead.\n    - A finding names the events it cites on each source, and each opens in the event sheet.\n    - Every log read is written to the audit log before it is sent. In Demo mode investigations read every Demo source, so you can see how it works.\n\nEach log read the investigator made, with its query.",
    "console": []
   },
   {
-   "id": "releases/whats-new#23-december-2026:2",
+   "id": "releases/whats-new#1-january-2027:2",
    "page": "releases/whats-new.md",
-   "anchor": "23-december-2026",
-   "heading": "23 December 2026",
+   "anchor": "1-january-2027",
+   "heading": "1 January 2027",
    "text": "- **A daily event review at 06:00** (New, Detection). Every morning the review reads yesterday's event logs, not the alerts, and writes a report of leads found by code, each with its exact query. It is off until you turn it on. Read more.\n    - Turn it on from the Hunts page after a passing source test.\n    - Each lead can be promoted to a case for a person, investigated, or marked benign for a set time.\n    - The report lists the reads it made and why it found no leads, which never means no threat.\n    - Grade a lead **Useful**, **Benign** or **Not enough information**. Lead precision is measured from a random sample of graded leads, from 30 of them.\n\nA morning report and its first lead.\n\n- **A Health page in Settings** (New, Administration). Open Settings, Health to see whether this deployment is healthy and why: a verdict with its reasons, then the server, store, sources, AI, background work and audit trail. Read more.\n    - Short trends for the last hour and day.\n    - **Copy diagnostics** gives support a summary with no keys, addresses or names.\n\nSettings, Health: the verdict and its reasons come first.",
    "console": []
   },
   {
-   "id": "releases/whats-new#23-december-2026:3",
+   "id": "releases/whats-new#1-january-2027:3",
    "page": "releases/whats-new.md",
-   "anchor": "23-december-2026",
-   "heading": "23 December 2026",
+   "anchor": "1-january-2027",
+   "heading": "1 January 2027",
    "text": "- **Chat and investigations tell alerts from event logs** (Improved, Chat). Every row and count says whether it came from an alert, an event log or a feed with no declared role, and chat can filter by it. Read more.\n    - A count over more than one kind says **records**; it says alerts or events only when every record it counts is of that kind.\n    - An answer about alerts opens those alerts in Logs. An answer about event logs offers **Copy query** instead, because in Logs a link to event logs would also show records whose feed declares no role.\n    - On the Logs page **Columns** adds a **Kind** column, and the event sheet is titled by the kind, with one glyph for each kind across the Console.\n\nMatching records told apart by kind.\n\n- **Hunt from chat** (New, Chat). Chat can run code-built hunts: distinct values, sequences, first seen, rare values and samples, six library hunts, and the morning's review, saying whether it read alerts or events. Read more.\n    - A hunt answer opens with its outcome, marked as the assistant's reading: Validated, Invalidated, Inconclusive or Failed (no data). No candidates never means no threat.\n    - The **Hunt** category of the prompt library holds six hunt promptbooks.\n\nA library hunt run from chat.",
    "console": []
   },
   {
-   "id": "releases/whats-new#23-december-2026:4",
+   "id": "releases/whats-new#1-january-2027:4",
    "page": "releases/whats-new.md",
-   "anchor": "23-december-2026",
-   "heading": "23 December 2026",
+   "anchor": "1-january-2027",
+   "heading": "1 January 2027",
    "text": "- **Let investigations read your log sources** (New, Automation). Off by default. Turn it on in Settings after comparing it with your analysts' classifications; reads share a per-source limit that keeps chat ahead. Read more.\n    - **Settings**, **Advanced**, **Investigator log access** turns on reading all log sources. An investigation then reads every source you can browse from the case window, and widens a read only with a reason.\n    - **Compare with your analysts' classifications** runs a separate investigation beside the original access on a sample of new cases. It needs about 100 classified pairs and 14 days before it reads anything.",
    "console": []
   },
@@ -12804,7 +12804,7 @@
    "page": "releases/0.2.2.md",
    "anchor": "verification-evidence",
    "heading": "Verification evidence",
-   "text": "- **`decide()`, `engine/risk.py`, `engine/signatures.py` and `engine/case_manager.py`** are\n  unchanged from 0.2.1.\n- **Pending:** CI on pull request 166 into `Testing` passed (the `CI passed` aggregate) on its\n  last head `79852774` on 2026-12-26, and the pull request was merged into `Testing` as the squash\n  commit `e8adb96e` on 2026-12-27, whose `Testing` push run passed the aggregate too. The commits\n  after `79852774` ship in pull request 167 into `Testing`, opened on 2026-12-27, whose head was\n  first `e0dcc478` (the rulings I56 to I70 merges and records and the sign-off of I71 to I78) and\n  then, pushed the same day, `c38ef85e` (the rulings I72 to I77 merges and the I78 records); the\n  aggregate passed on each. The branch was pushed again the same day at `75c290fe` (the sign-off of\n  I79 to I86, the rulings I79 to I84 merges and the I86 records), whose aggregate passed too (23 of\n  its 25 check runs succeeded and the 2 Stable documentation runs were skipped), and on 2026-12-28\n  at `579267c3`, with the commits after `75c290fe`: `ea4618aa` to `8f1f994d` (the sign-off of I87\n  to I93, the setup wizard change of ruling I89, the deployment guide's enrichment bullet and the\n  guard limits of I90 and I91, a knowledge corpus regeneration and a Journal entry), `a16b7731` to\n  `9b77cfdd` (the I92 records), `bbcd40ed` to `4ba7db02` (the I93 records fixer's commits),",
+   "text": "- **`decide()`, `engine/risk.py`, `engine/signatures.py` and `engine/case_manager.py`** are\n  unchanged from 0.2.1.\n- **Pending:** CI on pull request 166 into `Testing` passed (the `CI passed` aggregate) on its\n  last head `79852774` on 2026-12-26, and the pull request was merged into `Testing` as the squash\n  commit `e8adb96e` on 2026-12-27, whose `Testing` push run passed the aggregate too. The commits\n  after `79852774` went into pull request 167 into `Testing`, opened on 2026-12-27, whose head was\n  first `e0dcc478` (the rulings I56 to I70 merges and records and the sign-off of I71 to I78) and\n  then, pushed the same day, `c38ef85e` (the rulings I72 to I77 merges and the I78 records); the\n  aggregate passed on each. The branch was pushed again the same day at `75c290fe` (the sign-off of\n  I79 to I86, the rulings I79 to I84 merges and the I86 records), whose aggregate passed too (23 of\n  its 25 check runs succeeded and the 2 Stable documentation runs were skipped), and on 2026-12-28\n  at `579267c3`, with the commits after `75c290fe`: `ea4618aa` to `8f1f994d` (the sign-off of I87\n  to I93, the setup wizard change of ruling I89, the deployment guide's enrichment bullet and the\n  guard limits of I90 and I91, a knowledge corpus regeneration and a Journal entry), `a16b7731` to\n  `9b77cfdd` (the I92 records), `bbcd40ed` to `4ba7db02` (the I93 records fixer's commits),",
    "console": []
   },
   {
@@ -12812,7 +12812,7 @@
    "page": "releases/0.2.2.md",
    "anchor": "verification-evidence",
    "heading": "Verification evidence",
-   "text": "`0dd52ea3` to `e9eb55aa` (the sign-off of I94 to I96, the setup wizard change of ruling I94, the\n  environment guide's row of I95 and a Journal entry), `0f93340e` to `71106441` (the I96 records),\n  `00f46feb` to `dd605cf0` (the I96 records review), `3f244ded` to `954feac6` (the sign-off of I97\n  to I99, the setup wizard change of ruling I97, the deployment guide's bullet of I98, a knowledge\n  corpus regeneration and a Journal entry), `b74e5d06` to `238bac11` (the I99 records), `99776c0d`\n  to `137649f6` (the I99 records review), `f15f4b2d` to `94d5ef27` (the sign-off of I100 and I101,\n  the setup wizard change of ruling I100, a knowledge corpus regeneration and a Journal entry),\n  `d2807975` to `fe686551` (the I101 records), `4310cd20` to `595cc73f` (the I101 records review),\n  `4a92d298` to `386ffa87` (the sign-off of I102 and I103, the setup wizard change of ruling I102\n  and a Journal entry), `606b54aa` to `a6b5f98a` (the I103 records) and `579267c3` (the I103\n  records review); its aggregate passed too, the same way. The commits after `579267c3` reach it\n  when the branch is pushed, so their CI is pending, and then that merge's `Testing` push run:\n  `6177a8c8` to `d4e2feda` (the sign-off of I104 and I105 and ruling I104's gate, settings and\n  Console change), `56645b7a` to `e14bbaf8` (the I105 public pages, What's new with its\n  screenshots, the knowledge corpus and the documentation fixer's two fixes) and the I105 records\n  after `e14bbaf8`. Then the release image builds (the container registries are blocked where these\n  figures were taken), the frozen release preparation, the promotion to `main`, the tag, exact-tag\n  CI and the signed-release run.",
+   "text": "`0dd52ea3` to `e9eb55aa` (the sign-off of I94 to I96, the setup wizard change of ruling I94, the\n  environment guide's row of I95 and a Journal entry), `0f93340e` to `71106441` (the I96 records),\n  `00f46feb` to `dd605cf0` (the I96 records review), `3f244ded` to `954feac6` (the sign-off of I97\n  to I99, the setup wizard change of ruling I97, the deployment guide's bullet of I98, a knowledge\n  corpus regeneration and a Journal entry), `b74e5d06` to `238bac11` (the I99 records), `99776c0d`\n  to `137649f6` (the I99 records review), `f15f4b2d` to `94d5ef27` (the sign-off of I100 and I101,\n  the setup wizard change of ruling I100, a knowledge corpus regeneration and a Journal entry),\n  `d2807975` to `fe686551` (the I101 records), `4310cd20` to `595cc73f` (the I101 records review),\n  `4a92d298` to `386ffa87` (the sign-off of I102 and I103, the setup wizard change of ruling I102\n  and a Journal entry), `606b54aa` to `a6b5f98a` (the I103 records) and `579267c3` (the I103\n  records review); its aggregate passed too, the same way. The branch was pushed again on\n  2026-12-30 at `e4bf6ba8`, with the commits after `579267c3`: `6177a8c8` to `d4e2feda` (the\n  sign-off of I104 and I105 and ruling I104's gate, settings and Console change), `56645b7a` to\n  `e14bbaf8` (the I105 public pages, What's new with its screenshots, the knowledge corpus and the\n  documentation fixer's two fixes) and the I105 records after `e14bbaf8`; its aggregate passed too,\n  and the maintainer merged pull request 167 into `Testing` on 2026-12-31 as the squash commit\n  `dfedfa75`, whose `Testing` push run passed the aggregate on 2026-12-31. Then the release image\n  builds (the container registries are blocked where these figures were taken), the frozen release\n  preparation, the promotion to `main`, the tag, exact-tag CI and the signed-release run.",
    "console": []
   },
   {

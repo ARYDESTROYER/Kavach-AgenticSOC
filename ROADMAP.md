@@ -38,21 +38,32 @@ log read and one read limit per source, alerts, event logs and undeclared record
 everywhere chat and the investigator look, threat hunting in chat and the daily event review
 at 06:00 (off by default) with the Hunts page, the rebuilt chat page and a Health page in
 Settings. See the `[0.2.1]` section of `CHANGELOG.md` and `Journal.md`. It is the first patch
-of the 0.2 line on top of 0.2.0. ◐ **Release preparation (2026-12-21, re-dated 2026-12-22 and 2026-12-23):**
+of the 0.2 line on top of 0.2.0. ◐ **Release preparation (2026-12-21, re-dated 2026-12-22, 2026-12-23 and 2027-01-01):**
 Round 20 merged into `Testing` as `6a2bd975` (PR #159) with every CI lane green; the frozen
 release preparation (REL SPEC section 5.5) dates the `[0.2.1]` heading, the What's new notes and
-the Round 20 update 2026-12-23, the **intended tag date** (re-dated from 2026-12-21, then 2026-12-22, when the tag
+the Round 20 update 2027-01-01, the **intended tag date** (re-dated from 2026-12-21, then 2026-12-22 and 2026-12-23, when the tag
 slipped, REL-D25), finalises `docs/releases/0.2.1.md` and flips the release-status statements.
 The preparation merged into `Testing` as `92ff4810` (PR #160) after the browser matrix on a
 Stable-stamped build of the prepared head; the first promotion, `1575c0d2` (PR #161,
 2026-12-21), passed its `main` run but the tag was not pushed that day, so the records were
 re-dated and `1575c0d2` is never tagged; the second promotion, `4ef76639` (PR #163,
 2026-12-22), also passed its `main` run and browser check without a tag that day, so the records
-were re-dated again to 2026-12-23 and `4ef76639` is never tagged. Still to come: the re-date's pull request into
-`Testing` and its push run, a fresh tree-replacement promotion to `main` and its `main` push
-run, the browser check of a Stable-stamped build of the new `main` commit (What's new reading
-"Released 23 Dec 2026"), the maintainer's annotated `v0.2.1` tag (M4) on 2026-12-23 UTC and the
-release and Documentation workflows; the tag and its runs are recorded after they happen.
+were re-dated again to 2026-12-23 and `4ef76639` is never tagged; the third promotion, `1212b34e`
+(PR #165, 2026-12-23, the tree of `1d5362b2`, PR #164), passed its `main` CI and Documentation runs and
+its browser check, again without a tag that day, so `1212b34e` is never tagged, and on 2026-12-31
+the maintainer chose 2027-01-01 (UTC) as the tag day. By then `Testing` held the 0.2.2 work
+(Round 21, merged as `e8adb96e`, PR #166), so a tree-replacement promotion would have put 0.2.2
+on `main`. The maintainer chose, on 2026-12-31, to re-date the records on `Testing` first and then
+open a pull request into `main` from `1212b34e` that carries only the re-date, so 0.2.1 ships as
+accepted on 2026-12-23 apart from its dates; `main`'s tree then no longer equals `Testing`'s, a
+one-off exception, made because `Testing` holds the 0.2.2 work, to the promotion rule of
+`docs/releases/channels.md`. Still to come: the re-date's pull request into `Testing` (from
+`dfedfa75`, where pull request 167 merged the Round 21 follow-ups on 2026-12-31) and its push
+run, the date-only pull request into `main`, opened on 2027-01-01 UTC since a `main` backend
+test that reads the run date fails in the last days of December, and its `main` push run, the
+browser check of a Stable-stamped build of the new `main` commit (What's new reading "Released
+1 Jan 2027"), the maintainer's annotated `v0.2.1` tag (M4) on 2027-01-01 UTC and the release and
+Documentation workflows; the tag and its runs are recorded after they happen.
 Canonical acceptance (M5: the v0.1.1 bootstrap, the Console update from a bootstrapped 0.2.0 and
 the rollback to 0.2.0) is open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release
 verified as installable.
@@ -1698,7 +1709,11 @@ Quality lanes and open test items:
   `a6b5f98a`) and their review (`579267c3`) among them, and that its aggregate passed, names by
   range the commits from `6177a8c8` to `e14bbaf8`, and calls the later ones "the I105 records after
   `e14bbaf8`", so the line stays open, in the same shape, for the commits of any review of those
-  records.
+  records. Since the 0.2.1 re-date of 2026-12-31, after pull request 167 merged into `Testing` as
+  `dfedfa75`, the bullet also says the branch was pushed again at `e4bf6ba8` on 2026-12-30, that
+  the pull request merged and that the merge's `Testing` push run passed; it still calls the
+  commits after `e14bbaf8` "the I105 records after `e14bbaf8`", the I105 records review
+  (`22c937a3` and `8c66ffce`) among them, so the line stays open in the same shape.
 - ☐ **The Round 3 enrichment row of `docs/ENVIRONMENT.md` section 2.3 and section 2.7's keyed list**
   (`INT.md` section 22.9; NP-DOCS-V10-2, nit, a ROADMAP line under SIGNOFF I93, since each
   provider's default is stated correctly by its own clause, the shape predates I95 and the same
