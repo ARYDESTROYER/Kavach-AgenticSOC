@@ -59,10 +59,11 @@ accepted on 2026-12-23 apart from its dates; `main`'s tree then no longer equals
 one-off exception, made because `Testing` holds the 0.2.2 work, to the promotion rule of
 `docs/releases/channels.md`. Still to come: the re-date's pull request into `Testing` (from
 `dfedfa75`, where pull request 167 merged the Round 21 follow-ups on 2026-12-31) and its push
-run, the date-only pull request into `main` and its `main` push run, the browser check of a
-Stable-stamped build of the new `main` commit (What's new reading "Released 1 Jan 2027"), the
-maintainer's annotated `v0.2.1` tag (M4) on 2027-01-01 UTC and the release and Documentation
-workflows; the tag and its runs are recorded after they happen.
+run, the date-only pull request into `main`, opened on 2027-01-01 UTC since a `main` backend
+test that reads the run date fails in the last days of December, and its `main` push run, the
+browser check of a Stable-stamped build of the new `main` commit (What's new reading "Released
+1 Jan 2027"), the maintainer's annotated `v0.2.1` tag (M4) on 2027-01-01 UTC and the release and
+Documentation workflows; the tag and its runs are recorded after they happen.
 Canonical acceptance (M5: the v0.1.1 bootstrap, the Console update from a bootstrapped 0.2.0 and
 the rollback to 0.2.0) is open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release
 verified as installable.

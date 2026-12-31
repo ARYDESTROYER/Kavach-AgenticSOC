@@ -1767,13 +1767,15 @@ that carries only the re-date, so 0.2.1 ships as accepted on 2026-12-23 apart fr
 holds the 0.2.2 work, to the promotion rule of `docs/releases/channels.md` (promote the accepted
 `Testing` tree with no content change). Next, in order: the re-date's pull request into `Testing`
 (from `dfedfa75`, where pull request 167 merged the Round 21 follow-ups on 2026-12-31) and its
-push run, the date-only pull request into `main` and its `main` push run, the browser
-check of a Stable-stamped build of the new `main` commit (`RECEIPT_STAGE=main`, What's new
-reading "Released 1 Jan 2027"; REL SPEC sections 5.6 step 6 and 5.9), the maintainer's annotated
-`v0.2.1` tag (M4) on 2027-01-01 UTC, and the release and Documentation workflows. A tag not
-pushed on that UTC day re-dates the records through `Testing` again first. The tag, its runs and
-the published digests are recorded after they happen, in a records change on `Testing`
-(REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the
+push run, the date-only pull request into `main`, opened on 2027-01-01 UTC since a `main`
+backend test that reads the run date fails in the last days of December, and its `main` push
+run, the browser check of a Stable-stamped build of the new `main` commit (`RECEIPT_STAGE=main`,
+What's new reading "Released 1 Jan 2027"; REL SPEC sections 5.6 step 6 and 5.9), the
+maintainer's annotated `v0.2.1` tag (M4) on 2027-01-01 UTC, and the release and Documentation
+workflows. A tag not pushed on that UTC day re-dates the records through `Testing` again first,
+and how that re-date reaches `main` while `Testing` holds the 0.2.2 work is the maintainer's
+decision again. The tag, its runs and the published digests are recorded after they happen, in
+a records change on `Testing` (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the
 Console update from a bootstrapped 0.2.0 with the supervisor's self-replacement, and the
 rollback to 0.2.0) is open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release
 verified as installable.
