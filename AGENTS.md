@@ -1755,7 +1755,7 @@ through `Testing` (REL-D25) and `1575c0d2` is never tagged; the re-dated records
 check passed, but no tag was pushed on 2026-12-22 either, so the records were re-dated to
 2026-12-23 and `4ef76639` is never tagged. The 2026-12-23 re-date merged into `Testing` as
 `1d5362b2` (PR #164) and was promoted to `main` as `1212b34e` (PR #165) on 2026-12-23, whose tree
-equals `Testing`'s; the `main` CI and Documentation runs passed, and the browser check of a
+equalled `Testing`'s; the `main` CI and Documentation runs passed, and the browser check of a
 Stable-stamped build of the new `main` commit `1212b34e` (`RECEIPT_STAGE=main`, What's new
 reading "Released 23 Dec 2026") passed. No tag was pushed on 2026-12-23 either, so `1212b34e`
 is never tagged, and on 2026-12-31 the maintainer chose 2027-01-01 (UTC) as the tag day. By then

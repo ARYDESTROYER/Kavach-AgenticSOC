@@ -133,7 +133,7 @@ keeps the guides current. **What is next:** the 0.2.1 re-date through `Testing` 
   `dfbcd6bf` (PR #162) and were promoted as `4ef76639` (PR #163), whose `main` run and browser
   check passed, but no tag was pushed on 2026-12-22 either, so the records were re-dated to
   2026-12-23 (`4ef76639` is never tagged). That re-date merged into `Testing` as `1d5362b2` (PR
-  #164) and was promoted to `main` as `1212b34e` (PR #165) on 2026-12-23, whose tree equals
+  #164) and was promoted to `main` as `1212b34e` (PR #165) on 2026-12-23, whose tree equalled
   `Testing`'s; the `main` CI and Documentation runs passed, and the browser check of a
   Stable-stamped build of the new `main` commit `1212b34e` (`RECEIPT_STAGE=main`, What's new
   reading "Released 23 Dec 2026") passed. No tag was pushed on 2026-12-23 either (`1212b34e` is
