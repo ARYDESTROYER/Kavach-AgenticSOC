@@ -765,9 +765,12 @@ head on 2026-12-31) re-dates the records to it; a pull request into `main` from 
 - **A test that reads the run date.** On `main`,
   `backend/tests/test_round13_polish_fixb.py::test_demo_numbers_keep_each_cases_own_date` seeds
   the Demo on the day it runs and wants its 365 days of history to cross a January 1, which they
-  do not when it runs on 31 December: it fails on 2026-12-31 UTC on `1212b34e` as on this pull
-  request, and with the seed clock pinned it passes at 00:30, 12:00 and 23:30 UTC on 2027-01-01.
-  Round 21 pinned that test's clock on `Testing`; the pull request into `main` carries no test
-  change, so whether a backend run on 2026-12-31 UTC is repeated on 2027-01-01 UTC or the test
-  change is carried over is the maintainer's choice.
+  do not when it runs in the last days of December (from about the 26th): with the seed clock
+  pinned it passes at 23:00 UTC on 2026-12-25, fails at 00:30 UTC on 2026-12-26 and at every time
+  measured from then to 23:59 UTC on 2026-12-31, on `1212b34e` as on the pull request into
+  `main`, and passes from 00:01 UTC on 2027-01-01. Round 21 pinned that test's clock on `Testing`
+  (`e8adb96e`); carrying that change would make the pull request into `main` more than a re-date,
+  so it carries none, and the pull request is opened on 2027-01-01 UTC, so that its first backend
+  run falls on a date the test passes, as do the `main` push run and the tag's runs that day. A
+  run before then fails that test, and a failed required lane is not re-run to get green.
 - **The browser walk.** `acceptance/release-walk.mjs` now expects "1 Jan 2027" by default.
