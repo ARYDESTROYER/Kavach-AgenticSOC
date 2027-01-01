@@ -102,6 +102,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   summaryMock.mockReset();
   logsMock.mockReset();
   navigate.mockReset();
@@ -892,6 +893,10 @@ describe('the rule sheet', () => {
   });
 
   it('shows the newest alerts to the person only, newest first, never sent to a model', async () => {
+    // A day of this year reads without its year: the clock is the fixture's, just after its
+    // newest alert (only `Date`; the sheet's waits keep real timers).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-25T06:20:00Z'));
     const { dialog } = await openSheet();
     const section = within(dialog).getByRole('region', { name: 'Latest alerts' });
     const table = await within(section).findByRole('table', { name: 'Latest alerts' });
@@ -1212,6 +1217,10 @@ describe('the rule sheet', () => {
   });
 
   it('shows a case window of minutes in one format, with its times, in the picker and the Alerts tile', async () => {
+    // The case's window is this year's, so the picker's label carries no year and the server's
+    // "29 Oct 2026" form is the only one that would: the clock is pinned just after the window.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-29T12:20:00Z'));
     const window = { from: '2026-10-29T12:14:13.079000+00:00', to: '2026-10-29T12:17:14.079000+00:00' };
     const { dialog } = await openSheet(
       summaryFixture({ window: { label: '29 Oct 2026 12:14 to 29 Oct 2026 12:17', ...window } }),

@@ -72,7 +72,7 @@ import { CONFLICT_NOTE, DRAFT_READY_NOTE } from '../context';
 import { focusHeading } from '../NextStepCard';
 import { DRAFT_SHOW_ALL, DRAFT_SHOW_LESS } from '../StepParts';
 import { mergeRun, type CaseRunbooksState } from '../useCaseRunbooks';
-import { LOOKUP_RESULT, completedRun, makeData, makeRun, state } from './fixtures';
+import { LOOKUP_RESULT, NOW, completedRun, makeData, makeRun, state } from './fixtures';
 
 const CASE = { case_id: 'case-1', case_number: 'CASE-000214', title: 'Password spray', rule_ids: ['auth-failures'] } as unknown as Case;
 const USERS = [
@@ -162,6 +162,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -217,6 +218,9 @@ describe('RunbookPanel states', () => {
 
 describe('RunbookPanel run view', () => {
   it('shows the strip, the progress line, the Next step card first, the phases and the boundary note', () => {
+    // The run attached at 12:52 on the fixtures' day: the clock is their NOW (only `Date`).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
     const { container } = render(<Harness initial={makeData()} />);
     expect(screen.getByText('Brute force and password spray')).toBeInTheDocument();
     expect(screen.getByText(/Matched automatically · 12:52 UTC|Matched automatically · Oct 28, 12:52 UTC/)).toBeInTheDocument();
