@@ -34,12 +34,15 @@
   then `Testing` held the 0.2.2 work (Round 21, merged as `e8adb96e`, PR #166), so a
   tree-replacement promotion would have put 0.2.2 on `main`. The maintainer chose, on
   2026-12-31, to re-date the records on `Testing` first (REL-D25) and then open a pull request
-  into `main` from `1212b34e` that carries only the re-date, so 0.2.1 ships as accepted on
-  2026-12-23 apart from its dates; `main`'s tree then no longer equals `Testing`'s, a one-off
-  exception, made because `Testing` holds the 0.2.2 work, to the promotion rule of
-  [Release channels](releases/channels.md#promotion-procedure). Next, in order: the re-date's
-  pull request into `Testing` (from `dfedfa75`, `Testing`'s head on 2026-12-31) and its push
-  run, the date-only pull request into `main` (from `1212b34e`), opened on 2027-01-01 UTC since
+  into `main` from `1212b34e` that carries only the re-date, its records and, since 2027-01-01,
+  the calendar test fix (six Console tests that assumed the run year was 2026 and two backend
+  tests that assumed a run date before 2026-12-28, whose clocks `Testing` had pinned in Round 21;
+  test files only), so 0.2.1 ships as accepted on 2026-12-23 apart from its dates; `main`'s tree
+  then no longer equals `Testing`'s, a one-off exception, made because `Testing` holds the 0.2.2
+  work, to the promotion rule of [Release channels](releases/channels.md#promotion-procedure).
+  Next, in order: the re-date's pull request into `Testing` (from `dfedfa75`, `Testing`'s head
+  on 2026-12-31) and its push run, the pull request into `main` from `1212b34e` (pull request
+  169: the re-date, its records and the calendar test fix), opened on 2027-01-01 UTC since
   a `main` backend test that reads the run date fails in the last days of December, and its
   `main` push run, the browser check of a Stable-stamped build of the new `main` commit
   (`RECEIPT_STAGE=main`, What's new reading "Released 1 Jan 2027"; REL SPEC sections 5.6 step 6

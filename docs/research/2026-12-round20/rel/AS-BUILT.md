@@ -774,3 +774,29 @@ head on 2026-12-31) re-dates the records to it; a pull request into `main` from 
   run falls on a date the test passes, as do the `main` push run and the tag's runs that day. A
   run before then fails that test, and a failed required lane is not re-run to get green.
 - **The browser walk.** `acceptance/release-walk.mjs` now expects "1 Jan 2027" by default.
+- **The first CI run on 2027-01-01.** Pull request 169, the pull request into `main` from `1212b34e`
+  (head `2020e9cd`), had its first CI run on 2027-01-01 from 00:07Z, and its Web UI tests lane
+  failed six Console tests in five files that had passed on 2026-12-31: they assumed the run year
+  was 2026. The Console prints a date's year only when it is not the current year, so their 2026
+  fixtures now print with one: in `RuleSheet.test.tsx` the newest alert's row ("25 Oct 06:12") and
+  the case window of minutes, whose label now holds "29 Oct 2026"; in
+  `TimeRangePicker.round19.test.tsx` the phone label of a window since 12 Dec, which is dropped when
+  it equals the full label; in `AuditPage.test.tsx` the record announcement ("25 Oct 14:58"); in
+  `team-range.round19.test.tsx` the "23 Nov" day cell; and in `RunbookPanel.test.tsx` the "Matched
+  automatically" line. They fail on `Testing` (`afcf7289`) and on `main` (`1212b34e`) alike. The
+  fix, made on `Testing` first, touches those tests only: each pins `Date` alone
+  (`vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime`, real timers restored after each
+  test) to an instant of its fixtures' own days, so each asserts what it asserted on 2026-12-31 on
+  any run date; the same hunks apply to `main`'s copies, three of which differ from `Testing`'s
+  elsewhere. The whole Console suite of each tree, run unshifted and with its clock shifted to
+  2027-06-15, to 23:30 UTC on 2027-12-31 and to 2028-02-29, found no other test that reads the run
+  date. Its backend lane failed two tests in `backend/tests/test_hunt_leads.py`
+  (`test_suppressions_bound_expire_and_mark_the_lead` and
+  `test_promote_makes_a_held_case_and_refuses_a_second`): `GET /api/hunts/leads` lists the last 14
+  review dates up to the run date by default, and the run in these tests reviews the fixed corpus
+  date 2026-12-14, so from 2026-12-28 UTC the default list misses its leads. Round 21 had pinned
+  the clocks those routes read on `Testing` (ruling I46, in `e8adb96e`), and the same test-only
+  change is carried into pull request 169; the Round 13 Demo numbering test above still carries no
+  pin on `main`, since it passes from 2027-01-01. Pull request 169 therefore carries the re-date,
+  its records and these test fixes: a second part of the same one-off exception, with no product
+  code.
