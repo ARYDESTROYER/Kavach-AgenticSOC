@@ -1567,13 +1567,13 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
 
 ## 10. Current status & roadmap
 
-**The 0.2.1 release preparation is the newest work** (2026-12-21, re-dated 2026-12-22 and 2026-12-23): the
+**The 0.2.1 release preparation is the newest work** (2026-12-21, re-dated 2026-12-22, 2026-12-23 and 2027-01-01): the
 user approved the 0.2.1 release. Round 20 merged into `Testing` as `6a2bd975` (PR #159,
 2026-12-17), and that push run passed every CI lane and the `CI passed` aggregate. The frozen
 release preparation (REL SPEC section 5.5, `docs/research/2026-12-round20/rel/SPEC.md`), on
 branch `claude/release-0.2.1-prep` from that commit, moves the `[Unreleased]` notes under
-`## [0.2.1] - 2026-12-23` and opens an empty `[Unreleased]`; marks the What's new notes
-released on the **intended tag date 2026-12-23** (re-dated from 2026-12-21, then 2026-12-22, when the tag slipped,
+`## [0.2.1] - 2027-01-01` and opens an empty `[Unreleased]`; marks the What's new notes
+released on the **intended tag date 2027-01-01** (re-dated from 2026-12-21, then 2026-12-22 and 2026-12-23, when the tag slipped,
 REL-D25; the Round 20 update `0.2.1.2026-12-r20` takes that date, the three earlier updates keep
 2026-12-03, 2026-12-09 and 2026-12-14, and no update id changes); finalises
 `docs/releases/0.2.1.md` (the evidence that exists, the pending list and the maintainer actions
@@ -1586,14 +1586,36 @@ into `Testing` as `92ff4810` (PR #160) and was promoted to `main` as `1575c0d2` 
 through `Testing` (REL-D25) and `1575c0d2` is never tagged; the re-dated records merged as
 `dfbcd6bf` (PR #162) and were promoted as `4ef76639` (PR #163), whose `main` run and browser
 check passed, but no tag was pushed on 2026-12-22 either, so the records were re-dated to
-2026-12-23 and `4ef76639` is never tagged. Next, in order: the re-date's pull
-request into `Testing` and its push run, a fresh tree-replacement promotion to `main` and its
-`main` push run, the browser check of a Stable-stamped build of the new `main` commit
-(`RECEIPT_STAGE=main`, What's new reading "Released 23 Dec 2026"; REL SPEC sections 5.6 step 6
-and 5.9), the maintainer's annotated `v0.2.1` tag (M4) on 2026-12-23 UTC, and the release and
-Documentation workflows. A tag not pushed on that UTC day re-dates the records through `Testing`
-again first. The tag, its runs and the published digests are recorded after they happen, in a
-records change on `Testing` (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the
+2026-12-23 and `4ef76639` is never tagged. The 2026-12-23 re-date merged into `Testing` as
+`1d5362b2` (PR #164) and was promoted to `main` as `1212b34e` (PR #165) on 2026-12-23, whose tree
+equalled `Testing`'s; the `main` CI and Documentation runs passed, and the browser check of a
+Stable-stamped build of the new `main` commit `1212b34e` (`RECEIPT_STAGE=main`, What's new
+reading "Released 23 Dec 2026") passed. No tag was pushed on 2026-12-23 either, so `1212b34e`
+is never tagged, and on 2026-12-31 the maintainer chose 2027-01-01 (UTC) as the tag day. By then
+`Testing` held the 0.2.2 work (Round 21, merged as `e8adb96e`, PR #166), so a tree-replacement
+promotion would have put 0.2.2 on `main`. The maintainer chose, on 2026-12-31, to re-date the
+records on `Testing` first (REL-D25) and then open a pull request into `main` from `1212b34e`
+that carries only the re-date, its records and, since 2027-01-01, the calendar test fix (six
+Console tests that assumed the run year was 2026 and two backend tests that assumed a run date
+before 2026-12-28, whose clocks `Testing` had pinned in Round 21; test files only), so 0.2.1
+ships as accepted on 2026-12-23 apart from its dates.
+`main`'s tree then no longer equals `Testing`'s: a one-off exception, made because `Testing`
+holds the 0.2.2 work, to the promotion rule of `docs/releases/channels.md` (promote the accepted
+`Testing` tree with no content change). The re-date's pull request into `Testing` (pull request
+168, from `dfedfa75`, `Testing`'s head on 2026-12-31) merged as `afcf7289` on 2026-12-31, and its
+push run passed. The pull request into `main` from `1212b34e` (pull request 169) was opened on
+2027-01-01 UTC, since a `main` backend test that reads the run date fails in the last days of
+December, and its first CI run failed the calendar tests above. Next, in order: the calendar test
+fix's pull request into `Testing` and its push run, the fix's CI run on pull request 169 and, once
+it merges, the `main` push run, the browser check of a Stable-stamped build of the new `main`
+commit (`RECEIPT_STAGE=main`, What's new reading "Released 1 Jan 2027"; REL SPEC sections 5.6
+step 6 and 5.9), the maintainer's annotated `v0.2.1` tag (M4) on 2027-01-01 UTC, and the release
+and Documentation workflows. A tag not
+pushed on that UTC day re-dates the records through `Testing` again first, and how that re-date
+reaches `main` while `Testing` holds the 0.2.2 work is the maintainer's decision again. The tag,
+its runs and the published digests are recorded after they happen, in a records change on
+`Testing` (REL-D26). Canonical
+acceptance (M5: the v0.1.1 bootstrap, the
 Console update from a bootstrapped 0.2.0 with the supervisor's self-replacement, and the
 rollback to 0.2.0) is open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release
 verified as installable.
@@ -1742,8 +1764,8 @@ protection, required-check, and `github-pages` environment policy remain adminis
 controls and must be verified independently of source changes; SPEC §4.11 lists the
 maintainer actions M1 to M7 the 0.2.0 release depends on (among them the default branch back
 to `main`, done, and a required dress rehearsal in a disposable repository). Version 0.2.1 is the
-current release, in its frozen release preparation with the intended tag date 2026-12-23
-(re-dated from 2026-12-21, then 2026-12-22, when the tag slipped) and canonical acceptance (M5) open; it changes
+current release, in its frozen release preparation with the intended tag date 2027-01-01
+(re-dated from 2026-12-21, then 2026-12-22 and 2026-12-23, when the tag slipped) and canonical acceptance (M5) open; it changes
 no state schema, updater protocol, signed-plan schema, process privilege or frozen-base bytes,
 keeps the `ARYDESTROYER/Kavach-AgenticSOC` update repository, and adds three key-value
 namespaces: `runbook_trials` (Round 17), which a cases reset clears, `source_tests` (Round 19),

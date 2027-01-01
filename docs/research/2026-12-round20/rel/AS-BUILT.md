@@ -721,3 +721,97 @@ the repository with the first promotion's.
   (What's new reading "Released 23 Dec 2026"). The generated What's new outputs and the knowledge
   corpus were regenerated, not edited.
 - **The browser walk.** `acceptance/release-walk.mjs` now expects "23 Dec 2026" by default.
+
+## Part 2b, third re-date (2027-01-01)
+
+The 2026-12-23 re-date merged into `Testing` as `1d5362b2` (PR #164) and was promoted to `main` as
+`1212b34e` (PR #165) on 2026-12-23 with the same tree; the `main` CI and Documentation runs passed,
+and the browser check of a Stable-stamped build of `1212b34e` with `RECEIPT_STAGE=main` passed (632
+loads, 0 unexplained errors, 44 of 44 checks, What's new reading "Released 23 Dec 2026") and was
+verified independently. No tag was pushed on 2026-12-23 either, so `1212b34e` is superseded and is
+never tagged. On 2026-12-31 the maintainer chose 2027-01-01 (UTC) as the tag day, and a third
+change through `Testing` (branch `claude/release-0.2.1-redate3`, built on `dfedfa75`, `Testing`'s
+head on 2026-12-31) re-dates the records to it; a pull request into `main` from `1212b34e` (branch
+`claude/promote-0.2.1-2027-01-01`) then carries the same re-date.
+
+- **The route to `main`.** By then `Testing` held Round 21, the 0.2.2 work (merged as `e8adb96e`,
+  PR #166), so a tree-replacement promotion would have put 0.2.2 on `main`. The maintainer chose,
+  on 2026-12-31, to re-date the records on `Testing` first, as REL-D25 asks, and then to open a
+  pull request into `main` from `1212b34e` that carries only the re-date, so 0.2.1 ships as
+  accepted on 2026-12-23 apart from its dates. `main`'s tree then no longer equals `Testing`'s.
+  That is a one-off exception, made because `Testing` holds the 0.2.2 work, to the promotion
+  procedure of `docs/releases/channels.md` (promote the accepted `Testing` tree, with no content
+  change), to REL-D13 (a promotion is a tree replacement), which SPEC sections 5.6 and 5.9
+  follow, and to SPEC section 5.8's "a promotion with content drift". The re-date itself still
+  goes through `Testing` first.
+- **Re-dated.** The `[0.2.1]` heading, the notes `date` and the Round 20 update's date read
+  2027-01-01; the three earlier updates keep their dates and no id changed, so the newest update
+  keeps the id `0.2.1.2026-12-r20`. The release page names 2027-01-01, says the three earlier dates
+  passed without a tag and that the maintainer chose to send the last re-date to `main` in the
+  date-only pull request, a one-off exception to the promotion rule; its tag checklist's
+  promotion step names that exception, and its evidence now reads as recorded before "the
+  re-dates above". `AGENTS.md`, `docs/HANDOFF.md` and `ROADMAP.md` name the new date, the three
+  superseded promotions, the route and the check of the new `main` commit (What's new reading
+  "Released 1 Jan 2027"), and say that the re-date's pull request into `Testing` starts from
+  `dfedfa75`. The generated What's new outputs and the knowledge corpus were regenerated, not
+  edited.
+- **On `main`.** The pull request from `1212b34e` makes the same changes in meaning to the files
+  `main` holds: the `[0.2.1]` heading, the notes, the release page and the browser walk as on
+  `Testing`, the status blocks of `AGENTS.md`, `docs/HANDOFF.md` and `ROADMAP.md` in `main`'s own
+  wording of 2026-12-23, this section and the Journal entries. It carries no Round 21 or 0.2.2
+  record: `Testing`'s sentences on pull request 167 and on the `[0.2.2]` placeholder heading
+  concern text `main` does not hold. Its What's new outputs and knowledge corpus were regenerated
+  on `main`'s tree with its own generators, never copied from `Testing`.
+- **A test that reads the run date.** On `main`,
+  `backend/tests/test_round13_polish_fixb.py::test_demo_numbers_keep_each_cases_own_date` seeds
+  the Demo on the day it runs and wants its 365 days of history to cross a January 1, which they
+  do not when it runs in the last days of December (from about the 26th): with the seed clock
+  pinned it passes at 23:00 UTC on 2026-12-25, fails at 00:30 UTC on 2026-12-26 and at every time
+  measured from then to 23:59 UTC on 2026-12-31, on `1212b34e` as on the pull request into
+  `main`, and passes from 00:01 UTC on 2027-01-01. Round 21 pinned that test's clock on `Testing`
+  (`e8adb96e`); carrying that change would make the pull request into `main` more than a re-date,
+  so it carries none, and the pull request is opened on 2027-01-01 UTC, so that its first backend
+  run falls on a date the test passes, as do the `main` push run and the tag's runs that day. A
+  run before then fails that test, and a failed required lane is not re-run to get green.
+- **The browser walk.** `acceptance/release-walk.mjs` now expects "1 Jan 2027" by default.
+- **The first CI run on 2027-01-01.** Pull request 169, the pull request into `main` from `1212b34e`
+  (head `2020e9cd`), had its first CI run on 2027-01-01 from 00:07Z. Two lanes failed, and the
+  `CI passed` aggregate with them. Its Web UI tests lane failed six Console tests in five files that
+  had passed on 2026-12-31: they assumed the run year was 2026. The Console prints a date's year
+  only when it is not the current year, so their 2026 fixtures now print with one: in
+  `RuleSheet.test.tsx` the newest alert's row ("25 Oct 06:12") and the case window of minutes, whose
+  label now holds "29 Oct 2026"; in `TimeRangePicker.round19.test.tsx` the phone label of a window
+  since 12 Dec, which is dropped when it equals the full label; in `AuditPage.test.tsx` the record
+  announcement ("25 Oct 14:58"); in `team-range.round19.test.tsx` the "23 Nov" day cell; and in
+  `RunbookPanel.test.tsx` the "Matched automatically" line. They fail on `Testing` (`afcf7289`) and
+  on `main` (`1212b34e`) alike. The fix, made on `Testing` first, touches those tests only: each
+  pins `Date` alone (`vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime`, real timers
+  restored after each test) to an instant of its fixtures' own days, so each expects the text it
+  expected on 2026-12-31, in its fixtures' year, on any run date. In five the checked text reads as
+  it did on 2026-12-31. The runbook strip, pinned to its fixtures' own time on the day its run
+  attached, shows the same-day form that its unchanged pattern allows
+  ("Matched automatically · 12:52 UTC", where the run of 2026-12-31 showed
+  "Matched automatically · Oct 28, 12:52 UTC"), and `model.test.ts` covers the line's other forms.
+  The Team activity test builds its page's update time again after the pin, so the page is not
+  stamped weeks after its own clock. The whole Console suite of each tree, run unshifted and with
+  its clock shifted to 2027-06-15, to 23:30 UTC on 2027-12-31 and to 2028-02-29, found no other test
+  that reads the run date. The same run's backend lane failed two tests in
+  `backend/tests/test_hunt_leads.py` (`test_suppressions_bound_expire_and_mark_the_lead` and
+  `test_promote_makes_a_held_case_and_refuses_a_second`): `GET /api/hunts/leads` lists the last 14
+  review dates up to the run date by default, and the run in these tests reviews the fixed corpus
+  date 2026-12-14, so from 2026-12-28 UTC the default list misses its leads. Round 21 had pinned the
+  clocks those routes read on `Testing` (ruling I46, in `e8adb96e`), where both pass. The Round 13
+  Demo numbering test of the bullet above passed in that run, as that bullet expected. The same
+  test-only changes are carried into pull request 169: the six Console pins, whose hunks apply to
+  `main`'s copies (three of which differ from `Testing`'s elsewhere), and `Testing`'s hunt leads pin
+  unchanged. The bullet above left the Round 13 pin out to keep the pull request a re-date; the pull
+  request now carries test fixes, but only for tests that fail, so that test, which passes from
+  2027-01-01, still has no pin on `main`, and neither have the other tests that ruling I46 pinned on
+  `Testing`, which fail on `main` later on the wall clock: one case of
+  `test_runbook_trial_shadow.py` from 2027-01-30, five of `test_investigator_mode_trial.py` from
+  2027-03-16, one each of `test_hunt_demo.py` and `test_hunt_finalize_resume.py` from 2027-04-01 and
+  one of `test_runbook_stores.py` from 2027-10-01 (UTC; on `main` each passes on the day before its
+  date and fails on the day after). A run of pull request 169, of its `main` push or of the tag on
+  or after one of those dates fails that lane. Pull request 169 therefore carries the re-date, its
+  records and these test fixes: a second part of the same one-off exception, with no product code,
+  and the release page's introduction and the promotion step of its tag checklist say so.

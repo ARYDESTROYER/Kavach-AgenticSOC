@@ -139,6 +139,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   window.location.hash = '';
   window.matchMedia = realMatchMedia;
@@ -586,6 +587,10 @@ describe('Audit log: the grid and the inspector', () => {
   });
 
   it('opens a record with J and keeps focus on the row; Enter moves focus to the title', async () => {
+    // The records are this year's, so the announcement reads their minute without a year: the
+    // clock is the fixtures' (just after the newest record), only `Date`.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.UTC(2026, 9, 25, 15, 10, 0));
     renderAudit();
     await screen.findByText('Settings changed 1');
     act(() => rowOf('Settings changed 1').focus());
