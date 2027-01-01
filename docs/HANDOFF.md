@@ -6,7 +6,7 @@
 > source of truth for *where we are*, *how to run it*, *what's done*, and *what's next*.
 > Everything in here is verified against the repo as of the date below — not from memory.
 
-- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-31
+- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2027-01-01
 - **Round 21 (newest, 2026-12-22 to 30; pull requests 166 and 167 merged into `Testing`, the
   second as `dfedfa75` on 2026-12-31):** nine packages on `claude/round21` from `dfbcd6bf` (the
   0.2.1 re-date on `Testing`), with `origin/Testing` merged in at `c6293fdc` (the 0.2.1 records re-dated to
@@ -105,19 +105,21 @@ Center's Guided tours page or the palette for the tours; the selection gate runs
   `scripts/measure_runbook_selection.py` for the timings), and
   `python scripts/build_key_guides.py
 --check`
-keeps the guides current. **What is next:** the calendar test fix through `Testing`, then
-  0.2.1's pull request into `main` (pull request 169: the re-date, its records and that fix)
-  and its tag (see the next bullet); the built-in
-  `suricata` rule id and a further independent holdout stay on the roadmap (ROADMAP section M);
-  the What's new update id is `0.2.2.2026-12-r21` (I40). **0.2.1** is on `main` at `1212b34e`,
-  which is never tagged; its records are re-dated to 2027-01-01, the day its maintainer's
-  `v0.2.1` tag is due (see the next bullet). Read
+keeps the guides current. **What is next:** M5 for 0.2.1 (see the next bullet); in 0.2.2,
+  the Help Center accessibility fix that the 0.2.1 `main` commit's check found, with axe added
+  to the release walk's Help Center checks, and ruling I46's later test pins reaching `main`;
+  the built-in `suricata` rule id and a further independent holdout stay on the roadmap
+  (ROADMAP section M);
+  the What's new update id is `0.2.2.2026-12-r21` (I40). **0.2.1** is on `main` at `3099f94a`
+  (pull request 169: the re-date, its records and the calendar test fix), which carries the
+  annotated `v0.2.1` tag since 2027-01-01 (see the next bullet). Read
   `docs/research/2026-12-round21/README.md` (it indexes the notes, PLAN, SIGNOFF, the wave and INT
   records and every package folder), the Round 21 bullet in `AGENTS.md` and the `[Unreleased]`
   changelog.
-- **0.2.1 release preparation (2026-12-21, re-dated 2026-12-22, 2026-12-23 and 2027-01-01, after Round 20):** the user
-  approved the 0.2.1 release. Round 20 merged into `Testing` as `6a2bd975` (PR #159,
-  2026-12-17), whose push run passed every CI lane and the `CI passed` aggregate. The frozen
+- **0.2.1 release preparation (2026-12-21, re-dated 2026-12-22, 2026-12-23 and 2027-01-01, after Round 20;
+  tagged and published on 2027-01-01):** the user approved the 0.2.1 release. Round 20 merged
+  into `Testing` as `6a2bd975` (PR #159, 2026-12-17), whose push run passed every CI lane and
+  the `CI passed` aggregate. The frozen
   release preparation, on branch `claude/release-0.2.1-prep` from that commit (REL SPEC section
   5.5, `docs/research/2026-12-round20/rel/SPEC.md`), moves the `[Unreleased]` notes under `##
   [0.2.1] - 2027-01-01` and opens an empty `[Unreleased]`, marks the What's new notes released
@@ -152,17 +154,42 @@ keeps the guides current. **What is next:** the calendar test fix through `Testi
   the Round 21 follow-ups on 2026-12-31) merged as `afcf7289` on 2026-12-31, and its push run
   passed. The pull request into `main` (pull request 169) was opened on 2027-01-01 UTC, since a
   `main` backend test that reads the run date fails in the last days of December, and its first
-  CI run failed the calendar tests above. Next, in order: the calendar test fix's pull request
-  into `Testing` and its push run, the fix's CI run on pull request 169 and, once it merges, the
-  `main` push run, the browser check of a Stable-stamped build of the new `main` commit
-  (`RECEIPT_STAGE=main`, What's new reading "Released 1 Jan 2027"; REL SPEC sections 5.6 step 6
-  and 5.9), the maintainer's annotated `v0.2.1` tag (M4) on 2027-01-01 UTC, and the release and
-  Documentation workflows. A tag not pushed on that UTC day means another
-  re-date through `Testing` first, and how it reaches `main` while `Testing` holds the 0.2.2
-  work is the maintainer's decision again. The tag itself, the runs and the published digests
-  are recorded after they happen (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the
-  Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0) is still open for 0.2.0
-  and 0.2.1, so v0.1.1 remains the last Stable release verified as installable.
+  CI run failed the calendar tests above. With the fix carried in, pull request 169 passed every
+  check on its head `1d47bc3f` (the two Stable documentation jobs skip on a pull request) and
+  was squash-merged into `main` on 2027-01-01 at 07:03Z as `3099f94a`, whose tree equals that
+  head's; its `main` push runs passed (CI run 53104342791, `CI passed` at 07:35Z, and the
+  Documentation run). The browser check of a Stable-stamped build of the new `main` commit
+  `3099f94a` (`RECEIPT_STAGE=main`, What's new reading "Released 1 Jan 2027"; REL SPEC sections
+  5.6 step 6 and 5.9) passed (44 of 44 checks, 632 loads, 0 unexplained errors, 0 serious or
+  critical axe findings; receipt in `docs/research/2026-12-round20/rel/acceptance/`). An
+  independent verifier passed every Console, identity and date check and failed only a check it
+  added: axe on the Help Center's What's new page (47 focusable links without a name, and in
+  Light a text contrast of 4.12 to 4.34:1 that runs site-wide), both older than 0.2.1; the
+  maintainer chose to tag that day and fix them in 0.2.2
+  ([Known limitations](releases/known-limitations.md), Version 0.2.1). The calendar test fix
+  merged into `Testing` as `3f671b60` (pull request 170) at 09:26Z, and its push runs passed.
+  The maintainer pushed the annotated `v0.2.1` tag (M4) on 2027-01-01 UTC at 19:46Z: tag object
+  `86fa621c81d581d66a8f8ba379308d68c2eca935` on the commit
+  `3099f94a988e6731263e802356c7dc82dee8c95e`. Its CI run (22 of 22 jobs), its Stable release
+  images and update plan run and its Documentation run passed: the three dual-platform images
+  were built, signed keyless and verified, pulled anonymously for linux/amd64 and linux/arm64
+  with their release labels checked, and attested; the signed update plan and its Sigstore
+  bundle were verified and published on the GitHub Release (20:35Z) with the Stable `v0.2.1`
+  image tags; and the 0.2 Help Center was published as Stable with the `latest` and `stable`
+  aliases. The published digests, under `ghcr.io/arydestroyer/kavach-agenticsoc/`, are backend
+  `sha256:ddc765530de6e3cfd28701485fbc677b1606eb2e1462d0fca2e6992d8b2210f6`, webui
+  `sha256:4f03a351fb615ff9699dceb3ad9a2ba31878dcd1e6dad920ce844706310214dc` and updater
+  `sha256:2f4ea45e70d92929f61c9855793b3066da80c76f07607d845f1a5aba8fea70db`; the runs, the
+  Release and the plan are in [Agentic SOC 0.2.1](releases/0.2.1.md#verification-evidence)
+  (REL-D26). v0.2.1 is published and signed. Canonical acceptance (M5: the v0.1.1 bootstrap, the
+  Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0) is the maintainer's and
+  still open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release verified as
+  installable (REL-D15). Next: M5; the Help Center fix in 0.2.2; and ruling I46's later test
+  pins, which `main` lacks, reach `main` with 0.2.2 (on `main`'s tree one case of
+  `test_runbook_trial_shadow.py` fails from 2027-01-30, five of
+  `test_investigator_mode_trial.py` from 2027-03-16, one each of `test_hunt_demo.py` and
+  `test_hunt_finalize_resume.py` from 2027-04-01 and one of `test_runbook_stores.py` from
+  2027-10-01, UTC).
 - **Round 20 (2026-12):** five packages on `claude/round20` (from `92ace0fe`, Round
   19's merge into `Testing`, PR #158), each specified, critiqued independently and revised,
   built in parts, reviewed and fixed, then merged with a chat integration agent and an
@@ -427,6 +454,8 @@ keeps the guides current. **What is next:** the calendar test fix through `Testi
   2026-11-27 it was still `Testing`). The immutable `v0.2.0` tag was created on 2026-12-02
   from the fully verified promoted commit `57eab676` and its signed release published the
   same day; the canonical v0.1.1 bootstrap (SPEC §4.11 M5) is still with the maintainer. The
+  immutable `v0.2.1` tag was created on 2027-01-01 from `3099f94a` and its signed release
+  published the same day; its canonical acceptance (M5) is with the maintainer too. The
   history below describes the 0.1 line. The immutable `v0.1.4` attempt passed exact-tag CI,
   Help Center assembly, and Pages publication but stopped before every release
   artifact; it has no GitHub Release, signed plan, signature, digest, or GHCR release

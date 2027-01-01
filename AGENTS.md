@@ -1734,9 +1734,10 @@ fail-open counts on Health and a portability guard (FIX). See the Round 21 bulle
 summary below; the notes, specifications, as-built notes and merge records are in
 `docs/research/2026-12-round21/`, which its README indexes.
 
-**The 0.2.1 release preparation is the newest release work** (2026-12-21, re-dated 2026-12-22, 2026-12-23 and 2027-01-01): the
-user approved the 0.2.1 release. Round 20 merged into `Testing` as `6a2bd975` (PR #159,
-2026-12-17), and that push run passed every CI lane and the `CI passed` aggregate. The frozen
+**The 0.2.1 release preparation is the newest release work** (2026-12-21, re-dated 2026-12-22, 2026-12-23 and 2027-01-01;
+tagged and published on 2027-01-01): the user approved the 0.2.1 release. Round 20 merged into
+`Testing` as `6a2bd975` (PR #159, 2026-12-17), and that push run passed every CI lane and the
+`CI passed` aggregate. The frozen
 release preparation (REL SPEC section 5.5, `docs/research/2026-12-round20/rel/SPEC.md`), on
 branch `claude/release-0.2.1-prep` from that commit, moves the `[Unreleased]` notes under
 `## [0.2.1] - 2027-01-01` and opens an empty `[Unreleased]`; marks the What's new notes
@@ -1772,19 +1773,45 @@ holds the 0.2.2 work, to the promotion rule of `docs/releases/channels.md` (prom
 168, from `dfedfa75`, where pull request 167 merged the Round 21 follow-ups on 2026-12-31)
 merged as `afcf7289` on 2026-12-31, and its push run passed. The pull request into `main` (pull
 request 169) was opened on 2027-01-01 UTC, since a `main` backend test that reads the run date
-fails in the last days of December, and its first CI run failed the calendar tests above. Next,
-in order: the calendar test fix's pull request into `Testing` and its push run, the fix's CI run
-on pull request 169 and, once it merges, the `main` push run, the browser check of a
-Stable-stamped build of the new `main` commit (`RECEIPT_STAGE=main`, What's new reading
-"Released 1 Jan 2027"; REL SPEC sections 5.6 step 6 and 5.9), the maintainer's annotated
-`v0.2.1` tag (M4) on 2027-01-01 UTC, and the release and Documentation workflows. A tag not
-pushed on that UTC day re-dates the records through `Testing` again first, and how that
-re-date reaches `main` while `Testing` holds the 0.2.2 work is the maintainer's decision again.
-The tag, its runs and the published digests are recorded after they happen, in a records change
-on `Testing` (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the
-Console update from a bootstrapped 0.2.0 with the supervisor's self-replacement, and the
-rollback to 0.2.0) is open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release
-verified as installable.
+fails in the last days of December, and its first CI run failed the calendar tests above. With
+the fix carried in, pull request 169 passed every check on its head `1d47bc3f` (the `CI passed`
+aggregate at 07:02Z; the two Stable documentation jobs skip on a pull request) and was
+squash-merged into `main` on 2027-01-01 at 07:03Z as `3099f94a`, whose tree equals that head's;
+its `main` push runs passed (CI run 53104342791, `CI passed` at 07:35Z, and the Documentation
+run). The browser check of a Stable-stamped build of the new `main` commit `3099f94a`
+(`RECEIPT_STAGE=main`, What's new reading "Released 1 Jan 2027"; REL SPEC sections 5.6 step 6
+and 5.9) passed: 44 of 44 checks and 632 loads with 0 unexplained errors and 0 serious or
+critical axe findings; its receipt is in `docs/research/2026-12-round20/rel/acceptance/`. An
+independent verifier passed every Console, identity and date check and failed only a check it
+added beyond the walk: axe on the Help Center's What's new page (47 focusable links without a
+name around the screenshots kept for the other theme, and in Light a text contrast of 4.12 to
+4.34:1 that runs site-wide). Both predate 0.2.1, and the maintainer chose to tag that day and
+fix them in 0.2.2 (`docs/releases/known-limitations.md`, Version 0.2.1). The calendar test fix
+merged into `Testing` as `3f671b60` (pull request 170) at 09:26Z, and its push runs passed. The
+maintainer pushed the annotated `v0.2.1` tag (M4) on 2027-01-01 UTC at 19:46Z: tag object
+`86fa621c81d581d66a8f8ba379308d68c2eca935` on the commit
+`3099f94a988e6731263e802356c7dc82dee8c95e`. Its CI run (53190112424, 22 of 22 jobs), its Stable
+release images and update plan run (53190112460) and its Documentation run (53190112426) passed:
+the three dual-platform images were built, signed keyless and verified, pulled anonymously for
+linux/amd64 and linux/arm64 with their release labels checked, and attested; the signed update
+plan and its Sigstore bundle were verified and published on the GitHub Release "Agentic SOC
+v0.2.1" (20:35Z, assets `upgrade-plan.json` and `upgrade-plan.sigstore.json`) with the Stable
+`v0.2.1` image tags; and the 0.2 Help Center was published as Stable with the `latest` and
+`stable` aliases. The published digests are, for the backend,
+`sha256:ddc765530de6e3cfd28701485fbc677b1606eb2e1462d0fca2e6992d8b2210f6`, for the webui,
+`sha256:4f03a351fb615ff9699dceb3ad9a2ba31878dcd1e6dad920ce844706310214dc`, and for the updater,
+`sha256:2f4ea45e70d92929f61c9855793b3066da80c76f07607d845f1a5aba8fea70db`, under
+`ghcr.io/arydestroyer/kavach-agenticsoc/`. These facts are recorded in a records change on
+`Testing` (REL-D26), in `docs/releases/0.2.1.md` and in the REL AS-BUILT. v0.2.1 is published
+and signed; canonical acceptance (M5: the v0.1.1 bootstrap, the Console update from a
+bootstrapped 0.2.0 with the supervisor's self-replacement, and the rollback to 0.2.0) is the
+maintainer's and open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release verified as
+installable (REL-D15). Next: M5; the Help Center accessibility fix, with axe added to the
+release walk's Help Center checks, in 0.2.2; and ruling I46's later test pins, which `Testing`
+has and `main` lacks, reach `main` with 0.2.2 (on `main`'s tree one case of
+`test_runbook_trial_shadow.py` fails from 2027-01-30, five of `test_investigator_mode_trial.py`
+from 2027-03-16, one each of `test_hunt_demo.py` and `test_hunt_finalize_resume.py` from
+2027-04-01 and one of `test_runbook_stores.py` from 2027-10-01, UTC).
 
 **Round 20 preceded Round 21**: five packages on branch `claude/round20` (from `92ace0fe`,
 Round 19's merge into `Testing`, PR #158), each specified, critiqued independently and revised,
@@ -1931,12 +1958,13 @@ protection, required-check, and `github-pages` environment policy remain adminis
 controls and must be verified independently of source changes; SPEC §4.11 lists the
 maintainer actions M1 to M7 the 0.2.0 release depends on (among them the default branch back
 to `main`, done, and a required dress rehearsal in a disposable repository). Version 0.2.1 is the
-current release: its frozen release preparation is on `main` as `1212b34e` (PR #165, promoted on
-2026-12-23, records dated 2026-12-23), which is never tagged; its records are re-dated to
-2027-01-01 (from 2026-12-21, then 2026-12-22 and 2026-12-23, when the tag slipped) on their way
-to `main`, as the 0.2.1 release preparation paragraph above says; the annotated `v0.2.1` tag is
-the maintainer's step (M4) on 2027-01-01 UTC, and canonical acceptance (M5) is open; it changes
-no state schema, updater protocol, signed-plan schema, process privilege or frozen-base bytes,
+current release: the immutable annotated `v0.2.1` tag was created on 2027-01-01 from `3099f94a`
+(PR #169 from `1212b34e`, the preparation promoted on 2026-12-23, which is never tagged: the
+re-date, its records and the calendar test fix), and its signed plan, public GitHub Release,
+anonymously readable image digests and Stable documentation were published the same day, as the
+0.2.1 release preparation paragraph above says; it becomes installable only after canonical
+acceptance (M5) passes; it changes no state schema, updater protocol, signed-plan schema,
+process privilege or frozen-base bytes,
 keeps the `ARYDESTROYER/Kavach-AgenticSOC` update repository, and adds three key-value
 namespaces: `runbook_trials` (Round 17), which a cases reset clears, `source_tests` (Round 19),
 which the sources and factory resets clear, and `hunts` (Round 20), whose reports, leads and

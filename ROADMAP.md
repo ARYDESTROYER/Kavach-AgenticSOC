@@ -38,7 +38,8 @@ log read and one read limit per source, alerts, event logs and undeclared record
 everywhere chat and the investigator look, threat hunting in chat and the daily event review
 at 06:00 (off by default) with the Hunts page, the rebuilt chat page and a Health page in
 Settings. See the `[0.2.1]` section of `CHANGELOG.md` and `Journal.md`. It is the first patch
-of the 0.2 line on top of 0.2.0. ◐ **Release preparation (2026-12-21, re-dated 2026-12-22, 2026-12-23 and 2027-01-01):**
+of the 0.2 line on top of 0.2.0. ☑ **Release preparation (2026-12-21, re-dated 2026-12-22, 2026-12-23 and 2027-01-01;
+tagged and published on 2027-01-01):**
 Round 20 merged into `Testing` as `6a2bd975` (PR #159) with every CI lane green; the frozen
 release preparation (REL SPEC section 5.5) dates the `[0.2.1]` heading, the What's new notes and
 the Round 20 update 2027-01-01, the **intended tag date** (re-dated from 2026-12-21, then 2026-12-22 and 2026-12-23, when the tag
@@ -64,14 +65,36 @@ request into `Testing` (pull request 168, from `dfedfa75`, where pull request 16
 Round 21 follow-ups on 2026-12-31) merged as `afcf7289` on 2026-12-31, and its push run passed;
 the pull request into `main` (pull request 169) was opened on 2027-01-01 UTC, since a `main`
 backend test that reads the run date fails in the last days of December, and its first CI run
-failed the calendar tests above. Still to come: the calendar test fix's pull request into
-`Testing` and its push run, the fix's CI run on pull request 169 and, once it merges, the `main`
-push run, the browser check of a Stable-stamped build of the new `main` commit (What's new
-reading "Released 1 Jan 2027"), the maintainer's annotated `v0.2.1` tag (M4) on 2027-01-01 UTC
-and the release and Documentation workflows; the tag and its runs are recorded after they happen.
-Canonical acceptance (M5: the v0.1.1 bootstrap, the Console update from a bootstrapped 0.2.0 and
-the rollback to 0.2.0) is open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release
-verified as installable.
+failed the calendar tests above. With the fix carried in, pull request 169 passed every check on
+its head `1d47bc3f` and was squash-merged into `main` on 2027-01-01 at 07:03Z as `3099f94a`, whose
+tree equals that head's, and its `main` CI and Documentation runs passed. The browser check of a
+Stable-stamped build of the new `main` commit (What's new reading "Released 1 Jan 2027") passed
+(44 of 44 checks, 632 loads, 0 unexplained errors, 0 serious or critical axe findings); an
+independent verifier passed every Console, identity and date check and failed only its added axe
+check of the Help Center's What's new page (links without a name, and light grey text below
+4.5:1 site-wide), both older than 0.2.1, which the maintainer chose to fix in 0.2.2. The calendar
+test fix merged into `Testing` as `3f671b60` (pull request 170), and its push runs passed. The
+maintainer pushed the annotated `v0.2.1` tag (M4) on 2027-01-01 UTC at 19:46Z (tag object
+`86fa621c81d581d66a8f8ba379308d68c2eca935`, commit `3099f94a988e6731263e802356c7dc82dee8c95e`).
+Its CI run (22 of 22 jobs), its Stable release images and update plan run and its Documentation
+run passed: the three dual-platform images were built, signed keyless and verified, pulled
+anonymously for linux/amd64 and linux/arm64 with their release labels checked, and attested; the
+signed update plan and its Sigstore bundle were verified and published on the GitHub Release
+(20:35Z) with the Stable `v0.2.1` image tags; and the 0.2 Help Center was published as Stable
+with the `latest` and `stable` aliases. The published digests, under
+`ghcr.io/arydestroyer/kavach-agenticsoc/`, are backend
+`sha256:ddc765530de6e3cfd28701485fbc677b1606eb2e1462d0fca2e6992d8b2210f6`, webui
+`sha256:4f03a351fb615ff9699dceb3ad9a2ba31878dcd1e6dad920ce844706310214dc` and updater
+`sha256:2f4ea45e70d92929f61c9855793b3066da80c76f07607d845f1a5aba8fea70db`; the runs and the Release
+are in `docs/releases/0.2.1.md` (REL-D26). v0.2.1 is published and signed; canonical acceptance
+(M5: the v0.1.1 bootstrap, the Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0)
+is the maintainer's and open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release
+verified as installable (REL-D15). Next: M5; the Help Center accessibility fix, with axe added to
+the release walk's Help Center checks, in 0.2.2; and ruling I46's later test pins, which `main`
+lacks, reach `main` with 0.2.2 (on `main`'s tree one case of `test_runbook_trial_shadow.py`
+fails from 2027-01-30, five of `test_investigator_mode_trial.py` from 2027-03-16, one each of
+`test_hunt_demo.py` and `test_hunt_finalize_resume.py` from 2027-04-01 and one of
+`test_runbook_stores.py` from 2027-10-01, UTC).
 
 **Version `0.2.0` (documentation line 0.2; Round 16):** the
 never-tagged 0.1.13 candidate folds into 0.2.0, released under the
