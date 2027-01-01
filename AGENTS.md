@@ -1762,12 +1762,15 @@ is never tagged, and on 2026-12-31 the maintainer chose 2027-01-01 (UTC) as the 
 `Testing` held the 0.2.2 work (Round 21, merged as `e8adb96e`, PR #166), so a tree-replacement
 promotion would have put 0.2.2 on `main`. The maintainer chose, on 2026-12-31, to re-date the
 records on `Testing` first (REL-D25) and then open a pull request into `main` from `1212b34e`
-that carries only the re-date, so 0.2.1 ships as accepted on 2026-12-23 apart from its dates.
+that carries only the re-date, its records and, since 2027-01-01, the calendar test fix (six
+Console tests that assumed the run year was 2026; test files only), so 0.2.1 ships as accepted
+on 2026-12-23 apart from its dates.
 `main`'s tree then no longer equals `Testing`'s: a one-off exception, made because `Testing`
 holds the 0.2.2 work, to the promotion rule of `docs/releases/channels.md` (promote the accepted
 `Testing` tree with no content change). Next, in order: the re-date's pull request into `Testing`
 (from `dfedfa75`, where pull request 167 merged the Round 21 follow-ups on 2026-12-31) and its
-push run, the date-only pull request into `main`, opened on 2027-01-01 UTC since a `main`
+push run, the pull request into `main` (pull request 169: the re-date, its records and the
+calendar test fix), opened on 2027-01-01 UTC since a `main`
 backend test that reads the run date fails in the last days of December, and its `main` push
 run, the browser check of a Stable-stamped build of the new `main` commit (`RECEIPT_STAGE=main`,
 What's new reading "Released 1 Jan 2027"; REL SPEC sections 5.6 step 6 and 5.9), the
