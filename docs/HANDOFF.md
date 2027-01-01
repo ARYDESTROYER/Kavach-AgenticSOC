@@ -40,10 +40,12 @@
   test files only), so 0.2.1 ships as accepted on 2026-12-23 apart from its dates; `main`'s tree
   then no longer equals `Testing`'s, a one-off exception, made because `Testing` holds the 0.2.2
   work, to the promotion rule of [Release channels](releases/channels.md#promotion-procedure).
-  Next, in order: the re-date's pull request into `Testing` (from `dfedfa75`, `Testing`'s head
-  on 2026-12-31) and its push run, the pull request into `main` from `1212b34e` (pull request
-  169: the re-date, its records and the calendar test fix), opened on 2027-01-01 UTC since
-  a `main` backend test that reads the run date fails in the last days of December, and its
+  The re-date's pull request into `Testing` (pull request 168, from `dfedfa75`, `Testing`'s head
+  on 2026-12-31) merged as `afcf7289` on 2026-12-31, and its push run passed. The pull request
+  into `main` from `1212b34e` (pull request 169) was opened on 2027-01-01 UTC, since a `main`
+  backend test that reads the run date fails in the last days of December, and its first CI run
+  failed the calendar tests above. Next, in order: the calendar test fix's pull request into
+  `Testing` and its push run, the fix's CI run on pull request 169 and, once it merges, the
   `main` push run, the browser check of a Stable-stamped build of the new `main` commit
   (`RECEIPT_STAGE=main`, What's new reading "Released 1 Jan 2027"; REL SPEC sections 5.6 step 6
   and 5.9), the maintainer's annotated `v0.2.1` tag (M4) on 2027-01-01 UTC, and the release and
