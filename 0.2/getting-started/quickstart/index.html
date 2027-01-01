@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -796,6 +797,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -978,6 +985,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1337,6 +1413,8 @@
       
         
       
+        
+      
     
     
     
@@ -1404,6 +1482,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1792,6 +1893,8 @@
       
         
       
+        
+      
     
     
     
@@ -1937,6 +2040,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2676,6 +2802,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2877,6 +3007,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2900,6 +3076,8 @@
   
     
     
+      
+        
       
         
       
@@ -3006,6 +3184,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3814,8 +4015,9 @@ real source with persistent application state.</p>
 <div class="admonition info">
 <p class="admonition-title">Choose the matching channel</p>
 <p><code>Testing</code> contains integrated candidates. Under the release contract, <code>main</code>
-holds only accepted Stable source and immutable <code>v0.2.0</code> identifies this candidate.
-The remote has both canonical branches. Use <code>v0.2.0</code> only when its signed GitHub
+holds only accepted Stable source and immutable <code>v0.2.1</code> identifies the first 0.2
+patch release, after <code>v0.2.0</code>.
+The remote has both canonical branches. Use <code>v0.2.1</code> only when its signed GitHub
 Release and public digest-pinned images verify and canonical PostgreSQL Compose
 runtime acceptance completes, and use <code>Testing</code> only for an unreleased preview.
 Repository administrators must verify branch protections and required checks
@@ -3847,7 +4049,7 @@ independently.</p>
 </ul>
 </details>
 <h2 id="get-the-source">Get the source<a class="headerlink" href="#get-the-source" title="Permanent link">&para;</a></h2>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Testing</label><label for="__tabbed_1_2">Stable 0.2.0 (after acceptance)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Testing</label><label for="__tabbed_1_2">Stable 0.2.1 (after acceptance)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>--branch<span class="w"> </span>Testing<span class="w"> </span>https://github.com/ARYDESTROYER/Kavach-AgenticSOC.git
@@ -3857,9 +4059,9 @@ independently.</p>
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/ARYDESTROYER/Kavach-AgenticSOC.git
 <span class="nb">cd</span><span class="w"> </span>Kavach-AgenticSOC
-git<span class="w"> </span>checkout<span class="w"> </span>v0.2.0
+git<span class="w"> </span>checkout<span class="w"> </span>v0.2.1
 </code></pre></div>
-<p>The <code>v0.2.0</code> tag is absent before publication and immutable afterward; do not
+<p>The <code>v0.2.1</code> tag is absent before publication and immutable afterward; do not
 create, move, or replace it locally. Users pulling <code>main</code> receive the current
 accepted Stable source, while candidate work remains isolated on <code>Testing</code>. A branch
 name alone is not acceptance evidence, so repository administrators must verify
@@ -3900,10 +4102,10 @@ deliberately change remain real configuration.</p>
 activity. A badge in the header marks the workspace as a demo. Select a screenshot to
 open it full size.</p>
 <figure>
-<a href="../../assets/screenshots/hero-overview-light.webp"><img alt="Agentic SOC Cyber Defence Center dashboard in light mode with case KPIs, a noise reduction flow from alerts to cases, and a human versus AI chart." src="../../assets/screenshots/hero-overview-light.webp#only-light" /> </a>
+<a href="../../assets/screenshots/hero-overview-light.webp"><img alt="Agentic SOC Cyber Defence Center dashboard in light mode with case KPIs, a noise reduction flow from ingested records to cases, and a human versus AI chart." src="../../assets/screenshots/hero-overview-light.webp#only-light" /> </a>
 <a href="../../assets/screenshots/hero-overview-dark.webp"><img alt="Agentic SOC Cyber Defence Center dashboard in dark mode with case KPIs, a noise reduction flow and a human versus AI chart." src="../../assets/screenshots/hero-overview-dark.webp#only-dark" /> </a>
 
-<figcaption>The Cyber Defence Center with synthetic activity. Partial coverage appears because the demo's durable alert counters started less than 24 hours before the capture.</figcaption>
+<figcaption>The Cyber Defence Center with synthetic activity. Partial coverage appears because the demo's durable record counters started less than 24 hours before the capture.</figcaption>
 </figure>
 <p>Continue with <a href="../demo/">Demo Mode</a> for story generation, seeded mode, and reset
 behaviour, or <a href="../first-case/">Your first case</a> for the analyst walkthrough.</p>
@@ -3980,11 +4182,15 @@ for topology, production ingress, and provider options.</p>
 <ol>
 <li>Open <strong>Sources</strong>, choose <strong>Add source</strong>, and select a connector.</li>
 <li>For a pull source, use a credential limited to read and metadata access on one
-   test index or feed. Never use a superuser or service-system account.</li>
-<li>Set a narrow data scope and map the source fields.</li>
-<li>Use <strong>Test connection</strong> where the connector supports it, then save. Once the source
-   is saved, you can paste a representative non-sensitive record into <strong>Paste a sample
-   record (optional)</strong> and select <strong>Suggest mappings</strong>; the sample is not persisted.</li>
+   test index or feed. Never use a superuser or service-system account: Agentic SOC
+   refuses a key with more access than it allows.</li>
+<li>Select <strong>Test connection</strong>. The test checks the connection, the key's identity and
+   privileges, the indices and fields, the data and samples, and what the next poll
+   would read, and says what to do about anything that fails.</li>
+<li>Choose a role for the feed (the suggested role is selected), map the source fields
+   (each choice shows how often the field is set and a sample value), then save.
+   <strong>Field mapping</strong> also offers <strong>Suggest from a sample record</strong>, which fills empty
+   mappings from a pasted record; the sample is not persisted.</li>
 <li>Send or expose one synthetic alert and confirm its timestamp, rule, severity,
    entities, source identity, and raw provenance in <strong>Logs</strong> and <strong>Cases</strong>.</li>
 <li>Widen the scope only after the normalized record and resulting case are correct.</li>
@@ -4007,24 +4213,28 @@ backend restart; environment secrets remain the durable deployment tier.</p>
 <li><strong>Audit log</strong> records state-changing analyst and agent actions.</li>
 </ul>
 <p>The screenshots below come from the demo. On <strong>Sources</strong>, each connected source shows
-its type, status, enabled switch, last event, and protocol.</p>
+its type, status, enabled switch, last event, its last 24 hours and its last test.</p>
 <figure>
-<a href="../../assets/screenshots/sources.webp"><img alt="Sources page listing five connected demo sources, all ready and enabled, with source counts and alert totals above." src="../../assets/screenshots/sources.webp" /> </a>
+<a href="../../assets/screenshots/sources.webp"><img alt="Sources page listing six connected demo sources, all ready and enabled, each with its type, its last event, a chart of its last 24 hours and Not tested under Last test, below the figures 6 of 6 sources enabled, 617 events in 24 hours, 41 cases opened and 0 needing attention." src="../../assets/screenshots/sources.webp" /> </a>
 
-<figcaption>Sources in the demo: five connected sources, all ready.</figcaption>
+<figcaption>Sources in the demo: six connected sources, all ready.</figcaption>
 </figure>
-<p>In <strong>Case Manager</strong>, a case's Brief tab shows the <strong>Assessment</strong> lane, labelled <strong>AI</strong>, and
-then the <strong>Decision</strong> lane, labelled <strong>Code</strong>. The AI investigation tab holds the advisory
-<strong>AI assessment</strong> and the trace; the decision's policy inputs are one click away in the
-Decision lane. The close or escalate decision is made by deterministic code against the
+<p>In <strong>Case Manager</strong>, a case's Summary tab opens with the <strong>Situation</strong> band: the AI
+verdict and its confidence against the auto-close bar, the risk drawn as the factors that
+make it up, and the SLA clock, with the decision line, labelled <strong>Code</strong>, under the
+verdict. The <strong>AI summary</strong>, labelled <strong>AI</strong>, follows, then the runbook's progress, the
+attack chain (counted in techniques), the case's activity, its scope (who touched what)
+and related cases, each drawn as a small graphic. The AI investigation tab holds the advisory <strong>AI assessment</strong> and the trace; the
+decision's policy inputs are one click away, under <strong>View record</strong> beside the decision
+line. The close or escalate decision is made by deterministic code against the
 operator policy, never by the model. Point at the case's risk score to see its formula
 with the real numbers, and select it for the whole calculation (see
 <a href="../../analyst/explainable-numbers/">Explainable numbers</a>). While the AI investigates a
 case, its header shows <strong>AI working</strong>.</p>
 <figure>
-<a href="../../assets/screenshots/case-manager.webp"><img alt="Case Manager with a false-positive case the AI closed automatically, open on its Brief tab: the Evidence lane, the Assessment lane, labelled AI, with the model's reading, and the Decision lane, labelled Code, which records that the case policy closed it." src="../../assets/screenshots/case-manager.webp" /> </a>
+<a href="../../assets/screenshots/case-manager.webp"><img alt="Case Manager with an escalated case open on its Summary tab beside the queue: the AI verdict, True positive at 99% confidence, on a meter against the auto-close bar, with the Decision, labelled Code, recording that the case policy sent it to an analyst, the risk score 20 drawn as its factors, and the SLA clocks; below them the AI summary, labelled AI, with its recommended action, the logs it queried and a key finding citing 3 events." src="../../assets/screenshots/case-manager.webp" /> </a>
 
-<figcaption>Case Manager, Brief tab: the AI's advisory reading, then the code's decision.</figcaption>
+<figcaption>Case Manager, Summary tab: the situation and the code's decision at a glance, then the AI's advisory reading.</figcaption>
 </figure>
 <h2 id="stop">Stop<a class="headerlink" href="#stop" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>./scripts/agentic-soc-compose.sh<span class="w"> </span>down

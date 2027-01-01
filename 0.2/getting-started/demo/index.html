@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -748,6 +749,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -930,6 +937,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1289,6 +1365,8 @@
       
         
       
+        
+      
     
     
     
@@ -1356,6 +1434,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1744,6 +1845,8 @@
       
         
       
+        
+      
     
     
     
@@ -1889,6 +1992,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2628,6 +2754,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2829,6 +2959,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2852,6 +3028,8 @@
   
     
     
+      
+        
       
         
       
@@ -2958,6 +3136,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3689,6 +3890,15 @@ LEEF/offenses, Wazuh JSON, RFC syslog, and Microsoft Entra ID / Active Directory
 The Entra stream uses Microsoft Graph <code>auditLogs/signIns</code> and Identity
 Protection-shaped vocabulary. All five pass through the real parser, OCSF
 normalization, correlation, investigation, and deterministic decision pipeline.</p>
+<p>A sixth source, <strong>Elasticsearch (ECS logs)</strong>, listed under <strong>Sources</strong> with the others, holds a week
+of synthetic ECS events from the same storylines and is read through the same
+Elasticsearch connector a real deployment uses. It is read only, never polled into cases:
+chat's entity questions ("Investigate all logs from 198.51.100.77"), <strong>Logs</strong> and <strong>View
+event</strong> read it, so their answers show the real Query DSL. The
+<a href="../../analyst/daily-event-review/">daily event review</a> on <strong>Triage → Workspace → Hunts</strong> shows
+seven read-only morning reports computed from it as Demo Mode turns on, one for each of the
+seven days before the Demo started (none of them run later than the Demo start), and chat's
+hunts read it too.</p>
 <p>Demo-generated cases, events, usage, retrieval data, and polling cursors are kept in
 an isolated demo store. Demo spend is simulated: the mock model is never billed, and
 each Demo call is priced at a fixed simulated rate so the cost figures add up. A
@@ -3707,20 +3917,24 @@ storyline when you reinvestigate it: the Demo model reads the storyline only fro
 case's own events, never from a precedent, a memory or a runbook that names another
 one.</p>
 <p>Known limitation: in Demo Mode, a change to the auto-close policy in <strong>Settings</strong> changes
-the sentence in a case's Decision lane, but the Demo keeps deciding with its own policy, so
-the two disagree until you undo the change.</p>
+the gate meter and its caption on a case's Summary (the decision row keeps what was
+recorded), but the Demo keeps deciding with its own policy, so the two disagree until you
+undo the change.</p>
 <h2 id="suggested-tour">Suggested tour<a class="headerlink" href="#suggested-tour" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Open <strong>Overview</strong> and inspect source coverage, the Human-vs-AI close
    attribution, and the Noise-Reduction flow.</li>
-<li>Open <strong>Case Manager</strong>, compare the Brief, Evidence, AI investigation, Response,
+<li>Open <strong>Case Manager</strong>, compare the Summary, Evidence, AI investigation, Response,
    Activity and Chat tabs, then try queue selection. The legacy <strong>Cases</strong>
    table remains available for comparison.</li>
 <li>Open <strong>Workspace Chat</strong>: the start screen says what changed in the demo data since
    your last visit and suggests questions about it, such as your shift brief or a case
    that needs a person. Pick one and watch each lookup run; add a chart to a report and
    generate its summary. Demo answers and summaries are deterministic and cost nothing.</li>
-<li>Open <strong>Sources</strong> and inspect the five simulated source types and recent activity.</li>
+<li>Open <strong>Sources</strong> and inspect the six sources (the five simulated source types and the
+   read-only Elasticsearch source) and their recent activity.</li>
+<li>Open <strong>Hunts</strong> (under Workspace) and read a morning report: its leads, the query each
+   method sent, and the random review. Lead grades and actions are read-only in the Demo.</li>
 <li>Open <strong>Detection &amp; Rules</strong>, Campaigns, Baseline, and Tuning to see the advisory
    automation loop.</li>
 <li>Open <strong>Cost</strong>. Every Demo figure there is simulated spend, and nothing is billed.

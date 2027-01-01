@@ -16,7 +16,7 @@
         <link rel="prev" href="../queues-object-stores/">
       
       
-        <link rel="next" href="../custom-connectors/">
+        <link rel="next" href="../event-logs-by-push/">
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -636,6 +637,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -818,6 +825,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1177,6 +1253,8 @@
       
         
       
+        
+      
     
     
     
@@ -1244,6 +1322,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1636,6 +1737,8 @@
       
         
       
+        
+      
     
     
     
@@ -1894,6 +1997,29 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
+    
+  </span>
+  
+
+      </a>
     </li>
   
 
@@ -2628,6 +2754,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2829,6 +2959,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2852,6 +3028,8 @@
   
     
     
+      
+        
       
         
       
@@ -2958,6 +3136,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3667,7 +3868,11 @@
 <p>This guide applies to <strong>Agentic SOC 0.2</strong> and is for operators tuning what a source reads
 and how its records become canonical events.</p>
 <h2 id="feed-roles">Feed roles<a class="headerlink" href="#feed-roles" title="Permanent link">&para;</a></h2>
-<p>One pull source can have multiple feeds. Each feed has its own pattern and cursor.</p>
+<p>One pull source can have multiple feeds. Each feed has its own pattern and cursor, and
+every feed needs a role: there is no default. The Console asks for a choice ("Choose a
+role for feed N") before it saves, and offers the role the source's test suggests,
+marked <strong>(suggested)</strong> with its reason, for example "Suggested: Alerts, because 87% of
+documents are event.kind: alert."</p>
 <table>
 <thead>
 <tr>
@@ -3677,27 +3882,51 @@ and how its records become canonical events.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>alerts</code></td>
-<td>Source-native detections are prioritized for investigation, subject to global caps and budget</td>
+<td><strong>Alerts</strong> (<code>alerts</code>)</td>
+<td>Detections the source already raised. Every cluster is investigated, subject to global caps and budget</td>
 </tr>
 <tr>
-<td><code>events</code></td>
-<td>Records are normalized, correlated, risk-scored, and admitted to investigation through deterministic routing</td>
+<td><strong>Events</strong> (<code>events</code>)</td>
+<td>Raw logs, normalised, correlated into clusters and risk-scored. A cluster goes to an investigation through deterministic routing; the rest wait in Case Manager under Event activity</td>
 </tr>
 <tr>
-<td><code>ignore</code></td>
-<td>The feed is muted and excluded from live processing</td>
+<td><strong>Ignore</strong> (<code>ignore</code>)</td>
+<td>The feed is dropped at ingest: its events never form cases</td>
 </tr>
 </tbody>
 </table>
+<p>The Events help on each feed follows the deployment's routing mode. With signal routing
+(the default), a cluster goes to an investigation when a signal fires: an allowlisted
+rule, a detection rule mapped to ATT&amp;CK, a high or critical event, a known bad address, a
+baseline anomaly, or a critical asset with a sign beyond volume, not on volume. With
+volume routing, it goes when its routing score reaches the floor.</p>
 <p>An event-feed severity floor changes automatic forwarding; it does not silently drop
 below-floor events. Disabling correlation or auto-investigation can leave a visible
 candidate for manual review.</p>
+<p>A feed saved before roles were required, without one, reads as undeclared: the Sources
+list and the source page show <strong>Role not declared</strong> until a role is chosen and saved.</p>
+<p><strong>Why the role matters for chat and investigations.</strong> Every record chat and the investigator
+read carries its kind from its feed's role: <strong>Alert</strong> for a feed declared as Alerts, <strong>Event</strong>
+for one declared as Events, and <strong>Undeclared</strong> for a feed (or a source) that declares no role.
+Chat answers "how many alerts" from alert feeds only and gives each kind's count when both
+appear; it never calls an undeclared record an alert or an event, and a case opened from an
+undeclared feed reads "Opened from: Not known". Declare each feed's role so chat, the
+investigator and the Logs page's <strong>Kind</strong> column can tell alerts from event logs (see
+<a href="../../analyst/chat/#alerts-event-logs-and-undeclared-records">Workspace Chat</a>).</p>
+<p><strong>Data streams.</strong> A feed whose pattern names a data stream (<code>logs-alerts-*</code>) is matched by the
+stream's name, so the records chat and investigations read from its backing indices
+(<code>.ds-logs-alerts-default-2026.12.16-000001</code>) carry the feed's role. Polling, partitions and
+event routing match feeds as before.</p>
+<p>A source with no feeds reads its whole pattern as one feed, shown as <strong>All data (no
+feeds configured)</strong>. <strong>Split into feeds</strong> makes two feeds from it: an Alerts feed for
+<code>event.kind:(alert OR signal)</code> and an Events feed for the rest. <strong>Add one feed</strong> makes a
+single feed you configure yourself.</p>
 <h2 id="feed-settings">Feed settings<a class="headerlink" href="#feed-settings" title="Permanent link">&para;</a></h2>
-<p>The v0.1 feed model supports:</p>
+<p>Edit feeds on the source page's <strong>Feeds</strong> tab or in the Feeds section of
+<strong>Configuration</strong>. Each feed supports:</p>
 <ul>
 <li>stable ID and human label;</li>
-<li>index pattern;</li>
+<li>index pattern, with <strong>Check pattern</strong> to count the indices and events it matches;</li>
 <li>role and enabled state;</li>
 <li>connector-native query filter;</li>
 <li>per-feed field mapping and message field;</li>
@@ -3705,60 +3934,82 @@ candidate for manual review.</p>
 <li>correlation and auto-investigation controls; and</li>
 <li>optional poll-interval override.</li>
 </ul>
-<p>Feed-level mapping wins over source-level mapping, which wins over global defaults.
+<p>Feed-level mapping (under <strong>Feed field mapping</strong> on a feed) wins over source-level
+mapping, which wins over global defaults. <strong>Preview next poll</strong> on the Feeds tab shows
+what the next poll would read for each feed.
 Keep connector-native filters operator-authored and reviewable; they are not model
 instructions.</p>
 <h2 id="mapping-priority">Mapping priority<a class="headerlink" href="#mapping-priority" title="Permanent link">&para;</a></h2>
-<p>Validate at least these source fields:</p>
+<p>Source-level mappings live in one place: the <strong>Field mapping</strong> section of the source's
+<strong>Configuration</strong> (and the Map fields step of the Add flow). Eight fields are mapped:</p>
 <table>
 <thead>
 <tr>
 <th>Meaning</th>
+<th>Field</th>
 <th>Common paths</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Time</td>
+<td>Time field</td>
 <td><code>@timestamp</code>, <code>timestamp</code>, <code>event.created</code></td>
 </tr>
 <tr>
-<td>Native ID</td>
-<td><code>event.id</code>, <code>_id</code>, <code>uuid</code></td>
+<td>Source address</td>
+<td>Source IP</td>
+<td><code>source.ip</code>, <code>src_ip</code>, <code>client.ip</code></td>
 </tr>
 <tr>
-<td>Rule</td>
-<td><code>rule.id</code>, <code>rule.name</code>, <code>alert.signature</code></td>
-</tr>
-<tr>
-<td>Severity</td>
-<td><code>event.severity</code>, <code>severity</code>, <code>risk_score</code></td>
-</tr>
-<tr>
+<td>User</td>
 <td>User</td>
 <td><code>user.name</code>, <code>username</code>, <code>account</code></td>
 </tr>
 <tr>
 <td>Host</td>
+<td>Host</td>
 <td><code>host.name</code>, <code>hostname</code>, <code>device.hostname</code></td>
 </tr>
 <tr>
-<td>Source address</td>
-<td><code>source.ip</code>, <code>src_ip</code>, <code>client.ip</code></td>
+<td>Rule</td>
+<td>Rule</td>
+<td><code>rule.id</code>, <code>alert.signature</code></td>
 </tr>
 <tr>
+<td>Rule name</td>
+<td>Rule name</td>
+<td><code>rule.name</code></td>
+</tr>
+<tr>
+<td>Severity</td>
+<td>Severity</td>
+<td><code>event.severity</code>, <code>severity</code>, <code>risk_score</code></td>
+</tr>
+<tr>
+<td>Message</td>
 <td>Message</td>
 <td><code>message</code>, <code>event.original</code>, <code>description</code></td>
 </tr>
 </tbody>
 </table>
-<p>The OCSF mapper preserves the original record even when a field has no canonical
-home. Correct mapping is still essential because correlation, risk, filters, and
-case readability depend on canonical fields.</p>
+<p>Each field offers the fields a test of the source saw, with how often each is set and
+the first sample's value. A mapping that used to sit in <strong>Advanced settings</strong> shows
+"Moved from Advanced settings. Saving keeps it here." and is saved in this section from
+then on. Push receivers keep their Field mapping too.</p>
+<p>The native ID (<code>event.id</code>, <code>_id</code>, <code>uuid</code>) is not mapped; it is read from the record.
+The OCSF mapper preserves the original record even when a field has no canonical home.
+Correct mapping is still essential because correlation, risk, filters, and case
+readability depend on canonical fields. The test's <strong>Mapping coverage</strong> and <strong>Entity
+coverage</strong> checks report how often each mapped field is set in the data, and the
+source page's <strong>Fields</strong> tab shows what the last test saw.</p>
 <h2 id="use-the-sample-analyzer">Use the sample analyzer<a class="headerlink" href="#use-the-sample-analyzer" title="Permanent link">&para;</a></h2>
-<p>Paste one representative synthetic or redacted record into the source editor. The
-analyzer flattens its field paths and deterministically suggests mapping overrides.
-It does not call a model and does not persist the pasted sample.</p>
+<p><strong>Field mapping</strong> (on <strong>Configuration</strong> and in the Add flow) offers <strong>Suggest from a
+sample record</strong>: paste one representative synthetic or redacted record as JSON. The
+analyser flattens its field paths, deterministically suggests mappings and fills only
+the mappings that are still empty. For a push receiver, <strong>Preview parse</strong>
+on <strong>Check delivery</strong> does the same from a pasted payload, with <strong>Use these mappings</strong>.
+Neither calls a model or persists the pasted sample.</p>
 <p>Review every suggestion, save only field names, then test against a separate record.
 Do not paste credentials, tokens, or unnecessary sensitive values.</p>
 <h2 id="validation-checklist">Validation checklist<a class="headerlink" href="#validation-checklist" title="Permanent link">&para;</a></h2>
@@ -3835,16 +4086,16 @@ Operators own mapping approval and should retain reproducible test records.</p>
       
       
         <a
-          href="../custom-connectors/"
+          href="../event-logs-by-push/"
           class="tlsoc-page-footer__link tlsoc-page-footer__link--next"
-          aria-label="Next: Custom connectors"
+          aria-label="Next: Event logs by push"
         >
           <span class="tlsoc-page-footer__title">
-            Custom connectors
+            Event logs by push
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
           </span>
           
-            <span class="tlsoc-page-footer__description">Extend Agentic SOC 0.2 with an out-of-tree connector that preserves manifests, OCSF, provenance, secrets, and retry behavior.</span>
+            <span class="tlsoc-page-footer__description">Send event logs to a searchable store so hunting in chat and the daily event review can read all of them in Agentic SOC 0.2.</span>
           
         </a>
       

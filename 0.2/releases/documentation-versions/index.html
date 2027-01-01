@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -636,6 +637,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -818,6 +825,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1177,6 +1253,8 @@
       
         
       
+        
+      
     
     
     
@@ -1244,6 +1322,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1632,6 +1733,8 @@
       
         
       
+        
+      
     
     
     
@@ -1777,6 +1880,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2516,6 +2642,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2717,6 +2847,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2742,6 +2918,8 @@
   
     
     
+      
+        
       
         
       
@@ -2848,6 +3026,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3754,16 +3955,22 @@ newer Stable or Development material.</p>
 </thead>
 <tbody>
 <tr>
-<td>0.2 installed Testing guide</td>
-<td>0.2.0</td>
-<td>candidate commit on <code>Testing</code></td>
-<td>Testing</td>
+<td>0.2 installed 0.2.1 Stable guide</td>
+<td>0.2.1</td>
+<td>exact verified <code>main</code> commit tagged <code>v0.2.1</code>; installable only after its signed/public artifacts, updater runtime and canonical deployment acceptance (the v0.1.1 bootstrap, the Console update from 0.2.0 and the rollback to 0.2.0) pass</td>
+<td>Stable; acceptance open</td>
 </tr>
 <tr>
-<td>0.2 prospective 0.2.0 Stable guide</td>
+<td>0.2 0.2.0 Stable guide</td>
 <td>0.2.0</td>
-<td>exact verified <code>main</code> commit after it is tagged <code>v0.2.0</code> and all signed/public artifacts plus updater runtime and canonical deployment acceptance pass</td>
-<td>Candidate; Stable only after full acceptance</td>
+<td>exact verified <code>main</code> commit tagged <code>v0.2.0</code>, published with its signed plan and GitHub Release on 2026-12-02</td>
+<td>Stable; canonical acceptance open</td>
+</tr>
+<tr>
+<td>0.2 installed Testing guide</td>
+<td>next 0.2 candidate</td>
+<td>candidate commit on <code>Testing</code> after 0.2.1</td>
+<td>Testing</td>
 </tr>
 <tr>
 <td>0.2 public Stable guide</td>
@@ -3863,7 +4070,7 @@ from that accepted patch and its release notes describe the change. A future
 incompatible or feature release receives a new documentation line rather than
 rewriting 0.2 silently, as 0.2.0 did for the 0.1 line.</p>
 <p>The channel is independent of SemVer. A Testing candidate and a Stable artifact may
-both report application version <code>0.2.0</code>; only accepted <code>main</code>/tag provenance may
+both report application version <code>0.2.1</code>; only accepted <code>main</code>/tag provenance may
 claim a Stable application build. Public documentation can receive corrections on
 <code>Testing</code>, but a published Stable correction receives a new patch version and tag.
 The installed Help Center therefore remains authoritative for the exact binaries
@@ -3902,7 +4109,8 @@ describe only the closest accepted base release.</p>
   line after its release.</li>
 <li>Previously published version directories remain available for older deployments.</li>
 </ul>
-<p>The Stable publication keeps <code>/0.1/</code> and adds <code>/0.2/</code> with the <code>v0.2.0</code> tag;
+<p>The Stable publication keeps <code>/0.1/</code> and added <code>/0.2/</code> with the <code>v0.2.0</code> tag (the <code>v0.2.1</code>
+tag republishes the same <code>/0.2/</code> line);
 <code>/stable/</code>, <code>/latest/</code>, and the public-site root then resolve to the 0.2 line. The
 public site is <code>https://arydestroyer.github.io/Kavach-AgenticSOC/</code>. GitHub does not
 redirect project Pages after a repository rename, so addresses under the former
@@ -3927,10 +4135,10 @@ the documentation bundled with an older installed app inaccurate for that app.</
    <code>deploy</code> jobs for that tag.</li>
 </ol>
 <p><code>main</code> must be the repository's default branch, with <code>Testing</code> as the integration
-branch. On 2026-11-27 the default was still <code>Testing</code>; the maintainer sets it back to
-<code>main</code> before the 0.2.0 tag. GitHub Actions Pages source selection is a one-time
-administrator setting; the workflow deliberately does not carry a personal access
-token that could change repository settings.</p>
+branch. On 2026-11-27 the default was still <code>Testing</code>; on 2026-12-02 it was <code>main</code>
+(maintainer action M1), so a plain clone lands on Stable source. GitHub Actions Pages
+source selection is a one-time administrator setting; the workflow deliberately does
+not carry a personal access token that could change repository settings.</p>
 <p>Pull requests, <code>Testing</code> pushes, and the promoted <code>main</code> commit validate and assemble
 review artifacts. Publication uses the exact annotated release tag after it is shown
 to match the verified <code>main</code> commit. The workflow then uses Mike to update generated

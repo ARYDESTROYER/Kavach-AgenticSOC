@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Browse recent normalized events and find cases, sources, and destinations without changing source data.">
+        <meta name="description" content="Search every event your sources hold with one query language, read an event and the events around it, and find cases, sources and destinations without changing source data.">
       
       
       
@@ -16,7 +16,7 @@
         <link rel="prev" href="../chat/">
       
       
-        <link rel="next" href="../collaboration/">
+        <link rel="next" href="../threat-hunting/">
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -640,6 +641,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -869,9 +876,108 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unified-logs" class="md-nav__link">
+  <a href="#the-explorer" class="md-nav__link">
     <span class="md-ellipsis">
-      Unified logs
+      The explorer
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The explorer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pivot-on-an-entity" class="md-nav__link">
+    <span class="md-ellipsis">
+      Pivot on an entity
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-query-language" class="md-nav__link">
+    <span class="md-ellipsis">
+      The query language
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The query language">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#filter-by-rule-severity-source-or-entity" class="md-nav__link">
+    <span class="md-ellipsis">
+      Filter by rule, severity, source or entity
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-event-sheet" class="md-nav__link">
+    <span class="md-ellipsis">
+      The event sheet
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The event sheet">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#surrounding-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      Surrounding events
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#live" class="md-nav__link">
+    <span class="md-ellipsis">
+      Live
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#keyboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      Keyboard
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#links-and-the-url" class="md-nav__link">
+    <span class="md-ellipsis">
+      Links and the URL
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sources-held-in-memory-and-event-logs-that-arrive-by-push" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sources held in memory and event logs that arrive by push
     </span>
   </a>
   
@@ -881,15 +987,6 @@
   <a href="#a-rules-sheet" class="md-nav__link">
     <span class="md-ellipsis">
       A rule's sheet
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#exact-filters" class="md-nav__link">
-    <span class="md-ellipsis">
-      Exact filters
     </span>
   </a>
   
@@ -914,6 +1011,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-is-recorded" class="md-nav__link">
+    <span class="md-ellipsis">
+      What is recorded
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#treat-log-content-as-data" class="md-nav__link">
     <span class="md-ellipsis">
       Treat log content as data
@@ -926,6 +1032,75 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
+    
+  </span>
+  
+
+      </a>
     </li>
   
 
@@ -1280,6 +1455,8 @@
       
         
       
+        
+      
     
     
     
@@ -1347,6 +1524,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1735,6 +1935,8 @@
       
         
       
+        
+      
     
     
     
@@ -1880,6 +2082,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2619,6 +2844,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2820,6 +3049,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2843,6 +3118,8 @@
   
     
     
+      
+        
       
         
       
@@ -2949,6 +3226,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3475,9 +3775,108 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unified-logs" class="md-nav__link">
+  <a href="#the-explorer" class="md-nav__link">
     <span class="md-ellipsis">
-      Unified logs
+      The explorer
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The explorer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pivot-on-an-entity" class="md-nav__link">
+    <span class="md-ellipsis">
+      Pivot on an entity
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-query-language" class="md-nav__link">
+    <span class="md-ellipsis">
+      The query language
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The query language">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#filter-by-rule-severity-source-or-entity" class="md-nav__link">
+    <span class="md-ellipsis">
+      Filter by rule, severity, source or entity
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-event-sheet" class="md-nav__link">
+    <span class="md-ellipsis">
+      The event sheet
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The event sheet">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#surrounding-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      Surrounding events
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#live" class="md-nav__link">
+    <span class="md-ellipsis">
+      Live
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#keyboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      Keyboard
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#links-and-the-url" class="md-nav__link">
+    <span class="md-ellipsis">
+      Links and the URL
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sources-held-in-memory-and-event-logs-that-arrive-by-push" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sources held in memory and event logs that arrive by push
     </span>
   </a>
   
@@ -3487,15 +3886,6 @@
   <a href="#a-rules-sheet" class="md-nav__link">
     <span class="md-ellipsis">
       A rule's sheet
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#exact-filters" class="md-nav__link">
-    <span class="md-ellipsis">
-      Exact filters
     </span>
   </a>
   
@@ -3514,6 +3904,15 @@
   <a href="#global-search-and-command-palette" class="md-nav__link">
     <span class="md-ellipsis">
       Global search and command palette
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-recorded" class="md-nav__link">
+    <span class="md-ellipsis">
+      What is recorded
     </span>
   </a>
   
@@ -3554,7 +3953,7 @@
       <circle cx="12" cy="12" r="11"></circle>
     </svg>
     <span class="tlsoc-mobile-tocbar__label">
-      Unified logs
+      The explorer
     </span>
     <svg class="tlsoc-mobile-tocbar__chevron" viewBox="0 0 24 24">
       <path d="m6 9 6 6 6-6"></path>
@@ -3570,9 +3969,108 @@
         
         
           <li class="md-nav__item">
-  <a href="#unified-logs" class="md-nav__link">
+  <a href="#the-explorer" class="md-nav__link">
     <span class="md-ellipsis">
-      Unified logs
+      The explorer
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The explorer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pivot-on-an-entity" class="md-nav__link">
+    <span class="md-ellipsis">
+      Pivot on an entity
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-query-language" class="md-nav__link">
+    <span class="md-ellipsis">
+      The query language
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The query language">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#filter-by-rule-severity-source-or-entity" class="md-nav__link">
+    <span class="md-ellipsis">
+      Filter by rule, severity, source or entity
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-event-sheet" class="md-nav__link">
+    <span class="md-ellipsis">
+      The event sheet
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The event sheet">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#surrounding-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      Surrounding events
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#live" class="md-nav__link">
+    <span class="md-ellipsis">
+      Live
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keyboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      Keyboard
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#links-and-the-url" class="md-nav__link">
+    <span class="md-ellipsis">
+      Links and the URL
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sources-held-in-memory-and-event-logs-that-arrive-by-push" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sources held in memory and event logs that arrive by push
     </span>
   </a>
   
@@ -3582,15 +4080,6 @@
   <a href="#a-rules-sheet" class="md-nav__link">
     <span class="md-ellipsis">
       A rule's sheet
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#exact-filters" class="md-nav__link">
-    <span class="md-ellipsis">
-      Exact filters
     </span>
   </a>
   
@@ -3609,6 +4098,15 @@
   <a href="#global-search-and-command-palette" class="md-nav__link">
     <span class="md-ellipsis">
       Global search and command palette
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-is-recorded" class="md-nav__link">
+    <span class="md-ellipsis">
+      What is recorded
     </span>
   </a>
   
@@ -3637,46 +4135,342 @@
 
 
 <h1 id="logs-and-search">Logs and search<a class="headerlink" href="#logs-and-search" title="Permanent link">&para;</a></h1>
-<p>Open <strong>Triage → Logs</strong> to inspect recent events across enabled, browse-capable
-sources. This surface is read-only and requires <code>sources:read</code> when RBAC is enabled.</p>
-<h2 id="unified-logs">Unified logs<a class="headerlink" href="#unified-logs" title="Permanent link">&para;</a></h2>
-<p>The unified view in <strong>Triage → Logs</strong> fans out to each source and merges rows newest
-first. Every row includes <code>source_id</code> and source name so identical-looking events remain
-attributable.</p>
+<p>Open <strong>Triage → Logs</strong> to explore the events of every enabled source that can be
+browsed. Logs is read-only and needs <code>sources:read</code> when role-based access is on.</p>
+<h2 id="the-explorer">The explorer<a class="headerlink" href="#the-explorer" title="Permanent link">&para;</a></h2>
+<p>The page reads, from the top:</p>
 <ul>
-<li>Pull connectors perform a bounded search with the source's own field mapping,
-  index scope, TLS settings, and read-only credential.</li>
-<li>Push, queue, and object-store receivers show their recent in-process browse buffer.</li>
-<li>A source timeout or read error is returned as a per-source failure; successful
-  sources still render.</li>
-<li>The result is capped at 200 rows per source and 200 merged rows (the page asks for
-  150).</li>
+<li><strong>The header</strong> holds the time range, <strong>Off</strong> or <strong>Live</strong>, <strong>Refresh results</strong> and
+  <strong>Keyboard shortcuts</strong>. The time range offers the last 15 minutes, 1 hour, 4 hours,
+  24 hours, 7, 14 or 30 days, the calendar ranges (Today, Yesterday, This week, Last week,
+  This month, in your time zone) and a <strong>Custom range</strong>. Logs opens on the last hour (the
+  last 24 hours in Demo mode) and reads at most 90 days at a time.</li>
+<li><strong>The query bar</strong>: type a query (see <a href="#the-query-language">The query language</a>) and
+  press Enter. <strong>Query syntax</strong> opens a short cheat sheet.</li>
+<li><strong>The source strip</strong>: one chip per source with the number of events it matched, or
+  what happened to it: <em>Not searched</em> (select the <strong>?</strong> beside it for the reason, for
+  example "The query names other sources."), <em>Did not answer in 8 s</em>, <em>Could not be read</em>,
+  <em>Does not allow patterns</em> or <em>Left out after row 200</em>. A source searched over the events
+  it keeps in memory says <em>Held in memory</em>. <strong>Try again</strong> runs the whole search again from
+  the first row. The name of a source that was not searched or did not answer opens its
+  page in <strong>Sources</strong> on <strong>Test</strong>, to find out why. <strong>Queries sent</strong> shows the KQL and the
+  Query DSL each source was sent, with Copy.</li>
+<li><strong>The field sidebar</strong> (shown from 1,400 pixels wide; <strong>Show fields</strong> brings it back
+  on a narrower screen, and on a phone it is behind <strong>Fields</strong>): the common fields first
+  (<code>source.ip</code>, <code>destination.ip</code>, <code>user.name</code>, <code>host.name</code>, <code>event.action</code>,
+  <code>event.outcome</code> and others, then each source's own mapped fields, so a Wazuh or
+  custom-mapped source is never empty), then every other field, 40 at a time. Each row
+  shows the share of matching events that have the field. Open a row for its top five
+  values, each with <strong>Filter for</strong> and <strong>Filter out</strong>, then <strong>Add as column</strong>, <strong>Show
+  events that have this field</strong> and how the counts were taken. <strong>Hide empty fields</strong> is on
+  by default.</li>
+<li><strong>Events over time</strong>: one bar per interval (at most 120 bars), split by <strong>Level</strong>,
+  <strong>Kind</strong> (Events, Alerts and Undeclared, the same kinds as the Kind column, so a record
+  whose feed or source declares no role is counted as Undeclared, never as an event) or
+  <strong>Source</strong>. Split by <strong>Kind</strong>, the page counts records, since Events is one of the
+  kinds: the chart reads <strong>Records over time</strong>, a bar reads "12 records" and the status
+  line "4,812 records". When the query keeps only alerts (<code>@role:"alerts"</code> beside the other
+  terms, as an alerts answer's Open in Logs writes it), the page counts alerts under Level
+  and Source: <strong>Alerts over time</strong> and "132 alerts". Hover or focus a bar for its counts. Click a
+  bar to read that interval, or drag across bars to read the span; <strong>Back to</strong> returns to
+  the window you came from. From the keyboard the chart is one stop: Left and Right move
+  between bars, Enter reads the focused bar, Shift with an arrow selects a span and Escape
+  clears it.</li>
+<li><strong>The status line</strong>: how many events match ("4,812 events", or "At least 10,000
+  events" until the chart's exact count arrives; records under the <strong>Kind</strong> split, alerts
+  for a query that keeps only alerts),
+  <strong>Newest first</strong> or <strong>Oldest first</strong>,
+  the rows shown ("Rows 1 to 200 of 4,812") and <strong>Columns</strong>. Each figure explains itself
+  when you hover or select it.</li>
+<li><strong>The event table</strong>: Time, Source, Level, Rule, Host and Message by default. The time
+  is in your time zone and the column header names it; a group row marks each new day.
+  An alert carries a bell beside its level. <strong>Columns</strong> adds Kind, User, Source IP,
+  Destination, Action, Outcome and any field (<strong>Add as column</strong> in the sidebar or the
+  event sheet), and <strong>Reset</strong> returns to the defaults; your choice follows you to other
+  devices. With an entity condition in the query, <strong>Matched as</strong> joins the columns.</li>
+<li><strong>The Kind column</strong> says what each record is, from the role its feed declares: <strong>Alert</strong>
+  (a bell), <strong>Event</strong> (a pulse) or <strong>Undeclared</strong> (a dashed circle: the record's feed declares
+  no role, so it is not known whether it is an alert or an event; the tooltip says so). A
+  record from a source without feeds (a push source) reads the kind its source declares, and
+  the tooltip says "Alert from a source without feeds." or "Event from a source without
+  feeds.". The event sheet is titled by the same kind (Alert, Event or Record) and names the
+  feed by its label. With Kind shown, the bell moves off the Level cell.</li>
+<li><strong>Load 200 more</strong> reads the next rows, up to 2,000. Past that, narrow the time range or
+  the query.</li>
 </ul>
-<p>The page header holds the time range and Refresh. The time-range pill offers the last
-15 minutes, 1 hour, 4 hours, 24 hours or 7 days, and a refresh choice of <strong>Off</strong> or
-<strong>Live</strong> (a live tail that reads again every 10 seconds). Below it, filter the logs by
-free text, such as a word from the message, a rule or a host name, and press Enter to
-search. The search and the time range apply to pull sources. A push, queue or
-object-store receiver returns its live-tail buffer, which ignores the search and, unless
-an exact filter (below) is set, the time range too; a note above the table names those
-sources.</p>
-<p>The events sit on one panel titled with what it holds, for example "Latest 150 events"
-with "from 3 sources" (or "from 2 of 3 sources" when one did not answer) beside it. The
-table reads newest first:</p>
+<p>While a new search runs, the results you were reading stay on screen, dimmed, and each
+part (rows, chart, fields) is replaced in place as its own answer arrives, so nothing
+jumps. If some sources did not answer, a note says how many and the results leave them
+out. If none answered, the page says so and each chip says why.</p>
+<h3 id="pivot-on-an-entity">Pivot on an entity<a class="headerlink" href="#pivot-on-an-entity" title="Permanent link">&para;</a></h3>
+<p><strong>Search this IP in any role</strong> (from the event sheet) and the Round 18 chat links write
+an entity condition such as <code>@ip:"10.40.1.42"</code>. An entity band then appears above the
+chart: the value and its role, when it was first and last seen in the range, and
+<strong>Matched as</strong> (how many events hold the value in each role field: source, destination,
+client, server, host or related). An event can hold the value in several roles, so these
+counts overlap and do not add up. <strong>Remove</strong> takes the condition out of the query;
+<strong>Ask AI</strong> asks chat about the value.</p>
+<h2 id="the-query-language">The query language<a class="headerlink" href="#the-query-language" title="Permanent link">&para;</a></h2>
+<p>One query language serves Logs today and hunting later. It is close to KQL.</p>
+<table>
+<thead>
+<tr>
+<th>You type</th>
+<th>It finds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>user.name:alice</code></td>
+<td>events whose <code>user.name</code> is exactly <code>alice</code></td>
+</tr>
+<tr>
+<td><code>message:"failed password"</code></td>
+<td>a phrase; quote any value that holds a space, a bracket or a quote</td>
+</tr>
+<tr>
+<td><code>event.outcome:(failure OR unknown)</code></td>
+<td>any of several values (at most 100)</td>
+</tr>
+<tr>
+<td><code>NOT event.outcome:success</code> or <code>-event.outcome:success</code></td>
+<td>everything else</td>
+</tr>
+<tr>
+<td><code>destination.port &gt;= 1024</code>, <code>@timestamp &gt; now-15m</code></td>
+<td>a comparison on a number or a time</td>
+</tr>
+<tr>
+<td><code>network.bytes:[1000 TO *]</code></td>
+<td>a range; <code>*</code> leaves an end open</td>
+</tr>
+<tr>
+<td><code>process.name:power*</code></td>
+<td>a pattern (<code>*</code> and <code>?</code>), which must start with a character</td>
+</tr>
+<tr>
+<td><code>process.name:*</code></td>
+<td>events that have the field at all</td>
+</tr>
+<tr>
+<td><code>failed</code> or <code>"failed password"</code></td>
+<td>free text over the message fields</td>
+</tr>
+</tbody>
+</table>
+<p><code>AND</code>, <code>OR</code> and <code>NOT</code> are written in upper case; a lowercase <code>and</code>, <code>or</code> or <code>not</code> is
+searched as a word, and the bar says so. <code>NOT</code> binds tightest, then <code>AND</code>, then <code>OR</code>;
+writing two conditions side by side means <code>AND</code>. Use brackets to group.</p>
+<p><strong>Letter case.</strong> Keyword fields compare letter case exactly: <code>user.name:Alice</code> does not
+find <code>alice</code>. Analysed text fields (such as <code>message</code> on most mappings) and free text
+ignore letter case.</p>
+<p><strong>Quoting and backslashes.</strong> Inside quotes, write <code>\"</code> for a quote and <code>\\</code> for a
+backslash; a backslash before any other character stays a backslash, so
+<code>process.executable:"C:\Windows\System32\cmd.exe"</code> finds that path as typed. A quoted
+value is never a pattern: <code>file.name:"*"</code> finds a file named <code>*</code>.</p>
+<p><strong>Colons.</strong> After <code>field:</code>, a value runs to the next space or bracket, so
+<code>@ip:2001:db8::1</code>, <code>url.full:http://a.example/x</code> and
+<code>@timestamp &gt; 2026-12-12T09:30:00Z</code> read as one value each.</p>
+<h3 id="filter-by-rule-severity-source-or-entity">Filter by rule, severity, source or entity<a class="headerlink" href="#filter-by-rule-severity-source-or-entity" title="Permanent link">&para;</a></h3>
+<p>In <strong>Triage → Logs</strong>, filter by rule with <code>@rule:"Port scan against the web tier"</code>, by
+severity with <code>@level:high</code> or <code>@level&gt;=high</code>, by source with
+<code>@source:"Elasticsearch (ECS logs)"</code> and by an entity with <code>@ip:192.0.2.150</code>. A rule's
+sheet (<strong>Open all N in Logs</strong>), a case's <strong>Open in Logs</strong> and chat answers write these
+filters for you.</p>
+<p><strong>Keywords.</strong> Words that start with <code>@</code> are the product's own:</p>
+<table>
+<thead>
+<tr>
+<th>Keyword</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@ip</code>, <code>@user</code>, <code>@host</code>, <code>@domain</code>, <code>@hash</code>, <code>@url</code></td>
+<td>the value in any role field of its kind (<code>@ip</code> takes a network such as <code>10.0.0.0/8</code>)</td>
+</tr>
+<tr>
+<td><code>@ip.source</code>, <code>@ip.destination</code>, <code>@user.source</code>, <code>@user.destination</code>, <code>@domain.source</code>, <code>@domain.destination</code></td>
+<td>the same, in one direction</td>
+</tr>
+<tr>
+<td><code>@level</code></td>
+<td><code>info</code>, <code>low</code>, <code>medium</code>, <code>high</code> or <code>critical</code> on each source's own severity scale; also <code>@level&gt;=high</code></td>
+</tr>
+<tr>
+<td><code>@role</code></td>
+<td><code>events</code> or <code>alerts</code>, from the source's feeds. <code>@role:events</code> also matches records whose feed declares no role; the Kind column tells them apart</td>
+</tr>
+<tr>
+<td><code>@feed</code></td>
+<td>a feed id</td>
+</tr>
+<tr>
+<td><code>@source</code></td>
+<td>a source id or its name</td>
+</tr>
+<tr>
+<td><code>@rule</code></td>
+<td>a rule, exactly as named</td>
+</tr>
+</tbody>
+</table>
+<p><strong>When something is wrong.</strong> About 300 milliseconds after you stop typing, the query is
+checked: a problem is underlined at its exact place and listed under the bar ("Problem:
+No source in this search has a field named "event.outcom"." with <strong>Use event.outcome</strong>).
+Select a problem to move the cursor there. A query with a problem does not run; the
+results of the last query that ran stay, and the bar says which query that was. Notes,
+such as a field that only some sources have, never stop a search.</p>
+<p><strong>Suggestions.</strong> While you type, the bar suggests fields (with their type), the <code>@</code>
+keywords and, after <code>field:</code>, values the sources hold. Up and Down move into the list,
+Tab or Enter inserts the chosen suggestion, Enter with nothing chosen runs the query, and
+Escape closes the list.</p>
+<p><strong>Clicks write the query for you.</strong> Filter for, Filter out, Search this IP in any role and
+every Open in Logs turn a value into query text one way only, always as a quoted value,
+so a value that looks like query syntax (<code>") OR ("</code>) stays a value. A value that cannot be
+searched for (a line break, a control or invisible character, more than 1,024
+characters) leaves the action disabled with "This value cannot be searched for. Copy it
+instead." A filter added to a query with <code>OR</code> at the top is bracketed first, a filter that
+is already there changes nothing, and Filter out replaces its own Filter for.</p>
+<h2 id="the-event-sheet">The event sheet<a class="headerlink" href="#the-event-sheet" title="Permanent link">&para;</a></h2>
+<p>Select a row (or press Enter on it) to read the event beside the list (from 1,280 pixels
+wide; full screen on a phone). The sheet reads the event again from its source and shows
+its time in your time zone (the other zone in the tooltip), source, index, event id, kind
+and feed ("Alert, Detections feed", "Event, ECS event logs feed", or "Record, Firewall feed
+(the feed declares no role)" for an undeclared record), level, rule, addresses, user, host,
+action, outcome and message, then the record:</p>
 <ul>
-<li><strong>Time (UTC)</strong> shows each event's time of day; the date is a group row above the
-  events of that day, shown once when the day changes.</li>
-<li><strong>Source</strong> shows the source's short name (its configured name without a trailing
-  part in brackets, so "Splunk Enterprise Security (HEC)" reads "Splunk Enterprise
-  Security"); the full name is the cell's tooltip.</li>
-<li><strong>Rule</strong> is a link: pressing it opens the rule's sheet (see below).</li>
-<li><strong>Severity</strong> shows the named level only (Info, Low, Medium, High or Critical); the
-  tooltip gives the raw score and the scale it was read on ("Score 12 on a 0 to 16
-  scale"), because each source declares its own severity scale.</li>
-<li>The message, and a row's expansion into its source and destination IP, user, host
-  and the raw payload, kept for provenance.</li>
+<li><strong>Table</strong> lists every field and value; <strong>Find a field or value</strong> narrows it. Each row's
+  menu offers <strong>Filter for this value</strong>, <strong>Filter out this value</strong>, <strong>Add as column</strong>,
+  <strong>Search this IP in any role</strong> (on address, user, host, domain, hash and URL fields) and
+  <strong>Copy value</strong>; an entity value also offers <strong>Ask AI</strong>.</li>
+<li><strong>JSON</strong> shows the whole record, searchable, with <strong>Copy JSON</strong> and <strong>Download</strong>.</li>
 </ul>
-<p>On a phone the events are a list rather than a table.</p>
+<p>The footer has <strong>Copy link</strong> (a Logs link that opens this event with your columns and
+sort), <strong>Surrounding events</strong>, and <strong>Previous event</strong> and <strong>Next event</strong> when the list
+allows. Moving to the next event keeps the current one on screen, dimmed, until the next
+one arrives. While the sheet is open beside the list, the list keeps its time, level, host
+and message columns clear of the sheet. When the source no longer holds the event, the
+sheet says why, with <strong>Try again</strong> when the source did not answer.</p>
+<p>The <strong>Rule</strong> of an event is its detection rule. An ordinary event whose source names no
+rule shows the module that logged it as <strong>Module</strong> instead, and the table leaves its Rule
+cell empty, so a routine DNS or web event never reads as a rule.</p>
+<p>The same sheet opens from a source's <strong>Events</strong> tab, a case's <strong>Evidence</strong> and a chat
+answer's matching events. Off Logs, its filter actions and <strong>Open in Logs</strong> open Logs on
+the event's source around the event's time.</p>
+<h3 id="surrounding-events">Surrounding events<a class="headerlink" href="#surrounding-events" title="Permanent link">&para;</a></h3>
+<p><strong>Surrounding events</strong> shows the events just before and after this one, with the event
+marked <strong>This event</strong>. <strong>Around</strong> picks the <strong>Same source</strong>, <strong>Same host</strong> or <strong>Same
+user</strong>; <strong>Show 5 earlier</strong> and <strong>Show 5 later</strong> read more (then 25 at a time, up to 100
+each side). An event with no host or user says so and shows the source's events instead.
+<strong>Back to the event</strong> returns. Selecting one of the surrounding events opens it: on Logs
+it becomes the open row; in a case's Evidence, a source's Events tab or a chat answer it
+opens in the same sheet, with <strong>Back to the first event</strong>.</p>
+<h2 id="live">Live<a class="headerlink" href="#live" title="Permanent link">&para;</a></h2>
+<p>Set the time range's refresh to <strong>Live</strong> to follow new events: every 5 seconds, while the
+tab is visible and the window ends now, new events appear at the top and are briefly
+highlighted (not with reduced motion). The rate line ("about 2.4 events a second") explains
+how it was worked out. Live pauses while the pointer is on the rows, a row has keyboard
+focus, or an event or a rule is open; while it waits it counts the new events ("Live paused
+while you read. 12 new events.") and <strong>Resume</strong> carries on. When more new events arrived
+than one refresh shows, a row between the new and the older events says how many are not
+shown, with <strong>Show them</strong>, which searches exactly that gap. After three failed refreshes
+Live stops and says so. Live follows the newest events, so it runs with <strong>Newest first</strong>
+and on a window that ends now; picking it with <strong>Oldest first</strong> or a window fixed in the
+past says why it stays off.</p>
+<h2 id="keyboard">Keyboard<a class="headerlink" href="#keyboard" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Where</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/</code></td>
+<td>Logs</td>
+<td>focus the query</td>
+</tr>
+<tr>
+<td><code>g</code></td>
+<td>Logs</td>
+<td>go to the results (the row you last used, or the first)</td>
+</tr>
+<tr>
+<td><code>?</code></td>
+<td>Logs</td>
+<td>list these keys</td>
+</tr>
+<tr>
+<td><code>j</code> or Down, <code>k</code> or Up</td>
+<td>the table</td>
+<td>next or previous row</td>
+</tr>
+<tr>
+<td>Right, Left</td>
+<td>a row</td>
+<td>move between the row's time and its rule</td>
+</tr>
+<tr>
+<td>Enter or <code>o</code></td>
+<td>the table</td>
+<td>open the event</td>
+</tr>
+<tr>
+<td><code>[</code> and <code>]</code></td>
+<td>the event sheet</td>
+<td>previous or next event</td>
+</tr>
+<tr>
+<td><code>f</code>, <code>F</code></td>
+<td>a field row of the sheet</td>
+<td>filter for, filter out the value</td>
+</tr>
+<tr>
+<td><code>c</code></td>
+<td>a field row of the sheet</td>
+<td>add the field as a column</td>
+</tr>
+<tr>
+<td>Escape</td>
+<td>anywhere</td>
+<td>close the innermost layer</td>
+</tr>
+<tr>
+<td>Shift+L</td>
+<td>Logs</td>
+<td>turn Live on or off</td>
+</tr>
+</tbody>
+</table>
+<p>The table is one stop for Tab: Tab reaches the row you last used and the next Tab leaves the
+table. <strong>Skip to the results</strong>, the first stop after the query, goes there directly.
+Keys never fire while you type in a field, or with Ctrl, Alt or Cmd held. Inside a case,
+the event sheet's keys stay in the sheet and the Case Manager's own keys keep their
+meaning.</p>
+<h2 id="links-and-the-url">Links and the URL<a class="headerlink" href="#links-and-the-url" title="Permanent link">&para;</a></h2>
+<p>The address holds the query as typed, the window (relative and calendar ranges are kept
+as written, so a link reads the same to whoever opens it) and the open event, so Back
+undoes a search and a link reopens the same view. Links from earlier versions still
+open: their rule, severity, source and entity filters are written into the query once.</p>
+<h2 id="sources-held-in-memory-and-event-logs-that-arrive-by-push">Sources held in memory and event logs that arrive by push<a class="headerlink" href="#sources-held-in-memory-and-event-logs-that-arrive-by-push" title="Permanent link">&para;</a></h2>
+<p>A pull source (Elasticsearch, OpenSearch, Wazuh) is searched natively over everything its
+index pattern holds, typed by its own field mapping and read with its read-only key. A
+push, queue or object-store receiver keeps only its newest 500 events in memory; Logs
+searches those, comparing values exactly, and its chip says <em>Held in memory</em>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Forward event logs you want to search</p>
+<p>To search event logs that arrive by push (syslog, HTTP, queues), forward them to
+Elasticsearch or OpenSearch as well and add that cluster as a pull source. The push
+buffer is volatile: restarting the backend clears it.</p>
+</div>
+<p><strong>Check a cluster before you rely on it.</strong> An operator can run
+<code>scripts/probe_log_explore.py</code> against an index with a read-only key: it reads the field
+capabilities, sends the explorer's searches, chart and field reads, and prints each
+request's status, time, total and any refused clause, never a document value.</p>
 <h2 id="a-rules-sheet">A rule's sheet<a class="headerlink" href="#a-rules-sheet" title="Permanent link">&para;</a></h2>
 <p>Pressing a rule anywhere in the Console (a log row, a case's facts, Auto-tuning, the
 Cyber Defence Center's top signatures, a dashboard rule widget) opens the same rule
@@ -3688,31 +4482,22 @@ top source IPs and targets, the latest alerts, the cases, and the rule's facts (
 is defined, its tuning and any "declared benign" policy). Each part checks its own
 permission, so a missing permission hides one part, never the sheet, and the sheet never
 states a zero it did not count. Opening it calls no model. <strong>Open all N in Logs</strong> opens
-<strong>Triage → Logs</strong> filtered to that rule (the number only when the count is exact),
-<strong>Show the N cases</strong> opens those cases, and <strong>Ask AI about this rule</strong> asks chat about
-it.</p>
-<h2 id="exact-filters">Exact filters<a class="headerlink" href="#exact-filters" title="Permanent link">&para;</a></h2>
-<p>Opened from a rule's sheet or a chat answer, <strong>Triage → Logs</strong> can carry exact filters
-the server applies: "Rule is" (the exact rule value), "Severity is High" (one named
-level) and "Severity High or above". Each is a removable chip. While "Rule is" is set
-the Rule column is left out, and the event count above the table is the server's matched
-count ("381 events · last 3 days", or "At least 1,000 events" when a source could not
-count exactly), never a sum of the rows shown. The filters apply to a live-tail buffer
-too, and while one is set the buffer is also kept to the time range, so its rows match
-the window the header names. A linked window longer than 90 days keeps every filter and
-reads the last 90 days of that window, and the header says so.</p>
-<div class="admonition warning">
-<p class="admonition-title">Recent push logs are not an archive</p>
-<p>The push browse buffer is volatile. Restarting the backend clears it. Cases keep
-selected identifiers and evidence, but the authoritative raw event should remain
-in the sending system, broker, or object store.</p>
-</div>
+Logs on that rule, <strong>Show the N cases</strong> opens those cases, and <strong>Ask AI about this rule</strong>
+asks chat about it.</p>
 <h2 id="browse-one-source">Browse one source<a class="headerlink" href="#browse-one-source" title="Permanent link">&para;</a></h2>
-<p>From <strong>Platform → Sources</strong>, open a source and choose its log view when available.
-This runs the same bounded source-specific search or buffer read. An empty result can
-mean a quiet source, an overly narrow time range, a mapping mismatch, or a source that
-has not received data; check source health and coverage before concluding that the
-pipeline is broken.</p>
+<p>From <strong>Platform → Sources</strong>, open a source and choose its <strong>Events</strong> tab: its newest 25
+events of the last 24 hours in the same event table, with how many events it holds in that
+time. Select a row to open the event sheet. <strong>Open in Logs</strong>, on the tab or in the source's
+row menu on the Sources list, opens the explorer on that source. A source that is turned off
+still shows its events: the tab says that nothing new arrives from it and shows the events
+it still holds. A source whose connector cannot list events is not read; the tab says "This
+source cannot list its events." and offers no <strong>Open in Logs</strong>. While Demo mode is on, a
+real source that could list its events says "Demo mode is on, and the Demo view reads only
+the Demo sources, so this source's events are not listed here." An empty result can mean a
+quiet source, a mapping mismatch or a source that has not received data; check source health
+before concluding that the pipeline is broken.</p>
+<p>A case's <strong>Evidence</strong> offers <strong>Search in Logs</strong> beside its primary entity: Logs opens on the
+last 7 days with every event that holds the value in any role (<code>@ip:"203.0.113.9"</code>).</p>
 <h2 id="global-search-and-command-palette">Global search and command palette<a class="headerlink" href="#global-search-and-command-palette" title="Permanent link">&para;</a></h2>
 <p>Use the command palette to find:</p>
 <ul>
@@ -3725,18 +4510,26 @@ pipeline is broken.</p>
 Workspace Chat with what you typed in the composer, ready to review and send. Chat
 entries are listed after pages and settings, so pressing Enter on a page name still
 opens that page.</p>
+<p>Pages come first under <strong>Go to page</strong> when their name is what you typed, starts with it,
+or has a word that starts with it: "appro" finds <strong>Approvals</strong> and "audit" finds <strong>Audit
+log</strong>. Enter always opens the first row on screen: when matching cases and sources arrive
+a moment after you type, they are listed above the other rows and the selection moves back
+to the top, unless you already moved it with the arrow keys or the pointer.</p>
 <p>Global search is bounded and requires <code>cases:read</code>. It is a navigation aid, not an
 unbounded raw-event search engine.</p>
-<p><strong>Open in Logs</strong> on a Workspace Chat result opens this page with the exact query,
-source, and absolute time window behind that result, so you can inspect the events
-yourself. It is offered only when the Logs page can apply the same filter. <strong>Live tail</strong>
-is unavailable only while that window ends at a fixed time in the past, because nothing
-new can arrive in it; choose another time range to follow new events.</p>
+<p><strong>Open in Logs</strong> on a Workspace Chat result opens Logs with the exact query and absolute
+time window behind that result, so you can inspect the events yourself. A result filtered to
+alerts opens with <code>@role:"alerts"</code>; one filtered to event logs or to undeclared records offers
+Copy query instead, since <code>@role:"events"</code> also matches records whose feed declares no role.</p>
+<h2 id="what-is-recorded">What is recorded<a class="headerlink" href="#what-is-recorded" title="Permanent link">&para;</a></h2>
+<p>Each person's searches are recorded as <strong>Logs searched</strong> rows (one per query and set of
+sources every ten minutes, naming the query and the sources read), and opening an event or
+its surrounding events as <strong>Log event viewed</strong>. Nothing you search is sent to a model.</p>
 <h2 id="treat-log-content-as-data">Treat log content as data<a class="headerlink" href="#treat-log-content-as-data" title="Permanent link">&para;</a></h2>
 <p>Log messages, field names, entities, and raw payload values can be attacker
-controlled. Agentic SOC renders them as plain data and fences them before model use. Do not
-copy an instruction embedded in a log into a trusted runbook or memory entry without
-independent verification.</p>
+controlled. Agentic SOC renders them as plain text and fences them before any model use.
+Do not copy an instruction embedded in a log into a trusted runbook or memory entry
+without independent verification.</p>
 <p>Continue with <a href="../investigation/">Investigation</a> or the
 <a href="../../sources/support-matrix/">source support matrix</a>.</p>
 
@@ -3792,16 +4585,16 @@ independent verification.</p>
       
       
         <a
-          href="../collaboration/"
+          href="../threat-hunting/"
           class="tlsoc-page-footer__link tlsoc-page-footer__link--next"
-          aria-label="Next: Collaboration"
+          aria-label="Next: Threat hunting"
         >
           <span class="tlsoc-page-footer__title">
-            Collaboration
+            Threat hunting
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
           </span>
           
-            <span class="tlsoc-page-footer__description">Coordinate analysts with case ownership, discussion, screenshots, tasks, and history.</span>
+            <span class="tlsoc-page-footer__description">Hunt in Workspace Chat with code-built queries over your event logs, read the hunt's outcome, and know what a hunt can and cannot prove.</span>
           
         </a>
       

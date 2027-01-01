@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -636,6 +637,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -818,6 +825,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1177,6 +1253,8 @@
       
         
       
+        
+      
     
     
     
@@ -1244,6 +1322,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1632,6 +1733,8 @@
       
         
       
+        
+      
     
     
     
@@ -1777,6 +1880,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2685,6 +2811,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2886,6 +3016,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2909,6 +3085,8 @@
   
     
     
+      
+        
       
         
       
@@ -3015,6 +3193,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3983,8 +4184,8 @@ they are not acknowledged as successfully processed and then forgotten.</p>
 <p>Exactly-once side effects are achieved through idempotency and an outbox, not by
 claiming an exactly-once network.</p>
 <h2 id="normalisation-and-the-mapping-assistant">Normalisation and the mapping assistant<a class="headerlink" href="#normalisation-and-the-mapping-assistant" title="Permanent link">&para;</a></h2>
-<p>The current source editor can inspect a pasted sample and make deterministic field
-suggestions. A production mapping assistant should extend that safely—it should not
+<p>A source's Field mapping can inspect a pasted sample and make deterministic field
+suggestions. A production mapping assistant should extend that safely: it should not
 generate executable parser code or silently rewrite a live source.</p>
 <pre class="mermaid"><code>flowchart LR
     A["Profile 50–200 samples"] --&gt; B["Redact values; keep names, types, shapes"]

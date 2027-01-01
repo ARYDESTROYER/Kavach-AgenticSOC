@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -636,6 +637,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -818,6 +825,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1177,6 +1253,8 @@
       
         
       
+        
+      
     
     
     
@@ -1244,6 +1322,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1632,6 +1733,8 @@
       
         
       
+        
+      
     
     
     
@@ -1777,6 +1880,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2635,6 +2761,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2836,6 +2966,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2859,6 +3035,8 @@
   
     
     
+      
+        
       
         
       
@@ -2965,6 +3143,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3743,7 +3944,7 @@ Compose topology, and public anonymous pull access to the release's <code>backen
 <h2 id="standalone-stack">Standalone stack<a class="headerlink" href="#standalone-stack" title="Permanent link">&para;</a></h2>
 <ol>
 <li>After every signed-publication and canonical runtime acceptance gate passes, check
-   out the accepted <code>v0.2.0</code> tag for Stable; use the <code>Testing</code> branch only for
+   out the accepted <code>v0.2.1</code> tag for Stable; use the <code>Testing</code> branch only for
    acceptance testing.</li>
 <li>Copy <code>.env.example</code> to <code>.env</code> and set a strong PostgreSQL password.</li>
 <li>Configure authentication and provider credentials.</li>
@@ -3764,9 +3965,12 @@ host, so deploy only the reviewed supervisor image, restrict access to the host 
 Compose project, protect <code>.env</code> and updater volumes, and never expose the control
 socket over TCP.</p>
 <p>The remote uses <code>Testing</code> for integration and <code>main</code> for accepted Stable
-source. Version 0.2.0 is Stable only when the exact verified <code>main</code> commit has the
-immutable <code>v0.2.0</code> tag, matching signed/public artifacts, and completed canonical
-runtime acceptance. A pull of <code>main</code> receives the current accepted Stable tree while
+source. Version 0.2.1 is the current release: it is Stable from the exact verified
+<code>main</code> commit with the immutable <code>v0.2.1</code> tag, and installable once its matching
+signed/public artifacts and canonical runtime acceptance (the v0.1.1 bootstrap, the
+Console update from 0.2.0 and the rollback to 0.2.0) complete. The <code>v0.2.0</code> tag and its
+signed release were published on 2026-12-02 with their canonical acceptance still open,
+so the last Stable release verified as installable remains v0.1.1. A pull of <code>main</code> receives the current accepted Stable tree while
 integration work continues on <code>Testing</code>. Branch
 protections, required checks, and release-environment policy remain repository
 settings that administrators must verify independently.</p>
@@ -3782,7 +3986,7 @@ before canonical publication. Version <code>v0.1.12</code> completed the full si
 release, then canonical v0.1.1 bootstrap failed closed before application mutation
 because matching absent legacy state-schema labels were normalized asymmetrically.
 Both are superseded and are not supported installation sources.
-Use <code>v0.2.0</code> only when its complete
+Use <code>v0.2.1</code> only when its complete
 publication gate, canonical signed Release, anonymous digest-pull evidence, and
 canonical PostgreSQL Compose runtime acceptance
 verify; otherwise use a previously verified Stable release.</p>
@@ -3844,13 +4048,13 @@ not by age or backup policy. Monitor the volume and export important ZIPs into a
 independent controlled archive. Never store artifacts in the updater control, state, or
 backup volumes.</p>
 <h2 id="image-identity">Image identity<a class="headerlink" href="#image-identity" title="Permanent link">&para;</a></h2>
-<p>Backend and web images use the machine version <code>0.2.0</code> and accept OCI version,
+<p>Backend and web images use the machine version <code>0.2.1</code> and accept OCI version,
 revision, build-date, and source metadata. Record the image digest and
 <code>/api/health/build-info</code> result with each deployment. Do not treat a mutable branch or
 image tag as an immutable release identity.</p>
 <p>Release channel is stamped independently from SemVer. Source builds default to
-<code>TLSOC_RELEASE_CHANNEL=testing</code>; the accepted <code>main</code>/<code>v0.2.0</code> build must explicitly
-set it to <code>stable</code>. This preserves the same <code>0.2.0</code> candidate identity through
+<code>TLSOC_RELEASE_CHANNEL=testing</code>; the accepted <code>main</code>/<code>v0.2.1</code> build must explicitly
+set it to <code>stable</code>. This preserves the same <code>0.2.1</code> version identity through
 acceptance without allowing a Testing build to report itself as Stable.</p>
 <p>Set <code>TLSOC_VERSION</code>, <code>TLSOC_RELEASE_CHANNEL</code>, <code>TLSOC_BUILD_SHA</code>, and
 <code>TLSOC_BUILD_DATE</code> explicitly through the reference Compose build. Its Dockerfiles
@@ -3924,12 +4128,14 @@ privileged supervisor.</p>
 Updater protocol 1 pins its version-invariant bytes in
 <code>deploy/update-base-v1.sha256</code>; the signed generated override carries versioned image
 digests. Changing that base requires a new updater protocol and manual bootstrap.</p>
-<p>The v0.1.1 to v0.2.0 bootstrap must run from the clean, exact annotated <code>v0.2.0</code> tag
+<p>The v0.1.1 to v0.2.1 bootstrap must run from the clean, exact annotated <code>v0.2.1</code> tag
 whose commit remains contained in <code>origin/main</code>, with
 <code>AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC</code> set in <code>.env</code> first. It
-installs the initial supervisor transport and then delegates the complete v0.2.0
+installs the initial supervisor transport and then delegates the complete v0.2.1
 transition to the signed release plan
-and durable update state machine. After bootstrap, use
+and durable update state machine. A deployment bootstrapped on 0.2.0 needs no second
+bootstrap: the Console's <strong>Update v0.2.1</strong> applies the signed plan and replaces the
+installed supervisor, whose version moves from 0.2.0 to 0.2.1. After bootstrap, use
 <code>./scripts/agentic-soc-compose.sh</code> for
 every manual lifecycle command. Raw <code>docker compose -f
 deploy/docker-compose.agnostic.yml ...</code> bypasses the active digest override and is
@@ -3953,11 +4159,11 @@ publication attempts, the published-but-bootstrap-blocked <code>v0.1.6</code> th
 records, and the failed-publication <code>v0.1.9</code> through <code>v0.1.11</code> records are
 not canonical installable Stable sources and cannot bootstrap by relabelling
 themselves. If an earlier attempt left an inspectable idle older supervisor on an
-unchanged v0.1.1 application, the v0.2.0 bootstrap replaces that exact-version
+unchanged v0.1.1 application, the v0.2.1 bootstrap replaces that exact-version
 mismatch before signed-plan verification. Reconcile other states through the
-documented 0.2.0 path appropriate to their installed release. Because bootstrap
-requires a strictly newer target, an already-running 0.2.0 cannot bootstrap from the
-0.2.0 plan.</p>
+documented 0.2.1 path appropriate to their installed release. Because bootstrap
+requires a strictly newer target, an already-running 0.2.1 cannot bootstrap from the
+0.2.1 plan.</p>
 <p>The wrapper and supervisor also share a lifecycle lock: inspection commands remain
 available, while mutating or unknown Compose commands are refused for the full durable
 update transaction. Target pins remain private through self-handoff, writer quiescence,

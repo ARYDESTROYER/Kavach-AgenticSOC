@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -636,6 +637,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -818,6 +825,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1177,6 +1253,8 @@
       
         
       
+        
+      
     
     
     
@@ -1244,6 +1322,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1804,6 +1905,8 @@
       
         
       
+        
+      
     
     
     
@@ -1949,6 +2052,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2688,6 +2814,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2889,6 +3019,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2912,6 +3088,8 @@
   
     
     
+      
+        
       
         
       
@@ -3018,6 +3196,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3978,15 +4179,6 @@ setup wizard you can still add a real source while Demo Mode is on. It is saved,
 list shows only the Demo sources until Demo Mode is turned off.</p>
 <h3 id="sections-new-or-moved-in-this-release">Sections new or moved in this release<a class="headerlink" href="#sections-new-or-moved-in-this-release" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>General → Discounted inference</strong> moved here from the Jobs page. It holds the live
-  Flex preference for compatible alert investigations, its standard fallback, and the
-  optional asynchronous Batch queue. Anyone who can read models can open it. It saves
-  with the rest of Settings, so changing it needs the settings management permission;
-  on the Jobs page it saved on its own and needed model management. Every built-in
-  role holds both permissions or neither, so only a custom role that holds one without
-  the other notices. Without settings management the section is read-only. The usage ledger
-  records the tier each call actually used, and neither path changes a verdict or a case
-  decision.</li>
 <li><strong>Integrations → Runbooks</strong> holds every runbook setting: whether runbooks are on, a
   link to the runbook library, attaching the matching runbook to a case and the
   <strong>Generic incident</strong> fallback (a checklist for people, never given to the agent as
@@ -3998,6 +4190,23 @@ list shows only the Demo sources until Demo Mode is turned off.</p>
   trusted, and a runbook never closes or escalates a case, although guidance can change
   the verdict the agent returns. <strong>Knowledge &amp; threat context → Retrieval</strong> shows
   whether Published runbooks are in retrieval and links here. See <a href="../../intelligence/runbooks/">Runbooks</a>.</li>
+<li><strong>Organization → Health</strong> comes first in its group. It is a live reading of the
+  deployment: a Healthy, Degraded or Unhealthy verdict with its reasons and since when, a
+  state for each of its eight parts, and the figures behind each. Every built-in role can open it (<code>settings:read</code>);
+  the other Organization sections need the settings management permission, so an
+  analyst's Organization group holds Health alone. Health needs no preferences: when the
+  preferences cannot be loaded, opening Health still shows it under the load error, and
+  any other section offers <strong>Open Health</strong>. See
+  <a href="../../operations/health-backup/#the-health-page">The Health page</a>.</li>
+<li><strong>General → Discounted inference</strong> moved here from the Jobs page. It holds the live
+  Flex preference for compatible alert investigations, its standard fallback, and the
+  optional asynchronous Batch queue. Anyone who can read models can open it. It saves
+  with the rest of Settings, so changing it needs the settings management permission;
+  on the Jobs page it saved on its own and needed model management. Every built-in
+  role holds both permissions or neither, so only a custom role that holds one without
+  the other notices. Without settings management the section is read-only. The usage ledger
+  records the tier each call actually used, and neither path changes a verdict or a case
+  decision.</li>
 <li><strong>General → Data scope</strong> starts with <strong>Connected sources</strong>, one row that shows how
   many sources are enabled ("5 of 5 enabled") and opens the Sources page.</li>
 <li><strong>Account → Security &amp; two-factor</strong> is one row, <strong>Two-factor authentication</strong>, with
@@ -4038,12 +4247,12 @@ list shows only the Demo sources until Demo Mode is turned off.</p>
   Posture with one switch, <strong>Team activity page</strong> (on by default). Off, nobody can open
   <strong>Analytics → Team activity</strong>, and its API answers <code>409 team_activity_off</code>. See
   <a href="../../analyst/team-activity/">Team activity</a>.</li>
-<li><strong>General → Detection</strong> has an <strong>Auto-close review</strong> group beside the auto-close
-  controls: <strong>Send automatic closes for review</strong> (on by default), <strong>Share of automatic
-  closes picked</strong> (0 to 50%, default 5%), <strong>Most picked in a day</strong> (0 to 200, default
-  10, per day in the SLA time zone), <strong>Most of one rule in a day</strong> (1 to 50, default 3)
-  and <strong>Days before a review expires</strong> (1 to 30, default 7). A value outside its range is
-  refused when you save. See <a href="../../automation/auto-close-review/">Auto-close review</a>.</li>
+<li><strong>General → Correlation, risk, auto-close</strong> has an <strong>Auto-close review</strong> group beside
+  the auto-close controls: <strong>Send automatic closes for review</strong> (on by default), <strong>Share
+  of automatic closes picked</strong> (0 to 50%, default 5%), <strong>Most picked in a day</strong> (0 to
+  200, default 10, per day in the SLA time zone), <strong>Most of one rule in a day</strong> (1 to 50,
+  default 3) and <strong>Days before a review expires</strong> (1 to 30, default 7). A value outside
+  its range is refused when you save. See <a href="../../automation/auto-close-review/">Auto-close review</a>.</li>
 <li><strong>Security &amp; access → Users</strong>: <strong>Change roles</strong> keeps only custom roles that still
   exist. A custom role deleted after it was assigned grants nothing; the dialog names it
   and removes it from the account when you save.</li>
@@ -4122,6 +4331,11 @@ point-in-time rollback in version 0.2.</p>
   changed to anything else stays as you set it. A value you chose that happens to equal
   an earlier default cannot be told apart from it, so it moves too; set it again after
   the upgrade.</li>
+<li><strong>Log reads:</strong> <strong>Source reads per question</strong> (40 by default, 1 to 400), how many times
+  one question may read your log sources, so a question in Unlimited mode cannot overload
+  your SIEM. One lookup reading one source counts once, and a question that reaches the
+  limit says so. Entity questions ("investigate all logs from 203.0.113.7") read the last
+  7 days unless asked, and widen once to the last 30 days when nothing matched.</li>
 <li><strong>Indicator lookups:</strong> how many indicators chat may send to enrichment providers per
   question and per conversation (0 turns the lookup off, and chat's access list then
   says it is turned off on this deployment), internal domain suffixes that are never
@@ -4161,8 +4375,12 @@ branch HEAD remains observation-only. <strong>Check now</strong> is available on
 the server-saved configuration, so an unsaved repository edit can never be checked as
 though it were durable. If GitHub is unavailable, the rest of Settings remains usable
 and a previous verified result may be shown as <strong>Last verified</strong>.</p>
-<p>The channel cards themselves remain read-only observations. An amber source notice is
-only a review link and changing the saved repository never grants deployment authority.</p>
+<p>The channel cards themselves remain read-only observations. The source notice (a
+<strong>Source available</strong> section in the release badge's popover, marked by a dot on the
+badge) is only a review link, and changing the saved repository never grants deployment
+authority. When system updates are unavailable on a deployment, the same popover names
+why ("Unavailable on this deployment" or "Update status could not be read") and its
+<strong>Why</strong> opens the update panel with the blockers and their remediation.</p>
 <p>For the reference standalone Compose/PostgreSQL profile, a separately bootstrapped
 private supervisor adds a guarded <strong>Update to vX.Y.Z</strong> action beside the version badge.
 Only the built-in super-administrator can preflight or start it after recent

@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -640,6 +641,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -930,6 +937,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1289,6 +1365,8 @@
       
         
       
+        
+      
     
     
     
@@ -1356,6 +1434,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1744,6 +1845,8 @@
       
         
       
+        
+      
     
     
     
@@ -1889,6 +1992,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2628,6 +2754,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2829,6 +2959,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2852,6 +3028,8 @@
   
     
     
+      
+        
       
         
       
@@ -2958,6 +3136,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3803,15 +4004,18 @@ every tab, the <strong>case facts</strong> list the outcome, signal, times, sour
 and campaign, and the record. From a wide enough pane they are a column, shown or hidden
 with <strong>]</strong>; a narrower pane opens them in a side sheet.</p>
 <ul>
-<li><strong>Brief</strong>: the case at a glance. When a runbook is attached to an open case, its
-  <strong>Next step</strong> row sits at the top. Then four lanes, each tagged with where it comes
-  from: Evidence (why the detection fired), Assessment (the AI's summary in two or three
-  sentences and its recommendation), Decision (what the code decided, in plain words,
-  with the policy inputs and any automation applied) and People (runbook progress,
-  discussion, files and the last status change or runbook step a person made). <strong>How this case was built</strong> folds the input → correlate → risk
-  assigned → triage → investigate → decision story. Expanding Risk Assigned shows the
-  scoring run's arithmetic (with today's weights, said so, for older cases); the final
-  stage marker pulses.</li>
+<li><strong>Summary</strong>: the case at a glance, a visual incident overview with one small graphic per
+  module, each tagged with where it comes from: the <strong>Situation</strong> band (the AI verdict and
+  confidence against the auto-close bar of today's policy, the risk's recorded factors as a
+  stacked bar and the SLA clock, with the decision line saying who settled the case;
+  <strong>View record</strong> opens the policy inputs and automation applied), the AI summary (the
+  AI's reading in at most three sentences, its recommended action and its key findings),
+  the runbook's <strong>Response</strong> as a phase strip with its next step, the <strong>Attack chain</strong>
+  (ATT&amp;CK techniques on the tactics in order), the <strong>Activity</strong> (the detection window and
+  the case clock on their own scales), the <strong>Scope</strong> (the values the events name, with
+  counts) and the <strong>Related cases</strong>. <strong>How this case was built</strong> opens the input →
+  correlate → risk assigned → triage → investigate → decision story in a side sheet; Risk Assigned shows the scoring run's arithmetic (with
+  today's weights, said so, for older cases).</li>
 <li><strong>Evidence</strong>: what the sources said. <strong>What happened</strong>, the entities, then <strong>Threat
   context</strong>: indicator reputation, ATT&amp;CK context, and the persisted redacted Input
   alerts → Correlation cluster → Opened case explanation. Focus or hover its nodes for

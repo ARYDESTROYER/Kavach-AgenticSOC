@@ -16,7 +16,7 @@
         <link rel="prev" href="../knowledge-memory/">
       
       
-        <link rel="next" href="../enrichment/">
+        <link rel="next" href="../hunt-library/">
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -638,6 +639,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -820,6 +827,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1181,6 +1257,8 @@
       
         
       
+        
+      
     
     
     
@@ -1334,6 +1412,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Writing a runbook">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      Limits
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1366,6 +1459,102 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trials" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trials
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Trials">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#starting-a-trial" class="md-nav__link">
+    <span class="md-ellipsis">
+      Starting a trial
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#while-a-trial-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      While a trial runs
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#moving-a-published-version-back-to-trial" class="md-nav__link">
+    <span class="md-ellipsis">
+      Moving a published version back to trial
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-a-trial" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reading a trial
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-the-telemetry" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reading the telemetry
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#all-trials" class="md-nav__link">
+    <span class="md-ellipsis">
+      All trials
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trial-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trial settings
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#demo-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      Demo Mode
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#performance" class="md-nav__link">
+    <span class="md-ellipsis">
+      Performance
+    </span>
+  </a>
   
 </li>
       
@@ -1409,6 +1598,29 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
+    
+  </span>
+  
+
+      </a>
     </li>
   
 
@@ -1792,6 +2004,8 @@
       
         
       
+        
+      
     
     
     
@@ -1937,6 +2151,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2676,6 +2913,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2877,6 +3118,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2900,6 +3187,8 @@
   
     
     
+      
+        
       
         
       
@@ -3006,6 +3295,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3571,6 +3883,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Writing a runbook">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      Limits
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3603,6 +3930,102 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trials" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trials
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Trials">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#starting-a-trial" class="md-nav__link">
+    <span class="md-ellipsis">
+      Starting a trial
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#while-a-trial-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      While a trial runs
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#moving-a-published-version-back-to-trial" class="md-nav__link">
+    <span class="md-ellipsis">
+      Moving a published version back to trial
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-a-trial" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reading a trial
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-the-telemetry" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reading the telemetry
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#all-trials" class="md-nav__link">
+    <span class="md-ellipsis">
+      All trials
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trial-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trial settings
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#demo-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      Demo Mode
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#performance" class="md-nav__link">
+    <span class="md-ellipsis">
+      Performance
+    </span>
+  </a>
   
 </li>
       
@@ -3723,6 +4146,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Writing a runbook">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      Limits
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -3755,6 +4193,102 @@
         
       </ul>
     </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trials" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trials
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Trials">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#starting-a-trial" class="md-nav__link">
+    <span class="md-ellipsis">
+      Starting a trial
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#while-a-trial-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      While a trial runs
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#moving-a-published-version-back-to-trial" class="md-nav__link">
+    <span class="md-ellipsis">
+      Moving a published version back to trial
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-a-trial" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reading a trial
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-the-telemetry" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reading the telemetry
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#all-trials" class="md-nav__link">
+    <span class="md-ellipsis">
+      All trials
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trial-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trial settings
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#demo-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      Demo Mode
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#performance" class="md-nav__link">
+    <span class="md-ellipsis">
+      Performance
+    </span>
+  </a>
   
 </li>
         
@@ -3816,7 +4350,7 @@ policy does that.</p>
 <ul>
 <li><strong>The library and the editor</strong>, where your team writes, reviews and publishes runbooks.</li>
 <li><strong>The case</strong>, where the matching runbook appears on the Response tab of Case detail and
-  Case Manager (the runbook and the case's tasks), with a Next step row on the Brief tab.</li>
+  Case Manager (the runbook and the case's tasks), with a Response module on the Summary tab.</li>
 <li><strong>The investigator</strong>, which reads the published runbook that specifically matches a
   cluster as trusted guidance before it investigates, and the knowledge search, which
   indexes published runbooks. The Generic incident fallback is never given to the
@@ -3902,7 +4436,7 @@ four of them.</p>
 </tr>
 <tr>
 <td>Decision</td>
-<td>A person picks one of two to six options</td>
+<td>A person picks one of two to sixty options</td>
 <td>The option, who and when; an option can mark later steps Not applicable</td>
 </tr>
 <tr>
@@ -3977,9 +4511,10 @@ has three views of the same runbook:</p>
 <li><strong>Preview as analyst</strong> shows the case's runbook as an analyst will see it before anyone
   starts. <strong>Fill with</strong> a recent matching case resolves the lookup values from that case (a
   screen reader hears when they arrive and which values the case does not have), and
-  the meter shows the investigator guidance against its budget, for example "Investigator
-  guidance: 2,140 of 3,000 characters". A fallback runbook shows no meter: it is a
-  checklist for people and the investigator is never given it as guidance.</li>
+  the meter shows the investigator guidance against its limit, for example "Investigator
+  guidance: 2,140 of 6,000 characters". A version over it can be published, but the
+  investigator is not given it. A fallback runbook shows no meter: it is a checklist for
+  people and the investigator is never given it as guidance.</li>
 <li><strong>Source</strong> shows the Markdown. Chips and front matter are the same fields; edit either, and
   the outline follows as you type.</li>
 </ul>
@@ -4024,6 +4559,97 @@ elsewhere add nothing. Done and Escape return you to the condition's chip you op
 from, or to <strong>Add condition</strong>; a click on another field leaves you in that field.
 Without <code>runbooks:manage</code>, <code>#/runbooks?id=new</code> says you cannot create runbooks instead of
 opening an empty draft.</p>
+<h3 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h3>
+<p>Every field has a limit, which the editor counts as you type and the server checks when you
+save. A draft may run over a field's limit, though never over the number of steps or the size
+of the Markdown file; only a version within every limit can be published.</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Title</td>
+<td>120 characters</td>
+</tr>
+<tr>
+<td>Summary (one line)</td>
+<td>2,800 characters</td>
+</tr>
+<tr>
+<td>Use when, Prerequisites</td>
+<td>5,000 characters each</td>
+</tr>
+<tr>
+<td>Owner</td>
+<td>1,200 characters</td>
+</tr>
+<tr>
+<td>Steps</td>
+<td>400 per runbook</td>
+</tr>
+<tr>
+<td>A step's title or question</td>
+<td>160 characters</td>
+</tr>
+<tr>
+<td>A step's instructions</td>
+<td>20,000 characters</td>
+</tr>
+<tr>
+<td>Focus, Escalate if, Benign if</td>
+<td>3,000 characters each (one line)</td>
+</tr>
+<tr>
+<td>Decision options</td>
+<td>2 to 60 per Decision step, each label at most 800 characters</td>
+</tr>
+<tr>
+<td>Rules in Applies when</td>
+<td>500, each at most 2,560 characters</td>
+</tr>
+<tr>
+<td>Techniques</td>
+<td>500</td>
+</tr>
+<tr>
+<td>Sources</td>
+<td>200</td>
+</tr>
+<tr>
+<td>Tags</td>
+<td>200, each at most 640 characters</td>
+</tr>
+<tr>
+<td>Search phrases</td>
+<td>50, each at most 2,000 characters</td>
+</tr>
+<tr>
+<td>References</td>
+<td>100 https links, each at most 5,000 characters</td>
+</tr>
+<tr>
+<td>A lookup filter value</td>
+<td>2,560 characters</td>
+</tr>
+<tr>
+<td>The Markdown file</td>
+<td>640 KiB</td>
+</tr>
+</tbody>
+</table>
+<p>On a case, a step's note holds up to 40,000 characters, a reason (Not applicable, Blocked,
+an approval, abandoning a run, or closing a case with required steps open) up to 5,000, a
+step's evidence up to 100 links or ticket references (a link up to 5,000 characters, a
+ticket reference up to 1,200), and a recorded action's where and outcome up to 2,000 and
+5,000. An AI draft a person confirms as the note holds up to 20,000 characters. A case keeps
+up to five runbook runs and 10 MiB of runbook records.</p>
+<p>The investigator reads a runbook only up to its guidance limit, 6,000 characters unless an
+administrator changes it (see <a href="#the-markdown-format">The Markdown format</a>): that limit is
+not a field limit, and long fields count toward it.</p>
 <h2 id="lookups">Lookups<a class="headerlink" href="#lookups" title="Permanent link">&para;</a></h2>
 <p>A Lookup step runs one read-only query with values from the case. Case values are passed as
 parameters, never written into query text, and results are untrusted data shown as plain
@@ -4095,8 +4721,10 @@ never reaches past the moment the lookup runs.</p>
 <p><strong>When it runs</strong>: "When the runbook starts" runs it in the background, at no cost, as soon
 as the runbook attaches; "When the analyst presses Run" waits for an analyst.</p>
 <h2 id="review-and-publishing">Review and publishing<a class="headerlink" href="#review-and-publishing" title="Permanent link">&para;</a></h2>
-<p>In <strong>Intelligence → Runbooks</strong>, a runbook moves through four states: <strong>Draft</strong>,
-<strong>In review</strong>, <strong>Published</strong> and <strong>Retired</strong>.</p>
+<p>In <strong>Intelligence → Runbooks</strong>, a runbook moves through five states: <strong>Draft</strong>,
+<strong>In review</strong>, <strong>In trial</strong>, <strong>Published</strong> and <strong>Retired</strong>.</p>
+<p>Draft, then In review, then In trial, then Published; Move back to trial takes a published version's text back into trial.
+A trial is optional unless <strong>Require a trial before publishing</strong> is on; see <a href="#trials">Trials</a>.</p>
 <ul>
 <li>Editing a published runbook creates a draft; the published version stays live until the
   draft is published. Cases already working through a version keep that version, and the
@@ -4132,6 +4760,295 @@ holds is kept and named under <strong>Waiting</strong>, with its review notes; o
 you work on it as usual. Restoring a version as a draft from <strong>History</strong> is how you start a
 retired runbook's next version: the draft waits beside the retired version until someone with
 <code>runbooks:publish</code> restores the runbook.</p>
+<h2 id="trials">Trials<a class="headerlink" href="#trials" title="Permanent link">&para;</a></h2>
+<p>A trial measures what a new version would change before you publish it. It runs the
+version's guidance in a separate investigation beside the normal one, on a sample of the
+new cases it would guide once published, and compares what Agentic SOC would do with each.
+It never changes a case, a verdict or what Agentic SOC decides, and it measures the AI
+investigation only: the steps people follow are measured after you publish, in
+<a href="#performance">Performance</a>. A trial never publishes anything by itself. The path with a trial:</p>
+<p>Draft, then In review, then In trial, then Published; Move back to trial takes a published version's text back into trial.</p>
+<h3 id="starting-a-trial">Starting a trial<a class="headerlink" href="#starting-a-trial" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A publisher (<code>runbooks:publish</code>) always sees a trial control in the editor header, and
+  when it cannot be used, the line under the governance strip says why:</li>
+<li>On a draft or a version in review it is <strong>Start trial</strong>, which sends a draft for
+    review first. A version the investigator would not be given cannot start a trial, and
+    the line says why before you click: a fallback (<strong>Applies when: always</strong>), a runbook
+    that applies only after the verdict (it names a verdict or a case status), one that
+    names techniques or tags but no rule, one over the investigator guidance limit, one with
+    problems to fix, or one whose text is the same as the published version's. While the
+    editor holds unsaved changes it reads "Save or discard your changes to start a trial."</li>
+<li>On a published runbook with nothing waiting it is <strong>Trial a change</strong>, which offers
+    three ways: <strong>Trial an edit</strong> (edit the steps, save a draft, then start its trial),
+    <strong>Move back to trial</strong> (see below) and <strong>Trial an earlier version</strong> (restore it as a
+    draft from <strong>History</strong>, then start its trial). A way that is not available stays in
+    the list with its reason.</li>
+<li>On a built-in, <strong>Start trial</strong> is not available and the line offers <strong>Duplicate to
+    customise</strong>: built-ins are trialled through a copy. On a retired runbook, restore it, or
+    restore a version as a draft, first.</li>
+<li>Someone who can manage runbooks but not publish them reads "A publisher can start a
+    trial of this version."</li>
+<li>The library's row menu (<strong>Actions for</strong> a runbook) offers the same actions: <strong>Open
+  trial</strong>, <strong>Start trial</strong>, <strong>Move back to trial</strong> and <strong>Stop trial</strong>, as far as you may use
+  them.</li>
+<li>The <strong>Start trial</strong> dialog shows how many of the last 30 days' cases the version would
+  have guided ("At least" when the read was capped), the limits that apply (cases per day,
+  the trials' daily spend cap, and, when the AI budget has a limit, the share of it at which
+  no separate investigation starts), and two
+  settings for this trial: the <strong>Target paired cases</strong> (30 to 2,000, 100 by default) and the
+  <strong>Minimum days</strong> (1 to 90, 14 by default). It estimates how long the target takes at
+  the recent pace (never less than the minimum days) and, with <code>cost:view</code>, what it would
+  cost at the median cost of a normal investigation of those cases; when no recent case
+  matched it says so instead. While row-level data scope applies to you, it counts no case
+  and says "Trial figures are hidden while row-level data scope is on." instead.</li>
+<li>Only first investigations of new cases are sampled, at most a set number a day, and no
+  separate investigation starts once the day's AI spend, the next call included, would reach
+  the budget headroom or the trials' own daily cap. A live run that did not reach its verdict
+  through the investigation (the kill switch, the time cap, a model failure or a budget
+  block) is never sampled. Its model calls appear on the <strong>Runbook trial</strong> line of the Cost
+  page and count inside the daily AI budget.</li>
+<li>Cases the router closes on its benign shortcut never read a runbook, so the trial cannot
+  change them: they are counted, at no cost, and never take one of the trial's stored cases.</li>
+</ul>
+<h3 id="while-a-trial-runs">While a trial runs<a class="headerlink" href="#while-a-trial-runs" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The library shows the runbook as <strong>In trial vN</strong>, and <strong>In trial</strong> in the State filter
+  lists every runbook with a running trial. A published runbook with a trial of its next
+  version keeps <strong>Published v2</strong> with "v3 in trial" under it, and the State column adds the
+  reading, the paired cases and the day under it. The governance strip shows an <strong>In trial</strong>
+  stage with the paired cases so far and the reading; select it to open the Trial view,
+  which is also where the runbook opens while its trial runs (for people who can read
+  cases).</li>
+<li>Its version cannot be edited. <strong>Stop trial and edit</strong> (or <strong>Stop trial</strong> in <strong>More</strong>)
+  asks for a reason and returns it to In review. The stopped trial stays on the Trial view,
+  marked Stopped, until a new trial starts; it is then listed under <strong>Earlier trials</strong>. It is
+  in <strong>History</strong> from the moment it stops.</li>
+<li><strong>Publish vN</strong> opens a dialog with the reading. When it is <strong>Not enough evidence yet</strong> or
+  <strong>Trial behind</strong>, you give a reason ("Why publish now"), which the publish row records
+  with the trial's evidence. If a case was classified since the view was read and the
+  reading changed, the dialog asks for the reason then. A publisher under row-level data
+  scope cannot read the trial, so the dialog says so and always asks for the reason. Sending the version back or retiring the runbook ends the
+  trial too, and retiring a runbook in trial needs <code>runbooks:publish</code>.</li>
+<li>When the normal investigation closed a case and the trial would not have, a person may be
+  asked to review it in the <a href="../../automation/auto-close-review/">auto-close review</a> queue,
+  without being told why.</li>
+<li>The person who started the trial gets an Inbox notice when sampling stops, one the
+  first time the trial would have closed a case people confirmed as a threat, and one when
+  the reading moves into <strong>Trial ahead</strong>, <strong>Trial behind</strong> or <strong>No clear difference</strong> from
+  a different reading. The reading is worked out when the trial is read, so that notice
+  follows the read that moved it. When the missed-threat notice has already said <strong>Trial
+  behind</strong>, no reading notice repeats it. Each notice follows what that person could open
+  now, checked as the Trial view checks them. When they could not open it (row-level data
+  scope applies, or the account is gone, disabled or without the view's permissions), the
+  first names no figure and does not invite a read of the trial, and the other two are not
+  sent, because they name the reading, and the second a case they may not read. When that
+  cannot be checked right now, the notice waits for the next read of the trial.</li>
+</ul>
+<h3 id="moving-a-published-version-back-to-trial">Moving a published version back to trial<a class="headerlink" href="#moving-a-published-version-back-to-trial" title="Permanent link">&para;</a></h3>
+<p><strong>Move back to trial</strong> (<code>runbooks:publish</code>, in <strong>Trial a change</strong> and in <strong>More</strong>) takes the
+live version out of use and trials its text against what new cases get meanwhile. Published
+versions never change, so the live version's text becomes the next version number, in
+review and in trial: moving v2 back makes v3, a copy of v2's text. The dialog asks:</p>
+<ul>
+<li><strong>What new cases get meanwhile</strong>: <strong>the previous published version</strong>, which becomes live
+  again (named with when and by whom it was published; not offered when it cannot guide the
+  investigator, for example over the guidance limit), or <strong>no version of this runbook</strong>,
+  in which case another runbook, the fallback or no runbook applies, as for any case this
+  runbook does not match. With no version, people without permission to manage runbooks do
+  not see the runbook until a version is published again.</li>
+<li>The trial's <strong>Target paired cases</strong> and <strong>Minimum days</strong>, with the same estimates as Start
+  trial.</li>
+<li>A <strong>reason</strong>, which is required and recorded with the move.</li>
+</ul>
+<p>It says how many open cases stay on the live version: runs already working through it keep
+it, and are never offered the copy as a newer version. The move is audited, and the editor
+opens on the Trial view with a banner naming the version the copy came from and what new
+cases get meanwhile. When the version cannot be moved back (a working version exists, a
+trial is already running, or the trial limit is reached), the item stays in the menu with the
+reason. If the trial cannot start after the library changed, the change is reverted in the
+same request and the dialog says "nothing changed"; when the revert fails too, it says which
+version is in review and what is live, so you can start its trial or publish it.</p>
+<p>After a move back:</p>
+<ul>
+<li><strong>Publish</strong> the copy as usual; it replaces the version that is live meanwhile.</li>
+<li><strong>Stop trial</strong> leaves the copy in review and the meanwhile choice in place. Discarding the
+  copy afterwards, when no version is live, retires the withdrawn version so the runbook can
+  be restored rather than vanish from the lists.</li>
+<li><strong>Retire</strong> needs a live version: with no version meanwhile, it is disabled with "Only a
+  published runbook can be retired."</li>
+<li><strong>History</strong> names the withdrawn version ("Moved back to trial {day} by {who}", with the
+  reason), the version made live again, and the copy ("Copy of v2's text"). Restoring the
+  live version's own text as a draft is allowed, but its trial is refused until you edit it.</li>
+<li>The governance strip reads "none, v2 moved back to trial on {day}" instead of "none yet".</li>
+</ul>
+<h3 id="reading-a-trial">Reading a trial<a class="headerlink" href="#reading-a-trial" title="Permanent link">&para;</a></h3>
+<p>The editor's <strong>Trial</strong> view (beside Edit and Preview, for every operator runbook and people
+who can read cases; it says "This runbook has not been in a trial." until one runs) has six
+sections in a band that stays in view as you scroll: <strong>Overview</strong>, <strong>Outcomes</strong>,
+<strong>Breakdowns</strong>, <strong>Over time</strong>, <strong>Sample and spend</strong> and <strong>Cases</strong> (a select named Section on a
+phone). <strong>Overview</strong> leads with one word: <strong>Trial ahead</strong>, <strong>No clear difference</strong>, <strong>Trial
+behind</strong> or <strong>Not enough evidence yet</strong>, why, and three progress meters (paired cases against
+the target, days against the minimum, and classified disagreements against what a reading
+needs), a projection of when the target is reached at the recent pace, and how many
+classified disagreements each other reading would still need. A trial's
+figures and sampled cases come from every case it sampled, so while row-level data scope
+applies to you the Trial view of a running trial reads "Trial figures are hidden while
+row-level data scope is on." instead, as the runbook figures do, and the library shows the
+trial's version and stage without its reading. The reading is checked in this order:</p>
+<ol>
+<li><strong>Trial behind</strong> at once when the trial would have closed a case the normal
+   investigation did not, and people confirmed it as a threat (the case is named), or when
+   the normal investigation made the right call significantly more often.</li>
+<li><strong>Not enough evidence yet</strong> before 30 paired cases, before the minimum days, while more
+   than a fifth of the disagreements wait for a person's classification, or with fewer than
+   10 classified disagreements before the target.</li>
+<li><strong>Trial ahead</strong> when the trial made the right call significantly more often.</li>
+<li><strong>No clear difference</strong> otherwise.</li>
+</ol>
+<p>"Significantly" is an exact McNemar test on the classified disagreements, at 0.01 until the
+trial reaches its target and 0.05 after, because a reading people look at every day is a
+series of looks. These thresholds are fixed, not settings.</p>
+<p>Below the reading:</p>
+<ul>
+<li><strong>Comparison</strong>: the same paired cases in two columns, the normal investigation and the
+  investigation with this version: would close automatically, would escalate, left for a
+  person, agreed with people, right calls, missed threats, the median cost per case (with
+  <code>cost:view</code>) and the median time to a verdict. Below 30 cases a share shows only its
+  counts ("27 of 27"); from 30 it adds the rate ("30 of 31 · 96.8%"), and its explanation
+  gives the 95% interval.</li>
+<li><strong>Where they differ</strong>: the disagreements, how many people have classified, how many wait
+  for a classification, the blind reviews asked, and the paired test, which reads <strong>Nothing
+  to test yet</strong>, <strong>No significant difference yet</strong> or <strong>Significant difference</strong> (one input
+  of the reading, never a reading of its own).</li>
+<li><strong>People</strong>: on the cases the normal investigation sent to a person, how people classified
+  them and how often each AI path matched their call, labelled <strong>Comparison, not cause</strong>:
+  people saw the case after the normal investigation, so this is not a randomised human arm.</li>
+<li><strong>Compared with what the normal investigation had</strong>: the same figures by the guidance the
+  normal investigation was given (no runbook, an earlier version of this runbook, or another
+  runbook), and <strong>By rule</strong>.</li>
+<li><strong>Sampled cases</strong>: how many cases were sampled, how many are paired and how many are not
+  in the comparison (the same figures as <strong>Sample and spend</strong>), with <strong>Open the recorded
+  cases</strong>, which opens the <strong>Cases</strong> section. Cases the same by construction are counted
+  there but never stored, so <strong>Cases</strong> lists the recorded ones. While a classification can still arrive (the
+  case is open, or it was closed and a review of it is pending), a case's answers are hidden
+  for every viewer: nobody working or reviewing the case learns either answer, or why it was
+  picked, here. They show once the case is classified, or closed with no review pending.
+  While the review queue or a sampled case cannot be read, the case stays hidden and counts
+  as waiting, and the Trial view says it cannot be read right now rather than show a reading
+  built without it.</li>
+<li><strong>Not in the comparison</strong>: cases the router closed on its benign shortcut before any
+  runbook is read (the same by construction, counted at no cost), investigations that never
+  read the runbook or are still running, cases left out and why (among them a real
+  investigation Demo Mode paused), the Lookup dry run counts per lookup, and the spend so
+  far. Each lookup of the dry run is also written to the Audit log, without its results.</li>
+<li><strong>Earlier trials</strong> of this runbook, each with its paired cases and reading.</li>
+</ul>
+<p>Every figure in every section explains itself: hover for the sentence, or select it for the
+inputs, the steps and <strong>Copy calculation</strong>. (The Cases list shows each case's recorded
+answers and cost as they are.) A share's explanation names its measure and its column, for
+example "Would close automatically, normal investigation: 32 of 33 paired cases".</p>
+<h3 id="reading-the-telemetry">Reading the telemetry<a class="headerlink" href="#reading-the-telemetry" title="Permanent link">&para;</a></h3>
+<p>The other five sections measure the trial in detail. They read the same cases as the
+Overview, refresh every minute while the page is open, and each chart has <strong>Show as table</strong>.</p>
+<ul>
+<li><strong>Outcomes</strong>: right calls and agreement with people, side by side with their intervals;
+  for the cases people classified, what each would do with the false positives and the
+  threats (would close, would not close, missed threats, extra work for people); how often
+  the verdicts and the decisions differed; the two agreement grids (on the action and on the
+  verdict), where a cell opens the matching cases; how the two compare on time to a verdict,
+  cost per case (with <code>cost:view</code>), confidence, risk score, model calls, tokens and tool
+  steps; and how often each was right at each confidence.</li>
+<li><strong>Breakdowns</strong>: the same paired cases by rule, severity, source, entity kind, match tier
+  and the guidance the normal investigation had, 25 rows at a time, where a row opens its
+  cases; <strong>Step use</strong> (whether the trial used the kind of tool each Lookup step names) and
+  <strong>Lookups by step</strong> (what the dry run of each lookup returned).</li>
+<li><strong>Over time</strong>: matched, sampled and paired cases per day, the paired test by day, and the
+  days the reading changed. Days are the operator's days, the ones the case caps count, and
+  the caption names their time zone (the SLA time zone, UTC when none is set); the spend cap
+  counts the UTC day. A day reads the same date for every viewer, whatever their own zone.</li>
+<li><strong>Sample and spend</strong>: the funnel from matched cases to classified disagreements, with the
+  reason each skipped case was not sampled; the limits in force, under the names Settings
+  gives them; the spend so far, per paired
+  case and projected to the target, by model and by role (with <code>cost:view</code>); the blind
+  reviews; and how long people took to resolve the cases sent to them.</li>
+<li><strong>Cases</strong>: every recorded case (a sampled case the same by construction is counted in the
+  funnel, never stored), newest first, with filters (the day, rule, severity,
+  source, entity kind, match tier, guidance, people's classification, whether the two
+  disagreed, what each would do, the two verdicts, and whether it was left out), a sort, and
+  <strong>Download CSV</strong> (at most 2,000 cases). Selecting a case opens it beside the list with the
+  two investigations side by side: verdict, what each would do, status, confidence, risk
+  score, time, model calls, tokens, tool steps and tools by kind, cost with <code>cost:view</code>, and
+  the case's facts, with <strong>Open case</strong>.</li>
+</ul>
+<p>The blinding rules, in plain words:</p>
+<ul>
+<li>A case's answers are hidden while a classification can still arrive: while it is open, or
+  closed with a review pending. Hidden means both answers, people's classification and
+  whether a review was asked, in the list, the side by side and the CSV. The day, rule,
+  severity, source, entity kind and match tier still show: they are not answers.</li>
+<li>Every count, grid, chart and breakdown counts only the cases whose answers can be shown,
+  and says how many it leaves out ("1 hidden while open or in review"). Each breakdown has a
+  <strong>Hidden</strong> column, and its answer columns count only cases that are classified, or closed
+  with no review pending.</li>
+<li>A filter on an answer cannot see a hidden case, so the Cases list says how many cases
+  matching the other filters it could not consider.</li>
+<li>Without <code>cost:view</code> every cost is left out: the cost column and chart, the spend and its
+  projection.</li>
+<li>Below 30 cases a share shows only its counts; from 30 it adds the rate and its interval.</li>
+</ul>
+<h3 id="all-trials">All trials<a class="headerlink" href="#all-trials" title="Permanent link">&para;</a></h3>
+<p>The Runbooks library shows a <strong>Trials</strong> panel above the library for people who can read
+cases: every running trial and every trial ended in the last 90 days, newest first, with
+its runbook, version (and "Moved back from Published, v2's text" for a trial of a withdrawn
+text, naming the version it copied), the
+stored reading or how it ended, the paired cases against the target, the days against the
+minimum, the spend (with <code>cost:view</code>) and when and by whom it started. The caption says how
+many are running of the most allowed at once. Selecting a runbook opens it on its
+Trial view. <strong>Agent effectiveness</strong> links to this panel (<strong>Open runbook trials</strong>).</p>
+<h3 id="trial-settings">Trial settings<a class="headerlink" href="#trial-settings" title="Permanent link">&para;</a></h3>
+<p><strong>Settings → Integrations → Runbooks → Trials</strong> (<code>runbooks.trial</code>) groups its settings under
+<strong>Each trial</strong> and <strong>All trials</strong>. It holds the switch for all trials (off pauses every
+running trial), the sample (automatic, or a fixed share of the
+matching cases), cases per trial per day, separate investigations per day for all trials,
+the <strong>Daily trial spend cap (UTC day)</strong>, the share of the daily budget at which trials stop, how many
+trials may run at once, the defaults a new trial starts with (target paired cases, minimum
+days), the days after which a trial stops sampling, the Lookup dry run, the disagreement
+reviews and how many a day, and <strong>Require a trial before publishing</strong>. Trials need runbooks
+and <strong>Guide the agent with the matching runbook</strong> on. The sample, the cases per trial per day,
+the target, the minimum days, the days after which sampling stops, the Lookup dry run and the
+disagreement reviews are copied onto a trial when it starts, so a change to them applies to
+new trials. The switch, the separate investigations per day, the spend cap, the budget share,
+the reviews per day, the trials at once and <strong>Require a trial before publishing</strong> apply at
+once. See <a href="../../reference/configuration/#runbooks">Configuration</a>.</p>
+<h3 id="demo-mode">Demo Mode<a class="headerlink" href="#demo-mode" title="Permanent link">&para;</a></h3>
+<p>A seeded Demo starts with one runbook in trial, <strong>Scanner triage with the approved scanner
+list</strong> (a copy of the built-in Scanning and reconnaissance runbook), with about 30 paired
+cases over 18 days and a reading of Not enough evidence yet, and every section of its Trial
+view filled. Real trials are paused while Demo Mode is on. The trial controls, the chooser
+and the dialogs open with their previews so you can see what each would do, but Start
+trial, Move back to trial and Stop trial are held back, as every runbook write is.</p>
+<h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
+<p>The editor's <strong>Performance</strong> view (for any runbook with a version that was ever published,
+built-ins included; its figures need permission to read cases) measures how a runbook is used once
+published, over the last 7, 30 or 90 days, this month or last month:</p>
+<ul>
+<li><strong>Runs</strong>: started, completed and abandoned, the median time to complete, and the time
+  within which nine in ten complete (from 10 completed runs), with the same by version.</li>
+<li><strong>Steps</strong> and <strong>Phases</strong>: the median minutes each step and each phase takes, in step
+  order, and how often a step was not applicable.</li>
+<li><strong>How runs were attached</strong>: by a rule match, the fallback, a person or a suggestion.</li>
+<li><strong>Cases it guided</strong>: the cases this runbook guided, how many the AI agent closed,
+  escalated or left for a person, people's confirmed outcomes, automatically closed cases
+  later confirmed a threat, how often the AI's verdict matched people's, and the median time
+  to resolve.</li>
+<li><strong>With and without a completed run</strong>: the median time to resolve of the guided cases
+  people handled, with and without a completed run, labelled <strong>Comparison, not cause</strong>.</li>
+</ul>
+<p>The library adds <strong>Completed</strong> and <strong>Median to complete</strong> beside <strong>Runs (30 days)</strong>, both
+sortable, so runbooks can be compared. Every figure explains itself. While row-level data
+scope applies to you, the figures read "Runbook figures are hidden while row-level data
+scope is on."</p>
 <h2 id="the-built-in-library">The built-in library<a class="headerlink" href="#the-built-in-library" title="Permanent link">&para;</a></h2>
 <p>Twelve runbooks ship with Agentic SOC and are updated with its releases: phishing, malware
 on an endpoint, ransomware, brute force and password spray, compromised account, cloud
@@ -4208,11 +5125,23 @@ Record where you blocked it (firewall, WAF or ticket number).
   links. Instructions are never part of the investigator's guidance.</li>
 <li>A Lookup step holds its query in a fenced <code>lookup</code> block.</li>
 <li><code>version</code> is written on export and ignored on import. An unknown key is reported as a
-  problem, never dropped silently. A file is at most 64 KiB.</li>
+  problem, never dropped silently. A file is at most 640 KiB.</li>
 </ul>
 <p>The investigator reads the title, summary and use when, then the kind, title, focus, escalate
 and benign lines of each Triage and Investigate step, then the step titles of the later phases.
-That guidance must fit in 3,000 characters; a version over the budget cannot be published.</p>
+That guidance has a limit: 6,000 characters unless an administrator sets another, from
+3,000 to 30,000, in <strong>Investigator guidance limit</strong> under Settings → Integrations → Runbooks.
+A version over the limit can be published, and people run it as usual, but the investigator
+is not given it, never only part of it: a later step's "Escalate if" can never be left out
+while an earlier "Benign if" stays in. The investigation records why. The editor's meter,
+the library and the runbook's page say so ("Too long for the AI investigator: people
+only"), and the setting counts the Published runbooks over the value you enter.</p>
+<p>A higher limit costs tokens: every 1,000 characters of guidance adds about 250 tokens to each
+model step of an investigation, which the per-case token cap (<code>caps.max_tokens</code>, 20,000 by
+default) counts. At the default an investigation makes the same steps it made at 3,000.
+With 12 events and 20 knowledge passages, a four-step investigation reaches the cap past
+about 8,000 characters and goes to a person, so raise the cap with the limit: a five-step
+investigation at 30,000 characters uses about 65,000 tokens.</p>
 <h2 id="coming-from-an-earlier-version">Coming from an earlier version<a class="headerlink" href="#coming-from-an-earlier-version" title="Permanent link">&para;</a></h2>
 <p>Earlier versions kept two separate lists, "Reference runbooks" and "Response playbooks". On
 upgrade, each stored document of either kind became one runbook: a document whose guidance
@@ -4281,16 +5210,16 @@ the runbook it became; see <a href="../../automation/rules/">Detection and rules
       
       
         <a
-          href="../enrichment/"
+          href="../hunt-library/"
           class="tlsoc-page-footer__link tlsoc-page-footer__link--next"
-          aria-label="Next: Enrichment"
+          aria-label="Next: Hunt library"
         >
           <span class="tlsoc-page-footer__title">
-            Enrichment
+            Hunt library
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
           </span>
           
-            <span class="tlsoc-page-footer__description">Configure cached, fail-open threat-intelligence lookups for supported indicator types.</span>
+            <span class="tlsoc-page-footer__description">The six built-in hunts, their hypotheses, ATT&CK techniques and queries, how readiness and the ES|QL copy work, the file format and the licence rule for adding a hunt.</span>
           
         </a>
       

@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -636,6 +637,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -818,6 +825,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1177,6 +1253,8 @@
       
         
       
+        
+      
     
     
     
@@ -1244,6 +1322,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1632,6 +1733,8 @@
       
         
       
+        
+      
     
     
     
@@ -1777,6 +1880,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2520,6 +2646,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2901,6 +3031,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2924,6 +3100,8 @@
   
     
     
+      
+        
       
         
       
@@ -3030,6 +3208,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3883,17 +4084,23 @@
 <p>Agentic SOC changes are accepted on <code>Testing</code> only after the relevant offline, contract,
 build, and documentation gates pass. Stable promotion moves that accepted source
 tree through a protected pull request to <code>main</code>; the resulting commit is gated again
-before application version <code>v0.2.0</code> is tagged.</p>
-<p>The latest fully recorded local baseline is <strong>14,043 backend tests</strong> passed (29 skipped)
-and <strong>9,955 Console tests</strong> passed (19 skipped) across 786 files. The
-Console baseline also has zero stderr bytes and zero Vitest-captured console stdout
+before application version <code>v0.2.1</code> is tagged.</p>
+<p>The latest fully recorded local baseline is <strong>17,510 backend tests</strong> passed (32 skipped)
+and <strong>11,881 Console tests</strong> passed (22 skipped, the first-paint cases that need a built
+<code>dist/</code>) across 969 files, the Round 20 closing figures. The Round 19 closing figures
+were <strong>15,538 backend tests</strong> passed (31 skipped) and <strong>11,113 Console tests</strong> passed
+(21 skipped) across 905 files. The Round 18 closing figures were <strong>14,631 backend
+tests</strong> passed (29 skipped) and <strong>10,340 Console tests</strong> passed (21 skipped) across 822
+files. The Round 17 closing figures were <strong>14,493 backend tests</strong> passed (29 skipped)
+and <strong>10,247 Console tests</strong> passed (1 skipped) across 813 files. The Round 16 closing
+figures were <strong>14,043 backend tests</strong> passed (29 skipped) and <strong>9,955 Console tests</strong>
+passed (19 skipped) across 786 files. The Console baseline also has zero stderr bytes and zero Vitest-captured console stdout
 blocks under <code>npm run test:strict</code>. Counts rise as coverage is added; the commands
-and zero-failure result are the contract, not a frozen target. These are the Round 16
-closing figures.</p>
+and zero-failure result are the contract, not a frozen target.</p>
 <p>The remote uses <code>Testing</code> for integration and <code>main</code> for accepted Stable
-source. Version 0.2.0 is a candidate on <code>Testing</code> and is Stable only when the
-resulting verified <code>main</code> commit has the immutable <code>v0.2.0</code> tag and matching
-artifacts. Branch protection, required checks,
+source. Version 0.2.1 is the current release, promoted from <code>Testing</code>, and is Stable
+only when the resulting verified <code>main</code> commit has the immutable <code>v0.2.1</code> tag and
+matching artifacts. Branch protection, required checks,
 Pages source selection, and <code>github-pages</code> environment policy are repository settings;
 verify them independently before treating a merge or deployment as accepted.</p>
 <p>The immutable <code>v0.1.10</code> tag passed source/tag CI but its signed-release job timed
@@ -3902,16 +4109,16 @@ canonical plan/bundle, GitHub Release, Stable tags, or supported bootstrap path;
 preserve it as historical evidence and never move, reuse, repair, install, or
 bootstrap from it.</p>
 <h2 id="github-merge-gate">GitHub merge gate<a class="headerlink" href="#github-merge-gate" title="Permanent link">&para;</a></h2>
-<p>Every pull request receives twenty-one visible statuses from
-<code>.github/workflows/ci.yml</code>: twenty independently diagnosable quality lanes plus the
+<p>Every pull request receives twenty-two visible statuses from
+<code>.github/workflows/ci.yml</code>: twenty-one independently diagnosable quality lanes plus the
 aggregate <strong>CI passed</strong> result. In addition to repository, backend, Console, API,
-design, documentation, and package checks, the gate runs the verdict stability gate in
-its own lane, boots the supported PostgreSQL+pgvector/Redis state path and runs every
+design, documentation, and package checks, the gate runs the verdict stability gate and
+the hunt evaluation gate in their own lanes, boots the supported PostgreSQL+pgvector/Redis state path and runs every
 PostgreSQL-only test module against it, boots the previous release on this release's
 PostgreSQL data (the N to N-1 rollback lane), validates workflows and shell separately
 from deploy/updater contracts, rejects fatal Python correctness faults, and builds all
 three shipping images. The aggregate runs even when a dependency fails or is
-cancelled and succeeds only when all twenty
+cancelled and succeeds only when all twenty-one
 report success.</p>
 <p>Branch protection needs only the stable aggregate name <strong>CI passed</strong>. Requiring that
 single fail-closed result keeps protection intact if an internal job is renamed while
@@ -3994,7 +4201,7 @@ the receipt or linked automated evidence.</p>
 </tr>
 <tr>
 <td>Sign-in page</td>
-<td>The heading with the organization name, one entrance and no motion after paint, Remember me with no duration (its confirmation dialog the first time, and the disabled row with its reason when turned off or insecure), the six-box second-factor step and its return to the password step after five wrong codes, a fixed sentence for an <code>sso_error</code> link, at 1440 by 900 and 390 by 844 in both themes</td>
+<td>The heading with the organization name, the slab on the identity canvas with the drifting tiles (they stop after 30 seconds; removed under reduced motion, where the guide grid stays still; no backdrop on a phone), the shine primary button, Remember me with no duration (its confirmation dialog the first time, and the disabled row with its reason when turned off or insecure), the <strong>Enter your code</strong> step (one field as two groups of three boxes for the default six digits, a pasted code with a space or a dash, the check on the last digit, a wrong code emptying the boxes with the focus box back on the first, an incomplete code named without being sent, <strong>Use a recovery code instead</strong> and back, <strong>Change account</strong>) and its return to the password step after five wrong codes, a fixed sentence for an <code>sso_error</code> link, at 1440 by 900 and 390 by 844 in both themes</td>
 </tr>
 <tr>
 <td>AI work on a case</td>
@@ -4018,7 +4225,7 @@ the receipt or linked automated evidence.</p>
 </tr>
 <tr>
 <td>Triage</td>
-<td>Cases filters/table/loading and exact Case Manager handoff; Case Manager Active/Mine/Review/All queue, resize/keyboard reset, the <code>[</code> queue fold and the empty pane, selection/bulk menu, the compact case header with its meta strip, Brief/Evidence/AI investigation/Response/Activity/Chat tabs on Alt+1 to Alt+6 (including a legacy <code>tab=timeline</code> or <code>tab=threat</code> link landing on its Evidence section), the case facts column and its <code>]</code> toggle (a side sheet in a narrow pane), the close dialog, case Files (add, paste, view, delete), an auto-close review, Campaigns, Logs, Workspace Chat/history, Entity investigation, and Approvals</td>
+<td>Cases filters/table/loading and exact Case Manager handoff; Case Manager Active/Mine/Review/All queue, resize/keyboard reset, the <code>[</code> queue fold and the empty pane, selection/bulk menu, the compact case header with its meta strip, Summary/Evidence/AI investigation/Response/Activity/Chat tabs on Alt+1 to Alt+6 (the Summary's modules, its Decision record and build story sheets, and a legacy <code>tab=timeline</code> or <code>tab=threat</code> link landing on its Evidence section), the case facts column and its <code>]</code> toggle (a side sheet in a narrow pane), the close dialog, case Files (add, paste, view, delete), an auto-close review, Campaigns, Logs, Workspace Chat/history, Entity investigation, and Approvals</td>
 </tr>
 <tr>
 <td>Intelligence and analytics</td>
@@ -4077,19 +4284,22 @@ rollback requested after success must also restore images only. Prove the verifi
 dump remains available for an explicit break-glass recovery rehearsal, but is never
 consumed automatically. Any plan with a migration strategy other than <code>none</code> must fail
 preflight.</p>
-<p>Verify the one-time pre-supervisor/source-built to v0.2.0 bootstrap separately from
+<p>Verify the one-time pre-supervisor/source-built to v0.2.1 bootstrap separately from
 later Console updates:
 it must refuse a dirty checkout, a lightweight/mismatched tag, a tag whose commit is
 not contained in <code>origin/main</code>, missing durable secrets, an unsupported running
 topology, an active job, and unreadable/invalid existing supervisor state. Prove it
 reuses a protocol-compatible idle supervisor only when its reported updater version
-also exactly matches 0.2.0, and replaces an inspectable idle older supervisor while
+also exactly matches 0.2.1, and replaces an inspectable idle older supervisor while
 preserving/restoring the active digest override. Repeat the replacement test
 without an active override and prove bootstrap captures the exact immutable prior
 updater image ID, restores it after an injected replacement failure, and removes the
 temporary recovery override only after confirmed success. Its happy path installs only
-the initial supervisor transport before delegating the full v0.2.0 transition to the
-signed state machine. Afterward, prove
+the initial supervisor transport before delegating the full v0.2.1 transition to the
+signed state machine. Separately, on a deployment bootstrapped on 0.2.0, prove the
+Console's <strong>Update v0.2.1</strong> reaches 0.2.1 through the same signed state machine,
+including the installed supervisor's self-replacement (its updater version moves from
+0.2.0 to 0.2.1), and that <strong>Roll back</strong> afterwards returns the images to 0.2.0. Afterward, prove
 <code>scripts/agentic-soc-compose.sh</code> layers the active digest override and document raw
 Compose lifecycle commands as unsupported. Verify a known dirty Runbook or Settings
 draft blocks confirmation, cancel restores focus, and the browser never receives a
@@ -4157,7 +4367,9 @@ in the ordinary suites:</p>
   data shown verbatim (an audit record, a transcript, runbook text) is exempt, and a
   separate test pins that a legacy row's raw value is shown unchanged in Raw record.</li>
 <li><strong>Bundled runbooks</strong>: every file in <code>backend/app/runbooks/library/</code> validates and fits
-  the 3,000-character investigator guidance budget unchanged.</li>
+  within 3,000 characters of investigator guidance unchanged, the floor of the investigator
+  guidance limit (<code>runbooks.investigator_guidance_max_chars</code>), so it guides the
+  investigator at every setting.</li>
 </ul>
 <h2 id="api-contract-drift">API contract drift<a class="headerlink" href="#api-contract-drift" title="Permanent link">&para;</a></h2>
 <p>The OpenAPI document and generated TypeScript contract are committed artifacts.
@@ -4176,7 +4388,7 @@ typed in the generated contract.</p>
 <p>Run the repository's standard-library metadata gate from the root:</p>
 <div class="highlight"><pre><span></span><code>python3<span class="w"> </span>scripts/check_version.py
 </code></pre></div>
-<p>For the 0.2 line it checks that the root <code>VERSION</code> (<code>0.2.0</code>) agrees with backend,
+<p>For the 0.2 line it checks that the root <code>VERSION</code> (<code>0.2.1</code>) agrees with backend,
 Console, lockfile, OpenAPI, Compose image/build metadata, release records, and the
 MkDocs/Mike documentation line (<code>0.2</code>). It also requires the Apache-2.0 license label in
 all three shipping Dockerfiles and the curated What's new notes
@@ -4285,16 +4497,19 @@ isolated environment.</p>
 <p>Before promoting <code>Testing</code> to Stable:</p>
 <ol>
 <li>Rebase/merge the intended feature changes into <code>Testing</code> and identify the candidate commit.</li>
-<li>Run backend, Console, generated-contract, version, strict-docs, and packaging/deployment checks.</li>
+<li>Run backend, Console, generated-contract, version, strict-docs, and packaging/deployment checks.
+   On <code>Testing</code>, before the frozen release preparation, retake every documentation screenshot
+   from the candidate with the screenshot pipeline and commit the images and the run report
+   (see <a href="../screenshots/">Documentation screenshots</a>); nothing is retaken after promotion.</li>
 <li>Resolve every failure on <code>Testing</code>; do not patch only the Stable branch, weaken a
    gate, or use <code>continue-on-error</code> to manufacture a green candidate.</li>
 <li>Promote the accepted source tree to <code>main</code> without content changes, then run the
    release gate again on the resulting <code>main</code> commit.</li>
 <li>Build and stamp the verified commit with the correct channel, exact SHA, build
    date, and source URL.</li>
-<li>Create the immutable <code>v0.2.0</code> tag and publish matching application artifacts by
-   digest; let the Documentation workflow publish the accepted public 0.2 line from
-   <code>main</code>.</li>
+<li>Create the immutable <code>vX.Y.Z</code> tag that matches <code>VERSION</code> and publish matching
+   application artifacts by digest; let the Documentation workflow publish the accepted
+   public 0.2 line from <code>main</code>.</li>
 <li>Verify all three GHCR packages are public and anonymously pullable by the exact
    backend, Web, and updater digests in the signed plan. Confirm the GitHub Release
    carries the plan and Sigstore bundle and that the plan's tag, commit, workflow

@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -640,6 +641,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -822,6 +829,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1382,6 +1458,8 @@
       
         
       
+        
+      
     
     
     
@@ -1449,6 +1527,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1837,6 +1938,8 @@
       
         
       
+        
+      
     
     
     
@@ -1982,6 +2085,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2721,6 +2847,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2922,6 +3052,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2945,6 +3121,8 @@
   
     
     
+      
+        
       
         
       
@@ -3051,6 +3229,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3976,8 +4177,16 @@ activity</strong> explains its median time to acknowledge, overall and for each 
 comparison figure works its calculation when the server sends its counts.
 <a href="#dashboard-figures">Dashboard figures</a> below lists what each one prints.</p>
 <p>On the <strong>Noise Reduction</strong> flow, the Detailed view's <strong>Reduced by</strong> figure is
-<code>1 - cases that needed a human / alerts ingested</code>, and its explanation names both counts.
-It is not shown while the counters cover only part of the window.</p>
+<code>1 - cases that needed a human / records ingested</code>, and its explanation names both counts.
+It is not shown while the counters cover only part of the window. The Simple view's <strong>Alert
+reduction</strong> says which records it counts: those of every feed except feeds declared as
+Events when event feeds sent records in the window, else every record.</p>
+<p>Events routing figures explain themselves too: the Case Manager's <strong>Event activity</strong> count
+(what it counts and that it is left out of Active and the SLA), "The case keeps its newest
+1,000 of 100,000 events." on a busy case, "No SLA: event activity", the routing signals in
+<strong>Why is this waiting?</strong>, the Budget card's events share sentence, the noise flow's Event
+activity lane and the Metrics <strong>Event routing</strong> panel (each names its counter, and that a
+re-evaluation is never counted twice).</p>
 <h2 id="read-the-hover-line">Read the hover line<a class="headerlink" href="#read-the-hover-line" title="Permanent link">&para;</a></h2>
 <p>Rest the pointer on the number for a moment, or move keyboard focus to it. A short line
 appears with the formula and the real numbers, for example:</p>
@@ -4111,8 +4320,9 @@ expression gives its result: for 8 events over 434.875 seconds it reads
 <p>Then:</p>
 <p><code>risk = (sum of weight x factor) / (sum of the weights)</code></p>
 <p>When every weight is 0, the sum is divided by 1 and the score is 0. Change the weights
-under <strong>Settings → General → Detection → Risk weights</strong> and the asset entries under
-<strong>Settings → General → Detection → Asset criticality</strong>.</p>
+under <strong>Settings → General → Correlation, risk, auto-close → Risk weights</strong> and the
+asset entries under
+<strong>Settings → General → Correlation, risk, auto-close → Asset criticality</strong>.</p>
 <h3 id="worked-example">Worked example<a class="headerlink" href="#worked-example" title="Permanent link">&para;</a></h3>
 <p>A case is built from 12 events from one IP address over 5 minutes (300 seconds). Two
 rule types fired. Enrichment gave the address a reputation of 40, and the address has
@@ -4206,7 +4416,9 @@ the floor unrounded, so it is never shown as a whole number.</p>
 the clock started, the first human response, the time elapsed and the state.</p>
 <ul>
 <li>The response clock starts when the case was detected, or when it was created if no
-  detection time is recorded. It stops at the first human response: an
+  detection time is recorded; for a case that waited in
+  <a href="../case-manager/#event-activity">Event activity</a>, when it left it, and the panel says
+  so. It stops at the first human response: an
   acknowledgement, or a person moving the case to Investigating, Escalated, On hold,
   Resolved or Closed. A move made by the system, the AI agent or an analyst policy is
   not a response. If the case is closed before anyone responds, the response clock

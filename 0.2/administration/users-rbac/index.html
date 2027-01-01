@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -636,6 +637,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -818,6 +825,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1177,6 +1253,8 @@
       
         
       
+        
+      
     
     
     
@@ -1244,6 +1322,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1768,6 +1869,8 @@
       
         
       
+        
+      
     
     
     
@@ -1913,6 +2016,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2652,6 +2778,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2853,6 +2983,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2876,6 +3052,8 @@
   
     
     
+      
+        
       
         
       
@@ -2982,6 +3160,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3869,6 +4070,7 @@ window of the sign-in it makes.</p>
 <th>Role</th>
 <th>Intended use</th>
 <th>Default access summary</th>
+<th>The roster says "By default:"</th>
 </tr>
 </thead>
 <tbody>
@@ -3876,34 +4078,45 @@ window of the sign-in it makes.</p>
 <td><code>super_admin</code></td>
 <td>Platform owner</td>
 <td>Unrestricted; code prevents an override from locking this role out</td>
+<td>every permission, including people, roles and the role-based access switch.</td>
 </tr>
 <tr>
 <td><code>soc_manager</code></td>
 <td>SOC administration</td>
 <td>Cases, sources, users, settings, rules, knowledge, audit, team activity, and operational administration</td>
+<td>every case, source, setting, runbook and approval, plus people, the audit log and the team's work.</td>
 </tr>
 <tr>
 <td><code>analyst_tier2</code></td>
 <td>Senior analyst</td>
 <td>Full case investigation and closure; read-only administration</td>
+<td>works and closes cases, reinvestigates, and runs runbooks.</td>
 </tr>
 <tr>
 <td><code>analyst_tier1</code></td>
 <td>Analyst</td>
 <td>Read, update, assign, and comment on cases; no case closure by default</td>
+<td>works cases and runs runbooks; cannot close a case.</td>
 </tr>
 <tr>
 <td><code>responder</code></td>
 <td>Response operator</td>
 <td>Tier-1-style case access plus working runbooks on cases and proposal approval</td>
+<td>works cases, runs runbooks and approves proposed changes; cannot close a case.</td>
 </tr>
 <tr>
 <td><code>auditor</code></td>
 <td>Independent review</td>
 <td>Read/view only, including the audit trail and team activity</td>
+<td>reads cases, sources, settings, the audit log and the team's work, and exports the audit log; changes nothing.</td>
 </tr>
 </tbody>
 </table>
+<p>The roles roster on <strong>Settings → Security &amp; access → Roles &amp; permissions</strong> shows each
+built-in role's "By default:" sentence. A built-in role whose permissions were changed from
+these defaults (through the role overrides in Settings) carries a <strong>Modified</strong> mark; its help
+says "This role's permissions were changed from the defaults. The matrix shows what it can do
+now." The permission matrix is always the authority on what a role can do.</p>
 <p>The backend permission vocabulary is resource/action based, for example
 <code>cases:close</code>, <code>sources:manage</code>, <code>models:manage</code>, and <code>audit:view</code>. The effective
 permission calculation is authoritative; hiding a button in the UI is not an

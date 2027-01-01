@@ -1,5 +1,95 @@
 /* Shoo-inspired documentation shell: Fumadocs geometry translated to MkDocs Material. */
 
+/*
+ * Fonts. The Help Center uses the Console's own self-hosted faces, never a font host:
+ * JetBrains Mono for text and code (the shell's monospace voice) and Inter for display
+ * type. The files in fonts/ are the Console's Fontsource WOFF2 files, unchanged
+ * (@fontsource/jetbrains-mono and @fontsource-variable/inter 5.2.8), under the SIL Open
+ * Font License beside them. Inter ships its Latin subset only, since it sets English
+ * headings; JetBrains Mono adds Latin Extended. Other characters fall back to the stack.
+ */
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("fonts/jetbrains-mono-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url("fonts/jetbrains-mono-latin-400-italic.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url("fonts/jetbrains-mono-latin-ext-400-italic.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url("fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url("fonts/jetbrains-mono-latin-ext-500-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url("fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url("fonts/jetbrains-mono-latin-ext-700-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
 :root {
   --tlsoc-accent: #ccff00;
   --tlsoc-accent-text: #ccff00;
@@ -21,8 +111,10 @@
   --tlsoc-sidebar-outer-width: 256px;
   --tlsoc-toc-width: 264px;
   --tlsoc-page-width: 1200px;
-  --md-text-font: "Space Mono", ui-monospace, monospace;
-  --md-code-font: "Space Mono", ui-monospace, monospace;
+  --tlsoc-font-mono: "JetBrains Mono", SFMono-Regular, Consolas, Menlo, monospace;
+  --tlsoc-font-display: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --md-text-font: var(--tlsoc-font-mono);
+  --md-code-font: var(--tlsoc-font-mono);
   --md-accent-fg-color: var(--tlsoc-accent-text);
   --md-typeset-a-color: var(--tlsoc-fg);
 }
@@ -89,7 +181,7 @@ body {
   padding-top: var(--tlsoc-banner-height);
   background: var(--tlsoc-bg);
   color: var(--tlsoc-prose);
-  font-family: "Space Mono", ui-monospace, monospace;
+  font-family: var(--tlsoc-font-mono);
   font-size: 16px;
   line-height: 1.75;
   isolation: isolate;
@@ -163,7 +255,7 @@ body[data-md-color-scheme="slate"]::before {
   align-items: center;
   padding: 5px 0 6px;
   color: #0a0a0a;
-  font-family: "Unbounded", sans-serif;
+  font-family: var(--tlsoc-font-display);
   font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -323,7 +415,7 @@ body[data-md-color-scheme="slate"]::before {
   border-radius: 0;
   background: var(--tlsoc-accent);
   color: #0a0a0a;
-  font-family: "Unbounded", sans-serif;
+  font-family: var(--tlsoc-font-display);
   font-size: 0.5rem;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -539,7 +631,7 @@ body[data-md-color-scheme="slate"]::before {
   border-radius: 6px;
   background: transparent;
   color: var(--tlsoc-sidebar-muted-fg);
-  font-family: "Space Mono", ui-monospace, monospace;
+  font-family: var(--tlsoc-font-mono);
   font-size: 0.65rem;
   font-weight: 700;
   line-height: 1;
@@ -720,7 +812,7 @@ body[data-md-color-scheme="default"] .tlsoc-theme-switch:hover .tlsoc-theme-swit
 
 .md-search__input {
   color: var(--tlsoc-fg);
-  font-family: "Space Mono", ui-monospace, monospace;
+  font-family: var(--tlsoc-font-mono);
 }
 
 .md-search__input::placeholder,
@@ -804,7 +896,7 @@ body[data-md-color-scheme="default"] .tlsoc-theme-switch:hover .tlsoc-theme-swit
   border-bottom: 1px solid var(--tlsoc-border);
   background: rgb(10 10 10 / 80%);
   color: var(--tlsoc-muted-fg);
-  font-family: "Space Mono", ui-monospace, monospace;
+  font-family: var(--tlsoc-font-mono);
   font-size: 0.875rem;
   line-height: 1.25rem;
   text-align: left;
@@ -911,7 +1003,7 @@ body[data-md-color-scheme="default"] .tlsoc-theme-switch:hover .tlsoc-theme-swit
 
 .md-typeset {
   color: var(--tlsoc-prose);
-  font-family: "Space Mono", ui-monospace, monospace;
+  font-family: var(--tlsoc-font-mono);
   font-size: 1rem;
   line-height: 1.75rem;
 }
@@ -920,8 +1012,8 @@ body[data-md-color-scheme="default"] .tlsoc-theme-switch:hover .tlsoc-theme-swit
 .md-typeset h2,
 .md-typeset h3 {
   color: var(--tlsoc-fg);
-  font-family: "Unbounded", sans-serif;
-  letter-spacing: -0.03em;
+  font-family: var(--tlsoc-font-display);
+  letter-spacing: -0.02em;
 }
 
 .md-typeset h1 {
@@ -966,7 +1058,7 @@ body[data-md-color-scheme="default"] .tlsoc-theme-switch:hover .tlsoc-theme-swit
   height: 14px;
   margin-left: 6px;
   color: var(--tlsoc-muted-fg);
-  font-family: "Space Mono", ui-monospace, monospace;
+  font-family: var(--tlsoc-font-mono);
   font-size: 0.6em;
   font-weight: 400;
   line-height: 14px;
@@ -1057,7 +1149,7 @@ body[data-md-color-scheme="default"] .tlsoc-theme-switch:hover .tlsoc-theme-swit
   border-radius: 0;
   background: var(--tlsoc-muted);
   color: var(--tlsoc-fg);
-  font-family: "Space Mono", ui-monospace, monospace;
+  font-family: var(--tlsoc-font-mono);
   font-size: 13px;
   font-weight: 400;
   box-shadow: none;
@@ -1085,7 +1177,7 @@ body[data-md-color-scheme="default"] .tlsoc-theme-switch:hover .tlsoc-theme-swit
   padding: 14px 16px;
   background: transparent;
   color: var(--tlsoc-fg);
-  font-family: "Space Mono", ui-monospace, monospace;
+  font-family: var(--tlsoc-font-mono);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -1141,7 +1233,7 @@ body[data-md-color-scheme="default"] .tlsoc-theme-switch:hover .tlsoc-theme-swit
 .md-typeset table:not([class]) th {
   background: var(--tlsoc-muted);
   color: var(--tlsoc-fg);
-  font-family: "Space Mono", ui-monospace, monospace;
+  font-family: var(--tlsoc-font-mono);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -1199,7 +1291,7 @@ body[data-md-color-scheme="default"] .tlsoc-theme-switch:hover .tlsoc-theme-swit
   border-color: var(--tlsoc-border);
   border-radius: 6px;
   color: var(--tlsoc-fg);
-  font-family: "Space Mono", ui-monospace, monospace;
+  font-family: var(--tlsoc-font-mono);
 }
 
 .md-typeset .md-button--primary,
@@ -1231,11 +1323,11 @@ body[data-md-color-scheme="default"] .tlsoc-theme-switch:hover .tlsoc-theme-swit
   margin: 0 0 12px;
   padding: 0;
   color: var(--tlsoc-muted-fg);
-  font-family: "Unbounded", sans-serif;
+  font-family: var(--tlsoc-font-display);
   font-size: 0.875rem;
   font-weight: 700;
   line-height: 1.25rem;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.01em;
   background: transparent;
   box-shadow: none;
 }
@@ -1370,7 +1462,7 @@ body[data-md-color-scheme="default"] .tlsoc-theme-switch:hover .tlsoc-theme-swit
   background: var(--tlsoc-card);
   color: var(--tlsoc-muted-fg);
   box-shadow: 0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%);
-  font-family: "Space Mono", ui-monospace, monospace;
+  font-family: var(--tlsoc-font-mono);
 }
 
 /* Tablet: persistent navigation and intermediate TOC bar. */

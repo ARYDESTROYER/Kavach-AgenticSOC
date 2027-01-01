@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -636,6 +637,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -818,6 +825,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1177,6 +1253,8 @@
       
         
       
+        
+      
     
     
     
@@ -1244,6 +1322,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1735,6 +1836,8 @@
       
         
       
+        
+      
     
     
     
@@ -1880,6 +1983,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2619,6 +2745,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2820,6 +2950,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2843,6 +3019,8 @@
   
     
     
+      
+        
       
         
       
@@ -2949,6 +3127,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3676,6 +3877,19 @@ shows the top bar and sticky toolbars as solid surfaces instead of frosted glass
 it; Safari and Firefox do not pass that setting on, so choose <strong>On</strong> to apply it there.
 The choice is saved to the user's account. The console also honours the device's
 reduced-motion and increased-contrast settings.</p>
+<p><strong>Table density</strong> and <strong>Time zone</strong>, also under <strong>Settings → Account → Appearance</strong>,
+are personal too. <strong>Table density</strong> is Default or Compact: Compact fits more rows on a
+screen in the record tables, such as Cases, Sources, Users, Sessions and Runbooks, the
+Logs table and the Audit log. The Case Manager queue follows it too, until you turn
+<strong>Compact rows</strong> on or off in the queue's own view menu; that browser then keeps the
+queue's own choice. <strong>Time zone</strong> is Local (the device's zone, which
+the setting names with its offset, for example "Europe/London, UTC+0") or UTC. Record
+times follow it, with the zone printed beside them ("12 Dec 2026, 21:26 UTC"): when a
+case changed and its timeline, the decision and the facts beside a case, screenshots,
+sessions, approvals, memory, sources, dashboards, and the time range picker's custom
+range and calendar ranges. Some charts and older panels still show this device's time
+without a zone; they move to the chosen zone as their pages are updated. Both choices are
+saved to the user's account; a user who never chooses gets Default and Local.</p>
 <p>A few other presentation choices follow the user across devices: the Workspace Chat
 width (Comfortable, Wide, or Full width) and whether the Overview's <strong>Deeper
 analytics</strong> section is open.</p>

@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -636,6 +637,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -818,6 +825,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1177,6 +1253,8 @@
       
         
       
+        
+      
     
     
     
@@ -1244,6 +1322,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1632,6 +1733,8 @@
       
         
       
+        
+      
     
     
     
@@ -1777,6 +1880,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2520,6 +2646,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2829,6 +2959,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2852,6 +3028,8 @@
   
     
     
+      
+        
       
         
       
@@ -2958,6 +3136,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3755,6 +3956,47 @@ content. Like the material's subpath, it is a separate entry: import it from
 <code>@/design-system/explain</code>, never from the barrel, and only from lazy route chunks, so it
 never reaches the entry bundle. The numbers come from the pure builders in
 <code>webui/src/lib/explain/</code>, pinned against the server by <code>explain.contract.json</code>.</p>
+<p>Round 19 (UIF) adds shared primitives every later page reuses; all are lazy (nothing new
+reaches first paint) and each has a catalog entry:</p>
+<ul>
+<li><code>@/lib/time</code>, the one time module (React free, locale free): <code>formatEventTime</code>
+  ("2026-12-12 21:26:31 UTC"), <code>formatClock</code> (under a header from <code>timeHeader</code>),
+  <code>formatDay</code>, <code>formatDayTime</code>, <code>formatRelative</code>, <code>formatRange</code>, zone labels and names,
+  <code>otherZoneText</code> for a tooltip, and zone-aware calendar helpers. React code reads the
+  viewer's zone through <code>useViewerZone()</code> or bound formatters through <code>useTimeFormat()</code>
+  (<code>soc/appearance.ts</code>), and <code>TimeText</code> (catalog id <code>data.time-text</code>) prints one instant
+  (the full instant as screen reader text, the shared tooltip with <code>detail</code>, never a native
+  <code>title</code>). <code>formatTimestamp</code>, which <code>@/lib/format</code> re-exports under its old name, prints a
+  stored time in the viewer's zone read from <code>&lt;html data-viewer-zone&gt;</code> (the prefs provider
+  stamps it, so the entry never loads the module); import everything else from
+  <code>@/lib/time</code>. The console grammar guard's <code>direct-date-format</code> rule keeps dates out of
+  <code>toLocaleDateString</code>, <code>toLocaleTimeString</code>, <code>Intl.DateTimeFormat</code> and a date's
+  <code>toLocaleString</code> in <code>soc/</code> and <code>lib/format.ts</code>.</li>
+<li><code>soc/appearance.ts</code>: the Appearance keys (<code>table_density</code>, <code>time_zone</code> in
+  <code>UserPrefs.misc</code>), the pure readers (an unknown value reads as the default) and the
+  hooks <code>useTableDensity()</code> and <code>useViewerZone()</code>.</li>
+<li><code>SideSheet</code> and <code>SideSheetContent</code> (<code>@/ui/side-sheet</code>, catalog id
+  <code>overlay.side-sheet</code>): the two sheet kinds, <code>inspector</code> (non-modal from 1280px, modal
+  below, width <code>record</code>) and <code>task</code> (always modal). Both hand focus back to the element
+  that opened them (or, beside the list, the row last focused) when they close. <code>ui/sheet</code> stays the first-paint
+  primitive and gains the named widths <code>record</code> (560px) and <code>wide</code> (736px). Since Round 20
+  an inspector's host may set its modality from its own geometry with the additive
+  <code>beside</code> prop (true: non-modal at any width; false: modal; omitted: the 1280px rule), as
+  the chat's step inspector does; a task sheet ignores it.</li>
+<li><code>CaseStatus</code> (<code>soc/components/badges</code>, catalog id <code>feedback.case-status</code>): a case's
+  status as glyph and sentence-case words, no chip and no colour. <code>StatusBadge</code> is kept
+  only while pages migrate.</li>
+<li><code>DemoNotice</code> (<code>soc/components/DemoNotice</code>, catalog id <code>feedback.demo-notice</code>): the one
+  Demo mode line.</li>
+<li>In existing primitives: <code>Badge size="sm"</code>, a neutral disabled primary <code>Button</code>, a solid
+  <code>BarList</code> fill (<code>BAR_FILL</code>), one numeral size per <code>KpiStrip</code> (a step store the strip
+  owns), <code>TimeRangePicker</code> with one chrome and the opt-in <code>calendar</code> and <code>custom</code>
+  sections, and <code>DataTable</code> reading the viewer's table density.</li>
+</ul>
+<p><code>PanelLink</code> (catalog id <code>navigation.panel-link</code>, Round 18) is the one link grammar in a
+panel's title row: primary text, underlined on hover, a decorative arrow icon and a 24px
+target. It is also a separate entry, <code>@/design-system/panel-link</code>, used only from lazy
+route chunks; <code>PANEL_LINK_CLASS</code> gives an <code>&lt;a&gt;</code> the same look.</p>
 <p>The catalog also documents stable page-anatomy components in their owning modules:
 <code>PageHeader</code> (the title, a help tip, the <code>controls</code> slot beside the title, <code>actions</code> on
 the right, and <code>back</code>, a link to the list a page was opened from), <code>KpiStrip</code> (the one
@@ -3793,8 +4035,18 @@ covered by focused tests.</p>
 <li><code>ControlBar</code> and <code>FilterBar</code> are the page-level action/filter bands. On a panel the
   <code>FilterBar</code> draws no rules (<code>variant="plain"</code>, the default); the hairline band is only
   for a page not yet on panels.</li>
+<li>Side sheets come in two kinds (Round 19): an <code>inspector</code> reads a record beside the list
+  (non-modal from 1280px, no scrim, an outside click never closes it) and a <code>task</code> edits or
+  confirms (modal, the scrim). Use <code>SideSheet</code> from <code>@/ui/side-sheet</code> for a new sheet;
+  pick a named width (<code>record</code>, <code>wide</code>, <code>default</code>, <code>lg</code>), never an arbitrary <code>max-w-[...]</code>.</li>
+<li>A disabled primary button is neutral (no fill, muted text, the hairline edge, so it never
+  reads as an enabled secondary); a dense badge is
+  <code>Badge size="sm"</code>, never hand padding (<code>px-1.5 py-0 text-2xs</code>); a bar in a <code>BarList</code> is
+  a solid fill on the muted track, never a gradient.</li>
 <li><code>DataTable</code> owns a single bounded hairline (or none on <code>Panel padding="none"</code> with
-  <code>surface="panel"</code>) and a compact shared <code>EmptyState</code>.
+  <code>surface="panel"</code>) and a compact shared <code>EmptyState</code>. It reads the viewer's Appearance
+  density (Compact steps every row one rung tighter) and names it in <code>data-density</code>; an
+  event table built on it inherits that.
   Do not wrap the table in decorative elevation. A pointer-clickable row is never
   itself exposed as a button when it can contain checkboxes, links, or menus; provide
   the shared named trailing action, or disable it only when a visible cell already
@@ -3883,7 +4135,11 @@ without scraping JSX.</p>
 <code>settings.group</code> and <code>settings.row</code>. <code>settings.section</code> now names <code>SettingsSection</code>,
 and the pre-Round-14 <code>SettingsCard</code> has its own <code>settings.card</code> entry. Every other
 existing id keeps its meaning.</p>
-<p>Version <strong>0.2.0 does not ship a design-system MCP server, endpoint, registry
+<p>Round 19 (UIF) added <code>data.time-text</code>, <code>overlay.side-sheet</code>, <code>feedback.case-status</code> and
+<code>feedback.demo-notice</code>, and extended <code>control.time-range-picker</code> (one chrome, the
+<code>calendar</code> and <code>custom</code> sections, <code>zone</code>), <code>data.table</code> (the viewer's table density) and
+<code>metric.kpi-strip</code> (one numeral size per strip).</p>
+<p>Version <strong>0.2.1 does not ship a design-system MCP server, endpoint, registry
 service, or remote package</strong>. The serializable catalog is the deliberately small
 input contract for that future work. A future transport must version its schema
 independently and preserve existing token, component, accessibility, and asset ids.</p>

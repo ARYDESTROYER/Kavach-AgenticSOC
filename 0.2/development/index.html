@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -636,6 +637,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -818,6 +825,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1177,6 +1253,8 @@
       
         
       
+        
+      
     
     
     
@@ -1244,6 +1322,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1632,6 +1733,8 @@
       
         
       
+        
+      
     
     
     
@@ -1777,6 +1880,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2520,6 +2646,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2721,6 +2851,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2744,6 +2920,8 @@
   
     
     
+      
+        
       
         
       
@@ -2850,6 +3028,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3525,14 +3726,14 @@ Agentic SOC API, Agentic SOC Console, deployment assets, and versioned documenta
 <h2 id="contribution-flow">Contribution flow<a class="headerlink" href="#contribution-flow" title="Permanent link">&para;</a></h2>
 <p>Use a short-lived feature branch, merge accepted work into <code>Testing</code>, and promote
 the accepted source tree through a protected pull request to <code>main</code>, the Stable branch:</p>
-<div class="highlight"><pre><span></span><code>feature branch -&gt; Testing -&gt; main (Stable) -&gt; v0.2.0
+<div class="highlight"><pre><span></span><code>feature branch -&gt; Testing -&gt; main (Stable) -&gt; v0.2.1
 </code></pre></div>
 <p>Do not develop directly on <code>main</code>. <code>Testing</code> is the integration and acceptance
 channel, not a different edition of the product. Package/API/image metadata uses
-Semantic Version <strong>0.2.0</strong>; public documentation uses the <strong>0.2</strong> line.</p>
+Semantic Version <strong>0.2.1</strong>; public documentation uses the <strong>0.2</strong> line.</p>
 <p>The remote uses <code>Testing</code> for integration and <code>main</code> for accepted Stable
-source. Version 0.2.0 is Stable only when the exact verified <code>main</code> commit has the
-immutable <code>v0.2.0</code> tag and matching signed/public artifacts. Repository owners
+source. Version 0.2.1 is Stable only when the exact verified <code>main</code> commit has the
+immutable <code>v0.2.1</code> tag and matching signed/public artifacts. Repository owners
 must independently verify pull-request protection, required checks, and release-
 environment policy; source topology alone does not prove that a change passed
 acceptance.</p>

@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -748,6 +749,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -930,6 +937,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1289,6 +1365,8 @@
       
         
       
+        
+      
     
     
     
@@ -1356,6 +1434,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1744,6 +1845,8 @@
       
         
       
+        
+      
     
     
     
@@ -1889,6 +1992,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2628,6 +2754,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2829,6 +2959,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2852,6 +3028,8 @@
   
     
     
+      
+        
       
         
       
@@ -2958,6 +3136,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3720,10 +3921,18 @@ between:</p>
 <li>what the model assessed, if the candidate was admitted to investigation; and</li>
 <li>what deterministic policy decided.</li>
 </ul>
-<p>In Case Manager, the Brief keeps the four apart in lanes: Evidence (tagged SIEM), the
-AI's summary (tagged AI), the deterministic Decision (tagged Code, with its policy
-inputs) and People. Its folded <strong>How this case was built</strong> expands <strong>Risk Assigned</strong>
-into the stored score factors and ends at <strong>Decision</strong>. The Evidence tab carries <strong>What
+<p>In Case Manager, the Summary keeps them apart, each tagged with where it comes from. The
+<strong>Situation</strong> band draws the AI verdict and confidence against the auto-close bar of
+today's policy, the risk as its recorded factors and the SLA clock, with the deterministic
+decision line (tagged Code, with its policy inputs under <strong>View record</strong>) under the
+verdict. Then come the AI summary (tagged AI) with its key findings, the runbook's
+<strong>Response</strong>, the <strong>Attack chain</strong> (each MITRE technique once, at the first of its tactics,
+so one technique filed under four tactics reads as one technique), the <strong>Activity</strong> (the
+detection window and the case clock, every marker at its recorded time), the <strong>Scope</strong>
+(tagged SIEM: who touched what in the case's events, with counts) and the <strong>Related
+cases</strong>. The Activity's <strong>How this case was built</strong> opens the stored story
+beside the case: <strong>Risk Assigned</strong> expands into the
+stored score factors, and it ends at <strong>Decision</strong>. The Evidence tab carries <strong>What
 happened</strong> and, in its <strong>Threat context</strong> section, the intelligence; the AI
 investigation tab carries the AI assessment and the trace.</p>
 <p>An event-feed candidate can remain visible without a model call when it does not

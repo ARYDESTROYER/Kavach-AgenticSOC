@@ -1,0 +1,5010 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Every morning at 06:00 one background run reads the previous day's event logs, finds leads by code and writes a report with the exact queries. Turn it on, read the report, grade and act on leads.">
+      
+      
+      
+        <link rel="canonical" href="https://arydestroyer.github.io/Kavach-AgenticSOC/0.2/analyst/daily-event-review/">
+      
+      
+        <link rel="prev" href="../threat-hunting/">
+      
+      
+        <link rel="next" href="../hunt-use-cases/">
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.19">
+    
+    
+      
+        <title>Daily event review - Agentic SOC Help Center</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.7e37652d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  
+  <link
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
+  >
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (() => {
+      let mode = "system";
+      try {
+        const saved = window.localStorage.getItem("soc.theme");
+        if (saved === "light" || saved === "dark" || saved === "system") mode = saved;
+      } catch (_) {
+        /* Storage may be unavailable in a hardened browser; system remains safe. */
+      }
+
+      const systemDark = Boolean(
+        window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches,
+      );
+      const dark = mode === "dark" || (mode === "system" && systemDark);
+      const scheme = dark ? "slate" : "default";
+      const root = document.documentElement;
+
+      // Stamp the same effective mode as the Console before body/CSS paint. Material's
+      // own palette engine still owns the accessible toggle and per-page attributes.
+      root.dataset.tlsocTheme = dark ? "dark" : "light";
+      root.style.colorScheme = dark ? "dark" : "light";
+      __md_set("__palette", {
+        index: dark ? 0 : 1,
+        color: {
+          media: "",
+          scheme,
+          primary: dark ? "black" : "white",
+          accent: "lime",
+        },
+      });
+    })();
+  </script>
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="lime">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#daily-event-review" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+  
+  <div
+    class="tlsoc-marquee"
+    role="status"
+    aria-label="Stable documentation for Agentic SOC 0.2"
+  >
+    <div class="tlsoc-marquee__track">
+      
+        <span class="tlsoc-marquee__item">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+    </div>
+  </div>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  You are viewing an older Agentic SOC documentation version.
+  <a href="https://arydestroyer.github.io/Kavach-AgenticSOC/stable/">Open the Stable documentation.</a>
+
+            </div>
+            <script>
+  var el = document.querySelector("[data-md-component=outdated]");
+  var base = new URL("../..", location);
+  var outdated = __md_get("__outdated", sessionStorage, base);
+  if (outdated === true && el) el.hidden = false;
+</script>
+          </aside>
+        
+      </div>
+    
+    
+      <header class="md-header tlsoc-mobile-header" data-md-component="header">
+  <nav class="tlsoc-mobile-nav" aria-label="Header">
+    <a
+      class="tlsoc-mobile-brand"
+      href="../.."
+      aria-label="Agentic SOC Help Center"
+    >Agentic SOC</a>
+
+    
+      <a class="tlsoc-repo-link tlsoc-repo-link--mobile" href="https://github.com/ARYDESTROYER/Kavach-AgenticSOC" target="_blank" rel="noopener">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path fill="currentColor" d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+        <span>GitHub</span>
+        <span class="tlsoc-source-badge">Stable · 0.2</span>
+      </a>
+    
+
+    <span class="tlsoc-mobile-spacer"></span>
+
+    <button class="tlsoc-icon-button" type="button" aria-label="Search" data-tlsoc-open-search>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.3-4.3"></path>
+      </svg>
+    </button>
+    <button class="tlsoc-icon-button" type="button" aria-label="Open navigation" aria-controls="tlsoc-primary-nav" aria-expanded="false" data-tlsoc-open-drawer>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+        <path d="M9 3v18"></path>
+      </svg>
+    </button>
+  </nav>
+
+  
+    
+    
+      <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    
+  
+
+  
+    <script>
+      (() => {
+        const saved = __md_get("__palette");
+        const indices = { slate: 0, default: 1 };
+        const index = indices[saved?.color?.scheme];
+        if (Number.isInteger(index) && saved.index !== index) {
+          saved.index = index;
+          __md_set("__palette", saved);
+        }
+      })();
+    </script>
+    <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+<nav id="tlsoc-primary-nav" class="md-nav md-nav--primary tlsoc-sidebar-nav" aria-label="Navigation" data-md-level="0">
+  <div class="tlsoc-sidebar-head">
+    <div class="tlsoc-sidebar-brand-row">
+      <a
+        class="tlsoc-sidebar-brand"
+        href="../.."
+        aria-label="Agentic SOC Help Center"
+      >Agentic SOC</a>
+
+      
+        <a class="tlsoc-repo-link" href="https://github.com/ARYDESTROYER/Kavach-AgenticSOC" target="_blank" rel="noopener">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path fill="currentColor" d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+          <span>GitHub</span>
+          <span class="tlsoc-source-badge">Stable · 0.2</span>
+        </a>
+      
+    </div>
+
+    <button class="tlsoc-search-button" type="button" data-tlsoc-open-search>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.3-4.3"></path>
+      </svg>
+      <span>Search</span>
+      <span class="tlsoc-search-shortcut"><kbd>⌘</kbd><kbd>K</kbd></span>
+    </button>
+  </div>
+
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../.." class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    Use the product
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_1" id="__nav_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_1">
+            <span class="md-nav__icon md-icon"></span>
+            Use the product
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../getting-started/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    Get started
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1_2">
+            <span class="md-nav__icon md-icon"></span>
+            Get started
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Quickstart
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/first-run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    First-run setup
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Demo Mode
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/first-case/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Your first case
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    User and analyst guide
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_1_3">
+            <span class="md-nav__icon md-icon"></span>
+            User and analyst guide
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Start a shift
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dashboards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Dashboards
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Cases
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../case-manager/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Case Manager
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../investigation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Investigation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chat/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Workspace Chat
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../logs-search/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+      
+        
+<nav class="md-nav md-nav--secondary tlsoc-toc" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M15 18H3"></path>
+        <path d="M17 6H3"></path>
+        <path d="M21 12H3"></path>
+      </svg>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-reads-and-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      What it reads, and when
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turn-it-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      Turn it on
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-hunts-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Hunts page
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The Hunts page">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reports" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reports
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#leads" class="md-nav__link">
+    <span class="md-ellipsis">
+      Leads
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schedule" class="md-nav__link">
+    <span class="md-ellipsis">
+      Schedule
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      Metrics
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-methods" class="md-nav__link">
+    <span class="md-ellipsis">
+      The methods
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-read-plan-and-the-worst-case-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      The read plan and the worst-case time
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-random-review-and-telemetry-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      The random review and telemetry check
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#leads_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      Leads
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#grade-promote-investigate-mark-benign" class="md-nav__link">
+    <span class="md-ellipsis">
+      Grade, Promote, Investigate, Mark benign
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lead-triage-by-the-investigator" class="md-nav__link">
+    <span class="md-ellipsis">
+      Lead triage by the investigator
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lead-precision-and-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      Lead precision and metrics
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notices-the-standup-and-jobs" class="md-nav__link">
+    <span class="md-ellipsis">
+      Notices, the Standup and Jobs
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#who-can-do-what" class="md-nav__link">
+    <span class="md-ellipsis">
+      Who can do what
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#costs" class="md-nav__link">
+    <span class="md-ellipsis">
+      Costs
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#privacy-and-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      Privacy and audit
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-no-leads-means" class="md-nav__link">
+    <span class="md-ellipsis">
+      What "no leads" means
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-it-pauses-misses-a-day-or-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      When it pauses, misses a day or fails
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#keeping-deleting-and-exporting" class="md-nav__link">
+    <span class="md-ellipsis">
+      Keeping, deleting and exporting
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#demo-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      Demo Mode
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../collaboration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Collaboration
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../campaigns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Campaigns
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../analytics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Analytics
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../team-activity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Team activity
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kpi-glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    KPI glossary
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../explainable-numbers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Explainable numbers
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../automation/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    Automation
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1_4">
+            <span class="md-nav__icon md-icon"></span>
+            Automation
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Detection rules
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/tuning-baselines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Tuning and baselines
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/approvals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Approvals
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/auto-close-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Auto-close review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/playbooks-approvals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Page moved (approvals and runbooks)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Threat intelligence
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1_5">
+            <span class="md-nav__icon md-icon"></span>
+            Threat intelligence
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/knowledge-memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Knowledge and memory
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/runbooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/enrichment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Enrichment
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/mitre-threat-context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    MITRE and threat context
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Administer
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            Administer
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_1" id="__nav_2_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Console administration
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_1">
+            <span class="md-nav__icon md-icon"></span>
+            Console administration
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Settings
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/users-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Users and RBAC
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/audit-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Audit log
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/authentication/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Authentication
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/models-spend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Models and spend
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/notifications/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Notifications
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/customization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Customization
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/reset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Reset controls
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../sources/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    Connect data sources
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_2">
+            <span class="md-nav__icon md-icon"></span>
+            Connect data sources
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/support-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Support matrix
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/pull/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Pull connectors
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/http-syslog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    HTTP and syslog
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/queues-object-stores/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Queues and object stores
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/feeds-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/custom-connectors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Custom connectors
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Deploy and operate
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            Deploy and operate
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Install
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Deployment
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Configuration
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/background-jobs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Background jobs
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Security hardening
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/health-backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Health and backup
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/upgrades/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Upgrades
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Troubleshooting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Reference
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            Reference
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_1" id="__nav_4_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Product concepts
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_1">
+            <span class="md-nav__icon md-icon"></span>
+            Product concepts
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Architecture
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/terminology/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Terminology
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/ocsf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    OCSF normalization
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/deterministic-decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Deterministic decisions
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/state-audit-cost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    State, audit, and cost
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/ingestion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Ingestion and investigation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Contracts
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2">
+            <span class="md-nav__icon md-icon"></span>
+            Contracts
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    API
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Configuration
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Permissions
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Compatibility
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Security invariants
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../development/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    Develop and extend
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_3">
+            <span class="md-nav__icon md-icon"></span>
+            Develop and extend
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/backend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Backend
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/webui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Web console
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/ui-standard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Console UI standard
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/design-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Console design system
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/extensions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Extensions
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Testing and contracts
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/replay-harness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Replay harness
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Releases and versions
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            Releases and versions
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/whats-new/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    What's new
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.0
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.13 (unpublished candidate)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.12/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.12 (bootstrap blocked)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.11/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.11 (failed publication)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.10 (failed publication)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.9/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.9 (failed publication)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.8/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.8 (bootstrap blocked)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.7/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.7 bootstrap-blocked publication
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.6 bootstrap-blocked publication
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.5/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.5 failed publication
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.4 failed publication
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.3 (unpublished snapshot)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.1.2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.2 (unpublished snapshot)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/documentation-versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation versions
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Channels and versioning
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/known-limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Known limitations
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+
+  
+    <div class="tlsoc-sidebar-footer">
+      <div class="md-header__topic tlsoc-version-topic" aria-label="Documentation version">
+        <span class="tlsoc-version-fallback">
+          <span>Docs</span>
+          <strong>0.2</strong>
+        </span>
+      </div>
+      
+        
+<div class="tlsoc-theme-control">
+  <form class="md-header__option tlsoc-palette-engine" data-md-component="palette" aria-hidden="true">
+    
+      
+      
+      
+      <input
+        class="md-option"
+        data-md-color-media=""
+        data-md-color-scheme="slate"
+        data-md-color-primary="black"
+        data-md-color-accent="lime"
+        aria-label="Switch to light mode"
+        type="radio"
+        name="__palette"
+        id="__palette_0"
+        tabindex="-1"
+      >
+      
+        <label for="__palette_1" hidden>
+          Switch to light mode
+        </label>
+      
+    
+      
+      
+      
+      <input
+        class="md-option"
+        data-md-color-media=""
+        data-md-color-scheme="default"
+        data-md-color-primary="white"
+        data-md-color-accent="lime"
+        aria-label="Switch to dark mode"
+        type="radio"
+        name="__palette"
+        id="__palette_1"
+        tabindex="-1"
+      >
+      
+        <label for="__palette_0" hidden>
+          Switch to dark mode
+        </label>
+      
+    
+  </form>
+
+  <button
+    class="tlsoc-theme-switch"
+    type="button"
+    aria-label="Switch to light mode"
+    aria-pressed="true"
+    title="Switch to light mode"
+    data-tlsoc-theme-toggle
+  >
+    <span class="tlsoc-theme-switch__choice tlsoc-theme-switch__choice--light" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"></path>
+      </svg>
+    </span>
+    <span class="tlsoc-theme-switch__choice tlsoc-theme-switch__choice--dark" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+      </svg>
+    </span>
+  </button>
+</div>
+      
+      <button class="tlsoc-drawer-close" type="button" aria-label="Close navigation" data-tlsoc-close-drawer>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+          <path d="M15 3v18"></path>
+        </svg>
+      </button>
+    </div>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+<nav class="md-nav md-nav--secondary tlsoc-toc" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M15 18H3"></path>
+        <path d="M17 6H3"></path>
+        <path d="M21 12H3"></path>
+      </svg>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-reads-and-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      What it reads, and when
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turn-it-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      Turn it on
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-hunts-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Hunts page
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The Hunts page">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reports" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reports
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#leads" class="md-nav__link">
+    <span class="md-ellipsis">
+      Leads
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schedule" class="md-nav__link">
+    <span class="md-ellipsis">
+      Schedule
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      Metrics
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-methods" class="md-nav__link">
+    <span class="md-ellipsis">
+      The methods
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-read-plan-and-the-worst-case-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      The read plan and the worst-case time
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-random-review-and-telemetry-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      The random review and telemetry check
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#leads_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      Leads
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#grade-promote-investigate-mark-benign" class="md-nav__link">
+    <span class="md-ellipsis">
+      Grade, Promote, Investigate, Mark benign
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lead-triage-by-the-investigator" class="md-nav__link">
+    <span class="md-ellipsis">
+      Lead triage by the investigator
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lead-precision-and-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      Lead precision and metrics
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notices-the-standup-and-jobs" class="md-nav__link">
+    <span class="md-ellipsis">
+      Notices, the Standup and Jobs
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#who-can-do-what" class="md-nav__link">
+    <span class="md-ellipsis">
+      Who can do what
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#costs" class="md-nav__link">
+    <span class="md-ellipsis">
+      Costs
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#privacy-and-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      Privacy and audit
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-no-leads-means" class="md-nav__link">
+    <span class="md-ellipsis">
+      What "no leads" means
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-it-pauses-misses-a-day-or-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      When it pauses, misses a day or fails
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#keeping-deleting-and-exporting" class="md-nav__link">
+    <span class="md-ellipsis">
+      Keeping, deleting and exporting
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#demo-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      Demo Mode
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+  
+  
+  
+    
+  
+  <button
+    class="tlsoc-mobile-tocbar"
+    type="button"
+    aria-controls="tlsoc-mobile-toc-popover"
+    aria-expanded="false"
+    data-tlsoc-mobile-toc-toggle
+  >
+    <svg class="tlsoc-progress-ring" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="11"></circle>
+      <circle cx="12" cy="12" r="11"></circle>
+    </svg>
+    <span class="tlsoc-mobile-tocbar__label">
+      What it reads, and when
+    </span>
+    <svg class="tlsoc-mobile-tocbar__chevron" viewBox="0 0 24 24">
+      <path d="m6 9 6 6 6-6"></path>
+    </svg>
+  </button>
+  <nav id="tlsoc-mobile-toc-popover" class="tlsoc-mobile-toc-popover" aria-label="On this page" hidden>
+    <ul class="md-nav__list">
+      
+        
+        
+        
+          
+        
+        
+          <li class="md-nav__item">
+  <a href="#what-it-reads-and-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      What it reads, and when
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#turn-it-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      Turn it on
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-hunts-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Hunts page
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The Hunts page">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reports" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reports
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#leads" class="md-nav__link">
+    <span class="md-ellipsis">
+      Leads
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schedule" class="md-nav__link">
+    <span class="md-ellipsis">
+      Schedule
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      Metrics
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-methods" class="md-nav__link">
+    <span class="md-ellipsis">
+      The methods
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-read-plan-and-the-worst-case-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      The read plan and the worst-case time
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-random-review-and-telemetry-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      The random review and telemetry check
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#leads_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      Leads
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#grade-promote-investigate-mark-benign" class="md-nav__link">
+    <span class="md-ellipsis">
+      Grade, Promote, Investigate, Mark benign
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lead-triage-by-the-investigator" class="md-nav__link">
+    <span class="md-ellipsis">
+      Lead triage by the investigator
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lead-precision-and-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      Lead precision and metrics
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#notices-the-standup-and-jobs" class="md-nav__link">
+    <span class="md-ellipsis">
+      Notices, the Standup and Jobs
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#who-can-do-what" class="md-nav__link">
+    <span class="md-ellipsis">
+      Who can do what
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#costs" class="md-nav__link">
+    <span class="md-ellipsis">
+      Costs
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#privacy-and-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      Privacy and audit
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-no-leads-means" class="md-nav__link">
+    <span class="md-ellipsis">
+      What "no leads" means
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-it-pauses-misses-a-day-or-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      When it pauses, misses a day or fails
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keeping-deleting-and-exporting" class="md-nav__link">
+    <span class="md-ellipsis">
+      Keeping, deleting and exporting
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#demo-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      Demo Mode
+    </span>
+  </a>
+  
+</li>
+        
+      
+    </ul>
+  </nav>
+  <div class="md-content" data-md-component="content">
+    <article class="md-content__inner md-typeset">
+      
+        
+
+
+  
+  
+
+
+<h1 id="daily-event-review">Daily event review<a class="headerlink" href="#daily-event-review" title="Permanent link">&para;</a></h1>
+<p>Every morning at 06:00 in its time zone, the <strong>daily event review</strong> reads the previous day's
+event logs (not the alerts) on the Elasticsearch and push sources you choose. It finds
+<strong>leads</strong> by code: an indicator sweep, pairs never seen before, rare values, a seeded random
+sample of the day and two library hunts. It writes a report with the exact query of every
+read, sends an Inbox notice and adds a line to the Standup.</p>
+<p>The review is <strong>off by default</strong>. It reads a whole day of your SIEM, so a SOC manager turns it
+on after a passing source test. It never closes a case, never changes a source, and never
+sends a log value outside Agentic SOC; it calls an AI model only when
+<a href="#lead-triage-by-the-investigator">lead triage</a> is on.</p>
+<p>Open <strong>Triage → Workspace → Hunts</strong>. The address is
+<code>#/hunts?tab=reports|leads|schedule|metrics</code>, with <code>run=&lt;run id&gt;</code> for one report and
+<code>lead=&lt;lead key&gt;</code> for one lead (on the Reports tab, the lead's card in that report; on the
+Leads tab, the lead's sheet when the lead is in the dates shown). A link to a report that is no
+longer listed opens that report, or says it is no longer kept, never another one.</p>
+<h2 id="what-it-reads-and-when">What it reads, and when<a class="headerlink" href="#what-it-reads-and-when" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Event logs only.</strong> The review reads the feeds a source declares as <strong>Events</strong> (and push
+  sources declared as events), and leaves out documents marked <code>event.kind</code> <code>alert</code> or
+  <code>signal</code> inside them. A source whose feeds declare no Events feed is not read: declare one
+  on the source page's <strong>Feeds</strong> tab. Alerts are already investigated by the pipeline; the
+  review is about the activity no rule raised.</li>
+<li><strong>Elasticsearch and push sources.</strong> OpenSearch and Wazuh sources are not reviewed in this
+  version ("Not reviewed: the daily event review reads Elasticsearch sources and push sources
+  only in this version."). A push source keeps only its newest 500 events, so the review sees
+  those and nothing older; see
+  <a href="../../sources/event-logs-by-push/">Send event logs to a searchable store</a>.</li>
+<li><strong>Two dates.</strong> The <strong>fire date</strong> is the day the review runs (at 06:00); the <strong>reviewed
+  date</strong> is the day before it, the day it reads. A report is named for its reviewed date:
+  "Daily event review of Tuesday 15 Dec 2026 (Europe/London)".</li>
+<li><strong>The window</strong> is the reviewed date from midnight to midnight in the review's zone (23 or
+  25 hours on a clock-change day), ending no later than now minus the ingestion delay (15
+  minutes by default). Data indexed later for that day is not reviewed.</li>
+<li><strong>The zone</strong> is the one the Schedule tab names, else the SLA policy's zone (UTC when it has
+  none). Every date and time on the page names its zone.</li>
+<li><strong>Days.</strong> The review fires on the weekdays you choose (all seven by default). A skipped day
+  is never reviewed later.</li>
+<li><strong>Catch-up.</strong> When the backend was down at 06:00, setup was unfinished or a manual run was
+  still running, the review still runs up to 12 hours late (<strong>catch-up hours</strong>); later than
+  that, the day reads Missed with the reason.</li>
+</ul>
+<h2 id="turn-it-on">Turn it on<a class="headerlink" href="#turn-it-on" title="Permanent link">&para;</a></h2>
+<p>You need <code>hunts:manage</code> and <code>sources:read</code> (Super admin or SOC manager in the default roles),
+and a fresh sign-in.</p>
+<ol>
+<li>Open <strong>Triage → Workspace → Hunts → Schedule</strong>.</li>
+<li>Under <strong>What it reads</strong>, choose up to 8 sources. Each needs a passing
+   <a href="../../sources/">Test connection</a> (Ready, or Works with warnings) in the last 7 days;
+   a source that has none reads "Test this source first" with a link to its Test tab.</li>
+<li>Check <strong>Expected reads</strong>, then <strong>Save</strong>.</li>
+<li>Select <strong>Turn on</strong>. The dialog names the plan in one sentence ("Every day at 06:00
+   (Europe/London) this reads the previous day's event logs on SIEM: about 21 reads, at most</li>
+<li>It never closes a case or sends a log value outside. You become its owner, and reads
+   are audited as made for you."), lists each source's readiness and the fields each method
+   reads, and warns when the run may reach its time limit. <strong>Turn on</strong> stays disabled, with
+   the reason, until a source is ready.</li>
+</ol>
+<figure>
+<a href="../../assets/screenshots/hunts-enable.webp"><img alt="The Turn on the daily event review? dialog over the Schedule tab: every day at 06:00 (UTC) it reads the previous day's event logs on Production SIEM, about 10 reads, at most 60, and never closes a case or sends a log value outside. Production SIEM reads Tested 17 Dec 2026: Ready, then what each method reads, Run once now (optional), Cancel and Turn on." src="../../assets/screenshots/hunts-enable.webp" /> </a>
+
+<figcaption>Turn on, on a fresh install with one Elasticsearch source declared as events.</figcaption>
+</figure>
+<p>You become the review's <strong>owner</strong>: its reads are audited as made on your behalf, and it runs
+only while you still hold <code>hunts:manage</code>, <code>hunts:run</code> and <code>sources:read</code>.</p>
+<p><strong>Turning it on never looks back.</strong> The first review runs at the next 06:00 and covers the day
+before it; turning it on at 10:00 reviews nothing today. <strong>Run once now (optional)</strong> in the
+dialog reviews the last 24 hours at once.</p>
+<p>With sign-in turned off there is no fresh sign-in step, and the owner reads "Anyone (sign-in
+is off)". If sign-in is turned on later, the review pauses until someone turns it on again.</p>
+<p><strong>Settings → General → Automation → Daily event review</strong> shows whether it is on and when it
+runs next, with <strong>Open schedule</strong> ("Reading the schedule" while it loads). The plan is edited
+only on the Schedule tab: a change to <code>hunting</code> through the general settings answers "Change
+the daily event review on the Hunts page, Schedule tab."</p>
+<h2 id="the-hunts-page">The Hunts page<a class="headerlink" href="#the-hunts-page" title="Permanent link">&para;</a></h2>
+<p>The title row shows the review's state and one main action:</p>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Chip</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Off, never turned on</td>
+<td>Off</td>
+<td><strong>Set up the review</strong> (or "Ask a SOC manager to turn it on."); on the Schedule tab, <strong>Turn on</strong></td>
+</tr>
+<tr>
+<td>Off</td>
+<td>Off</td>
+<td><strong>Turn on</strong></td>
+</tr>
+<tr>
+<td>On</td>
+<td>On · next run Thu 06:00 (Europe/London)</td>
+<td><strong>Run now</strong></td>
+</tr>
+<tr>
+<td>Running</td>
+<td>Running · Rare values, 3 of 7</td>
+<td><strong>Run now</strong>, disabled ("A daily event review is running.")</td>
+</tr>
+<tr>
+<td>Paused</td>
+<td>Paused</td>
+<td><strong>Turn on again</strong></td>
+</tr>
+<tr>
+<td>Demo</td>
+<td>Demo</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>The page offers only what you may do. While role-based access is off, the server lets Super
+admins and SOC managers change and turn on the review, those two and analysts and responders
+run it, grade and promote, and Super admins, SOC managers and tier 2 analysts investigate a
+lead; the page follows the same rule. <strong>Turn on</strong> also needs permission to read sources, and
+says so when you lack it. Closing a dialog returns focus to the button that opened it.</p>
+<h3 id="reports">Reports<a class="headerlink" href="#reports" title="Permanent link">&para;</a></h3>
+<p>A day list on the left (a select on a phone), newest first, each day with its outcome
+(Succeeded, Partial, Failed, Missed or Running), a <strong>Manual</strong> mark for a Run now report, and
+its leads and new leads. The list header names the zone its dates are in.</p>
+<p>The chosen report shows:</p>
+<ul>
+<li><strong>Header</strong>: the reviewed day, when it started and finished, reads used of the cap, time,
+  cost (when you hold <code>cost:view</code>), "History: 14 days", and any gap ("Finished with gaps: the
+  read limit was reached").</li>
+<li><strong>Sources</strong>: one chip per source with the feeds read, or why it was not read.</li>
+<li><strong>Leads</strong>: the lead cards (below).</li>
+<li><strong>Methods</strong>: one row per method with its hypothesis (Actor, Behaviour, Location, Evidence),
+  its outcome and sentence, reads and leads, and the query sent to each source: a line in the
+  Logs query language (or, for the indicator sweep, what it looks for), <strong>Copy the request</strong>
+  (the request as sent), <strong>Open in Logs</strong> and <strong>Show the request</strong>. A request too long to keep
+  whole says "Shortened, the full request is in the audit log." beside the button. When a
+  method read a source more than once, the row says so; every read's query is in the audit
+  log.</li>
+<li><strong>Random review</strong>: the strata sampled, with counts, how many were sampled and how often the
+  expected fields were filled; then the telemetry findings.</li>
+<li><strong>Download</strong>: <strong>Download NDJSON</strong> or <strong>Download CSV</strong> in the report's <code>⋯</code> menu (the report,
+  its methods and leads and, with <code>sources:read</code>, the leads' events re-read, at most 1,000).</li>
+</ul>
+<h3 id="leads">Leads<a class="headerlink" href="#leads" title="Permanent link">&para;</a></h3>
+<p>A table of leads from the last 14 reviewed dates (choose a range of at most 31 days), with
+the reviewed date (the column head names the review's zone, as in "Reviewed (UTC)"; on a
+phone the list says "Reviewed dates in UTC"), the entity, the methods, the score, New or Seen
+before, the state (Open,
+Useful, Benign, Not enough information, Promoted to case 1042, Suppressed until 12 Jan 2027)
+and the review sample mark. Filter by method, state, grade or new. When a day held more leads
+than its list keeps, a row says how many more are in that day's report.</p>
+<figure>
+<a href="../../assets/screenshots/hunts-leads.webp"><img alt="The Leads tab of the Hunts page: filters for the last 14 days, any state, any grade, any method and new or seen before, 55 leads, and a table of reviewed date in UTC, entity, methods such as Random review, Indicator sweep and First-seen pairs, score, New or Seen before, state and the Sample mark." src="../../assets/screenshots/hunts-leads.webp" /> </a>
+
+<figcaption>The Leads tab in the seeded Demo.</figcaption>
+</figure>
+<figure>
+<a href="../../assets/screenshots/hunts-lead.webp"><img alt="The lead sheet over the Leads tab: Lead on 10.40.1.50 from the review of Wednesday 16 Dec 2026 (UTC), score 50, found by Random review and new today, its events with Open in Logs, the state Open, and Promote, Investigate, Mark benign and the three grades, which Demo mode cannot change." src="../../assets/screenshots/hunts-lead.webp" /> </a>
+
+<figcaption>A lead's sheet in the seeded Demo.</figcaption>
+</figure>
+<p>The table is one tab stop: Up and Down (or j and k) move between leads, Space selects, Enter
+opens the lead sheet, Escape closes it and returns focus to the row. The grading keys <strong>1</strong>
+(Useful), <strong>2</strong> (Benign) and <strong>3</strong> (Not enough information) work only while focus is in the
+table, and the page announces what they did ("Graded 3 leads Useful."); in Demo Mode they
+announce why nothing changed. The selection bar has the same grades as buttons. Opening a
+lead writes its <code>run=</code> and <code>lead=</code> to the address, so the link opens the same sheet.</p>
+<p>The <strong>Suppressions</strong> list below the table shows every active suppression; holders of
+<code>hunts:manage</code> can remove one.</p>
+<h3 id="schedule">Schedule<a class="headerlink" href="#schedule" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>When</strong>: the time (a 24-hour <code>HH:MM</code> field), the time zone, the days, and the next run
+  with the day it will review. Without a zone of its own the review uses the SLA policy's,
+  and says so; when that is UTC and your browser is elsewhere, the tab offers your browser's
+  zone. A time earlier than the ingestion delay after midnight is refused, because the end of
+  the reviewed day would not be indexed yet.</li>
+<li><strong>What it reads</strong>: the sources (those the review cannot read are listed with the reason),
+  the methods (slots 1 to 4 on or off, 0 to 2 library hunts a run, lead triage), and the
+  <strong>watchlist</strong>: up to 200 addresses (or ranges), users, hosts, domains, hashes or URLs you
+  want swept every day, each with a note.</li>
+<li><strong>Limits</strong>: reads per run (60), minutes per run (30), the read deadline (20 seconds), the
+  random sample size (200), history days (14), manual runs per day (2) and, when you hold
+  <code>cost:view</code>, the lead triage spend limits.</li>
+<li><strong>Expected reads</strong>: the reads each method reserves on each source, live as you edit, with
+  the sentence that names the first method over the cap.</li>
+<li><strong>Library</strong>: the six built-in hunts with their ATT&amp;CK techniques, their queries, whether
+  each source has the fields they need, and their ES|QL with <strong>Copy</strong> (see the
+  <a href="../../intelligence/hunt-library/">Hunt library</a>).</li>
+<li><strong>Owner and history</strong>: the owner, when it was turned on, and the last 30 days as marks with
+  their state and reason.</li>
+<li><strong>Save</strong>, <strong>Turn on</strong>, <strong>Turn off</strong> and <strong>Run now</strong>. Save sends the plan revision you read;
+  if someone saved since, it says "Someone changed the daily event review a moment ago." with
+  <strong>Reload</strong>.</li>
+</ul>
+<figure>
+<a href="../../assets/screenshots/hunts-schedule.webp"><img alt="The Schedule tab of the Hunts page in Demo mode: When, at 06:00 in UTC every day with the next run and the day it reviews, and What it reads, the Elasticsearch (ECS logs) source marked Ready, the four methods switched on, Library hunts a run set to 2 and Lead triage by the investigator off by default." src="../../assets/screenshots/hunts-schedule.webp" /> </a>
+
+<figcaption>The Schedule tab in the seeded Demo, which cannot be changed there.</figcaption>
+</figure>
+<p>After a change of time zone while the review is on, the tab warns, for a viewer who can read
+the audit log and run or change the review, which hours the change leaves unreviewed: "Run
+the review once now to cover it." This covers a change made on this tab and, when the review
+has no zone of its own, a change of the SLA policy's zone in <strong>Settings</strong>, which moves the
+review too. The warning comes from the change's audit record, so reading it is recorded as a
+view of the audit log (once per plan change or zone in a browser session).</p>
+<h3 id="metrics">Metrics<a class="headerlink" href="#metrics" title="Permanent link">&para;</a></h3>
+<p>Lead precision (below), leads and new leads per method and per day, runs, missed days,
+outcomes by method, data problems, reads, time and cost per run (median and 95th percentile),
+and the ATT&amp;CK techniques the hunts covered, over the last 90 days. Every figure has an
+Explain.</p>
+<figure>
+<a href="../../assets/screenshots/hunts-metrics.webp"><img alt="The Metrics tab of the Hunts page with Demo figures: lead precision 13.3% with its 95% interval of 5.3% to 29.7%, 7 runs and 0 missed days, 55 leads with 49 new, 0 data problems, a Leads per day chart over the last 7 reports split into new and seen before, and the By method table from First-seen pairs." src="../../assets/screenshots/hunts-metrics.webp" /> </a>
+
+<figcaption>The Metrics tab, Demo figures.</figcaption>
+</figure>
+<h2 id="the-methods">The methods<a class="headerlink" href="#the-methods" title="Permanent link">&para;</a></h2>
+<p>One run works through up to seven methods ("slots") in order. One <strong>read</strong> is one method
+against one source; a read sends at most 12 requests, one at a time.</p>
+<table>
+<thead>
+<tr>
+<th>Slot</th>
+<th>Method</th>
+<th>What it looks for</th>
+<th>Reads per source</th>
+<th>Leads at most</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Indicator sweep</td>
+<td>Values on your watchlist, and the external indicators (outside addresses, domains, hashes, URLs) of cases a person classified true positive in the last 30 days, in every role field</td>
+<td>1 per kind group with something to sweep: addresses; users and hosts; domains, hashes and URLs</td>
+<td>4</td>
+</tr>
+<tr>
+<td>2</td>
+<td>First-seen pairs</td>
+<td>A user signing in successfully from an address range (<code>/24</code> or <code>/64</code>) it has not used in the history, and a user active on a host it has not used; the two kinds take turns</td>
+<td>2</td>
+<td>4</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Rare values</td>
+<td>One field a day, in turn: <code>process.name</code>, <code>dns.question.name</code>, <code>url.domain</code>, <code>user_agent.original</code>, <code>event.action</code>; values on at most 2 hosts and under 0.1% of the history</td>
+<td>1</td>
+<td>3</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Random review</td>
+<td>A seeded random sample of the day, scored (below), with a telemetry check</td>
+<td>4</td>
+<td>5</td>
+</tr>
+<tr>
+<td>5, 6</td>
+<td>Library hunts</td>
+<td>The two built-in hunts the rotation picks for the day, among those your sources can run</td>
+<td>what the read limit leaves, at most 10 each</td>
+<td>2 each</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Lead triage</td>
+<td>Off by default: a note by the investigator on the top leads</td>
+<td>4 per lead</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>The history is the 14 days before the window (3 to 30). A pattern across midnight is seen:
+the sequence reads one hour before the window. The library rotation favours a hunt whose
+technique was the most common in last week's cases, one with no detection rule covering
+it, and one that has not run for a while.</p>
+<p>Each method ends with an outcome: <strong>Validated</strong> (found what its hypothesis describes),
+<strong>Invalidated</strong> (looked and found nothing that matches), <strong>Inconclusive</strong> (found something,
+or could not read everything, but not enough to say), <strong>Failed (no data)</strong> (the fields are
+missing, or no source declares event logs) or <strong>Not run</strong> (read limit, time limit, turned
+off, no source could be read, or spend limit).</p>
+<h2 id="the-read-plan-and-the-worst-case-time">The read plan and the worst-case time<a class="headerlink" href="#the-read-plan-and-the-worst-case-time" title="Permanent link">&para;</a></h2>
+<p>The plan reserves, per source, the fixed methods' reads (up to 3 + 2 + 1 + 4 = 10) and leaves
+the rest of <strong>reads per run</strong> (60) to the two library hunts. With 60 reads, five sources fit
+and leave 10 reads for the library; six fit exactly and leave none (the library methods read
+"Not run: read limit"); seven do not, and saving or turning on answers "The plan needs 70
+reads for the random review and the methods before it, more than the 60 allowed per run.
+Turn a method off, choose fewer sources or raise the read limit."</p>
+<p>Every read has a <strong>deadline</strong> (20 seconds) that covers its wait for the source's read limit
+and every request; the remaining time is sent as the request's own timeout, so a slow shard
+answers "at least" rather than holding the run. So a run takes at most reads per run times
+the deadline: 20 minutes with the defaults, inside the 30-minute <strong>time limit</strong>. When the
+limits allow more than the time limit, the Schedule tab and the turn-on dialog say "The run
+may stop at its 30 minute limit before every read is made." A source that fails three reads
+in a row is skipped for the rest of the run.</p>
+<p>The review reads with the lowest priority of a source's shared read limit: at most a fifth of
+it, and nothing while an investigation is waiting for that source. A read that cannot get a
+turn before its deadline is not sent ("Not read: the source was busy.").</p>
+<h2 id="the-random-review-and-telemetry-check">The random review and telemetry check<a class="headerlink" href="#the-random-review-and-telemetry-check" title="Permanent link">&para;</a></h2>
+<p>Slot 4 reads a seeded random sample of the day's event records (200 by default), shared
+between sources by the square root of their event counts and spread over each source's
+datasets and outcomes, at least 3 from each and at most 20. The seed is derived from a secret
+salt kept with the schedule, so nobody can predict which events a day will sample; it is
+recorded in the report afterwards.</p>
+<p>Each sampled event is scored for one entity (a user for a sign-in, a host for a process or
+DNS event, an internal address for network traffic), then the method reads the history of
+its rare values, failures followed by a success for the sampled users, and the hour-of-week
+activity of the 20 highest-scoring entities. A sampled event becomes a lead from 25 points.</p>
+<p>The same sample checks your telemetry: a field filled 20 points less often than in the
+previous review, events stamped more than 5 minutes in the future (clock skew), events
+arriving more than an hour late at the 95th percentile, and silent feeds. Each finding is a
+data problem in the report.</p>
+<h2 id="leads_1">Leads<a class="headerlink" href="#leads_1" title="Permanent link">&para;</a></h2>
+<p>A <strong>lead</strong> is one entity (an address or network, a user, a host, a domain, a hash or another
+value), or one entity with the value it was paired with, that one or more methods found. One
+lead lists every method that found it. Its <strong>score</strong> adds up its components, each with an
+Explain:</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Points</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Known indicator</td>
+<td>40</td>
+<td>A watchlist value, or an external indicator of a true-positive case of the last 30 days</td>
+</tr>
+<tr>
+<td>First seen</td>
+<td>25</td>
+<td>A pair absent from a history read that was not cut</td>
+</tr>
+<tr>
+<td>First seen, a successful sign-in</td>
+<td>+10</td>
+<td>The pair is a successful sign-in</td>
+</tr>
+<tr>
+<td>Rare value</td>
+<td>up to 20</td>
+<td>A value with a tiny share of its history (20 when absent from it)</td>
+</tr>
+<tr>
+<td>Library hunt finding</td>
+<td>30</td>
+<td>A finding of a library hunt</td>
+</tr>
+<tr>
+<td>Failures, then a success</td>
+<td>15</td>
+<td>A failure then a success for the entity within 30 minutes</td>
+</tr>
+<tr>
+<td>Outside its usual hours</td>
+<td>10</td>
+<td>No ordinary activity for the entity at that hour of the week in 14 days</td>
+</tr>
+<tr>
+<td>Unusually busy</td>
+<td>15</td>
+<td>At least 50 events in that hour and ten times its usual for that hour of the week</td>
+</tr>
+</tbody>
+</table>
+<p>Failures never count as "unusually busy", so a scan or a spray is not mistaken for a busy
+machine. Labels such as "Entity has an open case" or "Entity had case 1042" inform, and never
+add points. A run keeps at most 40 leads, 3 per entity, 5 per stratum of the random review and
+each method's own limit. A lead reads <strong>New today</strong>, or "Seen in 2 earlier reports since 11
+Dec 2026".</p>
+<p><strong>A lead's events are read when you ask.</strong> The card says how many events on how many sources;
+<strong>Show the event</strong> (or "Show 3 of them" when the report kept fewer than it counted) re-reads
+them from their source, and each read is written to the audit log first. An event opens in
+the one event sheet. Without <code>sources:read</code> you see counts and entity values only: "You can
+see counts and entity values. Ask for permission to read sources to see the events." Events
+that have left their source read "These events are no longer in SIEM." (for a push source,
+"no longer in its newest 500"). A first-seen pair counted without its events kept is opened
+with <strong>Open in Logs</strong> on both halves of the pair (for example <code>@user:"sgupta" AND
+@ip:"10.20.1.0/24"</code>), so Logs shows the pair's events rather than every event of the user
+that day.</p>
+<p>Each run marks three of its leads, chosen by a hash nobody controls, as the <strong>review sample</strong>.
+Lead precision is measured from those, so a person's choice of which leads to grade cannot
+flatter it.</p>
+<h2 id="grade-promote-investigate-mark-benign">Grade, Promote, Investigate, Mark benign<a class="headerlink" href="#grade-promote-investigate-mark-benign" title="Permanent link">&para;</a></h2>
+<p>Each action is written to the audit log before it takes effect, and the lead's row and open
+sheets update on every console at once.</p>
+<ul>
+<li><strong>Grade</strong> (<code>hunts:run</code>): <strong>Useful</strong>, <strong>Benign</strong> or <strong>Not enough information</strong>. A later
+  grade replaces the earlier one; both stay in the audit log.</li>
+<li><strong>Promote</strong> (<code>hunts:run</code> and <code>cases:write</code>): "Open a case for 10.40.1.16? The case is held
+  for Me and is never investigated or closed automatically." It re-reads the lead's events
+  (audited, as you), and opens a case held for the assignee you choose (yourself by default;
+  someone else needs <code>cases:assign</code>). The case is in Active with its response clock running,
+  and later events for it attach without an investigation. If an open case already holds those
+  events, the lead joins it; when that case belongs to someone, it stays with them ("The lead
+  joined case 1042, which stays with Dana."). When a declared-benign policy matches the
+  events, the case still stays open, because you opened it, and the notice says so. If none of
+  the lead's events can be read any more: "This lead's events are no longer in SIEM, so it
+  cannot become a case." While the lead's case is open, a second Promote, even at the same
+  moment from another console, answers "This lead is already case 1042.", and Investigate
+  starts an AI investigation of that case instead; the case's history, the metrics and the
+  audit log count the promotion once.</li>
+<li><strong>Investigate</strong> (<code>hunts:run</code>, <code>cases:write</code> and <code>cases:reinvestigate</code>; shown only to holders
+  of <code>cases:reinvestigate</code>): opens the case as Promote does and starts an AI investigation at
+  once. "The auto-close policy applies, as for any investigation a person starts."</li>
+<li><strong>Mark benign</strong> (<code>hunts:manage</code>): hides the lead from later reports for the methods you
+  choose (every method of the lead by default; one suppression per method family) for 1 to
+  180 days (30 by default), with an optional reason. The lead then reads "Suppressed until 12
+  Jan 2027"; a later report counts the findings it dropped. At most 500 suppressions; remove
+  one from the <strong>Suppressions</strong> list on the Leads tab.</li>
+</ul>
+<p>No lead is ever promoted automatically, and a lead's existence, score, order and actions never
+depend on model text.</p>
+<h2 id="lead-triage-by-the-investigator">Lead triage by the investigator<a class="headerlink" href="#lead-triage-by-the-investigator" title="Permanent link">&para;</a></h2>
+<p><strong>Off by default.</strong> Turn on <strong>Lead triage by the investigator</strong> on the Schedule tab (under
+<strong>What it reads</strong>) to have the investigator read the top leads of each run (3 by default, 1 to
+5) and write a note on each, after the other methods:</p>
+<ul>
+<li>Per lead it re-reads the lead's events on the source holding most of them (one read, up to
+  50 events) and tells the investigator how many there are, over what time and of which kinds,
+  with the earliest five as sample rows; then it makes at most 3 reads of its own in lead mode,
+  starting from the lead's entity and pair. All four count in the run's read limit and are
+  audited before they are sent.</li>
+<li>The note opens with "Assessment: likely malicious", "likely benign" or "needs a person to
+  look", with the confidence, then up to five findings and a next step. The report keeps 600
+  characters of it ("The full note is in the audit log.") and up to three event references
+  the reads actually returned; a viewer without <code>sources:read</code> sees the note without them.</li>
+<li>Spend is capped by the run (<strong>Spend per run</strong>, USD 0.50), by the day (<strong>Spend a day</strong>, USD
+  1.00) and by the AI budget: no model call once the day's AI spend would reach 80% of the
+  daily budget, or the 30-day spend 80% of the monthly budget. Every call goes through the AI
+  gateway on the <code>hunt</code> usage surface, inside the AI budget. Like runbook trials, lead triage
+  follows this spend guard of its own and sits outside the events share of the budget
+  (<code>budget.events_share</code>), which only decides which event clusters are sent to an
+  investigation.</li>
+<li>A lead not triaged says why: "Not triaged: read limit", "Not triaged: the daily review's
+  spend limit is reached", "Not triaged: the AI budget is nearly used" or "Not triaged: the
+  investigation did not finish". Triage never makes a run Partial.</li>
+</ul>
+<p>Triage never opens a case, never decides one, never changes a lead, and has no enrichment
+tool, so a value read from a log never leaves for a third party. Log values reach the model
+only inside untrusted-data fences, at most five rows a read; a note is plain text in the
+Console and is never passed to chat.</p>
+<h2 id="lead-precision-and-metrics">Lead precision and metrics<a class="headerlink" href="#lead-precision-and-metrics" title="Permanent link">&para;</a></h2>
+<p><strong>Precision</strong> is Useful divided by Useful plus Benign, over the review-sample leads graded in
+the last 90 days, per method and overall, with its 95% Wilson interval. It shows from 30
+graded sample leads; until then the tab reads "Not enough graded leads yet (12 of 30)." and
+each method "12 of 30 graded". Not enough information is counted apart, and leads graded
+outside the sample are shown as <strong>Graded by choice</strong>. A method with low precision is a method
+to turn off.</p>
+<h2 id="notices-the-standup-and-jobs">Notices, the Standup and Jobs<a class="headerlink" href="#notices-the-standup-and-jobs" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Inbox</strong>: a notice when a review finishes ("Daily event review of 2026-12-15
+  (Europe/London): 4 leads, 1 data problem.") or is paused. It goes to the review's owner and
+  to whoever started a run unless they muted the <strong>Daily event review</strong> category; everyone
+  else who can read hunts gets it only after turning the category on in their Inbox
+  preferences (off by default for them).</li>
+<li><strong>Channels</strong>: the trigger <strong>Daily event review finished</strong> under <strong>Settings → Integrations →
+  Alerting &amp; notifications</strong> (off by default) sends the same line and a link to the report
+  to every enabled channel after a scheduled run, through the overridable <code>daily_review</code>
+  template. Each send counts in the notification figures of <strong>Settings → Health</strong>, like a case
+  notice.</li>
+<li><strong>Standup</strong>: "Daily event review of 15 Dec 2026 (Europe/London): 4 leads (1 new), 1 data
+  problem." with
+  <strong>Open the report</strong>, from the newest scheduled report of the last 36 hours, for viewers who
+  can read hunts.</li>
+<li><strong>Jobs</strong>: each run is a <strong>Daily event review</strong> job whose status follows its report; its row
+  opens the report. It shows no pop-up when it ends (the Inbox notice is the one notification),
+  and it cannot be started from the Jobs page.</li>
+<li><strong>Health</strong>: the <strong>daily event review</strong> row of background work shows when it runs next and
+  why it is paused, and opens the Hunts page.</li>
+<li><strong>Chat</strong>: ask "walk me through this morning's daily event review" (see
+  <a href="../threat-hunting/#the-daily-event-review-in-chat">Threat hunting</a>).</li>
+</ul>
+<h2 id="who-can-do-what">Who can do what<a class="headerlink" href="#who-can-do-what" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Permission</th>
+<th>Default roles</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read reports, leads, the schedule and metrics</td>
+<td><code>hunts:read</code></td>
+<td>Every role</td>
+</tr>
+<tr>
+<td>Run now</td>
+<td><code>hunts:run</code> and <code>sources:read</code></td>
+<td>Super admin, SOC manager, Analyst tier 1 and 2, Responder</td>
+</tr>
+<tr>
+<td>Grade, Promote</td>
+<td><code>hunts:run</code> (Promote also <code>cases:write</code>, and <code>cases:assign</code> for another assignee)</td>
+<td>Super admin, SOC manager, Analyst tier 1 and 2, Responder</td>
+</tr>
+<tr>
+<td>Investigate a lead</td>
+<td><code>hunts:run</code>, <code>cases:write</code>, <code>cases:reinvestigate</code></td>
+<td>Super admin, SOC manager, Analyst tier 2</td>
+</tr>
+<tr>
+<td>Change the schedule, turn on or off, Mark benign</td>
+<td><code>hunts:manage</code> (turning on also <code>sources:read</code> and a fresh sign-in)</td>
+<td>Super admin, SOC manager</td>
+</tr>
+<tr>
+<td>See a lead's events and the queries</td>
+<td><code>sources:read</code></td>
+<td>as for Logs</td>
+</tr>
+<tr>
+<td>See costs</td>
+<td><code>cost:view</code></td>
+<td>as for Cost</td>
+</tr>
+</tbody>
+</table>
+<p>While role-based access is off, the same role floors apply ("Role-based access is off. Only
+Super admins and SOC managers can change the daily event review until it is on."). See
+<a href="../../reference/permissions/#hunts">Permissions</a>.</p>
+<h2 id="costs">Costs<a class="headerlink" href="#costs" title="Permanent link">&para;</a></h2>
+<p>The review costs nothing in model spend unless lead triage is on: every method is code over
+your SIEM. Its load on the SIEM is bounded by the read limit, the deadlines, the time limit,
+one request at a time per source, and the lowest priority of the shared read limit.</p>
+<h2 id="privacy-and-audit">Privacy and audit<a class="headerlink" href="#privacy-and-audit" title="Permanent link">&para;</a></h2>
+<p>The review reads a day of everyone's event logs. So:</p>
+<ul>
+<li>every read writes an audit row before it is sent (the actor <code>daily_event_review</code>, a
+  service, on behalf of the owner), with its query; a read whose row cannot be written is
+  not sent, and three such failures in a row stop the run;</li>
+<li>viewing a report writes one <code>hunt.report_viewed</code> row per person and report every ten
+  minutes, and each download writes <code>hunt.report_downloaded</code>;</li>
+<li>grades, promotions, investigations, suppressions and schedule changes are audited before
+  they take effect;</li>
+<li>the review's own reads never count in Team activity.</li>
+</ul>
+<h2 id="what-no-leads-means">What "no leads" means<a class="headerlink" href="#what-no-leads-means" title="Permanent link">&para;</a></h2>
+<p>"No leads for 15 Dec 2026. This is not a sign that nothing happened: the review samples and
+counts, and does not see everything." A method that read nothing because a field is missing
+says Failed (no data), not Invalidated. A read cut by a timeout or a failed shard says "at
+least", and a history read that was cut never turns a value into "first seen" or "rare".</p>
+<h2 id="when-it-pauses-misses-a-day-or-fails">When it pauses, misses a day or fails<a class="headerlink" href="#when-it-pauses-misses-a-day-or-fails" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>Why</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Paused: Dana owned this review and can no longer run it</td>
+<td>The owner's account was turned off, its sign-in generation changed, or it lost a grant</td>
+<td><strong>Turn on again</strong> to become its owner</td>
+</tr>
+<tr>
+<td>Paused: the review was turned on while sign-in was off</td>
+<td>Sign-in was turned on later</td>
+<td><strong>Turn on again</strong></td>
+</tr>
+<tr>
+<td>Paused: none of its sources remain</td>
+<td>Its sources were deleted, or a sources reset removed them (deleting a source takes it out of the review's plan at once)</td>
+<td>Choose a source, then <strong>Turn on again</strong></td>
+</tr>
+<tr>
+<td>Missed: The backend was not running at 06:00</td>
+<td>Later than the catch-up hours</td>
+<td>Use <strong>Run now</strong> to review the last 24 hours</td>
+</tr>
+<tr>
+<td>Missed: Setup was not finished, The emergency stop was on, Demo mode was on</td>
+<td>The pipeline was gated</td>
+<td>Nothing; the next day runs</td>
+</tr>
+<tr>
+<td>Missed: A manual run was still running</td>
+<td>A Run now outlasted the catch-up hours</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>Failed: The run reached its 30 minute limit</td>
+<td>Too many reads for the time</td>
+<td>Fewer sources or methods, or a longer limit</td>
+</tr>
+<tr>
+<td>Failed: No selected source could be read</td>
+<td>Every source failed</td>
+<td>Check the sources' health and Test connection</td>
+</tr>
+</tbody>
+</table>
+<p>A run whose owner could not be checked (a store read failed) fails that day only and does not
+pause. One review runs at a time: <strong>Run now</strong> while one runs answers "A daily event review is
+running. Wait for it to finish." Run now reviews the last 24 hours, at most twice a UTC day for
+everyone together ("You have used today's 2 manual runs."; with <strong>Manual runs a day</strong> at 1,
+"You have used today's manual run."; at 0, "Run now is off: Manual runs a day is set to 0.").
+While the review is on, the refusal adds when the scheduled run still runs ("The scheduled run
+still runs at 06:00 (Europe/London)."). With none of its sources still configured, Run now
+answers "Choose at least one source that holds event logs."</p>
+<p>A cases or sources reset taken while a run is queued or running cancels it; a scheduled run's
+day then reads Failed: "The run was cancelled."</p>
+<h2 id="keeping-deleting-and-exporting">Keeping, deleting and exporting<a class="headerlink" href="#keeping-deleting-and-exporting" title="Permanent link">&para;</a></h2>
+<p>The report list keeps the last 90 days (at most 200 reports), and the metrics cover the last
+90 days. A report the list no longer keeps is deleted, with its leads, by a later run (a link
+to it then says it is no longer kept). A cases reset deletes the reports, leads and metrics
+and keeps the schedule and the suppressions; a factory reset deletes everything.
+<code>DELETE /api/hunts/reports</code> (with a fresh sign-in and the phrase <code>DELETE HUNT REPORTS</code>)
+deletes the reports without a reset. The data export includes the plan, the schedule (without
+its owner or salt), the reports, leads, suppressions and metrics.</p>
+<h2 id="demo-mode">Demo Mode<a class="headerlink" href="#demo-mode" title="Permanent link">&para;</a></h2>
+<p>The Demo shows seven reports, one for each of the seven days before the Demo started (in UTC),
+computed by the real review over the Demo's <strong>Elasticsearch (ECS logs)</strong> source with owner
+"Demo", at no cost. Each reads as run at 06:00 (UTC) the morning after its day, except that no
+time is later than the Demo start: a Demo started before 06:00 UTC shows its newest report as
+run just before it started. The schedule's history agrees with the reports, and the review
+reads as turned on an hour before its first morning. The reports are read-only: every write is
+refused ("Demo Mode is on. These reports are computed from the Demo events and cannot be
+changed."), and the Metrics tab shows <strong>Demo figures</strong>: the seven reports' runs, leads and
+per-run figures, with graded sample leads seeded before them so precision shows. Turning on,
+Run now and lead triage are not available in Demo Mode.</p>
+<p>Turning Demo Mode on computes the seven reports in the background, which takes a few seconds,
+so the Standup line and the chat suggestion appear without anyone opening Hunts first; opening
+Hunts before they are ready waits for them.</p>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+      
+    </article>
+  </div>
+
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        
+  <footer class="md-footer tlsoc-page-footer">
+    <nav class="md-footer__inner" aria-label="Footer">
+      
+        <a
+          href="../threat-hunting/"
+          class="tlsoc-page-footer__link tlsoc-page-footer__link--previous"
+          aria-label="Previous: Threat hunting"
+        >
+          <span class="tlsoc-page-footer__title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+            Threat hunting
+          </span>
+          
+            <span class="tlsoc-page-footer__description">Hunt in Workspace Chat with code-built queries over your event logs, read the hunt's outcome, and know what a hunt can and cannot prove.</span>
+          
+        </a>
+      
+      
+        <a
+          href="../hunt-use-cases/"
+          class="tlsoc-page-footer__link tlsoc-page-footer__link--next"
+          aria-label="Next: Hunt use cases"
+        >
+          <span class="tlsoc-page-footer__title">
+            Hunt use cases
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          </span>
+          
+            <span class="tlsoc-page-footer__description">The hunt use cases Agentic SOC ships, each with its hypothesis, data, queries, prompts, expected result and false-lead trap.</span>
+          
+        </a>
+      
+    </nav>
+  </footer>
+
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "../..", "features": ["content.code.annotate", "content.code.copy", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../assets/javascripts/workers/search.973d3a69.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "stable", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.92b07e13.min.js"></script>
+      
+        <script src="../../javascripts/extra.js"></script>
+      
+    
+  </body>
+</html>

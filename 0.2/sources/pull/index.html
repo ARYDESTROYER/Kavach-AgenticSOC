@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Configure read-only Elasticsearch, OpenSearch, and Wazuh sources in Agentic SOC 0.2.">
+        <meta name="description" content="Configure, test and validate a read-only Elasticsearch source in Agentic SOC 0.2.">
       
       
       
@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -636,6 +637,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -818,6 +825,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1177,6 +1253,8 @@
       
         
       
+        
+      
     
     
     
@@ -1244,6 +1322,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1636,6 +1737,8 @@
       
         
       
+        
+      
     
     
     
@@ -1786,6 +1889,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#test-connection" class="md-nav__link">
+    <span class="md-ellipsis">
+      Test connection
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#polling-and-cursors" class="md-nav__link">
     <span class="md-ellipsis">
       Polling and cursors
@@ -1889,6 +2001,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2628,6 +2763,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2829,6 +2968,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2852,6 +3037,8 @@
   
     
     
+      
+        
       
         
       
@@ -2958,6 +3145,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3511,6 +3721,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#test-connection" class="md-nav__link">
+    <span class="md-ellipsis">
+      Test connection
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#polling-and-cursors" class="md-nav__link">
     <span class="md-ellipsis">
       Polling and cursors
@@ -3615,6 +3834,15 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#test-connection" class="md-nav__link">
+    <span class="md-ellipsis">
+      Test connection
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#polling-and-cursors" class="md-nav__link">
     <span class="md-ellipsis">
       Polling and cursors
@@ -3685,12 +3913,12 @@ cursor and also uses a primary pull source for ad-hoc read-only investigation qu
 <tr>
 <td>OpenSearch</td>
 <td>OpenSearch-compatible patterns</td>
-<td>Can fall back to bounded offset paging when PIT is unavailable</td>
+<td>Not readable yet: the bundled driver reads Elasticsearch only, so the source reads <strong>Error</strong> and its test stops at Identity</td>
 </tr>
 <tr>
 <td>Wazuh</td>
 <td><code>wazuh-alerts-*</code> or a narrower pattern</td>
-<td>Connect to the indexer, not the Wazuh dashboard</td>
+<td>Not readable yet, as for OpenSearch. Connect to the indexer, not the Wazuh dashboard</td>
 </tr>
 </tbody>
 </table>
@@ -3698,22 +3926,101 @@ cursor and also uses a primary pull source for ad-hoc read-only investigation qu
 <h2 id="least-privilege-credential">Least-privilege credential<a class="headerlink" href="#least-privilege-credential" title="Permanent link">&para;</a></h2>
 <p>The source credential should have only read and index-metadata access on the exact
 patterns Agentic SOC needs. Never supply an Elastic superuser, <code>kibana_system</code>, an
-OpenSearch administrator, or a Wazuh administrator.</p>
+OpenSearch administrator, or a Wazuh administrator. <strong>How to create a read-only key</strong>,
+under the key field, shows the request that creates one named <code>agentic-soc-read</code> with
+<code>read</code> and <code>view_index_metadata</code> on the patterns you entered.</p>
+<p>Agentic SOC checks the key's identity and privileges and refuses to save a key with more
+access than it allows: an <code>elastic</code> or <code>kibana_system</code> credential, a superuser, or a key
+that can write, delete or manage the log indices (<code>422 source_key_too_powerful</code>, with
+what was found and what to do). A source already saved with such a key shows a banner on
+the Sources page until the key is replaced.</p>
+<p>A key belongs to its own address. A source with its own URL uses only the key saved for
+that URL; it never borrows the deployment's key. When this deployment already has an
+Elasticsearch read key, <strong>Where is the data?</strong> offers <strong>This deployment's Elasticsearch
+connection</strong>, which uses that address and key and needs no URL or key of its own.</p>
+<p>A saved key never follows its source to a new address. Changing the URL (its scheme, host
+or port) of a source with a saved key needs the key for the new address in the same save;
+without it the save is refused (<code>422 source_key_required</code>, "Enter the API key (read-only)
+for this address. A saved key is never sent to a new address.") and nothing changes.
+Choosing <strong>This deployment's Elasticsearch connection</strong> clears the saved key instead. A
+settings write cannot carry a key, so it cannot move a source that has one.</p>
+<p>Saving a source never changes this deployment's own connection: a primary source with its
+own URL reads through a client of its own.</p>
 <p>When the Agentic SOC state backend is Elasticsearch, its application-state management
 credential is separate from the source read credential. Do not combine them.</p>
 <h2 id="configure-the-source">Configure the source<a class="headerlink" href="#configure-the-source" title="Permanent link">&para;</a></h2>
 <ol>
-<li>In <strong>Sources</strong>, choose Elasticsearch, OpenSearch, or Wazuh.</li>
-<li>Enter the cluster/indexer URL and CA verification settings.</li>
-<li>Add the narrowest initial pattern or feed.</li>
-<li>Set source-level field paths when the records are not ECS-shaped.</li>
-<li>Store the read-only credential through the source secret control.</li>
-<li>Select <strong>Test connection</strong>.</li>
+<li>In <strong>Sources</strong>, select <strong>Add source</strong> and choose Elasticsearch.</li>
+<li><strong>Connect</strong>: enter the cluster URL, the read-only key and, for a private CA, the CA
+   certificate (paste the PEM text or give a path mounted into the backend container).
+   Or choose <strong>This deployment's Elasticsearch connection</strong>.</li>
+<li><strong>Test</strong>: the test runs by itself (see below). Continue when it passes or has only
+   warnings. Any other failure offers <strong>Test again</strong> and <strong>Save without a passing
+   test</strong>, which saves the source turned off.</li>
+<li><strong>Choose data</strong>: the tested pattern becomes the first feed. Choose its role; the
+   suggested role is selected. <strong>Check pattern</strong> counts what a pattern matches.</li>
+<li><strong>Map fields</strong>: set the time, source IP, user, host, rule, rule name, severity and
+   message fields. Each choice shows how often the test saw the field set and a sample
+   value.</li>
+<li><strong>Review and save</strong>: the source and its key are saved in one audited request. The
+   source page opens and runs a test of the saved source.</li>
 </ol>
-<p>The draft connection test uses the supplied configuration and secrets only for that
-request. It performs a cheap scoped read as the pass/fail gate. Optional cluster
-monitoring information may be reported, but cluster-wide monitor permission is not
-required for a valid read-only connection.</p>
+<h2 id="test-connection">Test connection<a class="headerlink" href="#test-connection" title="Permanent link">&para;</a></h2>
+<p>The test runs in five groups, one request each, and shows each check's result as it
+arrives:</p>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Checks</th>
+<th>What they read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Connection</td>
+<td>URL, Reach and TLS</td>
+<td>The address, DNS, the TCP connection and the certificate. No credential is sent</td>
+</tr>
+<tr>
+<td>Identity and privileges</td>
+<td>Identity, Privileges, Cluster and version</td>
+<td>Who the key is and what it may do. Cluster <code>monitor</code> is optional: without it, Cluster and version reads <strong>Not permitted</strong></td>
+</tr>
+<tr>
+<td>Indices and fields</td>
+<td>Field capabilities, Time field, Index resolution, Entity coverage, Mapping coverage</td>
+<td>The indices each feed pattern matches, the time field's type, and how often each mapped field is set</td>
+</tr>
+<tr>
+<td>Data and samples</td>
+<td>Freshness, Ingestion lag, Volume, Alerts versus events, Scope filters, Sample events, Reporting hosts, Datasets</td>
+<td>The newest event, the lag, the hourly volume over 7 days, the alert share, what the scope filters exclude, sample records, hosts and datasets</td>
+</tr>
+<tr>
+<td>Poll preview</td>
+<td>Poll preview, Point in time and window, Latency</td>
+<td>What the next poll would read, the point-in-time view, and how long the test's requests took</td>
+</tr>
+</tbody>
+</table>
+<p>Every check reads one of <strong>Pass</strong>, <strong>Warning</strong>, <strong>Fail</strong>, <strong>Not permitted</strong>, <strong>Not run</strong>
+or <strong>Info</strong>. Open a check to see what it found, <strong>What to do</strong>, any fix the Console can
+apply to the form, the requests it sent (bodies shown, keys never) and <strong>Re-run this
+check</strong>. <strong>Sample events</strong> opens a viewer with each sample as fields, raw JSON or the
+normalised record, and the samples a scope filter excluded. Values from the source are
+shown as plain text.</p>
+<p>A failure that makes later checks meaningless stops the test with what to fix: the
+connection, the key, a key with too much access, no index matching, or a server this
+backend cannot read yet. Later checks then read <strong>Not run</strong> and say why.</p>
+<p><strong>Options</strong> sets the window (24 hours by default), the sample size, whether the scope
+filters apply and which feed to test; changing one re-runs only the checks it affects. At
+most five feeds are tested at once. <strong>Copy report</strong> copies the result as Markdown.</p>
+<p>The report of a saved source tested without unsaved changes is stored: the source's
+<strong>Last test</strong> column and its <strong>Test</strong> tab show it, marked <strong>changed since</strong> when the
+configuration has changed. A draft test (in the Add flow or <strong>Test changes</strong> on
+<strong>Configuration</strong>) uses the supplied settings and secrets for that request only and is
+never stored. Every test request writes one <code>source.tested</code> audit row.</p>
 <h2 id="polling-and-cursors">Polling and cursors<a class="headerlink" href="#polling-and-cursors" title="Permanent link">&para;</a></h2>
 <p>Each source/feed pair has an independent cursor. The first-class Elasticsearch path
 uses a point-in-time view, <code>search_after</code>, a stable tie-breaker, and a bounded
@@ -3723,12 +4030,19 @@ frontier rather than skipping ahead.</p>
 without causing the broader feed to stall. Delivery retries and inclusive timestamp
 boundaries are deduplicated with stable source-scoped identities.</p>
 <h2 id="validate">Validate<a class="headerlink" href="#validate" title="Permanent link">&para;</a></h2>
-<p>After saving:</p>
+<p>After saving, the source page's <strong>Overview</strong> shows:</p>
 <ul>
-<li>confirm the source reports a successful poll;</li>
-<li>browse recent rows and verify the selected pattern;</li>
-<li>confirm the timestamp, rule, severity, entity, and source ID;</li>
-<li>wait for a second tick and verify the cursor advances; and</li>
+<li>the status word and its reason (Active, Idle, Silent, Error or Disabled);</li>
+<li>events in the last 24 hours against the usual band, the newest event and the feed lag;</li>
+<li>the polls in the last 24 hours and the last one's result; and</li>
+<li>the cases the source opened and the last test.</li>
+</ul>
+<p>Then:</p>
+<ul>
+<li>open <strong>Events</strong> and verify the rows match the selected pattern;</li>
+<li>confirm the timestamp, rule, severity, entity, and source ID on a row;</li>
+<li>wait for a second poll and verify the cursor advances (<strong>History</strong> lists the polls);
+  and</li>
 <li>confirm repeated polling attaches new evidence rather than creating a duplicate
   open case for the same active signature.</li>
 </ul>

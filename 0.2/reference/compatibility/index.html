@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -636,6 +637,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -818,6 +825,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1177,6 +1253,8 @@
       
         
       
+        
+      
     
     
     
@@ -1244,6 +1322,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1632,6 +1733,8 @@
       
         
       
+        
+      
     
     
     
@@ -1777,6 +1880,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2637,6 +2763,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2838,6 +2968,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2861,6 +3037,8 @@
   
     
     
+      
+        
       
         
       
@@ -2967,6 +3145,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3691,7 +3892,7 @@
 
 
 <h1 id="compatibility">Compatibility<a class="headerlink" href="#compatibility" title="Permanent link">&para;</a></h1>
-<p>This matrix describes application <strong>0.2.0</strong> and documentation line <strong>0.2</strong>. It
+<p>This matrix describes application <strong>0.2.1</strong> and documentation line <strong>0.2</strong>. It
 distinguishes implemented support from enum placeholders and archived components.</p>
 <h2 id="runtime-and-build-matrix">Runtime and build matrix<a class="headerlink" href="#runtime-and-build-matrix" title="Permanent link">&para;</a></h2>
 <table>
@@ -3726,7 +3927,7 @@ distinguishes implemented support from enum placeholders and archived components
 <tr>
 <td>Documentation</td>
 <td>MkDocs Material; Mike history plus native GitHub Pages deployment</td>
-<td>Every app serves its installed 0.2 guide at <code>/docs/0.2/</code> and redirects <code>/docs/0.1/</code> pages to it; the public selector uses <code>0.2</code>; packages/images use <code>0.2.0</code></td>
+<td>Every app serves its installed 0.2 guide at <code>/docs/0.2/</code> and redirects <code>/docs/0.1/</code> pages to it; the public selector uses <code>0.2</code>; packages/images use <code>0.2.1</code></td>
 </tr>
 </tbody>
 </table>
@@ -3838,7 +4039,7 @@ licensing, and response contracts remain external dependencies.</p>
 Elasticsearch log indices, or Kibana. Agentic SOC is a read-only consumer of that telemetry
 path.</p>
 <h2 id="api-and-stored-data-compatibility">API and stored-data compatibility<a class="headerlink" href="#api-and-stored-data-compatibility" title="Permanent link">&para;</a></h2>
-<p>Version 0.2 currently uses Semantic Version <code>0.2.0</code>. As a pre-1.0 product, it prioritizes
+<p>Version 0.2 currently uses Semantic Version <code>0.2.1</code>. As a pre-1.0 product, it prioritizes
 additive API and model changes but does not promise indefinite wire or storage
 compatibility across future minor versions.</p>
 <p>For integrations:</p>

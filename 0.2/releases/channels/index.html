@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -636,6 +637,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -818,6 +825,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1177,6 +1253,8 @@
       
         
       
+        
+      
     
     
     
@@ -1244,6 +1322,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1632,6 +1733,8 @@
       
         
       
+        
+      
     
     
     
@@ -1777,6 +1880,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2516,6 +2642,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2717,6 +2847,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2742,6 +2918,8 @@
   
     
     
+      
+        
       
         
       
@@ -2848,6 +3026,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3842,8 +4043,8 @@ vocabulary.</p>
 <p class="admonition-title">Current repository topology</p>
 <p>The remote exposes both canonical branches, and <code>main</code> must be its default
 branch. On 2026-11-27 the default was still <code>Testing</code>, so a plain <code>git clone</code>
-landed on the integration branch; the maintainer sets the default back to <code>main</code>
-before the 0.2.0 tag. Check out <code>main</code> explicitly until then. Repository
+landed on the integration branch; on 2026-12-02 the default was <code>main</code>
+(maintainer action M1), so a plain clone lands on Stable source. Repository
 administrators must also keep the required pull-request gates and the
 <code>CI passed</code> aggregate enforced; a branch name alone never proves that a
 particular build passed acceptance.</p>
@@ -3905,14 +4106,17 @@ digests, a verified backup, and recent built-in-super-admin reauthentication. Af
 successful installation, the same-origin Console manifest must still exactly match a
 healthy backend build before the new document activates.</p>
 <h2 id="version-02">Version 0.2<a class="headerlink" href="#version-02" title="Permanent link">&para;</a></h2>
-<p>The current release line is documentation version <strong>0.2</strong>. The current source version
-is product version <strong>0.2.0</strong>. The work built on <code>Testing</code> after 0.1.12 is a new
-capability set, so under the rules in "Semantic versioning before 1.0" below it is a
-MINOR release with its own documentation line. The never-tagged 0.1.13 candidate is
-folded into 0.2.0. Version 0.2.0 is Stable only when its exact accepted <code>main</code> commit
-is immutably tagged <code>v0.2.0</code> and its complete signed and public artifact set, updater
-runtime and canonical deployment acceptance verify. Until then, the last verified
-installable Stable release is v0.1.1.</p>
+<p>The current release line is documentation version <strong>0.2</strong>. The current release is
+product version <strong>0.2.1</strong>, the first 0.2 patch: it is Stable from the exact accepted <code>main</code>
+commit that carries the annotated tag <code>v0.2.1</code>. The work built on <code>Testing</code> after
+0.1.12 was a new capability set, so under the rules in "Semantic versioning before 1.0"
+below it shipped as the MINOR release 0.2.0 with its own documentation line. The
+never-tagged 0.1.13 candidate is folded into 0.2.0. The <code>v0.2.0</code> tag and its signed release
+were published on 2026-12-02. A release is installable only when its complete signed and
+public artifact set, updater runtime and canonical deployment acceptance verify; for 0.2.1
+that acceptance is the v0.1.1 bootstrap, the Console update from a bootstrapped 0.2.0 and
+the rollback to 0.2.0. Until the canonical acceptance of 0.2.0 and 0.2.1 passes, the last
+verified installable Stable release is v0.1.1.</p>
 <table>
 <thead>
 <tr>
@@ -3947,11 +4151,11 @@ installable Stable release is v0.1.1.</p>
 </tr>
 <tr>
 <td>SemVer package and image version</td>
-<td><code>0.2.0</code></td>
+<td><code>0.2.1</code> (0.2.0 for the first release of the line)</td>
 </tr>
 <tr>
 <td>Git release tag</td>
-<td><code>v0.2.0</code> only from the exact verified <code>main</code> commit; absent before publication and immutable afterward</td>
+<td><code>v0.2.0</code>, then <code>v0.2.1</code>, each only from its exact verified <code>main</code> commit; absent before publication and immutable afterward</td>
 </tr>
 <tr>
 <td>Documentation selector and URL line</td>
@@ -4176,8 +4380,8 @@ tag CI run and its successful <strong>CI passed</strong> aggregate before publis
 for the required route and interaction coverage. A screenshot of one successful page
 is not a Console acceptance receipt.</p>
 <h2 id="build-and-badge-provenance">Build and badge provenance<a class="headerlink" href="#build-and-badge-provenance" title="Permanent link">&para;</a></h2>
-<p>SemVer and channel are independent. The 0.2.0 Testing candidate and its accepted
-Stable build can both report version <code>0.2.0</code>; the channel says where that build sits in
+<p>SemVer and channel are independent. A Testing build of 0.2.1 and its accepted
+Stable build can both report version <code>0.2.1</code>; the channel says where that build sits in
 the acceptance lifecycle. Stamp the mutable provenance fields explicitly; keep or
 override the Dockerfile's canonical source URL as appropriate:</p>
 <table>
@@ -4370,7 +4574,7 @@ maintenance rules, <a href="../0.2/">Agentic SOC 0.2</a> for the current release
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
           </span>
           
-            <span class="tlsoc-page-footer__description">Release gates and explicit operating constraints for Agentic SOC 0.2.0.</span>
+            <span class="tlsoc-page-footer__description">Release gates and explicit operating constraints for Agentic SOC 0.2.1.</span>
           
         </a>
       

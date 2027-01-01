@@ -1,0 +1,5101 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Release record of Agentic SOC 0.2.1, the first patch release of the 0.2 line, with a rebuilt chat page, investigations that can read your log sources, alerts and event logs told apart, a daily event review, a Health page, event logs beside alerts, a Logs explorer, a page and a fuller Test connection for each source, runbook trials, a visual case Summary and the restored sign-in page.">
+      
+      
+      
+        <link rel="canonical" href="https://arydestroyer.github.io/Kavach-AgenticSOC/0.2/releases/0.2.1/">
+      
+      
+        <link rel="prev" href="../0.2/">
+      
+      
+        <link rel="next" href="../0.2.0/">
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.19">
+    
+    
+      
+        <title>Agentic SOC 0.2.1 - Agentic SOC Help Center</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.7e37652d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  
+  <link
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
+  >
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (() => {
+      let mode = "system";
+      try {
+        const saved = window.localStorage.getItem("soc.theme");
+        if (saved === "light" || saved === "dark" || saved === "system") mode = saved;
+      } catch (_) {
+        /* Storage may be unavailable in a hardened browser; system remains safe. */
+      }
+
+      const systemDark = Boolean(
+        window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches,
+      );
+      const dark = mode === "dark" || (mode === "system" && systemDark);
+      const scheme = dark ? "slate" : "default";
+      const root = document.documentElement;
+
+      // Stamp the same effective mode as the Console before body/CSS paint. Material's
+      // own palette engine still owns the accessible toggle and per-page attributes.
+      root.dataset.tlsocTheme = dark ? "dark" : "light";
+      root.style.colorScheme = dark ? "dark" : "light";
+      __md_set("__palette", {
+        index: dark ? 0 : 1,
+        color: {
+          media: "",
+          scheme,
+          primary: dark ? "black" : "white",
+          accent: "lime",
+        },
+      });
+    })();
+  </script>
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="lime">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#agentic-soc-021" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+  
+  <div
+    class="tlsoc-marquee"
+    role="status"
+    aria-label="Stable documentation for Agentic SOC 0.2"
+  >
+    <div class="tlsoc-marquee__track">
+      
+        <span class="tlsoc-marquee__item">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+        <span class="tlsoc-marquee__item" aria-hidden="true">
+          
+            STABLE DOCUMENTATION · AGENTIC SOC 0.2
+          
+          <span class="tlsoc-marquee__dot">■</span>
+        </span>
+      
+    </div>
+  </div>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  You are viewing an older Agentic SOC documentation version.
+  <a href="https://arydestroyer.github.io/Kavach-AgenticSOC/stable/">Open the Stable documentation.</a>
+
+            </div>
+            <script>
+  var el = document.querySelector("[data-md-component=outdated]");
+  var base = new URL("../..", location);
+  var outdated = __md_get("__outdated", sessionStorage, base);
+  if (outdated === true && el) el.hidden = false;
+</script>
+          </aside>
+        
+      </div>
+    
+    
+      <header class="md-header tlsoc-mobile-header" data-md-component="header">
+  <nav class="tlsoc-mobile-nav" aria-label="Header">
+    <a
+      class="tlsoc-mobile-brand"
+      href="../.."
+      aria-label="Agentic SOC Help Center"
+    >Agentic SOC</a>
+
+    
+      <a class="tlsoc-repo-link tlsoc-repo-link--mobile" href="https://github.com/ARYDESTROYER/Kavach-AgenticSOC" target="_blank" rel="noopener">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path fill="currentColor" d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+        <span>GitHub</span>
+        <span class="tlsoc-source-badge">Stable · 0.2</span>
+      </a>
+    
+
+    <span class="tlsoc-mobile-spacer"></span>
+
+    <button class="tlsoc-icon-button" type="button" aria-label="Search" data-tlsoc-open-search>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.3-4.3"></path>
+      </svg>
+    </button>
+    <button class="tlsoc-icon-button" type="button" aria-label="Open navigation" aria-controls="tlsoc-primary-nav" aria-expanded="false" data-tlsoc-open-drawer>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+        <path d="M9 3v18"></path>
+      </svg>
+    </button>
+  </nav>
+
+  
+    
+    
+      <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    
+  
+
+  
+    <script>
+      (() => {
+        const saved = __md_get("__palette");
+        const indices = { slate: 0, default: 1 };
+        const index = indices[saved?.color?.scheme];
+        if (Number.isInteger(index) && saved.index !== index) {
+          saved.index = index;
+          __md_set("__palette", saved);
+        }
+      })();
+    </script>
+    <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+<nav id="tlsoc-primary-nav" class="md-nav md-nav--primary tlsoc-sidebar-nav" aria-label="Navigation" data-md-level="0">
+  <div class="tlsoc-sidebar-head">
+    <div class="tlsoc-sidebar-brand-row">
+      <a
+        class="tlsoc-sidebar-brand"
+        href="../.."
+        aria-label="Agentic SOC Help Center"
+      >Agentic SOC</a>
+
+      
+        <a class="tlsoc-repo-link" href="https://github.com/ARYDESTROYER/Kavach-AgenticSOC" target="_blank" rel="noopener">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path fill="currentColor" d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+          <span>GitHub</span>
+          <span class="tlsoc-source-badge">Stable · 0.2</span>
+        </a>
+      
+    </div>
+
+    <button class="tlsoc-search-button" type="button" data-tlsoc-open-search>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.3-4.3"></path>
+      </svg>
+      <span>Search</span>
+      <span class="tlsoc-search-shortcut"><kbd>⌘</kbd><kbd>K</kbd></span>
+    </button>
+  </div>
+
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../.." class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    Use the product
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_1" id="__nav_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1">
+            <span class="md-nav__icon md-icon"></span>
+            Use the product
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../getting-started/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    Get started
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1_2">
+            <span class="md-nav__icon md-icon"></span>
+            Get started
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Quickstart
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/first-run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    First-run setup
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Demo Mode
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/first-case/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Your first case
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    User and analyst guide
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1_3">
+            <span class="md-nav__icon md-icon"></span>
+            User and analyst guide
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Start a shift
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/dashboards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Dashboards
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Cases
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/case-manager/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Case Manager
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/investigation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Investigation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/chat/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Workspace Chat
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/logs-search/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/collaboration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Collaboration
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/campaigns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Campaigns
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/analytics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Analytics
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/team-activity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Team activity
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/kpi-glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    KPI glossary
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/explainable-numbers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Explainable numbers
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../automation/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    Automation
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1_4">
+            <span class="md-nav__icon md-icon"></span>
+            Automation
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Detection rules
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/tuning-baselines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Tuning and baselines
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/approvals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Approvals
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/auto-close-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Auto-close review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/playbooks-approvals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Page moved (approvals and runbooks)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Threat intelligence
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1_5">
+            <span class="md-nav__icon md-icon"></span>
+            Threat intelligence
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/knowledge-memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Knowledge and memory
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/runbooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/enrichment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Enrichment
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/mitre-threat-context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    MITRE and threat context
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Administer
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            Administer
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_1" id="__nav_2_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Console administration
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_1">
+            <span class="md-nav__icon md-icon"></span>
+            Console administration
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Settings
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/users-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Users and RBAC
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/audit-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Audit log
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/authentication/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Authentication
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/models-spend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Models and spend
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/notifications/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Notifications
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/customization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Customization
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../administration/reset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Reset controls
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../sources/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    Connect data sources
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_2">
+            <span class="md-nav__icon md-icon"></span>
+            Connect data sources
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/support-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Support matrix
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/pull/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Pull connectors
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/http-syslog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    HTTP and syslog
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/queues-object-stores/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Queues and object stores
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/feeds-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/custom-connectors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Custom connectors
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Deploy and operate
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            Deploy and operate
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Install
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Deployment
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Configuration
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/background-jobs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Background jobs
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Security hardening
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/health-backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Health and backup
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/upgrades/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Upgrades
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Troubleshooting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Reference
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            Reference
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_1" id="__nav_4_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Product concepts
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_1">
+            <span class="md-nav__icon md-icon"></span>
+            Product concepts
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Architecture
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/terminology/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Terminology
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/ocsf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    OCSF normalization
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/deterministic-decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Deterministic decisions
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/state-audit-cost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    State, audit, and cost
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/ingestion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Ingestion and investigation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Contracts
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2">
+            <span class="md-nav__icon md-icon"></span>
+            Contracts
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    API
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Configuration
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Permissions
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Compatibility
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Security invariants
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../development/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    Develop and extend
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_3">
+            <span class="md-nav__icon md-icon"></span>
+            Develop and extend
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/backend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Backend
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/webui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Web console
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/ui-standard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Console UI standard
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/design-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Console design system
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/extensions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Extensions
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Testing and contracts
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/replay-harness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Replay harness
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Releases and versions
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            Releases and versions
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../whats-new/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    What's new
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
+    
+  </span>
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
+    
+  </span>
+  
+
+      </a>
+      
+        
+<nav class="md-nav md-nav--secondary tlsoc-toc" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M15 18H3"></path>
+        <path d="M17 6H3"></path>
+        <path d="M21 12H3"></path>
+      </svg>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-new" class="md-nav__link">
+    <span class="md-ellipsis">
+      What is new
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What is new">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-rebuilt-chat-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      A rebuilt chat page
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#investigations-that-can-read-your-log-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      Investigations that can read your log sources
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#alerts-event-logs-and-undeclared-records" class="md-nav__link">
+    <span class="md-ellipsis">
+      Alerts, event logs and undeclared records
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-daily-event-review-and-threat-hunting" class="md-nav__link">
+    <span class="md-ellipsis">
+      A daily event review and threat hunting
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-health-page-in-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      A Health page in Settings
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#event-logs-beside-alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      Event logs beside alerts
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-logs-explorer" class="md-nav__link">
+    <span class="md-ellipsis">
+      A Logs explorer
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-page-for-each-source-and-a-fuller-test-connection" class="md-nav__link">
+    <span class="md-ellipsis">
+      A page for each source, and a fuller Test connection
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runbook-trials" class="md-nav__link">
+    <span class="md-ellipsis">
+      Runbook trials
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#investigate-a-value-from-chat" class="md-nav__link">
+    <span class="md-ellipsis">
+      Investigate a value from chat
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-visual-case-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      A visual case Summary
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-sign-in-page-and-the-code-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      The sign-in page and the code step
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#also-in-this-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      Also in this release
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compatibility-and-api-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      Compatibility and API changes
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      Upgrade steps
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rollback" class="md-nav__link">
+    <span class="md-ellipsis">
+      Rollback
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#immutable-release-artifacts" class="md-nav__link">
+    <span class="md-ellipsis">
+      Immutable release artifacts
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#signed-plan-and-compatibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      Signed plan and compatibility
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#help-center-line-02" class="md-nav__link">
+    <span class="md-ellipsis">
+      Help Center line 0.2
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#exact-stable-build-identity" class="md-nav__link">
+    <span class="md-ellipsis">
+      Exact Stable build identity
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#immutable-annotated-tag-checklist" class="md-nav__link">
+    <span class="md-ellipsis">
+      Immutable annotated-tag checklist
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Immutable annotated-tag checklist">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#maintainer-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      Maintainer actions
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#operator-bootstrap-and-console-update" class="md-nav__link">
+    <span class="md-ellipsis">
+      Operator bootstrap and Console update
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#independent-artifact-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      Independent artifact verification
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      Verification evidence
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#known-limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      Known limitations
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.2.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.0
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.1.13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.13 (unpublished candidate)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.1.12/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.12 (bootstrap blocked)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.1.11/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.11 (failed publication)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.1.10/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.10 (failed publication)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.1.9/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.9 (failed publication)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.1.8/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.8 (bootstrap blocked)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.1.7/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.7 bootstrap-blocked publication
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.1.6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.6 bootstrap-blocked publication
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.1.5/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.5 failed publication
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.1.4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.4 failed publication
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.1.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.3 (unpublished snapshot)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.1.2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.1.2 (unpublished snapshot)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../documentation-versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation versions
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Channels and versioning
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../known-limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Known limitations
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+
+  
+    <div class="tlsoc-sidebar-footer">
+      <div class="md-header__topic tlsoc-version-topic" aria-label="Documentation version">
+        <span class="tlsoc-version-fallback">
+          <span>Docs</span>
+          <strong>0.2</strong>
+        </span>
+      </div>
+      
+        
+<div class="tlsoc-theme-control">
+  <form class="md-header__option tlsoc-palette-engine" data-md-component="palette" aria-hidden="true">
+    
+      
+      
+      
+      <input
+        class="md-option"
+        data-md-color-media=""
+        data-md-color-scheme="slate"
+        data-md-color-primary="black"
+        data-md-color-accent="lime"
+        aria-label="Switch to light mode"
+        type="radio"
+        name="__palette"
+        id="__palette_0"
+        tabindex="-1"
+      >
+      
+        <label for="__palette_1" hidden>
+          Switch to light mode
+        </label>
+      
+    
+      
+      
+      
+      <input
+        class="md-option"
+        data-md-color-media=""
+        data-md-color-scheme="default"
+        data-md-color-primary="white"
+        data-md-color-accent="lime"
+        aria-label="Switch to dark mode"
+        type="radio"
+        name="__palette"
+        id="__palette_1"
+        tabindex="-1"
+      >
+      
+        <label for="__palette_0" hidden>
+          Switch to dark mode
+        </label>
+      
+    
+  </form>
+
+  <button
+    class="tlsoc-theme-switch"
+    type="button"
+    aria-label="Switch to light mode"
+    aria-pressed="true"
+    title="Switch to light mode"
+    data-tlsoc-theme-toggle
+  >
+    <span class="tlsoc-theme-switch__choice tlsoc-theme-switch__choice--light" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"></path>
+      </svg>
+    </span>
+    <span class="tlsoc-theme-switch__choice tlsoc-theme-switch__choice--dark" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+      </svg>
+    </span>
+  </button>
+</div>
+      
+      <button class="tlsoc-drawer-close" type="button" aria-label="Close navigation" data-tlsoc-close-drawer>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+          <path d="M15 3v18"></path>
+        </svg>
+      </button>
+    </div>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+<nav class="md-nav md-nav--secondary tlsoc-toc" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M15 18H3"></path>
+        <path d="M17 6H3"></path>
+        <path d="M21 12H3"></path>
+      </svg>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-new" class="md-nav__link">
+    <span class="md-ellipsis">
+      What is new
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What is new">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-rebuilt-chat-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      A rebuilt chat page
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#investigations-that-can-read-your-log-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      Investigations that can read your log sources
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#alerts-event-logs-and-undeclared-records" class="md-nav__link">
+    <span class="md-ellipsis">
+      Alerts, event logs and undeclared records
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-daily-event-review-and-threat-hunting" class="md-nav__link">
+    <span class="md-ellipsis">
+      A daily event review and threat hunting
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-health-page-in-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      A Health page in Settings
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#event-logs-beside-alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      Event logs beside alerts
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-logs-explorer" class="md-nav__link">
+    <span class="md-ellipsis">
+      A Logs explorer
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-page-for-each-source-and-a-fuller-test-connection" class="md-nav__link">
+    <span class="md-ellipsis">
+      A page for each source, and a fuller Test connection
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runbook-trials" class="md-nav__link">
+    <span class="md-ellipsis">
+      Runbook trials
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#investigate-a-value-from-chat" class="md-nav__link">
+    <span class="md-ellipsis">
+      Investigate a value from chat
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-visual-case-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      A visual case Summary
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-sign-in-page-and-the-code-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      The sign-in page and the code step
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#also-in-this-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      Also in this release
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compatibility-and-api-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      Compatibility and API changes
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      Upgrade steps
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rollback" class="md-nav__link">
+    <span class="md-ellipsis">
+      Rollback
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#immutable-release-artifacts" class="md-nav__link">
+    <span class="md-ellipsis">
+      Immutable release artifacts
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#signed-plan-and-compatibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      Signed plan and compatibility
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#help-center-line-02" class="md-nav__link">
+    <span class="md-ellipsis">
+      Help Center line 0.2
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#exact-stable-build-identity" class="md-nav__link">
+    <span class="md-ellipsis">
+      Exact Stable build identity
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#immutable-annotated-tag-checklist" class="md-nav__link">
+    <span class="md-ellipsis">
+      Immutable annotated-tag checklist
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Immutable annotated-tag checklist">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#maintainer-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      Maintainer actions
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#operator-bootstrap-and-console-update" class="md-nav__link">
+    <span class="md-ellipsis">
+      Operator bootstrap and Console update
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#independent-artifact-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      Independent artifact verification
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      Verification evidence
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#known-limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      Known limitations
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+  
+  
+  
+    
+  
+  <button
+    class="tlsoc-mobile-tocbar"
+    type="button"
+    aria-controls="tlsoc-mobile-toc-popover"
+    aria-expanded="false"
+    data-tlsoc-mobile-toc-toggle
+  >
+    <svg class="tlsoc-progress-ring" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="11"></circle>
+      <circle cx="12" cy="12" r="11"></circle>
+    </svg>
+    <span class="tlsoc-mobile-tocbar__label">
+      What is new
+    </span>
+    <svg class="tlsoc-mobile-tocbar__chevron" viewBox="0 0 24 24">
+      <path d="m6 9 6 6 6-6"></path>
+    </svg>
+  </button>
+  <nav id="tlsoc-mobile-toc-popover" class="tlsoc-mobile-toc-popover" aria-label="On this page" hidden>
+    <ul class="md-nav__list">
+      
+        
+        
+        
+          
+        
+        
+          <li class="md-nav__item">
+  <a href="#what-is-new" class="md-nav__link">
+    <span class="md-ellipsis">
+      What is new
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What is new">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-rebuilt-chat-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      A rebuilt chat page
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#investigations-that-can-read-your-log-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      Investigations that can read your log sources
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#alerts-event-logs-and-undeclared-records" class="md-nav__link">
+    <span class="md-ellipsis">
+      Alerts, event logs and undeclared records
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-daily-event-review-and-threat-hunting" class="md-nav__link">
+    <span class="md-ellipsis">
+      A daily event review and threat hunting
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-health-page-in-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      A Health page in Settings
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#event-logs-beside-alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      Event logs beside alerts
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-logs-explorer" class="md-nav__link">
+    <span class="md-ellipsis">
+      A Logs explorer
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-page-for-each-source-and-a-fuller-test-connection" class="md-nav__link">
+    <span class="md-ellipsis">
+      A page for each source, and a fuller Test connection
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runbook-trials" class="md-nav__link">
+    <span class="md-ellipsis">
+      Runbook trials
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#investigate-a-value-from-chat" class="md-nav__link">
+    <span class="md-ellipsis">
+      Investigate a value from chat
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-visual-case-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      A visual case Summary
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-sign-in-page-and-the-code-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      The sign-in page and the code step
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#also-in-this-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      Also in this release
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#compatibility-and-api-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      Compatibility and API changes
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#upgrade-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      Upgrade steps
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rollback" class="md-nav__link">
+    <span class="md-ellipsis">
+      Rollback
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#immutable-release-artifacts" class="md-nav__link">
+    <span class="md-ellipsis">
+      Immutable release artifacts
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#signed-plan-and-compatibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      Signed plan and compatibility
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#help-center-line-02" class="md-nav__link">
+    <span class="md-ellipsis">
+      Help Center line 0.2
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#exact-stable-build-identity" class="md-nav__link">
+    <span class="md-ellipsis">
+      Exact Stable build identity
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#immutable-annotated-tag-checklist" class="md-nav__link">
+    <span class="md-ellipsis">
+      Immutable annotated-tag checklist
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Immutable annotated-tag checklist">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#maintainer-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      Maintainer actions
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#operator-bootstrap-and-console-update" class="md-nav__link">
+    <span class="md-ellipsis">
+      Operator bootstrap and Console update
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#independent-artifact-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      Independent artifact verification
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#verification-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      Verification evidence
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#known-limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      Known limitations
+    </span>
+  </a>
+  
+</li>
+        
+      
+    </ul>
+  </nav>
+  <div class="md-content" data-md-component="content">
+    <article class="md-content__inner md-typeset">
+      
+        
+
+
+  
+  
+
+
+<h1 id="agentic-soc-021">Agentic SOC 0.2.1<a class="headerlink" href="#agentic-soc-021" title="Permanent link">&para;</a></h1>
+<p>Agentic SOC <strong>0.2.1</strong> is the first patch release of documentation line <strong>0.2</strong>. It carries
+everything built on <code>Testing</code> after the <code>v0.2.0</code> tag, Rounds 17 to 20, and is Stable from the
+exact accepted <code>main</code> commit that carries the annotated tag <code>v0.2.1</code>. This page is its release record: what is
+new, what changes for scripts and operators, the upgrade from 0.2.0 and the rollback to it, the
+signed artifacts and how to verify them.</p>
+<p>The intended tag date is <strong>2027-01-01</strong>, the date of the <code>[0.2.1]</code> heading in <code>CHANGELOG.md</code>,
+of the What's new notes and of the newest update, <code>0.2.1.2026-12-r20</code>. The dates first intended
+were 2026-12-21, 2026-12-22 and 2026-12-23; no tag was pushed on any of them, so these records
+were re-dated through <code>Testing</code> each time, and a fresh promotion followed the first two re-dates.
+By the last re-date <code>Testing</code> held the 0.2.2 work, so the maintainer chose, on 2026-12-31, to send
+that re-date to <code>main</code> in a pull request that starts from <code>1212b34e</code>, the commit promoted on
+2026-12-23, and carries only the re-date, its records and, added after its first CI run on
+2027-01-01, a calendar test fix (six Console tests that assumed the run year was 2026 and two
+backend tests that assumed a run date before 2026-12-28, changed in their test files only): a
+one-off exception to the promotion rule of <a href="../channels/#promotion-procedure">Release channels</a>, so
+<code>main</code> holds the tree accepted then, apart from the re-date and those tests.
+<code>scripts/check_version.py</code> requires the notes date to match the heading on <code>main</code> and on the
+tag, but no gate compares them with the day the tag is cut. So if the tag slips past that day,
+a change through <code>Testing</code> re-dates the heading, the notes <code>date</code>, the newest update's <code>date</code>
+and this paragraph, runs <code>python3 scripts/build_release_notes.py</code> and
+<code>python3 scripts/build_app_knowledge.py</code> and commits what they regenerate. A fresh promotion
+then follows, unless <code>Testing</code> holds later work, as it has held the 0.2.2 work since
+2026-12-27: a fresh promotion would then put that work on <code>main</code>, so how the re-date reaches
+<code>main</code> is the maintainer's decision, as it was on 2026-12-31. The three earlier 0.2.1 updates
+keep their dates (3, 9 and 14 December 2026), and no update id ever changes.</p>
+<div class="admonition warning">
+<p class="admonition-title">A candidate is not an installable Stable release</p>
+<p>Branch content, a version string, an image tag or a signature alone is not update
+authority. Version 0.2.1 is installable only after the exact accepted <code>main</code> commit
+has the immutable annotated tag <code>v0.2.1</code>, the tag and release workflows pass, all
+three public pinned images and signatures verify, the canonical plan and bundle
+publish, and canonical supervised-update plus browser acceptance succeeds: the v0.1.1
+bootstrap, the Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0 (see
+<a href="#maintainer-actions">Maintainer actions</a>). Until then the last verified installable
+Stable release is v0.1.1. Never move or reuse the tag.</p>
+</div>
+<h2 id="what-is-new">What is new<a class="headerlink" href="#what-is-new" title="Permanent link">&para;</a></h2>
+<h3 id="a-rebuilt-chat-page">A rebuilt chat page<a class="headerlink" href="#a-rebuilt-chat-page" title="Permanent link">&para;</a></h3>
+<p>Workspace Chat is one centred column that every part of an answer lines up with. A new chat
+puts the message box in the middle of the page where there is room, with the suggestions under
+it. Every answer opens with one line saying what the assistant did, a short first paragraph is
+set larger, charts and tables sit on panels like the dashboards', follow-ups are a short list,
+and on a phone each answer keeps its sources and cost in sight. Chat says when the browser
+reports you are offline. See <a href="../../analyst/chat/">Workspace Chat</a>.</p>
+<h3 id="investigations-that-can-read-your-log-sources">Investigations that can read your log sources<a class="headerlink" href="#investigations-that-can-read-your-log-sources" title="Permanent link">&para;</a></h3>
+<p>By default the investigator reads the case's own source, as before, and now every read is
+audited before it is sent and listed on the case's <strong>AI investigation</strong> tab under <strong>What the
+investigator read</strong>, with its source, window, result and query. Turned on in <strong>Settings →
+Advanced → Investigator log access</strong>, investigations read every log source you can browse,
+from the case's window, within 12 reads by default, and a finding cites only events the
+investigation saw, by source. <strong>Compare with your analysts' classifications</strong> measures the
+change on your own cases before you switch. It is off by default because its caps are about six
+times the original access's. See
+<a href="../../analyst/investigation/#what-the-investigator-reads">What the investigator reads</a>.</p>
+<h3 id="alerts-event-logs-and-undeclared-records">Alerts, event logs and undeclared records<a class="headerlink" href="#alerts-event-logs-and-undeclared-records" title="Permanent link">&para;</a></h3>
+<p>Every row and count that chat, investigations, hunts and the Logs page read says whether a
+record is an alert, an event log or from a feed with no declared role, from the feed's declared
+role, and an undeclared record is never called either. The Logs page offers a <strong>Kind</strong> column
+(under <strong>Columns</strong>) and a <strong>Kind</strong> split, chat tables show each record's kind with <strong>Rows shown</strong> and <strong>Records by
+kind</strong>, and an answer filtered to alerts opens them in Logs. See
+<a href="../../analyst/chat/#alerts-event-logs-and-undeclared-records">Alerts, event logs and undeclared records</a>.</p>
+<h3 id="a-daily-event-review-and-threat-hunting">A daily event review and threat hunting<a class="headerlink" href="#a-daily-event-review-and-threat-hunting" title="Permanent link">&para;</a></h3>
+<p>Every morning at 06:00 the daily event review reads the previous day's event logs, not the
+alerts, finds leads by code (an indicator sweep, first-seen pairs, rare values, a seeded random
+sample and two library hunts) and writes a report with the exact query of each method. It is
+off until someone with <code>hunts:manage</code> turns it on from <strong>Triage → Workspace → Hunts</strong> after a
+passing source test. On the Hunts page a lead can be graded, promoted to a case held for a
+person, investigated or marked benign for a time, and lead precision is measured from graded
+leads. Chat can hunt too, with code-built queries and six built-in hunts, and says whether it
+read alerts or events. See <a href="../../analyst/daily-event-review/">Daily event review</a> and
+<a href="../../analyst/threat-hunting/">Threat hunting</a>.</p>
+<h3 id="a-health-page-in-settings">A Health page in Settings<a class="headerlink" href="#a-health-page-in-settings" title="Permanent link">&para;</a></h3>
+<p><strong>Settings → Organization → Health</strong> says whether this deployment is healthy and why: a
+Healthy, Degraded or Unhealthy verdict with its reasons and since when, a state for each part,
+then the server, state store, sources, AI and models, background work, live updates, caches and
+audit trail, with one hour and 24 hour trends. <strong>Copy diagnostics</strong> gives support a summary
+with no keys, addresses or names. See <a href="../../operations/health-backup/#the-health-page">The Health page</a>.</p>
+<h3 id="event-logs-beside-alerts">Event logs beside alerts<a class="headerlink" href="#event-logs-beside-alerts" title="Permanent link">&para;</a></h3>
+<p>A feed declared as <strong>Events</strong> sends a cluster to an investigation only when a signal fires (an
+allowlisted rule, a detection rule mapped to ATT&amp;CK, a high or critical event, a known bad
+address, a baseline anomaly or a busy critical asset), never on volume alone. The rest wait in
+Case Manager's <strong>Event activity</strong> scope, outside Active and the response clock, where a person
+can see why each waits, suppress similar events or send a detection rule's clusters on. Event
+investigations stop at 60% of the AI budget by default. Feeds that declare no role keep the
+routing score as before. See <a href="../../automation/#event-routing">Automation</a>.</p>
+<h3 id="a-logs-explorer">A Logs explorer<a class="headerlink" href="#a-logs-explorer" title="Permanent link">&para;</a></h3>
+<p><strong>Triage → Logs</strong> searches every source with one query language, with a volume chart, a field
+sidebar, an entity band, autocomplete, Live, keyboard shortcuts and a phone layout, up to 2,000
+rows and 90 days a query. One event table serves Logs, case Evidence and a source's Events tab,
+and one event sheet, with the events around each event, opens an event from those and from
+chat. See <a href="../../analyst/logs-search/">Logs and search</a>.</p>
+<h3 id="a-page-for-each-source-and-a-fuller-test-connection">A page for each source, and a fuller Test connection<a class="headerlink" href="#a-page-for-each-source-and-a-fuller-test-connection" title="Permanent link">&para;</a></h3>
+<p>Each source has its own page (Overview, Feeds, Fields, Events, Test, Configuration, History).
+Test connection runs 21 checks in five groups for an Elasticsearch source and shows what it
+saw; push sources get receiver checks and a parse preview. Adding a source is a step-by-step
+flow, and the setup wizard embeds it with one filled primary action a step. A key is only ever
+sent to the address it was saved for, and a key with more access than Agentic SOC allows is
+refused. See <a href="../../sources/">Sources</a>.</p>
+<h3 id="runbook-trials">Runbook trials<a class="headerlink" href="#runbook-trials" title="Permanent link">&para;</a></h3>
+<p>A publisher can run a version in review beside the normal investigation on new cases, read
+whether it does better, then publish it: <strong>In trial</strong>, then <strong>Published</strong>. A runbook always
+shows <strong>Start trial</strong> or <strong>Trial a change</strong>, with the reason when it cannot start; a published
+version can be <strong>moved back to trial</strong>; a trial's view shows outcomes, breakdowns, the days,
+the sample and spend and the recorded cases side by side; and a published runbook has a
+<strong>Performance</strong> view. A trial never changes a case, a verdict or a decision. See
+<a href="../../intelligence/runbooks/#trials">Runbooks</a>.</p>
+<h3 id="investigate-a-value-from-chat">Investigate a value from chat<a class="headerlink" href="#investigate-a-value-from-chat" title="Permanent link">&para;</a></h3>
+<p>Ask "Investigate all logs from 198.51.100.77" (or a user, host, domain, file hash or URL) and
+chat finds every event that holds the value in any role, says how it matched, and shows per
+source the exact query it ran, as KQL and as the Query DSL, with <strong>Open in Logs</strong> and <strong>View
+event</strong>. See
+<a href="../../analyst/chat/#investigate-an-ip-user-or-host-in-your-logs">Workspace Chat</a>.</p>
+<h3 id="a-visual-case-summary">A visual case Summary<a class="headerlink" href="#a-visual-case-summary" title="Permanent link">&para;</a></h3>
+<p>The first case tab is the <strong>Summary</strong> again, as an incident overview: a <strong>Situation</strong> band (the
+AI verdict and its confidence against the auto-close bar, the risk drawn as its factors, the
+SLA clocks), the AI summary with its key findings, the runbook's <strong>Response</strong> strip, the
+<strong>Attack chain</strong>, <strong>Activity</strong> on two lanes, the <strong>Scope</strong> of who touched what and <strong>Related
+cases</strong>. See <a href="../../analyst/case-manager/#the-six-tabs">Case Manager</a>.</p>
+<h3 id="the-sign-in-page-and-the-code-step">The sign-in page and the code step<a class="headerlink" href="#the-sign-in-page-and-the-code-step" title="Permanent link">&para;</a></h3>
+<p>The earlier sign-in design is back, and an account with two-factor sign-in gets an <strong>Enter
+your code</strong> step with one box per digit. A fresh sign-in now checks the code too. See
+<a href="../../administration/authentication/#mfa">Authentication</a>.</p>
+<h3 id="also-in-this-release">Also in this release<a class="headerlink" href="#also-in-this-release" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Longer runbooks.</strong> Most runbook text fields and lists are ten times larger, and the
+  investigator guidance limit is a setting (6,000 characters by default). See
+  <a href="../../intelligence/runbooks/#limits">Runbook limits</a>.</li>
+<li><strong>A more consistent Console.</strong> <strong>Appearance</strong> gains table density and a time zone (Local or
+  UTC), every time names its zone, one range picker offers calendar and custom ranges, status
+  and severity read the same on every page, Approvals shows its count on the rail, pages hold
+  their place while they load, and interface copy uses British spelling.</li>
+<li><strong>Interface fixes.</strong> A visible keyboard highlight in menus, selects and the command palette,
+  Case Manager on the queue on a phone, distinct disposition colours, a scale on the spend
+  chart, 24px selection targets, and chart dates written day first.</li>
+<li><strong>The Help Center</strong> draws the Console's own self-hosted fonts and asks no font host, and its
+  install guide walks the stepped Add a source flow with new figures.</li>
+</ul>
+<p>The <a href="https://github.com/ARYDESTROYER/Kavach-AgenticSOC/blob/v0.2.1/CHANGELOG.md">changelog</a>
+lists every change under <code>[0.2.1]</code>.</p>
+<h2 id="compatibility-and-api-changes">Compatibility and API changes<a class="headerlink" href="#compatibility-and-api-changes" title="Permanent link">&para;</a></h2>
+<p>Scripts and integrations that call the API should check these before upgrading. Every new
+response field is additive.</p>
+<ul>
+<li><strong>Investigator log access.</strong> New settings <code>investigator_logs</code> (<code>mode</code> <code>v1</code> or <code>v2</code>, default
+  <code>v1</code>; <code>sources</code>, <code>max_window</code>, <code>opening_read</code>, <code>max_tool_calls</code>, <code>max_tokens</code>,
+  <code>timeout_seconds</code>, <code>enrich_counterparts</code>) and <code>caps.max_log_reads_per_investigation</code> (12, 1
+  to 100) and <code>caps.max_log_reads_per_minute_per_source</code> (120, 10 to 6,000), each repaired on
+  load and refused with 422 when a write is out of range. Every investigation read writes its
+  <code>ES_QUERY</code> audit row before it is sent and an outcome after it, on the default path too, and
+  a read over the per-source limit is not sent ("Not read: the source is busy."). New routes <code>GET
+  /api/cases/{case_id}/investigation-reads?run_id=</code> (<code>cases:read</code>; queries, Logs links and event
+  references need <code>sources:read</code>), <code>GET /api/investigator-logs/comparison</code> (<code>settings:read</code> and
+  <code>cases:read</code>) and <code>POST /api/investigator-logs/comparison/start</code> and <code>/stop</code>
+  (<code>settings:manage</code>); new audit actions <code>investigator_logs.comparison_started</code>,
+  <code>investigator_logs.comparison_stopped</code> and their <code>_failed</code> rows. Evidence items add
+  <code>event_refs</code>, <code>read_refs</code> and <code>queries</code>.</li>
+<li><strong>Record kinds.</strong> Log rows and chat observations carry <code>record_kind</code> (<code>alert</code>, <code>event</code>,
+  <code>undeclared</code>); <code>search_logs</code>, <code>log_stats</code> and <code>investigate_entity</code> take a <code>record_kind</code> filter
+  and <code>log_stats</code> groups by it. Log rows of <code>/api/logs</code>, a case's events and <code>GET
+  /api/logs/event</code> add <code>rule_name</code>. The Logs route takes the link key <code>logRole</code> (<code>alerts</code>).</li>
+<li><strong>The daily event review.</strong> New permission <code>hunts</code> (<code>read</code>, <code>run</code>, <code>manage</code>; held by the
+  built-in roles, with role floors while role-based access is off, <code>403 hunts_role_required</code>),
+  21 routes under <code>/api/hunts</code> (schedule and plan, Run now, reports, rows and downloads, leads,
+  grades, Promote and Investigate, suppressions, metrics and the library), the realtime topic
+  <code>hunts</code>, the job kind <code>hunt_run</code> (refused by <code>POST /api/jobs</code> with <code>422
+  hunt_run_not_submittable</code>), the setting <code>hunting</code> (edited only through <code>PUT
+  /api/hunts/schedule</code>; <code>PUT /api/settings</code> answers <code>409 hunting_moved</code>), the notification
+  trigger <code>on_daily_review</code> (off) and its built-in template <code>daily_review</code>, the Standup's
+  <code>daily_review</code> field, and the audit actions <code>hunt.*</code> with the service actor
+  <code>daily_event_review</code>. Chat gains the read-only lookups <code>hunt_analyze</code>, <code>run_hunt</code>,
+  <code>hunt_library</code> (<code>sources:read</code>) and <code>hunt_reports</code> (<code>hunts:read</code>), the response field <code>hunt</code>,
+  and a <code>where</code> condition on <code>search_logs</code> and <code>log_stats</code> for one Elasticsearch source.</li>
+<li><strong>The Health page.</strong> New <code>GET /api/health/runtime?history=none|hour|day</code> and <code>GET
+  /api/health/runtime/support</code> (<code>settings:read</code>; each group, field and check also needs its own
+  grant), <code>503 health_unavailable</code> when the page's assembler fails, and the audit action
+  <code>health.support_copied</code>.</li>
+<li><strong>Event routing.</strong> New settings <code>events_routing</code> (<code>mode</code> <code>signal</code> or <code>volume</code>,
+  <code>severity_signal</code>, <code>mitre_rule_signal</code>, <code>asset_criticality_min</code>, <code>asset_cooldown_hours</code>,
+  <code>attach_save_seconds</code>) and <code>budget.events_share</code> (0.6), each repaired on load and refused
+  with 422 when a write is out of range. A deployment with a feed declared as Events
+  switches to signal routing on upgrade, and Settings says so (<code>changed_on_upgrade</code>) until
+  an admin changes the mode or keeps it. New audit actions <code>routing.forwarded</code> and
+  <code>routing.events_share_reached</code>.</li>
+<li><strong>New routes.</strong> <code>GET /api/events-routing</code>, <code>POST
+  /api/cases/{case_id}/event-activity/suppression</code> and <code>.../allowlist</code>; the Logs explorer
+  under <code>/api/logs/explore</code> (<code>POST parse</code>, <code>search</code>, <code>histogram</code>, <code>fields</code>, <code>values</code>; <code>GET
+  catalog</code>, <code>context</code>); <code>POST /api/sources/test</code>, <code>GET /api/sources/{id}/test</code>, <code>POST
+  /api/sources/parse-preview</code> and <code>GET /api/sources/{id}/insights</code>; <code>GET /api/runbook-trials</code>,
+  <code>GET /api/runbooks/{id}/trial/telemetry</code>, <code>POST /api/runbooks/{id}/return-to-trial</code> and
+  <code>GET /api/runbooks/{id}/performance</code>; <code>GET /api/nav/counts</code>. See the
+  <a href="../../reference/api/">API reference</a>.</li>
+<li><strong>The case list.</strong> <code>GET /api/cases</code> takes <code>activity=only|exclude</code>, <code>compact=true</code> and
+  <code>sort_field=member_count</code>, and echoes <code>activity_applied</code> and <code>events_routing</code> (with
+  <code>activity</code>) and <code>compact_applied</code> (with <code>compact=true</code>); <code>sortable_fields</code> lists
+  <code>member_count</code>. The full case model stays the default this release; <code>compact=true</code>, which
+  leaves out each row's member id lists, is the path forward.</li>
+<li><strong>Additive fields.</strong> Cases add <code>origin_role</code>, <code>member_count</code>, <code>member_event_millis</code>,
+  <code>member_floor_millis</code> and <code>routing</code> (with <code>held</code> when the events share or the per-poll cap
+  kept a sent cluster waiting); <code>GET /api/cases/{id}/events</code> adds <code>member_total</code>; the
+  forwarding explainer adds the routing keys, <code>recorded</code> and <code>unknown_reason</code>; the triage SLA
+  reading adds <code>start_source</code>; <code>GET /api/budget/status</code> adds <code>events_share</code>; the noise
+  reduction answer adds <code>role_split</code>, <code>alert_reduction</code>, <code>event_lane</code> (its
+  <code>event_activity_open</code> is the store's count now) and <code>routing_by_day</code>, and its first stage
+  is labelled "Records ingested". <code>GET /api/metrics</code> adds <code>event_activity_open</code>; the posture's
+  <code>open_now</code> leaves open Event activity out; <code>GET /api/metrics/breakdown</code> takes
+  <code>activity=exclude|only</code> for <code>kind=cases</code>; the case triage read adds <code>rule_kind</code> (<code>module</code> or
+  <code>rule</code>); <code>GET /api/rules/summary</code> adds <code>alerts.record_kind</code> (<code>alerts</code>, <code>events</code> or
+  <code>records</code>); the threat context's <code>clustering</code> adds <code>input_listed</code>, and its <code>input_count</code>
+  counts every member. Source health rows add findings,
+  <code>poll_error_kind</code>, <code>status_reason</code>, <code>secret_lost</code>, the key posture, the last test,
+  <code>config_hash</code>, the receiver, <code>events_24h</code> and <code>volume_24h</code>; coverage adds <code>events_24h</code> and
+  <code>cases_opened_24h</code>. Log rows add <code>role</code> and <code>feed_id</code>, and Logs explorer rows <code>rule_kind</code>
+  and <code>rule_id</code>. <code>GET /api/rag/documents</code> adds
+  <code>case_label</code> and <code>case_closed_at</code>, and <code>GET /api/roles</code> <code>modified_builtin_roles</code>. The trial
+  reads add the telemetry fields, the records filters and the preview estimates; the runbook
+  detail adds <code>return_to_trial</code> (whether the live version can move back), and version records
+  add <code>withdrawn_at</code>, <code>withdrawn_by</code>, <code>withdrawn_reason</code>, <code>reinstated_at</code>, <code>reinstated_by</code>
+  and <code>copied_from</code>. <code>UserPrefs.misc</code> gains <code>table_density</code> and <code>time_zone</code>.</li>
+<li><strong>Source saves.</strong> <code>POST /api/sources</code> takes <code>secrets</code> and <code>expected_updated_at</code> and
+  answers <code>key_check</code>; it can refuse with <code>409 source_changed</code>, <code>422
+  source_key_too_powerful</code> (also on <code>POST /api/sources/{id}/secrets</code>) and <code>422
+  source_key_required</code> (an address change, also through a type change, without the key for
+  the new address; <code>PUT /api/settings</code> refuses the same move). A new or changed source key
+  sent in a source's config goes to the in-memory secret tier, and <code>PUT /api/settings</code>
+  refuses one (<code>422 source_secret_in_settings</code>). Every answer that lists sources leaves out
+  the source key and the config fields the connector marks secret; a secret field stored in a
+  config is cleared with <code>secrets: {"&lt;field&gt;": null}</code>. <code>POST /api/setup/secrets</code> refuses to
+  move the deployment's Elasticsearch URL to another endpoint unless the same request names
+  the key for the new address, or a null, for each key the deployment holds, and no source
+  uses the deployment's address with a key of its own (<code>422 deployment_key_required</code>).
+  <code>POST /api/connectors/test</code> keeps its shape, builds its client from the one connection it
+  resolves, is audited and refused in Demo Mode, and is deprecated in OpenAPI. New audit
+  actions <code>source.tested</code>, <code>source.key_refused</code> and <code>source.key_checked</code>.</li>
+<li><strong>Logs and trials in the audit log.</strong> Every Logs search, chart, field and value read writes
+  one coalesced <code>logs.searched</code> row per viewer, query and set of sources every ten minutes,
+  with the new audit target type <code>logs</code>, and Surrounding events writes <code>logs.event_viewed</code>.
+  Move back to trial writes <code>runbook.returned_to_trial</code>, <code>runbook.return_to_trial_failed</code>,
+  <code>runbook.return_to_trial_reverted</code> and <code>runbook.return_to_trial_revert_failed</code>. The Round
+  17 <code>per_rule</code> and <code>incumbents</code> rows of a trial now count only cases that can be shown and
+  carry <code>blinded</code>; the incumbents' waiting count reads 0 for one release, and the Console
+  column reads <strong>Hidden</strong>.</li>
+<li><strong>Trials.</strong> <code>422 runbook_trial_ineligible</code> gains the reason <code>same_as_live</code> (a version whose
+  text is the live version's cannot start a trial). <code>POST /api/runbooks/{id}/return-to-trial</code>
+  needs <code>runbooks:publish</code> and a reason, with no distinct approver and no fresh sign-in.
+  <code>GET /api/runbook-trials</code> needs <code>cases:read</code> beside the runbooks read grant.</li>
+<li><strong>New refusals.</strong> On the Event activity routes <code>409 event_activity_required</code>, <code>409
+  single_rule_required</code>, <code>409 rule_is_module</code> (the allowlist, for a value read from the
+  default rule field <code>event.module</code>), <code>422 events_not_readable</code> and <code>422
+  suppression_not_derivable</code>; on <code>PUT /api/settings</code> <code>422 source_secret_in_settings</code>; on <code>POST
+  /api/setup/secrets</code> <code>422 deployment_key_required</code>; on
+  <code>/api/logs/explore</code> <code>400 logs_query_invalid</code>, <code>logs_window_invalid</code>,
+  <code>logs_window_too_wide</code>, <code>logs_split_unavailable</code>, <code>logs_cursor_invalid</code> and
+  <code>logs_columns_invalid</code>, <code>409 logs_superseded</code>, <code>429 logs_busy</code> and <code>503 logs_no_sources</code>;
+  on the source test routes <code>404 source_test_none</code>, <code>413 source_test_too_large</code> and <code>429
+  source_test_busy</code>.</li>
+<li>
+<p><strong>Operator probes.</strong> <code>scripts/probe_source_test.py</code> runs Test connection against a real
+  cluster and <code>scripts/probe_log_explore.py</code> checks the explorer's reads of a data view;
+  both are read-only; <code>probe_log_explore.py</code> prints no document value, and
+  <code>probe_source_test.py</code> prints no secret but shows host and dataset names from its checks
+  (and, with <code>--json</code>, the sample events).</p>
+</li>
+<li>
+<p><strong>New chat lookups.</strong> <code>investigate_entity</code> (the entity profile in one call) and
+  <code>log_fields</code> (the fields a source records), both read-only, in the <code>logs</code> scope and under
+  <code>sources:read</code>. <code>search_logs</code> and <code>log_stats</code> take <code>entity</code>, <code>entity_kind</code> and
+  <code>entity_role</code>; <code>log_stats</code> groups by the new fixed fields <code>dest_ip</code>, <code>src_ip_any</code>,
+  <code>dest_port</code>, <code>domain</code>, <code>dns</code>, <code>url_path</code>, <code>process</code>, <code>parent_process</code>, <code>hash</code>, <code>outcome</code>,
+  <code>category</code>, <code>country</code>, <code>user_agent</code> and <code>matched_as</code>. The single-field <code>ip</code>, <code>user</code> and
+  <code>host</code> filters keep their meaning.</p>
+</li>
+<li><strong>New route.</strong> <code>GET /api/logs/event?source_id=&amp;id=&amp;index=</code> (<code>sources:read</code>) reads one
+  event on the read-only client for the <strong>View event</strong> sheet and writes one coalesced
+  <code>logs.event_viewed</code> audit row per viewer and source every ten minutes. <code>GET /api/logs</code>
+  takes <code>entity</code>, <code>entity_kind</code> and <code>entity_role</code>.</li>
+<li><strong>Audit rows for chat log reads.</strong> Every log source a chat lookup reads is its own
+  <code>ES_QUERY</code> row with <code>source_id</code>, <code>query_text</code> and, in <code>tool_input</code>, <code>read_window</code>,
+  <code>read_from</code> and <code>read_to</code>; a lookup that reads more than 400 sources names the rest in
+  <code>tool_input.more_source_ids</code>. A script that counted one row per lookup now sees one per
+  source read.</li>
+<li><strong>A new setting.</strong> <code>chat_agent.max_log_reads_per_turn</code> (default 40, 1 to 400, repaired
+  and clamped on load), in <strong>Settings → General → Chat assistant → Log reads</strong>.</li>
+<li><strong>Field capabilities on the read-only key.</strong> Entity searches read <code>_field_caps</code> on the
+  read-only log key, which needs only the <code>read</code> or <code>view_index_metadata</code> privilege the
+  documented read-only role already holds. <code>scripts/probe_entity_fields.py</code> shows, for your
+  own data view, which fields exist and the clause chat sends (see DEPLOY.md).</li>
+<li>
+<p><strong>Settings section renamed.</strong> <strong>Detection</strong> is now <strong>Correlation, risk, auto-close</strong>; its
+  id stays <code>detection</code>, so <code>#/settings?s=detection</code> links keep working.</p>
+</li>
+<li>
+<p><strong><code>POST /api/auth/reauth</code>.</strong> For an account with two-factor sign-in, it now needs a
+  current authenticator code or a recovery code in the optional <code>code</code> field beside the
+  password. No code answers <code>401 reauth_required</code> with <code>reason: code_required</code>, a wrong
+  one <code>reason: bad_code</code>, and too many wrong codes <code>429 mfa_locked</code>. An account without
+  two-factor signs in again with the password alone.</p>
+</li>
+<li><strong>Runbook writes.</strong> A Published version over the investigator guidance limit is no longer
+  refused: it publishes and guides people only, and the investigator is not given it. The
+  new setting is <code>runbooks.investigator_guidance_max_chars</code> (3,000 to 30,000). Every 1,000
+  characters adds about 250 tokens to each investigation step, so raise <code>caps.max_tokens</code>
+  with a higher limit.</li>
+<li><strong>Request size on the runbook paths.</strong> A runbook library request may be up to 5 MiB. The
+  bundled Web UI proxy allows it on <code>/api/runbooks</code>; a reverse proxy of your own needs the
+  same allowance (see the <a href="../../getting-started/install/">install guide</a>).</li>
+<li><strong>New routes.</strong> <code>GET /api/runbooks/{id}/trial</code>, <code>GET /api/runbooks/{id}/trial/records</code>,
+  <code>GET /api/runbooks/{id}/trial/preview</code>, <code>POST /api/runbooks/{id}/trial</code> and
+  <code>POST /api/runbooks/{id}/trial/stop</code>. See the <a href="../../reference/api/">API reference</a>.</li>
+<li><strong>Additive fields.</strong> The case triage read adds <code>mitre</code>, <code>mitre_total</code> and <code>related</code> (at
+  most five related cases from the case store); chat query blocks add <code>dsl</code> and
+  <code>source_id</code>, and table blocks <code>event_refs</code>; the auto-close
+  review metrics add <code>trial_requested</code>; the runbook library adds <code>prompt_budget</code>,
+  <code>prompt_chars</code> and <code>over_guidance_budget</code>.</li>
+<li><strong>Case links.</strong> <code>tab=summary</code> opens the Summary tab (its id stays <code>overview</code>).</li>
+</ul>
+<p>The <a href="../../reference/api/">API reference</a> lists every route and status.</p>
+<h2 id="upgrade-steps">Upgrade steps<a class="headerlink" href="#upgrade-steps" title="Permanent link">&para;</a></h2>
+<p>Read <a href="../../operations/upgrades/#changes-made-for-021">Upgrade operations</a> first. In order:</p>
+<ol>
+<li><strong>Back up</strong> the state store and the deployment secrets, to a place outside the deployment
+   checkout. The update repository line in <code>.env</code>
+   (<code>AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC</code>) is unchanged since 0.2.0.</li>
+<li><strong>Storage.</strong> Three new key-value namespaces, <code>runbook_trials</code>, <code>source_tests</code> and <code>hunts</code>,
+   need nothing; there is no SQL migration and no new index or table. On Elasticsearch the
+   backend adds, at startup, <code>member_count</code> and the evidence references
+   (<code>evidence.event_refs</code>, <code>evidence.read_refs</code>, and <code>evidence.queries</code>, stored and never
+   indexed) to the cases template and each live cases index, and the eight <code>hunt_*_json</code>
+   fields (text, never indexed) to the config index. It only adds, and a property that exists
+   is never changed.</li>
+<li><strong>Source keys.</strong> After the upgrade a source key is sent only to the address it was saved
+   for. A source with its own URL that relied on the deployment's read key, or whose connection
+   settings could not be used and silently read the deployment's cluster, reads <strong>Error</strong> until
+   it gets its own key or valid settings. Open <strong>Sources</strong> and run <strong>Test now</strong> on each source.</li>
+<li><strong>Event routing.</strong> A deployment with a feed declared as <strong>Events</strong> routes its event clusters
+   on a signal, and <strong>Settings → Advanced → Event routing</strong> says "Changed on upgrade";
+   <strong>On the routing score</strong> restores the earlier behaviour.</li>
+<li><strong>Defaults that stay off.</strong> Investigations keep their original log access and the daily
+   event review stays off. Expect about one more audit row for each investigation read (the
+   row written before the read is sent), and a shared read limit per source of 120 a minute.</li>
+<li><strong>Reverse proxies.</strong> A runbook library request may be up to 5 MiB; the bundled Web UI allows
+   it on <code>/api/runbooks</code>, and a TLS proxy in front of the Console needs the same.</li>
+<li><strong>Tell people what they will notice:</strong> the rebuilt chat page (a stored <strong>Comfortable</strong> width
+   now caps charts and tables at 48rem), the Hunts page under Workspace, the Health page in
+   Settings, the Kind column in Logs, the Audit log's times in the Appearance time zone (Local
+   by default), and the code a fresh sign-in now asks of an account with two-factor sign-in.</li>
+</ol>
+<h2 id="rollback">Rollback<a class="headerlink" href="#rollback" title="Permanent link">&para;</a></h2>
+<p>An image-only rollback is the documented recovery path, and the updater performs it
+automatically when an update fails readiness. Every field 0.2.1 stores is additive.</p>
+<p>The N to N-1 rollback lane (<code>scripts/rollback_lane.py</code>) pins <code>v0.2.0</code>
+(<code>57eab67601ea04d8fe21932cca55c2799530f169</code>) with its forward contract. On the integrated
+Round 20 tree, on 2026-12-17, both of its scenarios passed on a PostgreSQL 16 server, and CI's
+<strong>N to N-1 rollback acceptance</strong> lane passed on the <code>Testing</code> push of
+<code>6a2bd975f90a3f7c3a7588617914e02ccaed3c22</code>:
+<code>pinned</code> (0.2.0 boots on 0.2.1's data, then 0.2.1 again) and <code>self-forward</code> (this build as the
+previous release, with synthetic future data). What it proves:</p>
+<ul>
+<li>0.2.0 boots healthy on 0.2.1's data, serves the knowledge corpus, and tolerates and keeps
+  data it does not know.</li>
+<li>It keeps preference keys it does not model, so the raised investigator guidance limit, the
+  <code>events_routing</code> choices and the daily event review's plan survive its settings writes.</li>
+<li>A stored Test connection report, a daily event review report and its <code>hunt_run</code> job row read
+  back unchanged.</li>
+<li>Its full save of a case drops the Event activity fields: <code>member_count</code> then reads the
+  retained list, and the origin and the routing record read "not recorded".</li>
+</ul>
+<p>From 0.2.0's code, and not planted by the lane: the <code>investigator_logs</code> block survives by the
+same preference rule, and a case 0.2.0 saves loses its findings' evidence references. While
+0.2.0 runs, no daily event review runs and the Hunts and Health pages are absent. Turn the daily
+event review off before a planned rollback so no run starts during it, and run <strong>Test now</strong> on
+each source after the return. The full list, with what 0.2.0 refuses after the runbook limits
+grew and what it does with the Event activity cases, is in
+<a href="../known-limitations/#rolling-back-to-020">Known limitations</a>.</p>
+<p>The image-level rehearsal on a Docker host stays maintainer action M5: on a bootstrapped
+deployment, update to 0.2.1 from the Console, write data, use <strong>Roll back</strong> in the Console's
+update panel as the built-in Super admin after signing in again, check the readings above on
+0.2.0, then update to 0.2.1 again and check that it starts healthy.</p>
+<h2 id="immutable-release-artifacts">Immutable release artifacts<a class="headerlink" href="#immutable-release-artifacts" title="Permanent link">&para;</a></h2>
+<p>The canonical repository is <code>ARYDESTROYER/Kavach-AgenticSOC</code>. After successful publication,
+convenience tags are:</p>
+<div class="highlight"><pre><span></span><code>ghcr.io/arydestroyer/kavach-agenticsoc/backend:v0.2.1
+ghcr.io/arydestroyer/kavach-agenticsoc/webui:v0.2.1
+ghcr.io/arydestroyer/kavach-agenticsoc/updater:v0.2.1
+</code></pre></div>
+<p>Convenience tags are not authority. The signed plan carries only exact digests:</p>
+<div class="highlight"><pre><span></span><code>ghcr.io/arydestroyer/kavach-agenticsoc/backend@sha256:&lt;digest&gt;
+ghcr.io/arydestroyer/kavach-agenticsoc/webui@sha256:&lt;digest&gt;
+ghcr.io/arydestroyer/kavach-agenticsoc/updater@sha256:&lt;digest&gt;
+</code></pre></div>
+<p>The public GitHub Release must expose exactly:</p>
+<div class="highlight"><pre><span></span><code>upgrade-plan.json
+upgrade-plan.sigstore.json
+</code></pre></div>
+<p>Canonical asset URLs are:</p>
+<div class="highlight"><pre><span></span><code>https://github.com/ARYDESTROYER/Kavach-AgenticSOC/releases/download/v0.2.1/upgrade-plan.json
+https://github.com/ARYDESTROYER/Kavach-AgenticSOC/releases/download/v0.2.1/upgrade-plan.sigstore.json
+</code></pre></div>
+<p>The keyless verification predicate is exact:</p>
+<div class="highlight"><pre><span></span><code>certificate identity: https://github.com/ARYDESTROYER/Kavach-AgenticSOC/.github/workflows/release.yml@refs/tags/v0.2.1
+OIDC issuer:          https://token.actions.githubusercontent.com
+</code></pre></div>
+<h2 id="signed-plan-and-compatibility">Signed plan and compatibility<a class="headerlink" href="#signed-plan-and-compatibility" title="Permanent link">&para;</a></h2>
+<p>Plan schema remains <strong>1</strong>, updater protocol remains <strong>1</strong> and state schema remains <strong>1</strong>. The
+updater's own version moves to 0.2.1, so the Console update from 0.2.0 replaces the installed
+supervisor. The release record must bind:</p>
+<ul>
+<li>product <code>agentic-soc</code>, version <code>0.2.1</code>, tag <code>v0.2.1</code>, channel <code>stable</code>, and the exact
+  40-character lowercase tag commit;</li>
+<li>supported source versions <code>&gt;=0.1.1,&lt;0.3.0</code>, so the v0.1.1 baseline (through the bootstrap)
+  and a 0.2.0 install (through the Console) are admitted;</li>
+<li>PostgreSQL-owned state only, a verified backup and migration strategy <code>none</code>;</li>
+<li>rollout timeouts of 300 seconds for the backend, 180 for the Web UI and 30 seconds of
+  observation, the plan builder's defaults;</li>
+<li>the exact frozen Compose SHA-256
+  <code>e3f7ecbb0f749cc9d88f4392c58c9a63ddbd064e80ecde9f21fe9de199086fd4</code>, unchanged since 0.2.0;</li>
+<li>the three immutable component references and matching OCI labels.</li>
+</ul>
+<h2 id="help-center-line-02">Help Center line 0.2<a class="headerlink" href="#help-center-line-02" title="Permanent link">&para;</a></h2>
+<p>The installed Help Center stays under <code>/docs/0.2/</code>; 0.2.1 updates the same documentation line,
+and the <code>/docs/0.1/</code> redirect pages stay.</p>
+<h2 id="exact-stable-build-identity">Exact Stable build identity<a class="headerlink" href="#exact-stable-build-identity" title="Permanent link">&para;</a></h2>
+<p>Build the accepted tag with explicit immutable metadata:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">TLSOC_VERSION</span><span class="o">=</span><span class="m">0</span>.2.1
+<span class="nb">export</span><span class="w"> </span><span class="nv">TLSOC_RELEASE_CHANNEL</span><span class="o">=</span>stable
+<span class="nb">export</span><span class="w"> </span><span class="nv">TLSOC_BUILD_SHA</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span><span class="s1">'v0.2.1^{}'</span><span class="k">)</span><span class="s2">"</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">TLSOC_BUILD_DATE</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>show<span class="w"> </span>-s<span class="w"> </span>--format<span class="o">=</span>%cI<span class="w"> </span><span class="s1">'v0.2.1^{}'</span><span class="k">)</span><span class="s2">"</span>
+</code></pre></div>
+<p>The backend build-info endpoint, Web <code>/release.json</code>, plan, image labels and tag must agree
+on that version, channel and commit.</p>
+<h2 id="immutable-annotated-tag-checklist">Immutable annotated-tag checklist<a class="headerlink" href="#immutable-annotated-tag-checklist" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Merge the exact candidate through protected <code>Testing</code> after its fail-closed
+   <code>CI passed</code> aggregate succeeds.</li>
+<li>Verify the resulting Testing push aggregate, then promote the content to protected <code>main</code>
+   through a pull request without release-content drift (a tree replacement whose tree equals
+   the accepted Testing tree). The last re-date is the one exception, described at the top of
+   this page: its pull request into <code>main</code> starts from <code>1212b34e</code> and carries only the re-date,
+   its records and that calendar test fix.</li>
+<li>Verify the exact <code>main</code> push aggregate, and repeat the browser matrix on a Stable build of
+   that commit.</li>
+<li>Check that the <code>[0.2.1]</code> CHANGELOG heading and the What's new notes carry the tag date. If
+   the tag slips past the intended tag date at the top of this page, re-date them through
+   <code>Testing</code> first, as described there.</li>
+<li>Create the annotated tag once, on the intended tag date (UTC), from a clean checkout of that
+   accepted main commit <code>&lt;M&gt;</code>:</li>
+</ol>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>switch<span class="w"> </span>main<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>pull<span class="w"> </span>--ff-only<span class="w"> </span>origin<span class="w"> </span>main
+<span class="nb">test</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>cat<span class="w"> </span>VERSION<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"0.2.1"</span>
+<span class="nb">test</span><span class="w"> </span>-z<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>status<span class="w"> </span>--porcelain<span class="k">)</span><span class="s2">"</span>
+<span class="nb">test</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"&lt;M&gt;"</span>
+git<span class="w"> </span>tag<span class="w"> </span>-a<span class="w"> </span>v0.2.1<span class="w"> </span>-m<span class="w"> </span><span class="s2">"Agentic SOC 0.2.1"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-m<span class="w"> </span><span class="s2">"&lt;one-paragraph operator summary&gt;. Detailed notes: docs/releases/0.2.1.md; CHANGELOG.md."</span>
+<span class="nb">test</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>cat-file<span class="w"> </span>-t<span class="w"> </span>v0.2.1<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"tag"</span>
+<span class="nb">test</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span><span class="s1">'v0.2.1^{commit}'</span><span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span><span class="s2">"</span>
+git<span class="w"> </span>show<span class="w"> </span>--no-patch<span class="w"> </span>--format<span class="o">=</span>fuller<span class="w"> </span>v0.2.1
+git<span class="w"> </span>push<span class="w"> </span>origin<span class="w"> </span>refs/tags/v0.2.1
+</code></pre></div>
+<p>Nothing else merges into <code>main</code> between the promotion and the start of the release
+   workflow, which requires <code>origin/main</code> to equal the tag commit.</p>
+<ol>
+<li>Require exact-tag CI and the signed-release workflow to pass completely. Do not use
+   <code>continue-on-error</code>, move the tag, or republish altered artifacts.</li>
+<li>Verify public assets, anonymous digest reads, keyless signatures, canonical bootstrap, the
+   Console update from 0.2.0, supervisor receipt, application health and browser controls
+   before declaring the release installable.</li>
+</ol>
+<h3 id="maintainer-actions">Maintainer actions<a class="headerlink" href="#maintainer-actions" title="Permanent link">&para;</a></h3>
+<p>M1 and M3 come before the tag, M4 is the promotion and the tag itself, and M5 needs the
+published, signed release.</p>
+<ul>
+<li><strong>M1</strong> The default branch is <code>main</code> (since 2026-12-02); verify it before the tag.</li>
+<li><strong>M2</strong> Not required: the GHCR packages are Public since 0.2.0. If the release workflow's
+  anonymous-pull step pauses, follow <a href="../channels/">Release channels</a>.</li>
+<li><strong>M3</strong> Verify the <code>stable-release</code> and <code>github-pages</code> environment policies and the required
+  <code>CI passed</code> check on <code>main</code> and <code>Testing</code>.</li>
+<li><strong>M4</strong> Authorize the promotion and push the tag.</li>
+<li><strong>M5</strong> On a Docker host, after publication: the canonical bootstrap from v0.1.1 to v0.2.1 on
+  PostgreSQL Compose with the repository line set first; the Console update from a bootstrapped
+  0.2.0 to 0.2.1 (if 0.2.0's own bootstrap has not run, run it first with the <code>v0.2.0</code> tag),
+  including the supervisor's self-replacement; and the post-success <strong>Roll back</strong> to 0.2.0 with
+  the pass condition in <a href="#rollback">Rollback</a>. M5 also covers the release browser checks the
+  build sandbox cannot run (the release update area, the updater fault injection and the Web
+  image's own proxy).</li>
+<li><strong>M6</strong> On an iOS device: focusing the chat composer and the Hunts and Health inputs does not
+  zoom.</li>
+<li><strong>M7</strong> A dress rehearsal in a disposable repository is not required. Checked at the
+  release preparation with <code>git diff v0.2.0 6a2bd975f90a3f7c3a7588617914e02ccaed3c22 --
+  .github/workflows scripts/bootstrap-updater.sh updater</code>: the release workflow
+  (<code>release.yml</code>), the Documentation workflow (<code>docs.yml</code>), the bootstrap script and the
+  updater code are unchanged since v0.2.0 except <code>UPDATER_VERSION</code> (0.2.0 to 0.2.1) and the
+  updater's README. The one workflow that changed is the quality workflow <code>ci.yml</code>, which
+  gains the Hunt evaluation gate lane (inside the <code>CI passed</code> aggregate) and a longer backend
+  test timeout. If any of the three changes before the tag, M7 is required.</li>
+</ul>
+<h2 id="operator-bootstrap-and-console-update">Operator bootstrap and Console update<a class="headerlink" href="#operator-bootstrap-and-console-update" title="Permanent link">&para;</a></h2>
+<p>A deployment that still runs v0.1.1 bootstraps once, in the checkout that runs it, as the
+<a href="../0.2.0/#operator-bootstrap">0.2.0 release record</a> describes, with the exact <code>v0.2.1</code> tag in
+place of <code>v0.2.0</code>:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>switch<span class="w"> </span>--detach<span class="w"> </span>v0.2.1
+<span class="nb">test</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>shasum<span class="w"> </span>-a<span class="w"> </span><span class="m">256</span><span class="w"> </span>deploy/docker-compose.agnostic.yml<span class="w"> </span><span class="p">|</span><span class="w"> </span>awk<span class="w"> </span><span class="s1">'{print $1}'</span><span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">"</span><span class="k">$(</span>tr<span class="w"> </span>-d<span class="w"> </span><span class="s1">'[:space:]'</span><span class="w"> </span>&lt;<span class="w"> </span>deploy/update-base-v1.sha256<span class="k">)</span><span class="s2">"</span>
+<span class="nb">test</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>cat-file<span class="w"> </span>-t<span class="w"> </span>v0.2.1<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"tag"</span>
+<span class="nb">test</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>describe<span class="w"> </span>--tags<span class="w"> </span>--exact-match<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"v0.2.1"</span>
+<span class="nb">test</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span><span class="s1">'v0.2.1^{}'</span><span class="k">)</span><span class="s2">"</span>
+<span class="nb">test</span><span class="w"> </span>-z<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>status<span class="w"> </span>--porcelain<span class="w"> </span>--untracked-files<span class="o">=</span>all<span class="k">)</span><span class="s2">"</span>
+./scripts/bootstrap-updater.sh
+</code></pre></div>
+<p>A deployment already bootstrapped on 0.2.0 needs no bootstrap: its release badge offers
+<strong>Update v0.2.1</strong> once the release is published, and the built-in Super admin starts it from
+the Console after signing in again. The Console must then report <code>v0.2.1 · Stable</code>, and its
+release manifest and the healthy backend must agree on the exact commit.</p>
+<h2 id="independent-artifact-verification">Independent artifact verification<a class="headerlink" href="#independent-artifact-verification" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>ls-remote<span class="w"> </span>--tags<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>https://github.com/ARYDESTROYER/Kavach-AgenticSOC.git<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>refs/tags/v0.2.1<span class="w"> </span><span class="s1">'refs/tags/v0.2.1^{}'</span>
+
+cosign<span class="w"> </span>verify-blob<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--bundle<span class="w"> </span>upgrade-plan.sigstore.json<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--certificate-identity<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s1">'https://github.com/ARYDESTROYER/Kavach-AgenticSOC/.github/workflows/release.yml@refs/tags/v0.2.1'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--certificate-oidc-issuer<span class="w"> </span><span class="s1">'https://token.actions.githubusercontent.com'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>upgrade-plan.json
+</code></pre></div>
+<p>Repeat image verification and an anonymous pull for backend, Web and updater. Match every
+observed digest and OCI label to the signed plan.</p>
+<h2 id="verification-evidence">Verification evidence<a class="headerlink" href="#verification-evidence" title="Permanent link">&para;</a></h2>
+<p>Recorded at the release preparation, before its pull request and before the re-dates above. The
+evidence that only the maintainer's steps can produce is listed as pending, never estimated.</p>
+<ul>
+<li><strong><code>Testing</code> CI.</strong> Round 20 merged into <code>Testing</code> as
+  <code>6a2bd975f90a3f7c3a7588617914e02ccaed3c22</code> (pull request #159, 2026-12-17). Its push run
+  (CI run 50185777673) passed all 22 checks: the 21 quality lanes, among them the PostgreSQL
+  and Redis acceptance, the N to N-1 rollback acceptance, the Hunt evaluation gate and the
+  three release image builds, and the fail-closed <code>CI passed</code> aggregate. The pull request's
+  head passed the same aggregate before the merge.</li>
+<li><strong>The rollback lane</strong> on the integrated Round 20 tree: both scenarios passed against
+  <code>v0.2.0</code> on a PostgreSQL 16 server (see <a href="#rollback">Rollback</a>).</li>
+<li><strong>The Round 20 closing gates</strong> on <code>claude/round20</code> at <code>4d42bd53</code> (2026-12-17), before the
+  pull request's review fixes (the daily event review's finalize resume and the backend CI
+  time): backend 17,510 tests passed and 32 skipped with the proxy and AWS variables unset, as
+  CI runs; Console 11,881 tests passed and 22 skipped in 969 files with no stderr; lint, type
+  checks, the design gates, the docs, notes, knowledge, version and CI contract checks pass;
+  the entry chunk is 318,063 B built as CI builds it, inside its 318,986 B budget. The merged
+  tree <code>6a2bd975</code> was run in full by the <code>Testing</code> CI run above.</li>
+<li><strong><code>decide()</code>, <code>engine/risk.py</code>, <code>engine/signatures.py</code> and <code>engine/case_manager.py</code></strong> are
+  byte-identical to Round 19's merge into <code>Testing</code>, <code>92ace0fe</code>.</li>
+<li><strong>The release preparation's own checks:</strong> <code>scripts/check_version.py</code> passes as a branch, as
+  a pull request into <code>main</code>, as <code>main</code> and as the <code>v0.2.1</code> tag, both stamped Stable; the notes,
+  knowledge corpus, docs and CI contract checks and the Help Center build pass.</li>
+<li><strong>Pending:</strong> the release preparation's pull request CI, the browser matrix on a
+  Stable-stamped build of the prepared head and of the promoted <code>main</code> commit, the promotion's
+  pull request CI and the <code>main</code> push run, the tag, exact-tag CI, the signed-release and
+  Documentation runs, and M5. They are recorded in the development records as they run.</li>
+</ul>
+<h2 id="known-limitations">Known limitations<a class="headerlink" href="#known-limitations" title="Permanent link">&para;</a></h2>
+<p>The full list is <a href="../known-limitations/">Known limitations</a>, under Version 0.2.1. Among them:</p>
+<ul>
+<li>Reading all log sources and the daily event review are opt-in; the comparison does not run
+  in Demo Mode or under row-level data scope.</li>
+<li>The per-source read limit, Health's figures and the Promote lock are held in each backend
+  process; one backend replica only.</li>
+<li>The daily event review samples and reads only records declared as events, on Elasticsearch
+  and push sources; "no leads" is never "no threat".</li>
+<li>In places chat and the Logs page name records differently (the Logs page says events under
+  its Level and Source splits, chat says records).</li>
+<li>Three Help Center diagrams load their renderer from a public script host.</li>
+<li>A rollback to 0.2.0 drops the Event activity fields and evidence references of the cases it
+  saves (see <a href="#rollback">Rollback</a>).</li>
+</ul>
+<p>See <a href="../0.2/">Agentic SOC 0.2</a>, <a href="../0.2.0/">Agentic SOC 0.2.0</a>,
+<a href="../../operations/upgrades/">Upgrade operations</a>, <a href="../channels/">Release channels</a> and
+<a href="../whats-new/">What's new</a>.</p>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+      
+    </article>
+  </div>
+
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        
+  <footer class="md-footer tlsoc-page-footer">
+    <nav class="md-footer__inner" aria-label="Footer">
+      
+        <a
+          href="../0.2/"
+          class="tlsoc-page-footer__link tlsoc-page-footer__link--previous"
+          aria-label="Previous: Agentic SOC 0.2"
+        >
+          <span class="tlsoc-page-footer__title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+            Agentic SOC 0.2
+          </span>
+          
+            <span class="tlsoc-page-footer__description">Scope, identity, license, and support boundary for the Agentic SOC 0.2 release line.</span>
+          
+        </a>
+      
+      
+        <a
+          href="../0.2.0/"
+          class="tlsoc-page-footer__link tlsoc-page-footer__link--next"
+          aria-label="Next: Agentic SOC 0.2.0"
+        >
+          <span class="tlsoc-page-footer__title">
+            Agentic SOC 0.2.0
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          </span>
+          
+            <span class="tlsoc-page-footer__description">Release notes, compatibility changes, upgrade and rollback evidence, signed artifacts and operator verification for Agentic SOC 0.2.0.</span>
+          
+        </a>
+      
+    </nav>
+  </footer>
+
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "../..", "features": ["content.code.annotate", "content.code.copy", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../assets/javascripts/workers/search.973d3a69.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "stable", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.92b07e13.min.js"></script>
+      
+        <script src="../../javascripts/extra.js"></script>
+      
+    
+  </body>
+</html>

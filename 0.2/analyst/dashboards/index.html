@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -640,6 +641,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -969,6 +976,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1328,6 +1404,8 @@
       
         
       
+        
+      
     
     
     
@@ -1395,6 +1473,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1783,6 +1884,8 @@
       
         
       
+        
+      
     
     
     
@@ -1928,6 +2031,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2667,6 +2793,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2868,6 +2998,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2891,6 +3067,8 @@
   
     
     
+      
+        
       
         
       
@@ -2997,6 +3175,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3935,7 +4136,7 @@ before.</p>
 </tr>
 <tr>
 <td>Open cases by status</td>
-<td>The open stock by status</td>
+<td>The open stock by status, open Event activity left out, as in Open now</td>
 <td>View cases</td>
 </tr>
 <tr>
@@ -3958,7 +4159,7 @@ before.</p>
 <tbody>
 <tr>
 <td>Headline strip</td>
-<td>Sources reporting, Silent sources, Events per minute, Alerts ingested, Alert reduction, Techniques seen</td>
+<td>Sources reporting, Silent sources, Events per minute, Records ingested, Alert reduction, Techniques seen</td>
 <td></td>
 </tr>
 <tr>
@@ -3973,7 +4174,7 @@ before.</p>
 </tr>
 <tr>
 <td>Top detection rules</td>
-<td>The rules behind the most cases in the window. A rule can count for several cases and a case for several rules, so the rows do not add up to the case total. Select a rule name to open its picture.</td>
+<td>The rules behind the most cases in the window. A rule can count for several cases and a case for several rules, so the rows do not add up to the case total. Its <strong>Open now</strong> column counts open Event activity too. Select a rule name to open its picture.</td>
 <td>View cases</td>
 </tr>
 <tr>
@@ -4036,7 +4237,7 @@ before.</p>
 </tr>
 <tr>
 <td>Active risk index</td>
-<td>The mean risk of the open cases; 74 and above is critical</td>
+<td>The mean risk of the open cases, open Event activity left out; 74 and above is critical</td>
 <td>View open cases</td>
 </tr>
 <tr>
@@ -4098,7 +4299,7 @@ calculation</strong>. See <a href="../explainable-numbers/">Explainable numbers<
 <tr>
 <td>SOC operations</td>
 <td>Open now</td>
-<td>Cases not closed or resolved right now.</td>
+<td>Cases not closed or resolved right now. Open <a href="../case-manager/#event-activity">Event activity</a> is left out, as in the Case Manager's Active scope.</td>
 </tr>
 <tr>
 <td></td>
@@ -4108,7 +4309,7 @@ calculation</strong>. See <a href="../explainable-numbers/">Explainable numbers<
 <tr>
 <td></td>
 <td>Unassigned</td>
-<td>Open cases with no assignee.</td>
+<td>Open cases with no assignee, open Event activity left out as in Open now.</td>
 </tr>
 <tr>
 <td></td>
@@ -4142,8 +4343,8 @@ calculation</strong>. See <a href="../explainable-numbers/">Explainable numbers<
 </tr>
 <tr>
 <td></td>
-<td>Alerts ingested</td>
-<td>Raw alerts counted in the window.</td>
+<td>Records ingested</td>
+<td>Raw records counted in the window, from every feed.</td>
 </tr>
 <tr>
 <td></td>

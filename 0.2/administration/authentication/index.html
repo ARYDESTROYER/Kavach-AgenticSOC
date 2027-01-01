@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -636,6 +637,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -818,6 +825,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1177,6 +1253,8 @@
       
         
       
+        
+      
     
     
     
@@ -1244,6 +1322,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1735,6 +1836,8 @@
       
         
       
+        
+      
     
     
     
@@ -1880,6 +1983,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2619,6 +2745,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2820,6 +2950,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2843,6 +3019,8 @@
   
     
     
+      
+        
       
         
       
@@ -2949,6 +3127,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3667,8 +3868,9 @@ administrator's password reset signs the account out everywhere. An account an
 administrator creates or resets must change its temporary password before anything
 else; until then every other request answers <code>403</code> with code
 <code>password_change_required</code>. The seeded demonstration administrator is not flagged.</p>
-<p>Ten wrong second-factor codes in a row lock second-factor checks for the account for
-5 minutes, doubling for each further run up to an hour. An administrator who turns MFA
+<p>Ten wrong second-factor codes in a row, at sign-in or at a fresh sign-in, lock
+second-factor checks for the account for 5 minutes, doubling for each further run up to
+an hour. An administrator who turns MFA
 off for the account also clears the lock, so the person can enrol again. Turning MFA
 off and enrolling a new authenticator both need a recent sign-in, and an enrolled
 account turns MFA off with a current code before it enrols a new one.</p>
@@ -3711,7 +3913,7 @@ yours to set. After <strong>Keep me signed in</strong>:</p>
   account</strong> on the sign-in page, or <strong>Forget this device</strong> under <strong>Settings → Account →
   Sessions &amp; activity</strong>, removes the remembered username;</li>
 <li>two-factor authentication is still required at every sign-in, and sensitive actions
-  still ask for the password.</li>
+  still ask for the password (and, with two-factor, the code).</li>
 </ul>
 <p>Administrators configure it in the <strong>Remember me</strong> group of the session policy under
 <strong>Settings → Security &amp; access → Single sign-on &amp; policy</strong>: turn it off, choose how long
@@ -3732,6 +3934,28 @@ deviations from NIST SP 800-63B-4.</p>
 <p>TOTP setup returns a secret and recovery codes once. Store recovery codes outside the
 application. Confirmation is required before MFA becomes active. Disabling MFA is a
 sensitive operation and requires the authenticated account flow.</p>
+<p>At sign-in, an account with MFA gets the <strong>Enter your code</strong> step after its password: one
+code field drawn as two groups of boxes (three and three for the default six digits), which
+accepts a typed, pasted or autofilled
+code (<code>autocomplete="one-time-code"</code>; spaces and a dash are dropped) and checks it as soon
+as it is complete. <strong>Use a recovery code instead</strong> takes a single-use recovery code
+(<code>XXXX-XXXX</code>; case, spaces and the dash do not matter), and <strong>Change account</strong> discards the
+pending sign-in and returns to the username step. TOTP codes come from the authenticator
+app, so the step never offers to resend one. The code field draws as many boxes as the
+<code>mfa.digits</code> setting asks for (6 by default, up to 8): the sign-in step reads it from the
+sign-in's second-factor challenge, the fresh sign-in dialog from the signed-in account, and
+the confirmation step of MFA setup, in Settings and in the required setup at sign-in, from
+the enrollment.</p>
+<p>A sensitive action (an export, a reset, the role-based access switch, turning two-factor
+off and the like) asks for a fresh sign-in in the <strong>Confirm your identity</strong> dialog. For an
+account with two-factor sign-in, that dialog asks for the code too, with the same code
+boxes, and the server checks it under the sign-in rules: a current authenticator code,
+which cannot be used twice, or a single-use recovery code (<strong>Use a recovery code
+instead</strong>), which is then spent. A wrong code says "That code is not correct. Try again."
+and counts toward the same lock as sign-in; while the lock holds the dialog says "Too many
+wrong codes. Wait a few minutes, then try again." An account without two-factor sees only
+the password field (<code>POST /api/auth/reauth</code>; see the
+<a href="../../reference/api/">API reference</a>).</p>
 <p>Agentic SOC obfuscates stored TOTP secrets with <code>MFA_OBFUSCATION_KEY</code>, or derives a key from
 the JWT secret when no dedicated key is supplied. For a durable deployment, configure
 a separate stable key and include it in secret backup procedures.</p>

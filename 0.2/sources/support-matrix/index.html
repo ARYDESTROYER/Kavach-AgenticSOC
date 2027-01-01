@@ -54,11 +54,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -636,6 +637,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -818,6 +825,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1177,6 +1253,8 @@
       
         
       
+        
+      
     
     
     
@@ -1244,6 +1322,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1636,6 +1737,8 @@
       
         
       
+        
+      
     
     
     
@@ -1880,6 +1983,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2619,6 +2745,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2820,6 +2950,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2843,6 +3019,8 @@
   
     
     
+      
+        
       
         
       
@@ -2949,6 +3127,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3651,7 +3852,7 @@ certified this release or that its transport durability has passed a live matrix
 </ul>
 <p>All sources should be validated against a non-production tenant and a synthetic
 alert before wider rollout. Packaging and offline contract tests do not constitute
-live-vendor certification for Agentic SOC <code>0.2.0</code>.</p>
+live-vendor certification for Agentic SOC <code>0.2.1</code>.</p>
 <h2 id="pull-sources">Pull sources<a class="headerlink" href="#pull-sources" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3668,28 +3869,33 @@ live-vendor certification for Agentic SOC <code>0.2.0</code>.</p>
 <td>Elasticsearch</td>
 <td>Pull</td>
 <td>Core + full</td>
-<td>PIT + <code>search_after</code> polling, structured search, fetch by ID, browse, draft connection test</td>
+<td>PIT + <code>search_after</code> polling, structured search, fetch by ID, browse, the full Test connection (connection, identity and privileges, indices and fields, data and samples, poll preview)</td>
 <td>Five-minute late overlap and bounded per-tick page/ID ledger</td>
 </tr>
 <tr>
 <td>OpenSearch</td>
 <td>Pull</td>
 <td>Core + full</td>
-<td>Same connector contract with OpenSearch provenance and draft connection test</td>
-<td>Validate exact distribution; no-PIT offset fallback is not exactly-once during concurrent refresh</td>
+<td>Saves with OpenSearch provenance; the bundled driver cannot read it yet</td>
+<td>Reads <strong>Error</strong>: "this backend reads Elasticsearch only". Test connection stops at Identity</td>
 </tr>
 <tr>
 <td>Wazuh indexer</td>
 <td>Pull</td>
 <td>Core + full</td>
-<td>Reads <code>wazuh-alerts-*</code> with Wazuh field defaults and draft connection test</td>
-<td>Connect to the indexer, not the dashboard; same PIT/fallback bounds apply</td>
+<td>Saves with Wazuh field defaults (<code>wazuh-alerts-*</code>); the bundled driver cannot read it yet</td>
+<td>Same as OpenSearch: reads <strong>Error</strong> and its test stops at Identity. Connect to the indexer, not the dashboard</td>
 </tr>
 </tbody>
 </table>
 <p>Pull sources are read-only consumers. Use a credential limited to <code>read</code> and index
 metadata on the exact log patterns; never use an Elastic superuser,
-<code>kibana_system</code>, or an OpenSearch/Wazuh administrator.</p>
+<code>kibana_system</code>, or an OpenSearch/Wazuh administrator. Agentic SOC refuses to save a key
+with more access than that (<code>422 source_key_too_powerful</code>), and Test connection stops
+with "This key has more access than Agentic SOC allows."</p>
+<p>The OpenSearch and Wazuh indexer rows describe the bundled driver: it sends an
+Elasticsearch product check and API key header, which those servers do not answer as
+Elasticsearch does. A read path for them is on the roadmap.</p>
 <h2 id="receivers-available-in-core-and-full-images">Receivers available in core and full images<a class="headerlink" href="#receivers-available-in-core-and-full-images" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3733,6 +3939,11 @@ metadata on the exact log patterns; never use an Elastic superuser,
 </tr>
 </tbody>
 </table>
+<p>Every push receiver has a <strong>Receiver checks</strong> test on its source page: Endpoint,
+Authentication, Signed request, Listener, Consumer and Recent deliveries, as they apply
+to the transport. A queue, broker or object-store test stops at the client library, the
+receiver's state and the deliveries it has seen; it does not send to or read from the
+broker.</p>
 <p>The push path normalises and processes inline. HTTP ingestion returns a retryable
 error, Kafka withholds its offset commit, and S3 notification mode retains the queue
 message when processing fails. There is not yet a durable receipt/inbox between the
@@ -3969,7 +4180,7 @@ mapping-assistant workflow is described in
             Source overview
           </span>
           
-            <span class="tlsoc-page-footer__description">Add, validate, monitor, and safely expand an Agentic SOC 0.2 source.</span>
+            <span class="tlsoc-page-footer__description">Add, test, monitor, and safely expand an Agentic SOC 0.2 source.</span>
           
         </a>
       
@@ -3984,7 +4195,7 @@ mapping-assistant workflow is described in
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
           </span>
           
-            <span class="tlsoc-page-footer__description">Configure read-only Elasticsearch, OpenSearch, and Wazuh sources in Agentic SOC 0.2.</span>
+            <span class="tlsoc-page-footer__description">Configure, test and validate a read-only Elasticsearch source in Agentic SOC 0.2.</span>
           
         </a>
       

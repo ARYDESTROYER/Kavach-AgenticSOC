@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Release gates and explicit operating constraints for Agentic SOC 0.2.0.">
+        <meta name="description" content="Release gates and explicit operating constraints for Agentic SOC 0.2.1.">
       
       
       
@@ -52,11 +52,12 @@
     
     
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Unbounded:wght@700;800;900&amp;display=swap"
+    rel="preload"
+    href="../../stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
   >
   <meta name="color-scheme" content="light dark">
   <script>
@@ -634,6 +635,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -816,6 +823,75 @@
   
   <span class="md-ellipsis">
     Logs and search
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/threat-hunting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Threat hunting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/daily-event-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Daily event review
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyst/hunt-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt use cases
     
   </span>
   
@@ -1175,6 +1251,8 @@
       
         
       
+        
+      
     
     
     
@@ -1242,6 +1320,29 @@
   
   <span class="md-ellipsis">
     Runbooks
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intelligence/hunt-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt library
     
   </span>
   
@@ -1630,6 +1731,8 @@
       
         
       
+        
+      
     
     
     
@@ -1775,6 +1878,29 @@
   
   <span class="md-ellipsis">
     Feeds and field mapping
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sources/event-logs-by-push/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Event logs by push
     
   </span>
   
@@ -2514,6 +2640,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2715,6 +2845,52 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/hunt-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hunt evaluation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/screenshots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Documentation screenshots
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2740,6 +2916,8 @@
   
     
     
+      
+        
       
         
       
@@ -2846,6 +3024,29 @@
   
   <span class="md-ellipsis">
     Agentic SOC 0.2
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Agentic SOC 0.2.1
     
   </span>
   
@@ -3404,6 +3605,813 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#version-021" class="md-nav__link">
+    <span class="md-ellipsis">
+      Version 0.2.1
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Version 0.2.1">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rolling-back-to-020-after-the-runbook-limits-grew" class="md-nav__link">
+    <span class="md-ellipsis">
+      Rolling back to 0.2.0 after the runbook limits grew
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rolling-back-to-020-after-round-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      Rolling back to 0.2.0 after Round 19
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rolling-back-to-020" class="md-nav__link">
+    <span class="md-ellipsis">
+      Rolling back to 0.2.0
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runbook-trials-measure-the-ai-investigation-not-people" class="md-nav__link">
+    <span class="md-ellipsis">
+      Runbook trials measure the AI investigation, not people
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-long-investigation-can-reach-the-token-cap-at-the-guidance-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      A long investigation can reach the token cap at the guidance limit
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-trials-separate-investigation-reads-the-guidance-not-the-versions-own-passages" class="md-nav__link">
+    <span class="md-ellipsis">
+      A trial's separate investigation reads the guidance, not the version's own passages
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demo-trials-costs-are-simulated" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Demo trial's costs are simulated
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-figures-in-a-trials-sampled-cases-have-no-explanation" class="md-nav__link">
+    <span class="md-ellipsis">
+      Some figures in a trial's sampled cases have no explanation
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-audit-log-shows-a-trials-reading-under-row-level-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Audit log shows a trial's reading under row-level scope
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-sampled-case-that-is-gone-counts-as-waiting" class="md-nav__link">
+    <span class="md-ellipsis">
+      A sampled case that is gone counts as waiting
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-custom-role-outage-can-drop-a-trial-notice" class="md-nav__link">
+    <span class="md-ellipsis">
+      A custom-role outage can drop a trial notice
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#very-long-runbook-runs-reach-the-cases-bound" class="md-nav__link">
+    <span class="md-ellipsis">
+      Very long runbook runs reach the case's bound
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-case-link-keeps-the-tab-it-was-opened-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      A case link keeps the tab it was opened on
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-build-story-says-escalated-by-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      The build story says "Escalated by policy"
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#large-runbook-documents-are-indexed-as-text-on-elasticsearch" class="md-nav__link">
+    <span class="md-ellipsis">
+      Large runbook documents are indexed as text on Elasticsearch
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#entity-searches-are-not-tested-against-a-real-elasticsearch-cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      Entity searches are not tested against a real Elasticsearch cluster
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#an-entity-answer-lists-the-newest-events-while-its-counts-cover-them-all" class="md-nav__link">
+    <span class="md-ellipsis">
+      An entity answer lists the newest events, while its counts cover them all
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sources-other-than-elasticsearch-opensearch-and-wazuh-match-an-entity-in-their-newest-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sources other than Elasticsearch, OpenSearch and Wazuh match an entity in their newest events
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#field-capabilities-are-cached-in-each-backend-process-for-ten-minutes" class="md-nav__link">
+    <span class="md-ellipsis">
+      Field capabilities are cached in each backend process for ten minutes
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-chat-question-stops-reading-logs-at-its-read-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      A chat question stops reading logs at its read limit
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demo-elasticsearch-source-does-not-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Demo Elasticsearch source does not change
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demo-elasticsearch-sources-test-ends-with-warnings" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Demo Elasticsearch source's test ends with warnings
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demo-trials-records-sit-on-the-days-their-cases-were-created" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Demo trial's records sit on the days their cases were created
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-summary-reads-the-first-50-events-of-a-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Summary reads the first 50 events of a case
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#related-case-lists-are-not-limited-by-row-level-data-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      Related case lists are not limited by row-level data scope
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#demo-cases-investigated-live-cite-events-resolved-in-021" class="md-nav__link">
+    <span class="md-ellipsis">
+      Demo cases investigated live cite events (resolved in 0.2.1)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-command-palette-can-open-a-previous-searchs-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      The command palette can open a previous search's case
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#under-forced-colours-every-menu-row-draws-an-outline" class="md-nav__link">
+    <span class="md-ellipsis">
+      Under forced colours every menu row draws an outline
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#undetermined-and-needs-human-look-alike-in-the-dark-theme" class="md-nav__link">
+    <span class="md-ellipsis">
+      Undetermined and Needs human look alike in the dark theme
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#event-activity-never-expires-on-its-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      Event activity never expires on its own
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#event-routing-signals-start-empty-and-learn" class="md-nav__link">
+    <span class="md-ellipsis">
+      Event routing signals start empty and learn
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-events-share-can-be-overshot-by-the-runs-in-progress" class="md-nav__link">
+    <span class="md-ellipsis">
+      The events share can be overshot by the runs in progress
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#an-event-activity-case-keeps-its-newest-1000-event-references" class="md-nav__link">
+    <span class="md-ellipsis">
+      An Event activity case keeps its newest 1,000 event references
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-rebuild-whose-second-read-fails-saves-the-copy-its-run-began-with" class="md-nav__link">
+    <span class="md-ellipsis">
+      A rebuild whose second read fails saves the copy its run began with
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-retried-tick-can-open-a-second-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      A retried tick can open a second case
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#why-is-this-waiting-cannot-walk-a-push-sources-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      Why is this waiting? cannot walk a push source's events
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#event-activity-filters-are-pushed-down-on-the-bundled-stores" class="md-nav__link">
+    <span class="md-ellipsis">
+      Event activity filters are pushed down on the bundled stores
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#candidates-from-before-the-upgrade-stay-in-active" class="md-nav__link">
+    <span class="md-ellipsis">
+      Candidates from before the upgrade stay in Active
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-event-activity-scope-is-held-in-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Event activity scope is held in memory
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-open-case-lists-and-figures-still-count-open-event-activity" class="md-nav__link">
+    <span class="md-ellipsis">
+      Some open case lists and figures still count open Event activity
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-rule-sheet-says-records-when-it-cannot-tell-alerts-from-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      The rule sheet says records when it cannot tell alerts from events
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-module-is-decided-for-the-whole-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      A module is decided for the whole source
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-noise-counters-keep-a-larger-routing-block" class="md-nav__link">
+    <span class="md-ellipsis">
+      The noise counters keep a larger routing block
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-connection-does-not-run-every-planned-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      Test connection does not run every planned check
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#opensearch-and-the-wazuh-indexer-cannot-be-read-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      OpenSearch and the Wazuh indexer cannot be read yet
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-connection-is-not-proven-against-a-real-cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      Test connection is not proven against a real cluster
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#per-source-keys-are-still-lost-at-a-restart" class="md-nav__link">
+    <span class="md-ellipsis">
+      Per-source keys are still lost at a restart
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#only-link-local-addresses-are-refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      Only link-local addresses are refused
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#per-source-keys-from-the-environment-are-bound-to-a-source-id" class="md-nav__link">
+    <span class="md-ellipsis">
+      Per-source keys from the environment are bound to a source id
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-connector-secrets-sent-in-a-config-stay-in-the-stored-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      Other connector secrets sent in a config stay in the stored document
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#source-addresses-in-their-usual-written-form" class="md-nav__link">
+    <span class="md-ellipsis">
+      Source addresses in their usual written form
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-source-page-shows-what-this-visits-checks-saw" class="md-nav__link">
+    <span class="md-ellipsis">
+      The source page shows what this visit's checks saw
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-sources-page-keeps-no-state-between-visits" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Sources page keeps no state between visits
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#logs-pages-are-a-moving-view" class="md-nav__link">
+    <span class="md-ellipsis">
+      Logs pages are a moving view
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#push-sources-are-searched-over-the-events-they-hold-in-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      Push sources are searched over the events they hold in memory
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-rows-role-comes-from-its-feeds-index-pattern" class="md-nav__link">
+    <span class="md-ellipsis">
+      A row's role comes from its feed's index pattern
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-event-rows-still-show-a-module-as-their-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      Some event rows still show a module as their rule
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#logs-on-a-keyboard-and-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      Logs on a keyboard and a phone
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#chat-and-the-investigator-use-the-query-language-only-in-part" class="md-nav__link">
+    <span class="md-ellipsis">
+      Chat and the investigator use the query language only in part
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trials-stop-measuring-at-publish" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trials stop measuring at publish
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trial-telemetry-has-no-per-arm-reasoning-and-a-coarse-step-reading" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trial telemetry has no per-arm reasoning and a coarse step reading
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trial-answers-stay-hidden-while-cases-are-open" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trial answers stay hidden while cases are open
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#moving-a-version-back-to-trial-can-leave-no-version-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      Moving a version back to trial can leave no version live
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#at-most-25-ended-trials-are-listed" class="md-nav__link">
+    <span class="md-ellipsis">
+      At most 25 ended trials are listed
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runbook-performance-is-a-first-reading" class="md-nav__link">
+    <span class="md-ellipsis">
+      Runbook Performance is a first reading
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runbook-views-open-on-their-default-in-a-new-tab" class="md-nav__link">
+    <span class="md-ellipsis">
+      Runbook views open on their default in a new tab
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#calendar-ranges-only-where-the-endpoint-takes-them" class="md-nav__link">
+    <span class="md-ellipsis">
+      Calendar ranges only where the endpoint takes them
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-console-budgets-read-over-on-an-idle-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      Some Console budgets read over on an idle machine
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#small-interface-limits-from-the-sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      Small interface limits from the sweep
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-all-log-sources-is-opt-in-and-its-time-default-is-an-estimate" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reading all log sources is opt-in, and its time default is an estimate
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-investigator-log-access-comparison-has-bounds" class="md-nav__link">
+    <span class="md-ellipsis">
+      The investigator log access comparison has bounds
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-per-source-read-limit-is-counted-in-each-backend-process" class="md-nav__link">
+    <span class="md-ellipsis">
+      The per-source read limit is counted in each backend process
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-ai-investigation-tab-reads-is-bounded" class="md-nav__link">
+    <span class="md-ellipsis">
+      What the AI investigation tab reads is bounded
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#chat-and-the-logs-page-name-records-differently-in-places" class="md-nav__link">
+    <span class="md-ellipsis">
+      Chat and the Logs page name records differently in places
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-the-demo-show-alerts-from-a-named-source-lists-cases" class="md-nav__link">
+    <span class="md-ellipsis">
+      In the Demo, "Show alerts from" a named source lists cases
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-the-demo-a-hunt-promptbooks-later-steps-run-the-hunt-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      In the Demo, a hunt promptbook's later steps run the hunt again
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-daily-event-review-samples-and-reads-only-declared-event-logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      The daily event review samples, and reads only declared event logs
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-reviews-window-and-its-first-day" class="md-nav__link">
+    <span class="md-ellipsis">
+      The review's window and its first day
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-reviews-sampling-is-proven-on-the-in-memory-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      The review's sampling is proven on the in-memory client
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lead-triage-is-narrow" class="md-nav__link">
+    <span class="md-ellipsis">
+      Lead triage is narrow
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#working-with-leads-and-the-schedule" class="md-nav__link">
+    <span class="md-ellipsis">
+      Working with leads and the schedule
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-zone-change-warning-reads-the-audit-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      The zone change warning reads the audit log
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-plan-preview-in-demo-mode-previews-the-deployments-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      The plan preview in Demo Mode previews the deployment's plan
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demos-daily-event-review-is-a-fixed-week" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Demo's daily event review is a fixed week
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-chat-page-has-a-few-bounds" class="md-nav__link">
+    <span class="md-ellipsis">
+      The chat page has a few bounds
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#health-figures-belong-to-one-backend-process" class="md-nav__link">
+    <span class="md-ellipsis">
+      Health figures belong to one backend process
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-health-readings-are-approximate" class="md-nav__link">
+    <span class="md-ellipsis">
+      Some Health readings are approximate
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#three-help-center-diagrams-load-their-renderer-from-a-public-script-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      Three Help Center diagrams load their renderer from a public script host
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#version-02-constraints" class="md-nav__link">
     <span class="md-ellipsis">
       Version 0.2 constraints
@@ -3612,9 +4620,27 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#single-sign-on-behind-a-tls-ingress" class="md-nav__link">
+    <span class="md-ellipsis">
+      Single sign-on behind a TLS ingress
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#two-factor-setup-screens-differ" class="md-nav__link">
     <span class="md-ellipsis">
       Two-factor setup screens differ
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-sign-in-code-step-draws-six-boxes-resolved-in-021" class="md-nav__link">
+    <span class="md-ellipsis">
+      The sign-in code step draws six boxes (resolved in 0.2.1)
     </span>
   </a>
   
@@ -4077,6 +5103,813 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#version-021" class="md-nav__link">
+    <span class="md-ellipsis">
+      Version 0.2.1
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Version 0.2.1">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rolling-back-to-020-after-the-runbook-limits-grew" class="md-nav__link">
+    <span class="md-ellipsis">
+      Rolling back to 0.2.0 after the runbook limits grew
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rolling-back-to-020-after-round-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      Rolling back to 0.2.0 after Round 19
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rolling-back-to-020" class="md-nav__link">
+    <span class="md-ellipsis">
+      Rolling back to 0.2.0
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runbook-trials-measure-the-ai-investigation-not-people" class="md-nav__link">
+    <span class="md-ellipsis">
+      Runbook trials measure the AI investigation, not people
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-long-investigation-can-reach-the-token-cap-at-the-guidance-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      A long investigation can reach the token cap at the guidance limit
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-trials-separate-investigation-reads-the-guidance-not-the-versions-own-passages" class="md-nav__link">
+    <span class="md-ellipsis">
+      A trial's separate investigation reads the guidance, not the version's own passages
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demo-trials-costs-are-simulated" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Demo trial's costs are simulated
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-figures-in-a-trials-sampled-cases-have-no-explanation" class="md-nav__link">
+    <span class="md-ellipsis">
+      Some figures in a trial's sampled cases have no explanation
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-audit-log-shows-a-trials-reading-under-row-level-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Audit log shows a trial's reading under row-level scope
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-sampled-case-that-is-gone-counts-as-waiting" class="md-nav__link">
+    <span class="md-ellipsis">
+      A sampled case that is gone counts as waiting
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-custom-role-outage-can-drop-a-trial-notice" class="md-nav__link">
+    <span class="md-ellipsis">
+      A custom-role outage can drop a trial notice
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#very-long-runbook-runs-reach-the-cases-bound" class="md-nav__link">
+    <span class="md-ellipsis">
+      Very long runbook runs reach the case's bound
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-case-link-keeps-the-tab-it-was-opened-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      A case link keeps the tab it was opened on
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-build-story-says-escalated-by-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      The build story says "Escalated by policy"
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#large-runbook-documents-are-indexed-as-text-on-elasticsearch" class="md-nav__link">
+    <span class="md-ellipsis">
+      Large runbook documents are indexed as text on Elasticsearch
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#entity-searches-are-not-tested-against-a-real-elasticsearch-cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      Entity searches are not tested against a real Elasticsearch cluster
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#an-entity-answer-lists-the-newest-events-while-its-counts-cover-them-all" class="md-nav__link">
+    <span class="md-ellipsis">
+      An entity answer lists the newest events, while its counts cover them all
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sources-other-than-elasticsearch-opensearch-and-wazuh-match-an-entity-in-their-newest-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sources other than Elasticsearch, OpenSearch and Wazuh match an entity in their newest events
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#field-capabilities-are-cached-in-each-backend-process-for-ten-minutes" class="md-nav__link">
+    <span class="md-ellipsis">
+      Field capabilities are cached in each backend process for ten minutes
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-chat-question-stops-reading-logs-at-its-read-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      A chat question stops reading logs at its read limit
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demo-elasticsearch-source-does-not-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Demo Elasticsearch source does not change
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demo-elasticsearch-sources-test-ends-with-warnings" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Demo Elasticsearch source's test ends with warnings
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demo-trials-records-sit-on-the-days-their-cases-were-created" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Demo trial's records sit on the days their cases were created
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-summary-reads-the-first-50-events-of-a-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Summary reads the first 50 events of a case
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#related-case-lists-are-not-limited-by-row-level-data-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      Related case lists are not limited by row-level data scope
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#demo-cases-investigated-live-cite-events-resolved-in-021" class="md-nav__link">
+    <span class="md-ellipsis">
+      Demo cases investigated live cite events (resolved in 0.2.1)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-command-palette-can-open-a-previous-searchs-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      The command palette can open a previous search's case
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#under-forced-colours-every-menu-row-draws-an-outline" class="md-nav__link">
+    <span class="md-ellipsis">
+      Under forced colours every menu row draws an outline
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#undetermined-and-needs-human-look-alike-in-the-dark-theme" class="md-nav__link">
+    <span class="md-ellipsis">
+      Undetermined and Needs human look alike in the dark theme
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#event-activity-never-expires-on-its-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      Event activity never expires on its own
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#event-routing-signals-start-empty-and-learn" class="md-nav__link">
+    <span class="md-ellipsis">
+      Event routing signals start empty and learn
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-events-share-can-be-overshot-by-the-runs-in-progress" class="md-nav__link">
+    <span class="md-ellipsis">
+      The events share can be overshot by the runs in progress
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#an-event-activity-case-keeps-its-newest-1000-event-references" class="md-nav__link">
+    <span class="md-ellipsis">
+      An Event activity case keeps its newest 1,000 event references
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-rebuild-whose-second-read-fails-saves-the-copy-its-run-began-with" class="md-nav__link">
+    <span class="md-ellipsis">
+      A rebuild whose second read fails saves the copy its run began with
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-retried-tick-can-open-a-second-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      A retried tick can open a second case
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#why-is-this-waiting-cannot-walk-a-push-sources-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      Why is this waiting? cannot walk a push source's events
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#event-activity-filters-are-pushed-down-on-the-bundled-stores" class="md-nav__link">
+    <span class="md-ellipsis">
+      Event activity filters are pushed down on the bundled stores
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#candidates-from-before-the-upgrade-stay-in-active" class="md-nav__link">
+    <span class="md-ellipsis">
+      Candidates from before the upgrade stay in Active
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-event-activity-scope-is-held-in-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Event activity scope is held in memory
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-open-case-lists-and-figures-still-count-open-event-activity" class="md-nav__link">
+    <span class="md-ellipsis">
+      Some open case lists and figures still count open Event activity
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-rule-sheet-says-records-when-it-cannot-tell-alerts-from-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      The rule sheet says records when it cannot tell alerts from events
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-module-is-decided-for-the-whole-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      A module is decided for the whole source
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-noise-counters-keep-a-larger-routing-block" class="md-nav__link">
+    <span class="md-ellipsis">
+      The noise counters keep a larger routing block
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-connection-does-not-run-every-planned-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      Test connection does not run every planned check
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#opensearch-and-the-wazuh-indexer-cannot-be-read-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      OpenSearch and the Wazuh indexer cannot be read yet
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-connection-is-not-proven-against-a-real-cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      Test connection is not proven against a real cluster
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#per-source-keys-are-still-lost-at-a-restart" class="md-nav__link">
+    <span class="md-ellipsis">
+      Per-source keys are still lost at a restart
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#only-link-local-addresses-are-refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      Only link-local addresses are refused
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#per-source-keys-from-the-environment-are-bound-to-a-source-id" class="md-nav__link">
+    <span class="md-ellipsis">
+      Per-source keys from the environment are bound to a source id
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-connector-secrets-sent-in-a-config-stay-in-the-stored-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      Other connector secrets sent in a config stay in the stored document
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#source-addresses-in-their-usual-written-form" class="md-nav__link">
+    <span class="md-ellipsis">
+      Source addresses in their usual written form
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-source-page-shows-what-this-visits-checks-saw" class="md-nav__link">
+    <span class="md-ellipsis">
+      The source page shows what this visit's checks saw
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-sources-page-keeps-no-state-between-visits" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Sources page keeps no state between visits
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#logs-pages-are-a-moving-view" class="md-nav__link">
+    <span class="md-ellipsis">
+      Logs pages are a moving view
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#push-sources-are-searched-over-the-events-they-hold-in-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      Push sources are searched over the events they hold in memory
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-rows-role-comes-from-its-feeds-index-pattern" class="md-nav__link">
+    <span class="md-ellipsis">
+      A row's role comes from its feed's index pattern
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-event-rows-still-show-a-module-as-their-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      Some event rows still show a module as their rule
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#logs-on-a-keyboard-and-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      Logs on a keyboard and a phone
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#chat-and-the-investigator-use-the-query-language-only-in-part" class="md-nav__link">
+    <span class="md-ellipsis">
+      Chat and the investigator use the query language only in part
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trials-stop-measuring-at-publish" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trials stop measuring at publish
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trial-telemetry-has-no-per-arm-reasoning-and-a-coarse-step-reading" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trial telemetry has no per-arm reasoning and a coarse step reading
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trial-answers-stay-hidden-while-cases-are-open" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trial answers stay hidden while cases are open
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#moving-a-version-back-to-trial-can-leave-no-version-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      Moving a version back to trial can leave no version live
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#at-most-25-ended-trials-are-listed" class="md-nav__link">
+    <span class="md-ellipsis">
+      At most 25 ended trials are listed
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runbook-performance-is-a-first-reading" class="md-nav__link">
+    <span class="md-ellipsis">
+      Runbook Performance is a first reading
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runbook-views-open-on-their-default-in-a-new-tab" class="md-nav__link">
+    <span class="md-ellipsis">
+      Runbook views open on their default in a new tab
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#calendar-ranges-only-where-the-endpoint-takes-them" class="md-nav__link">
+    <span class="md-ellipsis">
+      Calendar ranges only where the endpoint takes them
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-console-budgets-read-over-on-an-idle-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      Some Console budgets read over on an idle machine
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#small-interface-limits-from-the-sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      Small interface limits from the sweep
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-all-log-sources-is-opt-in-and-its-time-default-is-an-estimate" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reading all log sources is opt-in, and its time default is an estimate
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-investigator-log-access-comparison-has-bounds" class="md-nav__link">
+    <span class="md-ellipsis">
+      The investigator log access comparison has bounds
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-per-source-read-limit-is-counted-in-each-backend-process" class="md-nav__link">
+    <span class="md-ellipsis">
+      The per-source read limit is counted in each backend process
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-ai-investigation-tab-reads-is-bounded" class="md-nav__link">
+    <span class="md-ellipsis">
+      What the AI investigation tab reads is bounded
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#chat-and-the-logs-page-name-records-differently-in-places" class="md-nav__link">
+    <span class="md-ellipsis">
+      Chat and the Logs page name records differently in places
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-the-demo-show-alerts-from-a-named-source-lists-cases" class="md-nav__link">
+    <span class="md-ellipsis">
+      In the Demo, "Show alerts from" a named source lists cases
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-the-demo-a-hunt-promptbooks-later-steps-run-the-hunt-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      In the Demo, a hunt promptbook's later steps run the hunt again
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-daily-event-review-samples-and-reads-only-declared-event-logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      The daily event review samples, and reads only declared event logs
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-reviews-window-and-its-first-day" class="md-nav__link">
+    <span class="md-ellipsis">
+      The review's window and its first day
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-reviews-sampling-is-proven-on-the-in-memory-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      The review's sampling is proven on the in-memory client
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lead-triage-is-narrow" class="md-nav__link">
+    <span class="md-ellipsis">
+      Lead triage is narrow
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#working-with-leads-and-the-schedule" class="md-nav__link">
+    <span class="md-ellipsis">
+      Working with leads and the schedule
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-zone-change-warning-reads-the-audit-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      The zone change warning reads the audit log
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-plan-preview-in-demo-mode-previews-the-deployments-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      The plan preview in Demo Mode previews the deployment's plan
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demos-daily-event-review-is-a-fixed-week" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Demo's daily event review is a fixed week
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-chat-page-has-a-few-bounds" class="md-nav__link">
+    <span class="md-ellipsis">
+      The chat page has a few bounds
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#health-figures-belong-to-one-backend-process" class="md-nav__link">
+    <span class="md-ellipsis">
+      Health figures belong to one backend process
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-health-readings-are-approximate" class="md-nav__link">
+    <span class="md-ellipsis">
+      Some Health readings are approximate
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#three-help-center-diagrams-load-their-renderer-from-a-public-script-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      Three Help Center diagrams load their renderer from a public script host
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#version-02-constraints" class="md-nav__link">
     <span class="md-ellipsis">
       Version 0.2 constraints
@@ -4285,9 +6118,27 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#single-sign-on-behind-a-tls-ingress" class="md-nav__link">
+    <span class="md-ellipsis">
+      Single sign-on behind a TLS ingress
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#two-factor-setup-screens-differ" class="md-nav__link">
     <span class="md-ellipsis">
       Two-factor setup screens differ
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-sign-in-code-step-draws-six-boxes-resolved-in-021" class="md-nav__link">
+    <span class="md-ellipsis">
+      The sign-in code step draws six boxes (resolved in 0.2.1)
     </span>
   </a>
   
@@ -4658,6 +6509,813 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#version-021" class="md-nav__link">
+    <span class="md-ellipsis">
+      Version 0.2.1
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Version 0.2.1">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rolling-back-to-020-after-the-runbook-limits-grew" class="md-nav__link">
+    <span class="md-ellipsis">
+      Rolling back to 0.2.0 after the runbook limits grew
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rolling-back-to-020-after-round-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      Rolling back to 0.2.0 after Round 19
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rolling-back-to-020" class="md-nav__link">
+    <span class="md-ellipsis">
+      Rolling back to 0.2.0
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runbook-trials-measure-the-ai-investigation-not-people" class="md-nav__link">
+    <span class="md-ellipsis">
+      Runbook trials measure the AI investigation, not people
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-long-investigation-can-reach-the-token-cap-at-the-guidance-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      A long investigation can reach the token cap at the guidance limit
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-trials-separate-investigation-reads-the-guidance-not-the-versions-own-passages" class="md-nav__link">
+    <span class="md-ellipsis">
+      A trial's separate investigation reads the guidance, not the version's own passages
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demo-trials-costs-are-simulated" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Demo trial's costs are simulated
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-figures-in-a-trials-sampled-cases-have-no-explanation" class="md-nav__link">
+    <span class="md-ellipsis">
+      Some figures in a trial's sampled cases have no explanation
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-audit-log-shows-a-trials-reading-under-row-level-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Audit log shows a trial's reading under row-level scope
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-sampled-case-that-is-gone-counts-as-waiting" class="md-nav__link">
+    <span class="md-ellipsis">
+      A sampled case that is gone counts as waiting
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-custom-role-outage-can-drop-a-trial-notice" class="md-nav__link">
+    <span class="md-ellipsis">
+      A custom-role outage can drop a trial notice
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#very-long-runbook-runs-reach-the-cases-bound" class="md-nav__link">
+    <span class="md-ellipsis">
+      Very long runbook runs reach the case's bound
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-case-link-keeps-the-tab-it-was-opened-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      A case link keeps the tab it was opened on
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-build-story-says-escalated-by-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      The build story says "Escalated by policy"
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#large-runbook-documents-are-indexed-as-text-on-elasticsearch" class="md-nav__link">
+    <span class="md-ellipsis">
+      Large runbook documents are indexed as text on Elasticsearch
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#entity-searches-are-not-tested-against-a-real-elasticsearch-cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      Entity searches are not tested against a real Elasticsearch cluster
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#an-entity-answer-lists-the-newest-events-while-its-counts-cover-them-all" class="md-nav__link">
+    <span class="md-ellipsis">
+      An entity answer lists the newest events, while its counts cover them all
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sources-other-than-elasticsearch-opensearch-and-wazuh-match-an-entity-in-their-newest-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sources other than Elasticsearch, OpenSearch and Wazuh match an entity in their newest events
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#field-capabilities-are-cached-in-each-backend-process-for-ten-minutes" class="md-nav__link">
+    <span class="md-ellipsis">
+      Field capabilities are cached in each backend process for ten minutes
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-chat-question-stops-reading-logs-at-its-read-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      A chat question stops reading logs at its read limit
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demo-elasticsearch-source-does-not-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Demo Elasticsearch source does not change
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demo-elasticsearch-sources-test-ends-with-warnings" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Demo Elasticsearch source's test ends with warnings
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demo-trials-records-sit-on-the-days-their-cases-were-created" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Demo trial's records sit on the days their cases were created
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-summary-reads-the-first-50-events-of-a-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Summary reads the first 50 events of a case
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#related-case-lists-are-not-limited-by-row-level-data-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      Related case lists are not limited by row-level data scope
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#demo-cases-investigated-live-cite-events-resolved-in-021" class="md-nav__link">
+    <span class="md-ellipsis">
+      Demo cases investigated live cite events (resolved in 0.2.1)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-command-palette-can-open-a-previous-searchs-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      The command palette can open a previous search's case
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#under-forced-colours-every-menu-row-draws-an-outline" class="md-nav__link">
+    <span class="md-ellipsis">
+      Under forced colours every menu row draws an outline
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#undetermined-and-needs-human-look-alike-in-the-dark-theme" class="md-nav__link">
+    <span class="md-ellipsis">
+      Undetermined and Needs human look alike in the dark theme
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#event-activity-never-expires-on-its-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      Event activity never expires on its own
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#event-routing-signals-start-empty-and-learn" class="md-nav__link">
+    <span class="md-ellipsis">
+      Event routing signals start empty and learn
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-events-share-can-be-overshot-by-the-runs-in-progress" class="md-nav__link">
+    <span class="md-ellipsis">
+      The events share can be overshot by the runs in progress
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#an-event-activity-case-keeps-its-newest-1000-event-references" class="md-nav__link">
+    <span class="md-ellipsis">
+      An Event activity case keeps its newest 1,000 event references
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-rebuild-whose-second-read-fails-saves-the-copy-its-run-began-with" class="md-nav__link">
+    <span class="md-ellipsis">
+      A rebuild whose second read fails saves the copy its run began with
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-retried-tick-can-open-a-second-case" class="md-nav__link">
+    <span class="md-ellipsis">
+      A retried tick can open a second case
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#why-is-this-waiting-cannot-walk-a-push-sources-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      Why is this waiting? cannot walk a push source's events
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#event-activity-filters-are-pushed-down-on-the-bundled-stores" class="md-nav__link">
+    <span class="md-ellipsis">
+      Event activity filters are pushed down on the bundled stores
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#candidates-from-before-the-upgrade-stay-in-active" class="md-nav__link">
+    <span class="md-ellipsis">
+      Candidates from before the upgrade stay in Active
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-event-activity-scope-is-held-in-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Event activity scope is held in memory
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-open-case-lists-and-figures-still-count-open-event-activity" class="md-nav__link">
+    <span class="md-ellipsis">
+      Some open case lists and figures still count open Event activity
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-rule-sheet-says-records-when-it-cannot-tell-alerts-from-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      The rule sheet says records when it cannot tell alerts from events
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-module-is-decided-for-the-whole-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      A module is decided for the whole source
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-noise-counters-keep-a-larger-routing-block" class="md-nav__link">
+    <span class="md-ellipsis">
+      The noise counters keep a larger routing block
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-connection-does-not-run-every-planned-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      Test connection does not run every planned check
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#opensearch-and-the-wazuh-indexer-cannot-be-read-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      OpenSearch and the Wazuh indexer cannot be read yet
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-connection-is-not-proven-against-a-real-cluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      Test connection is not proven against a real cluster
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#per-source-keys-are-still-lost-at-a-restart" class="md-nav__link">
+    <span class="md-ellipsis">
+      Per-source keys are still lost at a restart
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#only-link-local-addresses-are-refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      Only link-local addresses are refused
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#per-source-keys-from-the-environment-are-bound-to-a-source-id" class="md-nav__link">
+    <span class="md-ellipsis">
+      Per-source keys from the environment are bound to a source id
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-connector-secrets-sent-in-a-config-stay-in-the-stored-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      Other connector secrets sent in a config stay in the stored document
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#source-addresses-in-their-usual-written-form" class="md-nav__link">
+    <span class="md-ellipsis">
+      Source addresses in their usual written form
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-source-page-shows-what-this-visits-checks-saw" class="md-nav__link">
+    <span class="md-ellipsis">
+      The source page shows what this visit's checks saw
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-sources-page-keeps-no-state-between-visits" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Sources page keeps no state between visits
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#logs-pages-are-a-moving-view" class="md-nav__link">
+    <span class="md-ellipsis">
+      Logs pages are a moving view
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#push-sources-are-searched-over-the-events-they-hold-in-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      Push sources are searched over the events they hold in memory
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-rows-role-comes-from-its-feeds-index-pattern" class="md-nav__link">
+    <span class="md-ellipsis">
+      A row's role comes from its feed's index pattern
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-event-rows-still-show-a-module-as-their-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      Some event rows still show a module as their rule
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#logs-on-a-keyboard-and-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      Logs on a keyboard and a phone
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#chat-and-the-investigator-use-the-query-language-only-in-part" class="md-nav__link">
+    <span class="md-ellipsis">
+      Chat and the investigator use the query language only in part
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trials-stop-measuring-at-publish" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trials stop measuring at publish
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trial-telemetry-has-no-per-arm-reasoning-and-a-coarse-step-reading" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trial telemetry has no per-arm reasoning and a coarse step reading
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trial-answers-stay-hidden-while-cases-are-open" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trial answers stay hidden while cases are open
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#moving-a-version-back-to-trial-can-leave-no-version-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      Moving a version back to trial can leave no version live
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#at-most-25-ended-trials-are-listed" class="md-nav__link">
+    <span class="md-ellipsis">
+      At most 25 ended trials are listed
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runbook-performance-is-a-first-reading" class="md-nav__link">
+    <span class="md-ellipsis">
+      Runbook Performance is a first reading
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runbook-views-open-on-their-default-in-a-new-tab" class="md-nav__link">
+    <span class="md-ellipsis">
+      Runbook views open on their default in a new tab
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#calendar-ranges-only-where-the-endpoint-takes-them" class="md-nav__link">
+    <span class="md-ellipsis">
+      Calendar ranges only where the endpoint takes them
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-console-budgets-read-over-on-an-idle-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      Some Console budgets read over on an idle machine
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#small-interface-limits-from-the-sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      Small interface limits from the sweep
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-all-log-sources-is-opt-in-and-its-time-default-is-an-estimate" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reading all log sources is opt-in, and its time default is an estimate
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-investigator-log-access-comparison-has-bounds" class="md-nav__link">
+    <span class="md-ellipsis">
+      The investigator log access comparison has bounds
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-per-source-read-limit-is-counted-in-each-backend-process" class="md-nav__link">
+    <span class="md-ellipsis">
+      The per-source read limit is counted in each backend process
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-ai-investigation-tab-reads-is-bounded" class="md-nav__link">
+    <span class="md-ellipsis">
+      What the AI investigation tab reads is bounded
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#chat-and-the-logs-page-name-records-differently-in-places" class="md-nav__link">
+    <span class="md-ellipsis">
+      Chat and the Logs page name records differently in places
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-the-demo-show-alerts-from-a-named-source-lists-cases" class="md-nav__link">
+    <span class="md-ellipsis">
+      In the Demo, "Show alerts from" a named source lists cases
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-the-demo-a-hunt-promptbooks-later-steps-run-the-hunt-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      In the Demo, a hunt promptbook's later steps run the hunt again
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-daily-event-review-samples-and-reads-only-declared-event-logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      The daily event review samples, and reads only declared event logs
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-reviews-window-and-its-first-day" class="md-nav__link">
+    <span class="md-ellipsis">
+      The review's window and its first day
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-reviews-sampling-is-proven-on-the-in-memory-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      The review's sampling is proven on the in-memory client
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lead-triage-is-narrow" class="md-nav__link">
+    <span class="md-ellipsis">
+      Lead triage is narrow
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#working-with-leads-and-the-schedule" class="md-nav__link">
+    <span class="md-ellipsis">
+      Working with leads and the schedule
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-zone-change-warning-reads-the-audit-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      The zone change warning reads the audit log
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-plan-preview-in-demo-mode-previews-the-deployments-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      The plan preview in Demo Mode previews the deployment's plan
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-demos-daily-event-review-is-a-fixed-week" class="md-nav__link">
+    <span class="md-ellipsis">
+      The Demo's daily event review is a fixed week
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-chat-page-has-a-few-bounds" class="md-nav__link">
+    <span class="md-ellipsis">
+      The chat page has a few bounds
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#health-figures-belong-to-one-backend-process" class="md-nav__link">
+    <span class="md-ellipsis">
+      Health figures belong to one backend process
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#some-health-readings-are-approximate" class="md-nav__link">
+    <span class="md-ellipsis">
+      Some Health readings are approximate
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#three-help-center-diagrams-load-their-renderer-from-a-public-script-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      Three Help Center diagrams load their renderer from a public script host
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#version-02-constraints" class="md-nav__link">
     <span class="md-ellipsis">
       Version 0.2 constraints
@@ -4866,9 +7524,27 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#single-sign-on-behind-a-tls-ingress" class="md-nav__link">
+    <span class="md-ellipsis">
+      Single sign-on behind a TLS ingress
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#two-factor-setup-screens-differ" class="md-nav__link">
     <span class="md-ellipsis">
       Two-factor setup screens differ
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-sign-in-code-step-draws-six-boxes-resolved-in-021" class="md-nav__link">
+    <span class="md-ellipsis">
+      The sign-in code step draws six boxes (resolved in 0.2.1)
     </span>
   </a>
   
@@ -5091,7 +7767,7 @@
 
 
 <h1 id="known-limitations">Known limitations<a class="headerlink" href="#known-limitations" title="Permanent link">&para;</a></h1>
-<p>This list is part of the product contract for Agentic SOC <code>0.2.0</code> in Testing and,
+<p>This list is part of the product contract for Agentic SOC <code>0.2.1</code> in Testing and,
 if the exact verified commit is published, its Stable artifacts. It distinguishes
 release gates from documented beta constraints so a green unit-test suite is never
 mistaken for release or production evidence.</p>
@@ -5099,9 +7775,9 @@ mistaken for release or production evidence.</p>
 <h3 id="repository-protections-require-administrator-verification">Repository protections require administrator verification<a class="headerlink" href="#repository-protections-require-administrator-verification" title="Permanent link">&para;</a></h3>
 <p>The canonical <code>Testing</code> and <code>main</code> branches exist, but the default branch, branch
 protection, required checks, Pages source, and environment rules are GitHub repository
-settings; the application source cannot enforce or attest to them. <code>main</code> must be the
-default branch; on 2026-11-27 it was still <code>Testing</code>, so a plain clone lands on the
-integration branch until the maintainer sets it back before the 0.2.0 tag.</p>
+settings; the application source cannot enforce or attest to them. On 2026-11-27 the
+default branch was still <code>Testing</code>; on 2026-12-02 it was <code>main</code> (maintainer action M1),
+so a plain clone lands on Stable source.</p>
 <p><strong>Required control:</strong> require the fail-closed <code>CI passed</code> aggregate and reviewed
 promotion into <code>main</code>, set Pages source to <strong>GitHub Actions</strong>, and protect the
 <code>github-pages</code> environment as appropriate. Verify those settings before treating a
@@ -5132,8 +7808,9 @@ a fork is kept.</p>
 <h3 id="signed-update-acceptance-is-external-to-local-unit-tests">Signed update acceptance is external to local unit tests<a class="headerlink" href="#signed-update-acceptance-is-external-to-local-unit-tests" title="Permanent link">&para;</a></h3>
 <p>The updater protocol, release plan, signature verification, rollback state machine,
 and reference Compose contracts have offline coverage. That does not prove the exact
-published <code>v0.2.0</code> images and signed assets work through a real PostgreSQL Compose
-upgrade, interruption, cancellation, automatic rollback, and post-success rollback.</p>
+published <code>v0.2.1</code> images and signed assets work through a real PostgreSQL Compose
+upgrade, interruption, cancellation, automatic rollback, and post-success rollback, nor that
+a supervisor installed by 0.2.0 replaces itself correctly on the Console update to 0.2.1.</p>
 <p><strong>Required control:</strong> after the exact accepted <code>main</code> commit passes remote CI, publish
 the immutable tag artifacts, then run the documented isolated signed-update acceptance
 matrix against those public digests before enabling the Console update action for a
@@ -5217,6 +7894,880 @@ event/detection idempotency separate from the decision to attach, relate, or ope
 new case. Add tests for retries of one incident, distinct rules on the same entity,
 NAT/shared IPs, distant/reopened activity, legacy migration, and cross-source
 related-but-not-merged cases.</p>
+<h2 id="version-021">Version 0.2.1<a class="headerlink" href="#version-021" title="Permanent link">&para;</a></h2>
+<p>These entries describe what 0.2.1 changes, listed in the <code>[0.2.1]</code> section of the
+changelog.</p>
+<h3 id="rolling-back-to-020-after-the-runbook-limits-grew">Rolling back to 0.2.0 after the runbook limits grew<a class="headerlink" href="#rolling-back-to-020-after-the-runbook-limits-grew" title="Permanent link">&para;</a></h3>
+<p>Runbook fields and the investigator guidance limit grew in this release, and every change
+is additive: 0.2.0 reads every runbook and every run on a case that this release writes.
+After an image-only rollback to 0.2.0:</p>
+<ul>
+<li><strong>Published runbooks over 3,000 characters of investigator guidance stop guiding the
+  AI.</strong> 0.2.0's limit is fixed at 3,000 characters. It keeps the
+  <code>runbooks.investigator_guidance_max_chars</code> setting in the stored preferences (it keeps
+  preference keys it does not know) but does not read it, so the investigator is not
+  given such a version. People still see and run it.</li>
+<li><strong>Large writes are refused.</strong> 0.2.0 refuses a library write once a runbook's stored
+  history is over 2 MiB, and a step change once a case's runbook runs are over 1 MiB
+  (this release allows 20 MiB and 10 MiB).</li>
+<li><strong>Long text cannot be edited.</strong> A step note over 4,000 characters or a reason over 500
+  stays readable but cannot be saved again on 0.2.0. A draft with more than 40 steps or
+  Markdown over 64 KiB cannot be saved there, and a version with a field over 0.2.0's
+  field limits, or over 3,000 characters of investigator guidance, cannot be submitted or
+  published there.</li>
+<li><strong>Progress chips can lag after the return.</strong> This release keeps a small progress
+  summary beside each case's runs, which the case queue reads. 0.2.0 does not write it,
+  so back on this release a case whose run changed on 0.2.0 shows its earlier progress
+  chip until its runbook changes again. The run itself is always read from the case's
+  runs.</li>
+<li><strong>Trials stop.</strong> 0.2.0 has no trials: it neither reads nor writes the <code>runbook_trials</code>
+  namespace, so nothing is sampled or spent while it runs, and a version in trial reads
+  In review there.</li>
+<li><strong>The review reason is lost.</strong> 0.2.0 drops the reason each auto-close review entry was
+  picked for when it saves the review ledger, so back on this release a review a trial
+  asked for counts as a random one.</li>
+</ul>
+<p><strong>Required change:</strong> none; 0.2.0 cannot be changed. Shorten long text before a planned
+rollback, or edit it after the return.</p>
+<h3 id="rolling-back-to-020-after-round-19">Rolling back to 0.2.0 after Round 19<a class="headerlink" href="#rolling-back-to-020-after-round-19" title="Permanent link">&para;</a></h3>
+<p>Round 19's storage is additive too, but 0.2.0 does not know its routing, its key binding or
+its new case fields. After an image-only rollback to 0.2.0:</p>
+<ul>
+<li><strong>Every feed routes on the routing score again.</strong> 0.2.0 keeps the <code>events_routing</code> block
+  and <code>budget.events_share</code> in the stored preferences but does not read them, so feeds
+  declared as Events go back to the Round 10 gate and the events share no longer holds event
+  investigations.</li>
+<li><strong>Open Event activity rejoins Active.</strong> 0.2.0 does not know <code>origin_role</code>, so open Event
+  activity candidates appear in Active, on the SLA figures and in the attention queue. A
+  case it saves again loses <code>origin_role</code>, <code>member_count</code>, <code>member_event_millis</code>,
+  <code>member_floor_millis</code> and <code>routing</code>; back on this release such a case reads like one from
+  before the upgrade until its next event-born attach.</li>
+<li><strong>Keys are no longer bound to their address.</strong> A source with its own URL and no key of its
+  own falls back to the deployment's read key again, a source whose settings cannot be used
+  reads the deployment's cluster again, and the too-powerful key refusal and the key checks
+  stop while 0.2.0 runs.</li>
+<li><strong>Test reports and Appearance choices are ignored.</strong> 0.2.0 neither reads nor writes the
+  <code>source_tests</code> namespace. It keeps the Appearance keys <code>table_density</code> and <code>time_zone</code> (it
+  keeps personal preference entries it does not know) but does not read them, and the Audit
+  log's times return to its own UTC default.</li>
+</ul>
+<p><strong>Required change:</strong> none; 0.2.0 cannot be changed. Run <strong>Test now</strong> on each source after
+the return.</p>
+<h3 id="rolling-back-to-020">Rolling back to 0.2.0<a class="headerlink" href="#rolling-back-to-020" title="Permanent link">&para;</a></h3>
+<p>The N to N-1 rollback lane (<code>scripts/rollback_lane.py</code>) boots 0.2.0, the release pinned in
+<code>scripts/rollback_previous_release.json</code> with its forward contract, on PostgreSQL data this
+release wrote, then this release again. On the integrated 0.2.1 tree, on 2026-12-17, both of
+its scenarios passed on a PostgreSQL 16 server. What it proves after an image-only rollback to
+0.2.0 and the return:</p>
+<ul>
+<li><strong>0.2.0 boots healthy on this release's data</strong> and serves the knowledge corpus; it keeps
+  data it does not know (a job of an unknown kind, unknown preference keys, a newer corpus).</li>
+<li><strong>Kept through 0.2.0's own saves:</strong> the auto-close review grade's marker, recorded risk
+  inputs, ledger rates, the second-factor lockout counter, the What's new marker, the raised
+  investigator guidance limit (so a long Published runbook still guides the investigator),
+  the <code>events_routing</code> choices, a stored Test connection report, a daily event review report
+  with its <code>hunt_run</code> job row, and the review's plan (<code>hunting</code>), because 0.2.0 keeps
+  preference keys it does not model.</li>
+<li><strong>Dropped by 0.2.0's full save of a case:</strong> the Event activity fields (<code>member_count</code> reads
+  the retained list, 5 rather than 1,250 in the lane; the origin and the routing record read
+  "not recorded").</li>
+</ul>
+<p>Two more follow from 0.2.0's code and are not planted by the lane: the <code>investigator_logs</code>
+block survives by the same preference rule, and a case 0.2.0 saves loses its findings'
+<code>event_refs</code>, <code>read_refs</code> and <code>queries</code>, because 0.2.0's evidence model does not define them.
+While 0.2.0 runs, no daily event review runs, the Hunts and Health pages are absent,
+investigations read with 0.2.0's own access, without the audit row written before each read
+or the shared read limit, and the <code>hunts</code>, <code>source_tests</code> and <code>runbook_trials</code> namespaces are left as they are.
+The rollbacks after the runbook limits grew and after Round 19 are described above.</p>
+<p><strong>Required change:</strong> none; 0.2.0 cannot be changed. Turn the daily event review off before a
+planned rollback so no run starts during it, and run <strong>Test now</strong> on each source after the
+return. The image-level rollback rehearsal on a Docker host stays a maintainer action (M5).</p>
+<h3 id="runbook-trials-measure-the-ai-investigation-not-people">Runbook trials measure the AI investigation, not people<a class="headerlink" href="#runbook-trials-measure-the-ai-investigation-not-people" title="Permanent link">&para;</a></h3>
+<p>A <a href="../../intelligence/runbooks/#trials">runbook trial</a> compares two AI investigations of the
+same case: the normal one and one with the version in trial. It has no randomised human arm.
+The <strong>People</strong> column shows how people classified the cases the normal investigation sent
+to them and how often each AI path matched their call, but people saw those cases after the
+normal investigation, so it is labelled "Comparison, not cause". Whether people work a case
+faster or better with the runbook's steps is measured only after the version is published.</p>
+<p>A trial's separate investigations run in the backend process: a restart leaves a case that
+was being investigated out of the comparison ("Lost when the server restarted"), and Demo Mode pauses
+real trials while it is on.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="a-long-investigation-can-reach-the-token-cap-at-the-guidance-limit">A long investigation can reach the token cap at the guidance limit<a class="headerlink" href="#a-long-investigation-can-reach-the-token-cap-at-the-guidance-limit" title="Permanent link">&para;</a></h3>
+<p>Every 1,000 characters of investigator guidance adds about 250 tokens to each model step of
+an investigation, and the per-case cap <code>caps.max_tokens</code> is 20,000 by default. A five-step
+investigation that retrieves many knowledge passages can reach that cap even with guidance
+at or under the limit, and the investigator then stops and sends the case to a person.</p>
+<p><strong>Required change:</strong> raise <code>caps.max_tokens</code> with a higher guidance limit (see
+<a href="../../intelligence/runbooks/#limits">Runbooks</a>). A later release may scale the cap with
+the limit.</p>
+<h3 id="a-trials-separate-investigation-reads-the-guidance-not-the-versions-own-passages">A trial's separate investigation reads the guidance, not the version's own passages<a class="headerlink" href="#a-trials-separate-investigation-reads-the-guidance-not-the-versions-own-passages" title="Permanent link">&para;</a></h3>
+<p>The separate investigation of a trial searches the knowledge corpus without the trialled
+runbook's Published passages, and does not add the passages of the version in trial,
+because that would need embedding spend. It reads the version's guidance text only, so a
+trial measures the guidance, not how the version would be retrieved once published.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="the-demo-trials-costs-are-simulated">The Demo trial's costs are simulated<a class="headerlink" href="#the-demo-trials-costs-are-simulated" title="Permanent link">&para;</a></h3>
+<p>In Demo Mode the Trial view shows simulated spend. The seeded records of the Demo's trial
+cost nothing on the trial side, and the normal investigation keeps each seeded case's
+simulated cost. Most of the cases the Demo trial pairs carry no recorded cost, so both
+median costs read $0.0000. A separate investigation the Demo runs on a new Demo case calls the Demo's
+mock model, which is never billed, and is priced at the Demo's fixed simulated rate. The
+cost rows and the spend so far on the Demo's Trial view say nothing about what a real
+trial spends.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="some-figures-in-a-trials-sampled-cases-have-no-explanation">Some figures in a trial's sampled cases have no explanation<a class="headerlink" href="#some-figures-in-a-trials-sampled-cases-have-no-explanation" title="Permanent link">&para;</a></h3>
+<p>Every figure in a trial's reading and its tables explains itself on hover or click, but the
+sampled cases table lists each case's number, dates, rule and recorded cost as they are,
+with no explanation.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="the-audit-log-shows-a-trials-reading-under-row-level-scope">The Audit log shows a trial's reading under row-level scope<a class="headerlink" href="#the-audit-log-shows-a-trials-reading-under-row-level-scope" title="Permanent link">&para;</a></h3>
+<p>The Audit log has no row-level data scope. The <code>runbook.trial_stopped</code> row of a trial, and
+the <code>runbook.published</code> row of a version published from one, carry the trial's evidence:
+its reading, the paired count, the disagreement counts, the cases waiting and the
+trial-only missed threats. A person under row-level data scope who holds <code>audit:view</code> (the
+SOC manager role does) can read there a reading the Trial view hides from them, as they can
+already read each case's decision rows.</p>
+<p><strong>Required change:</strong> none; grant <code>audit:view</code> only to people who may see every case.</p>
+<h3 id="a-sampled-case-that-is-gone-counts-as-waiting">A sampled case that is gone counts as waiting<a class="headerlink" href="#a-sampled-case-that-is-gone-counts-as-waiting" title="Permanent link">&para;</a></h3>
+<p>A trial reads each sampled case when it builds its reading. A case the store no longer
+holds (removed outside Agentic SOC) counts as waiting for a classification, and both of
+its answers stay hidden. When the two investigations disagreed on it, it counts toward the
+waiting share that keeps the reading at <strong>Not enough evidence yet</strong>.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="a-custom-role-outage-can-drop-a-trial-notice">A custom-role outage can drop a trial notice<a class="headerlink" href="#a-custom-role-outage-can-drop-a-trial-notice" title="Permanent link">&para;</a></h3>
+<p>The trial's Inbox notices follow what the person who started the trial could open, read
+from their effective permissions. When the custom roles or the person's stored account
+cannot be read at that moment, the permission read falls back to the base role, as every
+request does. A starter whose <code>runbooks:manage</code> or <code>runbooks:publish</code> comes only from a
+custom role then reads as unable to open the trial of a runbook never published: the
+missed-threat notice is not sent and is not retried, and the complete notice names no
+figure. Every built-in role holds <code>runbooks:read</code> and <code>cases:read</code>, so this needs a custom
+role, a runbook never published and a store failure at once.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="very-long-runbook-runs-reach-the-cases-bound">Very long runbook runs reach the case's bound<a class="headerlink" href="#very-long-runbook-runs-reach-the-cases-bound" title="Permanent link">&para;</a></h3>
+<p>A case keeps up to 10 MiB of runbook records. A run of a 400-step runbook with a full note
+and reason on every step does not fit: a step change is refused with <code>409</code> after about 228
+such steps.</p>
+<p><strong>Required change:</strong> none; keep notes on very long runs short.</p>
+<h3 id="a-case-link-keeps-the-tab-it-was-opened-on">A case link keeps the tab it was opened on<a class="headerlink" href="#a-case-link-keeps-the-tab-it-was-opened-on" title="Permanent link">&para;</a></h3>
+<p>In Case Manager, changing a case tab (a click or Alt+1 to Alt+6) does not rewrite <code>tab=</code> in
+the address. A copied address, a reload or Back opens the tab the case was opened on.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="the-build-story-says-escalated-by-policy">The build story says "Escalated by policy"<a class="headerlink" href="#the-build-story-says-escalated-by-policy" title="Permanent link">&para;</a></h3>
+<p>When the case policy sends a case to a person, the Summary's decision row says "Sent to an
+analyst by the case policy." while the decision stage of <strong>How this case was built</strong> reads
+"Escalated by policy". Both describe the same decision.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="large-runbook-documents-are-indexed-as-text-on-elasticsearch">Large runbook documents are indexed as text on Elasticsearch<a class="headerlink" href="#large-runbook-documents-are-indexed-as-text-on-elasticsearch" title="Permanent link">&para;</a></h3>
+<p>With the Elasticsearch state backend, the runbook library and the runs on cases live in
+the shared config index, in fields that are mapped dynamically as text. This release
+changes no mapping, so a runbook history of up to 20 MiB or a case's runs of up to
+10 MiB is analysed as text when it is written: the largest writes take longer and use
+more index space than before. PostgreSQL and SQLite store the same documents as JSON
+text.</p>
+<p><strong>Required change:</strong> a later release can map these fields as stored and never indexed,
+as the screenshot content field already is.</p>
+<h3 id="entity-searches-are-not-tested-against-a-real-elasticsearch-cluster">Entity searches are not tested against a real Elasticsearch cluster<a class="headerlink" href="#entity-searches-are-not-tested-against-a-real-elasticsearch-cluster" title="Permanent link">&para;</a></h3>
+<p>Chat's entity questions (<code>investigate_entity</code>, and <code>search_logs</code> and <code>log_stats</code> with an
+entity) type each clause by the field's mapping, read from <code>_field_caps</code>: a <code>term</code> on <code>ip</code>
+and <code>keyword</code> fields, the <code>.keyword</code> twin of a <code>text</code> field, a network (CIDR) only on <code>ip</code>
+fields, and never a non-IP value on an <code>ip</code> field. CI has no Elasticsearch service and the
+in-memory test client treats every <code>.ip</code> field as an IP field, so these rules are proven by
+golden query bodies and that client, not by a real cluster. A mapping the tests do not
+cover (a field mapped differently across indices, a custom analyser) can match fewer
+events than expected.</p>
+<p><strong>Required change:</strong> none. Before relying on entity questions, run the read-only probe
+against your data view (<code>ES_URL=... ES_API_KEY=&lt;read-only key&gt; python3
+scripts/probe_entity_fields.py --index 'all-logs-*'</code>, see DEPLOY.md): it prints, per kind,
+which fields exist, their type and the clause chat sends. A later release adds a real
+Elasticsearch lane to CI.</p>
+<h3 id="an-entity-answer-lists-the-newest-events-while-its-counts-cover-them-all">An entity answer lists the newest events, while its counts cover them all<a class="headerlink" href="#an-entity-answer-lists-the-newest-events-while-its-counts-cover-them-all" title="Permanent link">&para;</a></h3>
+<p>The <strong>Matching events</strong> table of an entity answer lists the newest matching events, at
+most 200, and the answer says so. The counts, <strong>Matched as</strong>, the top values and first and
+last seen cover every matching event in the window on Elasticsearch, OpenSearch and Wazuh.
+<strong>Open in Logs</strong> opens the same population on the Logs page, which pages through it.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="sources-other-than-elasticsearch-opensearch-and-wazuh-match-an-entity-in-their-newest-events">Sources other than Elasticsearch, OpenSearch and Wazuh match an entity in their newest events<a class="headerlink" href="#sources-other-than-elasticsearch-opensearch-and-wazuh-match-an-entity-in-their-newest-events" title="Permanent link">&para;</a></h3>
+<p>Push receivers, the Demo's simulated sources and other connectors have no native entity
+query: chat reads their newest events and keeps the ones that hold the value, so their
+counts read "at least", they give no first seen, and they have no Query block. A network
+(CIDR) on a source that maps its address fields as <code>keyword</code> or <code>text</code> is "not searched"
+with the reason, never an exact zero.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="field-capabilities-are-cached-in-each-backend-process-for-ten-minutes">Field capabilities are cached in each backend process for ten minutes<a class="headerlink" href="#field-capabilities-are-cached-in-each-backend-process-for-ten-minutes" title="Permanent link">&para;</a></h3>
+<p>Entity searches read each source's field capabilities once and keep them for ten minutes,
+per source and data view, in the backend process. A mapping change (a new field, a field
+retyped as <code>ip</code>) is used within ten minutes, and each backend process keeps its own copy.
+A failed read is not cached: the search falls back to the exact form that is safe on every
+field type.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="a-chat-question-stops-reading-logs-at-its-read-limit">A chat question stops reading logs at its read limit<a class="headerlink" href="#a-chat-question-stops-reading-logs-at-its-read-limit" title="Permanent link">&para;</a></h3>
+<p>A question makes at most <code>chat_agent.max_log_reads_per_turn</code> log source reads (40 by
+default, 1 to 400); one lookup reading one source for one window counts once, and a widened
+entity question counts each window. A lookup past the limit is not run, and the answer says
+"Not read: this question reached its limit of N log source reads". A question over many
+sources and windows can reach it.</p>
+<p><strong>Required change:</strong> none; raise it in <strong>Settings → General → Chat assistant → Log reads</strong>.</p>
+<h3 id="the-demo-elasticsearch-source-does-not-change">The Demo Elasticsearch source does not change<a class="headerlink" href="#the-demo-elasticsearch-source-does-not-change" title="Permanent link">&para;</a></h3>
+<p>The Demo's <strong>Elasticsearch (ECS logs)</strong> source is seeded once when Demo Mode starts, with
+about 5,000 synthetic events over 14 days dated relative to that start (since Round 19; it
+held about 200 before). It is never polled and does not tick with live Demo Mode, so its
+<strong>Last event</strong> ages until Demo Mode restarts. The Demo's seeded cases are not built from it,
+except the three <strong>Event activity</strong> cases, which are built from its declared event records
+when Demo Mode starts.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="the-demo-elasticsearch-sources-test-ends-with-warnings">The Demo Elasticsearch source's test ends with warnings<a class="headerlink" href="#the-demo-elasticsearch-sources-test-ends-with-warnings" title="Permanent link">&para;</a></h3>
+<p>On the Demo's <strong>Elasticsearch (ECS logs)</strong> source, <strong>Test now</strong> ends with warnings that come
+from its seeded data, not from a fault:</p>
+<ul>
+<li><strong>C6</strong> says "Feeds 'Detections' and 'ECS event logs' both match
+  'logs-demo-ecs-alerts-<date>'. The more specific feed reads it." The ECS event logs
+  pattern <code>logs-demo-ecs-*</code> always covers the alerts indices, which the Detections feed
+  reads.</li>
+<li><strong>C8</strong> says the newest event in <code>logs-demo-ecs-alerts-*</code> is about 20 hours old.</li>
+<li><strong>C10</strong>, when it fires, says "The 'Detections' feed's last 24 hours hold N% of its usual
+  24 hours (M)."</li>
+<li><strong>C13</strong> says "'user.name' is set on N% of events in 'ECS event logs'.", about two thirds
+  (63 to 66%, depending on the hour).</li>
+<li><strong>C18</strong>, when it fires, says "N of M samples have no user. They correlate by host."</li>
+<li><strong>C22</strong>, when it fires, says "N hosts that reported in the last 7 days have sent nothing
+  for 24 hours: ...".</li>
+</ul>
+<p>C18 and C22 depend on when Demo mode started. The source's last day is also quieter than
+the days before it, so its <strong>Overview</strong> volume chart reads below the usual band for the
+last 24 hours.</p>
+<p><strong>Required change:</strong> none; these are the seeded Demo's expected results.</p>
+<h3 id="the-demo-trials-records-sit-on-the-days-their-cases-were-created">The Demo trial's records sit on the days their cases were created<a class="headerlink" href="#the-demo-trials-records-sit-on-the-days-their-cases-were-created" title="Permanent link">&para;</a></h3>
+<p>The Demo's runbook trial never samples a case before it was created, and a case created
+when Demo mode started is sampled at its creation. Most records therefore fall on the
+Demo's last day, when most of its cases were created, and the trial's <strong>Over time</strong> view
+shows few earlier days with records. Its skips and the one day its cap was reached are
+illustrative and fall only on days with records; the Demo trial's cases a day is that day's
+number of separate investigations. The daily snapshots use today's seeded labels, not the
+labels known on each day. The Demo's display-only runbook copies keep the built-ins' rule
+ids, which no seeded case carries, so their Start trial and Move back previews say that none
+of the recent cases would have been in the trial.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="the-summary-reads-the-first-50-events-of-a-case">The Summary reads the first 50 events of a case<a class="headerlink" href="#the-summary-reads-the-first-50-events-of-a-case" title="Permanent link">&para;</a></h3>
+<p>The case Summary's <strong>Activity</strong> and <strong>Scope</strong> read the case's events once
+(<code>GET /api/cases/{case_id}/events?limit=50</code>), so a case with more events draws the detection
+window and the who-to-what flow from the first 50 the source returns, and says "first 50
+shown". The window runs to the later of the last event read and the last event at scoring.
+A viewer without <code>sources:read</code>, an event that aged out of the source, or a push source
+shows the primary entity and the rule's values with the reason, not the events. The
+Summary keeps no digest of the events on the case.</p>
+<p><strong>Required change:</strong> none; the case's own events are on its <strong>Evidence</strong> tab.</p>
+<h3 id="related-case-lists-are-not-limited-by-row-level-data-scope">Related case lists are not limited by row-level data scope<a class="headerlink" href="#related-case-lists-are-not-limited-by-row-level-data-scope" title="Permanent link">&para;</a></h3>
+<p>The case triage read's <code>related</code> list (the Summary's <strong>Related cases</strong> and the related cases
+on Evidence) and the related cases of a chat entity answer list other cases' numbers,
+titles, verdicts and statuses by the same rule as <code>GET /api/cases</code>: a reader with
+<code>cases:read</code> sees them. With row-level data scope on (<code>can_object()</code>, shipped off), these
+lists are not narrowed to the viewer's scope, as the case list and a case's related case
+ids are not.</p>
+<p><strong>Required change:</strong> none while row-level data scope is off; a later release scopes every
+case list together.</p>
+<h3 id="demo-cases-investigated-live-cite-events-resolved-in-021">Demo cases investigated live cite events (resolved in 0.2.1)<a class="headerlink" href="#demo-cases-investigated-live-cite-events-resolved-in-021" title="Permanent link">&para;</a></h3>
+<p>Every finding of a seeded Demo case cites its first three member events. Since Round 20 Demo
+Mode investigates with access to all log sources (<code>investigator_logs.mode</code> <code>v2</code> in its
+sandbox), and its mock model cites the case's first member event and, where its read found
+them, the read and an event on a host the case's own events do not name. A case Demo Mode
+investigates live, a Reinvestigate included, records findings with event ids, so the
+Summary's <strong>Key findings</strong> show their event chips.</p>
+<h3 id="the-command-palette-can-open-a-previous-searchs-case">The command palette can open a previous search's case<a class="headerlink" href="#the-command-palette-can-open-a-previous-searchs-case" title="Permanent link">&para;</a></h3>
+<p>The command palette searches cases about 180 milliseconds after typing stops. Until the new
+results arrive, the previous query's case results stay on screen, and Enter in that moment
+opens one of them. A case opened from the palette is also remembered as a <strong>Recent</strong> row
+that opens the Cases list, not that case.</p>
+<p><strong>Required change:</strong> none; wait for the results, or use the arrow keys.</p>
+<h3 id="under-forced-colours-every-menu-row-draws-an-outline">Under forced colours every menu row draws an outline<a class="headerlink" href="#under-forced-colours-every-menu-row-draws-an-outline" title="Permanent link">&para;</a></h3>
+<p>With a forced-colours mode (Windows High Contrast), every row of a menu, select and the
+command palette shows an outline, because the rows' hidden focus outline is painted in that
+mode; the highlighted row's rule shows on top of it.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="undetermined-and-needs-human-look-alike-in-the-dark-theme">Undetermined and Needs human look alike in the dark theme<a class="headerlink" href="#undetermined-and-needs-human-look-alike-in-the-dark-theme" title="Permanent link">&para;</a></h3>
+<p>In the dark theme the disposition donut's Undetermined slice (sand) and the Verdict mix
+donut's Needs human slice (amber) beside it are both warm yellows. They are different
+labels in different charts, each named in its legend.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="event-activity-never-expires-on-its-own">Event activity never expires on its own<a class="headerlink" href="#event-activity-never-expires-on-its-own" title="Permanent link">&para;</a></h3>
+<p>A cluster from a feed declared as Events that no signal sent stays an open candidate in
+<strong>Event activity</strong> until a person picks it up, a later event sends it, or it is closed. It
+is not expired, folded into a digest or closed by any timer, and suppress and allowlist act
+on one case at a time, with no bulk form. Per-feed routing overrides are not offered: the
+mode and the signals apply to every feed declared as Events.</p>
+<p><strong>Required change:</strong> none; ROADMAP section L plans measuring event activity on a pilot and,
+if it passes, an activity digest instead of candidate cases.</p>
+<h3 id="event-routing-signals-start-empty-and-learn">Event routing signals start empty and learn<a class="headerlink" href="#event-routing-signals-start-empty-and-learn" title="Permanent link">&para;</a></h3>
+<p>The reputation signal reads only addresses already in the enrichment cache (at most 20
+public counterparts a cluster and 2,000 reads a tick), so it starts empty on a new
+deployment. The anomaly signal needs about four weeks of observations for each hour of
+the week before it fires, and the baseline producer still writes one key-value document per
+signature per tick. The asset cooldown and the events share's once-a-day audit row are kept
+per backend process.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="the-events-share-can-be-overshot-by-the-runs-in-progress">The events share can be overshot by the runs in progress<a class="headerlink" href="#the-events-share-can-be-overshot-by-the-runs-in-progress" title="Permanent link">&para;</a></h3>
+<p>Investigations of event clusters stop when the day's (or the 30-day) spend reaches the events
+share of the budget; the check adds no estimate, so runs already in progress can take the spend past
+it. The Batch detection funnel's own model calls are outside the share. After a restart,
+the Budget card's "Event investigations stopped at" names the day's first stop, from its
+once-a-day audit row, not the newest. In Demo Mode, Settings and the Sources page list no
+source as undeclared, because the Demo sources are fixed simulators.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="an-event-activity-case-keeps-its-newest-1000-event-references">An Event activity case keeps its newest 1,000 event references<a class="headerlink" href="#an-event-activity-case-keeps-its-newest-1000-event-references" title="Permanent link">&para;</a></h3>
+<p>A case keeps the references of its newest 1,000 member events and counts every event it
+attached once (<code>member_count</code>). An event older than the newest one it dropped is not
+counted when it arrives late. An event whose time is unknown cannot be dated against that
+floor and may be counted again when a poll reads it again. A crash, or a failed save while
+the attach buffer is over its bound or while the server stops, loses references still
+waiting in the buffer (a crash all of them, a failed save that case's), so the count misses
+them. A push source's Event
+activity cannot show events older than its 500-event ring, and <strong>Suppress similar</strong> on
+such a case reads only the events still in that ring; when none are left it says the
+events cannot be read back.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="a-rebuild-whose-second-read-fails-saves-the-copy-its-run-began-with">A rebuild whose second read fails saves the copy its run began with<a class="headerlink" href="#a-rebuild-whose-second-read-fails-saves-the-copy-its-run-began-with" title="Permanent link">&para;</a></h3>
+<p>An investigation, a candidate's rebuild, a close by a rule declared benign and the failure
+path read the case again just before they save it. When that read fails, they save the copy
+read when the run began, which erases what was saved to the case since: a person's work, as
+in 0.2.0, and event references that an attach or a timed save of waiting Event activity
+stored meanwhile, so <code>member_count</code> misses them until a later poll or pushed batch reads
+those events again with a new event of the same cluster. That happens only while they are
+inside the correlation look-back (the widest correlation window plus two poll intervals);
+references already outside it are not recovered. An attach is different: when its read
+under the case lock fails, it saves nothing, and the poll tick fails before its cursor moves
+and comes again (a pushed batch is retried, or lost by a transport that cannot retry, as
+under <strong>Push receipt is not durable</strong>), just as when the case lookup itself fails; see <strong>A
+retried tick can open a second case</strong>. When the attach's read finds no case, the attach
+still saves the copy it was given. A save that adds only a count, because every waiting
+reference it carries is stored already, is recognised by the count it wrote; when it was
+made from an older copy whose count the stored case had already passed, a failure of that
+save is taken as stored, and <code>member_count</code> can miss that count.</p>
+<p><strong>Required change:</strong> a rebuild whose second read fails should go back to its retry boundary
+instead of saving the older copy.</p>
+<h3 id="a-retried-tick-can-open-a-second-case">A retried tick can open a second case<a class="headerlink" href="#a-retried-tick-can-open-a-second-case" title="Permanent link">&para;</a></h3>
+<p>When a poll tick or a pushed batch stops part way (a case lookup that fails, an Event
+activity attach whose read under the case lock fails, a save that fails), its cursor does
+not move and its clusters are handled again on the retry, so no event is skipped. A cluster
+for which the failed tick opened a case that its investigation then closed is not found
+open on the retry, so it gets a second case, and a second paid investigation when it is
+forwarded again.</p>
+<p><strong>Required change:</strong> a retried tick should recognise the events of a case that the failed
+tick opened and closed.</p>
+<h3 id="why-is-this-waiting-cannot-walk-a-push-sources-events">Why is this waiting? cannot walk a push source's events<a class="headerlink" href="#why-is-this-waiting-cannot-walk-a-push-sources-events" title="Permanent link">&para;</a></h3>
+<p>For a case from a push source, <strong>Why is this waiting?</strong> shows the decision and the signal
+states as recorded, but cannot read the events again to walk today's settings.</p>
+<p><strong>Required change:</strong> none; forward event logs to Elasticsearch and add it as a pull source.</p>
+<h3 id="event-activity-filters-are-pushed-down-on-the-bundled-stores">Event activity filters are pushed down on the bundled stores<a class="headerlink" href="#event-activity-filters-are-pushed-down-on-the-bundled-stores" title="Permanent link">&para;</a></h3>
+<p>The Event activity scope, <code>activity=only|exclude</code> and the <code>member_count</code> sort are pushed down
+to the bundled Elasticsearch and SQL stores; a third-party case store falls back to a
+bounded queue scan. The posture figures still read the newest 5,000 cases, so Event activity
+no longer crowds them out but the bound remains.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="candidates-from-before-the-upgrade-stay-in-active">Candidates from before the upgrade stay in Active<a class="headerlink" href="#candidates-from-before-the-upgrade-stay-in-active" title="Permanent link">&para;</a></h3>
+<p>An open candidate created before the upgrade has no origin, and gains one only on its next
+event-born attach; until then it stays in Active and on the SLA clock.</p>
+<p><strong>Required change:</strong> none; close or reinvestigate such candidates by hand if they crowd
+Active.</p>
+<h3 id="the-event-activity-scope-is-held-in-memory">The Event activity scope is held in memory<a class="headerlink" href="#the-event-activity-scope-is-held-in-memory" title="Permanent link">&para;</a></h3>
+<p>Case Manager's <strong>Event activity</strong> scope is not kept in the address, so a reload opens the
+default scope. The segment shows its count at every queue width and its words from a 640px
+(40rem) queue; narrower queues show a dashed circle and the count, with the full name in its
+tooltip and accessible name. Beside it, the Live word and the sort name show from a 36rem
+queue.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="some-open-case-lists-and-figures-still-count-open-event-activity">Some open case lists and figures still count open Event activity<a class="headerlink" href="#some-open-case-lists-and-figures-still-count-open-event-activity" title="Permanent link">&para;</a></h3>
+<p>Every open-case count that stands for open work leaves open Event activity out, as the Case
+Manager's <strong>Active</strong> scope does, and a case list with the open filter never lists or counts
+it. A few lists and figures still count it:</p>
+<ul>
+<li>A chat breakdown by open and closed cases counts open Event activity in the open row, and
+  a chat case search without the open filter counts it in its <strong>Still open</strong> figure (every
+  match with an open status). Chat's case counts and case search with the open filter (the
+  list's rows and every figure), its <strong>Open now</strong> and its posture answer leave it out, so
+  one answer's open count and its open list agree; a case search with a status filter lists
+  open Event activity with the other cases of that status.</li>
+<li>Asked for the open Event activity count itself, chat's case counts with the open filter
+  count every open case, open Event activity included, and chat is told that this count
+  minus the open Event activity is the Active scope.</li>
+<li>The open-case column of <code>GET /api/metrics/breakdown</code> (<code>open_now</code>) counts open Event
+  activity unless the request sends <code>activity=exclude</code>. The Console sends it for a
+  dashboard chart over the open cases, but not for the <strong>Top detection rules</strong> table, whose
+  <strong>Open now</strong> column counts it. The rule sheet's <strong>Still open</strong> (<code>GET /api/rules/summary</code>)
+  counts it too.</li>
+</ul>
+<p><strong>Required change:</strong> none; the Case Manager's <strong>Event activity</strong> scope shows the open Event
+activity count.</p>
+<h3 id="the-rule-sheet-says-records-when-it-cannot-tell-alerts-from-events">The rule sheet says records when it cannot tell alerts from events<a class="headerlink" href="#the-rule-sheet-says-records-when-it-cannot-tell-alerts-from-events" title="Permanent link">&para;</a></h3>
+<p>The rule sheet words a rule's count as records when its records' kind is not declared or
+not known: a source without feeds (one data view, such as an attached <code>all-logs-*</code> index),
+a feed or push source without a declared role, or a source whose feeds include both alerts
+and events when the sheet did not read every match (it reads at most 200 per source). A
+rule with more than 200 matches on a source that has both an Alerts and an Events feed
+therefore reads records even when every match is an event.</p>
+<p><strong>Required change:</strong> none. Declaring a role (Alerts or Events) names the records: on each
+feed of a pull source (a source without feeds needs a feed added first) and on a push
+source. A source with both alert and event feeds and more than 200 matches still reads
+records.</p>
+<h3 id="a-module-is-decided-for-the-whole-source">A module is decided for the whole source<a class="headerlink" href="#a-module-is-decided-for-the-whole-source" title="Permanent link">&para;</a></h3>
+<p>A case's rule value reads as a module (the triage read's <code>rule_kind: module</code>, the label
+<strong>Module</strong>, and <code>409 rule_is_module</code> on the Event activity allowlist) when its source's rule
+field, from the source's field mapping or the global one, is the default <code>event.module</code>. A
+feed's own field mapping that sets another rule field is not seen, so that feed's values are
+judged by the source's rule field. <strong>Suppress similar</strong> stays available for a module value:
+it drafts one field and value for Approvals, and its confirm and rationale name the module.
+Case titles that quote a module value are not reworded.</p>
+<p><strong>Required change:</strong> none; a module can still be added to the allowlist in Settings.</p>
+<h3 id="the-noise-counters-keep-a-larger-routing-block">The noise counters keep a larger routing block<a class="headerlink" href="#the-noise-counters-keep-a-larger-routing-block" title="Permanent link">&para;</a></h3>
+<p>Each hour of the noise counters keeps one routing block of up to 247 bytes, beside its band
+maps and up to 31 bytes a source, so the counters of 2,160 hours and five sources take about
+1.31 MB at worst (typically under
+0.70 MB). Hours counted before the upgrade carry no alert and event split.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="test-connection-does-not-run-every-planned-check">Test connection does not run every planned check<a class="headerlink" href="#test-connection-does-not-run-every-planned-check" title="Permanent link">&para;</a></h3>
+<p>Test connection runs 21 checks; C19 (a correlation and routing preview over the samples)
+and C20 (an estimate of investigations and their cost) are not built. Queue, broker and
+object-store sources are tested up to the client library, the receiver's state and its
+recent deliveries; no message is sent through the broker. Certificate details are not
+read when verification is off. A draft is tested but its report is never stored, and one
+<code>source.tested</code> audit row is written per request, not per run. A test stopped with
+<strong>Stop</strong> is left unstored only when the server sees the request dropped; a proxy that
+keeps the request open after the browser leaves lets it be stored.</p>
+<p><strong>Required change:</strong> none; ROADMAP section L lists C19, C20 and broker tests.</p>
+<h3 id="opensearch-and-the-wazuh-indexer-cannot-be-read-yet">OpenSearch and the Wazuh indexer cannot be read yet<a class="headerlink" href="#opensearch-and-the-wazuh-indexer-cannot-be-read-yet" title="Permanent link">&para;</a></h3>
+<p>OpenSearch and Wazuh indexer sources can be saved, but the bundled driver reads
+Elasticsearch only: the source reads <strong>Error</strong> ("this backend reads Elasticsearch only"),
+and Test connection says the same at the identity check and runs no further checks.</p>
+<p><strong>Required change:</strong> none; a read path for OpenSearch and the Wazuh indexer is on the
+roadmap.</p>
+<h3 id="test-connection-is-not-proven-against-a-real-cluster">Test connection is not proven against a real cluster<a class="headerlink" href="#test-connection-is-not-proven-against-a-real-cluster" title="Permanent link">&para;</a></h3>
+<p>CI has no Elasticsearch service. The identity and privilege checks (<code>_has_privileges</code> for
+API keys, the privilege names, hidden-index matching) are proven against the in-memory
+client and the recorded fixtures, not a real 8.19 or OpenSearch cluster.</p>
+<p><strong>Required change:</strong> a maintainer runs <code>scripts/probe_source_test.py</code> once against a real
+8.19 cluster and once against OpenSearch; it saves and audits nothing.</p>
+<h3 id="per-source-keys-are-still-lost-at-a-restart">Per-source keys are still lost at a restart<a class="headerlink" href="#per-source-keys-are-still-lost-at-a-restart" title="Permanent link">&para;</a></h3>
+<p>Per-source secrets stay in the in-memory secret tier. A key lost at a restart now shows as
+lost on the source, and the source cannot be read until the key is entered again; it is
+never replaced by the deployment's key.</p>
+<p><strong>Required change:</strong> enter the key again after a restart, or supply it through the
+environment.</p>
+<h3 id="only-link-local-addresses-are-refused">Only link-local addresses are refused<a class="headerlink" href="#only-link-local-addresses-are-refused" title="Permanent link">&para;</a></h3>
+<p>A source address in the link-local range (the one cloud metadata services use) is never
+contacted, however it is written: as IPv4-mapped IPv6 or as an IPv4 address in another
+numeric form. A host name is resolved only by Test connection's address check (C1), which
+refuses one that resolves into that range; a source that polls does not resolve the name
+first. Other internal addresses stay reachable; each test request is audited with its
+endpoint.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="per-source-keys-from-the-environment-are-bound-to-a-source-id">Per-source keys from the environment are bound to a source id<a class="headerlink" href="#per-source-keys-from-the-environment-are-bound-to-a-source-id" title="Permanent link">&para;</a></h3>
+<p>A per-source key supplied through the environment (<code>CONNECTOR_SECRETS</code>, which the bundled
+Compose file does not forward; see the <a href="../../reference/configuration/">configuration reference</a>)
+is bound to a source id, not to an address.
+Whatever source is created under that id uses it: at once when no saved source holds the id
+(after a sources reset, for example), and after a Delete from the next restart. Every other
+key goes only to the address it was saved for.</p>
+<p><strong>Required change:</strong> none; give such a source a new id when its address changes. ROADMAP
+section K item 4 forwards these keys and binds them to an address.</p>
+<h3 id="other-connector-secrets-sent-in-a-config-stay-in-the-stored-document">Other connector secrets sent in a config stay in the stored document<a class="headerlink" href="#other-connector-secrets-sent-in-a-config-stay-in-the-stored-document" title="Permanent link">&para;</a></h3>
+<p>A connector secret field other than the source key (a RabbitMQ URL with its password, a
+webhook token) that an API client sends in a source's config is kept in the stored
+document: no answer shows it, but it is not in the in-memory secret tier. A source key
+(<code>es_api_key</code>) stored in a pull source's config before this release keeps working, unseen,
+until it is replaced or cleared. A stored secret field is cleared only with <code>secrets:
+{"&lt;field&gt;": null}</code> on <code>POST /api/sources</code>; a settings write cannot clear it.</p>
+<p><strong>Required change:</strong> enter connector secrets on the source's page, which keeps them in the
+secret tier.</p>
+<h3 id="source-addresses-in-their-usual-written-form">Source addresses in their usual written form<a class="headerlink" href="#source-addresses-in-their-usual-written-form" title="Permanent link">&para;</a></h3>
+<p>A source URL with a non-ASCII (internationalised) host name or a percent-encoded host is
+refused; enter the punycode (<code>xn--</code>) or the plain form. An IPv4 address is written as four
+decimal numbers (<code>10.0.0.5</code>); one number, hex, octal, a short form or a trailing dot is
+refused.</p>
+<p><strong>Required change:</strong> none; write the address in its usual form.</p>
+<h3 id="the-source-page-shows-what-this-visits-checks-saw">The source page shows what this visit's checks saw<a class="headerlink" href="#the-source-page-shows-what-this-visits-checks-saw" title="Permanent link">&para;</a></h3>
+<p>Field, host and dataset names on the <strong>Fields</strong> tab and in the field mapping pickers come
+from the checks run during the current page visit; nothing of them is stored. Reporting
+hosts read "at least" beyond 500 a feed, an excluded sample's filter can read "unknown",
+and field families are not known for fields outside the data group's field read. The Cases
+panel's day labels are calendar words ("13 Dec 2026"), not ISO dates, and it cannot open
+Case Manager filtered by source. The page shows no AI spend per source.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="the-sources-page-keeps-no-state-between-visits">The Sources page keeps no state between visits<a class="headerlink" href="#the-sources-page-keeps-no-state-between-visits" title="Permanent link">&para;</a></h3>
+<p>The Sources list is not cached, so a warm visit waits about 20 to 50 ms for its reads.
+Browser Back inside a source page (from Configuration to the list through history) is not
+guarded against unsaved changes; <strong>All sources</strong> and leaving the page are. In Add a source,
+Escape after choosing a connector with nothing typed closes without the discard prompt. In
+the connector picker the cards are one tab stop and <strong>Close</strong> stays the sheet's last stop.
+A source with its own address logs the existing management-key warning once each time its
+client is built.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="logs-pages-are-a-moving-view">Logs pages are a moving view<a class="headerlink" href="#logs-pages-are-a-moving-view" title="Permanent link">&para;</a></h3>
+<p>The explorer pages without a point in time, so an event indexed late inside a range already
+shown appears on the next search. The status total is the first page's total, and a source
+that stops answering after the first page is left out of the later pages of that search.
+Logs reads at most 90 days and 2,000 rows a query. Live shows the newest 200 events of each
+refresh and marks the gap. Distinct counts across several sources are summed, so they are
+an upper estimate, and field statistics are sampled only on Elasticsearch 8.2 or later over
+1,000,000 events.</p>
+<p><strong>Required change:</strong> none; narrow the time range or the query.</p>
+<h3 id="push-sources-are-searched-over-the-events-they-hold-in-memory">Push sources are searched over the events they hold in memory<a class="headerlink" href="#push-sources-are-searched-over-the-events-they-hold-in-memory" title="Permanent link">&para;</a></h3>
+<p>A push source is searched over its newest 500 events, held in memory, and its values and
+the Demo simulators' compare exactly (no analysed text); keyword fields compare letter case
+exactly everywhere. In Demo Mode a query with a condition notes which of the five Demo
+simulators it searches, matched in Python. The Demo events are static and dated from the Demo start,
+so Logs opens on the last 24 hours in Demo Mode and Live adds no rows there.</p>
+<p><strong>Required change:</strong> none; the supported path for event logs that arrive by push is to
+forward them to Elasticsearch and add that as a pull source (OpenSearch cannot be read yet).</p>
+<h3 id="a-rows-role-comes-from-its-feeds-index-pattern">A row's role comes from its feed's index pattern<a class="headerlink" href="#a-rows-role-comes-from-its-feeds-index-pattern" title="Permanent link">&para;</a></h3>
+<p><code>@role</code>, <code>@feed</code> and a row's role come from the feed patterns matched against the concrete
+index name, read within the last 60 seconds. Since Round 20, the read paths (Logs,
+chat, investigations, the event reads and the record kind) also match a data stream's backing
+index (<code>.ds-&lt;stream&gt;-...</code>) by its stream's name, so a feed pattern written for the stream
+gives its records the feed's role; the poll path, and so ingestion and event routing, still
+match the concrete index name. Aliased alert indices do not match a pattern written for the
+alias, and a feed's own query is not applied to the role, so those records read by the pattern
+they match.</p>
+<p><strong>Required change:</strong> write feed patterns that match the concrete index names or the stream.</p>
+<h3 id="some-event-rows-still-show-a-module-as-their-rule">Some event rows still show a module as their rule<a class="headerlink" href="#some-event-rows-still-show-a-module-as-their-rule" title="Permanent link">&para;</a></h3>
+<p>A case event read from the log store (case Evidence, <code>GET /api/logs/event</code>) carries no
+<code>rule_kind</code>, so it shows its rule field even where that is the default <code>event.module</code>;
+Logs and the source's rows mark the module. Since Round 20 these rows and <code>/api/logs</code> rows
+carry an additive <code>rule_name</code>, and chat names the detection rule rather than the module, but
+the rows' <code>rule</code> is unchanged. An unfiltered rule breakdown in chat (for example <strong>Top
+detection rules</strong> over records, with no kind filter) on a source whose rule field is the
+default <code>event.module</code> still groups by the module; the rule name is used only when the question
+filters to alerts. A row's rule link scopes the rule sheet to that row's source. A severity
+link from an earlier version is rewritten as a quoted level (<code>@level:"high"</code>).</p>
+<p><strong>Required change:</strong> none; ask for alerts by name to group by rule name.</p>
+<h3 id="logs-on-a-keyboard-and-a-phone">Logs on a keyboard and a phone<a class="headerlink" href="#logs-on-a-keyboard-and-a-phone" title="Permanent link">&para;</a></h3>
+<p>The event table is one tab stop, but the field sidebar and the source chips hold many tab
+stops before it; <strong>Skip to the results</strong> and the <code>g</code> key go straight to the rows. On a
+phone the list is not windowed, so 2,000 rows draw every item. A first visit in a browser
+can move the results once, when the source strip arrives (a layout shift of about 0.03 in
+the Demo); a returning viewer's strip height is remembered. Related cases for an entity are
+in chat's entity answer, not in Logs.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="chat-and-the-investigator-use-the-query-language-only-in-part">Chat and the investigator use the query language only in part<a class="headerlink" href="#chat-and-the-investigator-use-the-query-language-only-in-part" title="Permanent link">&para;</a></h3>
+<p>The Logs query language (<code>connectors/filter_grammar.py</code>) serves Logs, and since Round 20 the
+model may write conditions in it, restricted to a fixed field list (<code>FieldPolicy.MODEL</code>):
+<code>hunt_analyze</code> applies them across sources, and <code>search_logs</code> and <code>log_stats</code> take a <code>where</code>
+condition for one Elasticsearch source. Otherwise chat's log lookups and the investigator keep
+their own fixed filters.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="trials-stop-measuring-at-publish">Trials stop measuring at publish<a class="headerlink" href="#trials-stop-measuring-at-publish" title="Permanent link">&para;</a></h3>
+<p>Publishing a version from a trial ends the comparison; there is no holdback that keeps
+measuring the published version on a share of cases. Moving a published version back to
+trial copies its text to a new version number, since published versions never change.</p>
+<p><strong>Required change:</strong> none; a holdback is on the roadmap.</p>
+<h3 id="trial-telemetry-has-no-per-arm-reasoning-and-a-coarse-step-reading">Trial telemetry has no per-arm reasoning and a coarse step reading<a class="headerlink" href="#trial-telemetry-has-no-per-arm-reasoning-and-a-coarse-step-reading" title="Permanent link">&para;</a></h3>
+<p>No reasoning summary of either investigation is stored; the case inspector shows each
+arm's figures and the reasoning is read through the live case. Step adherence counts the
+tool kind a Lookup step names, not the step itself. The live investigation's calls and
+tokens are joined from the ledger by case, surface, role and the run's time window and
+reconciled with the run's cost, since the ledger has no run id; one that does not reconcile
+reads "not recorded". Records sampled before this release have no live calls, tokens,
+tools, severity, source or entity kind.</p>
+<p><strong>Required change:</strong> none; a run id on the ledger and the reasoning summary are on the
+roadmap.</p>
+<h3 id="trial-answers-stay-hidden-while-cases-are-open">Trial answers stay hidden while cases are open<a class="headerlink" href="#trial-answers-stay-hidden-while-cases-are-open" title="Permanent link">&para;</a></h3>
+<p>Every breakdown, day count, matrix and distribution leaves out the answers of cases still
+open or in review, and trial spend is not shown by day for the same reason. Whole-trial
+totals can be compared with the visible records to learn the summed cost or count of the
+hidden cases, never a single hidden case's answer while more than one is hidden. A
+filtered Cases list pages by a fixed order, so a case whose classification arrives between
+two pages can be skipped on that pass (no case repeats). The reading over time shows only
+days on which a result or a view computed it, and days older than the 120-day ring lose
+their counts.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="moving-a-version-back-to-trial-can-leave-no-version-live">Moving a version back to trial can leave no version live<a class="headerlink" href="#moving-a-version-back-to-trial-can-leave-no-version-live" title="Permanent link">&para;</a></h3>
+<p>With <strong>No version meanwhile</strong>, the runbook (its Trial and Performance views included) is
+hidden from people without <code>runbooks:manage</code> or <code>runbooks:publish</code> until a version is
+published again. A failed trial start after the library write is reverted in the same
+request; if the revert also fails, the live version stays withdrawn and the copy waits in
+review, and the answer says so. When the trial store cannot be read the answer says it
+cannot tell whether the trial started, and a trial that could not be indexed is ended as
+Stopped. The outer <code>runbook.return_to_trial_failed</code> audit row carries no <code>tool_input</code>; the
+<code>runbook.return_to_trial_reverted</code> row and the answer name whether the trial ended.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="at-most-25-ended-trials-are-listed">At most 25 ended trials are listed<a class="headerlink" href="#at-most-25-ended-trials-are-listed" title="Permanent link">&para;</a></h3>
+<p>The Trials panel lists running trials and at most 25 ended in the last 90 days. Trials that
+ended before this release appear once backfilled from their runbooks' trial history; a
+trial already trimmed from that history (more than 20 ended, or over 64 KiB) is not listed.
+At most 5 ended trials are kept on a runbook when every skip and exclusion reason was
+counted and the end notes are long.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="runbook-performance-is-a-first-reading">Runbook Performance is a first reading<a class="headerlink" href="#runbook-performance-is-a-first-reading" title="Permanent link">&para;</a></h3>
+<p>Performance does not show why a run was abandoned, the auto-close review grades per
+runbook, or how often a matched runbook was not given. Its window is one of 7, 30 or 90
+days, This month or Last month, and p90 needs 10 completed runs.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="runbook-views-open-on-their-default-in-a-new-tab">Runbook views open on their default in a new tab<a class="headerlink" href="#runbook-views-open-on-their-default-in-a-new-tab" title="Permanent link">&para;</a></h3>
+<p>A link typed or opened in a new tab opens the runbook on its default view, not on a named
+view or section. A runbook remembers the editor view each viewer last chose, so after
+<strong>Trial an edit</strong> (which opens Edit) the next visit to a runbook opens on Edit.</p>
+<p><strong>Required change:</strong> none; typed deep links for runbook views are on the roadmap.</p>
+<h3 id="calendar-ranges-only-where-the-endpoint-takes-them">Calendar ranges only where the endpoint takes them<a class="headerlink" href="#calendar-ranges-only-where-the-endpoint-takes-them" title="Permanent link">&para;</a></h3>
+<p>Calendar and custom ranges are offered on Logs, the Audit log, Team activity (whole days)
+and the rule sheet. Overview, Metrics, Cost, Agent effectiveness, Standup and dashboards read
+a rolling window ending now (<code>window_hours</code>), so "last week" or "this month" there needs the
+window grammar on those endpoints first. <code>@/lib/time</code> knows the viewer's two zones (local
+and UTC) only; chat chart re-binning and the Team person sheet's event times keep their own
+zone formatting so they agree with the zone the server counted in.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="some-console-budgets-read-over-on-an-idle-machine">Some Console budgets read over on an idle machine<a class="headerlink" href="#some-console-budgets-read-over-on-an-idle-machine" title="Permanent link">&para;</a></h3>
+<p>The Round 19 smoothness budgets were measured again on the Round 20 release tree on an idle
+four-CPU machine on 2026-12-17, over all 34 pages (the Hunts page included). Every page and
+overlay passes axe and the reduced-motion check in both themes, and the Chat page, rebuilt in
+Round 20, passes all of its own budgets and no longer moves on a first load (a layout shift of
+0, from 0.102); its route header and longest task pass on a five-run repeat, after the first run
+read the light route header at 110.9 ms against 100. On 2026-12-14 opening Sources from What's
+new read 84 to 90 ms against 200, and scrolling 2,000 Logs rows held a frame p95 of 16.8 ms (one
+60 Hz frame; the budget allows 0.5 ms of timer jitter over 16.7 ms). These still read over or at
+their budgets:</p>
+<ul>
+<li>The Cases page: its cold load reads 374 to 403 ms against 400 and its interaction delay 120
+  to 128 ms against 120. With 2,000 cases (the scale measurement) the cold loads of Overview,
+  Standup, Cases, Investigate and Audit read 452 to 655 ms against 400 (500 for Overview), and
+  the Cases and Audit interaction delays 120 to 128 ms against 120. Part of it is the
+  measurement's own request interception; the rest is the size of the case list's first page
+  (200 full cases, about 840 KB). These readings depend on the machine: the Round 19 build,
+  measured on the same machine in the same hour, reads them about the same or slower (at 2,000
+  cases its cold loads read 523 to 809 ms; only its Cases cold load reads faster, by about 20 ms
+  on average), where on 2026-12-14 it read 280 to 498 ms.</li>
+<li>Case Manager with 2,000 cases: its cold load reads 587 to 683 ms against the 600 ms budget for
+  every page. The Round 19 build reads 609 to 649 ms on the same machine in the same hour, where
+  on 2026-12-14 it read 403 ms.</li>
+<li>The Cases route with 2,000 cases is ready in 150 to 226 ms against 200, and in five same-hour
+  comparisons with the Round 19 build about 24 ms later on average (196 to 226 ms against 158 to
+  202 ms), a Round 20 change. The Cases page's own code is unchanged in Round 20.</li>
+<li>The Runbooks library moves on a first load: a layout shift of 0.095 to 0.106 against the 0.1
+  budget for every page.</li>
+<li>The Knowledge and Chat route headers sit at their 100 ms budget: Knowledge medians of 96 to
+  118 ms (the Round 19 build reads 120 ms on the same machine), and the Chat route header 110.9
+  ms (light) in the first chat measurement and 89 to 91.8 ms in its five-run repeat.</li>
+</ul>
+<p><strong>Required change:</strong> none for this release; a compact case list read and a steady first load
+for Runbooks are on the roadmap.</p>
+<h3 id="small-interface-limits-from-the-sweep">Small interface limits from the sweep<a class="headerlink" href="#small-interface-limits-from-the-sweep" title="Permanent link">&para;</a></h3>
+<p>The Overview phone strip hides its fifth and sixth figures below 640px and does not remember
+<strong>Show all figures</strong>. Knowledge labels cover the 200 most recently updated closed cases;
+older or reopened ones read "Resolved case". Of Review, Inbox and Approvals, only Approvals
+has a navigation rail count; Review and Inbox keep theirs in Case Manager and on the bell.
+In the first frames of a 500-row Audit page, a keyboard move to a row not drawn yet (End)
+moves the tab stop without moving focus, and a <strong>Load more</strong> page appears all at once.
+Compact table density changes the row padding only. The Baseline, Campaigns and Auto-tuning
+policy forms keep their own layout. A first visit in a new browser with Demo Mode on can
+shift the header once.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="reading-all-log-sources-is-opt-in-and-its-time-default-is-an-estimate">Reading all log sources is opt-in, and its time default is an estimate<a class="headerlink" href="#reading-all-log-sources-is-opt-in-and-its-time-default-is-an-estimate" title="Permanent link">&para;</a></h3>
+<p>Investigations keep the original access (<code>investigator_logs.mode</code> <code>v1</code>) unless an admin turns
+on <strong>Read all log sources during investigations</strong>. The time default of reading all sources (300
+seconds) is an estimate, because model latency cannot be measured offline; the token default
+(120,000) is measured on a worst-case offline planner (about 88,000 tokens). The
+offline evaluation uses scripted planners: the injection rows it plants never reach a planner,
+because the rows the investigator is shown carry no message text, so the lane's forced pass
+covers that category instead. Replay runs stay on the original access.</p>
+<p><strong>Required change:</strong> none; compare with your analysts' classifications before switching.</p>
+<h3 id="the-investigator-log-access-comparison-has-bounds">The investigator log access comparison has bounds<a class="headerlink" href="#the-investigator-log-access-comparison-has-bounds" title="Permanent link">&para;</a></h3>
+<p>The comparison does not run in Demo Mode or under row-level data scope, its reading is recorded
+and never acts on its own, and the default stays the original access whatever it reads. Its
+Inbox notices do not open Settings: the Inbox follows case and job links only.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="the-per-source-read-limit-is-counted-in-each-backend-process">The per-source read limit is counted in each backend process<a class="headerlink" href="#the-per-source-read-limit-is-counted-in-each-backend-process" title="Permanent link">&para;</a></h3>
+<p><code>caps.max_log_reads_per_minute_per_source</code> is counted in each backend process, so two replicas
+each allow the full rate (one daily event review runs at a time everywhere). People's own reads
+(the Logs page, View event) are not metered by it and keep their coalesced audit rows.</p>
+<p><strong>Required change:</strong> none; 0.2 supports one backend replica.</p>
+<h3 id="what-the-ai-investigation-tab-reads-is-bounded">What the AI investigation tab reads is bounded<a class="headerlink" href="#what-the-ai-investigation-tab-reads-is-bounded" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A later investigation of the same case can see events indexed late inside the same window.</li>
+<li>A run recorded before 0.2.1 lists its event lookups with the count it recorded, as a lower
+  bound ("at least 7 records"), because the old audit row did not say whether the count was
+  exact; its window is the original access's "last 24 hours", not two instants.</li>
+<li>A search's kind counts are counted in the events it returned, not over its whole total; when
+  the two differ the row says "returned" ("5 events returned").</li>
+<li>The investigator's fail-safe acts only on citations it cannot verify: a verdict that cites
+  nothing is not sent to a person by it.</li>
+<li>A read filtered to event logs or to undeclared records offers no <strong>Open in Logs</strong> (on the AI
+  investigation tab or in a chat answer), because <code>@role:events</code> in the Logs query language also
+  matches undeclared records; <strong>Copy query</strong> gives the read instead. A read filtered to alerts
+  opens with the alerts role, except one that read a push source's in-memory events (Logs reads
+  those records' role from the source's role as it is set now) and, on the AI investigation tab,
+  one recorded without a stored query: those keep <strong>Copy query</strong> or <strong>Query</strong> too.</li>
+</ul>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="chat-and-the-logs-page-name-records-differently-in-places">Chat and the Logs page name records differently in places<a class="headerlink" href="#chat-and-the-logs-page-name-records-differently-in-places" title="Permanent link">&para;</a></h3>
+<p>Records from a feed that declares no role are never called alerts or events, but the words
+differ in a few places:</p>
+<ul>
+<li>In the Logs query language <code>@role:events</code> matches undeclared records as events; the <strong>Kind</strong>
+  column and the chart's <strong>Kind</strong> split tell them apart. Under the <strong>Level</strong> and <strong>Source</strong>
+  splits the Logs page calls every matching record an event (the status count, the
+  explanations, the field sidebar and the entity band), where chat says records.</li>
+<li>Only <code>search_logs</code>, <code>investigate_entity</code> and a <code>log_stats</code> count filtered or grouped by kind
+  learn the kinds they counted. An unfiltered, ungrouped <code>log_stats</code> count (log volume, top
+  hosts, severity) and any comparison of periods without a kind filter always say "records",
+  even on a source whose feeds hold one kind; asking for alerts or event logs by name, or for a
+  count by kind, names them.</li>
+<li>An entity profile's <strong>Records by kind</strong> can count fewer records than its <strong>Records</strong> figure (a
+  source that counted none by kind); its caption then says so ("Counted in 16 of the 36
+  records").</li>
+<li>Chat's compatibility mode (the single-query path kept byte-identical) does not count by kind,
+  and its matching table is titled "Matching events" whatever the kinds.</li>
+<li>The Kind column shows only in tables the log lookups build; answers saved before 0.2.1 show
+  none. <strong>Rows shown</strong> counts the rows a table holds (its newest records), not every record the
+  search found; the caption and Records by kind give the totals.</li>
+</ul>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="in-the-demo-show-alerts-from-a-named-source-lists-cases">In the Demo, "Show alerts from" a named source lists cases<a class="headerlink" href="#in-the-demo-show-alerts-from-a-named-source-lists-cases" title="Permanent link">&para;</a></h3>
+<p>The Demo's chat planner cannot map a source's name to a source filter, so "Show alerts from
+Splunk" answers with the newest cases, as before, not with that source's alerts. A real
+deployment's assistant chooses its own lookups.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="in-the-demo-a-hunt-promptbooks-later-steps-run-the-hunt-again">In the Demo, a hunt promptbook's later steps run the hunt again<a class="headerlink" href="#in-the-demo-a-hunt-promptbooks-later-steps-run-the-hunt-again" title="Permanent link">&para;</a></h3>
+<p>The Demo's chat planner reads earlier answers only through the conversation's digest, so a
+hunt promptbook's follow-up step (a question about what the hunt found) and its report step
+run the earlier hunt again over that hunt's window before following its top candidate in the
+logs or writing the report; the run log shows a second hunt lookup. A real deployment's
+assistant chooses its own lookups.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="the-daily-event-review-samples-and-reads-only-declared-event-logs">The daily event review samples, and reads only declared event logs<a class="headerlink" href="#the-daily-event-review-samples-and-reads-only-declared-event-logs" title="Permanent link">&para;</a></h3>
+<p>The review samples and counts; it does not see every event, and "no leads" is never "no
+threat". Lead precision is measured from graded leads, never assumed. It reads only records
+whose feed declares the <strong>Events</strong> role, on Elasticsearch sources and push sources: a source
+whose feeds declare no role is not reviewed until an Events feed is declared (chat hunts read
+such records and label them undeclared), and OpenSearch and Wazuh sources are not read in this
+version. A push source keeps only its newest 500 events, so it cannot be reviewed after that.</p>
+<p><strong>Required change:</strong> forward event logs to Elasticsearch and add it as a pull source (see
+<a href="../../sources/event-logs-by-push/">Send event logs to a searchable store</a>).</p>
+<h3 id="the-reviews-window-and-its-first-day">The review's window and its first day<a class="headerlink" href="#the-reviews-window-and-its-first-day" title="Permanent link">&para;</a></h3>
+<p>Data indexed after the fire time for the reviewed day is not reviewed: the window ends at local
+midnight, and the default fire time leaves six hours of slack. Turning the review on never
+reviews earlier days: the first scheduled review is the next fire time, and <strong>Run once now</strong>
+covers the last 24 hours. A history read that times out or loses a shard makes its candidates
+"not seen in the part of the history read", never leads, so a slow cluster can hide a
+first-seen or rare finding for that day (the report says which reads were cut).
+<code>hunt-auth-spray</code> needs at least 3 accounts and 10 failures from one source in the window, so a
+slower spray is missed by that hunt. Before the first run the expected reads assume every
+indicator group (addresses; users and hosts; domains, hashes and URLs); a run reads only the
+groups it has values for. A case's indicators are its entity only, and the library rotation
+counts the top technique of last week's cases.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="the-reviews-sampling-is-proven-on-the-in-memory-client">The review's sampling is proven on the in-memory client<a class="headerlink" href="#the-reviews-sampling-is-proven-on-the-in-memory-client" title="Permanent link">&para;</a></h3>
+<p><code>top_hits</code> under <code>composite</code> with a random score is verified on the in-memory test client and
+by the read-only operator probe <code>scripts/probe_hunt_sampling.py</code>, not in CI against a real
+cluster; the random score can repeat across shards at equal <code>_seq_no</code>, a mild correlation the
+report states. A sequence's ES|QL counts first and then events per key; Agentic SOC checks the
+order and the time bound in code, and the ES|QL says so in a comment. Only 9 of the 18 hunt use
+cases are in the evaluation gate (Tested); the other 9 are drafts. The investigator scenarios'
+rule-grouped clusters carry a host as their entity, an evaluation detail.</p>
+<p><strong>Required change:</strong> run the probe against your own cluster once.</p>
+<h3 id="lead-triage-is-narrow">Lead triage is narrow<a class="headerlink" href="#lead-triage-is-narrow" title="Permanent link">&para;</a></h3>
+<p>Lead triage by the investigator is off by default. It re-reads a lead's events on one source,
+the one holding most of them (the investigator's own reads can reach the others), tells the
+investigator about the whole re-read (up to 50 events) and shows it the earliest five as sample
+rows, as every case cluster is sampled. It writes notes and finds no leads, so it adds no
+per-method precision row. The Demo shows no AI note: its seven reports run the code methods
+only, at no cost.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="working-with-leads-and-the-schedule">Working with leads and the schedule<a class="headerlink" href="#working-with-leads-and-the-schedule" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A lead's events are read when you ask (<strong>Show the event</strong>), not when the card opens, because
+  each read is an audited read of your SIEM.</li>
+<li><strong>Mark benign</strong> stores one suppression per method family, so hiding a lead found by two
+  families makes two suppressions (the dialog does it in one step).</li>
+<li>The schedule's time is a 24-hour text field (<code>HH:MM</code>), not a time picker, and <strong>Run now</strong>
+  checks no source test: the source's own read decides.</li>
+<li>Deleting reports is an API call (<code>DELETE /api/hunts/reports</code>, a fresh sign-in and the phrase
+  <code>DELETE HUNT REPORTS</code>); the Hunts page has no button for it. A cases or sources reset also
+  deletes them. Documents of reports that leave the 90-day list are removed by later runs, at
+  most 40 runs' documents a run, the rest waiting in a list of at most 200.</li>
+<li><code>where</code> on <code>search_logs</code> and <code>log_stats</code> reads one Elasticsearch source; across several
+  sources or on a push source it is refused with a sentence (<code>hunt_analyze</code> applies conditions
+  across sources).</li>
+<li>Promote and Investigate of one lead run one at a time through a lock held in the backend
+  process, like the case locks. When Promote keeps the owner of an open case, the toast names the
+  owner by user name, and the audit row alone does not say the owner was kept (the case's history
+  and the response do).</li>
+<li>A review job that stops while finishing its report (a restart, for example) and is resumed
+  keeps the report it saved and applies its lead rows, lead counts and metrics once. Three cases
+  remain: a stop between sending the run's notice and recording it sends the notice once more;
+  <strong>Jobs</strong> lists the interrupted step as failed while the job ends as the report reads; and if
+  the schedule cannot be read when the resumed job finishes, that run's lead rows, lead counts and
+  metrics are not written, though its report keeps its leads.</li>
+</ul>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="the-zone-change-warning-reads-the-audit-log">The zone change warning reads the audit log<a class="headerlink" href="#the-zone-change-warning-reads-the-audit-log" title="Permanent link">&para;</a></h3>
+<p>On the Schedule tab, after a change of time zone while the review is on (on the Hunts page, or
+of the SLA policy's zone in Settings when the review has no zone of its own, which writes the
+same <code>hunt.schedule_changed</code> row), the warning about the unreviewed hours comes from the
+change's audit record. A viewer without <code>audit:view</code> sees no warning, and each read is recorded
+as a view of the audit log, at most once per plan change or zone in a browser session.</p>
+<p><strong>Required change:</strong> none; a server-side field would remove both.</p>
+<h3 id="the-plan-preview-in-demo-mode-previews-the-deployments-plan">The plan preview in Demo Mode previews the deployment's plan<a class="headerlink" href="#the-plan-preview-in-demo-mode-previews-the-deployments-plan" title="Permanent link">&para;</a></h3>
+<p><code>POST /api/hunts/plan/preview</code> while Demo Mode is on checks the plan against the deployment's
+own sources, so a Demo source id is refused with <code>422 hunt_schedule_invalid</code>, and it shows the
+deployment's sources' stored test readiness (their names need <code>sources:read</code>). It reads no
+source and changes nothing, and the Console never calls it in Demo Mode; only a direct API call
+reaches it.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="the-demos-daily-event-review-is-a-fixed-week">The Demo's daily event review is a fixed week<a class="headerlink" href="#the-demos-daily-event-review-is-a-fixed-week" title="Permanent link">&para;</a></h3>
+<p>The Demo's seven reports review the seven days before the Demo started (in UTC), and the
+Metrics month is seeded: 30 graded sample leads, 9 of them counted before the seven reports so
+precision shows. Grades and promotions are refused in Demo Mode, and the Hunts page shows one
+Demo notice (the Metrics tab says "Demo figures"). A Demo started before 06:00 UTC shows its
+newest report as run just before it started, that morning as already succeeded, and the next
+run as tomorrow at 06:00. Turning Demo Mode on computes the reports in the background for about
+8 to 13 seconds, during which the Console can pause for up to about a second.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="the-chat-page-has-a-few-bounds">The chat page has a few bounds<a class="headerlink" href="#the-chat-page-has-a-few-bounds" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Offline detection follows the browser's own signal, which can be wrong both ways (a local Demo
+  with the network off still answers; a captive network reads as online).</li>
+<li>A stored <strong>Comfortable</strong> conversation width now caps charts and tables at 48rem (it was
+  64rem); text never followed the width.</li>
+<li>The assistant mark is a generic sparkle; an organisation's logo is not used in answers.</li>
+<li>The step inspector sits beside the conversation only when 640 px of conversation stay
+  uncovered (with the history rail docked, from a window of about 1,530 px with the navigation
+  collapsed or 1,710 px with it open); otherwise it is modal.</li>
+<li>A hunt outcome has no block of its own: it shows as a callout at the top of the answer, with
+  the findings and a note naming the data gaps.</li>
+<li>An event table with many columns is wider than the 48rem column: its last text column wraps
+  first, then the table scrolls inside its panel.</li>
+<li>An answer's first paragraph is set larger as its lead while it stays within 280 characters, so
+  one that grows past that while it is written switches once to the body size.</li>
+<li>On a phone, a case list's loading placeholder can be shorter than the list it becomes, so the
+  answer below moves down once when the list arrives.</li>
+<li>After an Ask AI question fails, the docked start that appears has no "Answers can be wrong"
+  line, so the message box does not move; a new chat brings the line back.</li>
+<li>The chat's accessibility check does not cover the brief frame drawn before the conversation
+  list loads.</li>
+</ul>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="health-figures-belong-to-one-backend-process">Health figures belong to one backend process<a class="headerlink" href="#health-figures-belong-to-one-backend-process" title="Permanent link">&para;</a></h3>
+<p>Health's trends and its model call, request, notification, live update, cache and audit write
+counts belong to the backend process that answers and start empty after a restart; with more
+than one backend process the page says so but does not combine them. A <strong>Noticed</strong> time is when
+this process first saw a condition, so after a restart it is the restart.</p>
+<p><strong>Required change:</strong> none; 0.2 supports one backend replica.</p>
+<h3 id="some-health-readings-are-approximate">Some Health readings are approximate<a class="headerlink" href="#some-health-readings-are-approximate" title="Permanent link">&para;</a></h3>
+<p>PostgreSQL store sizes are the planner's estimates, and Elasticsearch store sizes in bytes are
+not measured. Memory limits and processor quotas are read from Linux cgroups; elsewhere they read
+<strong>Not measured</strong>. Model call and request latencies are approximate (the upper bound of a
+histogram bin). Health thresholds are fixed in this release, and chat does not read the Health
+figures yet. The top bar's status pill covers the state store and the knowledge corpus only;
+<strong>Settings → Organization → Health</strong> checks everything. The strip's tiles explain their state
+word on mouse hover only; keyboard and screen reader users get the same explanation from each
+group's state word.</p>
+<p><strong>Required change:</strong> none.</p>
+<h3 id="three-help-center-diagrams-load-their-renderer-from-a-public-script-host">Three Help Center diagrams load their renderer from a public script host<a class="headerlink" href="#three-help-center-diagrams-load-their-renderer-from-a-public-script-host" title="Permanent link">&para;</a></h3>
+<p>The Help Center's home page, the release channels page and the ingestion architecture page draw
+a diagram with Mermaid, which the documentation theme loads from a public script host
+(<code>unpkg.com</code>). An offline or air-gapped install shows each diagram's source instead of the
+drawing, and an online one asks that host for the script. The Help Center's fonts are
+self-hosted since 0.2.1.</p>
+<p><strong>Required change:</strong> none for this release; bundling the renderer would add about 3 MB to the
+Help Center.</p>
 <h2 id="version-02-constraints">Version 0.2 constraints<a class="headerlink" href="#version-02-constraints" title="Permanent link">&para;</a></h2>
 <h3 id="one-click-updates-support-one-deployment-profile">One-click updates support one deployment profile<a class="headerlink" href="#one-click-updates-support-one-deployment-profile" title="Permanent link">&para;</a></h3>
 <p>The unpublished 0.1.2 snapshot introduced source discovery and coherent-pair
@@ -5224,9 +8775,10 @@ activation but did not publish the host supervisor or signed upgrade plan. Versi
 0.2.0 carries the version-1 supervisor protocol and canonical base-Compose contract
 without broadening its supported topology. It still cannot retroactively install a
 privileged host component. A supported canonical v0.1.1 installation requires one manual
-<code>scripts/bootstrap-updater.sh</code> step from the clean, exact annotated <code>v0.2.0</code> tag whose
+<code>scripts/bootstrap-updater.sh</code> step from the clean, exact annotated <code>v0.2.1</code> tag whose
 commit remains contained in <code>origin/main</code>; that step delegates the full
-v0.1.1 to v0.2.0 transition to the signed plan. That tag is not an installation source
+v0.1.1 to v0.2.1 transition to the signed plan. A deployment bootstrapped on 0.2.0 needs no
+second bootstrap and updates from the Console. That tag is not an installation source
 until the complete signed publication and canonical runtime acceptance evidence exists.
 Testing/source-built 0.1.3 and the
 non-installable v0.1.4/v0.1.5 attempts, plus the published-but-bootstrap-blocked
@@ -5529,6 +9081,11 @@ floors have not yet been benchmarked across representative source mixes. Candida
 deferred only by the per-tick cap are now read from durable case state and drained on
 a later quiet tick; risk/policy candidates intentionally await operator action or new
 evidence.</p>
+<p>Since 0.2.1, a feed declared as <strong>Events</strong> sends a cluster to an investigation only when a
+signal fires (Settings → Advanced → Event routing, <strong>On a signal</strong> by default), and event
+investigations stop at the events share of the budget (60% by default); feeds that declare
+no role keep the routing score described above. See
+<a href="../../automation/#event-routing">Automation</a>.</p>
 <p>Do not assume “all events are read” means “all events receive an LLM call.” That
 would be prohibitively expensive. Validate that enabled deterministic detectors,
 baselines, and risk settings produce the expected candidates and latency for each
@@ -5576,8 +9133,8 @@ and a short ID until the lookups return case numbers, and chat cannot yet filter
 the signed-in analyst, so the answer to "Which of my open cases should I work on first?"
 says so and shows the open queue by assignee.</p>
 <h3 id="case-chat-is-a-sixth-tab">Case chat is a sixth tab<a class="headerlink" href="#case-chat-is-a-sixth-tab" title="Permanent link">&para;</a></h3>
-<p>A case has six tabs this release: Brief, Evidence, AI investigation, Response, Activity
-and Chat. Alt+2, Alt+4 and Alt+5 open different tabs than in earlier releases, and Chat
+<p>A case has six tabs this release: Summary (the Brief in 0.2.0), Evidence, AI
+investigation, Response, Activity and Chat. Alt+2, Alt+4 and Alt+5 open different tabs than in earlier releases, and Chat
 moved to Alt+6. A later release is planned to move case chat into the case facts column,
 which brings the tabs back to five and changes the keys again.</p>
 <h3 id="explanations-of-older-records-use-todays-settings">Explanations of older records use today's settings<a class="headerlink" href="#explanations-of-older-records-use-todays-settings" title="Permanent link">&para;</a></h3>
@@ -5595,11 +9152,26 @@ the backlog. A provider saved before 0.2.0 with a custom role value is kept as s
 until it is next changed. Give an SSO user custom-role grants on their account after
 their first sign-in. A generic OIDC provider saved with no display name shows its id on its
 sign-in button; give it a display name.</p>
+<h3 id="single-sign-on-behind-a-tls-ingress">Single sign-on behind a TLS ingress<a class="headerlink" href="#single-sign-on-behind-a-tls-ingress" title="Permanent link">&para;</a></h3>
+<p>The backend builds the single sign-on callback address from the request it receives. In the
+reference Compose stack that request comes from the Web container over plain HTTP, and the
+backend image runs without trusting the Web container's forwarded headers, so behind a TLS
+ingress the callback it sends to the identity provider starts with <code>http://</code> although the
+provider editor's <strong>Callback URL</strong> shows the <code>https://</code> address. A provider registered with
+the <code>https://</code> callback then refuses the sign-in with a redirect URI mismatch. This holds in
+0.2.0 and 0.2.1. To check, open <code>https://&lt;your host&gt;/api/auth/sso/authorize?provider=&lt;id&gt;</code> and
+read the <code>redirect_uri</code> parameter of the returned <code>auth_url</code>: when it starts with
+<code>http%3A%2F%2F</code>, SSO cannot complete behind that ingress. Use password sign-in with two-factor
+authentication there, and keep a local administrator account.</p>
 <h3 id="two-factor-setup-screens-differ">Two-factor setup screens differ<a class="headerlink" href="#two-factor-setup-screens-differ" title="Permanent link">&para;</a></h3>
 <p>The optional <strong>Secure your account</strong> step of the first-run setup keeps the Settings card
-layout: the QR code beside the text, a secret that is cut off, and a smaller code field. In
-the required two-factor setup on the sign-in page, the "I have saved my recovery codes" box
-and the Copy, Copy all and Download buttons are smaller than 44 px on a phone.</p>
+layout: the QR code beside the text and a secret that is cut off. In the required
+two-factor setup on the sign-in page, the "I have saved my recovery codes" box and the
+Copy, Copy all and Download buttons are smaller than 44 px on a phone.</p>
+<h3 id="the-sign-in-code-step-draws-six-boxes-resolved-in-021">The sign-in code step draws six boxes (resolved in 0.2.1)<a class="headerlink" href="#the-sign-in-code-step-draws-six-boxes-resolved-in-021" title="Permanent link">&para;</a></h3>
+<p>The sign-in's second-factor challenge now carries <code>mfa_digits</code>, and the signed-in account
+carries it too, so the <strong>Enter your code</strong> step and the <strong>Confirm your identity</strong> dialog
+draw and check as many digits as <code>mfa.digits</code> asks for (6 to 8), as MFA setup does.</p>
 <h3 id="cost-figures-in-recorded-text-follow-costview-but-search-still-matches-them">Cost figures in recorded text follow cost:view, but search still matches them<a class="headerlink" href="#cost-figures-in-recorded-text-follow-costview-but-search-still-matches-them" title="Permanent link">&para;</a></h3>
 <p>Without <code>cost:view</code>, the cost figures in the text of a case's timeout, decision, runbook
 AI and budget rows, and in a replay experiment's spend row, read "hidden", and amounts
@@ -5625,7 +9197,7 @@ cases; it is not shipped.</p>
 <h3 id="the-demo-does-not-show-every-live-behaviour">The Demo does not show every live behaviour<a class="headerlink" href="#the-demo-does-not-show-every-live-behaviour" title="Permanent link">&para;</a></h3>
 <ul>
 <li>A change to the auto-close policy in <strong>Settings</strong> changes the sentence in a case's
-  Decision lane, but the Demo keeps deciding with its own policy, so the two disagree until
+  Summary Decision, but the Demo keeps deciding with its own policy, so the two disagree until
   you undo the change.</li>
 <li>The Demo runs every AI investigation at once, without the investigation slots, so "AI
   queued" and the queue's notice about waiting runs never show there.</li>
