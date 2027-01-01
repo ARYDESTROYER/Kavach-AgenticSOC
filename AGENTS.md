@@ -1806,12 +1806,13 @@ v0.2.1" (20:35Z, assets `upgrade-plan.json` and `upgrade-plan.sigstore.json`) wi
 and signed; canonical acceptance (M5: the v0.1.1 bootstrap, the Console update from a
 bootstrapped 0.2.0 with the supervisor's self-replacement, and the rollback to 0.2.0) is the
 maintainer's and open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release verified as
-installable (REL-D15). Next: M5; the Help Center accessibility fix, with axe added to the
-release walk's Help Center checks, in 0.2.2; and ruling I46's later test pins, which `Testing`
-has and `main` lacks, reach `main` with 0.2.2 (on `main`'s tree one case of
-`test_runbook_trial_shadow.py` fails from 2027-01-30, five of `test_investigator_mode_trial.py`
-from 2027-03-16, one each of `test_hunt_demo.py` and `test_hunt_finalize_resume.py` from
-2027-04-01 and one of `test_runbook_stores.py` from 2027-10-01, UTC).
+installable (REL-D15). Next: M5; M6 (the iOS zoom check), which has no recorded result; the Help
+Center accessibility fix, with axe added to the release walk's Help Center checks, in 0.2.2; and
+ruling I46's later test pins, which `Testing` has and `main` lacks, reach `main` with 0.2.2 (on
+`main`'s tree one case of `test_runbook_trial_shadow.py` fails from 2027-01-30, five of
+`test_investigator_mode_trial.py` from 2027-03-16, one each of `test_hunt_demo.py` and
+`test_hunt_finalize_resume.py` from 2027-04-01 and one of `test_runbook_stores.py` from
+2027-10-01, UTC).
 
 **Round 20 preceded Round 21**: five packages on branch `claude/round20` (from `92ace0fe`,
 Round 19's merge into `Testing`, PR #158), each specified, critiqued independently and revised,
@@ -1899,12 +1900,13 @@ deep-audit hardening pass (2026-07-14/15)** fixed **47 verified findings** (0 cr
 high / 24 med / 13 low) from a 24-auditor + adversarial-verify Workflow — one atomic
 commit per finding on `Testing` (`c5516e5`→`abd0385`), local only, not tagged or pushed.
 See the "Deep-audit hardening" bullet in the round summary and the 2026-07-15 `Journal.md`
-entry. The product release is now Version **`0.2.1`** (documentation line 0.2), the first
-patch on top of 0.2.0, into which the never-tagged 0.1.13 candidate folded: changes must
-integrate and pass acceptance on `Testing`, then the exact accepted commit promotes to the
-Stable `main` branch and receives the immutable `v0.2.1` tag. Version 0.2.2 (Round 21) is the
-Testing candidate that follows it. Use `git log -1`, `VERSION`, and the latest `Journal.md` entry for the
-exact current snapshot rather than an embedded HEAD hash. Round 9c (`559ce88`, PR
+entry. The product release is now Version **`0.2.1`** (documentation line 0.2), the first patch
+on top of 0.2.0, into which the never-tagged 0.1.13 candidate folded: its changes integrated and
+passed acceptance on `Testing`, reached the Stable `main` branch as `3099f94a` (pull request
+169, the one-off exception described in the 0.2.1 release preparation paragraph above), and that
+commit carries the immutable `v0.2.1` tag since 2027-01-01. Version 0.2.2 (Round 21) is the
+Testing candidate that follows it. Use `git log -1`, `VERSION`, and the latest `Journal.md`
+entry for the exact current snapshot rather than an embedded HEAD hash. Round 9c (`559ce88`, PR
 #27) is historical;
 `feature/round7-ui-overhaul` (Rounds 7–8) merged via PR #23/#24, Round 9 via PR #25,
 Round 9b via PR #26. Round 10 ("Autopilot & Comprehensive Ingestion + motion.dev")
@@ -1959,12 +1961,12 @@ controls and must be verified independently of source changes; SPEC §4.11 lists
 maintainer actions M1 to M7 the 0.2.0 release depends on (among them the default branch back
 to `main`, done, and a required dress rehearsal in a disposable repository). Version 0.2.1 is the
 current release: the immutable annotated `v0.2.1` tag was created on 2027-01-01 from `3099f94a`
-(PR #169 from `1212b34e`, the preparation promoted on 2026-12-23, which is never tagged: the
-re-date, its records and the calendar test fix), and its signed plan, public GitHub Release,
-anonymously readable image digests and Stable documentation were published the same day, as the
-0.2.1 release preparation paragraph above says; it becomes installable only after canonical
-acceptance (M5) passes; it changes no state schema, updater protocol, signed-plan schema,
-process privilege or frozen-base bytes,
+(pull request 169, which carries the re-date, its records and the calendar test fix onto
+`1212b34e`, the preparation promoted on 2026-12-23, which is never tagged), and its signed plan,
+public GitHub Release, anonymously readable image digests and Stable documentation were
+published the same day, as the 0.2.1 release preparation paragraph above says; it becomes
+installable only after canonical acceptance (M5) passes; it changes no state schema, updater
+protocol, signed-plan schema, process privilege or frozen-base bytes,
 keeps the `ARYDESTROYER/Kavach-AgenticSOC` update repository, and adds three key-value
 namespaces: `runbook_trials` (Round 17), which a cases reset clears, `source_tests` (Round 19),
 which the sources and factory resets clear, and `hunts` (Round 20), whose reports, leads and

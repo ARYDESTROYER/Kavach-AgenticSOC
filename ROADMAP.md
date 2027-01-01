@@ -89,12 +89,13 @@ with the `latest` and `stable` aliases. The published digests, under
 are in `docs/releases/0.2.1.md` (REL-D26). v0.2.1 is published and signed; canonical acceptance
 (M5: the v0.1.1 bootstrap, the Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0)
 is the maintainer's and open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release
-verified as installable (REL-D15). Next: M5; the Help Center accessibility fix, with axe added to
-the release walk's Help Center checks, in 0.2.2; and ruling I46's later test pins, which `main`
-lacks, reach `main` with 0.2.2 (on `main`'s tree one case of `test_runbook_trial_shadow.py`
-fails from 2027-01-30, five of `test_investigator_mode_trial.py` from 2027-03-16, one each of
-`test_hunt_demo.py` and `test_hunt_finalize_resume.py` from 2027-04-01 and one of
-`test_runbook_stores.py` from 2027-10-01, UTC).
+verified as installable (REL-D15). Next: M5; M6 (the iOS zoom check), which has no recorded
+result; the Help Center accessibility fix, with axe added to the release walk's Help Center
+checks, in 0.2.2; and ruling I46's later test pins, which `main` lacks, reach `main` with 0.2.2
+(on `main`'s tree one case of `test_runbook_trial_shadow.py` fails from 2027-01-30, five of
+`test_investigator_mode_trial.py` from 2027-03-16, one each of `test_hunt_demo.py` and
+`test_hunt_finalize_resume.py` from 2027-04-01 and one of `test_runbook_stores.py` from
+2027-10-01, UTC).
 
 **Version `0.2.0` (documentation line 0.2; Round 16):** the
 never-tagged 0.1.13 candidate folds into 0.2.0, released under the
@@ -1439,6 +1440,11 @@ Interface and tours (UIL, UIG1, UIG2, TOUR):
   sits outside the page's landmarks (axe's best-practice `region` rule), and an open save-failure
   alert's `AlertTitle` is an `h5` (`heading-order`); give the hover card's content a landmark or
   role and the alert title a heading level that follows its place.
+- ☐ **Help Center accessibility** (S, for 0.2.2; found by the independent check of the 0.2.1
+  `main` commit's build, `docs/releases/known-limitations.md`, Version 0.2.1): a name for each
+  What's new figure link, or no link around the copy hidden for the other theme; the light
+  theme's navigation and search text at 4.5:1 or more; and axe in the release walk's Help Center
+  checks.
 - ☑ **Key guide regions** (V-CON-2, `INT.md` sections 3 and 17.9): with two key guides open on
   one page, as on a source's Configuration tab, axe's best-practice `landmark-unique` rule reported
   two regions named `Pictures` (`KeyGuidePanel.tsx`), in light and dark; the browser rechecks' key

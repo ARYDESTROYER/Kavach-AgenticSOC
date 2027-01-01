@@ -892,9 +892,9 @@ The records change after the tag (REL-D26, SPEC section 5.10) is on `Testing`, n
   "verified anonymous Docker pull" lines), read each back anonymously with its release labels
   (version 0.2.1, revision `3099f94a`, the source, created, channel stable, state schema 1),
   attested the build provenance, uploaded and verified the signed update plan and its Sigstore
-  bundle, published the Stable convenience tags `v0.2.1` for the backend, the webui and the
-  updater, and published the GitHub Release. Documentation run 53190112426: 3 of 3 jobs
-  (validate, assemble and deploy the Stable documentation).
+  bundle, published the GitHub Release (20:35:58Z), and then published the Stable convenience
+  tags `v0.2.1` for the backend, the webui and the updater. Documentation run 53190112426: 3 of
+  3 jobs (validate, assemble and deploy the Stable documentation).
 - **Published.** The digests: backend
   `ghcr.io/arydestroyer/kavach-agenticsoc/backend@sha256:ddc765530de6e3cfd28701485fbc677b1606eb2e1462d0fca2e6992d8b2210f6`,
   webui
@@ -920,7 +920,9 @@ The records change after the tag (REL-D26, SPEC section 5.10) is on `Testing`, n
   PostgreSQL Compose with `AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` in
   `.env` first, the Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0. Until it
   passes, v0.1.1 stays the last Stable release verified as installable (REL-D15); v0.2.1 is
-  published and signed. The Help Center fix is 0.2.2's. `main` still lacks ruling I46's later
+  published and signed. M6 (the maintainer's): the check on an iOS device that focusing the chat
+  composer and the Hunts and Health inputs does not zoom, which has no recorded result. The Help
+  Center fix is 0.2.2's. `main` still lacks ruling I46's later
   test pins: on `main`'s tree `test_runbook_trial_shadow.py` fails from 2027-01-30,
   `test_investigator_mode_trial.py` from 2027-03-16, `test_hunt_demo.py` and
   `test_hunt_finalize_resume.py` from 2027-04-01 and `test_runbook_stores.py` from 2027-10-01

@@ -105,7 +105,8 @@ Center's Guided tours page or the palette for the tours; the selection gate runs
   `scripts/measure_runbook_selection.py` for the timings), and
   `python scripts/build_key_guides.py
 --check`
-keeps the guides current. **What is next:** M5 for 0.2.1 (see the next bullet); in 0.2.2,
+keeps the guides current. **What is next:** M5 and M6 (the iOS zoom check, which has no recorded
+  result) for 0.2.1 (see the next bullet); in 0.2.2,
   the Help Center accessibility fix that the 0.2.1 `main` commit's check found, with axe added
   to the release walk's Help Center checks, and ruling I46's later test pins reaching `main`;
   the built-in `suricata` rule id and a further independent holdout stay on the roadmap
@@ -184,10 +185,10 @@ keeps the guides current. **What is next:** M5 for 0.2.1 (see the next bullet); 
   (REL-D26). v0.2.1 is published and signed. Canonical acceptance (M5: the v0.1.1 bootstrap, the
   Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0) is the maintainer's and
   still open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release verified as
-  installable (REL-D15). Next: M5; the Help Center fix in 0.2.2; and ruling I46's later test
-  pins, which `main` lacks, reach `main` with 0.2.2 (on `main`'s tree one case of
-  `test_runbook_trial_shadow.py` fails from 2027-01-30, five of
-  `test_investigator_mode_trial.py` from 2027-03-16, one each of `test_hunt_demo.py` and
+  installable (REL-D15). Next: M5; M6 (the iOS zoom check), which has no recorded result; the
+  Help Center fix in 0.2.2; and ruling I46's later test pins, which `main` lacks, reach `main`
+  with 0.2.2 (on `main`'s tree one case of `test_runbook_trial_shadow.py` fails from 2027-01-30,
+  five of `test_investigator_mode_trial.py` from 2027-03-16, one each of `test_hunt_demo.py` and
   `test_hunt_finalize_resume.py` from 2027-04-01 and one of `test_runbook_stores.py` from
   2027-10-01, UTC).
 - **Round 20 (2026-12):** five packages on `claude/round20` (from `92ace0fe`, Round

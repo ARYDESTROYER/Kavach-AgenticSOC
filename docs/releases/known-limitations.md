@@ -1594,8 +1594,8 @@ and the Console's pages, checked the same way, had none:
   site-wide (17 elements on the Help Center's home page, 41 on the 0.2.1 release page), and the
   Help Center's stylesheet has not changed a colour since 0.2.0.
 
-The release walk's Help Center checks confirm that its pages load and name the right version
-and date; they do not run axe, so the walk did not find these.
+The release walk's Help Center checks confirm that its pages load and name the right version;
+they do not check a date or run axe, so the walk did not find these.
 
 **Required change:** none for 0.2.1 itself. The maintainer chose to publish 0.2.1 with these
 findings and fix them in 0.2.2: a name for each figure link, or no link around the hidden copy,
