@@ -6,7 +6,7 @@
  */
 import type * as React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const misc: { current: Record<string, unknown> } = { current: {} };
 vi.mock('@/soc/prefs', async (importOriginal) => ({
@@ -35,6 +35,10 @@ const iso = (ms: number | null) => new Date(ms as number).toISOString();
 
 beforeEach(() => {
   misc.current = {};
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('calendar date math in a zone', () => {
@@ -318,6 +322,10 @@ describe('the current range marker (UIF-D10)', () => {
 
 describe('the phone label of an absolute window (UIF-D7)', () => {
   it('is short, keeps the zone, and is the same from a link as from Apply', () => {
+    // These windows are in this year, so the short forms drop the year the full labels keep:
+    // the clock is this file's NOW (only `Date`).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
     expect(shortLabelForRange('2026-12-10T09:00:00.000Z', '2026-12-12T17:30:00.000Z', 'utc')).toBe('10 to 12 Dec, UTC');
     expect(shortLabelForRange('2026-12-12T09:00:00.000Z', '2026-12-12T17:30:00.000Z', 'utc')).toBe(
       '12 Dec, 09:00 to 17:30 UTC',

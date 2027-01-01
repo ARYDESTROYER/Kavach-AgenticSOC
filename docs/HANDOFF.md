@@ -105,8 +105,9 @@ Center's Guided tours page or the palette for the tours; the selection gate runs
   `scripts/measure_runbook_selection.py` for the timings), and
   `python scripts/build_key_guides.py
 --check`
-keeps the guides current. **What is next:** the 0.2.1 re-date through `Testing` and its
-  date-only pull request into `main` (see the next bullet); the built-in
+keeps the guides current. **What is next:** the calendar test fix through `Testing`, then
+  0.2.1's pull request into `main` (pull request 169: the re-date, its records and that fix)
+  and its tag (see the next bullet); the built-in
   `suricata` rule id and a further independent holdout stay on the roadmap (ROADMAP section M);
   the What's new update id is `0.2.2.2026-12-r21` (I40). **0.2.1** is on `main` at `1212b34e`,
   which is never tagged; its records are re-dated to 2027-01-01, the day its maintainer's
@@ -141,17 +142,22 @@ keeps the guides current. **What is next:** the 0.2.1 re-date through `Testing` 
   `Testing` held the 0.2.2 work (Round 21, merged as `e8adb96e`, PR #166), so a tree-replacement
   promotion would have put 0.2.2 on `main`. The maintainer chose, on 2026-12-31, to re-date the
   records on `Testing` first (REL-D25) and then open a pull request into `main` from `1212b34e`
-  that carries only the re-date, so 0.2.1 ships as accepted on 2026-12-23 apart from its dates;
-  `main`'s tree then no longer equals `Testing`'s, a one-off exception, made because `Testing`
-  holds the 0.2.2 work, to the promotion rule of
-  [Release channels](releases/channels.md#promotion-procedure). Next, in order: the re-date's
-  pull request into `Testing` (from `dfedfa75`, where pull request 167 merged the Round 21
-  follow-ups on 2026-12-31) and its push run, the date-only pull request into `main`, opened on
-  2027-01-01 UTC since a `main` backend test that reads the run date fails in the last days of
-  December, and its `main` push run, the browser check of a Stable-stamped build of the new
-  `main` commit (`RECEIPT_STAGE=main`, What's new reading "Released 1 Jan 2027"; REL SPEC
-  sections 5.6 step 6 and 5.9), the maintainer's annotated `v0.2.1` tag (M4) on 2027-01-01 UTC,
-  and the release and Documentation workflows. A tag not pushed on that UTC day means another
+  that carries only the re-date, its records and, since 2027-01-01, the calendar test fix (six
+  Console tests that assumed the run year was 2026 and two backend tests that assumed a run date
+  before 2026-12-28, whose clocks `Testing` had pinned in Round 21; test files only), so 0.2.1
+  ships as accepted on 2026-12-23 apart from its dates; `main`'s tree then no longer equals
+  `Testing`'s, a one-off exception, made because `Testing` holds the 0.2.2 work, to the
+  promotion rule of [Release channels](releases/channels.md#promotion-procedure). The re-date's
+  pull request into `Testing` (pull request 168, from `dfedfa75`, where pull request 167 merged
+  the Round 21 follow-ups on 2026-12-31) merged as `afcf7289` on 2026-12-31, and its push run
+  passed. The pull request into `main` (pull request 169) was opened on 2027-01-01 UTC, since a
+  `main` backend test that reads the run date fails in the last days of December, and its first
+  CI run failed the calendar tests above. Next, in order: the calendar test fix's pull request
+  into `Testing` and its push run, the fix's CI run on pull request 169 and, once it merges, the
+  `main` push run, the browser check of a Stable-stamped build of the new `main` commit
+  (`RECEIPT_STAGE=main`, What's new reading "Released 1 Jan 2027"; REL SPEC sections 5.6 step 6
+  and 5.9), the maintainer's annotated `v0.2.1` tag (M4) on 2027-01-01 UTC, and the release and
+  Documentation workflows. A tag not pushed on that UTC day means another
   re-date through `Testing` first, and how it reaches `main` while `Testing` holds the 0.2.2
   work is the maintainer's decision again. The tag itself, the runs and the published digests
   are recorded after they happen (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the

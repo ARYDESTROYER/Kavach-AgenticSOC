@@ -9,7 +9,7 @@
  * - An event at 23:30 operator time is listed under the operator day that counted it, and the
  *   person sheet names the zone.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import type { PersonActivity, TeamActivity, TeamEvents } from '@/lib/types-team';
@@ -150,6 +150,10 @@ beforeEach(() => {
   h.events.mockReset();
   h.activity.mockResolvedValue(data('Asia/Kolkata'));
   h.events.mockResolvedValue(EVENTS);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('the codec between the picker and the server', () => {
@@ -294,6 +298,12 @@ describe('the page', () => {
   });
 
   it('lists an event at 23:30 operator time under the operator day, and names the zone', async () => {
+    // The day is this year's, so its cell reads "23 Nov" without a year: the clock is the
+    // fixture's today (23 Nov in Asia/Kolkata, just after the event), only `Date`.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-23T18:15:00Z'));
+    // The page's update time is built again on that clock, not the run's.
+    h.activity.mockResolvedValue(data('Asia/Kolkata'));
     renderPage();
     await screen.findByTestId('team-kpis');
     fireEvent.click(screen.getByRole('button', { name: 'Open the activity of zoe' }));
