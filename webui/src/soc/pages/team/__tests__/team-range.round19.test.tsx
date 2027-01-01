@@ -302,6 +302,8 @@ describe('the page', () => {
     // fixture's today (23 Nov in Asia/Kolkata, just after the event), only `Date`.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-23T18:15:00Z'));
+    // The page's update time is built again on that clock, not the run's.
+    h.activity.mockResolvedValue(data('Asia/Kolkata'));
     renderPage();
     await screen.findByTestId('team-kpis');
     fireEvent.click(screen.getByRole('button', { name: 'Open the activity of zoe' }));
