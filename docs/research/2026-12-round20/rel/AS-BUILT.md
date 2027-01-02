@@ -829,3 +829,101 @@ one `docs/HANDOFF.md` conflict (Round 21's "What is next" sentence) by hand.
   or after one of those dates fails that lane. Pull request 169 therefore carries the re-date, its
   records and these test fixes: a second part of the same one-off exception, with no product code,
   and the release page's introduction and the promotion step of its tag checklist say so.
+
+## Part 2b, after the tag (2027-01-01)
+
+The records change after the tag (REL-D26, SPEC section 5.10) is on `Testing`, not promoted;
+`main` keeps the tree that was tagged.
+
+- **The merge.** Pull request 169 (from `1212b34e`: the re-date, its records and the calendar
+  test fix) passed every check on its head `1d47bc3f` (23 passed, the two Stable documentation
+  jobs skipped as on every pull request, `CI passed` at 07:02Z), with `main` still at
+  `1212b34e` and no review thread open, and the orchestrator squash-merged it on 2027-01-01 at
+  07:03Z as `3099f94a988e6731263e802356c7dc82dee8c95e` (tree `f84c1e2d`, the head's tree).
+- **The `main` push runs.** CI run 53104342791 passed all 22 jobs (`CI passed` at 07:35Z), and
+  Documentation run 53104342809 passed (the validation job; its two Stable jobs run on a tag
+  only).
+- **The browser check of the `main` commit (REL-D27, the second receipt).** The walk
+  (`release-walk.mjs`, `RECEIPT_STAGE=main`, every phase, the full sweep) ran from 07:22Z to
+  07:43Z on a build of `3099f94a` stamped `TLSOC_VERSION=0.2.1`, `TLSOC_RELEASE_CHANNEL=stable`,
+  the full SHA and `TLSOC_BUILD_DATE=2027-01-01T07:03:26+00:00`, with the backend stamped alike.
+  It passed: 44 of 44 interaction checks; 632 sweep loads with 0 overflow, 0 blank, 0 serious
+  or critical axe findings and 0 unexplained errors or failed requests; the badge
+  "v0.2.1 · Stable", What's new "Released 1 Jan 2027", and the Console and backend stamps
+  matching; 3,828 modules, an entry chunk of 318,067 B and a Chat route of 326,139 B, first
+  paint 34 of 34, lint 0 errors and 0 warnings, the design gates, `check:types` without drift
+  (355 paths) and `test:strict` over 969 files (11,901 passed, 1 skipped). Its receipt is
+  `acceptance/receipt-3099f94a988e6731263e802356c7dc82dee8c95e.md`, committed unchanged (its
+  Screenshots line repeats the last folder name of `SHOTS_DIR`, "shots/shots/", cosmetic); the
+  rows the sandbox cannot run stay deferred to M5.
+- **The independent verifier.** With its own servers and its own Playwright script (axe-core
+  4.12.1), over 88 loads, it passed every Console, identity, date and first-run check (80
+  Console loads and 4 setup loads with 0 overflow, 0 blank, 0 serious or critical findings, 0
+  page or console errors and 0 bad responses; the entry chunk and Chat route recomputed to the
+  same bytes), and failed one check it added beyond the walk: the Help Center's What's new page
+  (`/docs/0.2/releases/whats-new/`) has serious axe findings at 1440x900 and 390x844 in Light
+  and Dark. They are link-name, 47 focusable nameless links around the screenshots hidden for
+  the other theme (`[![alt](x-light.webp#only-light)](x-light.webp)` and its dark twin), and,
+  in Light only, color-contrast, `#737373` on `#efefef`, `#f1f1f1` or `#f5f5f5` at 4.12 to
+  4.34:1 against 4.5:1 (the search button's label, the navigation links and the phone table of
+  contents label), site-wide in Light (17 nodes on `/docs/0.2/`, 41 on
+  `/docs/0.2/releases/0.2.1/`). Both predate 0.2.1: v0.2.0's What's new page already had 70
+  `#only-light` and `#only-dark` figure references, and `docs/stylesheets/extra.css` has
+  changed no colour since v0.2.0, only its font variables. The walk's Help Center rows H1 to H4
+  never run axe. Its minor notes on the walker's report: 656 screenshots (632 JPEG, 24 PNG), not
+  657, and the quoted "welcome heading" is the dialog's eyebrow line.
+- **The maintainer's decision** (2027-01-01 08:26Z): tag v0.2.1 that day and fix the Help Center
+  findings in 0.2.2. A suggested task was queued for the fix and for adding axe to the walk's
+  Help Center phase; the findings are in `docs/releases/known-limitations.md` under Version
+  0.2.1, and its 0.2.2 section names the fix as planned.
+- **Pull request 170.** The calendar test fix into `Testing` (the six Console test pins and
+  their records; test files and records only) was merged by the maintainer at 09:26Z as
+  `3f671b60`; its push runs passed (CI run 53119148912, `CI passed` at 10:10Z, and
+  Documentation run 53119148817).
+- **The tag.** The maintainer pushed the annotated tag `v0.2.1` (M4): tag object
+  `86fa621c81d581d66a8f8ba379308d68c2eca935`, commit `3099f94a988e6731263e802356c7dc82dee8c95e`,
+  tagger date 2027-01-01T19:46:17Z (UTC), subject "Agentic SOC 0.2.1". `main` was still
+  `3099f94a` when the release workflow ran.
+- **The tag's runs**, all started at 19:46:33Z, passed. CI run 53190112424: 22 of 22 jobs,
+  `CI passed` included. Stable release images and update plan run 53190112460: its one job,
+  "Publish signed Stable release", ran from 19:46:37Z to 20:36:31Z; it built the three
+  dual-platform images, signed each keyless with cosign and verified the signature against the
+  release workflow's identity, pulled each anonymously for linux/amd64 and linux/arm64 (six
+  "verified anonymous Docker pull" lines), read each back anonymously with its release labels
+  (version 0.2.1, revision `3099f94a`, the source, created, channel stable, state schema 1),
+  attested the build provenance, uploaded and verified the signed update plan and its Sigstore
+  bundle, published the GitHub Release (20:35:58Z), and then published the Stable convenience
+  tags `v0.2.1` for the backend, the webui and the updater. Documentation run 53190112426: 3 of
+  3 jobs (validate, assemble and deploy the Stable documentation).
+- **Published.** The digests: backend
+  `ghcr.io/arydestroyer/kavach-agenticsoc/backend@sha256:ddc765530de6e3cfd28701485fbc677b1606eb2e1462d0fca2e6992d8b2210f6`,
+  webui
+  `ghcr.io/arydestroyer/kavach-agenticsoc/webui@sha256:4f03a351fb615ff9699dceb3ad9a2ba31878dcd1e6dad920ce844706310214dc`
+  and updater
+  `ghcr.io/arydestroyer/kavach-agenticsoc/updater@sha256:2f4ea45e70d92929f61c9855793b3066da80c76f07607d845f1a5aba8fea70db`.
+  The GitHub Release "Agentic SOC v0.2.1" (id 506880308) was published at 20:35:58Z, neither a
+  draft nor a prerelease, on `3099f94a`, with a body of 41,437 characters and the assets
+  `upgrade-plan.json` (2,141 B) and `upgrade-plan.sigstore.json` (10,532 B). The plan reads
+  schema 1, product agentic-soc, tag v0.2.1 on `3099f94a` with published_at 19:46:17Z, sources
+  `>=0.1.1,<0.3.0`, the postgres state backend, state schema 1, migration `none`, a backup
+  required, updater protocol 1, the Compose SHA-256
+  `e3f7ecbb0f749cc9d88f4392c58c9a63ddbd064e80ecde9f21fe9de199086fd4`, rollout timeouts of 300
+  s (backend), 180 s (webui) and 30 s of observation, and the three digests above. The public
+  `versions.json` lists 0.2 as "0.2 (Stable)" with the `latest` and `stable` aliases and 0.1 as
+  "0.1 (Stable)" with none, and `/0.2/releases/whats-new/` reads "Released 1 January 2027".
+- **The walker's side findings** (developer tooling, no product defect): stopping
+  `scripts/run-demo.sh` by its pid leaves its Vite dev server running (the trap stops npm, not
+  its grandchild); `TLSOC_DOCS_PYTHON` refuses a virtual environment's interpreter because
+  `scripts/run_docs_bundle.py` resolves the path through the symlink; and the receipt's
+  screenshot line repeats the last folder name of `SHOTS_DIR`.
+- **Still open.** M5 (the maintainer's): the canonical acceptance, a v0.1.1 bootstrap on
+  PostgreSQL Compose with `AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` in
+  `.env` first, the Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0. Until it
+  passes, v0.1.1 stays the last Stable release verified as installable (REL-D15); v0.2.1 is
+  published and signed. M6 (the maintainer's): the check on an iOS device that focusing the chat
+  composer and the Hunts and Health inputs does not zoom, which has no recorded result. The Help
+  Center fix is 0.2.2's. `main` still lacks ruling I46's later
+  test pins: on `main`'s tree `test_runbook_trial_shadow.py` fails from 2027-01-30,
+  `test_investigator_mode_trial.py` from 2027-03-16, `test_hunt_demo.py` and
+  `test_hunt_finalize_resume.py` from 2027-04-01 and `test_runbook_stores.py` from 2027-10-01
+  (UTC); `Testing` has them, and they reach `main` with 0.2.2.

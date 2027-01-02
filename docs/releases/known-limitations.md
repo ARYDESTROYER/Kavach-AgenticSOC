@@ -415,6 +415,15 @@ a quarter of the top bar.
 
 **Required change:** none.
 
+### The Help Center findings of 0.2.1 are still open
+
+The two Help Center accessibility findings under Version 0.2.1 below (figure links without a
+name on the What's new page, and light grey text below 4.5:1) still hold in this candidate. Their
+fix, with axe added to the release walk's Help Center checks, is planned for 0.2.2 and is not
+built yet.
+
+**Required change:** none yet.
+
 ### Rolling back after 0.2.2
 
 Every field 0.2.2 stores is additive. The rollback lane boots the pinned 0.2.0 on data this
@@ -1566,6 +1575,32 @@ self-hosted since 0.2.1.
 
 **Required change:** none for this release; bundling the renderer would add about 3 MB to the
 Help Center.
+
+### The Help Center has two accessibility findings
+
+An independent accessibility check of the 0.2.1 `main` commit's build, run with axe-core beside
+the release walk, found two serious findings in the 0.2 Help Center. Both are older than 0.2.1,
+and the Console's pages, checked the same way, had none:
+
+- **Figure links without a name.** The [What's new](whats-new.md) page draws each screenshot
+  twice, one copy for the light theme and one for the dark, each inside a link to its image
+  file. The copy meant for the other theme is hidden but stays a focusable link with no
+  accessible name, 47 of them at 1440 and 390 pixels wide in both themes, so a keyboard or
+  screen reader user meets links that name nothing. The 0.2.0 What's new page was built the
+  same way.
+- **Light grey text below 4.5:1.** In the light theme the search button's label, the
+  navigation links and the phone table of contents label are grey `#737373` on a background of
+  `#efefef` to `#f5f5f5`, a contrast of 4.12 to 4.34:1 where WCAG AA asks 4.5:1. It runs
+  site-wide (17 elements on the Help Center's home page, 41 on the 0.2.1 release page), and the
+  Help Center's stylesheet has not changed a colour since 0.2.0.
+
+The release walk's Help Center checks confirm that its pages load and name the right version;
+they do not check a date or run axe, so the walk did not find these.
+
+**Required change:** none for 0.2.1 itself. The maintainer chose to publish 0.2.1 with these
+findings and fix them in 0.2.2: a name for each figure link, or no link around the hidden copy,
+the light theme's navigation and search text at 4.5:1 or more, and axe in the release walk's
+Help Center checks.
 
 ## Version 0.2 constraints
 
